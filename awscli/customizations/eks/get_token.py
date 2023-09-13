@@ -21,6 +21,7 @@ from botocore.model import ServiceId
 from botocore.signers import RequestSigner
 
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.eks.utils import validate_external_id
 from awscli.customizations.utils import uni_print, validate_mutually_exclusive
 from awscli.formatter import get_formatter
 
@@ -95,6 +96,14 @@ class GetTokenCommand(BasicCommand):
             'required': False,
         },
         {
+            'name': 'external-id',
+            'help_text': (
+                "The external ID to use when assuming the role specified by "
+                "``--role-arn`` to sign the token."
+            ),
+            'required': False,
+        },
+        {
             'name': 'cluster-id',
             # When EKS in-region cluster supports cluster-id, we will need to update this help text
             'help_text': (
@@ -111,9 +120,13 @@ class GetTokenCommand(BasicCommand):
         return token_expiration.strftime('%Y-%m-%dT%H:%M:%SZ')
 
     def _run_main(self, parsed_args, parsed_globals):
+        validate_external_id(parsed_args.external_id, parsed_args.role_arn)
+
         client_factory = STSClientFactory(self._session)
         sts_client = client_factory.get_sts_client(
-            region_name=parsed_globals.region, role_arn=parsed_args.role_arn
+            region_name=parsed_globals.region,
+            role_arn=parsed_args.role_arn,
+            external_id=parsed_args.external_id,
         )
 
         validate_mutually_exclusive(
@@ -243,10 +256,14 @@ class STSClientFactory:
     def __init__(self, session):
         self._session = session
 
-    def get_sts_client(self, region_name=None, role_arn=None):
+    def get_sts_client(
+        self, region_name=None, role_arn=None, external_id=None
+    ):
         client_kwargs = {'region_name': region_name}
         if role_arn is not None:
-            creds = self._get_role_credentials(region_name, role_arn)
+            creds = self._get_role_credentials(
+                region_name, role_arn, external_id
+            )
             client_kwargs['aws_access_key_id'] = creds['AccessKeyId']
             client_kwargs['aws_secret_access_key'] = creds['SecretAccessKey']
             client_kwargs['aws_session_token'] = creds['SessionToken']
@@ -254,11 +271,16 @@ class STSClientFactory:
         self._register_k8s_aws_id_handlers(sts)
         return sts
 
-    def _get_role_credentials(self, region_name, role_arn):
+    def _get_role_credentials(self, region_name, role_arn, external_id):
+        assume_role_params = {
+            'RoleArn': role_arn,
+            'RoleSessionName': 'EKSGetTokenAuth',
+        }
+        if external_id is not None:
+            assume_role_params['ExternalId'] = external_id
+
         sts = self._session.create_client('sts', region_name)
-        return sts.assume_role(
-            RoleArn=role_arn, RoleSessionName='EKSGetTokenAuth'
-        )['Credentials']
+        return sts.assume_role(**assume_role_params)['Credentials']
 
     def _register_k8s_aws_id_handlers(self, sts_client):
         sts_client.meta.events.register(

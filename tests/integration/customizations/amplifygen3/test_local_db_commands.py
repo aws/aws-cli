@@ -103,6 +103,42 @@ def notes(stack):
     ]
 
 
+def restore(connection, dump, *psql_args):
+    """Restore ``dump`` as a customer does: their own psql, on the connection
+    `db token` printed, stopping at the first error."""
+    psql = os.environ.get('AWS_AMPLIFY_PSQL_BIN') or shutil.which('psql')
+    if not psql:
+        pytest.fail(
+            'no psql to restore the dump with (set AWS_AMPLIFY_PSQL_BIN)'
+        )
+    assert connection, 'no connection to restore on: the db token test failed'
+    restored = subprocess.run(
+        [
+            psql,
+            '-X',
+            '-q',
+            '-v',
+            'ON_ERROR_STOP=1',
+            *psql_args,
+            '-h',
+            connection['host'],
+            '-p',
+            str(connection['port']),
+            '-U',
+            connection['user'],
+            '-d',
+            connection['database'],
+            '-f',
+            str(dump),
+        ],
+        env={**os.environ, 'PGPASSWORD': connection['password']},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert restored.returncode == 0, restored.stderr
+
+
 def error_of(result):
     return result.last_json().get('error') or {}
 
@@ -250,45 +286,55 @@ def test_db_dump_keeps_a_tables_policy_and_restores(stack, connection):
     assert f'CREATE POLICY {POLICY} ON {TABLE}' in one_dump
     assert f' ON TABLE {TABLE} TO authenticated;' in one_dump
 
-    psql = os.environ.get('AWS_AMPLIFY_PSQL_BIN') or shutil.which('psql')
-    if not psql:
-        pytest.fail(
-            'no psql to restore the dump with (set AWS_AMPLIFY_PSQL_BIN)'
-        )
-    assert connection, 'no connection to restore on: the db token test failed'
     before = notes(stack)
     stack.cli_ok('db', 'query', f'DROP TABLE {TABLE}')
-    # As a customer restores one: their own psql, on the connection
-    # `db token` printed.
-    subprocess.run(
-        [
-            psql,
-            '-X',
-            '-q',
-            '-v',
-            'ON_ERROR_STOP=1',
-            '-h',
-            connection['host'],
-            '-p',
-            str(connection['port']),
-            '-U',
-            connection['user'],
-            '-d',
-            connection['database'],
-            '-f',
-            str(one),
-        ],
-        env={**os.environ, 'PGPASSWORD': connection['password']},
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
+    restore(connection, one)
     assert notes(stack) == before
     policies = stack.query(
         f"SELECT polname FROM pg_policy WHERE polrelid = '{TABLE}'::regclass"
     )
     assert policies == [{'polname': POLICY}]
+
+
+def test_db_dump_restores_as_amplify_admin_stopping_at_any_error(
+    stack, connection
+):
+    # A restore as amplify_admin, the app's own login, refuses the backend's
+    # event triggers, its roles' default privileges, comments on its
+    # extensions and its extensions schema's owner, so the dump leaves them
+    # out. With the app's objects gone, the whole dump then restores in one
+    # transaction that stops at the first error.
+    stack.cli_ok(
+        'db',
+        'query',
+        'CREATE EXTENSION IF NOT EXISTS citext WITH SCHEMA extensions',
+    )
+    path = stack.dir / 'restorable.sql'
+    stack.cli_ok('db', 'dump', '--output-file', str(path))
+    dump = path.read_text()
+    assert 'CREATE EVENT TRIGGER' not in dump
+    roles = set(
+        re.findall(r'^ALTER DEFAULT PRIVILEGES FOR ROLE (\S+) ', dump, re.M)
+    )
+    assert roles <= {'amplify_admin'}, roles
+    assert 'CREATE EXTENSION IF NOT EXISTS citext' in dump
+    assert 'COMMENT ON EXTENSION' not in dump
+    assert 'ALTER SCHEMA extensions OWNER TO' not in dump
+    assert '\nCREATE SCHEMA IF NOT EXISTS extensions;\n' in dump
+
+    before = notes(stack)
+    stack.cli_ok('db', 'query', f'DROP TABLE {TABLE}')
+    stack.cli_ok('db', 'query', f'DROP FUNCTION public.{UNPINNED_FUNCTION}()')
+    restore(connection, path, '--single-transaction')
+    assert notes(stack) == before
+    policies = stack.query(
+        f"SELECT polname FROM pg_policy WHERE polrelid = '{TABLE}'::regclass"
+    )
+    assert policies == [{'polname': POLICY}]
+    functions = stack.query(
+        f"SELECT proname FROM pg_proc WHERE proname = '{UNPINNED_FUNCTION}'"
+    )
+    assert functions == [{'proname': UNPINNED_FUNCTION}]
 
 
 def test_db_connect_opens_psql_as_amplify_admin_in_the_admin_role(stack):

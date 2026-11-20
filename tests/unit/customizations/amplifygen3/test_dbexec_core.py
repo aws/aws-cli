@@ -19,9 +19,10 @@ import re
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from awscli.customizations.amplifygen3 import dbexec_core
-from tests.unit.customizations.amplifygen3 import psql_output
+from tests.unit.customizations.amplifygen3 import pg_dump_output, psql_output
 
 
 def _stdout(fn, *args):
@@ -1064,6 +1065,352 @@ class TestBuildDumpArgs(unittest.TestCase):
                 for schema in dbexec_core.BACKEND_INTERNAL_SCHEMAS
             ],
         )
+
+
+def _entry(name, kind, body, schema="-", owner="postgres"):
+    """An entry as pg_dump's plain format writes it."""
+    return (
+        f"--\n-- Name: {name}; Type: {kind}; Schema: {schema}; "
+        f"Owner: {owner}\n--\n\n{body}\n\n"
+    )
+
+
+def _default_acl(role, statement_role=None, schema="public"):
+    """A ``DEFAULT ACL`` entry: ``role``'s default privileges on tables."""
+    in_schema = "" if schema == "-" else f" IN SCHEMA {schema}"
+    return _entry(
+        "DEFAULT PRIVILEGES FOR TABLES",
+        "DEFAULT ACL",
+        f"ALTER DEFAULT PRIVILEGES FOR ROLE {statement_role or role}"
+        f"{in_schema} GRANT SELECT ON TABLES TO anon;",
+        schema=schema,
+        owner=role,
+    )
+
+
+_TRIGGER = _entry(
+    "t",
+    "EVENT TRIGGER",
+    "CREATE EVENT TRIGGER t ON ddl_command_end\n"
+    "   EXECUTE FUNCTION amplify.f();\n\n\n"
+    "ALTER EVENT TRIGGER t OWNER TO postgres;",
+)
+_TABLE = _entry(
+    "notes",
+    "TABLE",
+    "CREATE TABLE public.notes (\n    body text\n);",
+    schema="public",
+)
+_EXTENSIONS_SCHEMA = _entry(
+    "extensions",
+    "SCHEMA",
+    "CREATE SCHEMA extensions;\n\n\nALTER SCHEMA extensions OWNER TO postgres;",
+)
+_EXTENSION = _entry(
+    "citext",
+    "EXTENSION",
+    "CREATE EXTENSION IF NOT EXISTS citext WITH SCHEMA extensions;",
+    owner="-",
+)
+_EXTENSION_COMMENT = _entry(
+    "EXTENSION citext",
+    "COMMENT",
+    "COMMENT ON EXTENSION citext IS 'data type for case-insensitive "
+    "character strings';",
+    owner="",
+)
+_FOOTER = "--\n-- PostgreSQL database dump complete\n--\n\n"
+_LOGIN = pg_dump_output.LOGIN
+
+
+def _restorable(dump, login=_LOGIN):
+    return dbexec_core.drop_backend_entries(dump, login)
+
+
+class TestDropBackendEntries(unittest.TestCase):
+    def test_matches_pg_restores_output_cut_as_the_login_restores_it(self):
+        self.assertEqual(
+            _restorable(pg_dump_output.WITH_EVENT_TRIGGERS),
+            pg_dump_output.RESTORABLE,
+        )
+
+    def test_reads_windows_line_endings(self):
+        # pg_dump in text mode on Windows ends every line with \r\n.
+        self.assertEqual(
+            _restorable(
+                pg_dump_output.WITH_EVENT_TRIGGERS.replace("\n", "\r\n")
+            ),
+            pg_dump_output.RESTORABLE.replace("\n", "\r\n"),
+        )
+
+    def test_keeps_a_carriage_return_inside_a_statement(self):
+        # A function body or a string may hold a bare \r of its own.
+        function = _entry(
+            "f()",
+            "FUNCTION",
+            "CREATE FUNCTION public.f() RETURNS text\n    LANGUAGE sql\n"
+            "    AS $$select 'a\rb'$$;",
+            schema="public",
+        )
+        dump = _TABLE + function + _TRIGGER + _default_acl("amplify") + _FOOTER
+        self.assertEqual(_restorable(dump), _TABLE + function + _FOOTER)
+
+    def test_drops_an_event_trigger_and_its_comment_and_label(self):
+        comment = _entry(
+            "EVENT TRIGGER t",
+            "COMMENT",
+            "COMMENT ON EVENT TRIGGER t IS 'it''s\n--\n-- Name: x';",
+        )
+        label = _entry(
+            "EVENT TRIGGER t",
+            "SECURITY LABEL",
+            "SECURITY LABEL FOR \"my provider\" ON EVENT TRIGGER t IS 'x';",
+        )
+        dump = _TABLE + _TRIGGER + comment + label + _FOOTER
+        self.assertEqual(_restorable(dump), _TABLE + _FOOTER)
+
+    def test_drops_an_event_trigger_at_the_end_of_the_dump(self):
+        self.assertEqual(_restorable(_TABLE + _TRIGGER), _TABLE)
+
+    def test_drops_the_default_privileges_of_every_other_role(self):
+        # Only a role itself, or a superuser, can change its default
+        # privileges, and every role but the login is the backend's.
+        others = (
+            _default_acl("amplify")
+            + _default_acl("service_role", schema="-")
+            + _default_acl("My Role", '"My Role"')
+            + _default_acl("amplify_admin2")
+        )
+        own = _default_acl(_LOGIN) + _default_acl(_LOGIN, schema="-")
+        dump = _TABLE + others + own + _FOOTER
+        self.assertEqual(_restorable(dump), _TABLE + own + _FOOTER)
+
+    def test_keeps_the_default_privileges_of_the_login_it_is_given(self):
+        for login, statement_role in (
+            ("u", "u"),
+            ("My Role", '"My Role"'),
+            ('say "hi"', '"say ""hi"""'),
+        ):
+            with self.subTest(login=login):
+                own = _default_acl(login, statement_role)
+                dump = _TABLE + own + _default_acl(_LOGIN) + _FOOTER
+                self.assertEqual(
+                    _restorable(dump, login), _TABLE + own + _FOOTER
+                )
+
+    def test_keeps_every_default_privilege_when_the_login_is_unknown(self):
+        dump = _TABLE + _default_acl("amplify") + _default_acl(_LOGIN)
+        for login in (None, ""):
+            with self.subTest(login=login):
+                self.assertEqual(
+                    _restorable(dump + _FOOTER, login), dump + _FOOTER
+                )
+
+    def test_drops_comments_on_extensions_and_keeps_the_extension(self):
+        # Only an extension's owner can comment on it, and the backend owns
+        # every extension; CREATE EXTENSION sets its comment anyway.
+        dump = _TABLE + _EXTENSION + _EXTENSION_COMMENT + _FOOTER
+        self.assertEqual(_restorable(dump), _TABLE + _EXTENSION + _FOOTER)
+
+    def test_creates_the_extensions_schema_only_when_it_is_missing(self):
+        # A backend has the schema, owned by its superuser, and reserves the
+        # name; another server needs it for the extensions the dump creates.
+        dump = _EXTENSIONS_SCHEMA + _EXTENSION + _TABLE + _FOOTER
+        # The OWNER TO line goes, and the blank lines around it stay.
+        schema = _entry(
+            "extensions",
+            "SCHEMA",
+            "CREATE SCHEMA IF NOT EXISTS extensions;\n\n",
+        )
+        for ending in ("\n", "\r\n"):
+            with self.subTest(ending=repr(ending)):
+                self.assertEqual(
+                    _restorable(dump.replace("\n", ending)),
+                    (schema + _EXTENSION + _TABLE + _FOOTER).replace(
+                        "\n", ending
+                    ),
+                )
+
+    def test_drops_every_owner_line_of_the_extensions_schema(self):
+        dump = _EXTENSIONS_SCHEMA.replace(
+            "OWNER TO postgres;",
+            "OWNER TO postgres;\nALTER SCHEMA extensions OWNER TO \"a b\";",
+        )
+        schema = _entry(
+            "extensions",
+            "SCHEMA",
+            "CREATE SCHEMA IF NOT EXISTS extensions;\n\n",
+        )
+        self.assertEqual(_restorable(dump + _FOOTER), schema + _FOOTER)
+
+    def test_keeps_an_extensions_schema_entry_holding_anything_else(self):
+        for body in (
+            "CREATE SCHEMA extensions;\n\n\nSELECT 1;",
+            "CREATE SCHEMA extensions; SELECT 1;",
+            "CREATE SCHEMA extensions AUTHORIZATION amplify;",
+        ):
+            with self.subTest(body=body):
+                dump = _TABLE + _entry("extensions", "SCHEMA", body) + _FOOTER
+                self.assertEqual(_restorable(dump), dump)
+
+    def test_keeps_a_customer_schema_and_its_owner(self):
+        schema = _entry(
+            "private",
+            "SCHEMA",
+            f"CREATE SCHEMA private;\n\n\nALTER SCHEMA private OWNER TO {_LOGIN};",
+            owner=_LOGIN,
+        )
+        dump = schema + _TABLE + _FOOTER
+        self.assertEqual(_restorable(dump), dump)
+
+    def test_keeps_lookalikes_inside_strings_names_and_bodies(self):
+        # Each lookalike follows a semicolon and ends on a comment line, so a
+        # reader that missed its quoting would see an entry of its own there.
+        for entry in (
+            _TRIGGER,
+            _default_acl("amplify"),
+            _EXTENSION_COMMENT,
+            _EXTENSIONS_SCHEMA,
+        ):
+            lookalike = entry.rstrip("\n")
+            for body in (
+                f"COMMENT ON TABLE public.notes IS 'it''s;\n{lookalike}\n-- x';",
+                # In an escape string \' does not end it.
+                f"COMMENT ON TABLE public.notes IS E'\\';\n{lookalike}\n-- \\'';",
+                f'CREATE TABLE public."x;\n{lookalike}\n-- x" (id integer);',
+                "CREATE FUNCTION public.f() RETURNS text\n    LANGUAGE sql\n"
+                f"    AS $_$select 1;\n{lookalike}\n-- $_$;",
+            ):
+                with self.subTest(body=body[:60]):
+                    dump = (
+                        _TABLE + _entry("x", "TABLE", body, "public") + _FOOTER
+                    )
+                    self.assertEqual(_restorable(dump), dump)
+
+    def test_keeps_lookalikes_inside_copy_data(self):
+        # The -- row would end a lookalike entry, and the \\. row is a row.
+        lookalikes = (
+            _TRIGGER + _default_acl("amplify") + _EXTENSION_COMMENT
+        ).rstrip("\n")
+        copy = (
+            "--\n-- Data for Name: lines; Type: TABLE DATA; Schema: public;"
+            " Owner: o\n--\n\nCOPY public.lines (line) FROM stdin;\n"
+            + lookalikes
+            + "\n--\n\\\\.\n\\.\n\n\n"
+        )
+        dump = _TABLE + copy + _TRIGGER + _default_acl("amplify") + _FOOTER
+        self.assertEqual(_restorable(dump), _TABLE + copy + _FOOTER)
+
+    def test_a_name_ending_in_e_before_a_quote_opens_no_escape_string(self):
+        # time'...' is a typed literal, not E'...', so its backslash escapes
+        # nothing and the quote after it ends the string.
+        view = _entry(
+            "v",
+            "VIEW",
+            "CREATE VIEW public.v AS\n SELECT time'C:\\' AS t;",
+            schema="public",
+        )
+        self.assertEqual(
+            _restorable(_TABLE + view + _TRIGGER + _FOOTER),
+            _TABLE + view + _FOOTER,
+        )
+
+    def test_an_escape_string_may_hold_a_backslash_before_a_newline(self):
+        comment = _entry(
+            "TABLE notes",
+            "COMMENT",
+            "COMMENT ON TABLE public.notes IS E'a\\\nb';",
+            schema="public",
+        )
+        self.assertEqual(
+            _restorable(_TABLE + comment + _TRIGGER + _FOOTER),
+            _TABLE + comment + _FOOTER,
+        )
+
+    def test_a_dollar_sign_in_a_name_or_string_opens_no_dollar_quote(self):
+        view = _entry(
+            "v",
+            "VIEW",
+            "CREATE VIEW public.v AS\n SELECT a$b$ AS \"x$\", '$q$' AS d;",
+            schema="public",
+        )
+        self.assertEqual(
+            _restorable(_TABLE + view + _TRIGGER + _FOOTER),
+            _TABLE + view + _FOOTER,
+        )
+
+    def test_keeps_an_entry_holding_anything_but_what_it_drops(self):
+        for entry in (_TRIGGER, _default_acl("amplify"), _EXTENSION_COMMENT):
+            statement = entry.rstrip("\n").rsplit("\n", 1)[1]
+            mixed = entry.replace(
+                f"\n\n{statement}",
+                f"\n\nSET default_tablespace = '';\n\n{statement}",
+            )
+            two_on_a_line = entry.replace(statement, f"{statement} SELECT 1;")
+            for kept in (mixed, two_on_a_line):
+                with self.subTest(entry=kept):
+                    dump = _TABLE + kept + _FOOTER
+                    self.assertEqual(_restorable(dump), dump)
+
+    def test_removes_only_what_an_entry_header_starts(self):
+        # The dump's title block heads no entry, and nor does a three-line
+        # comment that is not -- / -- Name: ... / --, so nothing after it goes.
+        lookalike_header = (
+            "-- x\n-- Name: t; Type: EVENT TRIGGER; Schema: -; Owner: postgres"
+            "\n-- y\n\n" + _TRIGGER.split("--\n\n", 1)[1]
+        )
+        dump = _TABLE + lookalike_header + _FOOTER
+        self.assertEqual(_restorable(dump), dump)
+        for statement in (
+            "ALTER EVENT TRIGGER t OWNER TO postgres;",
+            "ALTER DEFAULT PRIVILEGES FOR ROLE amplify GRANT SELECT ON TABLES"
+            " TO anon;",
+            "COMMENT ON EXTENSION citext IS 'x';",
+            "CREATE SCHEMA extensions;",
+        ):
+            with self.subTest(statement=statement):
+                dump = (
+                    "--\n-- PostgreSQL database dump\n--\n\n"
+                    f"{statement}\n\n" + _FOOTER
+                )
+                self.assertEqual(_restorable(dump), dump)
+
+    def test_a_dump_it_cannot_read_is_returned_unchanged(self):
+        for broken in (
+            _TABLE + _TRIGGER + "COMMENT ON TABLE public.notes IS 'open\n",
+            _TABLE + _TRIGGER + "CREATE FUNCTION f() AS $x$ never closed\n",
+            _TABLE + _TRIGGER + "COPY public.notes (body) FROM stdin;\nrow\n",
+            _TABLE + _default_acl("amplify") + "SELECT 1",
+        ):
+            with self.subTest(broken=broken[-30:]):
+                unreadable = mock.Mock()
+                self.assertEqual(
+                    dbexec_core.drop_backend_entries(
+                        broken, _LOGIN, unreadable=unreadable
+                    ),
+                    broken,
+                )
+                unreadable.assert_called_once_with()
+
+    def test_a_dump_it_reads_calls_no_unreadable(self):
+        for dump in (_TABLE + _TRIGGER + _FOOTER, _TABLE + _FOOTER):
+            with self.subTest(dump=dump[-40:]):
+                unreadable = mock.Mock()
+                dbexec_core.drop_backend_entries(
+                    dump, _LOGIN, unreadable=unreadable
+                )
+                unreadable.assert_not_called()
+
+    def test_a_dump_without_anything_to_drop_is_returned_as_is(self):
+        # Without one, the dump is not read at all.
+        dump = _TABLE + _EXTENSION + _FOOTER
+        with mock.patch.object(
+            dbexec_core,
+            "_top_level_units",
+            wraps=dbexec_core._top_level_units,
+        ) as read:
+            self.assertEqual(_restorable(dump), dump)
+        read.assert_not_called()
 
 
 class TestInspectCatalog(unittest.TestCase):

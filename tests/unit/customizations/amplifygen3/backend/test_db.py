@@ -26,14 +26,14 @@ from unittest.mock import MagicMock, patch
 import jmespath
 
 from awscli.argparser import ArgTableArgParser
-from awscli.customizations.amplifygen3 import dbexec_core
-from awscli.customizations.amplifygen3.backend import _db
+from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
 from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
-from awscli.customizations.amplifygen3 import db_commands_core
+from awscli.customizations.amplifygen3.backend import _db
 from awscli.customizations.amplifygen3.backend.db import _leaf, relay
 from awscli.customizations.amplifygen3.backend.db import (
     inspect as inspect_mod,
 )
+from awscli.customizations.amplifygen3.backend.db import lint as lint_mod
 from awscli.customizations.amplifygen3.backend.db.command import (
     BackendDbCommand,
 )
@@ -46,7 +46,6 @@ from awscli.customizations.amplifygen3.backend.db.dump import (
 from awscli.customizations.amplifygen3.backend.db.inspect import (
     BackendDbInspectCommand,
 )
-from awscli.customizations.amplifygen3.backend.db import lint as lint_mod
 from awscli.customizations.amplifygen3.backend.db.lint import (
     BackendDbLintCommand,
 )
@@ -81,11 +80,15 @@ from awscli.customizations.amplifygen3.local import _image as local_image
 from awscli.customizations.amplifygen3.local import _runtime as local_runtime
 from awscli.customizations.amplifygen3.local.db import _leaf as local_leaf
 from awscli.testutils import skip_if_windows
-from tests.unit.customizations.amplifygen3 import fake_pg_client, psql_output
-from tests.unit.customizations.amplifygen3.step_order import step
+from tests.unit.customizations.amplifygen3 import (
+    fake_pg_client,
+    pg_dump_output,
+    psql_output,
+)
 from tests.unit.customizations.amplifygen3.local.test_db_core import (
     override_read_at_import,
 )
+from tests.unit.customizations.amplifygen3.step_order import step
 
 _ARN = (
     'arn:aws:amplifygen3:us-east-1:123456789012:app/my-app/environment/'
@@ -2338,6 +2341,46 @@ class TestDump(_LeafCase):
         pg_dump, _, dump_args = run.call_args[0]
         self.assertEqual(pg_dump, '/usr/bin/pg_dump')
         self.assertIn('--exclude-schema=auth', dump_args)
+
+    def _dump_as(self, login, pg_dump_stdout, **args):
+        """``db dump``'s output for a relay whose login is ``login``."""
+        self.api.get_branch.return_value = {
+            'BranchArn': _ARN,
+            'Backend': _relay_backend({**_CONN, 'username': login}),
+        }
+        with patch.object(_db, 'run_pg_dump', return_value=pg_dump_stdout):
+            rc, out, _ = self._run(BackendDbDumpCommand, _args(**args))
+        self.assertEqual(rc, 0)
+        return out
+
+    def test_a_dump_leaves_out_what_only_the_backend_can_restore(self):
+        # The backend's event triggers, its roles' default privileges and its
+        # extensions schema's owner: a restore as the relay's login, the app's
+        # own, would refuse each one.
+        out = self._dump_as(
+            pg_dump_output.LOGIN, pg_dump_output.WITH_EVENT_TRIGGERS
+        )
+        self.assertNotIn(
+            '\nCREATE EVENT TRIGGER amplify_',
+            out,
+            "the dump holds the backend's event triggers, which only a "
+            'superuser can restore',
+        )
+        self.assertEqual(out, pg_dump_output.RESTORABLE)
+
+    def test_a_dump_keeps_the_default_privileges_of_the_relays_login(self):
+        own = (
+            '--\n-- Name: DEFAULT PRIVILEGES FOR TABLES; Type: DEFAULT ACL; '
+            'Schema: public; Owner: u\n--\n\n'
+            'ALTER DEFAULT PRIVILEGES FOR ROLE u IN SCHEMA public GRANT '
+            'SELECT ON TABLES TO anon;\n\n\n'
+        )
+        other = own.replace('Owner: u', 'Owner: amplify').replace(
+            'ROLE u ', 'ROLE amplify '
+        )
+        for scope in ({}, {'schema': 'public'}):
+            with self.subTest(scope=scope):
+                self.assertEqual(self._dump_as('u', own + other, **scope), own)
 
     def test_compat_flags_are_accepted_and_change_nothing(self):
         table = BackendDbDumpCommand(MagicMock())._build_arg_table()

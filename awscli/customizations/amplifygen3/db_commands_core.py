@@ -53,6 +53,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from awscli.customizations.amplifygen3 import dbexec_core
+from awscli.customizations.amplifygen3.base import safe_stderr_write
 from awscli.customizations.amplifygen3.display import strict_stdout
 from awscli.customizations.amplifygen3.error_category import CUSTOMER_ERROR
 from awscli.customizations.amplifygen3.exceptions import ReportedFailure
@@ -603,6 +604,13 @@ DUMP_ARGS = [
 ]
 
 
+DUMP_UNREAD_WARNING = (
+    "Warning: the dump could not be read to leave out what only the "
+    "backend's own roles can run, so it is written as pg_dump wrote it. A "
+    "restore as your own login may refuse some of its statements.\n"
+)
+
+
 def run_dump(args, out, connect):
     """Run pg_dump against the target and write it to --output-file or stdout."""
     schemas = dbexec_core.split_csv(getattr(args, "schema", None))
@@ -644,6 +652,14 @@ def run_dump(args, out, connect):
         else:
             resolution = target.dump_error_hint(message)
         out.error("dump_error", message, resolution=resolution)
+    # Every dump, scoped or not: a --schema dump holds the backend's default
+    # privileges in the schemas it names. The warning goes to stderr, since
+    # stdout may be the dump itself.
+    dump = dbexec_core.drop_backend_entries(
+        dump,
+        target.login,
+        unreadable=lambda: safe_stderr_write(DUMP_UNREAD_WARNING),
+    )
 
     if out_path:
         # Map a write failure (missing parent dir, permission denied) to a

@@ -31,6 +31,9 @@ from awscli.customizations.amplifygen3.backend import info as info_module
 from awscli.customizations.amplifygen3.backend import publishable_key
 from awscli.customizations.amplifygen3.backend.command import BackendCommand
 from awscli.customizations.amplifygen3.backend.info import BackendInfoCommand
+from awscli.customizations.amplifygen3.backend.publishable_key import (
+    CLIENT_SAFE_NOTE,
+)
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
@@ -167,33 +170,48 @@ class TestBackendInfoOutput(unittest.TestCase):
         self.assertIn(f'Publishable key:  {_KEY_VALUE}', out)
         self.assertIn('Key ID:           k-1', out)
 
-    def test_a_printed_key_ends_with_the_live_credential_note(self):
-        # The note publishable-key get prints under the same value, set
-        # apart by a blank line as every trailing Note is.
+    def test_a_printed_key_is_labelled_client_safe_right_under_it(self):
+        # The key fills a screen, so the label sits under it, in its column,
+        # and not in a note a screen away.
         _, out, _, _ = _run(_api(), deployed=({'k-1'}, (), ()))
-        self.assertTrue(
-            out.endswith(
-                '\n\nNote: this is a live credential. Keep it out of logs and '
-                'source control.\n'
-            ),
-            out,
-        )
+        lines = out.splitlines()
+        key = next(i for i, line in enumerate(lines) if _KEY_VALUE in line)
+        column = lines[key].index(_KEY_VALUE)
+        for offset, note in enumerate(CLIENT_SAFE_NOTE, start=1):
+            self.assertEqual(lines[key + offset], ' ' * column + note)
+        self.assertIn('Client-safe, not a secret', lines[key + 1])
+        self.assertIn('anonymous role', lines[key + 2])
+        self.assertIn('row level security policies', lines[key + 2])
+        self.assertTrue(lines[key + 1 + len(CLIENT_SAFE_NOTE)].lstrip().startswith('Key ID:'))
 
-    def test_an_unknown_key_prints_no_live_credential_note(self):
+    def test_the_whole_key_is_still_printed(self):
+        # A script or a test reads it from here, so it is never shortened.
+        key = 'eyJ' + 'A' * 1300
+        _, out, _, _ = _run(_api(key_value=key), deployed=({'k-1'}, (), ()))
+        self.assertIn(f'Publishable key:  {key}\n', out)
+
+    def test_nothing_says_to_keep_the_key_out_of_source_control(self):
+        # It is public by design: the old note said the opposite of the label.
+        _, out, _, _ = _run(_api(), deployed=({'k-1'}, (), ()))
+        self.assertNotIn('source control', out)
+        self.assertNotIn('live credential', out)
+
+    def test_an_unknown_key_carries_no_client_safe_label(self):
         _, out, _, _ = _run(
             _api(injected=_INJECTED_URL),
             deployed=AmplifyError('Failed to list aliases: denied'),
         )
         self.assertIn('(unknown: see the warning above)', out)
-        self.assertNotIn('live credential', out)
+        self.assertNotIn('Client-safe', out)
 
-    def test_json_output_carries_no_live_credential_note(self):
+    def test_json_output_carries_no_label(self):
         _, out, _, _ = _run(
             _api(),
             deployed=({'k-1'}, (), ()),
             parsed_globals=_globals(output='json'),
         )
-        self.assertNotIn('live credential', out)
+        self.assertNotIn('Client-safe', out)
+        self.assertEqual(json.loads(out)['PublishableKey'], _KEY_VALUE)
 
     def test_names_the_variables_a_deployed_app_receives_them_as(self):
         _, out, _, _ = _run(

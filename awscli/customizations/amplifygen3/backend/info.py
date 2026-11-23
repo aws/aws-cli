@@ -46,7 +46,7 @@ from botocore.exceptions import BotoCoreError
 from awscli.customizations.amplifygen3.arn_utils import parse_branch_arn
 from awscli.customizations.amplifygen3.backend.publishable_key import (
     _ENV_HELP,
-    LIVE_CREDENTIAL_NOTE,
+    CLIENT_SAFE_NOTE,
     _api_client,
     _keys_of,
     _read_live_deployments,
@@ -399,7 +399,13 @@ def _print_info(target, info, key_problem, url_problem):
     ``url_problem`` why the URL is the branch's own, not the injected one."""
     rows = [('URL', info['BackendUrl'])]
     if info['PublishableKey']:
-        rows.append(('Publishable key', info['PublishableKey']))
+        # The label goes under the key, in its column: the key is about a
+        # thousand characters, so a note below the whole block would be a
+        # screen away from the thing it describes.
+        rows.append((
+            'Publishable key',
+            '\n'.join([info['PublishableKey'], *CLIENT_SAFE_NOTE]),
+        ))
     elif key_problem:
         rows.append(('Publishable key', '(unknown: see the warning above)'))
     if info['PublishableKeyId']:
@@ -425,7 +431,4 @@ def _print_info(target, info, key_problem, url_problem):
             f'A deployed app receives these as {BACKEND_URL_ENV} and '
             f'{BACKEND_PUBLISHABLE_KEY_ENV}.'
         )
-    if info['PublishableKey']:
-        # The same note publishable-key get prints under the key's value.
-        lines += ['', LIVE_CREDENTIAL_NOTE]
     print('\n'.join(lines))

@@ -54,6 +54,7 @@ to the last page. ``backend.list_integration_variables`` adds one
 ``GetIntegrationConfiguration`` per connection.
 """
 
+import re
 import sys
 
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
@@ -87,10 +88,25 @@ _JSON_KEY = 'Variables'
 _SOURCE_INTEGRATION = 'SourceIntegrationName'
 
 
+_LINE_BREAKS_AND_CONTROLS = re.compile('[\x00-\x1f\x7f\u0085\u2028\u2029]+')
+
+
+def _one_line(comment):
+    """``comment`` as one line, or ``''`` when nothing is left of it.
+
+    A comment is free text, and this view is read by tools as one
+    ``KEY=VALUE`` per line (``var list > .env``): a line break in it could
+    start a line that reads as another variable. ``--output`` carries the
+    comment as stored.
+    """
+    return _LINE_BREAKS_AND_CONTROLS.sub(' ', comment or '').strip()
+
+
 def _text_line(variable):
     """``KEY=VALUE``, plus ``  (SCOPE)`` for a scope other than ``ALL``,
-    or a trailing comment naming the contributing integration on
-    integration rows (always scope ``ALL``, so the two never combine).
+    then ``  # COMMENT`` when ``var set --comment`` stored one, or a
+    trailing comment naming the contributing integration on integration
+    rows (always scope ``ALL`` and no comment, so those never combine).
 
     The comment form (two spaces, ``#``) is the inline-comment syntax
     dotenv parsers accept for unquoted values, so the line still reads
@@ -100,6 +116,9 @@ def _text_line(variable):
     scope = variable.get('Scope')
     if scope not in (None, 'ALL'):
         line += f'  ({scope})'
+    comment = _one_line(variable.get('Comment'))
+    if comment:
+        line += f'  # {comment}'
     source = variable.get(_SOURCE_INTEGRATION)
     if source:
         line += f"  # integration: {source}"
@@ -123,8 +142,9 @@ class VarListCommand(AmplifyBaseCommand):
         'name. Secrets are shown as ``******``; their values cannot be '
         'revealed, including with --output. A variable scoped to the '
         'build, the runtime or the backend shows its scope after the '
-        'value. Variables provided by integrations are left out unless '
-        'you pass --all, which also names the integration each one '
+        'value, and a comment set with ``var set --comment`` follows it '
+        'after ``#``. Variables provided by integrations are left out '
+        'unless you pass --all, which also names the integration each one '
         'comes from.'
     )
     # ``--all`` toggles the integration-merge path. The shared

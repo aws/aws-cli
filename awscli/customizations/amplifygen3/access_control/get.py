@@ -15,12 +15,17 @@
 Without ``-e``/``--env`` (app scope) it renders the app's identity
 provider plus every access-control-enabled environment; with ``-e``/
 ``--env`` (environment scope) it shows the config for that single environment
-and exits 249 when access control is not enabled there. Neither path prints the
-OIDC client secret."""
+and exits 249 when access control is not enabled there, except when the app
+has no identity provider: access control cannot be on anywhere then, and the
+view says so and exits 0, as the app view does. Neither path prints the OIDC
+client secret."""
 
+import sys
 from collections import OrderedDict
 
 from awscli.customizations.amplifygen3.access_control.utils import (
+    NO_IDENTITY_PROVIDER_TEXT,
+    identity_provider_type,
     render_access_control_detail,
     render_app_access_control_view,
     resolve_app_or_raise,
@@ -31,6 +36,7 @@ from awscli.customizations.amplifygen3.access_control.utils import (
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyError,
     AmplifyResourceNotFoundError,
 )
 from awscli.customizations.amplifygen3.integration.utils import (
@@ -54,8 +60,9 @@ class GetCommand(AmplifyBaseCommand):
         "Without -e, shows the app's identity provider and every "
         'environment that has access control on. With -e, shows the '
         "environment's scope, rule, rule conditions, and status, and "
-        'fails if access control is not on for it. The OIDC client '
-        'secret is never shown.'
+        'fails if access control is not on for it, unless the app has '
+        'no identity provider: the command then says so and succeeds, as '
+        'it does without -e. The OIDC client secret is never shown.'
     )
 
     def _build_arg_table(self):
@@ -95,7 +102,19 @@ class GetCommand(AmplifyBaseCommand):
         return self._get_app(api, app_name, parsed_globals)
 
     def _get_env(self, api, app_name, parsed_args, parsed_globals):
-        response = api.get_access_control(app_name, parsed_args.env)
+        try:
+            response = api.get_access_control(app_name, parsed_args.env)
+        except AmplifyResourceNotFoundError:
+            # "Not found" is also what a missing app and a missing
+            # environment answer, and those stay errors. Only an environment
+            # of an app with no identity provider is reported instead.
+            if not self._has_no_identity_provider(
+                api, app_name, parsed_args.env
+            ):
+                raise
+            return self._report_not_enabled(
+                app_name, parsed_args.env, parsed_globals
+            )
 
         if wants_structured_output(parsed_globals):
             # reverse_spellings so scripted output matches the human
@@ -108,6 +127,54 @@ class GetCommand(AmplifyBaseCommand):
             )
         else:
             render_access_control_detail(response)
+        return 0
+
+    @staticmethod
+    def _has_no_identity_provider(api, app_name, environment):
+        """Whether ``environment`` exists, in an app that has no identity provider.
+
+        Read only after the service said "not found", which a missing app, a
+        missing environment and an environment with access control off all
+        say alike, so the app's environments and its identity provider are
+        read to tell them apart. Anything that cannot be told (a read that
+        fails) answers False, which leaves the service's error as it was.
+        """
+        try:
+            names = {
+                e.get('EnvironmentName') for e in api.list_environments(app_name)
+            }
+        except AmplifyError:
+            return False
+        if environment not in names:
+            return False
+        try:
+            idp_response = api.get_identity_provider_config(app_name)
+        except AmplifyResourceNotFoundError:
+            return True
+        except AmplifyError:
+            return False
+        # The app view treats a record with no provider type as none too.
+        return not identity_provider_type(idp_response)
+
+    def _report_not_enabled(self, app_name, environment, parsed_globals):
+        if wants_structured_output(parsed_globals):
+            # Null where the record would be, as the app view has a null
+            # IdentityProvider and no AccessControls.
+            self._display_structured(
+                {
+                    'AppName': app_name,
+                    'EnvironmentName': environment,
+                    'AccessControl': None,
+                    'IdentityProvider': None,
+                },
+                parsed_globals,
+            )
+        else:
+            sys.stdout.write(
+                f"Access control is not enabled on environment "
+                f"'{environment}' in app '{app_name}'.\n"
+                + NO_IDENTITY_PROVIDER_TEXT
+            )
         return 0
 
     def _get_app(self, api, app_name, parsed_globals):

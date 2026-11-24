@@ -14,7 +14,6 @@ if not hasattr(socket, 'AF_UNIX'):
         'The credential daemon uses Unix sockets', allow_module_level=True
     )
 
-from botocore.credential_daemon import CLI_TAGS, CredentialDaemonClient
 from botocore.exceptions import (
     CredentialDaemonNotRunningError,
     CredentialDaemonTimeoutError,
@@ -26,7 +25,11 @@ from awscli.customizations.configure.credential_daemon_keys import (
     NewProfileKeys,
 )
 from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
 from awscli.customizations.credential_daemon.messages import PREVIEW_NOTICE
+from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.customizations.credential_daemon.storage.chooser import (
     CredentialStorageChooser,
 )

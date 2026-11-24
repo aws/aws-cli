@@ -6,7 +6,10 @@ credential daemon."""
 import logging
 import sys
 
-from botocore.credential_daemon.discovery import _untrusted
+from botocore.credential_daemon.discovery import (
+    SocketSituation,
+    _untrusted,
+)
 from botocore.credential_daemon.text import _os_error, strip_control_characters
 from botocore.credential_daemon.trust import _SOL_LOCAL, shown_socket
 
@@ -27,7 +30,7 @@ _AUDIT_TOKEN_SIZE = 32
 CREDENTIAL_DAEMON_TEAM_ID = '94KV3E626L'
 CREDENTIAL_DAEMON_PACKAGE_ID = 'com.amazon.aws.credsd.daemon'
 # The code requirement the process serving the socket must meet on macOS,
-# before the CLI sends it a secret: an Apple-anchored Developer ID
+# before a client sends it a secret: an Apple-anchored Developer ID
 # Application certificate for CREDENTIAL_DAEMON_TEAM_ID, and the daemon's
 # bundle identifier. It's the designated requirement the v0.1.0
 # aws-credential-daemon release carries (`codesign -d -r-`). The credential
@@ -50,7 +53,7 @@ _K_SEC_CS_DEFAULT_FLAGS = 0
 # failed (errSecCSReqFailed), the code isn't signed (errSecCSUnsigned), its
 # signature is broken (errSecCSSignatureFailed), or the running process is
 # no longer valid (errSecCSGuestInvalid). Any other non-zero code means the
-# CLI couldn't check it. Both refuse.
+# check couldn't run. Both refuse.
 _NOT_THE_SIGNED_DAEMON = frozenset((-67050, -67062, -67061, -67063))
 
 
@@ -102,8 +105,8 @@ def check_code_signature(sock, path, given=None):
         raise _untrusted(
             shown,
             'the process serving it isn\'t the signed credential daemon '
-            f'(OSStatus {status}). Install the signed release with "aws '
-            'configure credential-daemon install"',
+            f'(OSStatus {status})',
+            situation=SocketSituation.UNSIGNED_DAEMON,
         )
     if status != 0:
         raise _untrusted(

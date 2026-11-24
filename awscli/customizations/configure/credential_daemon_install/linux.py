@@ -14,7 +14,8 @@ import subprocess
 import sys
 import tempfile
 
-from awscli.botocore.credential_daemon import strip_control_characters
+from botocore.credential_daemon.text import strip_control_characters
+
 from awscli.customizations.configure.credential_daemon_install.host import (
     LINUX_ARCHITECTURES,
     LINUX_TEMP_ROOTS,

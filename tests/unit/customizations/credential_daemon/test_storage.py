@@ -6,11 +6,8 @@ import sys
 
 import botocore.session
 import pytest
-from botocore.credential_daemon import (
-    DEFAULT_TIMEOUT,
-    CredentialDaemonClient,
-    HomeSocketPath,
-)
+from botocore.credential_daemon.discovery import HomeSocketPath
+from botocore.credential_daemon.transport import DEFAULT_TIMEOUT
 from botocore.exceptions import (
     CredentialDaemonConnectionError,
     CredentialDaemonNotRunningError,
@@ -20,6 +17,9 @@ from botocore.exceptions import (
 )
 
 from awscli.compat import compat_shell_quote
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
 from awscli.customizations.credential_daemon.messages import PREVIEW_NOTICE
 from awscli.customizations.credential_daemon.storage.chooser import (
     CredentialStorageChooser,

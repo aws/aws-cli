@@ -12,15 +12,15 @@ import xml.etree.ElementTree as ElementTree
 from urllib.parse import unquote, urljoin, urlsplit
 
 from botocore import exceptions as botocore_exceptions
+from botocore.credential_daemon.codesign import (
+    CREDENTIAL_DAEMON_PACKAGE_ID,
+    CREDENTIAL_DAEMON_TEAM_ID,
+)
+from botocore.credential_daemon.text import strip_control_characters
 from urllib3.util.url import parse_url
 
 from awscli import __version__ as awscli_version
 from awscli.botocore.awsrequest import AWSRequest
-from awscli.botocore.credential_daemon import (
-    CREDENTIAL_DAEMON_PACKAGE_ID,
-    CREDENTIAL_DAEMON_TEAM_ID,
-    strip_control_characters,
-)
 from awscli.botocore.httpsession import URLLib3Session
 from awscli.botocore.utils import get_environ_proxies
 from awscli.customizations.exceptions import ConfigurationError

@@ -3,7 +3,6 @@
 """Profile rules for the credential daemon: the key, credential names and
 the config-file overlay."""
 
-import hashlib
 import re
 
 from botocore.configloader import load_config, raw_config_parse
@@ -14,28 +13,19 @@ from botocore.utils import SSO_ROLE_CONFIG_VARS
 CREDENTIAL_DAEMON_KEY = 'credential_daemon'
 # Keys read from the config file alone. session.full_config adds each
 # profile's keys from the credentials file over the config file's, but these
-# say where a profile's credentials are and where new ones go, and the CLI
-# writes them to the config file. SSOProvider's check that a profile agrees
-# with its sso-session also skips these keys, so adding one here changes both.
+# say where a profile's credentials are and where new ones go, and the tools
+# that set them write them to the config file. SSOProvider's check that a
+# profile agrees with its sso-session also skips these keys, so adding one
+# here changes both.
 CONFIG_FILE_ONLY_KEYS = (CREDENTIAL_DAEMON_KEY, 'credential_storage')
 
 
 CREDENTIAL_NAME_MAX_LENGTH = 64
 
 
-# The credential daemon has one name space for every type of credential, so
-# the names the CLI makes start with a tag for what's stored. Today each type
-# has its own place on disk, and [profile acme] and [sso-session acme] don't
-# clash.
-LOGIN_TAG = 'login.'
-KEYS_TAG = 'keys.'
-SSO_TAG = 'sso.'
-
-_HASH_LENGTH = 8
 _VALID_NAME = re.compile(
     rf'(?!\.)[A-Za-z0-9._-]{{1,{CREDENTIAL_NAME_MAX_LENGTH}}}'
 )
-_DISALLOWED_CHARACTER = re.compile(r'[^A-Za-z0-9._-]')
 
 
 def is_valid_credential_name(name):
@@ -141,44 +131,6 @@ def credential_daemon_value(profile_name, profile_config):
     return name
 
 
-def tagged_credential_name(tag, name):
-    """The credential name the CLI makes for ``name`` under ``tag``.
-
-    ``name`` is a profile or sso-session name, so it's always a string.
-    ``tag`` (``login.``, ``keys.`` or ``sso.``) goes in front of it, and a
-    valid result is returned unchanged: ``login.`` and ``dev`` give
-    ``login.dev``. Otherwise each disallowed character becomes ``-``, and
-    the name is cut to its first 55 characters.
-    Then ``-`` and the first 8 hex digits of the SHA-256 of the tagged
-    name are added, so names that convert to the same text (``me@corp``
-    and ``me-corp``) stay different: ``login.`` and ``me@corp`` give
-    ``login.me-corp-`` and 8 hex digits.
-
-    Two profiles can still get the same name, though it's unlikely: a
-    profile named ``me-corp-`` plus those 8 hex digits gives the same
-    name as ``me@corp``. Nothing prevents this, and both profiles then
-    share one daemon credential.
-    """
-    _check_name(name)
-    tagged = tag + name
-    if is_valid_credential_name(tagged):
-        return tagged
-    converted = _DISALLOWED_CHARACTER.sub('-', tagged)
-    digest = hashlib.sha256(tagged.encode('utf-8')).hexdigest()
-    kept = CREDENTIAL_NAME_MAX_LENGTH - _HASH_LENGTH - 1
-    return f'{converted[:kept]}-{digest[:_HASH_LENGTH]}'
-
-
-def _check_name(name):
-    # Callers pass profile and sso-session names, which are always strings.
-    if not isinstance(name, str):
-        raise TypeError(
-            f'A credential name must be a string, not {type(name).__name__}'
-        )
-    if not name:
-        raise ValueError('A credential name can\'t be empty')
-
-
 def is_sso_profile(profile_config):
     """Whether a profile signs in with SSO (``sso_session`` or
     ``sso_start_url``)."""
@@ -235,10 +187,3 @@ def get_credential_daemon_name(profile_name, profile_config):
 
 
 DAEMON_SOCKET_ENV_VAR = 'AWS_CREDENTIAL_DAEMON_SOCKET'
-
-
-# The tags the CLI adds with credential/tag to each credential it creates
-# or signs in, after the bootstrap. aws logout --all and aws sso logout
-# clear only credentials that carry them.
-CREATED_BY_TAG = 'created-by'
-CLI_TAGS = {CREATED_BY_TAG: 'aws-cli'}

@@ -18,8 +18,9 @@ if not hasattr(socket, 'AF_UNIX'):
         'The credential daemon uses Unix sockets', allow_module_level=True
     )
 
-from botocore.credential_daemon import CredentialDaemonClient
-
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
 from awscli.customizations.login.logout import LogoutCommand
 from tests import mock
 from tests.utils.credential_daemon import FakeCredentialDaemon

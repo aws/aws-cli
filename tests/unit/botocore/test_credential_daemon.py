@@ -14,54 +14,45 @@ import tempfile
 import botocore.credential_daemon
 import botocore.session
 import pytest
-from botocore.credential_daemon import (
+from botocore.credential_daemon.codesign import (
     CREDENTIAL_DAEMON_CODE_REQUIREMENT,
     CREDENTIAL_DAEMON_PACKAGE_ID,
     CREDENTIAL_DAEMON_TEAM_ID,
+    _CodeSigning,
+    check_code_signature,
+)
+from botocore.credential_daemon.config import (
+    credential_daemon_value,
+    full_config_with_config_file_keys,
+    get_credential_daemon_name,
+    is_valid_credential_name,
+    profiles_with_config_file_keys,
+)
+from botocore.credential_daemon.discovery import (
     HOME_SOCKET_DIR_NAME,
     HOME_SOCKET_FILE_NAME,
-    KEYS_TAG,
+    HomeSocketPath,
+    NoSocketPath,
+    check_home_socket,
+    default_socket_path,
+    home_socket_path,
+    socket_override,
+)
+from botocore.credential_daemon.transport import (
+    SocketChecks,
+    _Connection,
+    probe_socket,
+)
+from botocore.credential_daemon.trust import (
     LINUX_OWN_SOCKET_PATH,
-    LOGIN_TAG,
     MACOS_OWN_SOCKET_PATH,
     OVERFLOW_UID,
-    SSO_TAG,
-    START_HINT,
-    CredentialDaemonClient,
-    CredentialRow,
-    HomeSocketPath,
-    LogoutResult,
-    NoSocketPath,
-    SocketChecks,
-    Source,
-    Status,
-    check_code_signature,
-    check_home_socket,
+    _peer_uid,
     check_peer,
     check_socket,
     check_socket_folders,
-    credential_daemon_value,
-    credential_names,
-    credential_status,
-    default_socket_path,
-    find_credential_row,
-    full_config_with_config_file_keys,
-    get_credential_daemon_name,
-    home_socket_path,
-    is_logout_unsupported,
-    is_valid_credential_name,
-    own_socket_path,
-    probe_socket,
-    profiles_with_config_file_keys,
-    socket_discovery_notes,
-    socket_override,
-    start_hint,
     system_socket_paths,
-    tagged_credential_name,
 )
-from botocore.credential_daemon.codesign import _CodeSigning
-from botocore.credential_daemon.transport import _Connection
-from botocore.credential_daemon.trust import _peer_uid
 from botocore.exceptions import (
     CredentialDaemonConnectionError,
     CredentialDaemonError,
@@ -74,6 +65,34 @@ from botocore.exceptions import (
 )
 
 from awscli.compat import is_macos
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
+from awscli.customizations.credential_daemon.messages import (
+    START_HINT,
+    cli_advice_added,
+    start_hint,
+)
+from awscli.customizations.credential_daemon.model import (
+    CredentialRow,
+    LogoutResult,
+    Source,
+    Status,
+    credential_names,
+    credential_status,
+    find_credential_row,
+    is_logout_unsupported,
+)
+from awscli.customizations.credential_daemon.names import (
+    KEYS_TAG,
+    LOGIN_TAG,
+    SSO_TAG,
+    tagged_credential_name,
+)
+from awscli.customizations.credential_daemon.sockets import (
+    own_socket_path,
+    socket_discovery_notes,
+)
 from tests import mock
 from tests.markers import skip_if_windows
 from tests.utils.credential_daemon.skips import (
@@ -656,8 +675,10 @@ class TestDefaultSocketPath:
         connect = mock.Mock()
         monkeypatch.setattr(socket.socket, 'connect', connect)
         path = default_socket_path(environ=self._env(), platform='linux')
+        # The CLI's commands' words for it (with_cli_advice).
         with pytest.raises(CredentialDaemonNotRunningError) as e:
-            _Connection.open(path, 1)
+            with cli_advice_added():
+                _Connection.open(path, 1)
         assert connect.call_args_list == []
         assert str(e.value) == (
             'The credential daemon isn\'t running: there\'s no socket at '
@@ -673,8 +694,10 @@ class TestDefaultSocketPath:
         connect = mock.Mock()
         monkeypatch.setattr(socket.socket, 'connect', connect)
         path = default_socket_path(environ={}, platform='linux')
+        # The CLI's commands' words for it (with_cli_advice).
         with pytest.raises(CredentialDaemonNotRunningError) as e:
-            _Connection.open(path, 1)
+            with cli_advice_added():
+                _Connection.open(path, 1)
         assert connect.call_args_list == []
         assert str(e.value).startswith(
             'The credential daemon isn\'t running: HOME isn\'t an absolute '
@@ -688,8 +711,10 @@ class TestDefaultSocketPath:
         missing = sock_dir / 'gone' / 'missing-daemon.sock'
         link.symlink_to(missing)
         path = default_socket_path(environ=self._env(), platform='linux')
+        # The CLI's commands' words for it (with_cli_advice).
         with pytest.raises(CredentialDaemonNotRunningError) as e:
-            _Connection.open(path, 1)
+            with cli_advice_added():
+                _Connection.open(path, 1)
         assert str(e.value) == (
             f'The credential daemon isn\'t running: {link} points to '
             f'{missing}, which isn\'t there. {START_HINT} If you uninstalled '
@@ -713,8 +738,10 @@ class TestDefaultSocketPath:
         for sock in self._sockets:
             sock.close()
         path = default_socket_path(environ=self._env(), platform='linux')
+        # The CLI's commands' words for it (with_cli_advice).
         with pytest.raises(CredentialDaemonNotRunningError) as e:
-            _Connection.open(path, 1)
+            with cli_advice_added():
+                _Connection.open(path, 1)
         assert str(e.value) == (
             f'The credential daemon isn\'t running: can\'t connect to {link}: '
             'Connection refused.'
@@ -2491,7 +2518,9 @@ _UNSHARE_CLIENT = '''
 import sys
 sys.path.insert(0, sys.argv[1])
 import awscli  # noqa: F401 (makes the bundled botocore importable)
-from botocore.credential_daemon import CredentialDaemonClient
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
 from botocore.exceptions import CredentialDaemonError
 try:
     CredentialDaemonClient(socket_path=sys.argv[2]).list_credentials()

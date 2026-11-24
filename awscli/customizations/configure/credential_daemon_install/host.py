@@ -13,6 +13,7 @@ import sys
 import time
 
 from botocore.credential_daemon.client import CredentialDaemonClient
+from botocore.credential_daemon.text import strip_control_characters
 from botocore.exceptions import (
     CredentialDaemonConnectionError,
     CredentialDaemonError,
@@ -21,7 +22,6 @@ from botocore.exceptions import (
 )
 from botocore.utils import original_ld_library_path
 
-from awscli.botocore.credential_daemon import strip_control_characters
 from awscli.customizations.configure.credential_daemon_install.links import (
     LINK_COMMAND,
     link_as_user,

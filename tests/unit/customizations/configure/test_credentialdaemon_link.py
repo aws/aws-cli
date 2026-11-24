@@ -891,7 +891,7 @@ class TestCreateHomeLinkLeavesTheFolder:
     ):
         # Ubuntu's private user groups: a umask of 002 leaves a new ~/.aws
         # 0775. Every client dials the link in it, before and after link.
-        from botocore.credential_daemon import check_home_socket
+        from botocore.credential_daemon.discovery import check_home_socket
 
         old = os.umask(0o002)
         try:

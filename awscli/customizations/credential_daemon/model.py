@@ -1,6 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Records and statuses the credential daemon returns."""
+"""Records and statuses the credential daemon returns to the CLI's
+commands."""
 
 import collections
 import enum
@@ -127,21 +128,6 @@ def credential_names(rows, signed_out=True):
         for row in rows
         if isinstance(row.raw, dict) and (signed_out or not row.signed_out)
     }
-
-
-class SocketChecks(enum.Enum):
-    """How much a connection checks before anything is sent on it.
-
-    ``FULL``, for every call that sends a secret or starts a sign-in, runs
-    every check, including the code signature check on macOS at every
-    socket. ``PEER``, for the credential provider's credential/get, which
-    sends only a credential's name, runs the socket's folder and owner
-    checks and the peer uid check, but not the code signature check.
-    Neither level turns the checks off.
-    """
-
-    FULL = 'full'
-    PEER = 'peer'
 
 
 # What credential/logout says happened at the identity provider, in its

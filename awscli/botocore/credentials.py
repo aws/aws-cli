@@ -40,25 +40,15 @@ from botocore.credential_daemon.config import (
     is_sso_profile,
     is_sso_profile_without_role,
 )
-from botocore.credential_daemon.messages import (
-    USE_FILES_HERE_ENV_HINT,
-    USE_FILES_HERE_HINT,
-    start_hint,
-    unavailable_here_message,
-)
-from botocore.credential_daemon.model import (
-    SocketChecks,
-    Source,
-    find_credential_row,
-)
+from botocore.credential_daemon.messages import unavailable_here_message
 from botocore.credential_daemon.text import strip_control_characters
+from botocore.credential_daemon.transport import SocketChecks
 from botocore.exceptions import (
     ClientError,
     ConfigNotFound,
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonCredentialUnusableError,
     CredentialDaemonError,
-    CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
     CredentialDaemonProviderUnavailableError,
     CredentialDaemonReauthRequiredError,
@@ -250,6 +240,7 @@ class ProfileProviderBuilder:
                 self._session
             ),
             profile_name=profile_name,
+            event_emitter=self._session.get_component('event_emitter'),
         )
 
     def _create_process_provider(self, profile_name):
@@ -2612,11 +2603,12 @@ def _resolve_sso_session_reference(profile_config, sso_sessions):
     session = sso_sessions[sso_session_name]
     for config_var, val in session.items():
         # Validate any keys referenced in both profile and sso_session match.
-        # The CLI's own keys, credential_storage and credential_daemon, aren't
-        # SSO settings, so a different value on the profile isn't a conflict.
-        # aws sso login follows the sso-session's credential_storage for every
-        # profile that uses it. The profile's credential_daemon names its own
-        # credential, and the merged config here never reaches it.
+        # The keys that say where credentials are, credential_storage and
+        # credential_daemon, aren't SSO settings, so a different value on the
+        # profile isn't a conflict. A sign-in for the sso-session follows its
+        # credential_storage for every profile that uses it. The profile's
+        # credential_daemon names its own credential, and the merged config
+        # here never reaches it.
         if (
             config_var not in CONFIG_FILE_ONLY_KEYS
             and config.get(config_var, val) != val
@@ -2863,12 +2855,17 @@ class CredentialDaemonProvider(CredentialProvider):
     METHOD = 'credential-daemon'
 
     def __init__(
-        self, load_config, profile_name, credential_daemon_client=None
+        self,
+        load_config,
+        profile_name,
+        credential_daemon_client=None,
+        event_emitter=None,
     ):
         super().__init__()
         self._load_config = load_config
         self._profile_name = profile_name
         self._credential_daemon_client = credential_daemon_client
+        self._event_emitter = event_emitter
 
     def load(self):
         profiles = self._load_config().get('profiles', {})
@@ -2918,10 +2915,11 @@ class CredentialDaemonProvider(CredentialProvider):
             credential_name=name,
             account_id=account_id,
             role_name=role_name,
+            event_emitter=self._event_emitter,
         )
         metadata = fetcher.fetch_credentials()
-        # botocore's default refresh windows, as for LoginProvider, until the
-        # CLI adopts the newer refresh rules.
+        # botocore's default refresh windows, as for LoginProvider, until
+        # the newer refresh rules are adopted.
         return RefreshableCredentials.create_from_metadata(
             metadata,
             refresh_using=fetcher.fetch_credentials,
@@ -2929,18 +2927,16 @@ class CredentialDaemonProvider(CredentialProvider):
         )
 
 
-# The command that signs in again, by the source in a credential/list row.
-# Only aws login: in this release aws sso login writes its session to files
-# only. For example, 'aws sso login --profile acme' on a profile with
-# credential_daemon = sso.acme leaves the daemon credential as it was, and
-# the next call fails the same way. SSO rows get _sso_advice instead.
-_SIGN_IN_COMMANDS = {
-    Source.AWS_LOGIN: 'aws login',
-}
-
-
 class CredentialDaemonFetcher:
-    """Fetches one daemon credential's short-lived credentials."""
+    """Fetches one daemon credential's short-lived credentials.
+
+    A failed fetch raises the client's error, reworded for the profile
+    where the customer can fix it. Before it's raised, the
+    ``explain-credential-daemon-error`` event lets a tool replace it with
+    its own advice, such as the commands that sign in again. Its handlers
+    get ``error``, ``client``, ``profile_name`` and ``credential_name``,
+    and the first error one returns is raised instead.
+    """
 
     def __init__(
         self,
@@ -2949,6 +2945,7 @@ class CredentialDaemonFetcher:
         credential_name,
         account_id=None,
         role_name=None,
+        event_emitter=None,
     ):
         # ``account_id`` and ``role_name`` are an SSO profile's, sent
         # together (CredentialDaemonProvider decides).
@@ -2957,6 +2954,7 @@ class CredentialDaemonFetcher:
         self._credential_name = credential_name
         self._account_id = account_id
         self._role_name = role_name
+        self._event_emitter = event_emitter
 
     def fetch_credentials(self):
         """Return the credentials as metadata."""
@@ -2967,7 +2965,10 @@ class CredentialDaemonFetcher:
                 role_name=self._role_name,
             )
         except CredentialDaemonError as e:
-            raise self._explain(e) from e
+            advised = self._advised(self._explain(e))
+            if advised is e:
+                raise
+            raise advised from e
         metadata = self._to_metadata(result)
         # One fetch is one credential/get, so the user agent names only the
         # provider. A per-source ID would need the credential daemon to
@@ -2975,33 +2976,31 @@ class CredentialDaemonFetcher:
         register_feature_id('CREDENTIAL_DAEMON')
         return metadata
 
+    def _advised(self, error):
+        """The error a handler of ``explain-credential-daemon-error``
+        returns for ``error``, or ``error`` itself."""
+        if self._event_emitter is None:
+            return error
+        _, advised = self._event_emitter.emit_until_response(
+            'explain-credential-daemon-error',
+            error=error,
+            client=self._client,
+            profile_name=self._profile_name,
+            credential_name=self._credential_name,
+        )
+        # A handler that returns anything but an error, such as a string,
+        # leaves the error as it is.
+        return advised if isinstance(advised, Exception) else error
+
     def _explain(self, error):
         """Reword the errors a customer can fix, for this profile."""
         profile = self._shown_profile
         if isinstance(error, CredentialDaemonUnsupportedPlatformError):
             # Such as Windows: starting or installing the credential daemon
-            # can't help, so only files can.
-            hint = USE_FILES_HERE_HINT
-            stored = os.environ.get('AWS_CREDENTIAL_STORAGE', '')
-            if stored.strip().lower() == 'daemon':
-                # The variable wins over the profile, so editing the profile
-                # alone would be refused again at the next sign-in.
-                hint = USE_FILES_HERE_ENV_HINT
+            # can't help.
             return type(error)(
-                error_msg=unavailable_here_message(
-                    f"profile '{profile}'", hint
-                )
+                error_msg=unavailable_here_message(f"profile '{profile}'")
             )
-        if isinstance(error, CredentialDaemonNotRunningError):
-            # The client's message names the socket and the OS error or
-            # the timeout that fired. A timeout counts as not running too.
-            # In the advisory refresh window, botocore keeps the credentials
-            # it has.
-            # The new error's message holds the hint, so nothing adds
-            # another.
-            hint = start_hint(error)
-            message = f'{error} {hint}' if hint else str(error)
-            return type(error)(error_msg=message, hint='')
         # The rest keep the credential daemon's code, data and message; each
         # class's fmt builds the message from its fields.
         reply = {
@@ -3010,11 +3009,17 @@ class CredentialDaemonFetcher:
             'daemon_message': error.daemon_message,
         }
         if isinstance(error, CredentialDaemonReauthRequiredError):
-            return type(error)(advice=self._reauth_message(), **reply)
+            return type(error)(
+                advice=(
+                    f"The credential for profile '{profile}' needs a new "
+                    "sign-in."
+                ),
+                **reply,
+            )
         if isinstance(error, CredentialDaemonCredentialNotFoundError):
             return type(error)(
                 credential_name=self._credential_name,
-                advice=self._not_found_advice(),
+                advice=f"Create it again for profile '{profile}'.",
                 **reply,
             )
         if isinstance(error, CredentialDaemonProviderUnavailableError):
@@ -3025,6 +3030,10 @@ class CredentialDaemonFetcher:
                 profile=profile,
                 **reply,
             )
+        # Not running, a timeout included, keeps the client's message,
+        # which names the socket and the OS error or the timeout that
+        # fired. In the advisory refresh window, botocore keeps the
+        # credentials it has.
         return error
 
     @property
@@ -3032,121 +3041,6 @@ class CredentialDaemonFetcher:
         # Profile names can hold control characters, so every message
         # shows the name without them.
         return strip_control_characters(self._profile_name)
-
-    def _reauth_message(self):
-        """The advice comes only from what the credential holds, as the
-        credential daemon's row says it. When the row can't say, nothing is
-        guessed from the profile's config."""
-        profile = self._shown_profile
-        list_worked, source = self._listed_source()
-        if source == Source.IAM_USER:
-            # Signing in with aws login would put an aws login session
-            # behind a profile that held access keys.
-            return (
-                f"The access keys for profile '{profile}' can't be used. "
-                f'{self._keys_advice()}'
-            )
-        if source == Source.SSO:
-            return (
-                f"Session for profile '{profile}' has ended. "
-                f'{self._sso_advice()}'
-            )
-        command = _SIGN_IN_COMMANDS.get(source)
-        if command is not None:
-            return (
-                f"Session for profile '{profile}' has ended. Run "
-                f"'{command} --profile {profile}'."
-            )
-        # Nothing says what it holds, so it isn't called a session.
-        message = f"The credential for profile '{profile}' can't be used"
-        if not list_worked:
-            message += (
-                ', and the CLI couldn\'t ask the credential daemon how it '
-                'was stored'
-            )
-        return f'{message}. {self._sign_in_again()}'
-
-    def _not_found_advice(self):
-        """As for ``_reauth_message``: the row's source, if the credential
-        daemon still lists one, or every way to sign in."""
-        profile = self._shown_profile
-        source = self._source()
-        if source == Source.IAM_USER:
-            return self._keys_advice()
-        if source == Source.SSO:
-            return self._sso_advice()
-        command = _SIGN_IN_COMMANDS.get(source)
-        if command is not None:
-            return f"Run '{command} --profile {profile}'."
-        return self._sign_in_again()
-
-    def _source(self):
-        """The credential's source from the credential daemon's list, or
-        None if it can't say. Only a failed credential/get asks."""
-        return self._listed_source()[1]
-
-    def _listed_source(self):
-        """Whether the credential daemon's list worked, and the
-        credential's source from it (None if its row is missing or has
-        none)."""
-        try:
-            rows = self._client.list_credentials()
-        except CredentialDaemonError as e:
-            logger.debug('No credential list for the advice: %s', e)
-            return False, None
-        row = find_credential_row(rows, self._credential_name)
-        return True, None if row is None else row.source
-
-    def _keys_advice(self):
-        """How to get a profile whose access keys the credential daemon
-        holds working again.
-
-        In this release aws configure stores keys in the credential daemon
-        only for a new profile. For example, 'aws configure --profile dev'
-        on a profile with credential_daemon = keys.dev writes
-        ~/.aws/credentials, credential_daemon still wins, and the same error
-        comes back. So the advice names only the two ways that work: files
-        once credential_daemon is gone, or a new profile."""
-        profile = self._shown_profile
-        return (
-            'To use files for it, remove credential_daemon from the profile, '
-            f"then enter its keys with 'aws configure --profile {profile}'. "
-            "Or store them in a new profile with 'aws configure --profile "
-            "NEW-NAME'."
-        )
-
-    def _sso_advice(self):
-        """How to get an SSO profile whose credential the credential daemon
-        holds working again.
-
-        In this release the CLI never stores an SSO credential in the
-        credential daemon, so another tool made it, such as sso.acme behind
-        a hand-written profile. aws sso login writes files only, so it helps
-        only once credential_daemon is gone from the profile."""
-        profile = self._shown_profile
-        name = strip_control_characters(self._credential_name)
-        return (
-            'Sign in again with the tool that stored credential '
-            f"'{name}', or remove credential_daemon from the profile and "
-            f"run 'aws sso login --profile {profile}'."
-        )
-
-    def _sign_in_again(self):
-        """Every way to sign in, for when nothing says which one the
-        credential used.
-
-        Only the ways that work in this release: aws login, or files once
-        credential_daemon is gone. For example, a profile with
-        credential_daemon = keys.gone that the credential daemon doesn't
-        have: 'aws configure --profile gone' alone writes
-        ~/.aws/credentials and credential_daemon still wins, and aws sso
-        login writes files only."""
-        profile = self._shown_profile
-        return (
-            f"Sign in again with 'aws login --profile {profile}', or remove "
-            'credential_daemon from the profile and enter its keys with '
-            f"'aws configure --profile {profile}'."
-        )
 
     def _to_metadata(self, result):
         # The credential daemon's reply fields (credential/get in the SEP).
@@ -3163,7 +3057,7 @@ class CredentialDaemonFetcher:
             raise self._bad_reply('material.type is missing')
         if material_type != 'session_credentials':
             # A newer credential daemon may serve other material, such as a
-            # bearer token, that this CLI can't use.
+            # bearer token, that this client can't use.
             raise CredentialDaemonUnsupportedMaterialError(
                 material_type=strip_control_characters(material_type),
                 credential_name=self._credential_name,

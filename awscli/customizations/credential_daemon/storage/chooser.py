@@ -5,22 +5,28 @@
 import os
 import sys
 
-from botocore.credential_daemon import (
+from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
-    CredentialDaemonClient,
-    default_socket_path,
-    socket_discovery_notes,
-    socket_override,
-    strip_control_characters,
+    DAEMON_SOCKET_ENV_VAR,
 )
-from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
+from botocore.credential_daemon.discovery import (
+    default_socket_path,
+    socket_override,
+)
+from botocore.credential_daemon.text import strip_control_characters
 
 from awscli.compat import compat_shell_quote
 from awscli.customizations.configure import profile_to_section
 from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     print_preview_notice,
+)
+from awscli.customizations.credential_daemon.sockets import (
+    socket_discovery_notes,
 )
 from awscli.customizations.credential_daemon.storage.kinds import (
     CredentialKind,

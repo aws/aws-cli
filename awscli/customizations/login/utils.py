@@ -17,7 +17,7 @@ from enum import Enum
 
 from awscrt.crypto import EC, ECExportFormat, ECType
 from botocore.compat import parse_qsl
-from botocore.credential_daemon import strip_control_characters
+from botocore.credential_daemon.text import strip_control_characters
 from botocore.useragent import register_feature_id
 from dateutil.tz.tz import tzutc
 

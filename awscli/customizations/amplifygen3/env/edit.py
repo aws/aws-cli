@@ -195,7 +195,7 @@ def _validate_auth_config_path(value):
             f'--auth-config: no such file: {path}. Pass the path to an '
             'auth config file: a JSONC object like backend.auth in amplify.jsonc.'
         )
-    problems = validate_auth_config(path)
+    problems = validate_auth_config(path, to_service=True)
     if problems:
         detail = '\n'.join(f'  - {problem}' for problem in problems)
         raise ValidationError(

@@ -3046,13 +3046,21 @@ def _warn_untrusted_origins(out, endpoint, origin):
     )
 
 
+#: The prefixes a frontend build tool exposes to browser code: Vite's
+#: ``import.meta.env.VITE_*`` and Next.js's ``process.env.NEXT_PUBLIC_*``. The
+#: backend URL and publishable key are public, so each is also set under both.
+PUBLIC_ENV_PREFIXES = ("VITE_", "NEXT_PUBLIC_")
+
+
 def _frontend_env(out, backend_data, port, host_env=None):
     """The dev server's env: the caller's env, PORT, the variable that gives it a
     host when nothing sets one (`host_env`, framework.DevServer.host_env), and the
-    local backend's variables.
+    local backend's variables, each also under the PUBLIC_ENV_PREFIXES names so
+    browser code can read them without a mapping of its own.
 
     A backend variable the customer already set wins, so they can point the
-    frontend elsewhere. With no booted backend only PORT is added.
+    frontend elsewhere; a prefixed copy the customer did not set takes the value
+    of its unprefixed name. With no booted backend only PORT is added.
     """
     env = dict(os.environ)
     env[FRONTEND_PORT_ENV] = str(port)
@@ -3071,6 +3079,8 @@ def _frontend_env(out, backend_data, port, host_env=None):
             )
         else:
             env[name] = value
+        for prefix in PUBLIC_ENV_PREFIXES:
+            env.setdefault(prefix + name, env[name])
     return env
 
 
@@ -3084,7 +3094,8 @@ def _run_frontend(args, out, backend_data=None, frontend=None):
     backend was also booted it keeps running in its container (stop it later with
     ``aws amplifygen3 local stop``), and its endpoint + the local publishable key
     are passed to the dev server as ``AMPLIFY_BACKEND_URL`` /
-    ``AMPLIFY_BACKEND_PUBLISHABLE_KEY``. Returns the dev server's exit code.
+    ``AMPLIFY_BACKEND_PUBLISHABLE_KEY``, and as their ``VITE_`` and
+    ``NEXT_PUBLIC_`` copies. Returns the dev server's exit code.
 
     The dev server is its own process group, recorded (PID and port) in
     amplify.local.json while it runs, so ``local stop`` can end it and everything
@@ -3122,7 +3133,11 @@ def _run_frontend(args, out, backend_data=None, frontend=None):
     data = {"command": dev_cmd, "port": frontend.port, "host": frontend.host}
     if backend_data and backend_data.get("endpoint"):
         data["backend_endpoint"] = backend_data["endpoint"]
-        data["backend_env"] = [BACKEND_URL_ENV, BACKEND_PUBLISHABLE_KEY_ENV]
+        data["backend_env"] = [
+            prefix + name
+            for name in (BACKEND_URL_ENV, BACKEND_PUBLISHABLE_KEY_ENV)
+            for prefix in ("",) + PUBLIC_ENV_PREFIXES
+        ]
         if frontend.origins:
             data["trusted_origins"] = frontend.origins
     if frontend.host_note:
@@ -3386,7 +3401,10 @@ class LocalRunCommand(LocalBaseCommand):
         '- ``deploy``: your frontend dev server (the ``dev`` script in '
         'package.json), in the foreground, given the local backend URL and '
         'publishable key as AMPLIFY_BACKEND_URL and '
-        'AMPLIFY_BACKEND_PUBLISHABLE_KEY.\n'
+        'AMPLIFY_BACKEND_PUBLISHABLE_KEY, and as their VITE_ and NEXT_PUBLIC_ '
+        'copies (VITE_AMPLIFY_BACKEND_URL, NEXT_PUBLIC_AMPLIFY_BACKEND_URL, ...) '
+        'that browser code can read. A variable already set in your '
+        'environment is kept.\n'
         '\n'
         'With both, the backend starts first. With no amplify.jsonc, '
         '``aws amplifygen3 local run`` fails: ``aws amplifygen3 local init`` '

@@ -5242,7 +5242,8 @@ class TestRunFrontendBackendEnv(_ChdirTmp):
             run_mod.BACKEND_URL_ENV,
             run_mod.BACKEND_PUBLISHABLE_KEY_ENV,
         ):
-            os.environ.pop(name, None)
+            for prefix in ("",) + run_mod.PUBLIC_ENV_PREFIXES:
+                os.environ.pop(prefix + name, None)
 
     def _env_passed(self, backend_data):
         with patch.object(run_mod, "subprocess") as sp:
@@ -5257,6 +5258,25 @@ class TestRunFrontendBackendEnv(_ChdirTmp):
         self.assertEqual(env["AMPLIFY_BACKEND_URL"], "http://localhost:3001")
         self.assertEqual(
             env["AMPLIFY_BACKEND_PUBLISHABLE_KEY"], "hpk_v1.local"
+        )
+
+    def test_sets_the_vite_and_next_public_copies(self):
+        env = self._env_passed(self._BACKEND)
+        for prefix in ("VITE_", "NEXT_PUBLIC_"):
+            self.assertEqual(
+                env[prefix + "AMPLIFY_BACKEND_URL"], "http://localhost:3001"
+            )
+            self.assertEqual(
+                env[prefix + "AMPLIFY_BACKEND_PUBLISHABLE_KEY"], "hpk_v1.local"
+            )
+
+    def test_copies_follow_a_customer_value_unless_set_themselves(self):
+        os.environ["AMPLIFY_BACKEND_URL"] = "https://mine.example"
+        os.environ["VITE_AMPLIFY_BACKEND_URL"] = "https://vite.example"
+        env = self._env_passed(self._BACKEND)
+        self.assertEqual(env["VITE_AMPLIFY_BACKEND_URL"], "https://vite.example")
+        self.assertEqual(
+            env["NEXT_PUBLIC_AMPLIFY_BACKEND_URL"], "https://mine.example"
         )
 
     def test_inherits_the_callers_environment(self):
@@ -5275,8 +5295,9 @@ class TestRunFrontendBackendEnv(_ChdirTmp):
     def test_no_backend_sets_nothing(self):
         for backend_data in (None, {}):
             env = self._env_passed(backend_data)
-            self.assertNotIn("AMPLIFY_BACKEND_URL", env)
-            self.assertNotIn("AMPLIFY_BACKEND_PUBLISHABLE_KEY", env)
+            for prefix in ("", "VITE_", "NEXT_PUBLIC_"):
+                self.assertNotIn(prefix + "AMPLIFY_BACKEND_URL", env)
+                self.assertNotIn(prefix + "AMPLIFY_BACKEND_PUBLISHABLE_KEY", env)
 
     def test_database_url_is_not_set(self):
         os.environ.pop("DATABASE_URL", None)

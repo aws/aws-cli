@@ -186,7 +186,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 253,
-                    "description": "The parent cookie domain to scope cookies to, e.g. `.example.com`. Omit to let the auth server derive it from the base URL.",
+                    "description": "The parent cookie domain to scope cookies to, e.g. `.example.com`. Omit to let the auth server derive it from the base URL. A deployment refuses a domain that is not the backend's own host, one of the branch's associated domains, or a parent of one; a public suffix; a parent of the backend's host (other backends share it); and a zone other customers' hosts share, such as `amplify.app` (use your app's `<branch>--<app-id>.amplify.app` or a domain you own).",
                     "pattern": "^\\.?[a-zA-Z0-9.-]+$"
                 }
             },
@@ -415,7 +415,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
-                    "description": "Stable, URL-safe identifier for this provider, used in the sign-in route (`/sign-in/oauth2/<providerId>`). Must be unique across the list.",
+                    "description": "Stable, URL-safe identifier for this provider: a sign-in names it as its provider (`POST /auth/sign-in/social`), and it ends the callback URL (`/auth/callback/<providerId>`). A deployment refuses a list in which two providers share one.",
                     "pattern": "^[a-zA-Z0-9_-]+$"
                 },
                 "name": {
@@ -478,7 +478,7 @@
                 }
             },
             "additionalProperties": false,
-            "description": "A single generic OAuth 2.0 / OpenID Connect provider.\n\nSupply EITHER `discoveryUrl` OR the endpoints explicitly (`authorizationUrl` + `tokenUrl`, plus `userInfoUrl` for a non-OIDC provider). The auth server rejects, at boot, a provider that supplies neither."
+            "description": "A single generic OAuth 2.0 / OpenID Connect provider.\n\nSupply EITHER `discoveryUrl` OR the endpoints explicitly (`authorizationUrl` + `tokenUrl`, plus `userInfoUrl` for a non-OIDC provider). A deployment refuses a provider that supplies neither, since no one could sign in with it."
         },
         "HostedUiConfiguration": {
             "type": "object",
@@ -506,7 +506,7 @@
                 },
                 "disableSignUp": {
                     "type": "boolean",
-                    "description": "When true, a magic link for an email with no account does not create one: the link is refused instead."
+                    "description": "When true, a magic link for an email with no account does not create one: no link is sent (the request is answered as for an account), and a link opened for an address with no account is refused."
                 }
             },
             "additionalProperties": false,

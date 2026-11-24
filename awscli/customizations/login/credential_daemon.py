@@ -15,19 +15,16 @@ import sys
 from collections import namedtuple
 
 from botocore.configloader import load_config
-from botocore.credential_daemon import (
+from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
-    LOGIN_TAG,
-    Source,
-    Status,
     credential_daemon_value,
-    end_sentence,
-    find_credential_row,
-    is_logout_unsupported,
+    is_sso_profile_without_role,
     is_valid_credential_name,
+)
+from botocore.credential_daemon.text import (
+    end_sentence,
     strip_control_characters,
 )
-from botocore.credential_daemon.config import is_sso_profile_without_role
 from botocore.exceptions import (
     BotoCoreError,
     CredentialDaemonApprovalRequiredError,
@@ -64,6 +61,13 @@ from awscli.customizations.credential_daemon.messages import (
     warn_copy_left_on_unsupported_platform,
     warn_ignored_next_to_daemon,
 )
+from awscli.customizations.credential_daemon.model import (
+    Source,
+    Status,
+    find_credential_row,
+    is_logout_unsupported,
+)
+from awscli.customizations.credential_daemon.names import LOGIN_TAG
 from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.sessions import (
     is_credential_daemon_workaround,

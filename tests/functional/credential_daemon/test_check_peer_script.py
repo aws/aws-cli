@@ -155,14 +155,16 @@ def test_another_users_socket_never_passes_the_peer_check(private_dir, capsys):
             return st
 
         with (
-            mock.patch.object(script.cd, 'check_socket', side_effect=refused),
+            mock.patch.object(
+                script.trust, 'check_socket', side_effect=refused
+            ),
             # check_peer, through the script's module, is in the trust module.
             mock.patch(
                 'botocore.credential_daemon.trust._peer_uid',
                 return_value=other,
             ),
             mock.patch.object(
-                script.cd, 'checks_code_signature', return_value=False
+                script.codesign, 'checks_code_signature', return_value=False
             ),
             mock.patch('os.lstat', owned_by_other),
         ):
@@ -192,25 +194,22 @@ def run_at_macos_system_socket(script, fake, owners, peer=0, signature=None):
         fields[4] = uid
         return os.stat_result(fields)
 
-    system = {fake.socket_path}
     with (
-        mock.patch(
-            'botocore.credential_daemon.trust.system_socket_paths',
-            return_value=system,
-        ),
-        mock.patch(
-            'botocore.credential_daemon.trust._system_socket_root_only',
-            return_value=True,
+        mock.patch.object(
+            script.trust,
+            'system_socket_paths',
+            return_value={fake.socket_path},
         ),
         mock.patch.object(
-            script.cd, 'checks_code_signature', return_value=True
+            script.trust, '_system_socket_root_only', return_value=True
         ),
         mock.patch.object(
-            script.cd, 'check_code_signature', side_effect=signature
+            script.codesign, 'checks_code_signature', return_value=True
+        ),
+        mock.patch.object(
+            script.codesign, 'check_code_signature', side_effect=signature
         ) as sig,
-        mock.patch(
-            'botocore.credential_daemon.trust._peer_uid', return_value=peer
-        ),
+        mock.patch.object(script.trust, '_peer_uid', return_value=peer),
         mock.patch('os.lstat', owned),
     ):
         rc = script.main([fake.socket_path])
@@ -246,14 +245,11 @@ def test_macos_system_socket_refuses_an_unsigned_daemon(private_dir, capsys):
         socket_path=str(private_dir / 'credsd' / 'credsd.sock')
     ) as fake:
         folder = os.path.dirname(fake.socket_path)
-        unsigned = CredentialDaemonUntrustedSocketError(
-            error_msg=(
-                'The CLI didn\'t trust the credential daemon socket '
-                f'{fake.socket_path}, so it sent nothing to it: the process '
-                'serving it isn\'t the signed credential daemon (OSStatus '
-                '-67062). Install the signed release with "aws configure '
-                'credential-daemon install".'
-            )
+        unsigned = script.codesign._untrusted(
+            fake.socket_path,
+            'the process serving it isn\'t the signed credential daemon '
+            '(OSStatus -67062)',
+            situation=script.codesign.SITUATION_UNSIGNED_DAEMON,
         )
         rc, _ = run_at_macos_system_socket(
             script, fake, {fake.socket_path: 0, folder: 0}, signature=unsigned

@@ -24,9 +24,9 @@ if not hasattr(socket, 'AF_UNIX'):
         'The credential daemon uses Unix sockets', allow_module_level=True
     )
 
-from botocore.credential_daemon import START_HINT
 from botocore.session import Session
 
+from awscli.customizations.credential_daemon.messages import START_HINT
 from awscli.customizations.credential_daemon.storage.chooser import (
     CredentialStorageChooser,
 )

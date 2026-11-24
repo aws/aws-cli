@@ -1,0 +1,242 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+"""The CLI's advice on the credential provider's errors: the commands that
+sign in again, store keys again, start the credential daemon, or use files
+instead.
+
+botocore's ``CredentialDaemonFetcher`` raises errors that name no command.
+Before it raises one, it emits ``explain-credential-daemon-error``, and
+``explain_error`` returns the error the CLI shows instead.
+"""
+
+import logging
+import os
+
+from botocore.credential_daemon.text import strip_control_characters
+from botocore.credential_daemon.transport import SocketChecks
+from botocore.exceptions import (
+    CredentialDaemonCredentialNotFoundError,
+    CredentialDaemonError,
+    CredentialDaemonNotRunningError,
+    CredentialDaemonReauthRequiredError,
+    CredentialDaemonUnsupportedPlatformError,
+)
+
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
+from awscli.customizations.credential_daemon.messages import (
+    USE_FILES_HERE_ENV_HINT,
+    USE_FILES_HERE_HINT,
+    start_hint,
+    unavailable_here_message,
+    with_cli_advice,
+)
+from awscli.customizations.credential_daemon.model import (
+    Source,
+    find_credential_row,
+)
+
+# The botocore client's logger, as before the split, so --debug output is
+# the same.
+logger = logging.getLogger('botocore.credential_daemon')
+
+EXPLAIN_ERROR_EVENT = 'explain-credential-daemon-error'
+
+# The command that signs in again, by the source in a credential/list row.
+# Only aws login: in this release aws sso login writes its session to files
+# only. For example, 'aws sso login --profile acme' on a profile with
+# credential_daemon = sso.acme leaves the daemon credential as it was, and
+# the next call fails the same way. SSO rows get _sso_advice instead.
+_SIGN_IN_COMMANDS = {
+    Source.AWS_LOGIN: 'aws login',
+}
+
+
+def register_credential_daemon_advice(event_handlers):
+    event_handlers.register(
+        EXPLAIN_ERROR_EVENT,
+        explain_error,
+        unique_id='credential_daemon_advice',
+    )
+
+
+def explain_error(error, client, profile_name, credential_name, **kwargs):
+    """The error to raise instead of ``error``, from the credential
+    provider's fetch for ``profile_name``, or None to raise it as it is."""
+    return _Advice(client, profile_name, credential_name).explain(error)
+
+
+class _Advice:
+    def __init__(self, client, profile_name, credential_name):
+        self._client = client
+        self._profile_name = profile_name
+        self._credential_name = credential_name
+
+    def explain(self, error):
+        """Reword the errors a customer can fix, for this profile."""
+        profile = self._shown_profile
+        if isinstance(error, CredentialDaemonUnsupportedPlatformError):
+            # Such as Windows: starting or installing the credential daemon
+            # can't help, so only files can.
+            hint = USE_FILES_HERE_HINT
+            stored = os.environ.get('AWS_CREDENTIAL_STORAGE', '')
+            if stored.strip().lower() == 'daemon':
+                # The variable wins over the profile, so editing the profile
+                # alone would be refused again at the next sign-in.
+                hint = USE_FILES_HERE_ENV_HINT
+            return type(error)(
+                error_msg=unavailable_here_message(
+                    f"profile '{profile}'", hint
+                )
+            )
+        if isinstance(error, CredentialDaemonNotRunningError):
+            # The new error's message holds the hint, so nothing adds
+            # another.
+            error = with_cli_advice(error)
+            hint = start_hint(error)
+            message = f'{error} {hint}' if hint else str(error)
+            return type(error)(error_msg=message, hint='')
+        reply = {
+            'code': error.code,
+            'data': error.data,
+            'daemon_message': error.daemon_message,
+        }
+        if isinstance(error, CredentialDaemonReauthRequiredError):
+            return type(error)(advice=self._reauth_message(), **reply)
+        if isinstance(error, CredentialDaemonCredentialNotFoundError):
+            return type(error)(
+                credential_name=self._credential_name,
+                advice=self._not_found_advice(),
+                **reply,
+            )
+        advised = with_cli_advice(error)
+        return None if advised is error else advised
+
+    @property
+    def _shown_profile(self):
+        # Profile names can hold control characters, so every message
+        # shows the name without them.
+        return strip_control_characters(self._profile_name)
+
+    def _reauth_message(self):
+        """The advice comes only from what the credential holds, as the
+        credential daemon's row says it. When the row can't say, nothing is
+        guessed from the profile's config."""
+        profile = self._shown_profile
+        list_worked, source = self._listed_source()
+        if source == Source.IAM_USER:
+            # Signing in with aws login would put an aws login session
+            # behind a profile that held access keys.
+            return (
+                f"The access keys for profile '{profile}' can't be used. "
+                f'{self._keys_advice()}'
+            )
+        if source == Source.SSO:
+            return (
+                f"Session for profile '{profile}' has ended. "
+                f'{self._sso_advice()}'
+            )
+        command = _SIGN_IN_COMMANDS.get(source)
+        if command is not None:
+            return (
+                f"Session for profile '{profile}' has ended. Run "
+                f"'{command} --profile {profile}'."
+            )
+        # Nothing says what it holds, so it isn't called a session.
+        message = f"The credential for profile '{profile}' can't be used"
+        if not list_worked:
+            message += (
+                ', and the CLI couldn\'t ask the credential daemon how it '
+                'was stored'
+            )
+        return f'{message}. {self._sign_in_again()}'
+
+    def _not_found_advice(self):
+        """As for ``_reauth_message``: the row's source, if the credential
+        daemon still lists one, or every way to sign in."""
+        profile = self._shown_profile
+        source = self._listed_source()[1]
+        if source == Source.IAM_USER:
+            return self._keys_advice()
+        if source == Source.SSO:
+            return self._sso_advice()
+        command = _SIGN_IN_COMMANDS.get(source)
+        if command is not None:
+            return f"Run '{command} --profile {profile}'."
+        return self._sign_in_again()
+
+    def _listed_source(self):
+        """Whether the credential daemon's list worked, and the
+        credential's source from it (None if its row is missing or has
+        none). Only a failed credential/get asks."""
+        try:
+            rows = self._list_credentials()
+        except CredentialDaemonError as e:
+            logger.debug('No credential list for the advice: %s', e)
+            return False, None
+        row = find_credential_row(rows, self._credential_name)
+        return True, None if row is None else row.source
+
+    def _list_credentials(self):
+        # botocore's provider client has no credential/list. List with a
+        # CLI client made as the provider makes its own: the same checks,
+        # and the socket looked up again, as every provider call does. A
+        # client that can list, such as a test's, lists itself.
+        lister = getattr(self._client, 'list_credentials', None)
+        if lister is None:
+            lister = CredentialDaemonClient(
+                checks=SocketChecks.PEER
+            ).list_credentials
+        return lister()
+
+    def _keys_advice(self):
+        """How to get a profile whose access keys the credential daemon
+        holds working again.
+
+        In this release aws configure stores keys in the credential daemon
+        only for a new profile. For example, 'aws configure --profile dev'
+        on a profile with credential_daemon = keys.dev writes
+        ~/.aws/credentials, credential_daemon still wins, and the same error
+        comes back. So the advice names only the two ways that work: files
+        once credential_daemon is gone, or a new profile."""
+        profile = self._shown_profile
+        return (
+            'To use files for it, remove credential_daemon from the profile, '
+            f"then enter its keys with 'aws configure --profile {profile}'. "
+            "Or store them in a new profile with 'aws configure --profile "
+            "NEW-NAME'."
+        )
+
+    def _sso_advice(self):
+        """How to get an SSO profile whose credential the credential daemon
+        holds working again.
+
+        In this release the CLI never stores an SSO credential in the
+        credential daemon, so another tool made it, such as sso.acme behind
+        a hand-written profile. aws sso login writes files only, so it helps
+        only once credential_daemon is gone from the profile."""
+        profile = self._shown_profile
+        name = strip_control_characters(self._credential_name)
+        return (
+            'Sign in again with the tool that stored credential '
+            f"'{name}', or remove credential_daemon from the profile and "
+            f"run 'aws sso login --profile {profile}'."
+        )
+
+    def _sign_in_again(self):
+        """Every way to sign in, for when nothing says which one the
+        credential used.
+
+        Only the ways that work in this release: aws login, or files once
+        credential_daemon is gone. For example, a profile with
+        credential_daemon = keys.gone that the credential daemon doesn't
+        have: 'aws configure --profile gone' alone writes
+        ~/.aws/credentials and credential_daemon still wins, and aws sso
+        login writes files only."""
+        profile = self._shown_profile
+        return (
+            f"Sign in again with 'aws login --profile {profile}', or remove "
+            'credential_daemon from the profile and enter its keys with '
+            f"'aws configure --profile {profile}'."
+        )

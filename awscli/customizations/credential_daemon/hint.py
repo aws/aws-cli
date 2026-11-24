@@ -22,7 +22,10 @@ module, which is large, loads only when the check runs.
 import logging
 import sys
 
-from botocore.credential_daemon import NoSocketPath, default_socket_path
+from botocore.credential_daemon.discovery import (
+    NoSocketPath,
+    default_socket_path,
+)
 
 from awscli.customizations.credential_daemon.messages import (
     display_path,

@@ -8,14 +8,25 @@ import contextlib
 import os
 import sys
 
-from botocore.credential_daemon import (
+from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
+    DAEMON_SOCKET_ENV_VAR,
+)
+from botocore.credential_daemon.discovery import (
+    NO_SOCKET_REMEDY,
     SHOWN_HOME_SOCKET,
+    SITUATION_DANGLING_LINK,
+    SITUATION_LINK_NOT_ANSWERING,
+    SITUATION_NO_SOCKET,
+    SITUATION_UNSIGNED_DAEMON,
+)
+from botocore.credential_daemon.messages import (
     approval_instructions,
-    end_sentence,
-    start_hint,
-    strip_control_characters,
     unavailable_here_message,
+)
+from botocore.credential_daemon.text import (
+    end_sentence,
+    strip_control_characters,
 )
 from botocore.exceptions import (
     CredentialDaemonError,
@@ -32,6 +43,123 @@ from awscli.utils import is_stdin_a_tty
 
 # What messages call it.
 CREDENTIAL_DAEMON = 'credential daemon'
+
+INSTALL_COMMAND = 'aws configure credential-daemon install'
+LINK_COMMAND = 'aws configure credential-daemon link'
+LINK_REMOVE_COMMAND = f'{LINK_COMMAND} --remove'
+# The one remedy every not-running message gives, as the SEP's NOT_RUNNING
+# remedy does: install the credential daemon, link its socket, or point the
+# variable at it. Messages build on it through START_HINT and NO_SOCKET_HINT,
+# or on its parts; don't word it anywhere else.
+INSTALL_REMEDY = f"install it with '{INSTALL_COMMAND}'"
+LINK_REMEDY = f"link its socket with '{LINK_COMMAND}'"
+SOCKET_ENV_VAR_REMEDY = f'set {DAEMON_SOCKET_ENV_VAR}'
+NOT_RUNNING_REMEDY = (
+    f'{INSTALL_REMEDY}, {LINK_REMEDY}, or {SOCKET_ENV_VAR_REMEDY}'
+)
+# What to do when the credential daemon isn't running or doesn't answer. It
+# may be installed but stopped, not installed, or not linked.
+START_HINT = f'Start the credential daemon, or {NOT_RUNNING_REMEDY}.'
+# What link says when no socket is there to link: the remedy without
+# linking.
+NO_SOCKET_TO_LINK_HINT = (
+    f'Start the credential daemon, or {INSTALL_REMEDY}, or '
+    f'{SOCKET_ENV_VAR_REMEDY}.'
+)
+# What to do when no location applies: nothing is at
+# ~/.aws/credential-daemon.sock and the variable isn't set, so there's
+# nothing to start.
+NO_SOCKET_HINT = f'To use the credential daemon, {NOT_RUNNING_REMEDY}.'
+# What to do when the process serving the socket isn't the signed
+# credential daemon (macOS).
+SIGNED_RELEASE_HINT = f'Install the signed release with "{INSTALL_COMMAND}".'
+# credential_storage = daemon would refuse the next sign-in too, so the hint
+# names it.
+USE_FILES_HERE_HINT = (
+    'To use it on this machine, use files for it: remove '
+    f'{CREDENTIAL_DAEMON_KEY} from the profile and any credential_storage = '
+    'daemon (or set it to file), then sign in again or enter its keys with '
+    "'aws configure'."
+)
+# USE_FILES_HERE_HINT, for when AWS_CREDENTIAL_STORAGE=daemon chose the
+# credential daemon: it wins over the profile.
+USE_FILES_HERE_ENV_HINT = (
+    'To use it on this machine, use files for it: remove '
+    f'{CREDENTIAL_DAEMON_KEY} from the profile and run the command again '
+    'with AWS_CREDENTIAL_STORAGE=file.'
+)
+
+
+def start_hint(error):
+    """What to tell the customer to do about ``error``, a not-running
+    error, or the empty string when its message already says it.
+
+    Most not-running errors get ``START_HINT``. Discovery's own errors,
+    such as no socket at all or a link to nothing, carry their own
+    (``with_cli_advice``).
+    """
+    hint = getattr(error, 'hint', None)
+    return START_HINT if hint is None else hint
+
+
+def uninstalled_link_hint():
+    """What to do about a link whose credential daemon is gone or
+    stopped."""
+    return (
+        f'{START_HINT} If you uninstalled it, remove the link with '
+        f"'{LINK_REMOVE_COMMAND}'."
+    )
+
+
+def with_cli_advice(error):
+    """``error``, a connection error from botocore's client, with the
+    CLI's advice for what was found at the socket (its ``situation``),
+    or ``error`` itself when there's none to add.
+
+    No socket and a link to nothing say what to do in the message, with
+    ``hint`` empty. A link nothing answers on gets its hint in ``hint``,
+    for ``start_hint``. A daemon that isn't the signed one is told to
+    install the signed release.
+    """
+    situation = getattr(error, 'situation', None)
+    if situation == SITUATION_NO_SOCKET:
+        # The CLI's remedy names its commands in place of botocore's.
+        message = str(error)
+        if message.endswith(f' {NO_SOCKET_REMEDY}'):
+            message = message[: -len(NO_SOCKET_REMEDY) - 1]
+        return _rebuilt(error, f'{message} {NO_SOCKET_HINT}', hint='')
+    if situation == SITUATION_DANGLING_LINK:
+        return _rebuilt(error, f'{error} {uninstalled_link_hint()}', hint='')
+    if situation == SITUATION_LINK_NOT_ANSWERING:
+        return _rebuilt(error, str(error), hint=uninstalled_link_hint())
+    if situation == SITUATION_UNSIGNED_DAEMON:
+        return _rebuilt(error, f'{error} {SIGNED_RELEASE_HINT}')
+    return error
+
+
+def _rebuilt(error, message, **fields):
+    # No situation: the advice is in, so a second pass adds nothing.
+    return type(error)(
+        error_msg=message,
+        code=error.code,
+        data=error.data,
+        daemon_message=error.daemon_message,
+        **fields,
+    )
+
+
+@contextlib.contextmanager
+def cli_advice_added():
+    """Raise a connection error from botocore's client again, as
+    ``with_cli_advice`` words it, with the same cause and traceback."""
+    try:
+        yield
+    except CredentialDaemonError as e:
+        advised = with_cli_advice(e)
+        if advised is e:
+            raise
+        raise advised.with_traceback(e.__traceback__) from e.__cause__
+
 
 # The errors a command reports as the credential daemon being unavailable:
 # nothing answers on the socket (NOT_RUNNING, a timeout included), the

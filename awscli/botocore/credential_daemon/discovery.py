@@ -7,11 +7,6 @@ import os
 
 from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
 from botocore.credential_daemon.host import Host
-from botocore.credential_daemon.messages import (
-    LINK_REMOVE_COMMAND,
-    NO_SOCKET_HINT,
-    START_HINT,
-)
 from botocore.credential_daemon.text import _os_error, strip_control_characters
 from botocore.exceptions import (
     CredentialDaemonNotRunningError,
@@ -25,29 +20,33 @@ logger = logging.getLogger('botocore.credential_daemon')
 
 # The one socket path the SDKs look at after the variable (SEP, Socket
 # location): ~/.aws/credential-daemon.sock, usually a link to the daemon's own
-# socket. `aws configure credential-daemon install`
-# creates the link, and `aws configure credential-daemon link` creates it
-# otherwise.
+# socket, which the tool that installs the daemon creates.
 HOME_SOCKET_DIR_NAME = '.aws'
 HOME_SOCKET_FILE_NAME = 'credential-daemon.sock'
 # How messages show the path, with ~ and /. It's never opened.
 SHOWN_HOME_SOCKET = f'~/{HOME_SOCKET_DIR_NAME}/{HOME_SOCKET_FILE_NAME}'
 
 
-# The AWS credential daemon's own socket paths: its system socket on Linux
-# and on macOS, and on macOS also its per-user socket, where its signed
-# package installs per user. The link points at one of them; discovery
-# never looks at them.
-OWN_SOCKET_DIR_NAME = 'credsd'
-OWN_SOCKET_FILE_NAME = 'credsd.sock'
-LINUX_OWN_SOCKET_PATH = os.path.join(
-    '/run', OWN_SOCKET_DIR_NAME, OWN_SOCKET_FILE_NAME
+# What to do when no location applies, as the SEP's NOT_RUNNING remedy
+# says it: install the credential daemon, link its socket, or point the
+# variable at it.
+NO_SOCKET_REMEDY = (
+    'To use the credential daemon, install it, link its socket, or set '
+    f'{DAEMON_SOCKET_ENV_VAR}.'
 )
-MACOS_OWN_SOCKET_PATH = os.path.join(
-    '/var/run', OWN_SOCKET_DIR_NAME, OWN_SOCKET_FILE_NAME
-)
-# The per-user data folder on macOS, relative to HOME.
-MACOS_USER_DATA_SUBPATH = os.path.join('Library', 'Application Support')
+
+
+# What a connection error found at the socket (its ``situation``), for a
+# caller that adds its own advice. None is any other failure.
+# No location applied, so nothing was dialed: there's nothing to start.
+# The message ends with NO_SOCKET_REMEDY.
+SITUATION_NO_SOCKET = 'no_socket'
+# ~/.aws/credential-daemon.sock is a link whose target is missing.
+SITUATION_DANGLING_LINK = 'dangling_link'
+# ~/.aws/credential-daemon.sock is a link to a socket nothing listens on.
+SITUATION_LINK_NOT_ANSWERING = 'link_not_answering'
+# The process serving the socket isn't the signed credential daemon (macOS).
+SITUATION_UNSIGNED_DAEMON = 'unsigned_daemon'
 
 
 class HomeSocketPath(str):
@@ -137,8 +136,8 @@ def default_socket_path(environ=None, platform=None):
         logger.debug('Nothing is at %r, so no socket applies.', path)
         return NoSocketPath(path)
     except OSError:
-        # Something may be there that the CLI can't see, such as in a
-        # ~/.aws it can't search: the connection's check reports it.
+        # Something may be there that the process can't see, such as in
+        # a ~/.aws it can't search: the connection's check reports it.
         pass
     logger.debug('Using %r -> %r', path, os.path.realpath(path))
     return HomeSocketPath(path)
@@ -151,80 +150,6 @@ def home_socket_path(environ=None):
     if home is None:
         return None
     return os.path.join(home, HOME_SOCKET_DIR_NAME, HOME_SOCKET_FILE_NAME)
-
-
-def own_socket_path(environ=None, platform=None):
-    """The AWS credential daemon's own socket, which the link points at.
-
-    Its per-user socket on macOS, under ``HOME`` (None if ``HOME`` isn't
-    an absolute path), and its system socket on Linux. None where it
-    doesn't run.
-    """
-    host = Host.current(environ, platform)
-    if host.platform == 'darwin':
-        home = host.home
-        if home is None:
-            return None
-        return os.path.join(
-            home,
-            MACOS_USER_DATA_SUBPATH,
-            OWN_SOCKET_DIR_NAME,
-            OWN_SOCKET_FILE_NAME,
-        )
-    if host.platform.startswith('linux'):
-        return LINUX_OWN_SOCKET_PATH
-    return None
-
-
-def _too_long(path, platform):
-    """``(size, limit)`` when ``path`` is too long to dial, else None."""
-    size = len(os.fsencode(path))
-    limit = Host.current(platform=platform).sun_path_size()
-    if size >= limit:
-        return size, limit
-    return None
-
-
-def socket_discovery_notes(environ=None, platform=None):
-    """Why socket discovery passed over a location the customer may have
-    meant, one line each, for a CLI command to show.
-
-    ``~/.aws/credential-daemon.sock`` skipped because HOME isn't absolute,
-    or with a path too long to dial, and an ``AWS_CREDENTIAL_DAEMON_SOCKET``
-    that isn't absolute. Nothing at ``~/.aws/credential-daemon.sock`` gets
-    no note: the error then says what to do. This changes nothing about
-    discovery: ``default_socket_path`` logs the same at debug, and the
-    credential provider shows nothing.
-    """
-    host = Host.current(environ, platform)
-    environ = host.environ
-    notes = []
-    override = socket_override(environ)
-    if override:
-        if os.path.isabs(override):
-            return notes
-        notes.append(
-            f'{DAEMON_SOCKET_ENV_VAR} isn\'t an absolute path, so it was '
-            f'ignored: {strip_control_characters(override)}'
-        )
-    if not host.runs_credential_daemon():
-        return notes
-    path = home_socket_path(environ)
-    if path is None:
-        notes.append(
-            f'HOME isn\'t an absolute path, so {SHOWN_HOME_SOCKET} was '
-            'skipped.'
-        )
-        return notes
-    too_long = _too_long(path, host.platform)
-    if too_long is not None:
-        size, limit = too_long
-        notes.append(
-            f'The credential daemon socket path is {size} bytes, over the '
-            f'limit of {limit - 1}, so it can\'t be dialed: '
-            f'{strip_control_characters(path)}'
-        )
-    return notes
 
 
 def check_home_socket(path):
@@ -253,7 +178,7 @@ def check_home_socket(path):
         except (FileNotFoundError, NotADirectoryError) as e:
             raise _dangling_link(path) from e
         except OSError:
-            # The dial reports it, such as a folder on the way the CLI
+            # The dial reports it, such as a folder on the way the process
             # can't search.
             pass
 
@@ -267,10 +192,9 @@ def _dangling_link(path):
         error_msg=(
             'The credential daemon isn\'t running: '
             f'{strip_control_characters(path)} points to '
-            f'{strip_control_characters(target)}, which isn\'t there. '
-            f'{_uninstalled_link_hint()}'
+            f'{strip_control_characters(target)}, which isn\'t there.'
         ),
-        hint='',
+        situation=SITUATION_DANGLING_LINK,
     )
 
 
@@ -286,34 +210,27 @@ def _no_socket(path):
     return CredentialDaemonNotRunningError(
         error_msg=(
             f'The credential daemon isn\'t running: {where}. '
-            f'{NO_SOCKET_HINT}'
+            f'{NO_SOCKET_REMEDY}'
         ),
-        hint='',
+        situation=SITUATION_NO_SOCKET,
     )
 
 
-def _connect_failed_hint(path, via_home_socket):
+def _connect_failed_situation(path, via_home_socket):
     # A link to a socket nothing listens on: on macOS the per-user socket
     # file stays after an uninstall, so the link may be all that's left.
     if via_home_socket and os.path.islink(path):
-        return _uninstalled_link_hint()
+        return SITUATION_LINK_NOT_ANSWERING
     return None
 
 
-def _uninstalled_link_hint():
-    # For a link whose daemon is gone or stopped.
-    return (
-        f'{START_HINT} If you uninstalled it, remove the link with '
-        f"'{LINK_REMOVE_COMMAND}'."
-    )
-
-
-def _untrusted(shown, reason):
+def _untrusted(shown, reason, situation=None):
     return CredentialDaemonUntrustedSocketError(
         error_msg=(
             f'The CLI didn\'t trust the credential daemon socket {shown}, so '
             f'it sent nothing to it: {reason}.'
-        )
+        ),
+        situation=situation,
     )
 
 

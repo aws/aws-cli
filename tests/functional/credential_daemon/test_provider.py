@@ -22,12 +22,14 @@ if not hasattr(socket, 'AF_UNIX'):
         'The credential daemon uses Unix sockets', allow_module_level=True
     )
 
-from botocore import credential_daemon
+import botocore.session
 from botocore.context import get_context, start_as_current_context
-from botocore.credential_daemon.client import CredentialDaemonClient
-from botocore.credential_daemon.messages import START_HINT
-from botocore.credential_daemon.model import CredentialRow, SocketChecks
-from botocore.credential_daemon.transport import _Connection
+from botocore.credential_daemon import trust
+from botocore.credential_daemon.client import (
+    # What the provider builds; the CLI's subclass adds its own advice.
+    CredentialDaemonClient as BotocoreCredentialDaemonClient,
+)
+from botocore.credential_daemon.transport import SocketChecks, _Connection
 from botocore.credentials import (
     ContainerProvider,
     CredentialDaemonFetcher,
@@ -49,15 +51,23 @@ from botocore.exceptions import (
     CredentialDaemonUntrustedSocketError,
     InvalidConfigError,
 )
-from botocore.session import Session
 from botocore.stub import ANY
 
 import awscli
 from awscli.clidriver import AWSCLIEntryPoint, create_clidriver
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
+from awscli.customizations.credential_daemon.messages import START_HINT
+from awscli.customizations.credential_daemon.model import CredentialRow
 from awscli.testutils import BaseAWSCommandParamsTest, skip_if_windows
 from tests import CLIRunner, HTTPResponse, StubbedSession, mock
 from tests.functional.botocore.test_useragent import (
     parse_registered_feature_ids,
+)
+from tests.functional.credential_daemon.advice_helpers import (
+    cli_event_emitter,
+    cli_session,
 )
 from tests.functional.credential_daemon.sso_helpers import (
     no_credential_daemon_calls,
@@ -122,7 +132,7 @@ class TestGettingCredentials:
     def test_credentials_come_from_credential_daemon(self, fake, aws_dir):
         fake.seed('dev')
         write_config(aws_dir, DEV_PROFILE)
-        credentials = Session(profile='dev').get_credentials()
+        credentials = cli_session(profile='dev').get_credentials()
         frozen = credentials.get_frozen_credentials()
         assert credentials.method == 'credential-daemon'
         assert isinstance(credentials, RefreshableCredentials)
@@ -140,7 +150,7 @@ class TestGettingCredentials:
             credential_daemon = dev
             ''',
         )
-        credentials = Session(profile='staging').get_credentials()
+        credentials = cli_session(profile='staging').get_credentials()
         assert credentials.method == 'credential-daemon'
         assert credential_gets(fake) == [{'credential': 'dev'}]
 
@@ -150,7 +160,7 @@ class TestGettingCredentials:
         # The SEP's env-web-identity-and-daemon-profile: the daemon provider
         # is the first profile-based provider, so it comes before
         # AWS_ROLE_ARN and AWS_WEB_IDENTITY_TOKEN_FILE. AWS_PROFILE, not
-        # Session(profile=...), so the chain reads those variables.
+        # cli_session(profile=...), so the chain reads those variables.
         fake.seed('dev')
         write_config(aws_dir, DEV_PROFILE)
         monkeypatch.setenv('AWS_PROFILE', 'dev')
@@ -160,7 +170,7 @@ class TestGettingCredentials:
         monkeypatch.setenv(
             'AWS_WEB_IDENTITY_TOKEN_FILE', str(aws_dir / 'missing-token')
         )
-        credentials = Session().get_credentials()
+        credentials = cli_session().get_credentials()
         assert credentials.method == 'credential-daemon'
         assert credential_gets(fake) == [{'credential': 'dev'}]
 
@@ -175,7 +185,7 @@ class TestGettingCredentials:
             aws_secret_access_key = secret
             ''',
         )
-        credentials = Session(profile='keys').get_credentials()
+        credentials = cli_session(profile='keys').get_credentials()
         assert credentials.method == 'config-file'
         assert credential_gets(fake) == []
 
@@ -183,7 +193,7 @@ class TestGettingCredentials:
     def test_credentials_are_cached_until_near_expiry(self, fake, aws_dir):
         fake.seed('dev')
         write_config(aws_dir, DEV_PROFILE)
-        credentials = Session(profile='dev').get_credentials()
+        credentials = cli_session(profile='dev').get_credentials()
         for _ in range(5):
             credentials.get_frozen_credentials()
         assert len(credential_gets(fake)) == 1
@@ -194,7 +204,7 @@ class TestGettingCredentials:
     def test_credentials_are_refreshed_near_expiry(self, fake, aws_dir):
         fake.seed('dev')
         write_config(aws_dir, DEV_PROFILE)
-        credentials = Session(profile='dev').get_credentials()
+        credentials = cli_session(profile='dev').get_credentials()
         credentials.get_frozen_credentials()
         assert len(credential_gets(fake)) == 2
 
@@ -206,7 +216,7 @@ class TestGettingCredentials:
         fake.seed('dev')
         write_config(aws_dir, DEV_PROFILE + 'credential_storage = file\n')
         monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', storage)
-        assert Session(profile='dev').get_credentials().method == (
+        assert cli_session(profile='dev').get_credentials().method == (
             'credential-daemon'
         )
 
@@ -233,7 +243,7 @@ class TestPrecedence:
             + '[sso-session acme]\nsso_start_url = https://a.awsapps.com/start'
             '\nsso_region = us-east-1\n',
         )
-        assert Session(profile='dev').get_credentials().method == (
+        assert cli_session(profile='dev').get_credentials().method == (
             'credential-daemon'
         )
 
@@ -250,7 +260,7 @@ class TestPrecedence:
             aws_secret_access_key = secret
             ''',
         )
-        assert Session(profile='dev').get_credentials().method == (
+        assert cli_session(profile='dev').get_credentials().method == (
             'credential-daemon'
         )
 
@@ -270,7 +280,7 @@ class TestPrecedence:
             aws_secret_access_key = secret
             ''',
         )
-        session = Session(profile='dev')
+        session = cli_session(profile='dev')
         credentials = session.get_credentials()
         assert credentials.method == 'shared-credentials-file'
         assert credentials.access_key == 'AKIDNEXTPROVIDER'
@@ -290,7 +300,7 @@ class TestPrecedence:
             credential_daemon = other
             ''',
         )
-        assert Session(profile='dev').get_credentials().method == (
+        assert cli_session(profile='dev').get_credentials().method == (
             'credential-daemon'
         )
         assert credential_gets(fake) == [{'credential': 'dev'}]
@@ -317,7 +327,7 @@ class TestPrecedence:
             '_load_creds_via_assume_role',
             return_value='assumed',
         ) as assume:
-            assert Session(profile='dev').get_credentials() == 'assumed'
+            assert cli_session(profile='dev').get_credentials() == 'assumed'
         assume.assert_called_once_with('dev')
         assert fake.calls == []
 
@@ -330,7 +340,7 @@ class TestPrecedence:
         monkeypatch.setenv('AWS_PROFILE', 'dev')
         monkeypatch.setenv('AWS_ACCESS_KEY_ID', 'AKIDENV')
         monkeypatch.setenv('AWS_SECRET_ACCESS_KEY', 'secret')
-        assert Session().get_credentials().method == 'env'
+        assert cli_session().get_credentials().method == 'env'
 
     def test_an_explicit_profile_ignores_environment_keys(
         self, fake, aws_dir, monkeypatch
@@ -339,7 +349,7 @@ class TestPrecedence:
         write_config(aws_dir, DEV_PROFILE)
         monkeypatch.setenv('AWS_ACCESS_KEY_ID', 'AKIDENV')
         monkeypatch.setenv('AWS_SECRET_ACCESS_KEY', 'secret')
-        assert Session(profile='dev').get_credentials().method == (
+        assert cli_session(profile='dev').get_credentials().method == (
             'credential-daemon'
         )
 
@@ -379,7 +389,7 @@ class TestNoFallback:
             fake.seed('dev', **seed)
         write_config(aws_dir, DEV_PROFILE)
         with pytest.raises(error_class) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         assert str(e.value) == message
 
     def test_credential_daemon_not_running(
@@ -391,7 +401,7 @@ class TestNoFallback:
             'os.environ', AWS_CREDENTIAL_DAEMON_SOCKET=missing
         ):
             with pytest.raises(CredentialDaemonNotRunningError) as e:
-                Session(profile='dev').get_credentials()
+                cli_session(profile='dev').get_credentials()
         assert str(e.value) == (
             'The credential daemon isn\'t running: can\'t connect to '
             f'{missing}: No such file or directory. Start the credential '
@@ -417,7 +427,7 @@ class TestNoFallback:
         ):
             del sock.AF_UNIX
             with pytest.raises(CredentialDaemonUnsupportedPlatformError) as e:
-                Session(profile='dev').get_credentials()
+                cli_session(profile='dev').get_credentials()
         assert str(e.value) == (
             "The credential daemon isn't available on this platform, so "
             "profile 'dev' can't be used here. To use it on this machine, "
@@ -439,7 +449,7 @@ class TestNoFallback:
         ):
             del sock.AF_UNIX
             with pytest.raises(CredentialDaemonUnsupportedPlatformError) as e:
-                Session(profile='dev').get_credentials()
+                cli_session(profile='dev').get_credentials()
         assert str(e.value) == (
             "The credential daemon isn't available on this platform, so "
             "profile 'dev' can't be used here. To use it on this machine, "
@@ -456,7 +466,7 @@ class TestNoFallback:
             'os.environ', AWS_CREDENTIAL_DAEMON_SOCKET=missing
         ):
             with pytest.raises(CredentialDaemonNotRunningError) as e:
-                Session(profile='dev').get_credentials()
+                cli_session(profile='dev').get_credentials()
         assert '\x1b' not in str(e.value)
         assert f'to {sock_dir}/missing[2K.sock: ' in str(e.value)
 
@@ -465,7 +475,7 @@ class TestNoFallback:
         fake.fail_next('credential/get', 'PROVIDER_UNAVAILABLE')
         write_config(aws_dir, DEV_PROFILE)
         with pytest.raises(CredentialDaemonProviderUnavailableError) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         # credsd uses this code for refused keys and bad regions too, so the
         # message doesn't say AWS couldn't be reached.
         assert str(e.value) == (
@@ -487,7 +497,7 @@ class TestNoFallback:
         )
         write_config(aws_dir, DEV_PROFILE)
         with pytest.raises(CredentialDaemonReauthRequiredError) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         assert str(e.value).endswith(
             ' The credential daemon said: Revoked[2K.'
         )
@@ -510,7 +520,7 @@ class TestNoFallback:
         fake.fail_next('credential/get', code, message='dev is not usable')
         write_config(aws_dir, DEV_PROFILE)
         with pytest.raises(error_class) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         assert str(e.value).endswith(
             ' The credential daemon said: dev is not usable'
         )
@@ -525,7 +535,7 @@ class TestNoFallback:
         )
         write_config(aws_dir, DEV_PROFILE)
         with pytest.raises(CredentialDaemonError) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         assert 'Something new' in str(e.value)
 
     @skip_if_windows('The link is for Linux and macOS.')
@@ -543,7 +553,9 @@ class TestNoFallback:
                     'profiles': {'dev': {'credential_daemon': 'dev'}}
                 },
                 profile_name='dev',
-                credential_daemon_client=CredentialDaemonClient(timeout=2),
+                credential_daemon_client=BotocoreCredentialDaemonClient(
+                    timeout=2
+                ),
             )
             with (
                 FakeCredentialDaemon() as first,
@@ -571,7 +583,7 @@ class TestNoFallback:
         fake.fail_next('credential/get', 'SOMETHING_NEW', 'Something new')
         write_config(aws_dir, DEV_PROFILE)
         with pytest.raises(CredentialDaemonRequestRejectedError) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         # The SEP's REQUEST_REJECTED: the credential daemon's message and
         # code.
         assert str(e.value) == 'Something new (SOMETHING_NEW)'
@@ -591,7 +603,7 @@ class TestNoFallback:
         )
         write_config(aws_dir, DEV_PROFILE)
         with pytest.raises(CredentialDaemonCredentialUnusableError) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         assert str(e.value) == (
             "The credential daemon can't use credential 'dev' for profile "
             "'dev': its settings changed, or its stored data can't be "
@@ -607,7 +619,7 @@ class TestNoFallback:
         fake.set_config_invalid('bad tag key')
         write_config(aws_dir, DEV_PROFILE)
         with pytest.raises(CredentialDaemonCredentialUnusableError) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         assert str(e.value) == (
             "The credential daemon can't use credential 'dev' for profile "
             "'dev': its settings changed, or its stored data can't be "
@@ -625,7 +637,7 @@ class TestNoFallback:
         fake.protocol_version = 2
         fake.seed('dev')
         write_config(aws_dir, DEV_PROFILE)
-        assert Session(profile='dev').get_credentials().access_key
+        assert cli_session(profile='dev').get_credentials().access_key
         assert [m for m, _ in fake.calls] == ['credential/get']
 
     def test_a_timeout_is_not_running(
@@ -644,9 +656,11 @@ class TestNoFallback:
             ):
                 with mock.patch(
                     'botocore.credentials.CredentialDaemonClient',
-                    functools.partial(CredentialDaemonClient, timeout=0.2),
+                    functools.partial(
+                        BotocoreCredentialDaemonClient, timeout=0.2
+                    ),
                 ):
-                    session = Session(profile='dev')
+                    session = cli_session(profile='dev')
                     with pytest.raises(CredentialDaemonNotRunningError) as e:
                         session.get_credentials()
         finally:
@@ -715,7 +729,7 @@ class TestSocketChecks:
         fake.calls.clear()
         write_config(aws_dir, DEV_PROFILE)
         with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         assert e.value.code == 'UNTRUSTED_SOCKET'
         assert str(e.value) == (
             'The CLI didn\'t trust the credential daemon socket '
@@ -731,14 +745,14 @@ class TestSocketChecks:
         with (
             mock.patch(
                 'botocore.credential_daemon.transport.check_socket',
-                wraps=credential_daemon.check_socket,
+                wraps=trust.check_socket,
             ) as check_socket,
             mock.patch(
                 'botocore.credential_daemon.transport.check_peer',
-                wraps=credential_daemon.check_peer,
+                wraps=trust.check_peer,
             ) as check_peer,
         ):
-            credentials = Session(profile='dev').get_credentials()
+            credentials = cli_session(profile='dev').get_credentials()
             assert credentials.get_frozen_credentials().access_key
         assert check_socket.call_count == check_peer.call_count == 1
         assert credential_gets(fake) == [{'name': 'dev'}]
@@ -749,7 +763,7 @@ class TestSocketChecks:
         with mock.patch.object(
             _Connection, 'open', wraps=_Connection.open
         ) as open_:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         assert open_.call_args.kwargs == {'checks': SocketChecks.PEER}
 
     def test_the_provider_never_checks_the_code_signature(self, fake, aws_dir):
@@ -766,7 +780,7 @@ class TestSocketChecks:
                 'botocore.credential_daemon.transport.check_code_signature'
             ) as check,
         ):
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         check.assert_not_called()
         assert credential_gets(fake) == [{'name': 'dev'}]
 
@@ -815,7 +829,7 @@ class TestErrorAdviceByKind:
             'os.environ', AWS_CREDENTIAL_DAEMON_SOCKET=missing
         ):
             with pytest.raises(CredentialDaemonNotRunningError) as e:
-                Session(profile=profile).get_credentials()
+                cli_session(profile=profile).get_credentials()
         return str(e.value)
 
     @pytest.mark.parametrize(
@@ -854,7 +868,7 @@ class TestErrorAdviceByKind:
         # another identity.
         write_config(aws_dir, getattr(self, config))
         with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
-            Session(profile=profile).get_credentials()
+            cli_session(profile=profile).get_credentials()
         name = 'ci' if profile == 'ci' else 'acme'
         assert str(e.value) == (
             f"The credential daemon has no credential named '{name}'. Sign "
@@ -876,9 +890,9 @@ class TestErrorAdviceByKind:
             textwrap.dedent(DEV_PROFILE) + textwrap.dedent(self.KEYS_CONFIG),
         )
         with pytest.raises(CredentialDaemonReauthRequiredError) as login_error:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         with pytest.raises(CredentialDaemonReauthRequiredError) as keys_error:
-            Session(profile='ci').get_credentials()
+            cli_session(profile='ci').get_credentials()
         assert str(login_error.value) == (
             "Session for profile 'dev' has ended. Run 'aws login --profile dev'."
             " The credential daemon said: credential 'dev' requires "
@@ -899,7 +913,7 @@ class TestErrorAdviceByKind:
         fake.seed('dev', kind=KIND_SSO, principal=None, status=NO_SESSION)
         write_config(aws_dir, DEV_PROFILE)
         with pytest.raises(CredentialDaemonReauthRequiredError) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         assert str(e.value).startswith(
             "Session for profile 'dev' has ended. Sign in again with the "
             "tool that stored credential 'dev', or remove credential_daemon "
@@ -937,7 +951,7 @@ class TestErrorAdviceByKind:
             ),
             pytest.raises(CredentialDaemonCredentialNotFoundError) as e,
         ):
-            Session(profile='ci').get_credentials()
+            cli_session(profile='ci').get_credentials()
         assert str(e.value) == (
             f"The credential daemon has no credential named 'ci'. {advice} "
             'The credential daemon said: No credential named ci'
@@ -984,7 +998,7 @@ class TestErrorAdviceByKind:
                 CredentialDaemonClient, 'list_credentials', return_value=row
             )
         with rows, pytest.raises(CredentialDaemonReauthRequiredError) as e:
-            Session(profile=profile).get_credentials()
+            cli_session(profile=profile).get_credentials()
         # Only a failed list says the CLI couldn't ask, and nothing calls
         # it a session, since it may hold keys.
         why = (
@@ -1010,7 +1024,7 @@ class TestErrorAdviceByKind:
         fake.seed('acme', kind='aws_login', status=NO_SESSION)
         write_config(aws_dir, self.SSO_CONFIG)
         with pytest.raises(CredentialDaemonReauthRequiredError) as e:
-            Session(profile='admin').get_credentials()
+            cli_session(profile='admin').get_credentials()
         assert str(e.value) == (
             "Session for profile 'admin' has ended. Run 'aws login "
             "--profile admin'. The credential daemon said: credential 'acme' "
@@ -1026,7 +1040,7 @@ class TestErrorAdviceByKind:
         fake.seed('acme', kind=KIND_SSO, principal=None, status=NO_SESSION)
         write_config(aws_dir, self.SSO_CONFIG)
         with pytest.raises(CredentialDaemonReauthRequiredError) as e:
-            Session(profile='admin').get_credentials()
+            cli_session(profile='admin').get_credentials()
         assert str(e.value) == (
             "Session for profile 'admin' has ended. Sign in again with the "
             "tool that stored credential 'acme', or remove credential_daemon "
@@ -1046,7 +1060,7 @@ class TestProfileErrors:
             ''',
         )
         with pytest.raises(InvalidConfigError) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         assert '"me@corp"' in str(e.value)
 
     @pytest.mark.parametrize(
@@ -1067,7 +1081,7 @@ class TestProfileErrors:
             ''',
         )
         with pytest.raises(InvalidConfigError) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         assert 'credential_daemon' in str(e.value)
         assert key in str(e.value)
         assert credential_gets(fake) == []
@@ -1089,7 +1103,7 @@ class TestSso:
     def test_sends_the_profiles_account_and_role(self, fake, aws_dir):
         fake.seed('acme', kind=KIND_SSO, principal=None)
         write_config(aws_dir, self.SSO_CONFIG)
-        credentials = Session(profile='admin').get_credentials()
+        credentials = cli_session(profile='admin').get_credentials()
         frozen = credentials.get_frozen_credentials()
         assert frozen.account_id == '111111111111'
         assert credential_gets(fake) == [
@@ -1114,7 +1128,7 @@ class TestSso:
     sso_role_name = Admin
 ''',
         )
-        Session(profile='dev').get_credentials()
+        cli_session(profile='dev').get_credentials()
         assert credential_gets(fake) == [{'credential': 'dev'}]
 
     def test_a_profile_without_account_and_role_falls_through(
@@ -1141,7 +1155,7 @@ class TestSso:
             """,
         )
         with no_credential_daemon_calls() as call:
-            credentials = Session(profile='codecatalyst').get_credentials()
+            credentials = cli_session(profile='codecatalyst').get_credentials()
         assert credentials.access_key == 'AKIDFILE'
         assert credentials.method == 'shared-credentials-file'
         call.assert_not_called()
@@ -1175,7 +1189,7 @@ class TestSso:
             mock.patch('botocore.credentials.ProcessProvider.load', process),
             no_credential_daemon_calls() as call,
         ):
-            credentials = Session(profile='codecatalyst').get_credentials()
+            credentials = cli_session(profile='codecatalyst').get_credentials()
         assert credentials.access_key == 'AKIDPROCESS'
         assert credentials.method == 'custom-process'
         call.assert_not_called()
@@ -1206,7 +1220,7 @@ class TestSso:
             """,
         )
         with pytest.raises(InvalidConfigError) as e:
-            Session(profile='admin').get_credentials()
+            cli_session(profile='admin').get_credentials()
         assert str(e.value) == (
             'The profile "admin" is configured to use SSO but is missing '
             f'required configuration: {missing}'
@@ -1249,7 +1263,7 @@ class TestSso:
             no_credential_daemon_calls() as call,
             pytest.raises(InvalidConfigError) as e,
         ):
-            Session(profile='admin').get_credentials()
+            cli_session(profile='admin').get_credentials()
         assert str(e.value) == (
             'The profile "admin" is configured to use SSO but is missing '
             f'required configuration: {missing}'
@@ -1271,7 +1285,7 @@ class TestSso:
             no_credential_daemon_calls() as call,
             pytest.raises(InvalidConfigError) as e,
         ):
-            Session(profile='admin').get_credentials()
+            cli_session(profile='admin').get_credentials()
         assert str(e.value) == (
             'The specified sso-session does not exist: "acme"'
         )
@@ -1315,7 +1329,7 @@ class TestSso:
             ),
         )
         for profile in ('admin', 'other'):
-            credentials = Session(profile=profile).get_credentials()
+            credentials = cli_session(profile=profile).get_credentials()
             assert credentials.get_frozen_credentials().access_key
         assert {get['credential'] for get in credential_gets(fake)} == {'acme'}
 
@@ -1333,7 +1347,7 @@ class TestSso:
         )
         with no_credential_daemon_calls() as call:
             for profile in ('admin', 'other'):
-                credentials = Session(profile=profile).get_credentials()
+                credentials = cli_session(profile=profile).get_credentials()
                 assert credentials.method == 'sso'
         call.assert_not_called()
 
@@ -1356,7 +1370,7 @@ class TestSso:
             no_credential_daemon_calls() as call,
             pytest.raises(InvalidConfigError) as e,
         ):
-            Session(profile='admin').get_credentials()
+            cli_session(profile='admin').get_credentials()
         assert str(e.value) == (
             'The value for sso_region is inconsistent between '
             'profile (eu-west-1) and sso-session (us-east-1).'
@@ -1376,7 +1390,7 @@ class TestSso:
                 'sso_region = us-east-1\n        credential_daemon = other',
             ),
         )
-        credentials = Session(profile='admin').get_credentials()
+        credentials = cli_session(profile='admin').get_credentials()
         assert credentials.get_frozen_credentials().access_key
         assert [get['credential'] for get in credential_gets(fake)] == ['acme']
 
@@ -1399,7 +1413,7 @@ class TestSso:
             """,
         )
         with pytest.raises(CredentialDaemonRequestRejectedError):
-            Session(profile='admin').get_credentials()
+            cli_session(profile='admin').get_credentials()
         assert credential_gets(fake) == [
             {'credential': 'acme', 'account_id': '', 'role_name': 'Admin'}
         ]
@@ -1408,7 +1422,7 @@ class TestSso:
         fake.seed('acme', kind=KIND_SSO, principal=None, status=NO_SESSION)
         write_config(aws_dir, self.SSO_CONFIG)
         with pytest.raises(CredentialDaemonReauthRequiredError) as e:
-            Session(profile='admin').get_credentials()
+            cli_session(profile='admin').get_credentials()
         assert (
             "Sign in again with the tool that stored credential 'acme', or "
             'remove credential_daemon from the profile and run '
@@ -1674,7 +1688,7 @@ class TestSsoProfileWithoutRoleAndARole:
             + self.SSO_SESSION,
         )
         with pytest.raises(InvalidConfigError) as e:
-            Session(profile='dev').get_credentials()
+            cli_session(profile='dev').get_credentials()
         assert 'credential_daemon' in str(e.value)
         assert key in str(e.value)
         assert credential_gets(fake) == []
@@ -1698,7 +1712,7 @@ class TestUserAgent:
         fake.seed(name, kind=kind, principal=None)
         write_config(aws_dir, config)
         with start_as_current_context():
-            Session(profile=profile).get_credentials()
+            cli_session(profile=profile).get_credentials()
             assert get_context().features == {'Aq'}
         assert [method for method, _ in fake.calls] == ['credential/get']
 
@@ -1716,7 +1730,7 @@ class TestUserAgent:
             ''',
         )
         with start_as_current_context():
-            credentials = Session(profile='dev').get_credentials()
+            credentials = cli_session(profile='dev').get_credentials()
             assert credentials.access_key == 'AKIDFILE'
             assert 'Aq' not in get_context().features
         assert fake.calls == []
@@ -1726,7 +1740,7 @@ class TestUserAgent:
         write_config(aws_dir, DEV_PROFILE)
         for _ in range(2):
             with start_as_current_context():
-                Session(profile='dev').get_credentials()
+                cli_session(profile='dev').get_credentials()
                 assert get_context().features == {'Aq'}
         assert [method for method, _ in fake.calls] == [
             'credential/get',
@@ -2125,7 +2139,9 @@ class TestProfileNamesInMessages:
             )
         else:
             client.list_credentials.return_value = rows
-        fetcher = CredentialDaemonFetcher(client, self.PROFILE, 'dev')
+        fetcher = CredentialDaemonFetcher(
+            client, self.PROFILE, 'dev', event_emitter=cli_event_emitter()
+        )
         with pytest.raises(CredentialDaemonError) as e:
             fetcher.fetch_credentials()
         message = str(e.value)
@@ -2233,7 +2249,9 @@ class TestProfileNamesInMessages:
                 {'credential': name, 'source': 'aws_idc_sso'}
             )
         ]
-        fetcher = CredentialDaemonFetcher(client, self.PROFILE, name)
+        fetcher = CredentialDaemonFetcher(
+            client, self.PROFILE, name, event_emitter=cli_event_emitter()
+        )
         with pytest.raises(CredentialDaemonError) as e:
             fetcher.fetch_credentials()
         assert (
@@ -2587,3 +2605,119 @@ class TestCommands(BaseAWSCommandParamsTest):
         self.parsed_response = {'Account': DEFAULT_ACCOUNT_ID}
         self.run_cmd('sts get-caller-identity --profile dev')
         self.assertEqual(credential_gets(self.fake), [{'credential': 'dev'}])
+
+
+class TestBotocoreAlone:
+    """botocore's provider without the CLI's advice: errors that name no
+    command, and the event the CLI uses to add its own."""
+
+    def test_reauth_names_no_command_and_lists_nothing(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        fake.seed('dev', kind='aws_login', status=NO_SESSION)
+        write_config(aws_dir, DEV_PROFILE)
+        with pytest.raises(CredentialDaemonReauthRequiredError) as e:
+            botocore.session.Session(profile='dev').get_credentials()
+        assert str(e.value) == (
+            "The credential for profile 'dev' needs a new sign-in. The "
+            "credential daemon said: credential 'dev' requires "
+            're-authentication (complete SSO sign-in in a browser)'
+        )
+        # Only the CLI's advice asks credential/list for the source.
+        assert [method for method, _ in fake.calls] == ['credential/get']
+
+    def test_not_found_names_no_command(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        write_config(aws_dir, DEV_PROFILE)
+        with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
+            botocore.session.Session(profile='dev').get_credentials()
+        assert str(e.value) == (
+            "The credential daemon has no credential named 'dev'. Create it "
+            "again for profile 'dev'. The credential daemon said: No "
+            'credential named dev'
+        )
+
+    def test_no_socket_gives_the_seps_remedy(
+        self, aws_dir, no_host_credentials, monkeypatch
+    ):
+        # The aws_dir fixture makes HOME a folder of its own.
+        monkeypatch.delenv('AWS_CREDENTIAL_DAEMON_SOCKET', raising=False)
+        write_config(aws_dir, DEV_PROFILE)
+        with pytest.raises(CredentialDaemonNotRunningError) as e:
+            botocore.session.Session(profile='dev').get_credentials()
+        link = aws_dir / 'home' / '.aws' / 'credential-daemon.sock'
+        assert str(e.value) == (
+            "The credential daemon isn't running: there's no socket at "
+            f'{link}. To use the credential daemon, install it, link its '
+            'socket, or set '
+            'AWS_CREDENTIAL_DAEMON_SOCKET.'
+        )
+        assert e.value.situation == 'no_socket'
+
+    def test_unsupported_platform_names_no_way_out(
+        self, aws_dir, no_host_credentials, monkeypatch
+    ):
+        monkeypatch.delenv('AWS_CREDENTIAL_DAEMON_SOCKET', raising=False)
+        write_config(aws_dir, DEV_PROFILE)
+        with mock.patch(
+            'botocore.credential_daemon.host.Host.runs_credential_daemon',
+            return_value=False,
+        ):
+            with pytest.raises(CredentialDaemonUnsupportedPlatformError) as e:
+                botocore.session.Session(profile='dev').get_credentials()
+        assert str(e.value) == (
+            "The credential daemon isn't available on this platform, so "
+            "profile 'dev' can't be used here."
+        )
+
+    def test_a_handler_replaces_the_error(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        write_config(aws_dir, DEV_PROFILE)
+        session = botocore.session.Session(profile='dev')
+        seen = []
+        replacement = CredentialDaemonError(error_msg='replaced')
+
+        def handler(error, profile_name, credential_name, **kwargs):
+            seen.append((type(error), profile_name, credential_name))
+            return replacement
+
+        session.register('explain-credential-daemon-error', handler)
+        with pytest.raises(CredentialDaemonError) as e:
+            session.get_credentials()
+        assert e.value is replacement
+        assert isinstance(
+            e.value.__cause__, CredentialDaemonCredentialNotFoundError
+        )
+        assert seen == [
+            (CredentialDaemonCredentialNotFoundError, 'dev', 'dev')
+        ]
+
+    def test_a_handler_that_returns_nothing_keeps_the_error(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        write_config(aws_dir, DEV_PROFILE)
+        session = botocore.session.Session(profile='dev')
+        session.register(
+            'explain-credential-daemon-error', lambda **kwargs: None
+        )
+        with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
+            session.get_credentials()
+        assert "Create it again for profile 'dev'." in str(e.value)
+
+    def test_the_clis_session_gives_its_advice(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        # The CLI registers its handler for every command, through the
+        # handlers registry.
+        fake.seed('dev', kind='aws_login', status=NO_SESSION)
+        write_config(aws_dir, DEV_PROFILE)
+        driver = create_clidriver()
+        driver.session.set_config_variable('profile', 'dev')
+        with pytest.raises(CredentialDaemonReauthRequiredError) as e:
+            driver.session.get_credentials()
+        assert str(e.value).startswith(
+            "Session for profile 'dev' has ended. Run 'aws login --profile "
+            "dev'."
+        )

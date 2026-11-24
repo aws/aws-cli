@@ -26,22 +26,15 @@ if not hasattr(socket, 'AF_UNIX'):
     )
 
 from botocore import credential_daemon
-from botocore.credential_daemon import (
-    AWS_LOGIN_SOURCE,
-    CLI_TAGS,
+from botocore.credential_daemon.messages import approval_instructions
+from botocore.credential_daemon.transport import (
     CONNECT_TIMEOUT,
     DEFAULT_TIMEOUT,
-    LOGOUT_TIMEOUT,
     MAX_MESSAGE_BYTES,
     MAX_REPLY_LINE_BYTES,
-    SIGN_IN_TIMEOUT,
-    CredentialDaemonClient,
-    LogoutResult,
     SocketChecks,
-    approval_instructions,
-    credential_source,
+    _Connection,
 )
-from botocore.credential_daemon.transport import _Connection
 from botocore.exceptions import (
     CredentialDaemonApprovalRequiredError,
     CredentialDaemonConnectionError,
@@ -57,6 +50,18 @@ from botocore.exceptions import (
     CredentialDaemonTimeoutError,
 )
 
+from awscli.customizations.credential_daemon.client import (
+    LOGOUT_TIMEOUT,
+    SIGN_IN_TIMEOUT,
+    CredentialDaemonClient,
+)
+from awscli.customizations.credential_daemon.model import (
+    AWS_LOGIN_SOURCE,
+    LogoutResult,
+    credential_source,
+    is_logout_unsupported,
+)
+from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.testutils import skip_if_windows
 from tests import mock
 from tests.functional.credential_daemon.login_helpers import socket_checks_pass
@@ -1352,7 +1357,7 @@ class TestCalls:
         with pytest.raises(CredentialDaemonRequestRejectedError) as e:
             client.logout('ci')
         assert e.value.code == 'LOGOUT_UNSUPPORTED_SOURCE'
-        assert credential_daemon.is_logout_unsupported(e.value)
+        assert is_logout_unsupported(e.value)
         assert 'no sign-in to log out of' in str(e.value)
         assert fake.credential('ci') is not None
 
@@ -1899,7 +1904,9 @@ class TestBootstrap:
                 socket_path=fake.socket_path, timeout=5
             )
             with mock.patch(
-                'botocore.credential_daemon.client.SIGN_IN_TIMEOUT', 0.3
+                'awscli.customizations.credential_daemon.client.'
+                'SIGN_IN_TIMEOUT',
+                0.3,
             ):
                 with pytest.raises(CredentialDaemonError) as e:
                     client.bootstrap(

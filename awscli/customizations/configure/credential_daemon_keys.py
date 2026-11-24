@@ -8,13 +8,10 @@ gets the storage question. Every other run of aws configure writes the
 files as before.
 """
 
-from botocore.credential_daemon import (
-    CREDENTIAL_DAEMON_KEY,
-    KEYS_TAG,
+from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
+from botocore.credential_daemon.text import (
     end_sentence,
-    find_credential_row,
     strip_control_characters,
-    tagged_credential_name,
 )
 from botocore.exceptions import (
     CredentialDaemonApprovalRequiredError,
@@ -29,6 +26,13 @@ from awscli.customizations.credential_daemon.messages import (
     DAEMON_UNAVAILABLE_ERRORS,
     daemon_down_message,
     mark_created_by_cli,
+)
+from awscli.customizations.credential_daemon.model import (
+    find_credential_row,
+)
+from awscli.customizations.credential_daemon.names import (
+    KEYS_TAG,
+    tagged_credential_name,
 )
 from awscli.customizations.credential_daemon.storage.chooser import (
     CredentialStorageChooser,

@@ -6,7 +6,7 @@ decision it makes. Nothing here reads files or the environment."""
 from collections import namedtuple
 from enum import Enum
 
-from botocore.credential_daemon import strip_control_characters
+from botocore.credential_daemon.text import strip_control_characters
 
 from awscli.customizations.exceptions import ConfigurationError
 

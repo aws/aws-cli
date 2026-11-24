@@ -5,21 +5,17 @@
 import os
 import sys
 
-from botocore.credential_daemon import (
-    DAEMON_SOCKET_ENV_VAR,
+from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
+from botocore.credential_daemon.discovery import (
     HOME_SOCKET_DIR_NAME,
     HOME_SOCKET_FILE_NAME,
-    LINK_COMMAND,
-    LINK_REMOVE_COMMAND,
-    NO_SOCKET_TO_LINK_HINT,
     SHOWN_HOME_SOCKET,
     home_socket_path,
-    own_socket_path,
     socket_override,
 )
+from botocore.credential_daemon.text import strip_control_characters
 from botocore.exceptions import CredentialDaemonError
 
-from awscli.botocore.credential_daemon import strip_control_characters
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.configure.credential_daemon_install.host import (
     InstallHost,
@@ -52,8 +48,12 @@ from awscli.customizations.configure.credential_daemon_install.release import (
     check_release_version,
 )
 from awscli.customizations.credential_daemon.messages import (
+    LINK_COMMAND,
+    LINK_REMOVE_COMMAND,
+    NO_SOCKET_TO_LINK_HINT,
     print_preview_notice,
 )
+from awscli.customizations.credential_daemon.sockets import own_socket_path
 from awscli.customizations.credential_daemon.storage.chooser import (
     CREDENTIAL_DAEMON,
 )

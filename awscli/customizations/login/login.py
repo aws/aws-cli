@@ -5,7 +5,7 @@ import os
 import botocore
 from awscrt.crypto import EC, ECType
 from botocore.configprovider import ConfiguredEndpointProvider
-from botocore.credential_daemon import (
+from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     profiles_with_config_file_keys,
 )

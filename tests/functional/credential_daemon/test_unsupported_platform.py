@@ -169,11 +169,12 @@ def test_logout_of_one_profile_warns_as_today(tmp_path):
 def test_child_patches_the_platform(tmp_path):
     # Guards the tests above: the patch reaches the module the CLI uses.
     probe = (
-        'import awscli, botocore.credential_daemon as cd, json, sys;'
+        'import awscli, json, sys;'
+        'from botocore.credential_daemon import discovery, host;'
         'from unittest import mock;'
-        'p = mock.patch.object(cd.Host, "runs_credential_daemon",'
+        'p = mock.patch.object(host.Host, "runs_credential_daemon",'
         ' return_value=False); p.start();'
-        'print(json.dumps(cd.default_socket_path()))'
+        'print(json.dumps(discovery.default_socket_path()))'
     )
     out = subprocess.run(
         [sys.executable, '-c', probe],

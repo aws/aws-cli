@@ -2,7 +2,230 @@
 # SPDX-License-Identifier: Apache-2.0
 """The credential daemon client the CLI's commands use."""
 
-from botocore.credential_daemon import CredentialDaemonClient
+import logging
+
+from botocore.credential_daemon.client import (
+    CredentialDaemonClient as _BaseCredentialDaemonClient,
+)
+from botocore.credential_daemon.transport import (
+    CONNECT_TIMEOUT,
+    DEFAULT_TIMEOUT,
+    SocketChecks,
+)
+from botocore.exceptions import (
+    CredentialDaemonError,
+    CredentialDaemonProtocolError,
+)
+
+from awscli.customizations.credential_daemon.messages import (
+    cli_advice_added,
+)
+from awscli.customizations.credential_daemon.model import (
+    CredentialRow,
+    LogoutResult,
+)
+from awscli.customizations.credential_daemon.names import CLI_TAGS
+
+# The botocore client's logger, as before the split, so --debug output is
+# the same.
+logger = logging.getLogger('botocore.credential_daemon')
+
+
+# How the CLI names itself to the credential daemon, as the creator. The
+# CLI never reads it back: credential/list rows don't carry it.
+CLIENT_NAME = 'aws-cli'
+
+
+# The credential daemon gives up on a sign-in after 300 seconds.
+SIGN_IN_TIMEOUT = 330
+# A logout waits up to 10 seconds for the user's write lock and holds it up
+# to 60, with up to 30 of them spent on the SSO refresh and Logout calls.
+LOGOUT_TIMEOUT = 75
+
+
+class CredentialDaemonClient(_BaseCredentialDaemonClient):
+    """botocore's credential daemon client, with the calls the CLI's
+    commands make: list, store, sign in, sign out, remove and tag.
+
+    Sign-in calls, which wait on the customer, use ``SIGN_IN_TIMEOUT`` for
+    the whole call, and ``logout``, which can wait on SSO, uses
+    ``LOGOUT_TIMEOUT``. A connection error says what to run about it, as
+    ``with_cli_advice`` words it.
+
+    ``bootstrap`` and ``store_keys`` send ``creator``, the tool's name, for
+    a credential daemon that records which tool created the credential.
+    Nothing here depends on it. ``creator`` is ``aws-cli`` unless a test
+    sets another, or None to send none. They send no tags, so a credential
+    they replace keeps its tags; callers add ``CLI_TAGS`` after a
+    successful bootstrap with ``mark_created_by_cli``, which keeps the
+    credential's other tags.
+    """
+
+    def __init__(
+        self,
+        socket_path=None,
+        pin_socket=False,
+        timeout=DEFAULT_TIMEOUT,
+        creator=CLIENT_NAME,
+        connect_timeout=CONNECT_TIMEOUT,
+        checks=SocketChecks.FULL,
+    ):
+        super().__init__(
+            socket_path=socket_path,
+            pin_socket=pin_socket,
+            timeout=timeout,
+            connect_timeout=connect_timeout,
+            checks=checks,
+        )
+        self._creator = creator
+
+    def list_credentials(self, tags=None):
+        """Return a ``CredentialRow`` per credential, with no secrets.
+
+        Each row has the credential's ``source`` and ``tags``. With
+        ``tags``, only credentials with every one of those tags are listed.
+        """
+        params = {'tags': dict(tags)} if tags else None
+        result = self._call('credential/list', params)
+        rows = result.get('credentials') if isinstance(result, dict) else None
+        if not isinstance(rows, list):
+            raise CredentialDaemonProtocolError(
+                error_msg=(
+                    'The credential daemon sent a credential '
+                    'list the CLI can\'t read.'
+                )
+            )
+        return [CredentialRow.from_wire(row) for row in rows]
+
+    def store_keys(
+        self,
+        name,
+        access_key_id,
+        secret_access_key,
+        region,
+    ):
+        """Store static keys as credential ``name``, sealed by the
+        credential daemon.
+
+        This is ``credential/bootstrap`` with the ``aws_iam_user`` provider,
+        for new keys and replaced ones alike. ``region`` is where the
+        credential daemon makes its STS calls with the keys; it's required.
+        No MFA device is sent: this release has no MFA sign-in for keys in
+        the credential daemon.
+
+        A new name is stored at once. Over a name that exists, the
+        credential daemon asks for approval first (``APPROVAL_REQUIRED``)
+        and approves only a request with exactly the same params, so the
+        approved retry must send the same keys and region.
+        """
+        provider = {
+            'type': 'aws_iam_user',
+            'access_key_id': access_key_id,
+            'secret_access_key': secret_access_key,
+            'region': region,
+        }
+        params = self._bootstrap_params(
+            {'credential': name, 'provider': provider}
+        )
+        return self._call('credential/bootstrap', params)
+
+    def logout(self, name):
+        """Sign a credential out, keeping its entry, and return a
+        ``LogoutResult``.
+
+        The credential daemon deletes the credential's session. For SSO it
+        first ends the session at SSO; if that fails, the local session is
+        still deleted and ``provider`` is ``PROVIDER_FAILED``. Only sign-in
+        credentials (aws login, SSO, web identity) can be signed out: the
+        credential daemon refuses any other with
+        ``LOGOUT_UNSUPPORTED_SOURCE`` (see ``is_logout_unsupported``).
+        The call can wait on SSO, so it uses ``LOGOUT_TIMEOUT``.
+        """
+        return LogoutResult.from_reply(
+            self._call(
+                'credential/logout',
+                {'credential': name},
+                timeout=LOGOUT_TIMEOUT,
+            )
+        )
+
+    def remove(self, name):
+        """Delete a credential and everything it holds, such as access
+        keys."""
+        return self._call('credential/remove', {'credential': name})
+
+    def bootstrap(
+        self, provider, name=None, on_progress=None, name_prefix=None
+    ):
+        """Run a whole sign-in in one call and return its result.
+
+        ``on_progress(progress)`` gets each progress message, such as
+        ``authorize_url`` or ``authorize_code``. If it returns a dict, the
+        dict is sent to the credential daemon as the answer. Closing the
+        connection cancels the sign-in, so if ``on_progress`` raises, the
+        credential daemon stops too. With ``name_prefix`` instead of ``name``,
+        the credential daemon names the credential after who signs in and
+        returns the name.
+        """
+        params = self._bootstrap_params({'provider': provider})
+        if name is not None:
+            params['credential'] = name
+        if name_prefix is not None:
+            params['name_prefix'] = name_prefix
+        return self._call(
+            'credential/bootstrap',
+            params,
+            on_progress=on_progress,
+            timeout=SIGN_IN_TIMEOUT,
+        )
+
+    def _bootstrap_params(self, params):
+        """Add what every credential/bootstrap sends: ``creator``.
+
+        No ``tags``: with them, the credential daemon would replace the
+        credential's whole tag set, dropping tags the customer added.
+        Without them, a replaced credential keeps its tags.
+        """
+        if self._creator is not None:
+            params['creator'] = self._creator
+        return params
+
+    def tag(self, name, set_tags=None, unset=None):
+        """Edit credential ``name``'s tags with ``credential/tag``.
+
+        ``set_tags`` are added, overwriting the value of a key the
+        credential already has, then the ``unset`` keys are removed. Tags
+        not named keep their values. Tag edits need no approval.
+        """
+        params = {'credential': name}
+        if set_tags:
+            params['set'] = dict(set_tags)
+        if unset:
+            params['unset'] = list(unset)
+        return self._call('credential/tag', params)
+
+    def mark_created_by_cli(self, name):
+        """Add ``CLI_TAGS`` to credential ``name``, keeping its other tags.
+
+        Returns whether it worked. A failure is logged, not raised, so a
+        sign-in or store that already succeeded still does.
+        """
+        try:
+            self.tag(name, set_tags=CLI_TAGS)
+        except CredentialDaemonError as e:
+            logger.debug(
+                'Failed to tag a credential created-by=aws-cli: %s', e
+            )
+            return False
+        return True
+
+    def _call(self, *args, **kwargs):
+        with cli_advice_added():
+            return super()._call(*args, **kwargs)
+
+    def probe(self):
+        with cli_advice_added():
+            super().probe()
 
 
 def command_client():

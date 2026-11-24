@@ -8,14 +8,12 @@ part in a class of its own that builds on ``CredentialDaemonCommandSupport``.
 
 import sys
 
-from botocore.credential_daemon import (
-    CLI_TAGS,
+from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
-    USE_FILES_HERE_ENV_HINT,
-    USE_FILES_HERE_HINT,
-    end_sentence,
-    is_logout_unsupported,
     profiles_with_config_file_keys,
+)
+from botocore.credential_daemon.text import (
+    end_sentence,
     strip_control_characters,
 )
 from botocore.exceptions import (
@@ -28,6 +26,8 @@ from botocore.exceptions import (
 
 from awscli.customizations.credential_daemon.client import command_client
 from awscli.customizations.credential_daemon.messages import (
+    USE_FILES_HERE_ENV_HINT,
+    USE_FILES_HERE_HINT,
     WITHOUT_DAEMON_FLAG_HINT,
     check_credential_daemon_ready,
     profile_subject,
@@ -38,6 +38,8 @@ from awscli.customizations.credential_daemon.messages import (
     use_files_hint,
     warn_unsupported_platform,
 )
+from awscli.customizations.credential_daemon.model import is_logout_unsupported
+from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.customizations.credential_daemon.results import (
     Cleared,
     ClearOutcome,

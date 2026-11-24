@@ -76,6 +76,9 @@ from awscli.customizations.amplifygen3.deploy.promote import (
     DeploymentPromoteCommand,
 )
 from awscli.customizations.amplifygen3.deploy.readiness import report_readiness
+from awscli.customizations.amplifygen3.deploy.rollback import (
+    DeploymentRollbackCommand,
+)
 from awscli.customizations.amplifygen3.deploy.source import (
     prebuilt_path,
     resolve_deployment_source,
@@ -2098,6 +2101,9 @@ class DeploymentCommand(AmplifyGroupCommand):
         {'name': 'get', 'command_class': DeploymentGetCommand},
         {'name': 'abort', 'command_class': DeploymentAbortCommand},
         {'name': 'promote', 'command_class': DeploymentPromoteCommand},
+        # The same command as the top-level ``aws amplifygen3 rollback``,
+        # found where the other ways to switch deployments are.
+        {'name': 'rollback', 'command_class': DeploymentRollbackCommand},
         {'name': 'disable', 'command_class': DeploymentDisableCommand},
         {'name': 'authorize', 'command_class': DeploymentAuthorizeCommand},
     ]

@@ -5612,6 +5612,44 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
         ctx.mock_uploader.upload_source.assert_not_called()
         ctx.mock_api.create_deployment.assert_not_called()
 
+    def test_a_cross_member_rule_refuses_the_deploy_before_any_change(self):
+        auth = {
+            'appName': 'Acme',
+            'plugins': {
+                'genericOAuth': {
+                    'providers': [
+                        {
+                            'providerId': 'acme',
+                            'clientId': 'c',
+                            'clientSecret': '${env:SECRET}',
+                        }
+                    ]
+                }
+            },
+            'advanced': {
+                'crossSubDomainCookies': {
+                    'enabled': True,
+                    'domain': 'amplify.app',
+                }
+            },
+        }
+        ctx, error = self._deploy(auth, app_exists=False)
+        self.assertIsNotNone(error)
+        self.assertEqual(error.code, 'INVALID_AUTH_CONFIG')
+        self.assertIn(
+            '  - plugins.genericOAuth.providers[0] ("acme") sets neither '
+            'discoveryUrl nor both authorizationUrl and tokenUrl',
+            str(error),
+        )
+        self.assertIn(
+            '  - advanced.crossSubDomainCookies.domain is refused: ',
+            str(error),
+        )
+        ctx.mock_api.create_app.assert_not_called()
+        ctx.mock_create_iam_roles.assert_not_called()
+        ctx.mock_uploader.upload_source.assert_not_called()
+        ctx.mock_api.create_deployment.assert_not_called()
+
     def test_an_app_name_with_spaces_deploys(self):
         ctx, error = self._deploy({'appName': 'Vite React App'})
         self.assertIsNone(error)

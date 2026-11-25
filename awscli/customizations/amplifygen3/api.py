@@ -1387,9 +1387,13 @@ class AmplifyApiClient:
 
         Only a ``PAUSED`` or ``PAUSING`` backend can be resumed; any
         other status is a ``ConflictException``, and so is a repeat call
-        once the backend is already ``RESUMING`` or ``READY``. A backend
-        paused because its database hit the storage limit cannot be
-        resumed at all.
+        once the backend is already ``RESUMING`` or ``READY``.
+
+        A backend paused because its database hit the storage limit can
+        be resumed on a paid plan, while the database is under that
+        plan's storage limit. On the Basic plan, or when the plan cannot
+        be confirmed, a database over the Basic storage limit stays
+        paused and the call fails with ``STORAGE_LIMIT_EXCEEDED``.
 
         There is no matching pause: the service removed it, so pausing is
         service-initiated and resume is the only customer action.

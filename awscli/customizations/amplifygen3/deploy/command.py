@@ -1899,9 +1899,7 @@ class DeployCommand(AmplifyBaseCommand):
             _warn_allow_destroy_no_effect(
                 'amplify.jsonc still declares a backend, so nothing will be '
                 'deleted. The flag deletes the backend only when '
-                'amplify.jsonc no longer declares one. Deploy does not apply '
-                'edits to the backend block\'s settings to an existing '
-                'backend either.'
+                'amplify.jsonc no longer declares one.'
             )
         return cloud_backend_status
 

@@ -132,7 +132,10 @@ from awscli.customizations.amplifygen3.output import (
     progress_to_stderr,
     wants_structured_output,
 )
-from awscli.customizations.amplifygen3.prompts import select
+from awscli.customizations.amplifygen3.prompts import (
+    HEADLESS_REASON,
+    select,
+)
 
 # Mapping from the CLI flag name (as it appears on the command line and
 # as the label rendered in the display/confirmation blocks) to the
@@ -622,7 +625,8 @@ def _no_settable_flags_error():
     flags = ', '.join(f'--{flag}' for flag in _SETTABLE_FLAGS)
     return ValidationError(
         'No settings to update. At least one setting flag is required '
-        'when CI is set, because the interactive prompt cannot run.',
+        f'when {HEADLESS_REASON}, because the interactive prompt cannot '
+        'run.',
         hint=(
             'Pass the setting you want to change, e.g., '
             "'aws amplifygen3 app edit --root-dir apps/web'. "

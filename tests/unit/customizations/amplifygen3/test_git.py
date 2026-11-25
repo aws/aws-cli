@@ -803,7 +803,11 @@ class TestGitLabConnectMessage(unittest.TestCase):
         mock_open.assert_not_called()
         api.start_git_authorization.assert_not_called()
         self.assertIn(_GITLAB_CONNECT_URL, message)
-        self.assertIn("can't be done here (CI is set)", message)
+        self.assertIn(
+            "can't be done here (CI is set or an agent is running the "
+            'command)',
+            message,
+        )
         self.assertIn('From a desktop session', message)
         self.assertNotIn('just opened', message)
 
@@ -1069,7 +1073,11 @@ class TestCheckGithubAccess(unittest.TestCase):
 
     def test_ci_mode_says_to_connect_from_a_desktop_session(self):
         error = self._check(self._api(self._not_connected()), ci_mode=True)
-        self.assertIn("can't be done here (CI is set)", str(error))
+        self.assertIn(
+            "can't be done here (CI is set or an agent is running the "
+            'command)',
+            str(error),
+        )
 
     def test_check_that_cannot_run_lets_the_service_decide(self):
         from botocore.exceptions import EndpointConnectionError
@@ -1208,7 +1216,11 @@ class TestCheckGitlabAccess(unittest.TestCase):
         error, mock_open = self._check(api, ci_mode=True)
         mock_open.assert_not_called()
         api.start_git_authorization.assert_not_called()
-        self.assertIn("can't be done here (CI is set)", str(error))
+        self.assertIn(
+            "can't be done here (CI is set or an agent is running the "
+            'command)',
+            str(error),
+        )
         self.assertIn(_GITLAB_CONNECT_URL, str(error))
         # The CI intro replaces the one that names the account, so the
         # sign-in step must name it itself.

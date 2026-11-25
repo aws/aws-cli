@@ -7,7 +7,6 @@ from awscrt.crypto import EC, ECType
 from botocore.configprovider import ConfiguredEndpointProvider
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
-    profiles_with_config_file_keys,
 )
 from botocore.exceptions import ProfileNotFound
 from botocore.utils import (
@@ -26,6 +25,9 @@ from awscli.customizations.credential_daemon.hint import (
 )
 from awscli.customizations.credential_daemon.storage.chooser import (
     CredentialStorageChooser,
+)
+from awscli.customizations.credential_daemon.storage.profiles import (
+    refuse_shadowed_write,
 )
 from awscli.customizations.login.backends import (
     SignInBackend,
@@ -201,7 +203,20 @@ class LoginCommand(BasicCommand):
         )
         backend = self._sign_in_backend(request)
         backend.check(profile_name, self.NAME)
-        return request._replace(leaving=self._leaving(profile_name, backend))
+        leaving = self._leaving(profile_name, backend)
+        # Before the browser: what the sign-in's write takes out of the
+        # profile, and a new storage answer. The credential's name isn't
+        # known yet: a sign-in as someone else gets a new one from the
+        # credential daemon. If the credentials file names another, the
+        # write refuses it, and write_failed signs the new one out. For
+        # example, with login.111122223333-role-Admin named under [dev] in
+        # ~/.aws/credentials, a sign-in with another role fails at the
+        # write. Refusing here would also block a same-role sign-in.
+        planned = dict(self._chooser.unsaved_values(choice))
+        if leaving is not None:
+            planned.update(leaving.values_to_clear())
+        refuse_shadowed_write(self._session, profile_name, planned)
+        return request._replace(leaving=leaving)
 
     def _sign_in_backend(self, request):
         """The backend that signs in and keeps the session: the credential
@@ -299,8 +314,7 @@ class LoginCommand(BasicCommand):
         return False
 
     def _config_for_credentials_check(self, profile_name):
-        """The profile's settings that the credentials check reads, with
-        credential_daemon and credential_storage from the config file."""
+        """The profile's settings that the credentials check reads."""
         config = self._credential_daemon.profile_config(profile_name)
         if CREDENTIAL_DAEMON_KEY in config:
             # Next to credential_daemon, the credential daemon wins: the
@@ -493,6 +507,7 @@ class LoginCommand(BasicCommand):
         if region:
             new_values['region'] = region
 
+        refuse_shadowed_write(self._session, profile_name, new_values)
         self._config_file_writer.update_config(new_values, config_filename)
 
 
@@ -522,7 +537,7 @@ class FilesSignIn(SignInBackend):
         login_session."""
         # Moving back to files: the keys would win over login_session, so
         # they're refused as for any other profile.
-        config = profiles_with_config_file_keys(self._session).get(
+        config = self._session.full_config.get('profiles', {}).get(
             profile_name, {}
         )
         if 'aws_access_key_id' in config:

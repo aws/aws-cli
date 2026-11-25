@@ -1,23 +1,14 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Profile rules for the credential daemon: the key, credential names and
-the config-file overlay."""
+"""Profile rules for the credential daemon: the key and credential names."""
 
 import re
 
-from botocore.configloader import load_config, raw_config_parse
 from botocore.credential_daemon.text import strip_control_characters
-from botocore.exceptions import ConfigNotFound, InvalidConfigError
+from botocore.exceptions import InvalidConfigError
 from botocore.utils import SSO_ROLE_CONFIG_VARS
 
 CREDENTIAL_DAEMON_KEY = 'credential_daemon'
-# Keys read from the config file alone. session.full_config adds each
-# profile's keys from the credentials file over the config file's, but these
-# say where a profile's credentials are and where new ones go, and the tools
-# that set them write them to the config file. SSOProvider's check that a
-# profile agrees with its sso-session also skips these keys, so adding one
-# here changes both.
-CONFIG_FILE_ONLY_KEYS = (CREDENTIAL_DAEMON_KEY, 'credential_storage')
 
 
 CREDENTIAL_NAME_MAX_LENGTH = 64
@@ -37,62 +28,6 @@ def is_valid_credential_name(name):
     from a config value, and anything that isn't a string isn't valid.
     """
     return isinstance(name, str) and bool(_VALID_NAME.fullmatch(name))
-
-
-def full_config_with_config_file_keys(session):
-    """Return ``session.full_config`` with ``CONFIG_FILE_ONLY_KEYS`` read
-    from the config file alone.
-
-    Where the credentials file sets one of them for a profile, the config
-    file's value replaces it, or it's removed if the config file has none.
-    The session's own config isn't changed.
-    """
-    config = session.full_config
-    profiles = config.get('profiles', {})
-    if not any(
-        key in profile
-        for profile in profiles.values()
-        for key in CONFIG_FILE_ONLY_KEYS
-    ):
-        return config
-    try:
-        credentials_file = raw_config_parse(
-            session.get_config_variable('credentials_file')
-        )
-    except ConfigNotFound:
-        return config
-    from_credentials_file = {
-        name: [key for key in CONFIG_FILE_ONLY_KEYS if key in keys]
-        for name, keys in credentials_file.items()
-        if name in profiles
-    }
-    from_credentials_file = {
-        name: keys for name, keys in from_credentials_file.items() if keys
-    }
-    if not from_credentials_file:
-        return config
-    try:
-        config_file = load_config(
-            session.get_config_variable('config_file')
-        ).get('profiles', {})
-    except ConfigNotFound:
-        config_file = {}
-    profiles = dict(profiles)
-    for name, keys in from_credentials_file.items():
-        profile = dict(profiles[name])
-        own = config_file.get(name, {})
-        for key in keys:
-            if key in own:
-                profile[key] = own[key]
-            else:
-                profile.pop(key, None)
-        profiles[name] = profile
-    return dict(config, profiles=profiles)
-
-
-def profiles_with_config_file_keys(session):
-    """The ``profiles`` of ``full_config_with_config_file_keys()``."""
-    return full_config_with_config_file_keys(session).get('profiles', {})
 
 
 def credential_daemon_value(profile_name, profile_config):

@@ -45,6 +45,8 @@ from awscli.customizations.credential_daemon.storage.presence import (
     detect_presence,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
+    ShadowedWriteError,
+    refuse_shadowed_write,
     resolve_credential_storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -198,23 +200,20 @@ class TestResolveCredentialStorage:
         result = resolve_credential_storage(session, 'legacy', environ={})
         assert result == DAEMON
 
-    def test_the_credentials_file_does_not_override_the_answer(self, tmp_path):
-        # aws configure set writes credential_storage to the config file,
-        # so a value in the credentials file never counts.
+    def test_the_credentials_file_overrides_the_answer(self, tmp_path):
+        # As for every profile key set in both files.
         session = real_session(
             tmp_path,
             '[profile dev]\ncredential_storage = daemon\n',
             '[dev]\ncredential_storage = file\n',
         )
-        assert resolve_credential_storage(session, 'dev', environ={}) == (
-            DAEMON
-        )
+        assert resolve_credential_storage(session, 'dev', environ={}) == FILE
 
-    def test_an_answer_only_in_the_credentials_file_is_ignored(self, tmp_path):
+    def test_an_answer_only_in_the_credentials_file_counts(self, tmp_path):
         session = real_session(
             tmp_path, '[profile dev]\n', '[dev]\ncredential_storage = file\n'
         )
-        assert resolve_credential_storage(session, 'dev', environ={}) is None
+        assert resolve_credential_storage(session, 'dev', environ={}) == FILE
 
     def test_an_indented_value_is_a_config_error(self, tmp_path):
         # The config parser reads an indented line after the key as a
@@ -1456,6 +1455,96 @@ class TestDetectPresence:
             presence = detect_presence(error, None)
         assert presence is Presence.UNSUPPORTED_PLATFORM
         assert presence.absent
+
+
+class TestRefuseShadowedWrite:
+    """A credential_daemon or credential_storage write to the config file
+    that the credentials file overrides is refused."""
+
+    @pytest.mark.parametrize(
+        'credentials, new_values',
+        [
+            ('[dev]\ncredential_daemon = keys.dev\n', {}),
+            ('[dev]\ncredential_daemon = keys.dev\n', {'region': 'x'}),
+            (
+                '[dev]\ncredential_daemon = keys.dev\n',
+                {'credential_daemon': 'keys.dev'},
+            ),
+            (
+                '[dev]\ncredential_storage = Daemon \n',
+                {'credential_storage': 'daemon'},
+            ),
+            ('[other]\ncredential_daemon = a\n', {'credential_daemon': 'b'}),
+            (
+                '[profile dev]\ncredential_daemon = a\n',
+                {'credential_daemon': 'b'},
+            ),
+            ('', {'credential_daemon': None, 'credential_storage': 'file'}),
+            (None, {'credential_daemon': 'keys.dev'}),
+        ],
+    )
+    def test_allowed(self, tmp_path, credentials, new_values):
+        # The same value, another profile, or a section botocore doesn't
+        # read as the profile in the credentials file ([profile dev]), or
+        # no credentials file.
+        session = real_session(tmp_path, '[profile dev]\n', credentials)
+        refuse_shadowed_write(session, 'dev', new_values)
+
+    @pytest.mark.parametrize(
+        'credentials, new_values, key',
+        [
+            (
+                '[dev]\ncredential_daemon = keys.dev\n',
+                {'credential_daemon': 'login.dev'},
+                'credential_daemon',
+            ),
+            (
+                '[dev]\ncredential_daemon = keys.dev\n',
+                {'credential_daemon': None},
+                'credential_daemon',
+            ),
+            (
+                '[dev]\ncredential_storage = file\n',
+                {
+                    'credential_daemon': 'keys.dev',
+                    'credential_storage': 'daemon',
+                },
+                'credential_storage',
+            ),
+        ],
+    )
+    def test_refused(self, tmp_path, credentials, new_values, key):
+        session = real_session(tmp_path, '[profile dev]\n', credentials)
+        with pytest.raises(ShadowedWriteError) as e:
+            refuse_shadowed_write(session, 'dev', new_values)
+        assert str(e.value) == (
+            f"Profile 'dev' sets {key} in {tmp_path / 'credentials'}, which "
+            f"overrides {tmp_path / 'config'}. Move it to "
+            f"{tmp_path / 'config'}, then run the command again."
+        )
+
+    def test_control_characters_are_stripped(self, tmp_path):
+        session = real_session(
+            tmp_path, '', '[d\x1bev]\ncredential_daemon = a\n'
+        )
+        with pytest.raises(ShadowedWriteError) as e:
+            refuse_shadowed_write(
+                session, 'd\x1bev', {'credential_daemon': 'b'}
+            )
+        assert '\x1b' not in str(e.value)
+
+    def test_the_chooser_refuses_a_shadowed_answer(self, tmp_path):
+        session = real_session(
+            tmp_path, '[profile dev]\n', '[dev]\ncredential_storage = file\n'
+        )
+        writer = mock.Mock()
+        chooser = CredentialStorageChooser(session, config_writer=writer)
+        with pytest.raises(ShadowedWriteError):
+            chooser._save('dev', Storage.DAEMON)
+        writer.update_config.assert_not_called()
+        # The same value isn't refused.
+        chooser._save('dev', Storage.FILE)
+        writer.update_config.assert_called_once()
 
 
 class TestPreviewNotice:

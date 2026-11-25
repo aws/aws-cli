@@ -51,6 +51,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     expanded_path,
     profile_config,
     profile_or_default,
+    refuse_shadowed_write,
     resolve_own_storage,
 )
 from awscli.customizations.prompts import yes_no_choice
@@ -472,6 +473,12 @@ class CredentialStorageChooser:
         return socket_path_present(default_socket_path())
 
     def _save(self, profile_name, storage):
+        # The credentials file's value would win over this one.
+        refuse_shadowed_write(
+            self._session,
+            profile_or_default(profile_name),
+            {CREDENTIAL_STORAGE: storage.value},
+        )
         writer = self._config_writer or ConfigFileWriter()
         config_file = expanded_path(self._session, 'config_file')
         # The setting's value, never the Storage member.

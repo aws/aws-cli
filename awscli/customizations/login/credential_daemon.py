@@ -293,8 +293,8 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
     def leave(self, profile_name, before=None):
         """A sign-in with files for a profile that was in the credential
         daemon: what goes with the write, and the clear after it, as a
-        ``DaemonLeave``. The config file's credential_daemon is read here,
-        so ``before`` isn't needed.
+        ``DaemonLeave``. The profile's credential_daemon is read again
+        here, so ``before`` isn't needed.
 
         A credential that holds access keys was refused before any prompt
         (``refuse_access_keys``), unless the credential daemon is absent.

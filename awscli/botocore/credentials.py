@@ -33,9 +33,7 @@ from botocore.compat import compat_shell_split, total_seconds
 from botocore.config import Config
 from botocore.credential_daemon.client import CredentialDaemonClient
 from botocore.credential_daemon.config import (
-    CONFIG_FILE_ONLY_KEYS,
     CREDENTIAL_DAEMON_KEY,
-    full_config_with_config_file_keys,
     get_credential_daemon_name,
     is_sso_profile,
     is_sso_profile_without_role,
@@ -46,6 +44,7 @@ from botocore.credential_daemon.transport import SocketChecks
 from botocore.exceptions import (
     ClientError,
     ConfigNotFound,
+    ConfigParseError,
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonCredentialUnusableError,
     CredentialDaemonError,
@@ -143,7 +142,7 @@ def create_credential_resolver(session, cache=None, region_name=None):
         session, cache=cache, region_name=region_name
     )
     assume_role_provider = AssumeRoleProvider(
-        load_config=lambda: full_config_with_config_file_keys(session),
+        load_config=lambda: session.full_config,
         client_creator=_get_client_creator(session, region_name),
         cache=cache,
         profile_name=profile_name,
@@ -235,13 +234,39 @@ class ProfileProviderBuilder:
         ]
 
     def _create_credential_daemon_provider(self, profile_name):
+        # credential_daemon is read from both shared files, like every other
+        # profile key, and the credentials file's value wins:
+        #   ~/.aws/credentials  [dev]          credential_daemon = keys.dev
+        #   ~/.aws/config       [profile dev]  credential_daemon = login.dev
+        # Profile dev gets keys.dev. Reading the config file alone needed an
+        # overlay no other botocore key has, and let role_arn in one file
+        # and credential_daemon in the other pass the two-sources check.
         return CredentialDaemonProvider(
-            load_config=lambda: full_config_with_config_file_keys(
-                self._session
-            ),
+            load_config=lambda: self._session.full_config,
             profile_name=profile_name,
             event_emitter=self._session.get_component('event_emitter'),
+            credentials_file_that_sets_name=(
+                lambda: self._credentials_file_that_sets_credential_daemon(
+                    profile_name
+                )
+            ),
         )
+
+    def _credentials_file_that_sets_credential_daemon(self, profile_name):
+        """The credentials file's path, as the customer wrote it, if its
+        section for the profile sets credential_daemon, else None.
+
+        Only an error asks, so the file is read then and not on every
+        credential lookup.
+        """
+        path = self._session.get_config_variable('credentials_file')
+        try:
+            section = botocore.configloader.raw_config_parse(path).get(
+                profile_name, {}
+            )
+        except (ConfigNotFound, ConfigParseError):
+            return None
+        return path if CREDENTIAL_DAEMON_KEY in section else None
 
     def _create_process_provider(self, profile_name):
         return ProcessProvider(
@@ -2587,6 +2612,16 @@ def load_sso_profile_config(loaded_config, profile_name):
     return config
 
 
+# A profile and its sso-session may set these to different values, and
+# the sso-session's credential_storage decides. For example, a [profile
+# dev] with sso_session = acme, its account and role, and
+# `credential_storage = file` still loads when [sso-session acme] has
+# `credential_storage = daemon`, and its sign-in stores the token in the
+# daemon. The session's one token can't be in two places, and failing
+# here, as for an SSO setting, would break every API call of the profile.
+_NOT_SSO_SESSION_KEYS = (CREDENTIAL_DAEMON_KEY, 'credential_storage')
+
+
 def _resolve_sso_session_reference(profile_config, sso_sessions):
     sso_session_name = profile_config.get('sso_session')
     if sso_session_name is None:
@@ -2603,14 +2638,8 @@ def _resolve_sso_session_reference(profile_config, sso_sessions):
     session = sso_sessions[sso_session_name]
     for config_var, val in session.items():
         # Validate any keys referenced in both profile and sso_session match.
-        # The keys that say where credentials are, credential_storage and
-        # credential_daemon, aren't SSO settings, so a different value on the
-        # profile isn't a conflict. A sign-in for the sso-session follows its
-        # credential_storage for every profile that uses it. The profile's
-        # credential_daemon names its own credential, and the merged config
-        # here never reaches it.
         if (
-            config_var not in CONFIG_FILE_ONLY_KEYS
+            config_var not in _NOT_SSO_SESSION_KEYS
             and config.get(config_var, val) != val
         ):
             error_msg = (
@@ -2860,12 +2889,16 @@ class CredentialDaemonProvider(CredentialProvider):
         profile_name,
         credential_daemon_client=None,
         event_emitter=None,
+        credentials_file_that_sets_name=None,
     ):
         super().__init__()
         self._load_config = load_config
         self._profile_name = profile_name
         self._credential_daemon_client = credential_daemon_client
         self._event_emitter = event_emitter
+        # Returns the credentials file's path if it set the profile's
+        # credential_daemon, for an error that says where the name came from.
+        self._credentials_file_that_sets_name = credentials_file_that_sets_name
 
     def load(self):
         profiles = self._load_config().get('profiles', {})
@@ -2916,6 +2949,9 @@ class CredentialDaemonProvider(CredentialProvider):
             account_id=account_id,
             role_name=role_name,
             event_emitter=self._event_emitter,
+            credentials_file_that_sets_name=(
+                self._credentials_file_that_sets_name
+            ),
         )
         metadata = fetcher.fetch_credentials()
         # botocore's default refresh windows, as for LoginProvider, until
@@ -2934,8 +2970,9 @@ class CredentialDaemonFetcher:
     where the customer can fix it. Before it's raised, the
     ``explain-credential-daemon-error`` event lets a tool replace it with
     its own advice, such as the commands that sign in again. Its handlers
-    get ``error``, ``client``, ``profile_name`` and ``credential_name``,
-    and the first error one returns is raised instead.
+    get ``error``, ``client``, ``profile_name``, ``credential_name`` and
+    ``credential_origin`` (where the name came from, if not the config file,
+    else ''), and the first error one returns is raised instead.
     """
 
     def __init__(
@@ -2946,6 +2983,7 @@ class CredentialDaemonFetcher:
         account_id=None,
         role_name=None,
         event_emitter=None,
+        credentials_file_that_sets_name=None,
     ):
         # ``account_id`` and ``role_name`` are an SSO profile's, sent
         # together (CredentialDaemonProvider decides).
@@ -2955,6 +2993,7 @@ class CredentialDaemonFetcher:
         self._account_id = account_id
         self._role_name = role_name
         self._event_emitter = event_emitter
+        self._credentials_file_that_sets_name = credentials_file_that_sets_name
 
     def fetch_credentials(self):
         """Return the credentials as metadata."""
@@ -2965,7 +3004,14 @@ class CredentialDaemonFetcher:
                 role_name=self._role_name,
             )
         except CredentialDaemonError as e:
-            advised = self._advised(self._explain(e))
+            # Only a missing credential says where its name came from, so
+            # no other error reads the credentials file.
+            origin = (
+                self._credential_origin()
+                if isinstance(e, CredentialDaemonCredentialNotFoundError)
+                else ''
+            )
+            advised = self._advised(self._explain(e, origin), origin)
             if advised is e:
                 raise
             raise advised from e
@@ -2976,7 +3022,7 @@ class CredentialDaemonFetcher:
         register_feature_id('CREDENTIAL_DAEMON')
         return metadata
 
-    def _advised(self, error):
+    def _advised(self, error, origin):
         """The error a handler of ``explain-credential-daemon-error``
         returns for ``error``, or ``error`` itself."""
         if self._event_emitter is None:
@@ -2987,10 +3033,28 @@ class CredentialDaemonFetcher:
             client=self._client,
             profile_name=self._profile_name,
             credential_name=self._credential_name,
+            credential_origin=origin,
         )
         return error if advised is None else advised
 
-    def _explain(self, error):
+    def _credential_origin(self):
+        """Where the name came from, if the credentials file set it: the
+        config file is the one a customer looks in first, so it's said only
+        for the other. For example, with ``credential_daemon = sso.old`` in
+        ``[dev]`` of ~/.aws/credentials, a missing 'sso.old' shows
+        " (set by credential_daemon in ~/.aws/credentials [dev])", since
+        editing ~/.aws/config wouldn't change it."""
+        if self._credentials_file_that_sets_name is None:
+            return ''
+        path = self._credentials_file_that_sets_name()
+        if path is None:
+            return ''
+        return (
+            f' (set by {CREDENTIAL_DAEMON_KEY} in '
+            f'{strip_control_characters(path)} [{self._shown_profile}])'
+        )
+
+    def _explain(self, error, origin):
         """Reword the errors a customer can fix, for this profile."""
         profile = self._shown_profile
         if isinstance(error, CredentialDaemonUnsupportedPlatformError):
@@ -3017,7 +3081,13 @@ class CredentialDaemonFetcher:
         if isinstance(error, CredentialDaemonCredentialNotFoundError):
             return type(error)(
                 credential_name=self._credential_name,
-                advice=f"Create it again for profile '{profile}'.",
+                credential_origin=origin,
+                advice=(
+                    "Remove it there, or create it again for profile "
+                    f"'{profile}'."
+                    if origin
+                    else f"Create it again for profile '{profile}'."
+                ),
                 **reply,
             )
         if isinstance(error, CredentialDaemonProviderUnavailableError):

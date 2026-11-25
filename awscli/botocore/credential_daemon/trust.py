@@ -31,8 +31,8 @@ MACOS_OWN_SOCKET_PATH = os.path.join(
 # the caller's own.
 OVERFLOW_UID = 65534
 _OVERFLOW_EUID_REASON = (
-    f'the CLI is running as uid {OVERFLOW_UID}, which a user namespace also '
-    'shows for users it doesn\'t map, so it can\'t tell who owns the socket'
+    f'you\'re running as uid {OVERFLOW_UID}, which a user namespace also '
+    'shows for users it doesn\'t map, so the socket\'s owner can\'t be checked'
 )
 # macOS: SOL_LOCAL and LOCAL_PEERCRED from <sys/un.h>, and the size of
 # struct xucred (cr_version, cr_uid, cr_ngroups, cr_groups[16]).
@@ -123,7 +123,7 @@ def check_socket(path):
     if not stat.S_ISSOCK(sock_st.st_mode):
         raise _not_running(shown, 'it isn\'t a socket')
     if not (sys.platform.startswith('linux') or sys.platform == 'darwin'):
-        raise _untrusted(shown, 'the CLI can\'t check it on this platform')
+        raise _untrusted(shown, 'it can\'t be checked on this platform')
     euid = Host.current().effective_uid()
     if euid == OVERFLOW_UID:
         raise _untrusted(shown, _OVERFLOW_EUID_REASON)
@@ -192,7 +192,7 @@ def check_socket_folders(path):
     """
     shown = strip_control_characters(path)
     if not (sys.platform.startswith('linux') or sys.platform == 'darwin'):
-        raise _untrusted(shown, 'the CLI can\'t check it on this platform')
+        raise _untrusted(shown, 'it can\'t be checked on this platform')
     euid = Host.current().effective_uid()
     if euid == OVERFLOW_UID:
         raise _untrusted(shown, _OVERFLOW_EUID_REASON)
@@ -228,8 +228,8 @@ def _lstat_folder(shown, folder):
     except OSError as e:
         raise _untrusted(
             shown,
-            f'the CLI can\'t check the folder '
-            f'{strip_control_characters(folder)}: {_os_error(e)}',
+            f'the folder {strip_control_characters(folder)} can\'t be '
+            f'checked: {_os_error(e)}',
         ) from e
     # The path was resolved first, so a link here is one realpath left
     # (a link to itself) or one swapped in after it, e.g. ~/.aws replaced
@@ -291,7 +291,7 @@ def check_peer(sock, path, owner, given=None):
     except (OSError, ValueError, struct.error) as e:
         reason = _os_error(e) if isinstance(e, OSError) else str(e)
         raise _untrusted(
-            shown, f'the CLI couldn\'t read which user serves it: {reason}'
+            shown, f'the user serving it couldn\'t be identified: {reason}'
         ) from e
     # check_socket's root-only rule (the macOS system socket), applied to
     # the peer. /private/var/run is writable by the daemon group, so

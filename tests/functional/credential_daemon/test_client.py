@@ -873,7 +873,7 @@ class TestConnecting:
             (b'[1]\n', 'isn\'t a JSON object'),
             (b'x' * (MAX_MESSAGE_BYTES + 1), 'over 1,048,576 bytes'),
             (b'{"jsonrpc":"2.0","id":1}\n', 'neither result nor error'),
-            (b'{"jsonrpc":"2.0","id":1,"error":"x"}\n', 'can\'t read'),
+            (b'{"jsonrpc":"2.0","id":1,"error":"x"}\n', 'can\'t be read'),
             (
                 b'{"jsonrpc":"2.0","method":"notifications/progress",'
                 b'"params":[]}\n',

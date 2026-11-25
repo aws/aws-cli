@@ -87,7 +87,7 @@ def _error_from_response(error):
     if not isinstance(error, dict):
         return CredentialDaemonProtocolError(
             error_msg=(
-                'The credential daemon sent an error the CLI can\'t read.'
+                'The credential daemon sent an error that can\'t be read.'
             )
         )
     # ``daemon_message`` is only ever what the credential daemon sent; the
@@ -120,8 +120,7 @@ def _error_from_response(error):
         # A list or an object isn't a code, and can't be looked up.
         return CredentialDaemonProtocolError(
             error_msg=(
-                'The credential daemon sent an error code the CLI '
-                'can\'t read.'
+                'The credential daemon sent an error code that can\'t be read.'
             )
         )
     error_class = _ERRORS_BY_CODE.get(code)

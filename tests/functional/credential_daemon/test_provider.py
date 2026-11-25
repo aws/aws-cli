@@ -729,8 +729,8 @@ class TestSocketChecks:
             cli_session(profile='dev').get_credentials()
         assert e.value.code == 'UNTRUSTED_SOCKET'
         assert str(e.value) == (
-            'The CLI didn\'t trust the credential daemon socket '
-            f'{fake.socket_path}, so it sent nothing to it: '
+            'The credential daemon socket '
+            f'{fake.socket_path} isn\'t trusted, so nothing was sent to it: '
             f'{untrusted_socket}.'
         )
         assert START_HINT not in str(e.value)
@@ -1883,7 +1883,7 @@ class TestResponsesTheFakeDoesNotSend:
         with pytest.raises(CredentialDaemonProtocolError) as e:
             self.provider(result).load()
         assert str(e.value) == (
-            "The credential daemon sent a reply the CLI can't use for 'dev': "
+            "The credential daemon sent a reply that can't be used for 'dev': "
             'expires_at is missing.'
         )
 
@@ -1956,9 +1956,9 @@ class TestResponsesTheFakeDoesNotSend:
         with pytest.raises(CredentialDaemonUnsupportedMaterialError) as e:
             self.provider(result).load()
         assert str(e.value) == (
-            'This version of the AWS CLI doesn\'t support material type '
-            "bearer[2K from the credential daemon for 'dev'. Update the AWS "
-            'CLI.'
+            'Material type bearer[2K from the credential daemon for \'dev\' '
+            'isn\'t supported by this client. Update the tool you\'re running '
+            'to a newer version.'
         )
         assert e.value.code == 'UNSUPPORTED_MATERIAL'
         assert not isinstance(e.value, CredentialDaemonProtocolError)
@@ -2032,7 +2032,7 @@ class TestResponsesTheFakeDoesNotSend:
         with pytest.raises(CredentialDaemonProtocolError) as e:
             self.provider(result).load()
         assert str(e.value) == (
-            "The credential daemon sent a reply the CLI can't use for 'dev': "
+            "The credential daemon sent a reply that can't be used for 'dev': "
             f'material.{field} is missing.'
         )
 

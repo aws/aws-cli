@@ -243,7 +243,7 @@ class _Connection:
             raise CredentialDaemonProtocolError(
                 error_msg=(
                     'The credential daemon sent a progress '
-                    'message the CLI can\'t read.'
+                    'message that can\'t be read.'
                 )
             )
         if on_progress is None:

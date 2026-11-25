@@ -227,8 +227,8 @@ def _connect_failed_situation(path, via_home_socket):
 def _untrusted(shown, reason, situation=None):
     return CredentialDaemonUntrustedSocketError(
         error_msg=(
-            f'The CLI didn\'t trust the credential daemon socket {shown}, so '
-            f'it sent nothing to it: {reason}.'
+            f'The credential daemon socket {shown} isn\'t trusted, so '
+            f'nothing was sent to it: {reason}.'
         ),
         situation=situation,
     )

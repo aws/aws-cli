@@ -1179,10 +1179,10 @@ class TestSocketPathCheck:
             assert_never_connected(server)
         assert e.value.code == 'UNTRUSTED_SOCKET'
         assert str(e.value) == (
-            f'The CLI didn\'t trust the credential daemon socket {path}, so '
-            f'it sent nothing to it: the folder {loose} is writable by other '
-            f'users (mode {mode:04o}). Run \'chmod go-w {loose}\', or move '
-            'the socket to a folder only you can write to.'
+            f'The credential daemon socket {path} isn\'t trusted, so nothing '
+            f'was sent to it: the folder {loose} is writable by other users '
+            f'(mode {mode:04o}). Run \'chmod go-w {loose}\', or move the '
+            'socket to a folder only you can write to.'
         )
 
     def test_sticky_folder_like_tmp_passes(self, private_dir):
@@ -1285,7 +1285,7 @@ class TestSocketPathCheck:
                 ).list_credentials()
             assert_never_connected(server)
         assert str(e.value).endswith(
-            f'the CLI can\'t check the folder {folder}: Permission denied.'
+            f'the folder {folder} can\'t be checked: Permission denied.'
         )
 
     @pytest.mark.parametrize('system', [False, True])
@@ -1344,7 +1344,7 @@ class TestSocketPathCheck:
         with listen(path), mock.patch('sys.platform', 'freebsd14'):
             with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
                 check_socket(str(path))
-        assert 'can\'t check it on this platform' in str(e.value)
+        assert 'it can\'t be checked on this platform' in str(e.value)
 
     @pytest.mark.parametrize(
         'patch',
@@ -1534,11 +1534,11 @@ class TestHomeSocketCheck:
             with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
                 _Connection.open(self._found(), 1, checks=checks)
         assert str(e.value) == (
-            'The CLI didn\'t trust the credential daemon socket '
-            f'{home}/.aws/credential-daemon.sock ({path}), so it sent nothing '
-            'to it: the CLI is running as uid 65534, which a user namespace '
-            'also shows for users it doesn\'t map, so it can\'t tell who '
-            'owns the socket.'
+            'The credential daemon socket '
+            f'{home}/.aws/credential-daemon.sock ({path}) isn\'t trusted, so '
+            'nothing was sent to it: you\'re running as uid 65534, which a user '
+            'namespace also shows for users it doesn\'t map, so the '
+            'socket\'s owner can\'t be checked.'
         )
         assert_never_connected(server)
 
@@ -1564,9 +1564,9 @@ class TestHomeSocketCheck:
         assert not isinstance(e.value, CredentialDaemonUntrustedSocketError)
         assert not isinstance(e.value, CredentialDaemonNotRunningError)
         assert str(e.value) == (
-            'The credential daemon isn\'t available on this platform: the '
-            'CLI can\'t get its effective user, so the CLI can\'t check its '
-            'socket. Nothing was sent to it.'
+            'The credential daemon isn\'t available on this platform: your '
+            'effective user ID can\'t be read, so its socket can\'t be '
+            'checked. Nothing was sent to it.'
         )
         assert_never_connected(server)
 
@@ -1578,7 +1578,7 @@ class TestHomeSocketCheck:
         ):
             with pytest.raises(
                 CredentialDaemonConnectionError,
-                match='can\'t get its effective user',
+                match='effective user ID can\'t be read',
             ):
                 _Connection.open(self._found(), 1, checks=SocketChecks.FULL)
         assert_never_connected(server)
@@ -1860,8 +1860,8 @@ class TestFolderMustBeAFolder:
             assert_never_connected(server)
         assert e.value.code == 'UNTRUSTED_SOCKET'
         assert str(e.value) == (
-            f"The CLI didn't trust the credential daemon socket {path}, so "
-            f"it sent nothing to it: {folder} isn't a folder."
+            f"The credential daemon socket {path} isn't trusted, so nothing "
+            f"was sent to it: {folder} isn't a folder."
         )
 
     @pytest.mark.parametrize('mode', NOT_FOLDERS, ids=['link', 'file'])
@@ -2303,10 +2303,10 @@ class TestPeerCheck:
                 ).store_keys('keys.ci', 'AKID', 'SECRET', 'us-east-1')
         assert fake.calls == []
         assert str(e.value) == (
-            'The CLI didn\'t trust the credential daemon socket '
-            f'{fake.socket_path}, so it sent nothing to it: the process '
-            f'serving it runs as uid {foreign_uid()}, not as you, root or '
-            'the socket\'s owner.'
+            'The credential daemon socket '
+            f'{fake.socket_path} isn\'t trusted, so nothing was sent to it: '
+            f'the process serving it runs as uid {foreign_uid()}, not as you, '
+            'root or the socket\'s owner.'
         )
 
     @pytest.mark.parametrize('peer', ['caller', 'root'])
@@ -2421,8 +2421,9 @@ class TestPeerCheck:
                 CredentialDaemonClient(
                     socket_path=fake.socket_path
                 ).list_credentials()
-        assert 'couldn\'t read which user serves it: Invalid argument' in (
-            str(e.value)
+        assert (
+            'the user serving it couldn\'t be identified: Invalid argument'
+            in (str(e.value))
         )
         assert fake.calls == []
 
@@ -2737,11 +2738,11 @@ class TestCodeSignatureCheck:
         assert fake.calls == []
         assert e.value.code == 'UNTRUSTED_SOCKET'
         assert str(e.value) == (
-            'The CLI didn\'t trust the credential daemon socket '
-            f'{fake.socket_path}, so it sent nothing to it: the process '
-            'serving it isn\'t the signed credential daemon (OSStatus '
-            '-67050). Install the signed release with "aws configure '
-            'credential-daemon install".'
+            'The credential daemon socket '
+            f'{fake.socket_path} isn\'t trusted, so nothing was sent to it: '
+            'the process serving it isn\'t the signed credential daemon '
+            '(OSStatus -67050). Install the signed release with "aws '
+            'configure credential-daemon install".'
         )
 
     def test_refusal_names_the_socket_as_given_and_resolved(
@@ -2776,7 +2777,7 @@ class TestCodeSignatureCheck:
                 self.store(fake)
         assert fake.calls == []
         assert str(e.value).endswith(
-            'the CLI couldn\'t check the credential daemon\'s signature '
+            'the signature of the process serving it couldn\'t be checked '
             '(OSStatus -67065).'
         )
 
@@ -2794,8 +2795,9 @@ class TestCodeSignatureCheck:
             with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
                 self.store(fake)
         assert fake.calls == []
-        assert 'couldn\'t read which process serves it: Invalid argument' in (
-            str(e.value)
+        assert (
+            'the process serving it couldn\'t be identified: Invalid argument'
+            in (str(e.value))
         )
 
     def test_short_peer_token_is_refused(self, fake):
@@ -2827,8 +2829,9 @@ class TestCodeSignatureCheck:
                 self.store(fake)
         load.assert_called_once()
         assert fake.calls == []
-        assert 'couldn\'t check the credential daemon\'s signature: ' in str(
-            e.value
+        assert (
+            'the signature of the process serving it couldn\'t be checked: '
+            in str(e.value)
         )
         # The real loader's error, not a TypeError from the patch.
         assert symbol in str(e.value)
@@ -2915,11 +2918,11 @@ class TestCodeSignatureCheck:
         assert fake.calls == []
         assert e.value.code == 'UNTRUSTED_SOCKET'
         assert str(e.value) == (
-            'The CLI didn\'t trust the credential daemon socket '
-            f'{fake.socket_path}, so it sent nothing to it: the process '
-            'serving it isn\'t the signed credential daemon (OSStatus '
-            '-67062). Install the signed release with "aws configure '
-            'credential-daemon install".'
+            'The credential daemon socket '
+            f'{fake.socket_path} isn\'t trusted, so nothing was sent to it: '
+            'the process serving it isn\'t the signed credential daemon '
+            '(OSStatus -67062). Install the signed release with "aws '
+            'configure credential-daemon install".'
         )
 
     def test_signed_daemon_at_the_system_socket_gets_the_request(

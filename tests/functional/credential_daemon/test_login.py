@@ -964,12 +964,10 @@ class TestSigningInAgain:
         assert fake.credential('login.123456789012-role-Admin') is not None
         assert fake.credential('staging') is None
 
-    def test_credentials_file_settings_are_ignored(
-        self, fake, aws_dir, browser
-    ):
-        # credential_daemon and credential_storage count only in the config
-        # file, so the profile is new to the credential daemon: the
-        # question comes, and the answers go to the config file.
+    def test_credentials_file_settings_are_used(self, fake, aws_dir, browser):
+        # credential_daemon and credential_storage count in the credentials
+        # file too, so the profile is already in the credential daemon:
+        # no question, and it signs in to the credential named there.
         write_config(aws_dir, '[profile staging]\n')
         (aws_dir / 'credentials').write_text(
             '[staging]\n'
@@ -977,10 +975,14 @@ class TestSigningInAgain:
             'credential_storage = daemon\n'
         )
         ask, _ = login(fake, profile='staging', storage_answer=True)
-        assert ask.called
-        config = read_config(aws_dir)
-        assert 'credential_storage = daemon' in config
-        assert 'credential_daemon = login.123456789012-role-Admin' in config
+        assert not ask.called
+        assert read_config(aws_dir) == (
+            '[profile staging]\n'
+            'credential_daemon = login.123456789012-role-Admin\n'
+        )
+        assert (
+            fake.credential('login.123456789012-role-Admin').status == 'active'
+        )
 
     def test_an_indented_credential_daemon_is_a_config_error(
         self, fake, aws_dir, browser
@@ -1090,21 +1092,31 @@ class TestSigningInAgain:
         assert 'already configured with Access Key credentials' in str(e.value)
         assert fake.credential('login.123456789012-role-Admin') is None
 
-    def test_credential_daemon_in_the_credentials_file_doesnt_excuse_keys(
-        self, fake, aws_dir, browser
+    def test_credential_daemon_in_the_credentials_file_excuses_keys(
+        self, fake, aws_dir, browser, capsys
     ):
-        # credential_daemon counts only in the config file, so the keys
-        # still win over a login session.
+        # credential_daemon counts in the credentials file too, so the
+        # credential daemon wins over the keys next to it, as it does in the
+        # config file.
         write_config(aws_dir, '[profile dev]\nregion = us-west-2\n')
-        (aws_dir / 'credentials').write_text(
+        credentials = (
             '[dev]\naws_access_key_id = AKID\n'
             'aws_secret_access_key = secret\n'
             'credential_daemon = login.123456789012-role-Admin\n'
         )
-        with pytest.raises(ConfigurationError) as e:
-            login(fake, storage_answer=True)
-        assert 'already configured with Access Key credentials' in str(e.value)
-        assert fake.credential('login.123456789012-role-Admin') is None
+        (aws_dir / 'credentials').write_text(credentials)
+        login(fake, storage_answer=True)
+        assert (
+            fake.credential('login.123456789012-role-Admin').status == 'active'
+        )
+        # The same name goes to the config file; the credentials file is
+        # left as it was.
+        assert read_config(aws_dir) == (
+            '[profile dev]\nregion = us-west-2\n'
+            'credential_daemon = login.123456789012-role-Admin\n'
+        )
+        assert (aws_dir / 'credentials').read_text() == credentials
+        assert 'also has access keys' in capsys.readouterr().err
 
 
 class TestOlderCliLeftover:
@@ -3708,6 +3720,80 @@ class TestHelp:
             'Signed in as arn:aws:sts::123456789012:assumed-role/my-role/'
             'my-session-name Credentials are stored in the credential daemon.'
         ) in text
+
+
+class TestShadowedByTheCredentialsFile:
+    # The credentials file's credential_daemon wins over the config
+    # file's, so a sign-in that would remove or change it in the config file
+    # refuses before anything changes.
+    NAME = 'login.123456789012-role-Admin'
+
+    def test_a_move_back_to_files_is_refused_first(self, fake, aws_dir):
+        fake.seed(self.NAME, kind=KIND_LOGIN)
+        config = (
+            '[profile dev]\nregion = us-west-2\ncredential_storage = file\n'
+        )
+        credentials = f'[dev]\ncredential_daemon = {self.NAME}\n'
+        write_config(aws_dir, config)
+        (aws_dir / 'credentials').write_text(credentials)
+        fetch, sign_in_uri, auth_code = files_sign_in()
+        with fetch as fetched, sign_in_uri, auth_code:
+            with pytest.raises(ConfigurationError) as e:
+                login(fake)
+        config_file = aws_dir / 'config'
+        assert str(e.value) == (
+            f"Profile 'dev' sets credential_daemon in "
+            f"{aws_dir / 'credentials'}, which overrides {config_file}. "
+            f'Move it to {config_file}, then run the command again.'
+        )
+        fetched.assert_not_called()
+        assert read_config(aws_dir) == config
+        assert (aws_dir / 'credentials').read_text() == credentials
+        assert fake.credential(self.NAME).status == 'active'
+
+    def test_moving_it_to_the_config_file_lets_the_move_back_run(
+        self, fake, aws_dir
+    ):
+        fake.seed(self.NAME, kind=KIND_LOGIN)
+        write_config(
+            aws_dir,
+            '[profile dev]\nregion = us-west-2\ncredential_storage = file\n'
+            f'credential_daemon = {self.NAME}\n',
+        )
+        (aws_dir / 'credentials').write_text('')
+        fetch, sign_in_uri, auth_code = files_sign_in()
+        with fetch, sign_in_uri, auth_code:
+            _, _, rc = login(fake, return_rc=True)
+        assert rc == 0
+        config = read_config(aws_dir)
+        assert 'credential_daemon' not in config
+        assert f'login_session = {DEFAULT_PRINCIPAL}' in config
+
+    def test_a_new_identity_is_refused_at_the_write_and_signed_out(
+        self, fake, aws_dir, browser
+    ):
+        # The new identity's name comes from the credential daemon after
+        # the sign-in, so the refusal comes at the profile write, and the
+        # new sign-in is signed out. The credentials file's credential is
+        # left as it was.
+        fake.seed(ALICE)
+        write_config(aws_dir, '[profile dev]\nregion = us-west-2\n')
+        config = read_config(aws_dir)
+        credentials = f'[dev]\ncredential_daemon = {ALICE}\n'
+        (aws_dir / 'credentials').write_text(credentials)
+        fake.next_principal = BOB
+        with pytest.raises(ConfigurationError) as e:
+            login(fake, replace=True)
+        config_file = aws_dir / 'config'
+        assert str(e.value) == (
+            f"Profile 'dev' sets credential_daemon in "
+            f"{aws_dir / 'credentials'}, which overrides {config_file}. "
+            f'Move it to {config_file}, then run the command again.'
+        )
+        assert read_config(aws_dir) == config
+        assert (aws_dir / 'credentials').read_text() == credentials
+        assert fake.credential(BOB_NAME).status == NO_SESSION
+        assert fake.credential(ALICE).status == 'active'
 
 
 class TestPreviewNotice:

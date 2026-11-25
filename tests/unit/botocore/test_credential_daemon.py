@@ -23,10 +23,8 @@ from botocore.credential_daemon.codesign import (
 )
 from botocore.credential_daemon.config import (
     credential_daemon_value,
-    full_config_with_config_file_keys,
     get_credential_daemon_name,
     is_valid_credential_name,
-    profiles_with_config_file_keys,
 )
 from botocore.credential_daemon.discovery import (
     HOME_SOCKET_DIR_NAME,
@@ -965,80 +963,15 @@ class TestConnectionErrorsStripThePath:
         assert 'denied' in str(e.value)
 
 
-# credential_daemon and credential_storage are read from the config file
-# alone, never from the shared credentials file.
-def config_file_session(tmp_path, config, credentials=None):
+def config_file_session(tmp_path, config):
     config_file = tmp_path / 'config'
     config_file.write_text(config)
-    credentials_file = tmp_path / 'credentials'
-    if credentials is not None:
-        credentials_file.write_text(credentials)
     session = botocore.session.Session()
     session.set_config_variable('config_file', str(config_file))
-    session.set_config_variable('credentials_file', str(credentials_file))
+    session.set_config_variable(
+        'credentials_file', str(tmp_path / 'credentials')
+    )
     return session
-
-
-@pytest.mark.parametrize(
-    'key, config_value, credentials_value',
-    [
-        ('credential_storage', 'daemon', 'file'),
-        ('credential_daemon', 'login.dev', 'keys.dev'),
-    ],
-)
-def test_the_config_file_wins_over_the_credentials_file(
-    tmp_path, key, config_value, credentials_value
-):
-    session = config_file_session(
-        tmp_path,
-        f'[profile dev]\n{key} = {config_value}\n',
-        f'[dev]\n{key} = {credentials_value}\n',
-    )
-    # full_config lets the credentials file win.
-    assert session.full_config['profiles']['dev'][key] == credentials_value
-    assert profiles_with_config_file_keys(session)['dev'][key] == config_value
-
-
-@pytest.mark.parametrize('key', ['credential_storage', 'credential_daemon'])
-def test_a_key_only_in_the_credentials_file_is_ignored(tmp_path, key):
-    session = config_file_session(
-        tmp_path,
-        '[profile dev]\nregion = us-west-2\n',
-        f'[dev]\n{key} = daemon\naws_access_key_id = AKIDEXAMPLE\n',
-    )
-    profile = profiles_with_config_file_keys(session)['dev']
-    assert key not in profile
-    # The credentials file's other keys are still merged.
-    assert profile['aws_access_key_id'] == 'AKIDEXAMPLE'
-    assert profile['region'] == 'us-west-2'
-
-
-def test_a_profile_only_in_the_credentials_file(tmp_path):
-    session = config_file_session(
-        tmp_path, '', '[ci]\ncredential_daemon = keys.ci\nregion = eu-west-1\n'
-    )
-    assert profiles_with_config_file_keys(session)['ci'] == {
-        'region': 'eu-west-1'
-    }
-
-
-def test_the_session_config_is_not_changed(tmp_path):
-    session = config_file_session(
-        tmp_path,
-        '[profile dev]\ncredential_storage = daemon\n',
-        '[dev]\ncredential_storage = file\n',
-    )
-    full_config_with_config_file_keys(session)
-    assert session.full_config['profiles']['dev']['credential_storage'] == (
-        'file'
-    )
-
-
-def test_no_credentials_file(tmp_path):
-    session = config_file_session(
-        tmp_path, '[profile dev]\ncredential_daemon = a\n'
-    )
-    assert full_config_with_config_file_keys(session) is session.full_config
 
 
 class TestDaemonCredentialValue:

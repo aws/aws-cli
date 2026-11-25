@@ -265,11 +265,11 @@ class TestPrecedence:
             'credential-daemon'
         )
 
-    def test_credential_daemon_in_the_credentials_file_is_ignored(
+    def test_credential_daemon_in_the_credentials_file_is_used(
         self, fake, aws_dir
     ):
-        # The SEP reads credential_daemon only from the config file, so
-        # the next provider (here the credentials file's keys) runs.
+        # Read from both files like every other profile key: the credential
+        # daemon wins over the keys next to it.
         fake.seed('dev')
         write_config(
             aws_dir,
@@ -281,18 +281,13 @@ class TestPrecedence:
             aws_secret_access_key = secret
             ''',
         )
-        session = cli_session(profile='dev')
-        credentials = session.get_credentials()
-        assert credentials.method == 'shared-credentials-file'
-        assert credentials.access_key == 'AKIDNEXTPROVIDER'
-        assert fake.calls == []
-        # The session's own config still has what the files say.
-        assert session.full_config['profiles']['dev']['credential_daemon'] == (
-            'dev'
-        )
+        credentials = cli_session(profile='dev').get_credentials()
+        assert credentials.method == 'credential-daemon'
+        assert credential_gets(fake) == [{'credential': 'dev'}]
 
-    def test_the_config_files_credential_daemon_wins(self, fake, aws_dir):
-        fake.seed('dev')
+    def test_the_credentials_files_credential_daemon_wins(self, fake, aws_dir):
+        # As for any profile key set in both files.
+        fake.seed('other')
         write_config(
             aws_dir,
             DEV_PROFILE,
@@ -304,13 +299,14 @@ class TestPrecedence:
         assert cli_session(profile='dev').get_credentials().method == (
             'credential-daemon'
         )
-        assert credential_gets(fake) == [{'credential': 'dev'}]
+        assert credential_gets(fake) == [{'credential': 'other'}]
 
     def test_a_role_next_to_a_credentials_file_credential_daemon(
         self, fake, aws_dir
     ):
-        # Ignored in the credentials file, it doesn't make role_arn a
-        # conflict either: the role is assumed.
+        # SEP rule 2 across the files: role_arn in the config file and
+        # credential_daemon in the credentials file are one profile with two
+        # credential sources.
         write_config(
             aws_dir,
             '''
@@ -326,10 +322,11 @@ class TestPrecedence:
         with mock.patch(
             'botocore.credentials.AssumeRoleProvider.'
             '_load_creds_via_assume_role',
-            return_value='assumed',
         ) as assume:
-            assert cli_session(profile='dev').get_credentials() == 'assumed'
-        assume.assert_called_once_with('dev')
+            with pytest.raises(InvalidConfigError) as e:
+                cli_session(profile='dev').get_credentials()
+        assert 'contains both credential_daemon and role_arn' in str(e.value)
+        assume.assert_not_called()
         assert fake.calls == []
 
     def test_environment_keys_still_win_with_aws_profile(
@@ -877,6 +874,81 @@ class TestErrorAdviceByKind:
             'credential_daemon from the profile and enter its keys with '
             f"'aws configure --profile {profile}'. The credential daemon "
             f'said: No credential named {name}'
+        )
+
+    def test_not_found_names_the_credentials_file_that_set_the_name(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        # Editing ~/.aws/config wouldn't change the name, and every command
+        # that signs in again is refused while the credentials file sets
+        # it, so the message says where it is first.
+        write_config(
+            aws_dir,
+            """
+                [profile ci]
+                credential_daemon = ci
+            """,
+            credentials="""
+                [ci]
+                credential_daemon = other
+            """,
+        )
+        with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
+            cli_session(profile='ci').get_credentials()
+        assert str(e.value) == (
+            "The credential daemon has no credential named 'other' (set by "
+            f"credential_daemon in {aws_dir / 'credentials'} [ci]). Remove "
+            "it there, or sign in again with 'aws login --profile ci', or "
+            'remove credential_daemon from the profile and enter its keys '
+            "with 'aws configure --profile ci'. The credential daemon said: "
+            'No credential named other'
+        )
+
+    def test_not_found_for_a_name_in_the_config_file_is_unchanged(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        # A credentials file that doesn't set credential_daemon adds
+        # nothing.
+        write_config(
+            aws_dir,
+            self.KEYS_CONFIG,
+            credentials="""
+                [ci]
+                region = us-west-2
+            """,
+        )
+        with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
+            cli_session(profile='ci').get_credentials()
+        assert 'set by' not in str(e.value)
+        assert str(e.value).startswith(
+            "The credential daemon has no credential named 'ci'. Sign in "
+            "again with 'aws login --profile ci'"
+        )
+
+    def test_botocore_not_found_names_the_credentials_file_too(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        # Without the CLI's advice, botocore's own wording still says where
+        # the name came from, and names no command.
+        write_config(
+            aws_dir,
+            """
+                [profile ci]
+                credential_daemon = ci
+            """,
+            credentials="""
+                [ci]
+                credential_daemon = other
+            """,
+        )
+        session = botocore.session.Session(profile='ci')
+        with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
+            session.get_credentials()
+        assert str(e.value) == (
+            "The credential daemon has no credential named 'other' (set by "
+            f"credential_daemon in {aws_dir / 'credentials'} [ci]). Remove "
+            "it there, or create it again for profile 'ci'. The credential "
+            'daemon said: No credential named other'
         )
 
     def test_reauth_advice_comes_from_the_source(

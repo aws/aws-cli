@@ -3,11 +3,13 @@
 """The SEP's modeled provider test cases, run against the CLI's credential
 chain.
 
-``credential-daemon-provider-test-cases.json`` is copied unchanged from
-the SEP's test cases. Replace the file to pick up a
-newer SEP revision; ``test_the_copy_has_the_seps_59_cases`` counts every case, so one that
-is added or dropped shows up. Tests of CLI behavior the SEP doesn't model
-stay in ``test_provider.py``.
+``credential-daemon-provider-test-cases.json`` is copied from the SEP's
+test cases, including the change that has SDKs read ``credential_daemon``
+from the shared credentials file too (pending). Replace the file to pick up
+a newer SEP revision; ``test_the_copy_has_the_seps_60_cases`` counts every
+case, so one that is added or dropped shows up. Tests of CLI behavior the
+SEP doesn't model, such as which file wins when the two files differ, stay
+in ``test_provider.py``.
 
 Each case gets its own short temporary root (sun_path is short): ``HOME``,
 the config files, the link's targets and an ``env`` socket. Every socket is
@@ -586,8 +588,7 @@ def _check_dialed(outcome, setup):
         assert dialed == []
 
 
-def test_the_copy_has_the_seps_59_cases():
-    # The SEP has 59 cases at the copied commit. A case added to or
-    # dropped from the copy shows up here.
-    assert len(CASES) == 59
-    assert len({c['id'] for c in CASES}) == len(CASES)
+def test_the_copy_has_the_seps_60_cases():
+    # A case added to or dropped from the copy shows up here.
+    ids = {c['id'] for c in CASES}
+    assert len(ids) == len(CASES) == 60

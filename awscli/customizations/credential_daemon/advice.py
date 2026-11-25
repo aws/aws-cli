@@ -59,17 +59,31 @@ def register_credential_daemon_advice(event_handlers):
     )
 
 
-def explain_error(error, client, profile_name, credential_name, **kwargs):
+def explain_error(
+    error,
+    client,
+    profile_name,
+    credential_name,
+    credential_origin='',
+    **kwargs,
+):
     """The error to raise instead of ``error``, from the credential
     provider's fetch for ``profile_name``, or None to raise it as it is."""
-    return _Advice(client, profile_name, credential_name).explain(error)
+    return _Advice(
+        client, profile_name, credential_name, credential_origin
+    ).explain(error)
 
 
 class _Advice:
-    def __init__(self, client, profile_name, credential_name):
+    def __init__(
+        self, client, profile_name, credential_name, credential_origin=''
+    ):
         self._client = client
         self._profile_name = profile_name
         self._credential_name = credential_name
+        # " (set by credential_daemon in ~/.aws/credentials [dev])" when the
+        # credentials file set the name, else ''.
+        self._credential_origin = credential_origin
 
     def explain(self, error):
         """Reword the errors a customer can fix, for this profile."""
@@ -105,6 +119,7 @@ class _Advice:
         if isinstance(error, CredentialDaemonCredentialNotFoundError):
             return type(error)(
                 credential_name=self._credential_name,
+                credential_origin=self._credential_origin,
                 advice=self._not_found_advice(),
                 **reply,
             )
@@ -152,7 +167,19 @@ class _Advice:
 
     def _not_found_advice(self):
         """As for ``_reauth_message``: the row's source, if the credential
-        daemon still lists one, or every way to sign in."""
+        daemon still lists one, or every way to sign in. When the credentials
+        file set the name, it starts with the way out that file needs."""
+        advice = self._sign_in_advice()
+        if not self._credential_origin:
+            return advice
+        # For example, with credential_daemon = sso.old in ~/.aws/credentials,
+        # signing in again stores 'sso.old' again, since the commands reuse
+        # that name, and only removing the line points the profile at
+        # another credential. The advice names that way first, then goes on
+        # ("Sign in again ..." becomes "sign in again ...").
+        return f'Remove it there, or {advice[0].lower()}{advice[1:]}'
+
+    def _sign_in_advice(self):
         profile = self._shown_profile
         source = self._listed_source()[1]
         if source == Source.IAM_USER:

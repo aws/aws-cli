@@ -936,13 +936,20 @@ class CredentialDaemonCredentialNotFoundError(CredentialDaemonError):
     """The credential daemon has no credential with the name the client
     asked for.
 
-    ``advice`` says how to create it again.
+    ``advice`` says how to create it again. ``credential_origin`` says where
+    the profile's name came from when that isn't the config file, such as
+    " (set by credential_daemon in ~/.aws/credentials [dev])", else it's
+    empty.
     """
 
     fmt = (
-        "The credential daemon has no credential named '{credential_name}'. "
-        "{advice}{daemon_said}"
+        "The credential daemon has no credential named '{credential_name}'"
+        "{credential_origin}. {advice}{daemon_said}"
     )
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault('credential_origin', '')
+        super().__init__(**kwargs)
 
 
 class CredentialDaemonProviderUnavailableError(CredentialDaemonError):

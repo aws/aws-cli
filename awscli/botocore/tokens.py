@@ -22,10 +22,7 @@ import dateutil.parser
 from botocore import UNSIGNED
 from botocore.compat import total_seconds
 from botocore.config import Config
-from botocore.credential_daemon.config import (
-    CREDENTIAL_DAEMON_KEY,
-    profiles_with_config_file_keys,
-)
+from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 from botocore.exceptions import (
     ClientError,
     InvalidConfigError,
@@ -269,13 +266,10 @@ class SSOTokenProvider:
     def _is_daemon_sso_profile(self, profile_config):
         # A daemon profile with an account and a role gets its credentials
         # from the credential daemon, which keeps the SSO session and never
-        # hands out its access token. credential_daemon is read from the
-        # config file only, as the credential provider reads it.
+        # hands out its access token.
         if not all(key in profile_config for key in SSO_ROLE_CONFIG_VARS):
             return False
-        profiles = profiles_with_config_file_keys(self._session)
-        profile = profiles.get(self._profile_name, {})
-        return profile.get(CREDENTIAL_DAEMON_KEY) is not None
+        return profile_config.get(CREDENTIAL_DAEMON_KEY) is not None
 
     @CachedProperty
     def _sso_config(self):

@@ -4449,8 +4449,9 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
         self.assertIn('--allow-destroy has no effect', err)
         self.assertIn('amplify.jsonc still declares a backend', err)
         self.assertIn('nothing will be deleted', err)
-        # The edited block isn't applied either; say so.
-        self.assertIn("edits to the backend block's settings", err)
+        # The note says nothing about the backend block's settings: the
+        # service reads them from the deployed amplify.jsonc.
+        self.assertNotIn('settings', err)
 
     def test_frontend_only_app_says_flag_has_no_effect(self):
         result, ctx, _, err = self._deploy(

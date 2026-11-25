@@ -193,3 +193,14 @@ class TestResumeArgTable(unittest.TestCase):
         self.assertIn(
             'there is no pause command', BackendResumeCommand.DESCRIPTION
         )
+
+    def test_description_does_not_say_a_storage_paused_backend_is_stuck(self):
+        self.assertNotIn(
+            'cannot be resumed at all', BackendResumeCommand.DESCRIPTION
+        )
+
+    def test_description_says_what_a_storage_paused_resume_depends_on(self):
+        desc = ' '.join(BackendResumeCommand.DESCRIPTION.split())
+        self.assertIn('can be resumed on a paid plan', desc)
+        self.assertIn('Basic plan', desc)
+        self.assertIn('``STORAGE_LIMIT_EXCEEDED``', desc)

@@ -22,10 +22,11 @@ that one specific
 commit may be deployed to one environment; the service then replays the
 pending event, which is what creates the deployment.
 
-Nothing is parked unless the environment has the fork-PR trigger enabled
-(``amplifygen3 env edit --deploy-on-fork-pull-request enable``), which is
-a different trigger from ``--deploy-on-pull-request`` (same-repo pull
-requests).
+Nothing is parked unless the environment has both pull-request triggers
+enabled: ``--deploy-on-pull-request`` (pull requests at all) and
+``--deploy-on-fork-pull-request`` (the extra gate for pull requests from
+forks), both on ``amplifygen3 env edit``. The service checks the first
+before the second, so enabling only the fork trigger parks nothing.
 
 Because the deployment does not exist until after this call, a fork PR
 awaiting authorization is not visible in ``aws amplifygen3 deployment
@@ -128,10 +129,12 @@ class DeploymentAuthorizeCommand(AmplifyBaseCommand):
         '\n'
         'Authorization covers one commit, so each new push to the pull '
         'request must be authorized again. Authorizing the same commit '
-        'twice is safe and starts nothing new. Fork pull-request '
-        'previews must be turned on for the environment with '
-        '``aws amplifygen3 env edit --deploy-on-fork-pull-request '
-        'enable``.'
+        'twice is safe and starts nothing new. The environment must have '
+        'both pull-request triggers on, with '
+        '``aws amplifygen3 env edit --deploy-on-pull-request enable '
+        '--deploy-on-fork-pull-request enable``. Without '
+        '--deploy-on-pull-request, no fork pull request is held, so there '
+        'is nothing to authorize.'
     )
     ARG_TABLE = [
         {

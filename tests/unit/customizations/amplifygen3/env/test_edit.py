@@ -1252,6 +1252,12 @@ class TestArgTable(unittest.TestCase):
                 ['enable', 'disable'],
             )
 
+    def test_fork_trigger_help_names_the_pull_request_trigger(self):
+        # The fork trigger has an effect only while --deploy-on-pull-request
+        # is also on; the help is where a user turning it on would look.
+        help_text = self.arg_table['deploy-on-fork-pull-request'].documentation
+        self.assertIn('--deploy-on-pull-request', help_text)
+
     def test_fork_trigger_help_points_at_authorize(self):
         # Enabling the trigger only parks the event; the help must not
         # imply fork PRs start building on their own.
@@ -2607,6 +2613,102 @@ class TestGitBranchTracking(unittest.TestCase):
         self.assertEqual(kwargs.get('git_branch'), ['main'])
         self.assertIn('deploy-on-fork-pull-request', stdout)
 
+    def _fork_note(self, **overrides):
+        """stdout lines of the ``Note:`` kind from an edit."""
+        rc, stdout, _, _, _ = self._invoke(**overrides)
+        self.assertEqual(rc, 0)
+        return [line for line in stdout.splitlines() if 'Note:' in line]
+
+    def test_fork_trigger_alone_says_the_pull_request_trigger_is_off(self):
+        notes = self._fork_note(
+            deploy_on_fork_pull_request='enable',
+            get_environment_return=_git_environment(['main']),
+        )
+        self.assertEqual(
+            notes,
+            [
+                "  Note: --deploy-on-pull-request is not enabled on "
+                "environment 'preview', and fork pull requests build only "
+                "while it is. Enable it with 'aws amplifygen3 env edit "
+                "--app my-app --env preview --deploy-on-pull-request "
+                "enable'."
+            ],
+        )
+
+    def test_no_note_when_the_stored_pull_request_trigger_is_on(self):
+        self.assertEqual(
+            self._fork_note(
+                deploy_on_fork_pull_request='enable',
+                get_environment_return=_git_environment(
+                    ['main'], EnableDeployOnPullRequest=True
+                ),
+            ),
+            [],
+        )
+
+    def test_no_note_when_both_triggers_are_enabled_together(self):
+        self.assertEqual(
+            self._fork_note(
+                deploy_on_fork_pull_request='enable',
+                deploy_on_pull_request='enable',
+                get_environment_return=_git_environment(['main']),
+            ),
+            [],
+        )
+
+    def test_note_when_the_same_command_turns_the_pull_request_trigger_off(self):
+        notes = self._fork_note(
+            deploy_on_fork_pull_request='enable',
+            deploy_on_pull_request='disable',
+            get_environment_return=_git_environment(
+                ['main'], EnableDeployOnPullRequest=True
+            ),
+        )
+        self.assertEqual(len(notes), 1)
+        self.assertIn('--deploy-on-pull-request is not enabled', notes[0])
+
+    def test_no_note_for_a_fork_trigger_the_edit_only_carried_forward(self):
+        # Stored: fork on, same-repo PR off. Enabling push must not print a
+        # note about a trigger this edit never touched.
+        stored = _git_environment(['main'], EnableDeployOnForkPullRequest=True)
+        for overrides in (
+            {'deploy_on_push': 'enable'},
+            {'deploy_on_push': 'disable'},
+            {'git_branch': ['main', 'dev']},
+            {'deploy_on_pull_request': 'disable'},
+        ):
+            with self.subTest(overrides):
+                self.assertEqual(
+                    self._fork_note(get_environment_return=stored, **overrides),
+                    [],
+                )
+
+    def test_note_when_the_user_names_a_fork_trigger_that_is_already_on(self):
+        # Naming it is asking for it, so the note still applies.
+        notes = self._fork_note(
+            deploy_on_fork_pull_request='enable',
+            get_environment_return=_git_environment(
+                ['main'], EnableDeployOnForkPullRequest=True
+            ),
+        )
+        self.assertEqual(len(notes), 1)
+
+    def test_no_note_unless_the_edit_enables_the_fork_trigger(self):
+        for overrides in (
+            {'deploy_on_fork_pull_request': 'disable'},
+            {'deploy_on_pull_request': 'enable'},
+            {'deploy_on_push': 'enable'},
+            {'git_branch': ['main']},
+        ):
+            with self.subTest(overrides):
+                self.assertEqual(
+                    self._fork_note(
+                        get_environment_return=_git_environment(['main']),
+                        **overrides,
+                    ),
+                    [],
+                )
+
     def test_fork_trigger_does_not_set_the_same_repo_trigger(self):
         # The two are separate wire members: enabling fork PRs must not
         # turn same-repo PR previews on as a side effect.
@@ -3251,6 +3353,44 @@ class TestInteractiveFlow(unittest.TestCase):
             "--git-branch main --deploy-on-push enable'",
             stderr,
         )
+
+    def _enable_fork_interactively(self, stored_events):
+        def fake_select(prompt, items, multi=False, **kw):
+            if multi:
+                return {r for r in items if r.startswith('deploy-on-fork')}
+            return {'enable'}
+
+        env = _git_environment(['main'])
+        env['SourceConfig']['GitSource']['DeploymentTriggerEvents'] = stored_events
+        rc, stdout, _, api = self._run_interactive(
+            fake_select, get_environment_return=env
+        )
+        self.assertEqual(rc, 0)
+        api.update_environment.assert_called_once()
+        return stdout
+
+    def test_interactive_fork_trigger_says_the_pull_request_trigger_is_off(self):
+        stdout = self._enable_fork_interactively(['PUSH'])
+        self.assertIn('--deploy-on-pull-request is not enabled', stdout)
+
+    def test_interactive_edit_of_push_does_not_note_a_stored_fork_trigger(self):
+        def fake_select(prompt, items, multi=False, **kw):
+            if multi:
+                return {r for r in items if r.startswith('deploy-on-push')}
+            return {'enable'}
+
+        env = _git_environment(['main'], EnableDeployOnForkPullRequest=True)
+        rc, stdout, _, api = self._run_interactive(
+            fake_select, get_environment_return=env
+        )
+        self.assertEqual(rc, 0)
+        _, kwargs = api.update_environment.call_args
+        self.assertTrue(kwargs['deploy_on_fork_pull_request'])
+        self.assertNotIn('Note:', stdout)
+
+    def test_interactive_fork_trigger_is_quiet_when_pull_requests_are_on(self):
+        stdout = self._enable_fork_interactively(['PULL_REQUEST'])
+        self.assertNotIn('Note:', stdout)
 
     def test_picker_rows_show_friendly_current_values(self):
         captured = {}

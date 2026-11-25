@@ -875,9 +875,10 @@ class EnvEditCommand(AmplifyBaseCommand):
                 'request from a forked repository that targets a '
                 'tracked branch. Because the code comes from outside '
                 'your repository, each commit builds only after you run '
-                '``aws amplifygen3 deployment authorize``. To enable '
-                'it, the environment must track a branch (--git-branch, '
-                'in this command or earlier). An app with a backend '
+                '``aws amplifygen3 deployment authorize``. It takes effect '
+                'only while --deploy-on-pull-request is also enabled. To '
+                'enable it, the environment must track a branch '
+                '(--git-branch, in this command or earlier). An app with a backend '
                 "can't enable it, because a fork's code would run "
                 "against the backend's databases."
             ),
@@ -1070,6 +1071,9 @@ class EnvEditCommand(AmplifyBaseCommand):
         api.update_environment(app_name, env_name, **wire_kwargs)
 
         self._write_summary(env_name, app_name, supplied, requested_flags)
+        self._write_fork_needs_pull_request_trigger(
+            env_name, app_name, supplied, requested_flags
+        )
         if already_off:
             self._write_triggers_already_off(
                 env_name, already_off, nothing_else=False
@@ -1196,6 +1200,9 @@ class EnvEditCommand(AmplifyBaseCommand):
         )
         api.update_environment(app_name, env_name, **wire_kwargs)
         self._write_summary(env_name, app_name, supplied, requested_flags)
+        self._write_fork_needs_pull_request_trigger(
+            env_name, app_name, supplied, requested_flags
+        )
         if already_off:
             self._write_triggers_already_off(
                 env_name, already_off, nothing_else=False
@@ -1691,6 +1698,40 @@ class EnvEditCommand(AmplifyBaseCommand):
         for flag in triggers:
             del supplied[flag]
         return tuple(triggers)
+
+    @staticmethod
+    def _write_fork_needs_pull_request_trigger(
+        env_name, app_name, supplied, requested_flags
+    ):
+        """Say that fork pull requests build nothing while the pull-request
+        trigger is off, when this edit turned the fork trigger on.
+
+        The service accepts the fork trigger on its own but checks the
+        pull-request trigger first, so the edit would otherwise look like
+        it worked. ``supplied`` holds every trigger the request sends: one
+        the user did not name was carried forward from the stored set, and
+        a trigger absent from it is sent as off. Only the fork trigger the
+        user named counts as this edit turning it on, so
+        ``requested_flags`` (the flags named before that resolution) gates
+        the note: an edit of another setting on an environment that already
+        has fork on and pull requests off is not what the note is about.
+        """
+
+        def is_on(flag):
+            return supplied.get(flag) is True or supplied.get(flag) == 'enable'
+
+        if (
+            'deploy_on_fork_pull_request' not in requested_flags
+            or not is_on('deploy_on_fork_pull_request')
+            or is_on('deploy_on_pull_request')
+        ):
+            return
+        sys.stdout.write(
+            f"  Note: --deploy-on-pull-request is not enabled on environment "
+            f"'{env_name}', and fork pull requests build only while it is. "
+            f"Enable it with 'aws amplifygen3 env edit --app {app_name} "
+            f"--env {env_name} --deploy-on-pull-request enable'.\n"
+        )
 
     @staticmethod
     def _write_triggers_already_off(env_name, flags, *, nothing_else):

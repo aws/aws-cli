@@ -1595,9 +1595,10 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
             str(error),
             f'Not deploying to app "{_APP}": with no amplify.jsonc and no '
             '--app, its name is taken from the "name" field in '
-            'package.json, and a headless session (CI is set) cannot ask '
-            f'you to confirm it. App "{_APP}" does not exist yet, so the '
-            'deploy would create it. Nothing was deployed.',
+            'package.json, and a headless session (CI is set or an agent is '
+            'running the command) cannot ask you to confirm it. '
+            f'App "{_APP}" does not exist yet, so the deploy would create '
+            'it. Nothing was deployed.',
         )
         self.assertEqual(
             error.hint,

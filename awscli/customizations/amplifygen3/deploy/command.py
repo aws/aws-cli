@@ -131,6 +131,7 @@ from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
 )
 from awscli.customizations.amplifygen3.prompts import (
+    HEADLESS_REASON,
     confirm_deletion,
     confirm_offer,
     is_headless,
@@ -2002,8 +2003,8 @@ class DeployCommand(AmplifyBaseCommand):
             raise ValidationError(
                 f'Not deploying to app "{app_name}": with no {config_path} '
                 f'and no --app, its name is taken from {source}, and a '
-                'headless session (CI is set) cannot ask you to confirm '
-                f'it.{new_app_note} Nothing was deployed.',
+                f'headless session ({HEADLESS_REASON}) cannot ask you to '
+                f'confirm it.{new_app_note} Nothing was deployed.',
                 hint=(
                     f'Pass --app {app_name} or --yes/-y to deploy to it, or '
                     '--app <name> to deploy to another app.'

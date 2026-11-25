@@ -4433,6 +4433,9 @@ class TestCiNoFlagUsageError(_CiNoFlagUsageErrorTestCase):
         self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
         self.assertIn('No settings to update', stderr)
         self.assertIn('at least one setting flag', stderr.lower())
+        self.assertIn(
+            'when CI is set or an agent is running the command', stderr
+        )
 
     def test_message_names_a_concrete_corrective_flag(self):
         # The user must be able to copy-paste a fix rather

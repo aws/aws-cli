@@ -225,6 +225,10 @@ class TestRequireInteractive(unittest.TestCase):
                         environ={'CI': value},
                     )
                 self.assertIn('--name is required', str(cm.exception))
+                self.assertIn(
+                    '(CI is set or an agent is running the command)',
+                    str(cm.exception),
+                )
                 self.assertEqual(
                     cm.exception.exit_code,
                     PARAM_VALIDATION_ERROR_RC,

@@ -38,7 +38,9 @@ from tests.utils.credential_daemon import (
     KIND_LOGIN,
 )
 
-UNTRUSTED = "The CLI didn't trust the credential daemon socket"
+# The untrusted-socket message names the socket between these two parts.
+UNTRUSTED = "The credential daemon socket"
+UNTRUSTED_TAIL = "isn't trusted, so nothing was sent to it"
 GLOBALS = Namespace(region=None, endpoint_url=None, verify_ssl=None)
 # Access keys, mfa-login and SSO don't use the credential daemon in this
 # version, so only aws login and aws logout are here.
@@ -165,6 +167,7 @@ def test_untrusted_peer_gets_nothing(
     assert aws(*args) == rc
     err = capsys.readouterr().err
     assert UNTRUSTED in err
+    assert UNTRUSTED_TAIL in err
     assert untrusted_peer in err
     assert START_HINT not in err
     if 'logout' in command:
@@ -253,6 +256,7 @@ def test_logout_all_without_daemon_profiles_warns(
         "warning: sessions in the credential daemon weren't checked: "
         f'{UNTRUSTED}'
     )
+    assert UNTRUSTED_TAIL in err
     assert err.endswith('No profile uses it.\n')
     assert untrusted_peer in err
     assert fake.calls == []
@@ -318,6 +322,7 @@ def test_login_asks_no_region(fake, aws_dir, browser, untrusted_peer, args):
     ):
         LoginCommand(Session(profile='dev'))(args, GLOBALS)
     assert UNTRUSTED in str(e.value)
+    assert UNTRUSTED_TAIL in str(e.value)
     assert fake.calls == []
     assert snapshot(aws_dir) == before
     for opened in browser:
@@ -348,6 +353,7 @@ def test_login_leaving_a_session_gives_only_the_trust_error(
     err = capsys.readouterr().err
     assert err.startswith(start)
     assert f': {UNTRUSTED}' in err
+    assert UNTRUSTED_TAIL in err
     assert 'aws logout --all' not in err
     assert START_HINT not in err
     assert err.endswith('.\n')
@@ -378,3 +384,4 @@ def test_storage_question_treats_it_as_unavailable(
         'Note: The credential daemon can\'t be used, so this command keeps '
         'credentials in files, in plaintext: ' + UNTRUSTED
     )
+    assert UNTRUSTED_TAIL in err

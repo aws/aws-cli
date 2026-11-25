@@ -60,7 +60,7 @@ class Host:
             euid = None
         if not isinstance(euid, int) or isinstance(euid, bool) or euid < 0:
             raise _unsupported_platform(
-                'the CLI can\'t get its effective user'
+                'your effective user ID can\'t be read'
             )
         return euid
 
@@ -70,7 +70,7 @@ def _unsupported_platform(reason):
     return CredentialDaemonUnsupportedPlatformError(
         error_msg=(
             'The credential daemon isn\'t available on this platform: '
-            f'{reason}, so the CLI can\'t check its socket. Nothing was sent '
+            f'{reason}, so its socket can\'t be checked. Nothing was sent '
             'to it.'
         )
     )

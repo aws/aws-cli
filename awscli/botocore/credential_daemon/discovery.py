@@ -35,6 +35,13 @@ NO_SOCKET_REMEDY = (
     'To use the credential daemon, install it, link its socket, or set '
     f'{DAEMON_SOCKET_ENV_VAR}.'
 )
+# What to do when a socket was dialed but the credential daemon didn't
+# answer: the connect failed or timed out, or a call timed out. The SEP's
+# Errors table says these must say how to start the daemon.
+START_REMEDY = (
+    'Start the credential daemon, or set '
+    f'{DAEMON_SOCKET_ENV_VAR} to its socket.'
+)
 
 
 class SocketSituation(str, enum.Enum):
@@ -232,8 +239,8 @@ def _connect_failed_situation(path, via_home_socket):
 def _untrusted(shown, reason, situation=None):
     return CredentialDaemonUntrustedSocketError(
         error_msg=(
-            f'The CLI didn\'t trust the credential daemon socket {shown}, so '
-            f'it sent nothing to it: {reason}.'
+            f'The credential daemon socket {shown} isn\'t trusted, so '
+            f'nothing was sent to it: {reason}.'
         ),
         situation=situation,
     )
@@ -243,6 +250,6 @@ def _not_running(shown, reason):
     return CredentialDaemonNotRunningError(
         error_msg=(
             'The credential daemon isn\'t running: can\'t connect to '
-            f'{shown}: {reason}.'
+            f'{shown}: {reason}. {START_REMEDY}'
         )
     )

@@ -33,6 +33,9 @@ from awscli.customizations.configure.credential_daemon_install.release import (
     parse_version,
     printable_lines,
 )
+from awscli.customizations.credential_daemon.messages import (
+    without_start_remedy,
+)
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 from awscli.utils import is_stdin_a_tty
@@ -138,7 +141,9 @@ def wait_until_running(host, target, install, version):
         except CredentialDaemonError as e:
             if not _not_answering(e):
                 return
-            error, answered = strip_control_characters(str(e)), _NO_REPLY
+            # The remedy below says what to do; botocore's own isn't kept.
+            shown_error = str(without_start_remedy(e))
+            error, answered = strip_control_characters(shown_error), _NO_REPLY
         else:
             if _is_release(reply, version):
                 return

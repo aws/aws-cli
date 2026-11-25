@@ -86,7 +86,7 @@ def check_code_signature(sock, path, given=None):
     except (OSError, ValueError) as e:
         reason = _os_error(e) if isinstance(e, OSError) else str(e)
         raise _untrusted(
-            shown, f'the CLI couldn\'t read which process serves it: {reason}'
+            shown, f'the process serving it couldn\'t be identified: {reason}'
         ) from e
     try:
         status = _code_signature_status(
@@ -98,7 +98,7 @@ def check_code_signature(sock, path, given=None):
         logger.debug('Code signature check failed', exc_info=True)
         raise _untrusted(
             shown,
-            'the CLI couldn\'t check the credential daemon\'s signature: '
+            'the signature of the process serving it couldn\'t be checked: '
             f'{strip_control_characters(str(e)) or type(e).__name__}',
         ) from e
     if status in _NOT_THE_SIGNED_DAEMON:
@@ -111,7 +111,7 @@ def check_code_signature(sock, path, given=None):
     if status != 0:
         raise _untrusted(
             shown,
-            'the CLI couldn\'t check the credential daemon\'s signature '
+            'the signature of the process serving it couldn\'t be checked '
             f'(OSStatus {status})',
         )
 

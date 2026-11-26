@@ -16,6 +16,9 @@ from awscli.customizations.credential_daemon.results import (
     Cleared,
     ClearOutcome,
 )
+from awscli.customizations.credential_daemon.storage.profiles import (
+    decide_profile,
+)
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock
 
@@ -50,7 +53,7 @@ def test_check_ready_checks_the_client():
             return_value=True,
         ),
     ):
-        CredentialDaemonCommandSupport(mock.Mock(), client).check_ready()
+        CredentialDaemonCommandSupport(mock.Mock(), client).require_daemon()
     check.assert_called_once_with(client)
 
 
@@ -141,9 +144,14 @@ class TestWhereTheCredentialDaemonDoesntRun:
         for patch in getattr(self, '_patches', []):
             patch.stop()
 
-    def refusal(self, support, *args, **kwargs):
+    def refusal(self, support, profile_name=None):
         with pytest.raises(ConfigurationError) as e:
-            support.check_ready(*args, **kwargs)
+            if profile_name is None:
+                support.require_daemon()
+            else:
+                support.check_ready(
+                    decide_profile(support._session, profile_name)
+                )
         support.client().probe.assert_not_called()
         return str(e.value)
 
@@ -158,22 +166,6 @@ class TestWhereTheCredentialDaemonDoesntRun:
         # credential_storage = daemon would refuse the next sign-in too, so
         # the hint names it.
         support = self.support({'dev': profile})
-        assert self.refusal(support, 'dev') == (
-            "The credential daemon isn't available on this platform, so "
-            "profile 'dev' can't be used here. To use it on this machine, "
-            'use files for it: remove credential_daemon from the profile '
-            'and any credential_storage = daemon (or set it to file), then '
-            "sign in again or enter its keys with 'aws configure'."
-        )
-
-    def test_an_sso_profile_with_credential_daemon_names_the_profile(self):
-        # The sso-session's credential_storage isn't read.
-        support = self.support(
-            {'dev': {'credential_daemon': 'sso.acme', 'sso_session': 'acme'}}
-        )
-        support._session.full_config['sso_sessions'] = {
-            'acme': {'credential_storage': 'daemon'}
-        }
         assert self.refusal(support, 'dev') == (
             "The credential daemon isn't available on this platform, so "
             "profile 'dev' can't be used here. To use it on this machine, "
@@ -213,49 +205,19 @@ class TestWhereTheCredentialDaemonDoesntRun:
             'command again with AWS_CREDENTIAL_STORAGE=file.'
         )
 
-    def test_the_storage_option_says_daemon(self):
-        support = self.support({'dev': {}})
-        assert self.refusal(support, 'dev', flag=True) == (
-            "The credential daemon isn't available on this platform, so "
-            "profile 'dev' can't be used here. To use files on this "
-            'machine, run the command again without --credential-storage '
-            'daemon.'
-        )
-
-    def test_an_sso_profile_whose_storage_says_daemon(self):
-        # Read from the profile, not its sso-session.
-        support = self.support(
-            {'dev': {'sso_session': 'acme', 'credential_storage': 'daemon'}}
-        )
-        support._session.full_config['sso_sessions'] = {
-            'acme': {'credential_storage': 'file'}
-        }
-        assert self.refusal(support, 'dev') == (
-            "The credential daemon isn't available on this platform, so "
-            "profile 'dev' can't be used here. To use files for it, set "
-            'credential_storage = file in the profile.'
-        )
-
-    def test_the_storage_option_on_a_profile_with_credential_daemon(self):
-        # Running without the option would be refused too.
-        support = self.support({'dev': {'credential_daemon': 'keys.dev'}})
-        assert 'remove credential_daemon from the profile' in self.refusal(
-            support, 'dev', flag=True
-        )
-
     def test_no_profile(self):
         support = self.support({})
         assert self.refusal(support) == (
             "The credential daemon isn't available on this platform."
         )
 
-    def test_check_ready_if_stored_names_the_profile(self):
+    def test_check_ready_names_the_profile(self):
         support = self.support({'dev': {'credential_daemon': 'keys.dev'}})
         with pytest.raises(ConfigurationError) as e:
-            support.check_ready_if_stored('dev')
+            support.check_ready(decide_profile(support._session, 'dev'))
         assert "so profile 'dev' can't be used here" in str(e.value)
 
-    def test_check_ready_if_stored_skips_a_profile_moving_back(self):
+    def test_check_ready_skips_a_profile_moving_back(self):
         # credential_storage = file: the command uses files, which work.
         support = self.support(
             {
@@ -265,7 +227,7 @@ class TestWhereTheCredentialDaemonDoesntRun:
                 }
             }
         )
-        support.check_ready_if_stored('dev')
+        support.check_ready(decide_profile(support._session, 'dev'))
 
 
 def test_runs_here_follows_the_platform_check():

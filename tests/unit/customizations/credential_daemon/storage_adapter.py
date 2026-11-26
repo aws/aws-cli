@@ -1,7 +1,8 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Runs a ``storage_cases`` case against today's storage API: the
-chooser, policy, profiles, command and hint modules.
+"""Runs a ``storage_cases`` case against the storage API: ``decide``
+through ``profiles.decide_profile``, and the chooser, command and hint
+modules.
 
 This is the only file the storage table tests share with the code they
 pin. A refactor of the storage code replaces this file and nothing else, so
@@ -30,16 +31,19 @@ from awscli.customizations.configure.credential_daemon_keys import (
 )
 from awscli.customizations.credential_daemon import hint
 from awscli.customizations.credential_daemon.advice import explain_error
+from awscli.customizations.credential_daemon.messages import (
+    raise_if_refused,
+)
 from awscli.customizations.credential_daemon.storage.chooser import (
     CredentialStorageChooser,
     StorageChoice,
-    known_decision,
 )
-from awscli.customizations.credential_daemon.storage.kinds import (
-    CredentialKind,
+from awscli.customizations.credential_daemon.storage.profiles import (
+    decide_profile,
 )
-from awscli.customizations.credential_daemon.storage.policy import (
-    DecisionSource,
+from awscli.customizations.credential_daemon.storage.values import (
+    Kind,
+    Source,
     Storage,
 )
 from awscli.customizations.login.login import LoginCommand
@@ -70,7 +74,7 @@ def decide(inputs):
     """T1: the decision a profile already has, without asking."""
     session = Session(profile=inputs.profile)
     try:
-        decision = known_decision(session, inputs.profile)
+        decision = raise_if_refused(decide_profile(session, inputs.profile))
     except Exception as e:
         return _refused(e)
     if decision.storage is None:
@@ -214,7 +218,7 @@ def aws(*args):
 
 def unsupported_platform_advice(profile):
     """The provider's error for a credential daemon profile where the
-    credential daemon doesn't run (advice.py's own read of
+    credential daemon doesn't run (advice.py's read of
     AWS_CREDENTIAL_STORAGE)."""
     from botocore.exceptions import CredentialDaemonUnsupportedPlatformError
 
@@ -254,12 +258,12 @@ def _streams(inputs):
 
 
 def _choice(inputs):
-    kind = CredentialKind.SESSION
+    kind = Kind.SESSION
     if inputs.command in (c.CONFIGURE_NEW, c.CONFIGURE_EXISTING):
-        kind = CredentialKind.STATIC_KEYS
+        kind = Kind.STATIC_KEYS
     return StorageChoice(
         Storage(inputs.storage),
-        DecisionSource[inputs.source],
+        Source[inputs.source],
         unsaved=inputs.source == c.NEW_ANSWER,
         kind=kind,
         profile_name=inputs.profile,

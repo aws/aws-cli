@@ -36,7 +36,16 @@ from botocore.exceptions import (
     CredentialDaemonUntrustedSocketError,
 )
 
-from awscli.customizations.exceptions import ConfigurationError
+from awscli.customizations.credential_daemon.storage.values import (
+    CREDENTIAL_STORAGE_ENV_VAR,
+    DAEMON,
+    FILE,
+    RefusalCode,
+)
+from awscli.customizations.exceptions import (
+    ConfigurationError,
+    ParamValidationError,
+)
 from awscli.customizations.prompts import yes_no_choice
 from awscli.customizations.utils import uni_print
 from awscli.utils import is_stdin_a_tty
@@ -170,12 +179,6 @@ DAEMON_UNAVAILABLE_ERRORS = (
     CredentialDaemonUntrustedSocketError,
     CredentialDaemonUnsupportedPlatformError,
 )
-# How to use files where the credential daemon doesn't run, for a command
-# run with --credential-storage daemon.
-WITHOUT_DAEMON_FLAG_HINT = (
-    'To use files on this machine, run the command again without '
-    '--credential-storage daemon.'
-)
 
 
 def daemon_down_message(error):
@@ -242,8 +245,7 @@ def unavailable_here_error(subject=None, way_out=None):
     Windows, for ``subject`` (such as ``profile_subject``), which uses it.
 
     ``way_out`` says how to use files instead: ``USE_FILES_HERE_HINT`` for
-    a profile with credential_daemon, ``WITHOUT_DAEMON_FLAG_HINT`` for
-    --credential-storage daemon, or ``use_files_hint`` for
+    a profile with credential_daemon, or ``use_files_hint`` for
     credential_storage = daemon. The command stops before anything
     changes: nothing goes to files instead.
     """
@@ -348,22 +350,84 @@ def copy_not_cleared_message(subject, where, error, name, hint=''):
     )
 
 
-def use_files_hint(flag=False, from_env=False):
+def use_files_hint(from_env=False):
     """How to use files instead, naming only what works for the command.
 
-    ``--credential-storage file`` if the command has it (``flag``).
     ``AWS_CREDENTIAL_STORAGE=file`` when that variable chose the credential
     daemon (``from_env``), since it wins over the profile; else
     ``credential_storage = file`` in the profile.
     """
-    ways = []
-    if flag:
-        ways.append('run the command again with --credential-storage file')
-    if not from_env:
-        ways.append('set credential_storage = file in the profile')
-    elif not flag:
-        ways.append('run the command again with AWS_CREDENTIAL_STORAGE=file')
-    return f'To use files for it, {", or ".join(ways)}.'
+    if from_env:
+        way = 'run the command again with AWS_CREDENTIAL_STORAGE=file'
+    else:
+        way = 'set credential_storage = file in the profile'
+    return f'To use files for it, {way}.'
+
+
+def redirect_port_refused_error():
+    """The refusal of a --redirect-port the credential daemon can't listen
+    on."""
+    return ParamValidationError(
+        f'--redirect-port must be between 1024 and 65535 when the '
+        f'{CREDENTIAL_DAEMON} signs you in.'
+    )
+
+
+def sso_without_role_reason(profile_name, key):
+    """Why a profile with ``key`` (``sso_session`` or ``sso_start_url``)
+    and neither ``sso_account_id`` nor ``sso_role_name`` keeps its own
+    credentials in files, as a sentence: tools skip ``credential_daemon``
+    for it."""
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' has {key} "
+        f'without an account or role, so the credential daemon can\'t '
+        f'serve its credentials.'
+    )
+
+
+def sso_without_role_error(profile_name, key):
+    """The ``ConfigurationError`` for a request to store the own
+    credentials of an SSO profile with no account and no role (named by
+    ``key``) in the credential daemon, such as
+    ``AWS_CREDENTIAL_STORAGE=daemon``."""
+    return ConfigurationError(
+        f'{sso_without_role_reason(profile_name, key)} Nothing was '
+        f'changed. To store them in files, run the command again with '
+        f'{CREDENTIAL_STORAGE_ENV_VAR}={FILE}.'
+    )
+
+
+def refusal_error(refusal):
+    """The ``ConfigurationError`` for a storage decision's ``Refusal``."""
+    if refusal.code is RefusalCode.SSO_WITHOUT_ROLE_DAEMON:
+        return sso_without_role_error(*refusal.args)
+    if refusal.code is RefusalCode.NOT_ONE_VALUE:
+        (where,) = refusal.args
+        return ConfigurationError(
+            f'Invalid value for {strip_control_characters(where)}: it '
+            f'isn\'t a single value. Use '
+            f'"{DAEMON}" or "{FILE}", on the same line as the key.'
+        )
+    value, where = refusal.args
+    return ConfigurationError(
+        f'Invalid value "{strip_control_characters(value)}" for '
+        f'{strip_control_characters(where)}. '
+        f'Use "{DAEMON}" or "{FILE}".'
+    )
+
+
+def raise_if_refused(decision):
+    """``decision``, or its refusal raised (``refusal_error``). The one
+    place a storage decision's refusal is raised."""
+    # decide() returns a refusal instead of raising it, so every command
+    # raises the same text from here, before it asks or changes anything.
+    # For example, with AWS_CREDENTIAL_STORAGE=deamon, aws login --profile
+    # dev fails before the region prompt with 'Invalid value "deamon" for
+    # AWS_CREDENTIAL_STORAGE. Use "daemon" or "file".', and nothing is
+    # signed in or written.
+    if decision.refusal is not None:
+        raise refusal_error(decision.refusal)
+    return decision
 
 
 def run_hint_start(error):

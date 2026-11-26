@@ -4,8 +4,13 @@ import botocore.session
 import pytest
 from botocore.exceptions import CredentialDaemonNotRunningError
 
-from awscli.customizations.credential_daemon.storage.policy import (
-    DecisionSource,
+from awscli.customizations.credential_daemon.storage.profiles import (
+    decide_profile,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    Source as DecisionSource,
+)
+from awscli.customizations.credential_daemon.storage.values import (
     Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -78,7 +83,7 @@ class TestCheckReady:
             '[profile out]\ncredential_storage = file\n',
         )
         daemon = DaemonSignIn(session, None, client=client)
-        daemon.check_ready_if_stored('out')
+        daemon.check_ready(decide_profile(session, 'out'))
         client.probe.assert_not_called()
         # As where the credential daemon runs, Windows too.
         with mock.patch(
@@ -86,7 +91,7 @@ class TestCheckReady:
             'credential_daemon_runs_here',
             return_value=True,
         ):
-            daemon.check_ready_if_stored('in')
+            daemon.check_ready(decide_profile(session, 'in'))
         client.probe.assert_called_once_with()
 
 

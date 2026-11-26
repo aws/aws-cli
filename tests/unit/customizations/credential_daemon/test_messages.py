@@ -18,7 +18,6 @@ from awscli.customizations.credential_daemon.messages import (
     NO_SOCKET_HINT,
     PREVIEW_NOTICE,
     USE_FILES_HERE_HINT,
-    WITHOUT_DAEMON_FLAG_HINT,
     approval_message,
     confirm_delete_leftover,
     confirm_session_overwrite,
@@ -115,11 +114,6 @@ def test_profile_subject_strips_control_characters():
             {'from_env': True},
             'run the command again with AWS_CREDENTIAL_STORAGE=file.',
         ),
-        (
-            # The option wins over the variable, so it's enough.
-            {'flag': True, 'from_env': True},
-            'run the command again with --credential-storage file.',
-        ),
     ],
 )
 def test_use_files_hint_names_only_what_works(kwargs, hint):
@@ -195,13 +189,6 @@ def test_signed_out_count_message(count, what, message):
             'use files for it: remove credential_daemon from the profile and '
             'any credential_storage = daemon (or set it to file), then sign in '
             "again or enter its keys with 'aws configure'.",
-        ),
-        (
-            None,
-            WITHOUT_DAEMON_FLAG_HINT,
-            "The credential daemon isn't available on this platform. To use "
-            'files on this machine, run the command again without '
-            '--credential-storage daemon.',
         ),
     ],
 )

@@ -20,23 +20,18 @@ from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
-from awscli.customizations.credential_daemon.messages import PREVIEW_NOTICE
+from awscli.customizations.credential_daemon.messages import (
+    PREVIEW_NOTICE,
+    raise_if_refused,
+)
 from awscli.customizations.credential_daemon.storage.chooser import (
     CredentialStorageChooser,
     StorageChoice,
     known_decision,
-    stores_in_credential_daemon,
 )
-from awscli.customizations.credential_daemon.storage.kinds import (
-    CredentialKind,
-)
-from awscli.customizations.credential_daemon.storage.policy import (
-    DAEMON,
-    FILE,
-    DecisionSource,
-    Storage,
-    StorageDecision,
-    decide_storage,
+from awscli.customizations.credential_daemon.storage.decide import (
+    StorageTarget,
+    decide,
 )
 from awscli.customizations.credential_daemon.storage.presence import (
     Presence,
@@ -46,8 +41,22 @@ from awscli.customizations.credential_daemon.storage.presence import (
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
+    decide_profile,
     refuse_shadowed_write,
-    resolve_credential_storage,
+)
+from awscli.customizations.credential_daemon.storage.setting import env_raw
+from awscli.customizations.credential_daemon.storage.values import (
+    DAEMON,
+    FILE,
+    Section,
+    SectionKind,
+    Storage,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    Kind as CredentialKind,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    Source as DecisionSource,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock
@@ -57,6 +66,40 @@ from tests.markers import skip_if_windows
 PREVIEW_LINE = f'{PREVIEW_NOTICE}\n'
 
 CHOOSER = 'awscli.customizations.credential_daemon.storage.chooser'
+
+
+def own_storage(session, profile_name, environ=None):
+    """``daemon`` or ``file`` for the profile's own credentials, or None
+    when nothing decides yet; a refusal raises."""
+    decision = raise_if_refused(decide_profile(session, profile_name, environ))
+    return None if decision.storage is None else decision.storage.value
+
+
+def stores_in_daemon(session, profile_name, environ=None):
+    """Whether the profile's new credentials go to the credential daemon
+    without asking; a refusal raises."""
+    decision = raise_if_refused(decide_profile(session, profile_name, environ))
+    return decision.storage is Storage.DAEMON
+
+
+def pair(decision):
+    return (decision.storage, decision.source)
+
+
+def decide_from(env_value, section_value, where, has_credential_daemon):
+    """``decide`` on a target with these values as read, the variable's
+    blank rule applied as the setting reader applies it."""
+    target = StorageTarget(
+        profile='dev',
+        answer_section=Section(SectionKind.PROFILE, 'dev'),
+        env_raw=env_raw({'AWS_CREDENTIAL_STORAGE': env_value})
+        if env_value is not None
+        else None,
+        saved_raw=section_value,
+        where=where,
+        own_key=has_credential_daemon,
+    )
+    return raise_if_refused(decide(target))
 
 
 def make_session(profiles=None, sso_sessions=None, files=None):
@@ -110,52 +153,52 @@ ROLE = {'sso_account_id': '111111111111', 'sso_role_name': 'Admin'}
 class TestResolveCredentialStorage:
     def test_no_answer_yet(self):
         session = make_session({'dev': {'region': 'us-west-2'}})
-        assert resolve_credential_storage(session, 'dev', environ={}) is None
+        assert own_storage(session, 'dev', environ={}) is None
 
     def test_missing_profile_has_no_answer(self):
         session = make_session()
-        assert resolve_credential_storage(session, 'new', environ={}) is None
+        assert own_storage(session, 'new', environ={}) is None
 
     @pytest.mark.parametrize('value', [DAEMON, FILE])
     def test_profile_answer(self, value):
         session = make_session({'dev': {'credential_storage': value}})
-        assert resolve_credential_storage(session, 'dev', environ={}) == value
+        assert own_storage(session, 'dev', environ={}) == value
 
     def test_env_var_overrides_the_answer(self):
         session = make_session({'dev': {'credential_storage': 'daemon'}})
         environ = {'AWS_CREDENTIAL_STORAGE': 'file'}
-        assert resolve_credential_storage(session, 'dev', environ) == FILE
+        assert own_storage(session, 'dev', environ) == FILE
 
     def test_env_var_applies_without_an_answer(self):
         session = make_session({'dev': {}})
         environ = {'AWS_CREDENTIAL_STORAGE': 'daemon'}
-        assert resolve_credential_storage(session, 'dev', environ) == DAEMON
+        assert own_storage(session, 'dev', environ) == DAEMON
 
     @pytest.mark.parametrize('value', ['', ' ', '\t\n'])
     def test_empty_or_blank_env_var_is_ignored(self, value):
         session = make_session({'dev': {'credential_storage': 'daemon'}})
         environ = {'AWS_CREDENTIAL_STORAGE': value}
-        assert resolve_credential_storage(session, 'dev', environ) == DAEMON
+        assert own_storage(session, 'dev', environ) == DAEMON
 
     @pytest.mark.parametrize('value', ['', ' '])
     def test_empty_or_blank_env_var_without_an_answer(self, value):
         session = make_session({'dev': {}})
         environ = {'AWS_CREDENTIAL_STORAGE': value}
-        assert resolve_credential_storage(session, 'dev', environ) is None
+        assert own_storage(session, 'dev', environ) is None
 
     def test_reads_os_environ_by_default(self):
         session = make_session({'dev': {}})
         with mock.patch.dict('os.environ', {'AWS_CREDENTIAL_STORAGE': 'file'}):
-            assert resolve_credential_storage(session, 'dev') == FILE
+            assert own_storage(session, 'dev') == FILE
 
     def test_values_ignore_case_and_spaces(self):
         session = make_session({'dev': {'credential_storage': ' Daemon '}})
-        assert resolve_credential_storage(session, 'dev', environ={}) == DAEMON
+        assert own_storage(session, 'dev', environ={}) == DAEMON
 
     def test_invalid_profile_value(self):
         session = make_session({'dev': {'credential_storage': 'yes'}})
         with pytest.raises(ConfigurationError) as e:
-            resolve_credential_storage(session, 'dev', environ={})
+            own_storage(session, 'dev', environ={})
         assert '"yes"' in str(e.value)
         assert 'profile "dev"' in str(e.value)
 
@@ -163,7 +206,7 @@ class TestResolveCredentialStorage:
     def test_invalid_value_strips_control_characters(self, value):
         session = make_session({'d\x1bev': {'credential_storage': value}})
         with pytest.raises(ConfigurationError) as e:
-            resolve_credential_storage(session, 'd\x1bev', environ={})
+            own_storage(session, 'd\x1bev', environ={})
         assert '\x1b' not in str(e.value)
         assert 'profile ' in str(e.value)
         assert 'dev' in str(e.value)
@@ -172,32 +215,30 @@ class TestResolveCredentialStorage:
         session = make_session({'dev': {}})
         environ = {'AWS_CREDENTIAL_STORAGE': 'keychain'}
         with pytest.raises(ConfigurationError) as e:
-            resolve_credential_storage(session, 'dev', environ)
+            own_storage(session, 'dev', environ)
         assert 'AWS_CREDENTIAL_STORAGE' in str(e.value)
 
     @pytest.mark.parametrize('value', [DAEMON, FILE])
     def test_no_profile_selected_reads_the_default_profile(self, value):
         session = make_session({'default': {'credential_storage': value}})
-        assert resolve_credential_storage(session, None, environ={}) == value
+        assert own_storage(session, None, environ={}) == value
 
     def test_default_profile_is_not_inherited(self):
         session = make_session(
             {'default': {'credential_storage': 'daemon'}, 'dev': {}}
         )
-        assert resolve_credential_storage(session, 'dev', environ={}) is None
+        assert own_storage(session, 'dev', environ={}) is None
 
     def test_sso_profile_uses_its_own_answer(self):
         # The answer is read from the profile, never its sso-session.
         session = make_session(
             SSO_PROFILES, {'acme': {'credential_storage': 'file'}}
         )
-        assert resolve_credential_storage(session, 'admin', environ={}) == (
-            DAEMON
-        )
+        assert own_storage(session, 'admin', environ={}) == (DAEMON)
 
     def test_sso_profile_without_sso_session_uses_the_profile(self):
         session = make_session(SSO_PROFILES)
-        result = resolve_credential_storage(session, 'legacy', environ={})
+        result = own_storage(session, 'legacy', environ={})
         assert result == DAEMON
 
     def test_the_credentials_file_overrides_the_answer(self, tmp_path):
@@ -207,13 +248,13 @@ class TestResolveCredentialStorage:
             '[profile dev]\ncredential_storage = daemon\n',
             '[dev]\ncredential_storage = file\n',
         )
-        assert resolve_credential_storage(session, 'dev', environ={}) == FILE
+        assert own_storage(session, 'dev', environ={}) == FILE
 
     def test_an_answer_only_in_the_credentials_file_counts(self, tmp_path):
         session = real_session(
             tmp_path, '[profile dev]\n', '[dev]\ncredential_storage = file\n'
         )
-        assert resolve_credential_storage(session, 'dev', environ={}) == FILE
+        assert own_storage(session, 'dev', environ={}) == FILE
 
     def test_an_indented_value_is_a_config_error(self, tmp_path):
         # The config parser reads an indented line after the key as a
@@ -222,7 +263,7 @@ class TestResolveCredentialStorage:
             tmp_path, '[profile dev]\ncredential_storage =\n  foo = bar\n'
         )
         with pytest.raises(ConfigurationError) as e:
-            resolve_credential_storage(session, 'dev', environ={})
+            own_storage(session, 'dev', environ={})
         assert 'profile "dev"' in str(e.value)
         assert 'single value' in str(e.value)
 
@@ -242,19 +283,19 @@ class TestDecideStorage:
     def test_decides_in_order(
         self, env_value, section_value, has_credential_daemon, expected
     ):
-        decision = decide_storage(
+        decision = decide_from(
             env_value, section_value, "profile 'dev'", has_credential_daemon
         )
-        assert decision == StorageDecision(*expected)
+        assert pair(decision) == expected
 
     def test_a_bad_variable_fails_before_the_setting(self):
         with pytest.raises(ConfigurationError) as e:
-            decide_storage('x', 'also bad', "profile 'dev'", False)
+            decide_from('x', 'also bad', "profile 'dev'", False)
         assert 'AWS_CREDENTIAL_STORAGE' in str(e.value)
 
     def test_a_bad_setting_names_where(self):
         with pytest.raises(ConfigurationError) as e:
-            decide_storage(None, 'x', "profile 'dev'", False)
+            decide_from(None, 'x', "profile 'dev'", False)
         assert "credential_storage in profile 'dev'" in str(e.value)
 
     def test_values_are_the_settings(self):
@@ -264,23 +305,23 @@ class TestDecideStorage:
 class TestKnownDecision:
     def test_credential_daemon_counts_without_an_answer(self):
         session = make_session({'dev': {'credential_daemon': 'x'}})
-        assert known_decision(session, 'dev', {}) == StorageDecision(
-            Storage.DAEMON, DecisionSource.PROFILE
+        assert pair(known_decision(session, 'dev', {})) == (
+            Storage.DAEMON,
+            DecisionSource.PROFILE,
         )
 
     def test_the_answer_wins(self):
         session = make_session(
             {'dev': {'credential_daemon': 'x', 'credential_storage': 'file'}}
         )
-        assert known_decision(session, 'dev', {}) == StorageDecision(
-            Storage.FILE, DecisionSource.SAVED
+        assert pair(known_decision(session, 'dev', {})) == (
+            Storage.FILE,
+            DecisionSource.SAVED,
         )
 
     def test_nothing_known(self):
         session = make_session({'dev': {}})
-        assert known_decision(session, 'dev', {}) == StorageDecision(
-            None, None
-        )
+        assert pair(known_decision(session, 'dev', {})) == (None, None)
 
 
 class TestStoresInCredentialDaemon:
@@ -303,7 +344,7 @@ class TestStoresInCredentialDaemon:
     )
     def test_profile(self, profile, expected):
         session = make_session({'dev': profile})
-        assert stores_in_credential_daemon(session, 'dev', {}) is expected
+        assert stores_in_daemon(session, 'dev', {}) is expected
 
     @pytest.mark.parametrize(
         'value, expected', [(DAEMON, True), (FILE, False)]
@@ -311,17 +352,17 @@ class TestStoresInCredentialDaemon:
     def test_env_var(self, value, expected):
         session = make_session({'dev': {'credential_daemon': 'keys.dev'}})
         environ = {'AWS_CREDENTIAL_STORAGE': value}
-        assert stores_in_credential_daemon(session, 'dev', environ) is expected
+        assert stores_in_daemon(session, 'dev', environ) is expected
 
     def test_sso_profile_uses_its_own_answer(self):
         session = make_session(
             SSO_PROFILES, {'acme': {'credential_storage': 'file'}}
         )
-        assert stores_in_credential_daemon(session, 'admin', {}) is True
+        assert stores_in_daemon(session, 'admin', {}) is True
 
     def test_none_is_the_default_profile(self):
         session = make_session({'default': {'credential_storage': 'daemon'}})
-        assert stores_in_credential_daemon(session, None, {}) is True
+        assert stores_in_daemon(session, None, {}) is True
 
 
 class TestSsoProfileWithoutRole:
@@ -340,11 +381,12 @@ class TestSsoProfileWithoutRole:
     )
     def test_files_whatever_the_profile_says(self, profile):
         session = make_session({'ci': profile})
-        assert known_decision(session, 'ci', {}) == StorageDecision(
-            Storage.FILE, DecisionSource.SSO_WITHOUT_ROLE
+        assert pair(known_decision(session, 'ci', {})) == (
+            Storage.FILE,
+            DecisionSource.SSO_WITHOUT_ROLE,
         )
-        assert resolve_credential_storage(session, 'ci', {}) == FILE
-        assert not stores_in_credential_daemon(session, 'ci', {})
+        assert own_storage(session, 'ci', {}) == FILE
+        assert not stores_in_daemon(session, 'ci', {})
 
     @pytest.mark.parametrize('key', ['sso_account_id', 'sso_role_name'])
     def test_an_account_or_a_role_reads_the_profile(self, key):
@@ -359,13 +401,13 @@ class TestSsoProfileWithoutRole:
             },
             {'acme': {}},
         )
-        assert stores_in_credential_daemon(session, 'ci', {})
+        assert stores_in_daemon(session, 'ci', {})
 
     def test_the_variable_saying_daemon_is_refused(self):
         session = make_session({'ci': {'sso_session': 'acme'}})
         environ = {'AWS_CREDENTIAL_STORAGE': 'daemon'}
         with pytest.raises(ConfigurationError) as e:
-            stores_in_credential_daemon(session, 'ci', environ)
+            stores_in_daemon(session, 'ci', environ)
         assert str(e.value) == (
             "Profile 'ci' has sso_session without an account or role, so "
             "the credential daemon can't serve its credentials. Nothing was "
@@ -376,8 +418,9 @@ class TestSsoProfileWithoutRole:
     def test_the_variable_saying_file_decides(self):
         session = make_session({'ci': {'sso_session': 'acme'}})
         environ = {'AWS_CREDENTIAL_STORAGE': 'file'}
-        assert known_decision(session, 'ci', environ) == StorageDecision(
-            Storage.FILE, DecisionSource.ENV
+        assert pair(known_decision(session, 'ci', environ)) == (
+            Storage.FILE,
+            DecisionSource.ENV,
         )
 
     @pytest.mark.parametrize(

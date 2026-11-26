@@ -10,7 +10,6 @@ Before it raises one, it emits ``explain-credential-daemon-error``, and
 """
 
 import logging
-import os
 
 from botocore.credential_daemon.text import strip_control_characters
 from botocore.credential_daemon.transport import SocketChecks
@@ -35,6 +34,12 @@ from awscli.customizations.credential_daemon.messages import (
 from awscli.customizations.credential_daemon.model import (
     Source,
     find_credential_row,
+)
+from awscli.customizations.credential_daemon.storage.setting import env_raw
+from awscli.customizations.credential_daemon.storage.values import (
+    CREDENTIAL_STORAGE_ENV_VAR,
+    Storage,
+    parse_storage,
 )
 
 # The botocore client's logger, as before the split, so --debug output is
@@ -94,8 +99,7 @@ class _Advice:
             # Such as Windows: starting or installing the credential daemon
             # can't help, so only files can.
             hint = USE_FILES_HERE_HINT
-            stored = os.environ.get('AWS_CREDENTIAL_STORAGE', '')
-            if stored.strip().lower() == 'daemon':
+            if _env_says_daemon():
                 # The variable wins over the profile, so editing the profile
                 # alone would be refused again at the next sign-in.
                 hint = USE_FILES_HERE_ENV_HINT
@@ -267,3 +271,12 @@ class _Advice:
             'credential_daemon from the profile and enter its keys with '
             f"'aws configure --profile {profile}'."
         )
+
+
+def _env_says_daemon():
+    """Whether ``AWS_CREDENTIAL_STORAGE`` says daemon. An invalid value
+    doesn't: the profile's own setting isn't read here."""
+    raw = env_raw()
+    if raw is None:
+        return False
+    return parse_storage(raw, CREDENTIAL_STORAGE_ENV_VAR) is Storage.DAEMON

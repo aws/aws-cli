@@ -1,0 +1,110 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+"""The credential_storage setting's name and values, the call context a
+command decides with, and the parse of one value. Nothing here reads files
+or the environment."""
+
+from dataclasses import dataclass
+from enum import Enum
+
+CREDENTIAL_STORAGE = 'credential_storage'
+CREDENTIAL_STORAGE_ENV_VAR = 'AWS_CREDENTIAL_STORAGE'
+DAEMON = 'daemon'
+FILE = 'file'
+
+
+class Storage(Enum):
+    """Where a profile's credentials go. Config files and messages use the
+    setting's values, ``DAEMON`` and ``FILE`` (``.value``), never the
+    member."""
+
+    DAEMON = DAEMON
+    FILE = FILE
+
+
+class Source(Enum):
+    """Where a storage decision came from."""
+
+    ENV = 'env'
+    SAVED = 'saved'
+    NEW_ANSWER = 'answer'
+    # No answer, but the profile is already in the credential daemon.
+    PROFILE = 'profile'
+    # No answer and no question: no terminal, or the credential daemon
+    # isn't running.
+    DEFAULT = 'default'
+    # Files, because the profile is an SSO profile with no account and no
+    # role, so the credential daemon is never used for it
+    # (``sso_without_role_reason``).
+    SSO_WITHOUT_ROLE = 'sso-without-role'
+
+
+class Kind(Enum):
+    """What a storage question is about. Never written or shown."""
+
+    SESSION = 'session'
+    STATIC_KEYS = 'keys'
+
+
+class SectionKind(Enum):
+    """The kind of config section a storage answer is read from."""
+
+    PROFILE = 'profile'
+
+
+@dataclass(frozen=True)
+class Section:
+    """A config section, such as ``Section(SectionKind.PROFILE, 'dev')``."""
+
+    kind: SectionKind
+    name: str
+
+
+@dataclass(frozen=True)
+class Mode:
+    """The command's call context. The defaults are a command that doesn't
+    ask."""
+
+    kind: Kind = Kind.SESSION
+    may_ask: bool = False
+
+
+class RefusalCode(Enum):
+    """Why a storage decision refuses the command."""
+
+    # A value that isn't one line, such as an indented line after the key.
+    NOT_ONE_VALUE = 'not-one-value'
+    # A value other than daemon or file.
+    INVALID_VALUE = 'invalid-value'
+    # AWS_CREDENTIAL_STORAGE=daemon for an SSO profile with no account and
+    # no role.
+    SSO_WITHOUT_ROLE_DAEMON = 'sso-without-role-daemon'
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """A refused decision: ``code`` and the facts its message names
+    (``messages.refusal_error``)."""
+
+    code: RefusalCode
+    args: tuple = ()
+
+
+def parse_storage(raw, where):
+    """The ``Storage`` that ``raw``, a value read from ``where`` (such as
+    ``AWS_CREDENTIAL_STORAGE`` or ``credential_storage in profile "dev"``),
+    names, or a ``Refusal`` if it names none. Case and spaces around it
+    don't count."""
+    if not isinstance(raw, str):
+        # An indented line after the key makes the value a dict.
+        return Refusal(RefusalCode.NOT_ONE_VALUE, (where,))
+    normalized = normalize(raw)
+    if normalized not in (DAEMON, FILE):
+        return Refusal(RefusalCode.INVALID_VALUE, (raw, where))
+    return Storage(normalized)
+
+
+def normalize(value):
+    """A setting value as it's compared: without case or spaces around
+    it."""
+    return value.strip().lower()

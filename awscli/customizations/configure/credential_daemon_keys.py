@@ -37,11 +37,11 @@ from awscli.customizations.credential_daemon.names import (
 from awscli.customizations.credential_daemon.storage.chooser import (
     CredentialStorageChooser,
 )
-from awscli.customizations.credential_daemon.storage.kinds import (
-    CredentialKind,
-)
 from awscli.customizations.credential_daemon.storage.profiles import (
     profile_or_default,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    Kind as CredentialKind,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print

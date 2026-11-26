@@ -255,6 +255,171 @@ class TestResolveAssetSource(unittest.TestCase):
             result = resolve_asset_source('.')
         self.assertEqual(result['git_url'], 'https://github.com/org/repo.git')
 
+    def test_github_url_in_the_service_form_is_unchanged(self):
+        for url in (
+            'https://github.com/acme/app',
+            'https://github.com/acme/app.git',
+            'https://github.com/Acme/My-App',
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(resolve_asset_source(url)['git_url'], url)
+
+    def test_other_github_urls_are_rewritten_to_the_service_form(self):
+        # The service accepts only https://github.com/<owner>/<repo>, and
+        # rejects these as "not a supported format".
+        for url in (
+            'https://github.com/acme/app/tree/main',
+            'https://github.com/acme/app/tree/feature/login',
+            'https://github.com/acme/app.git/tree/main',
+            'https://github.com/acme/app/',
+            'https://github.com/acme/app?tab=readme-ov-file',
+            'https://github.com/acme/app#readme',
+            'http://github.com/acme/app',
+            'https://www.github.com/acme/app.git',
+            'HTTPS://GitHub.com/acme/app',
+            'https://x-access-token:secret@github.com/acme/app.git',
+            'https://github.com:443/acme/app',
+            'git@GitHub.com:acme/app.git',
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(
+                    resolve_asset_source(url)['git_url'],
+                    'https://github.com/acme/app',
+                )
+
+    def test_dot_rewrites_a_github_remote_to_the_service_form(self):
+        with patch(
+            'awscli.customizations.amplifygen3.git.resolve_git_remote',
+            return_value='http://www.github.com/acme/app.git',
+        ):
+            result = resolve_asset_source('.')
+        self.assertEqual(result['git_url'], 'https://github.com/acme/app')
+
+    def test_github_url_without_a_repository_is_rejected(self):
+        for url in (
+            'https://github.com/acme',
+            'https://github.com/acme/',
+            'https://github.com/',
+            'https://github.com',
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValidationError) as ctx:
+                    resolve_asset_source(url)
+                self.assertEqual(
+                    str(ctx.exception),
+                    f"The repository URL '{url}' doesn't name a GitHub "
+                    'repository. Pass --git '
+                    'https://github.com/<owner>/<repo>.',
+                )
+
+    def test_gitlab_url_in_the_service_form_is_unchanged(self):
+        for url in (
+            'https://gitlab.com/grp/app',
+            'https://gitlab.com/grp/app.git',
+            'https://gitlab.com/Grp/Sub/Deeper/My-App',
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(resolve_asset_source(url)['git_url'], url)
+
+    def test_other_gitlab_urls_are_rewritten_to_the_service_form(self):
+        # The service accepts only https://gitlab.com/<namespace>/<repo>.
+        # It rejects most of these as "not a supported format", and reads
+        # the page path, query or fragment of the rest as the repository.
+        for url in (
+            'https://gitlab.com/grp/sub/app/-/tree/main',
+            'https://gitlab.com/grp/sub/app/-/tree/feature/login',
+            'https://gitlab.com/grp/sub/app/-/blob/main/README.md',
+            'https://gitlab.com/grp/sub/app/-/merge_requests/1',
+            'https://gitlab.com/grp/sub/app.git/-/tree/main',
+            'https://gitlab.com/grp/sub/app/',
+            'https://gitlab.com/grp/sub/app.git/',
+            'https://gitlab.com/grp//sub/app',
+            'https://gitlab.com/grp/sub/app?ref_type=heads',
+            'https://gitlab.com/grp/sub/app#readme',
+            'http://gitlab.com/grp/sub/app',
+            'https://www.gitlab.com/grp/sub/app.git',
+            'HTTPS://GitLab.com/grp/sub/app',
+            'https://gitlab-ci-token:secret@gitlab.com/grp/sub/app.git',
+            'https://oauth2:secret@gitlab.com/grp/sub/app.git',
+            'ssh://git@altssh.gitlab.com:443/grp/sub/app.git',
+            'git@GitLab.com:grp/sub/app.git',
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(
+                    resolve_asset_source(url)['git_url'],
+                    'https://gitlab.com/grp/sub/app',
+                )
+
+    def test_dot_rewrites_a_gitlab_ci_remote_without_its_token(self):
+        # GitLab CI checks a repository out with the job token in the
+        # remote URL.
+        with patch(
+            'awscli.customizations.amplifygen3.git.resolve_git_remote',
+            return_value=(
+                'https://gitlab-ci-token:secret@gitlab.com/grp/sub/app.git'
+            ),
+        ):
+            result = resolve_asset_source('.', ci_mode=True)
+        self.assertEqual(result['git_url'], 'https://gitlab.com/grp/sub/app')
+
+    def test_gitlab_url_without_a_repository_is_rejected(self):
+        for url in (
+            'https://gitlab.com/grp',
+            'https://gitlab.com/grp/',
+            'https://gitlab.com/grp/-/tree/main',
+            'https://gitlab.com/',
+            'https://gitlab.com',
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValidationError) as ctx:
+                    resolve_asset_source(url)
+                self.assertEqual(
+                    str(ctx.exception),
+                    f"The repository URL '{url}' doesn't name a GitLab "
+                    'repository. Pass --git '
+                    'https://gitlab.com/<namespace>/<repo>.',
+                )
+
+    def test_other_gitlab_com_hosts_are_rejected(self):
+        # The service accepts gitlab.com only.
+        for url in (
+            'https://docs.gitlab.com/user/project/',
+            'https://registry.gitlab.com/grp/app',
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValidationError) as ctx:
+                    resolve_asset_source(url)
+                self.assertEqual(
+                    str(ctx.exception),
+                    f"The repository URL '{url}' isn't on gitlab.com, the "
+                    'only GitLab host Amplify connects to. Pass --git '
+                    'https://gitlab.com/<namespace>/<repo>.',
+                )
+
+    def test_rejection_message_leaves_out_the_token(self):
+        for url in (
+            'https://gitlab-ci-token:secret@gitlab.com/grp',
+            'https://user:secret@github.com/acme',
+            'https://user:secret@docs.gitlab.com/x',
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValidationError) as ctx:
+                    resolve_asset_source(url)
+                self.assertNotIn('secret', str(ctx.exception))
+                self.assertNotIn('user', str(ctx.exception))
+
+    def test_urls_on_other_hosts_are_not_rewritten(self):
+        for url in (
+            'https://bitbucket.org/acme/app/src/main',
+            'https://notgithub.com/acme/app/tree/main',
+            'https://notgitlab.com/grp/app/-/tree/main',
+            'https://gitlab.example.com/grp/app/-/tree/main',
+            'https://github.com.example.com/acme/app/tree/main',
+            '',
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(resolve_asset_source(url)['git_url'], url)
+
 
 class TestIsGitlabUrl(unittest.TestCase):
     def test_https_gitlab_com(self):

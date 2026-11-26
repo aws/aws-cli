@@ -3384,6 +3384,106 @@ class TestCreateCommandGitBranchFlag(unittest.TestCase):
         # No default branch can be read from the bare mock, so main.
         self.assertEqual(kwargs['production_branch'], 'main')
 
+    def test_github_page_url_is_sent_in_the_form_create_app_accepts(self):
+        # CreateApp rejects .../tree/main as "not a supported format".
+        patches = self._base_patches()
+        patches['AmplifyApiClient'] = patch(
+            'awscli.customizations.amplifygen3.app.create.AmplifyApiClient',
+            **{
+                'return_value.get_app.return_value': None,
+                'return_value.find_git_repository.return_value': {
+                    'RepositoryPath': 'acme/app',
+                    'DefaultBranch': 'main',
+                },
+            },
+        )
+        rc, api = self._run(patches, 'https://github.com/acme/app/tree/main')
+        self.assertEqual(rc, 0)
+        _, kwargs = api.create_app.call_args
+        self.assertEqual(kwargs['git_source'], 'https://github.com/acme/app')
+        api.find_git_repository.assert_called_once_with(
+            'github',
+            'acme',
+            'acme/app',
+        )
+
+    def test_gitlab_page_url_is_sent_in_the_form_create_app_accepts(self):
+        # CreateApp would read .../-/tree/main as owner grp/sub/app/-/tree
+        # and repository main.
+        patches = self._base_patches()
+        patches['resolve_gitlab_owner'] = patch(
+            'awscli.customizations.amplifygen3.app.create.resolve_gitlab_owner',
+            return_value='grp',
+        )
+        patches['AmplifyApiClient'] = patch(
+            'awscli.customizations.amplifygen3.app.create.AmplifyApiClient',
+            **{
+                'return_value.get_app.return_value': None,
+                'return_value.can_access_git_repository.return_value': True,
+                'return_value.find_git_repository.return_value': {
+                    'RepositoryPath': 'grp/sub/app',
+                    'DefaultBranch': 'main',
+                },
+            },
+        )
+        rc, api = self._run(
+            patches,
+            'https://gitlab.com/grp/sub/app/-/tree/main',
+        )
+        self.assertEqual(rc, 0)
+        _, kwargs = api.create_app.call_args
+        self.assertEqual(
+            kwargs['git_source'], 'https://gitlab.com/grp/sub/app'
+        )
+        api.can_access_git_repository.assert_called_once_with(
+            'gitlab',
+            'grp',
+            'app',
+            'grp/sub/app',
+        )
+
+    def test_gitlab_url_without_a_repository_rejected_before_prompting(self):
+        patches = self._base_patches()
+        owner_mock = MagicMock(return_value='grp')
+        patches['resolve_gitlab_owner'] = patch(
+            'awscli.customizations.amplifygen3.app.create.resolve_gitlab_owner',
+            new=owner_mock,
+        )
+        roles_mock = MagicMock(return_value=[])
+        patches['create_iam_roles'] = patch(
+            'awscli.customizations.amplifygen3.app.create.create_iam_roles',
+            new=roles_mock,
+        )
+        stderr = io.StringIO()
+        with patch('sys.stderr', stderr):
+            rc, api = self._run(patches, 'https://gitlab.com/grp')
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertIn(
+            'Pass --git https://gitlab.com/<namespace>/<repo>.',
+            stderr.getvalue(),
+        )
+        owner_mock.assert_not_called()
+        roles_mock.assert_not_called()
+        api.create_app.assert_not_called()
+
+    def test_github_url_without_a_repository_rejected_before_roles(self):
+        patches = self._base_patches()
+        roles_mock = MagicMock(return_value=[])
+        patches['create_iam_roles'] = patch(
+            'awscli.customizations.amplifygen3.app.create.create_iam_roles',
+            new=roles_mock,
+        )
+        stderr = io.StringIO()
+        with patch('sys.stderr', stderr):
+            rc, api = self._run(patches, 'https://github.com/acme')
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertIn(
+            'Pass --git https://github.com/<owner>/<repo>.',
+            stderr.getvalue(),
+        )
+        roles_mock.assert_not_called()
+        api.create_app.assert_not_called()
+
 
 class TestCreateGitignoresBuildOutput(unittest.TestCase):
     """create adds .amplify/ to the .gitignore next to amplify.jsonc when the

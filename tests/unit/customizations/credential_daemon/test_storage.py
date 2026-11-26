@@ -24,16 +24,17 @@ from awscli.customizations.credential_daemon.messages import (
     PREVIEW_NOTICE,
     raise_if_refused,
 )
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CredentialStorageChooser,
-    StorageChoice,
-    known_decision,
+from awscli.customizations.credential_daemon.storage.ask import (
+    Choice,
+    CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.decide import (
+    Decision,
     StorageTarget,
     decide,
 )
 from awscli.customizations.credential_daemon.storage.presence import (
+    DaemonAvailability,
     Presence,
     credential_daemon_absent,
     credential_daemon_runs_here,
@@ -43,14 +44,17 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
     decide_profile,
     refuse_shadowed_write,
+    refuse_shadowed_writes,
 )
 from awscli.customizations.credential_daemon.storage.setting import env_raw
 from awscli.customizations.credential_daemon.storage.values import (
     DAEMON,
     FILE,
+    Mode,
     Section,
     SectionKind,
     Storage,
+    WritePlan,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     Kind as CredentialKind,
@@ -65,7 +69,38 @@ from tests.markers import skip_if_windows
 # The developer preview notice, as printed on its own line.
 PREVIEW_LINE = f'{PREVIEW_NOTICE}\n'
 
-CHOOSER = 'awscli.customizations.credential_daemon.storage.chooser'
+ASK = 'awscli.customizations.credential_daemon.storage.ask'
+PRESENCE = 'awscli.customizations.credential_daemon.storage.presence'
+
+
+def known_decision(session, profile_name, environ=None):
+    """The decision a profile already has, without asking, its refusal
+    raised (``CredentialStorage.decision_for``)."""
+    return CredentialStorage(session, environ=environ).decision_for(
+        profile_name
+    )
+
+
+def choose(storage, profile_name, kind=CredentialKind.SESSION, may_ask=True):
+    """``storage``'s choice for ``profile_name``, as a command that asks
+    (``may_ask``) about ``kind`` of credentials."""
+    decision = storage.decision_for(
+        profile_name, Mode(kind=kind, may_ask=may_ask)
+    )
+    return storage.choose(decision)
+
+
+def a_choice(storage, source, profile_name='dev', new_answer=False):
+    """A ``Choice`` for ``profile_name`` with nothing else set."""
+    target = StorageTarget(
+        profile=profile_name,
+        answer_section=Section(SectionKind.PROFILE, profile_name),
+        env_raw=None,
+        saved_raw=None,
+        where=f'profile "{profile_name}"',
+        own_key=False,
+    )
+    return Choice(Decision(target, Mode()), storage, source, new_answer)
 
 
 def own_storage(session, profile_name, environ=None):
@@ -427,22 +462,20 @@ class TestSsoProfileWithoutRole:
         'kind', [CredentialKind.SESSION, CredentialKind.STATIC_KEYS]
     )
     def test_nothing_is_asked_or_saved(self, config_file, capsys, kind):
-        chooser, _, ask = make_chooser(
+        storage, _, ask = make_storage(
             config_file,
             {'ci': {'sso_session': 'acme'}},
             {'acme': {}},
             answer=True,
         )
         for _ in range(2):
-            choice = chooser.choose('ci', kind=kind)
+            choice = choose(storage, 'ci', kind=kind)
             assert (choice.storage, choice.source) == (
                 Storage.FILE,
                 DecisionSource.SSO_WITHOUT_ROLE,
             )
-            assert chooser.unsaved_values(choice) == {}
-            chooser.save(choice)
-            chooser.mark_saved(choice)
-            assert choice.saved_line is None
+            assert storage.values_for_write(choice).profile_values == {}
+            assert storage.saved_line(choice) is None
         assert not ask.called
         assert config_file.read_text() == ''
         # Once per command.
@@ -456,24 +489,24 @@ class TestSsoProfileWithoutRole:
     def test_no_note_for_scripts_or_without_a_daemon(
         self, config_file, capsys, tty, available
     ):
-        chooser, _, _ = make_chooser(
+        storage, _, _ = make_storage(
             config_file,
             {'ci': {'sso_start_url': 'https://x'}},
             tty=tty,
             available=available,
         )
-        assert chooser.choose('ci').storage is Storage.FILE
+        assert choose(storage, 'ci').storage is Storage.FILE
         assert capsys.readouterr().err == ''
 
     def test_no_storage_line_after_the_note(self, config_file):
-        chooser, _, _ = make_chooser(config_file, {'ci': {'sso_session': 'a'}})
-        assert chooser.storage_line(chooser.choose('ci')) is None
+        storage, _, _ = make_storage(config_file, {'ci': {'sso_session': 'a'}})
+        assert storage.storage_line(choose(storage, 'ci')) is None
 
     def test_names_in_the_note_are_stripped(self, config_file, capsys):
-        chooser, _, _ = make_chooser(
+        storage, _, _ = make_storage(
             config_file, {'c\x1b[2Ji': {'sso_session': 'acme'}}
         )
-        chooser.choose('c\x1b[2Ji')
+        choose(storage, 'c\x1b[2Ji')
         err = capsys.readouterr().err
         assert "Profile 'c[2Ji' has sso_session" in err
         assert '\x1b' not in err
@@ -500,7 +533,7 @@ def config_file(tmp_path):
     return path
 
 
-def make_chooser(
+def make_storage(
     config_file,
     profiles=None,
     sso_sessions=None,
@@ -516,32 +549,32 @@ def make_chooser(
         socket_path.write_text('')
     client = FakeCredentialDaemonClient(available, str(socket_path))
     ask = mock.Mock(return_value=answer)
-    chooser = CredentialStorageChooser(
+    storage = CredentialStorage(
         session,
         credential_daemon_client=client,
         environ=environ or {},
         is_tty=lambda: tty,
         ask=ask,
     )
-    return chooser, client, ask
+    return storage, client, ask
 
 
-def use_credentials_file(chooser, config_file, credentials_file):
+def use_credentials_file(storage, config_file, credentials_file):
     variables = {
         'config_file': str(config_file),
         'credentials_file': credentials_file,
     }
-    chooser._session.get_config_variable.side_effect = variables.get
+    storage._session.get_config_variable.side_effect = variables.get
 
 
-class TestCredentialStorageChooser:
+class TestCredentialStorage:
     def test_env_var_decides_without_asking(self, config_file):
-        chooser, client, ask = make_chooser(
+        storage, client, ask = make_storage(
             config_file,
             {'dev': {}},
             environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
         )
-        choice = chooser.choose('dev')
+        choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
             Storage.DAEMON,
             DecisionSource.ENV,
@@ -550,10 +583,10 @@ class TestCredentialStorageChooser:
         assert config_file.read_text() == ''
 
     def test_saved_answer_decides_without_asking(self, config_file):
-        chooser, _, ask = make_chooser(
+        storage, _, ask = make_storage(
             config_file, {'dev': {'credential_storage': 'file'}}
         )
-        choice = chooser.choose('dev')
+        choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
             Storage.FILE,
             DecisionSource.SAVED,
@@ -563,10 +596,10 @@ class TestCredentialStorageChooser:
     def test_a_profile_already_in_credential_daemon_isnt_asked(
         self, config_file
     ):
-        chooser, _, ask = make_chooser(
+        storage, _, ask = make_storage(
             config_file, {'dev': {'credential_daemon': 'dev'}}
         )
-        choice = chooser.choose('dev')
+        choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
             Storage.DAEMON,
             DecisionSource.PROFILE,
@@ -575,7 +608,7 @@ class TestCredentialStorageChooser:
 
     def test_a_saved_no_beats_credential_daemon(self, config_file):
         # The profile moves back to files at its next sign-in.
-        chooser, _, _ = make_chooser(
+        storage, _, _ = make_storage(
             config_file,
             {
                 'dev': {
@@ -584,13 +617,13 @@ class TestCredentialStorageChooser:
                 }
             },
         )
-        assert chooser.choose('dev').storage == Storage.FILE
+        assert choose(storage, 'dev').storage == Storage.FILE
 
     def test_no_terminal_means_files_and_nothing_saved(self, config_file):
-        chooser, client, ask = make_chooser(
+        storage, client, ask = make_storage(
             config_file, {'dev': {}}, tty=False
         )
-        choice = chooser.choose('dev')
+        choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
             Storage.FILE,
             DecisionSource.DEFAULT,
@@ -602,10 +635,10 @@ class TestCredentialStorageChooser:
     def test_no_credential_daemon_means_files_and_nothing_saved(
         self, config_file
     ):
-        chooser, _, ask = make_chooser(
+        storage, _, ask = make_storage(
             config_file, {'dev': {}}, available=False
         )
-        choice = chooser.choose('dev')
+        choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
             Storage.FILE,
             DecisionSource.DEFAULT,
@@ -614,15 +647,15 @@ class TestCredentialStorageChooser:
         assert config_file.read_text() == ''
 
     def test_without_asking_an_undecided_profile_uses_files(self, config_file):
-        chooser, client, ask = make_chooser(
+        storage, client, ask = make_storage(
             config_file, {'dev': {}}, answer=True
         )
-        choice = chooser.choose_without_asking('dev')
+        choice = choose(storage, 'dev', may_ask=False)
         assert (choice.storage, choice.source) == (
             Storage.FILE,
             DecisionSource.DEFAULT,
         )
-        assert not choice.unsaved
+        assert not choice.new_answer
         assert not ask.called
         assert client.list_calls == 0
         assert config_file.read_text() == ''
@@ -650,17 +683,17 @@ class TestCredentialStorageChooser:
     def test_without_asking_keeps_a_known_choice(
         self, config_file, profile, environ, expected
     ):
-        chooser, client, ask = make_chooser(
+        storage, client, ask = make_storage(
             config_file, {'dev': profile}, environ=environ
         )
-        choice = chooser.choose_without_asking('dev')
+        choice = choose(storage, 'dev', may_ask=False)
         assert (choice.storage, choice.source) == expected
         assert not ask.called
         assert client.list_calls == 0
 
     def test_yes_is_saved(self, config_file):
-        chooser, _, ask = make_chooser(config_file, {'dev': {}}, answer=True)
-        choice = chooser.choose('dev')
+        storage, _, ask = make_storage(config_file, {'dev': {}}, answer=True)
+        choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
             Storage.DAEMON,
             DecisionSource.NEW_ANSWER,
@@ -668,89 +701,84 @@ class TestCredentialStorageChooser:
         question = ask.call_args[0][0]
         assert 'Store this profile\'s session there' in question
         assert ask.call_args[1] == {'default': True}
-        # Nothing is saved until the sign-in succeeds.
+        # Nothing is saved until the sign-in succeeds: the command writes
+        # the plan with the profile.
         assert config_file.read_text() == ''
-        chooser.save(choice)
-        assert config_file.read_text() == (
-            '[profile dev]\ncredential_storage = daemon\n'
+        assert storage.values_for_write(choice) == WritePlan(
+            'dev', {'credential_storage': 'daemon'}
         )
 
     def test_no_is_saved_and_explained(self, config_file, capsys):
-        chooser, _, _ = make_chooser(config_file, {'dev': {}}, answer=False)
-        choice = chooser.choose('dev')
+        storage, _, _ = make_storage(config_file, {'dev': {}}, answer=False)
+        choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
             Storage.FILE,
             DecisionSource.NEW_ANSWER,
         )
-        chooser.save(choice)
-        assert config_file.read_text() == (
-            '[profile dev]\ncredential_storage = file\n'
+        assert storage.values_for_write(choice) == WritePlan(
+            'dev', {'credential_storage': 'file'}
         )
         # The command prints it at the end of the sign-in.
         assert capsys.readouterr().out == ''
-        chooser.print_saved_line(choice)
-        chooser.print_saved_line(choice)
-        assert capsys.readouterr().out == (
+        assert storage.saved_line(choice) == (
             'Saved credential_storage = file for \'dev\'. To use the '
             'credential daemon from the next sign-in: aws configure set '
-            'credential_storage daemon --profile dev\n'
+            'credential_storage daemon --profile dev'
         )
 
     def test_choose_never_saves(self, config_file, capsys):
-        chooser, _, _ = make_chooser(config_file, {'new': {}}, answer=False)
-        choice = chooser.choose('new')
-        assert choice.unsaved
+        storage, _, _ = make_storage(config_file, {'new': {}}, answer=False)
+        choice = choose(storage, 'new')
+        assert choice.new_answer
         assert (choice.storage, choice.source) == (
             Storage.FILE,
             DecisionSource.NEW_ANSWER,
         )
         assert config_file.read_text() == ''
         assert capsys.readouterr().out == ''
-        chooser.save(choice)
-        assert config_file.read_text() == (
-            '[profile new]\ncredential_storage = file\n'
-        )
-        assert choice.saved_line.startswith(
+        assert storage.values_for_write(choice).profile_values == {
+            'credential_storage': 'file'
+        }
+        assert config_file.read_text() == ''
+        assert storage.saved_line(choice).startswith(
             'Saved credential_storage = file for \'new\'.'
         )
 
     def test_save_writes_only_a_new_answer_once(self, config_file):
-        chooser, _, _ = make_chooser(config_file, {'new': {}}, answer=True)
-        choice = chooser.choose('new')
-        chooser.save(choice)
-        assert config_file.read_text() == (
-            '[profile new]\ncredential_storage = daemon\n'
-        )
-        saved, _, _ = make_chooser(
+        storage, _, _ = make_storage(config_file, {'new': {}}, answer=True)
+        choice = choose(storage, 'new')
+        assert storage.values_for_write(choice).profile_values == {
+            'credential_storage': 'daemon'
+        }
+        saved, _, _ = make_storage(
             config_file, {'dev': {'credential_storage': 'file'}}
         )
-        saved.save(saved.choose('dev'))
-        assert 'dev' not in config_file.read_text()
-
-    def test_default_profile_answer(self, config_file):
-        chooser, _, _ = make_chooser(config_file, {'default': {}}, answer=True)
-        chooser.save(chooser.choose('default'))
-        assert config_file.read_text() == (
-            '[default]\ncredential_storage = daemon\n'
+        assert saved.values_for_write(choose(saved, 'dev')) == WritePlan(
+            'dev', {}
         )
 
+    def test_default_profile_answer(self, config_file):
+        storage, _, _ = make_storage(config_file, {'default': {}}, answer=True)
+        assert storage.values_for_write(
+            choose(storage, 'default')
+        ) == WritePlan('default', {'credential_storage': 'daemon'})
+
     def test_sso_answer_goes_on_the_profile(self, config_file):
-        chooser, _, _ = make_chooser(
+        storage, _, _ = make_storage(
             config_file,
             {'admin': dict(ROLE, sso_session='acme')},
             {'acme': {}},
             answer=False,
         )
-        choice = chooser.choose('admin')
-        chooser.save(choice)
-        assert config_file.read_text() == (
-            '[profile admin]\ncredential_storage = file\n'
+        choice = choose(storage, 'admin')
+        assert storage.values_for_write(choice) == WritePlan(
+            'admin', {'credential_storage': 'file'}
         )
-        assert choice.saved_line.endswith('--profile admin')
+        assert storage.saved_line(choice).endswith('--profile admin')
 
     def test_static_keys_question(self, config_file):
-        chooser, _, ask = make_chooser(config_file, {'ci': {}}, answer=True)
-        chooser.choose('ci', kind=CredentialKind.STATIC_KEYS)
+        storage, _, ask = make_storage(config_file, {'ci': {}}, answer=True)
+        choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
         question = ask.call_args[0][0]
         assert 'Store these keys in the credential daemon' in question
         assert 'IAM calls without MFA' in question
@@ -758,19 +786,19 @@ class TestCredentialStorageChooser:
     def test_static_keys_question_without_a_device_has_no_mfa_line(
         self, config_file
     ):
-        chooser, _, ask = make_chooser(config_file, {'ci': {}}, answer=True)
-        chooser.choose('ci', kind=CredentialKind.STATIC_KEYS)
+        storage, _, ask = make_storage(config_file, {'ci': {}}, answer=True)
+        choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
         assert 'MFA device' not in ask.call_args[0][0]
 
     def test_static_keys_question_says_a_device_means_no_credentials(
         self, config_file
     ):
-        chooser, _, ask = make_chooser(
+        storage, _, ask = make_storage(
             config_file,
             {'ci': {'mfa_serial': 'arn:aws:iam::1:mfa/ci'}},
             answer=True,
         )
-        chooser.choose('ci', kind=CredentialKind.STATIC_KEYS)
+        choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
         assert (
             'long presigned URLs).\n'
             'This profile has an MFA device (mfa_serial), so programs using '
@@ -781,47 +809,45 @@ class TestCredentialStorageChooser:
         ) in ask.call_args[0][0]
 
     def test_session_question_has_no_mfa_line(self, config_file):
-        chooser, _, ask = make_chooser(
+        storage, _, ask = make_storage(
             config_file,
             {'ci': {'mfa_serial': 'arn:aws:iam::1:mfa/ci'}},
             answer=True,
         )
-        chooser.choose('ci')
+        choose(storage, 'ci')
         assert 'MFA device' not in ask.call_args[0][0]
 
     def test_static_keys_question_names_the_credentials_file(
         self, config_file
     ):
-        chooser, _, ask = make_chooser(config_file, {'ci': {}}, answer=True)
-        use_credentials_file(chooser, config_file, '~/.aws/credentials')
-        chooser.choose('ci', kind=CredentialKind.STATIC_KEYS)
+        storage, _, ask = make_storage(config_file, {'ci': {}}, answer=True)
+        use_credentials_file(storage, config_file, '~/.aws/credentials')
+        choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
         assert ask.call_args[0][0].startswith(
             'Store these keys in the credential daemon instead of '
             '~/.aws/credentials?\n'
         )
-        use_credentials_file(chooser, config_file, '~/work/aws-keys')
-        chooser.choose('ci', kind=CredentialKind.STATIC_KEYS)
+        use_credentials_file(storage, config_file, '~/work/aws-keys')
+        choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
         assert ask.call_args[0][0].startswith(
             'Store these keys in the credential daemon instead of '
             '~/work/aws-keys?\n'
         )
 
     def test_static_keys_no_says_the_keys_stay(self, config_file, capsys):
-        chooser, _, _ = make_chooser(config_file, {'ci': {}}, answer=False)
-        use_credentials_file(chooser, config_file, '~/.aws/credentials')
-        choice = chooser.choose('ci', kind=CredentialKind.STATIC_KEYS)
-        chooser.save(choice)
-        assert choice.saved_line == (
+        storage, _, _ = make_storage(config_file, {'ci': {}}, answer=False)
+        use_credentials_file(storage, config_file, '~/.aws/credentials')
+        choice = choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
+        assert storage.saved_line(choice) == (
             'Saved credential_storage = file for \'ci\'. The keys stay in '
             '~/.aws/credentials.'
         )
 
     def test_static_keys_no_names_custom_credentials_file(self, config_file):
-        chooser, _, _ = make_chooser(config_file, {'ci': {}}, answer=False)
-        use_credentials_file(chooser, config_file, '~/work/aws-keys')
-        choice = chooser.choose('ci', kind=CredentialKind.STATIC_KEYS)
-        chooser.save(choice)
-        assert choice.saved_line == (
+        storage, _, _ = make_storage(config_file, {'ci': {}}, answer=False)
+        use_credentials_file(storage, config_file, '~/work/aws-keys')
+        choice = choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
+        assert storage.saved_line(choice) == (
             'Saved credential_storage = file for \'ci\'. The keys stay in '
             '~/work/aws-keys.'
         )
@@ -829,37 +855,38 @@ class TestCredentialStorageChooser:
     def test_static_keys_no_saved_later_says_the_keys_stay(
         self, config_file, capsys
     ):
-        chooser, _, _ = make_chooser(config_file, {'ci': {}}, answer=False)
-        use_credentials_file(chooser, config_file, '~/.aws/credentials')
-        choice = chooser.choose('ci', kind=CredentialKind.STATIC_KEYS)
+        storage, _, _ = make_storage(config_file, {'ci': {}}, answer=False)
+        use_credentials_file(storage, config_file, '~/.aws/credentials')
+        choice = choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
         assert capsys.readouterr().out == ''
-        chooser.save(choice)
-        assert choice.saved_line == (
+        assert storage.saved_line(choice) == (
             'Saved credential_storage = file for \'ci\'. The keys stay in '
             '~/.aws/credentials.'
         )
 
     def test_availability_is_checked_once(self, config_file):
-        chooser, client, _ = make_chooser(config_file, {'dev': {}})
-        chooser.is_credential_daemon_available()
-        chooser.is_credential_daemon_available()
+        storage, client, _ = make_storage(
+            config_file, {'dev': {}, 'ci': {}}, answer=True
+        )
+        choose(storage, 'dev')
+        choose(storage, 'ci')
+        storage.storage_line(a_choice(Storage.FILE, DecisionSource.SAVED))
         assert client.list_calls == 1
 
     def test_default_client_uses_the_call_timeout(self, config_file):
-        session = make_session({'dev': {}})
-        chooser = CredentialStorageChooser(session, is_tty=lambda: True)
+        availability = DaemonAvailability()
         with (
-            mock.patch(f'{CHOOSER}.CredentialDaemonClient') as client_class,
+            mock.patch(f'{PRESENCE}.CredentialDaemonClient') as client_class,
             # Where the credential daemon doesn't run, such as Windows, no
             # client is built.
             mock.patch(
-                f'{CHOOSER}.credential_daemon_runs_here', return_value=True
+                f'{PRESENCE}.credential_daemon_runs_here', return_value=True
             ),
         ):
             client_class.return_value.list_credentials.side_effect = (
                 CredentialDaemonNotRunningError(error_msg='not running')
             )
-            assert chooser.is_credential_daemon_available() is False
+            assert availability.available() is False
         # The client's default, DEFAULT_TIMEOUT.
         client_class.assert_called_once_with()
         timeout = inspect.signature(CredentialDaemonClient).parameters[
@@ -871,12 +898,12 @@ class TestCredentialStorageChooser:
         self, config_file, capsys
     ):
         # The sso-session's value isn't read, and nothing warns about it.
-        chooser, _, ask = make_chooser(
+        storage, _, ask = make_storage(
             config_file,
             {'sso': dict(ROLE, sso_session='acme', credential_storage='File')},
             {'acme': {'credential_storage': 'daemon'}},
         )
-        choice = chooser.choose('sso')
+        choice = choose(storage, 'sso')
         assert (choice.storage, choice.source) == (
             Storage.FILE,
             DecisionSource.SAVED,
@@ -887,13 +914,13 @@ class TestCredentialStorageChooser:
 
 class TestQuestionAndShownNames:
     """The question's gate, Ctrl-D, the default profile, and names in what
-    the chooser prints."""
+    the storage question prints."""
 
     def test_asks_only_when_stdin_and_stdout_are_terminals(self, config_file):
         session = make_session({'dev': {}})
         session.get_config_variable.return_value = str(config_file)
         ask = mock.Mock(return_value=True)
-        chooser = CredentialStorageChooser(
+        storage = CredentialStorage(
             session,
             credential_daemon_client=FakeCredentialDaemonClient(),
             environ={},
@@ -901,10 +928,10 @@ class TestQuestionAndShownNames:
         )
         # The question goes to stdout: redirected, nobody sees it.
         with (
-            mock.patch(f'{CHOOSER}.is_stdin_a_tty', return_value=True),
-            mock.patch(f'{CHOOSER}.is_a_tty', return_value=False),
+            mock.patch(f'{ASK}.is_stdin_a_tty', return_value=True),
+            mock.patch(f'{ASK}.is_a_tty', return_value=False),
         ):
-            choice = chooser.choose('dev')
+            choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
             Storage.FILE,
             DecisionSource.DEFAULT,
@@ -912,40 +939,39 @@ class TestQuestionAndShownNames:
         ask.assert_not_called()
         assert config_file.read_text() == ''
         with (
-            mock.patch(f'{CHOOSER}.is_stdin_a_tty', return_value=True),
-            mock.patch(f'{CHOOSER}.is_a_tty', return_value=True),
+            mock.patch(f'{ASK}.is_stdin_a_tty', return_value=True),
+            mock.patch(f'{ASK}.is_a_tty', return_value=True),
         ):
-            assert chooser.choose('dev').source is DecisionSource.NEW_ANSWER
+            assert choose(storage, 'dev').source is DecisionSource.NEW_ANSWER
 
     def test_ctrl_d_stops_like_ctrl_c(self, config_file):
-        chooser, _, ask = make_chooser(config_file, {'dev': {}})
+        storage, _, ask = make_storage(config_file, {'dev': {}})
         ask.side_effect = EOFError
         with pytest.raises(KeyboardInterrupt):
-            chooser.choose('dev')
+            choose(storage, 'dev')
         assert config_file.read_text() == ''
 
     def test_none_is_the_default_profile(self, config_file):
-        chooser, _, ask = make_chooser(
+        storage, _, ask = make_storage(
             config_file, {'default': {'credential_storage': 'file'}}
         )
-        for choose in (chooser.choose, chooser.choose_without_asking):
-            choice = choose(None)
+        for may_ask in (True, False):
+            choice = choose(storage, None, may_ask=may_ask)
             assert (choice.storage, choice.source) == (
                 Storage.FILE,
                 DecisionSource.SAVED,
             )
-            assert choice.profile_name == 'default'
+            assert choice.profile == 'default'
         ask.assert_not_called()
 
     def test_names_in_the_saved_line_are_stripped_and_quoted(
         self, config_file
     ):
-        chooser, _, _ = make_chooser(
+        storage, _, _ = make_storage(
             config_file, {'my\x1b[2J dev': {}}, answer=False
         )
-        choice = chooser.choose('my\x1b[2J dev')
-        chooser.save(choice)
-        assert choice.saved_line == (
+        choice = choose(storage, 'my\x1b[2J dev')
+        assert storage.saved_line(choice) == (
             "Saved credential_storage = file for 'my[2J dev'. To use the "
             'credential daemon from the next sign-in: aws configure set '
             'credential_storage daemon --profile '
@@ -955,24 +981,22 @@ class TestQuestionAndShownNames:
     def test_names_in_the_static_keys_lines_are_stripped_and_quoted(
         self, config_file
     ):
-        chooser, _, ask = make_chooser(
+        storage, _, ask = make_storage(
             config_file, {'my ci': {}}, answer=False
         )
-        use_credentials_file(chooser, config_file, '~/.aws/cred\x1b[2Jentials')
-        choice = chooser.choose('my ci', kind=CredentialKind.STATIC_KEYS)
+        use_credentials_file(storage, config_file, '~/.aws/cred\x1b[2Jentials')
+        choice = choose(storage, 'my ci', kind=CredentialKind.STATIC_KEYS)
         assert 'instead of ~/.aws/cred[2Jentials?' in ask.call_args[0][0]
-        chooser.save(choice)
-        assert choice.saved_line == (
+        assert storage.saved_line(choice) == (
             "Saved credential_storage = file for 'my ci'. The keys stay in "
             '~/.aws/cred[2Jentials.'
         )
 
     def test_windows_quoting_in_commands(self, config_file):
-        chooser, _, _ = make_chooser(config_file, {'my dev': {}}, answer=False)
-        choice = chooser.choose('my dev')
+        storage, _, _ = make_storage(config_file, {'my dev': {}}, answer=False)
+        choice = choose(storage, 'my dev')
         with mock.patch('sys.platform', 'win32'):
-            chooser.save(choice)
-        assert choice.saved_line.endswith('--profile "my dev"')
+            assert storage.saved_line(choice).endswith('--profile "my dev"')
 
     @pytest.mark.parametrize(
         'source', [DecisionSource.SAVED, DecisionSource.ENV]
@@ -980,25 +1004,19 @@ class TestQuestionAndShownNames:
     def test_storage_line_checks_the_socket_without_a_call(
         self, config_file, source
     ):
-        chooser, client, _ = make_chooser(config_file, {'dev': {}})
-        line = chooser.storage_line(
-            StorageChoice(Storage.FILE, source, profile_name='dev')
-        )
+        storage, client, _ = make_storage(config_file, {'dev': {}})
+        line = storage.storage_line(a_choice(Storage.FILE, source))
         assert line.startswith(
             'Credentials are stored in ~/.aws, in plaintext'
         )
         assert client.list_calls == 0
 
     def test_storage_line_without_a_socket(self, config_file):
-        chooser, client, _ = make_chooser(
+        storage, client, _ = make_storage(
             config_file, {'dev': {}}, available=False
         )
-        line = chooser.storage_line(
-            StorageChoice(
-                Storage.FILE,
-                DecisionSource.SAVED,
-                profile_name='dev',
-            )
+        line = storage.storage_line(
+            a_choice(Storage.FILE, DecisionSource.SAVED)
         )
         assert line is None
         assert client.list_calls == 0
@@ -1038,15 +1056,11 @@ class TestStorageLine:
     def test_storage_line(
         self, config_file, storage, source, tty, available, expected
     ):
-        chooser, _, _ = make_chooser(
+        asker, _, _ = make_storage(
             config_file, {'dev': {}}, tty=tty, available=available
         )
-        line = chooser.storage_line(
-            StorageChoice(
-                Storage(storage),
-                DecisionSource(source),
-                profile_name='dev',
-            )
+        line = asker.storage_line(
+            a_choice(Storage(storage), DecisionSource(source))
         )
         if expected is None:
             assert line is None
@@ -1055,13 +1069,9 @@ class TestStorageLine:
             assert expected in line
 
     def test_reminder_names_the_profile(self, config_file):
-        chooser, _, _ = make_chooser(config_file, {'dev': {}})
-        line = chooser.storage_line(
-            StorageChoice(
-                Storage.FILE,
-                DecisionSource.SAVED,
-                profile_name='dev',
-            )
+        storage, _, _ = make_storage(config_file, {'dev': {}})
+        line = storage.storage_line(
+            a_choice(Storage.FILE, DecisionSource.SAVED)
         )
         assert line == (
             'Credentials are stored in ~/.aws, in plaintext '
@@ -1092,11 +1102,6 @@ class TestQuietDowngradeLines:
         # no note prints: tests of the note run as on Linux or macOS.
         with (
             mock.patch(
-                'awscli.customizations.credential_daemon.storage.chooser.'
-                'credential_daemon_runs_here',
-                return_value=True,
-            ),
-            mock.patch(
                 'awscli.customizations.credential_daemon.storage.presence.'
                 'credential_daemon_runs_here',
                 return_value=True,
@@ -1104,10 +1109,10 @@ class TestQuietDowngradeLines:
         ):
             yield
 
-    def chooser(self, config_file, client, tty=True, profiles=None):
+    def storage(self, config_file, client, tty=True, profiles=None):
         session = make_session(profiles or {'dev': {}})
         session.get_config_variable.return_value = str(config_file)
-        return CredentialStorageChooser(
+        return CredentialStorage(
             session,
             credential_daemon_client=client,
             environ={},
@@ -1121,8 +1126,8 @@ class TestQuietDowngradeLines:
         socket_path = tmp_path / 'daemon.sock'
         socket_path.write_text('')
         error = CredentialDaemonNotRunningError(error_msg='timed out')
-        chooser = self.chooser(config_file, SocketClient(error, socket_path))
-        assert chooser.choose('dev').storage == Storage.FILE
+        storage = self.storage(config_file, SocketClient(error, socket_path))
+        assert choose(storage, 'dev').storage == Storage.FILE
         assert capsys.readouterr().err == (
             'Note: The credential daemon can\'t be used, so this command '
             'keeps credentials in files, in plaintext: timed out\n'
@@ -1132,15 +1137,15 @@ class TestQuietDowngradeLines:
         self, config_file, capsys, runs_here
     ):
         error = CredentialDaemonProtocolError(error_msg='bad\x1b[2Jreply')
-        self.chooser(config_file, SocketClient(error, None)).choose('dev')
+        choose(self.storage(config_file, SocketClient(error, None)), 'dev')
         err = capsys.readouterr().err
         assert '\x1b' not in err
         assert 'bad[2Jreply' in err
 
     def test_a_daemon_that_answers_wrong(self, config_file, capsys, runs_here):
         error = CredentialDaemonProtocolError(error_msg='bad reply')
-        chooser = self.chooser(config_file, SocketClient(error, None))
-        chooser.choose('dev')
+        storage = self.storage(config_file, SocketClient(error, None))
+        choose(storage, 'dev')
         assert 'bad reply' in capsys.readouterr().err
 
     def test_no_socket_is_a_machine_without_the_daemon(
@@ -1148,20 +1153,20 @@ class TestQuietDowngradeLines:
     ):
         error = CredentialDaemonNotRunningError(error_msg='not running')
         client = SocketClient(error, tmp_path / 'missing.sock')
-        self.chooser(config_file, client).choose('dev')
+        choose(self.storage(config_file, client), 'dev')
         assert capsys.readouterr().err == ''
 
     def test_no_terminal_says_nothing(self, config_file, capsys):
         error = CredentialDaemonProtocolError(error_msg='bad reply')
-        chooser = self.chooser(config_file, SocketClient(error, None), False)
-        chooser.choose('dev')
+        storage = self.storage(config_file, SocketClient(error, None), False)
+        choose(storage, 'dev')
         assert capsys.readouterr().err == ''
 
     def test_once_per_command(self, config_file, capsys, runs_here):
         error = CredentialDaemonProtocolError(error_msg='bad reply')
-        chooser = self.chooser(config_file, SocketClient(error, None))
-        chooser.choose('dev')
-        chooser.choose('dev')
+        storage = self.storage(config_file, SocketClient(error, None))
+        choose(storage, 'dev')
+        choose(storage, 'dev')
         assert capsys.readouterr().err.count('bad reply') == 1
 
     def test_skipped_home_socket_before_the_question(
@@ -1169,14 +1174,12 @@ class TestQuietDowngradeLines:
     ):
         monkeypatch.setenv('HOME', 'relative')
         monkeypatch.delenv('AWS_CREDENTIAL_DAEMON_SOCKET', raising=False)
-        chooser = self.chooser(config_file, None)
+        storage = self.storage(config_file, None)
         with mock.patch.object(
-            CredentialStorageChooser,
-            'is_credential_daemon_available',
-            return_value=True,
+            DaemonAvailability, 'available', return_value=True
         ):
-            chooser.choose('dev')
-            chooser.choose('dev')
+            choose(storage, 'dev')
+            choose(storage, 'dev')
         err = capsys.readouterr().err
         if sys.platform.startswith('linux') or sys.platform == 'darwin':
             assert err == (
@@ -1192,12 +1195,12 @@ class TestQuietDowngradeLines:
     ):
         monkeypatch.setenv('HOME', 'relative')
         monkeypatch.delenv('AWS_CREDENTIAL_DAEMON_SOCKET', raising=False)
-        chooser = self.chooser(
+        storage = self.storage(
             config_file,
             None,
             profiles={'dev': {'credential_storage': 'daemon'}},
         )
-        chooser.choose('dev')
+        choose(storage, 'dev')
         if sys.platform.startswith('linux') or sys.platform == 'darwin':
             assert 'HOME isn\'t an absolute path' in capsys.readouterr().err
 
@@ -1207,8 +1210,8 @@ class TestQuietDowngradeLines:
         # Nothing at any socket: today's output, with no discovery notes.
         monkeypatch.setenv('HOME', 'relative')
         monkeypatch.delenv('AWS_CREDENTIAL_DAEMON_SOCKET', raising=False)
-        chooser = self.chooser(config_file, None)
-        assert chooser.choose('dev').storage == Storage.FILE
+        storage = self.storage(config_file, None)
+        assert choose(storage, 'dev').storage == Storage.FILE
         assert capsys.readouterr().err == ''
 
     def test_nothing_said_where_the_daemon_doesnt_run(
@@ -1216,12 +1219,12 @@ class TestQuietDowngradeLines:
     ):
         # Such as Windows: today's output.
         monkeypatch.delenv('AWS_CREDENTIAL_DAEMON_SOCKET', raising=False)
-        chooser = self.chooser(config_file, None)
+        storage = self.storage(config_file, None)
         with mock.patch(
             'botocore.credential_daemon.host.Host.runs_credential_daemon',
             return_value=False,
         ):
-            assert chooser.choose('dev').storage == Storage.FILE
+            assert choose(storage, 'dev').storage == Storage.FILE
         assert capsys.readouterr().err == ''
 
     def test_the_daemon_isnt_dialed_where_it_doesnt_run(
@@ -1229,7 +1232,7 @@ class TestQuietDowngradeLines:
     ):
         # Such as Windows, whatever AWS_CREDENTIAL_DAEMON_SOCKET says:
         # nothing looks the socket up.
-        chooser = self.chooser(config_file, None)
+        storage = self.storage(config_file, None)
         with (
             mock.patch(
                 'botocore.credential_daemon.host.Host.runs_credential_daemon',
@@ -1240,17 +1243,17 @@ class TestQuietDowngradeLines:
                 side_effect=InvalidConfigError(error_msg='not a pipe'),
             ),
         ):
-            assert chooser.choose('dev').storage == Storage.FILE
+            assert choose(storage, 'dev').storage == Storage.FILE
         assert capsys.readouterr().err == ''
 
     def test_files_by_choice_get_no_notes(
         self, config_file, monkeypatch, capsys
     ):
         monkeypatch.setenv('HOME', 'relative')
-        chooser = self.chooser(
+        storage = self.storage(
             config_file, None, profiles={'dev': {'credential_storage': 'file'}}
         )
-        chooser.choose('dev')
+        choose(storage, 'dev')
         assert capsys.readouterr().err == ''
 
     @skip_if_windows
@@ -1261,8 +1264,8 @@ class TestQuietDowngradeLines:
         missing = str(tmp_path / 'missing.sock')
         monkeypatch.setenv('AWS_CREDENTIAL_DAEMON_SOCKET', missing)
         monkeypatch.setenv('HOME', str(tmp_path))
-        chooser = self.chooser(config_file, None)
-        choice = chooser.choose('dev')
+        storage = self.storage(config_file, None)
+        choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
             Storage.FILE,
             DecisionSource.DEFAULT,
@@ -1283,8 +1286,8 @@ class TestQuietDowngradeLines:
     ):
         monkeypatch.setenv('AWS_CREDENTIAL_DAEMON_SOCKET', 'relative/x.sock')
         monkeypatch.setenv('HOME', str(tmp_path))
-        chooser = self.chooser(config_file, None)
-        assert chooser.choose('dev').source is DecisionSource.DEFAULT
+        storage = self.storage(config_file, None)
+        assert choose(storage, 'dev').source is DecisionSource.DEFAULT
         err = capsys.readouterr().err
         # Only the discovery notes: nothing at ~/.aws to say more about.
         assert err.startswith(
@@ -1303,8 +1306,8 @@ class TestQuietDowngradeLines:
         else:
             monkeypatch.setenv('AWS_CREDENTIAL_DAEMON_SOCKET', value)
         monkeypatch.setenv('HOME', str(tmp_path))
-        chooser = self.chooser(config_file, None)
-        assert chooser.choose('dev').source is DecisionSource.DEFAULT
+        storage = self.storage(config_file, None)
+        assert choose(storage, 'dev').source is DecisionSource.DEFAULT
         assert capsys.readouterr().err == ''
 
     def test_a_socket_variable_without_a_terminal_says_nothing(
@@ -1313,19 +1316,19 @@ class TestQuietDowngradeLines:
         monkeypatch.setenv(
             'AWS_CREDENTIAL_DAEMON_SOCKET', str(tmp_path / 'missing.sock')
         )
-        chooser = self.chooser(config_file, None, tty=False)
-        chooser.choose('dev')
+        storage = self.storage(config_file, None, tty=False)
+        choose(storage, 'dev')
         assert capsys.readouterr().err == ''
 
     def test_a_socket_variable_where_the_daemon_doesnt_run_says_nothing(
         self, config_file, tmp_path, monkeypatch, capsys
     ):
         monkeypatch.setenv('AWS_CREDENTIAL_DAEMON_SOCKET', 'relative/x.sock')
-        chooser = self.chooser(config_file, None)
+        storage = self.storage(config_file, None)
         with mock.patch(
-            f'{CHOOSER}.credential_daemon_runs_here', return_value=False
+            f'{PRESENCE}.credential_daemon_runs_here', return_value=False
         ):
-            chooser.choose('dev')
+            choose(storage, 'dev')
         assert capsys.readouterr().err == ''
 
 
@@ -1576,18 +1579,48 @@ class TestRefuseShadowedWrite:
             )
         assert '\x1b' not in str(e.value)
 
-    def test_the_chooser_refuses_a_shadowed_answer(self, tmp_path):
+    def test_refuses_a_shadowed_answer(self, tmp_path):
         session = real_session(
             tmp_path, '[profile dev]\n', '[dev]\ncredential_storage = file\n'
         )
-        writer = mock.Mock()
-        chooser = CredentialStorageChooser(session, config_writer=writer)
         with pytest.raises(ShadowedWriteError):
-            chooser._save('dev', Storage.DAEMON)
-        writer.update_config.assert_not_called()
+            refuse_shadowed_writes(
+                session, WritePlan('dev', {'credential_storage': 'daemon'})
+            )
         # The same value isn't refused.
-        chooser._save('dev', Storage.FILE)
-        writer.update_config.assert_called_once()
+        refuse_shadowed_writes(
+            session, WritePlan('dev', {'credential_storage': 'file'})
+        )
+
+    def test_pointers_are_checked_with_the_plan(self, tmp_path):
+        # A move back to files: the new no and the removed credential_daemon
+        # are one write, and the credentials file shadows only the pointer.
+        session = real_session(
+            tmp_path,
+            '[profile dev]\n',
+            '[dev]\ncredential_daemon = login.dev\n',
+        )
+        plan = WritePlan('dev', {'credential_storage': 'file'})
+        with pytest.raises(ShadowedWriteError) as e:
+            refuse_shadowed_writes(
+                session, plan, {'dev': {'credential_daemon': None}}
+            )
+        assert 'sets credential_daemon in' in str(e.value)
+        refuse_shadowed_writes(session, plan)
+
+    def test_pointers_for_another_profile_are_checked(self, tmp_path):
+        session = real_session(
+            tmp_path, '[profile dev]\n', '[ci]\ncredential_daemon = keys.ci\n'
+        )
+        plan = WritePlan('dev', {})
+        with pytest.raises(ShadowedWriteError) as e:
+            refuse_shadowed_writes(
+                session, plan, {'ci': {'credential_daemon': 'sso.acme'}}
+            )
+        assert "Profile 'ci' sets credential_daemon" in str(e.value)
+        refuse_shadowed_writes(
+            session, plan, {'ci': {'credential_daemon': 'keys.ci'}}
+        )
 
 
 class TestPreviewNotice:
@@ -1597,7 +1630,7 @@ class TestPreviewNotice:
     def test_printed_on_stderr_right_before_the_question(
         self, config_file, capsys
     ):
-        chooser, _, ask = make_chooser(config_file, {'dev': {}})
+        storage, _, ask = make_storage(config_file, {'dev': {}})
         seen = []
 
         def record(question, default):
@@ -1606,7 +1639,7 @@ class TestPreviewNotice:
             return True
 
         ask.side_effect = record
-        chooser.choose('dev')
+        choose(storage, 'dev')
         [before] = seen
         assert before.err == PREVIEW_LINE
         assert PREVIEW_NOTICE not in before.out
@@ -1614,33 +1647,33 @@ class TestPreviewNotice:
         assert PREVIEW_NOTICE not in capsys.readouterr().err
 
     def test_asked_twice_says_it_twice(self, config_file, capsys):
-        chooser, _, ask = make_chooser(
+        storage, _, ask = make_storage(
             config_file, {'dev': {}, 'ci': {}}, answer=True
         )
-        chooser.choose('dev')
-        chooser.choose('ci')
+        choose(storage, 'dev')
+        choose(storage, 'ci')
         assert ask.call_count == 2
         assert capsys.readouterr().err == PREVIEW_LINE + PREVIEW_LINE
 
     def test_no_terminal_says_nothing(self, config_file, capsys):
-        chooser, _, ask = make_chooser(config_file, {'dev': {}}, tty=False)
-        chooser.choose('dev')
+        storage, _, ask = make_storage(config_file, {'dev': {}}, tty=False)
+        choose(storage, 'dev')
         assert not ask.called
         assert capsys.readouterr().err == ''
 
     def test_no_credential_daemon_says_nothing(self, config_file, capsys):
-        chooser, _, ask = make_chooser(
+        storage, _, ask = make_storage(
             config_file, {'dev': {}}, available=False
         )
-        chooser.choose('dev')
+        choose(storage, 'dev')
         assert not ask.called
         assert PREVIEW_NOTICE not in capsys.readouterr().err
 
     def test_a_saved_answer_says_nothing(self, config_file, capsys):
-        chooser, _, ask = make_chooser(
+        storage, _, ask = make_storage(
             config_file, {'dev': {'credential_storage': 'daemon'}}
         )
-        chooser.choose('dev')
+        choose(storage, 'dev')
         assert not ask.called
         assert PREVIEW_NOTICE not in capsys.readouterr().err
 
@@ -1651,12 +1684,12 @@ class TestPreviewNotice:
         session = make_session({'dev': {}})
         session.get_config_variable.return_value = str(config_file)
         ask = mock.Mock(return_value=True)
-        chooser = CredentialStorageChooser(
+        storage = CredentialStorage(
             session, environ={}, is_tty=lambda: True, ask=ask
         )
         with mock.patch(
-            f'{CHOOSER}.credential_daemon_runs_here', return_value=False
+            f'{PRESENCE}.credential_daemon_runs_here', return_value=False
         ):
-            chooser.choose('dev')
+            choose(storage, 'dev')
         assert not ask.called
         assert capsys.readouterr().err == ''

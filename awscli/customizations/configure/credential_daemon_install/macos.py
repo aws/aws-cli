@@ -9,14 +9,14 @@ import shlex
 import tempfile
 import xml.parsers.expat
 
-from awscli.customizations.configure.credential_daemon_install.host import (
-    MACOS_ARCHITECTURES,
-)
 from awscli.customizations.configure.credential_daemon_install.release import (
     CREDENTIAL_DAEMON_PRODUCT,
     MACOS_ASSET,
     check_package_version,
     parse_version,
+)
+from awscli.customizations.credential_daemon.storage.presence import (
+    MACOS_ARCHITECTURES,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print

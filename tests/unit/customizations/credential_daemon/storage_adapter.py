@@ -1,8 +1,8 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 """Runs a ``storage_cases`` case against the storage API: ``decide``
-through ``profiles.decide_profile``, and the chooser, command and hint
-modules.
+through ``profiles.decide_profile``, and the ``CredentialStorage``,
+command and hint modules.
 
 This is the only file the storage table tests share with the code they
 pin. A refactor of the storage code replaces this file and nothing else, so
@@ -23,7 +23,6 @@ from dataclasses import dataclass
 from botocore.session import Session
 
 from awscli.clidriver import create_clidriver
-from awscli.customizations.configure import credentialdaemon
 from awscli.customizations.configure.configure import ConfigureCommand
 from awscli.customizations.configure.credential_daemon_keys import (
     NewProfileKeys,
@@ -34,15 +33,18 @@ from awscli.customizations.credential_daemon.advice import explain_error
 from awscli.customizations.credential_daemon.messages import (
     raise_if_refused,
 )
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CredentialStorageChooser,
-    StorageChoice,
+from awscli.customizations.credential_daemon.storage.ask import (
+    Choice,
+    CredentialStorage,
 )
+from awscli.customizations.credential_daemon.storage.decide import Decision
 from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
+    read_target,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     Kind,
+    Mode,
     Source,
     Storage,
 )
@@ -99,10 +101,10 @@ def prepare(inputs, on_question=None):
             raise EOFError()
         return inputs.answer
 
-    chooser = CredentialStorageChooser(session, ask=ask)
+    storage = CredentialStorage(session, ask=ask)
     try:
         with _streams(inputs):
-            choice = _prepare(session, chooser, inputs)
+            choice = _prepare(session, storage, inputs)
     except BaseException as e:
         outcome = _refused(e)
     else:
@@ -111,9 +113,9 @@ def prepare(inputs, on_question=None):
     return outcome
 
 
-def _prepare(session, chooser, inputs):
+def _prepare(session, storage, inputs):
     if inputs.command == c.CONFIGURE_NEW:
-        keys = NewProfileKeys(session, chooser=chooser)
+        keys = NewProfileKeys(session, storage=storage)
         new_values = {
             'aws_access_key_id': ACCESS_KEY,
             'aws_secret_access_key': SECRET_KEY,
@@ -122,7 +124,7 @@ def _prepare(session, chooser, inputs):
     command_class = (
         SignupCommand if inputs.command == c.SIGNUP else LoginCommand
     )
-    command = command_class(session, chooser=chooser)
+    command = command_class(session, storage=storage)
     port = 80 if inputs.command == c.LOGIN_PORT_REFUSED else None
     args = Namespace(remote=False, redirect_port=port)
     return command._resolve(args, GLOBALS).choice
@@ -137,21 +139,22 @@ def after(inputs):
 
 def _after(inputs):
     session = Session(profile=inputs.profile)
-    chooser = CredentialStorageChooser(session)
-    choice = _choice(inputs)
+    storage = CredentialStorage(session)
+    choice = _choice(session, inputs)
     if inputs.command == c.CONFIGURE_NEW:
-        saved = Saved(choice, chooser.unsaved_values(choice))
-        if choice.uses_credential_daemon:
+        saved = Saved(choice, storage.values_for_write(choice))
+        if choice.storage is Storage.DAEMON:
             saved.name = 'keys.dev'
-        NewProfileKeys(session, chooser=chooser).after_write(saved)
+        NewProfileKeys(session, storage=storage).after_write(saved)
         return
     # aws login's order (login.py after_write, credential_daemon.py
     # after_write): the storage line, then a saved no.
-    chooser.mark_saved(choice)
-    line = chooser.storage_line(choice)
+    line = storage.storage_line(choice)
     if line is not None:
         print(line)
-    chooser.print_saved_line(choice)
+    saved_line = storage.saved_line(choice)
+    if saved_line is not None:
+        print(saved_line)
 
 
 def install_hint(inputs):
@@ -160,21 +163,23 @@ def install_hint(inputs):
     with (
         _streams(inputs),
         mock.patch.object(
-            credentialdaemon,
+            hint,
             'install_supported',
             return_value=inputs.install_supported,
         ),
     ):
         if inputs.command == c.LOGIN:
             hint.print_session_install_hint(
-                _choice(inputs), get_login_token_cache_directory()
+                _choice(session, inputs), get_login_token_cache_directory()
             )
         elif inputs.command == c.SIGNUP:
-            SignupCommand(session)._files._print_install_hint(_choice(inputs))
+            SignupCommand(session)._files._print_install_hint(
+                _choice(session, inputs)
+            )
         else:
             choice = None
             if inputs.command == c.CONFIGURE_NEW:
-                choice = _choice(inputs)
+                choice = _choice(session, inputs)
             hint.print_keys_install_hint(
                 session,
                 inputs.profile,
@@ -201,9 +206,7 @@ def configure_keys(profile):
             'maybe_prompt_agent_toolkit'
         ),
         _streams(c.Inputs()),
-        mock.patch.object(
-            credentialdaemon, 'install_supported', return_value=True
-        ),
+        mock.patch.object(hint, 'install_supported', return_value=True),
     ):
         return command(
             [], Namespace(region=None, endpoint_url=None, verify_ssl=None)
@@ -235,7 +238,7 @@ def _streams(inputs):
     stdin = mock.Mock(return_value=inputs.stdin)
     with contextlib.ExitStack() as stack:
         for module in (
-            'awscli.customizations.credential_daemon.storage.chooser',
+            'awscli.customizations.credential_daemon.storage.ask',
             'awscli.customizations.credential_daemon.hint',
             'awscli.customizations.credential_daemon.messages',
             'awscli.customizations.login.login',
@@ -244,7 +247,7 @@ def _streams(inputs):
             stack.enter_context(mock.patch(f'{module}.is_stdin_a_tty', stdin))
         stack.enter_context(
             mock.patch(
-                'awscli.customizations.credential_daemon.storage.chooser.'
+                'awscli.customizations.credential_daemon.storage.ask.'
                 'is_a_tty',
                 return_value=inputs.stdout,
             )
@@ -257,16 +260,18 @@ def _streams(inputs):
         yield
 
 
-def _choice(inputs):
+def _choice(session, inputs):
     kind = Kind.SESSION
     if inputs.command in (c.CONFIGURE_NEW, c.CONFIGURE_EXISTING):
         kind = Kind.STATIC_KEYS
-    return StorageChoice(
-        Storage(inputs.storage),
-        Source[inputs.source],
-        unsaved=inputs.source == c.NEW_ANSWER,
-        kind=kind,
-        profile_name=inputs.profile,
+    # Undecided when the question or the default chose.
+    target = read_target(session, inputs.profile)
+    storage, source = Storage(inputs.storage), Source[inputs.source]
+    decision = Decision(target, Mode(kind=kind))
+    if source not in (Source.NEW_ANSWER, Source.DEFAULT):
+        decision = Decision(target, Mode(kind=kind), storage, source)
+    return Choice(
+        decision, storage, source, new_answer=source is Source.NEW_ANSWER
     )
 
 

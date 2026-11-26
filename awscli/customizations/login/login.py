@@ -23,11 +23,16 @@ from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.hint import (
     print_session_install_hint,
 )
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CredentialStorageChooser,
+from awscli.customizations.credential_daemon.storage.ask import (
+    CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     refuse_shadowed_write,
+    refuse_shadowed_writes,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    Mode,
+    Storage,
 )
 from awscli.customizations.login.backends import (
     SignInBackend,
@@ -102,7 +107,7 @@ class LoginCommand(BasicCommand):
         session,
         token_loader=None,
         config_file_writer=None,
-        chooser=None,
+        storage=None,
         credential_daemon_client=None,
     ):
         super().__init__(session)
@@ -119,11 +124,9 @@ class LoginCommand(BasicCommand):
         if config_file_writer is None:
             config_file_writer = ConfigFileWriter()
         self._config_file_writer = config_file_writer
-        self._chooser = chooser or CredentialStorageChooser(
-            session, config_writer=config_file_writer
-        )
+        self._storage = storage or CredentialStorage(session)
         self._credential_daemon = DaemonSignIn(
-            session, self._chooser, client=credential_daemon_client
+            session, self._storage, client=credential_daemon_client
         )
         self._files = self._files_sign_in()
 
@@ -172,7 +175,7 @@ class LoginCommand(BasicCommand):
         profile_name = self.resolve_profile_name()
         sign_in_type = self.resolve_sign_in_type(parsed_args)
         redirect_port = parsed_args.redirect_port
-        self._check_ready_before_prompts(
+        decision = self._check_ready_before_prompts(
             profile_name, redirect_port, sign_in_type
         )
         region = self._resolve_region(parsed_globals)
@@ -188,9 +191,7 @@ class LoginCommand(BasicCommand):
         # of credentials, since they'd still have precedence over login
         self.ensure_profile_does_not_have_existing_credentials(profile_name)
 
-        choice = self._choose_storage(
-            profile_name, redirect_port, sign_in_type
-        )
+        choice = self._choose_storage(profile_name, decision)
         request = SignInRequest(
             profile_name=profile_name,
             region=region,
@@ -211,25 +212,29 @@ class LoginCommand(BasicCommand):
         # example, with login.111122223333-role-Admin named under [dev] in
         # ~/.aws/credentials, a sign-in with another role fails at the
         # write. Refusing here would also block a same-role sign-in.
-        planned = dict(self._chooser.unsaved_values(choice))
+        pointers = None
         if leaving is not None:
-            planned.update(leaving.values_to_clear())
-        refuse_shadowed_write(self._session, profile_name, planned)
+            pointers = {profile_name: leaving.values_to_clear()}
+        refuse_shadowed_writes(
+            self._session, self._storage.values_for_write(choice), pointers
+        )
         return request._replace(leaving=leaving)
 
     def _sign_in_backend(self, request):
         """The backend that signs in and keeps the session: the credential
         daemon or files, as the storage choice says."""
-        if request.choice.uses_credential_daemon:
-            return self._credential_daemon
-        return self._files
+        backends = {
+            Storage.DAEMON: self._credential_daemon,
+            Storage.FILE: self._files,
+        }
+        return backends[request.choice.storage]
 
     def _files_sign_in(self):
         """The backend that keeps the session in the login token cache."""
         return FilesSignIn(
             self._session,
             self._token_loader,
-            chooser=self._chooser,
+            storage=self._storage,
             config_writer=self._config_file_writer,
         )
 
@@ -246,10 +251,16 @@ class LoginCommand(BasicCommand):
         self, profile_name, redirect_port, sign_in_type
     ):
         """Fail before any prompt if the profile's credential daemon
-        isn't ready, or if its credential there holds access keys."""
+        isn't ready, or if its credential there holds access keys. Returns
+        the profile's storage decision, for the storage question."""
         # A refused port gets its own error first.
         port_refused = refuses_redirect_port(redirect_port, sign_in_type)
-        decision = self._chooser.decision_for(profile_name)
+        # Don't ask about the credential daemon for a sign-in it can't do.
+        # A profile already in the credential daemon gets the port error
+        # below, before anything is saved or sent to the credential daemon.
+        decision = self._storage.decision_for(
+            profile_name, Mode(may_ask=not port_refused)
+        )
         # A sign-in that goes to the credential daemon without asking gets
         # the port error before the region prompt too.
         self._credential_daemon.refuse_redirect_port(decision, port_refused)
@@ -264,20 +275,14 @@ class LoginCommand(BasicCommand):
         self._credential_daemon.refuse_access_keys(
             profile_name, self.NAME, decision, daemon_path=not port_refused
         )
+        return decision
 
-    def _choose_storage(self, profile_name, redirect_port, sign_in_type):
-        """Where the sign-in goes: the credential daemon or files."""
-        if refuses_redirect_port(redirect_port, sign_in_type):
-            # Don't ask about the credential daemon for a sign-in it can't do.
-            # A profile already in the credential daemon gets the port error
-            # before anything is saved or sent to the credential daemon.
-            choice = self._chooser.choose_without_asking(profile_name)
-        else:
-            # A new storage answer is saved only once the sign-in succeeds,
-            # with the profile, so a cancelled or failed sign-in saves
-            # nothing.
-            choice = self._chooser.choose(profile_name)
-        return choice
+    def _choose_storage(self, profile_name, decision):
+        """Where the sign-in goes: the credential daemon or files, for
+        ``decision`` from ``_check_ready_before_prompts``."""
+        # A new storage answer is saved only once the sign-in succeeds,
+        # with the profile, so a cancelled or failed sign-in saves nothing.
+        return self._storage.choose(decision)
 
     def _print_next_steps(
         self, profile_name, region, is_new_profile, parsed_globals
@@ -517,7 +522,7 @@ class FilesSignIn(SignInBackend):
         session,
         token_loader,
         authorize_prompt=None,
-        chooser=None,
+        storage=None,
         config_writer=None,
     ):
         self._session = session
@@ -525,9 +530,7 @@ class FilesSignIn(SignInBackend):
         # Sent as the OIDC prompt parameter on the authorize request.
         self._authorize_prompt = authorize_prompt
         self._config_writer = config_writer or ConfigFileWriter()
-        self._chooser = chooser or CredentialStorageChooser(
-            session, config_writer=self._config_writer
-        )
+        self._storage = storage or CredentialStorage(session)
 
     def check(self, profile_name, command):
         """Refuse files for a profile whose access keys would win over
@@ -612,7 +615,9 @@ class FilesSignIn(SignInBackend):
         # Cache the access token to disk
         self._token_loader.save_token(session_id, access_token)
 
-        values = dict(self._chooser.unsaved_values(request.choice))
+        values = dict(
+            self._storage.values_for_write(request.choice).profile_values
+        )
         values['login_session'] = session_id
         return SignInResult(
             ok=True,
@@ -629,10 +634,9 @@ class FilesSignIn(SignInBackend):
         )
         choice = request.choice
         leaving = request.leaving
-        self._chooser.mark_saved(choice)
         if leaving is not None:
             leaving.note()
-        storage_line = self._chooser.storage_line(choice)
+        storage_line = self._storage.storage_line(choice)
         if storage_line is not None:
             uni_print(f'{storage_line}\n')
         if leaving is not None:
@@ -640,7 +644,9 @@ class FilesSignIn(SignInBackend):
             for line in leaving.release():
                 uni_print(f'{line}\n')
             leaving.after_summary()
-        self._chooser.print_saved_line(choice)
+        saved_line = self._storage.saved_line(choice)
+        if saved_line is not None:
+            uni_print(f'{saved_line}\n')
         self._print_install_hint(choice)
 
     def _print_install_hint(self, choice):

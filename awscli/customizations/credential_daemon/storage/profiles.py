@@ -161,6 +161,26 @@ def refuse_shadowed_write(session, profile_name, new_values):
             )
 
 
+def refuse_shadowed_writes(session, plan, pointers=None):
+    """``refuse_shadowed_write`` for every profile a command will write:
+    ``plan``'s profile with its ``profile_values``, and each profile in
+    ``pointers``, which maps a profile to the ``credential_daemon`` values
+    the command writes there too (None removes the key). Call it before
+    the command changes anything."""
+    # A storage answer and the command's own credential_daemon writes are
+    # checked together, before anything is sent or written. For example,
+    # aws login --profile dev that moves dev back to files writes
+    # credential_storage = file (a new no) and removes credential_daemon.
+    # With credential_daemon = login.dev under [dev] in ~/.aws/credentials,
+    # it fails before the browser opens: the credentials file would keep
+    # dev in the credential daemon while the command said it had moved.
+    writes = {plan.profile: dict(plan.profile_values)}
+    for profile_name, values in (pointers or {}).items():
+        writes.setdefault(profile_name, {}).update(values)
+    for profile_name, values in writes.items():
+        refuse_shadowed_write(session, profile_name, values)
+
+
 class ShadowedWriteError(ConfigurationError):
     """A ``credential_daemon`` or ``credential_storage`` write the
     credentials file would override (``refuse_shadowed_write``)."""

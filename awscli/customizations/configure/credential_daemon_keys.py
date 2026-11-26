@@ -34,14 +34,16 @@ from awscli.customizations.credential_daemon.names import (
     KEYS_TAG,
     tagged_credential_name,
 )
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CredentialStorageChooser,
+from awscli.customizations.credential_daemon.storage.ask import (
+    CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     profile_or_default,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Kind as CredentialKind,
+    Kind,
+    Mode,
+    Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
@@ -55,11 +57,9 @@ class NewProfileKeys(CredentialDaemonCommandSupport):
     """Stores a new profile's access keys in the credential daemon, if the
     storage question (or ``AWS_CREDENTIAL_STORAGE``) chooses it."""
 
-    def __init__(self, session, chooser=None, client=None, config_writer=None):
+    def __init__(self, session, storage=None, client=None):
         super().__init__(session, client)
-        self._chooser = chooser or CredentialStorageChooser(
-            session, config_writer=config_writer
-        )
+        self._storage = storage or CredentialStorage(session)
 
     def save(self, profile_name, new_values, region):
         """Decide where the typed keys go, before any file is written.
@@ -67,8 +67,8 @@ class NewProfileKeys(CredentialDaemonCommandSupport):
         Returns None when aws configure writes the files as before: the
         profile exists, or no long-term pair was typed. Else a ``Saved``,
         whose ``values`` go into the profile's config write. When the
-        keys went to the credential daemon, they're taken out of
-        ``new_values``, so nothing goes to ~/.aws/credentials.
+        keys went to the credential daemon (``Saved.name``), aws configure
+        leaves them out of the files.
         """
         profile_name = profile_or_default(profile_name)
         if profile_name in self._session.available_profiles:
@@ -79,11 +79,12 @@ class NewProfileKeys(CredentialDaemonCommandSupport):
             return None
         if not _long_term_pair(new_values):
             return None
-        choice = self._chooser.choose(
-            profile_name, kind=CredentialKind.STATIC_KEYS
+        decision = self._storage.decision_for(
+            profile_name, Mode(kind=Kind.STATIC_KEYS, may_ask=True)
         )
-        saved = Saved(choice, self._chooser.unsaved_values(choice))
-        if choice.uses_credential_daemon:
+        choice = self._storage.choose(decision)
+        saved = Saved(choice, self._storage.values_for_write(choice))
+        if choice.storage is Storage.DAEMON:
             name = tagged_credential_name(KEYS_TAG, profile_name)
             # The keys are stored before the config write, and stay stored
             # if the store is interrupted or that write fails. For example,
@@ -100,10 +101,7 @@ class NewProfileKeys(CredentialDaemonCommandSupport):
                 new_values['aws_secret_access_key'],
                 region or DEFAULT_REGION,
             )
-            del new_values['aws_access_key_id']
-            del new_values['aws_secret_access_key']
             saved.name = name
-            saved.values[CREDENTIAL_DAEMON_KEY] = name
         return saved
 
     def _store(self, profile_name, name, access_key_id, secret, region):
@@ -148,21 +146,33 @@ class NewProfileKeys(CredentialDaemonCommandSupport):
         """After the config write: what the customer is told."""
         if saved is None:
             return
-        self._chooser.mark_saved(saved.choice)
-        if saved.name is not None:
-            uni_print(f'Stored in the {CREDENTIAL_DAEMON}.\n')
-        self._chooser.print_saved_line(saved.choice)
+        storage_line = self._storage.storage_line(saved.choice)
+        if storage_line is not None:
+            uni_print(f'{storage_line}\n')
+        saved_line = self._storage.saved_line(saved.choice)
+        if saved_line is not None:
+            uni_print(f'{saved_line}\n')
 
 
 class Saved:
-    """Where a new profile's keys went: the storage ``choice``, the config
-    ``values`` to write with the profile, and the credential's ``name`` in
-    the credential daemon, or None for files."""
+    """Where a new profile's keys went: the storage ``choice``, its
+    ``plan`` (``WritePlan``), and the credential's ``name`` in the
+    credential daemon, or None for files."""
 
-    def __init__(self, choice, values):
+    def __init__(self, choice, plan, name=None):
         self.choice = choice
-        self.values = dict(values)
-        self.name = None
+        self.plan = plan
+        self.name = name
+
+    @property
+    def values(self):
+        """The config values to write with the profile: the plan's, and
+        ``credential_daemon`` when the keys went to the credential
+        daemon."""
+        values = dict(self.plan.profile_values)
+        if self.name is not None:
+            values[CREDENTIAL_DAEMON_KEY] = self.name
+        return values
 
 
 def _long_term_pair(new_values):

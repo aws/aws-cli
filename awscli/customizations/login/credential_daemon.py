@@ -251,9 +251,9 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
     credential after it (``DaemonLeave``).
     """
 
-    def __init__(self, session, chooser, client=None):
+    def __init__(self, session, storage, client=None):
         super().__init__(session, client=client)
-        self._chooser = chooser
+        self._storage = storage
         # The command's name, for the access-key refusal's message.
         self._command = 'login'
         self._left_in_credential_daemon = False
@@ -501,7 +501,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         profile_name = request.profile_name
         leaving = request.leaving
         leftover = signed_in.leftover
-        storage_line = self._chooser.storage_line(request.choice)
+        storage_line = self._storage.storage_line(request.choice)
         if leftover is not None:
             warn_leftover_credential_process(profile_name, leftover)
         if signed_in.leftover_keys:
@@ -524,7 +524,6 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         uni_print('\n'.join(lines) + '\n')
         if leaving is not None:
             leaving.after_summary()
-        self._chooser.mark_saved(request.choice)
 
     def _clear_if_pending(self, pending, profile_name, name, others):
         if pending.clear_on_failure:
@@ -546,7 +545,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         role. What the profile leaves (login_session) is the old
         backend's ``values_to_clear``."""
         return {
-            **self._chooser.unsaved_values(choice),
+            **self._storage.values_for_write(choice).profile_values,
             CREDENTIAL_DAEMON_KEY: name,
         }
 

@@ -5171,6 +5171,40 @@ class TestResolveGitSettings(unittest.TestCase):
             'https://github.com/acme/app.git',
         )
 
+    def test_github_page_url_is_sent_in_the_form_update_app_accepts(self):
+        # UpdateApp rejects .../tree/main as "not a supported format".
+        fields = self._resolve(git='https://github.com/acme/new/tree/main')
+        self.assertEqual(fields['git_source'], 'https://github.com/acme/new')
+        self.api.find_git_repository.assert_called_once_with(
+            'github',
+            'acme',
+            'acme/new',
+        )
+
+    def test_gitlab_page_url_is_sent_in_the_form_update_app_accepts(self):
+        # UpdateApp would read .../-/tree/main as owner grp/sub/app/-/tree
+        # and repository main.
+        self.api.list_git_accounts.return_value = [{'Username': 'grp'}]
+        fields = self._resolve(
+            git='https://gitlab.com/grp/sub/app/-/tree/main',
+            branch='main',
+        )
+        self.assertEqual(
+            fields['git_source'],
+            'https://gitlab.com/grp/sub/app',
+        )
+        self.assertEqual(fields['git_owner'], 'grp')
+
+    def test_github_url_without_a_repository_is_rejected_before_reads(self):
+        with self.assertRaises(ValidationError) as ctx:
+            self._resolve(git='https://github.com/acme', branch='main')
+        self.assertIn(
+            'Pass --git https://github.com/<owner>/<repo>.',
+            str(ctx.exception),
+        )
+        self.api.find_git_repository.assert_not_called()
+        self.api.get_app.assert_not_called()
+
     def test_dot_resolves_from_local_remote(self):
         with patch(
             'awscli.customizations.amplifygen3.app.edit.resolve_asset_source',

@@ -27,8 +27,12 @@ if not hasattr(socket, 'AF_UNIX'):
 from botocore.session import Session
 
 from awscli.customizations.credential_daemon.messages import START_HINT
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CredentialStorageChooser,
+from awscli.customizations.credential_daemon.storage.ask import (
+    CredentialStorage,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    Mode,
+    Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.testutils import create_clidriver
@@ -371,11 +375,13 @@ def test_storage_question_treats_it_as_unavailable(
     from botocore.session import Session
 
     ask = mock.Mock()
-    chooser = CredentialStorageChooser(
+    storage = CredentialStorage(
         Session(), is_tty=lambda: True, ask=ask, environ={}
     )
-    choice = chooser.choose('new-profile')
-    assert not choice.uses_credential_daemon
+    choice = storage.choose(
+        storage.decision_for('new-profile', Mode(may_ask=True))
+    )
+    assert choice.storage is Storage.FILE
     ask.assert_not_called()
     assert fake.calls == []
     err = capsys.readouterr().err

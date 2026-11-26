@@ -33,8 +33,8 @@ from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
 from awscli.customizations.credential_daemon.messages import PREVIEW_NOTICE
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CredentialStorageChooser,
+from awscli.customizations.credential_daemon.storage.ask import (
+    CredentialStorage,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.login.credential_daemon import (
@@ -105,7 +105,7 @@ def login(
     """
     session = Session(profile=profile)
     client = CredentialDaemonClient(socket_path=fake.socket_path, timeout=5)
-    chooser = CredentialStorageChooser(
+    storage = CredentialStorage(
         session,
         credential_daemon_client=client,
         environ=environ if environ is not None else {},
@@ -113,7 +113,7 @@ def login(
         ask=mock.Mock(return_value=storage_answer),
     )
     command = LoginCommand(
-        session, chooser=chooser, credential_daemon_client=client
+        session, storage=storage, credential_daemon_client=client
     )
     if answers is not None:
         ask_replace = mock.Mock(side_effect=answers)

@@ -16,6 +16,9 @@ from awscli.customizations.configure.credential_daemon_install.host import (
 )
 from awscli.customizations.configure.credentialdaemon import (
     InstallCredentialDaemonCommand,
+)
+from awscli.customizations.credential_daemon.storage import presence
+from awscli.customizations.credential_daemon.storage.presence import (
     install_supported,
 )
 from awscli.customizations.exceptions import (
@@ -319,7 +322,7 @@ class TestHostMachine:
             mock.patch.object(platform, 'machine', return_value=machine),
             mock.patch.object(subprocess, 'run', run),
         ):
-            return install_host._host_machine(system)
+            return presence.host_machine(system)
 
     @pytest.mark.parametrize(
         'system, machine', [('linux', 'x86_64'), ('darwin', 'arm64')]
@@ -357,16 +360,14 @@ class TestHostMachine:
             mock.Mock(), InstallHost(system='darwin')
         )
         with mock.patch.object(
-            install_host, '_host_machine', return_value='arm64'
+            install_host, 'host_machine', return_value='arm64'
         ) as host_machine:
             assert command.host.machine == 'arm64'
             assert command.host.machine == 'arm64'
         host_machine.assert_called_once_with('darwin')
 
     def test_install_supported_on_apple_silicon_under_rosetta(self):
-        with mock.patch.object(
-            install_host, '_host_machine', return_value='arm64'
-        ):
+        with mock.patch.object(presence, 'host_machine', return_value='arm64'):
             assert install_supported('darwin')
 
 
@@ -669,5 +670,5 @@ class TestChildEnvironment:
                 os.environ, {'LD_LIBRARY_PATH': '/usr/local/aws-cli/dist'}
             ),
         ):
-            install_host._host_machine('darwin')
+            presence.host_machine('darwin')
         assert 'LD_LIBRARY_PATH' not in run.call_args.kwargs['env']

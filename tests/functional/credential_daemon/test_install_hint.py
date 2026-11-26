@@ -18,7 +18,6 @@ if not hasattr(socket, 'AF_UNIX'):
 from botocore.session import Session
 
 import awscli
-from awscli.customizations.configure import credentialdaemon
 from awscli.customizations.configure.configure import ConfigureCommand
 from awscli.customizations.configure.importer import ConfigureImportCommand
 from awscli.customizations.configure.set import ConfigureSetCommand
@@ -26,8 +25,9 @@ from awscli.customizations.credential_daemon import hint
 from awscli.customizations.credential_daemon.hint import (
     print_session_install_hint,
 )
-from awscli.customizations.credential_daemon.storage.chooser import (
-    StorageChoice,
+from awscli.customizations.credential_daemon.storage.ask import (
+    Choice,
+    CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     Source as DecisionSource,
@@ -69,9 +69,15 @@ def terminal():
 @pytest.fixture
 def supported():
     with mock.patch.object(
-        credentialdaemon, 'install_supported', return_value=True
+        hint, 'install_supported', return_value=True
     ) as install_supported:
         yield install_supported
+
+
+def file_choice(source):
+    """A files ``Choice`` for profile dev, from ``source``."""
+    decision = CredentialStorage(Session()).files_choice('dev').decision
+    return Choice(decision, Storage.FILE, source)
 
 
 def write_config(home, text):
@@ -273,15 +279,13 @@ class TestNotShown:
         self, home, terminal, supported, capsys, source
     ):
         print_session_install_hint(
-            StorageChoice(Storage.FILE, DecisionSource(source)), str(home)
+            file_choice(DecisionSource(source)), str(home)
         )
         assert capsys.readouterr().err == ''
 
     def test_never_breaks_the_command(self, home, terminal, supported, capsys):
         supported.side_effect = RuntimeError('boom')
-        print_session_install_hint(
-            StorageChoice(Storage.FILE, DecisionSource.DEFAULT), 'x'
-        )
+        print_session_install_hint(file_choice(DecisionSource.DEFAULT), 'x')
         assert capsys.readouterr().err == ''
 
     def test_api_calls(self, home, terminal, supported):

@@ -11,7 +11,7 @@ result. A backend does the rest.
 from collections import namedtuple
 
 # What the command resolved before the sign-in starts. ``choice`` is where
-# the session goes (a ``StorageChoice``). ``leaving`` is what the profile
+# the session goes (a storage ``Choice``). ``leaving`` is what the profile
 # leaves in the backend that held its session until now (see
 # ``SignInBackend.leave``), or None.
 SignInRequest = namedtuple(

@@ -1,15 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 from awscli.customizations.commands import BasicCommand
-from awscli.customizations.credential_daemon.storage.chooser import (
-    StorageChoice,
-)
-from awscli.customizations.credential_daemon.storage.values import (
-    Source as DecisionSource,
-)
-from awscli.customizations.credential_daemon.storage.values import (
-    Storage,
-)
 from awscli.customizations.login.login import FilesSignIn, LoginCommand
 from awscli.customizations.utils import uni_print
 
@@ -39,15 +30,16 @@ class SignupCommand(LoginCommand):
             self._session,
             self._token_loader,
             authorize_prompt='create',
-            chooser=self._chooser,
+            storage=self._storage,
             config_writer=self._config_file_writer,
         )
 
     def _check_ready_before_prompts(
         self, profile_name, redirect_port, sign_in_type
     ):
-        # Nothing to check: signup never uses the credential daemon.
-        pass
+        # Nothing to check: signup never uses the credential daemon. No
+        # decision either: _choose_storage doesn't read one.
+        return None
 
     def ensure_profile_does_not_have_existing_credentials(self, profile_name):
         # Signup always signs in with files and refuses only what aws login
@@ -69,14 +61,10 @@ class SignupCommand(LoginCommand):
         # on such a profile.
         return None
 
-    def _choose_storage(self, profile_name, redirect_port, sign_in_type):
+    def _choose_storage(self, profile_name, decision):
         """Files, without asking: the credential daemon can't ask Sign-In to
         create an account."""
-        return StorageChoice(
-            Storage.FILE,
-            DecisionSource.DEFAULT,
-            profile_name=profile_name,
-        )
+        return self._storage.files_choice(profile_name)
 
     def _resolve_region(self, parsed_globals):
         # Signup takes place in us-east-1, which works for every new account

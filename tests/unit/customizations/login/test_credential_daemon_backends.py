@@ -65,7 +65,7 @@ class TestFilesSignInCheck:
 class TestSignupStorage:
     def test_signup_chooses_files_without_asking(self, tmp_path):
         session, _ = make_session(tmp_path)
-        choice = SignupCommand(session)._choose_storage('dev', None, None)
+        choice = SignupCommand(session)._choose_storage('dev', None)
         assert (choice.storage, choice.source) == (
             Storage.FILE,
             DecisionSource.DEFAULT,

@@ -8,9 +8,6 @@ part in a class of its own that builds on ``CredentialDaemonCommandSupport``.
 
 import sys
 
-from botocore.credential_daemon.config import (
-    CREDENTIAL_DAEMON_KEY,
-)
 from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
@@ -25,12 +22,13 @@ from botocore.exceptions import (
 
 from awscli.customizations.credential_daemon.client import command_client
 from awscli.customizations.credential_daemon.messages import (
+    CREDENTIAL_DAEMON,
     USE_FILES_HERE_ENV_HINT,
     USE_FILES_HERE_HINT,
-    WITHOUT_DAEMON_FLAG_HINT,
     check_credential_daemon_ready,
     profile_subject,
     quoted_names,
+    redirect_port_refused_error,
     run_hint_start,
     signed_out_count_message,
     unavailable_here_error,
@@ -45,22 +43,14 @@ from awscli.customizations.credential_daemon.results import (
     SweepResult,
 )
 from awscli.customizations.credential_daemon.sessions import has_session
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CREDENTIAL_DAEMON,
-    stores_in_credential_daemon,
-)
-from awscli.customizations.credential_daemon.storage.policy import (
-    DecisionSource,
-    Storage,
-)
 from awscli.customizations.credential_daemon.storage.presence import (
     credential_daemon_absent,
     credential_daemon_runs_here,
     socket_path_present,
 )
-from awscli.customizations.credential_daemon.storage.profiles import (
-    profile_or_default,
-    resolve_storage,
+from awscli.customizations.credential_daemon.storage.values import (
+    Source,
+    Storage,
 )
 from awscli.customizations.utils import uni_print
 
@@ -83,55 +73,54 @@ class CredentialDaemonCommandSupport:
             profile_name, {}
         )
 
-    def check_ready_if_stored(self, profile_name):
-        """Fail now, before the command asks anything, if the profile's
-        credentials go to the credential daemon without asking and it isn't
-        there."""
-        if stores_in_credential_daemon(self._session, profile_name):
-            self.check_ready(profile_or_default(profile_name))
-
-    def check_ready(self, profile_name=None, flag=False):
+    def check_ready(self, decision):
         """Fail now, before the command asks anything or holds anything, if
-        the credential daemon isn't there (``check_credential_daemon_ready``).
+        ``decision`` sends the profile's credentials to the credential
+        daemon and it isn't there (``require_daemon``).
 
-        Where it doesn't run, such as Windows, the refusal names
-        ``profile_name``, the profile that uses it, and how to use files
-        for it: without --credential-storage daemon if ``flag`` chose it.
+        Where it doesn't run, such as Windows, the refusal names the
+        profile and how to use files for it (``unavailable_here``).
         """
+        if decision.storage is Storage.DAEMON:
+            self.require_daemon(
+                unavailable=lambda: self.unavailable_here(decision)
+            )
+
+    def require_daemon(self, unavailable=unavailable_here_error):
+        """Fail now if the credential daemon isn't there for the command's
+        next call (``check_credential_daemon_ready``). Where it doesn't
+        run, such as Windows, raise ``unavailable()`` and dial nothing."""
         if not credential_daemon_runs_here():
-            raise self.unavailable_here(profile_name, flag)
+            raise unavailable()
         check_credential_daemon_ready(self.client())
 
-    def unavailable_here(self, profile_name=None, flag=False):
-        """The ``ConfigurationError`` for a command that would use the
-        credential daemon where it doesn't run, such as Windows.
+    def unavailable_here(self, decision):
+        """The ``ConfigurationError`` for a command whose ``decision`` uses
+        the credential daemon where it doesn't run, such as Windows.
 
         The hint names every setting that would refuse the next run too:
-        credential_daemon if the profile names a credential, even when
-        --credential-storage daemon (``flag``) chose it, and
+        credential_daemon if the profile names a credential, and
         credential_storage or AWS_CREDENTIAL_STORAGE if it says daemon.
-        Else ``flag`` says to run without the option.
         """
-        if profile_name is None:
-            if flag:
-                return unavailable_here_error(None, WITHOUT_DAEMON_FLAG_HINT)
-            return unavailable_here_error()
-        subject = profile_subject(profile_name)
-        config = self.profile_config(profile_name)
-        storage, source = resolve_storage(
-            self._session, profile_or_default(profile_name)
-        )
-        if CREDENTIAL_DAEMON_KEY in config:
-            if source is DecisionSource.ENV and storage is Storage.DAEMON:
+        target = decision.target
+        subject = profile_subject(target.profile)
+        from_env = decision.source is Source.ENV
+        if target.own_key:
+            if from_env and decision.storage is Storage.DAEMON:
                 # The variable wins over the profile, so editing the
                 # profile alone would be refused again.
                 return unavailable_here_error(subject, USE_FILES_HERE_ENV_HINT)
             return unavailable_here_error(subject, USE_FILES_HERE_HINT)
-        if flag:
-            return unavailable_here_error(subject, WITHOUT_DAEMON_FLAG_HINT)
         return unavailable_here_error(
-            subject, use_files_hint(from_env=source is DecisionSource.ENV)
+            subject, use_files_hint(from_env=from_env)
         )
+
+    def refuse_redirect_port(self, decision, port_refused):
+        """Refuse a --redirect-port the credential daemon can't listen on
+        (``port_refused``) when ``decision`` sends the sign-in there without
+        asking."""
+        if port_refused and decision.storage is Storage.DAEMON:
+            raise redirect_port_refused_error()
 
     def runs_here(self):
         """Whether the credential daemon runs on this platform. Where it

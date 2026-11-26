@@ -42,6 +42,7 @@ from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
 )
 from awscli.customizations.credential_daemon.messages import (
+    CREDENTIAL_DAEMON,
     DAEMON_UNAVAILABLE_ERRORS,
     approval_message,
     confirm_delete_leftover,
@@ -56,6 +57,7 @@ from awscli.customizations.credential_daemon.messages import (
     note_copy_left_uninstalled,
     print_notice,
     profile_subject,
+    redirect_port_refused_error,
     required_progress_text,
     uses_phrase,
     warn_copy_left_on_unsupported_platform,
@@ -76,19 +78,14 @@ from awscli.customizations.credential_daemon.sessions import (
     profiles_using_session_file,
     warn_leftover_credential_process,
 )
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CREDENTIAL_DAEMON,
-)
 from awscli.customizations.credential_daemon.storage.presence import (
     credential_daemon_absent,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     expanded_path,
 )
-from awscli.customizations.exceptions import (
-    ConfigurationError,
-    ParamValidationError,
-)
+from awscli.customizations.credential_daemon.storage.values import Storage
+from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.login import utils as login_utils
 from awscli.customizations.login.backends import (
     Leaving,
@@ -328,7 +325,9 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             client=self.client(),
         )
 
-    def refuse_access_keys(self, profile_name, command, daemon_path=True):
+    def refuse_access_keys(
+        self, profile_name, command, decision, daemon_path=True
+    ):
         """Refuse, before any prompt, a profile whose credential_daemon
         credential holds access keys, wherever the sign-in goes.
 
@@ -342,6 +341,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         after an uninstall: then nothing there can be dropped, and the
         profile moves to files as before.
 
+        ``decision`` is the profile's storage decision, without asking.
         The credential's source decides, never its name. Where the
         credential daemon doesn't run, there's nothing to ask.
         """
@@ -357,9 +357,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         name = credential_daemon_value(profile_name, config)
         if name is None:
             return
-        to_credential_daemon = self._chooser.stores_in_credential_daemon(
-            profile_name
-        )
+        to_credential_daemon = decision.storage is Storage.DAEMON
         if to_credential_daemon and not daemon_path:
             return
         client = self.client()
@@ -874,13 +872,6 @@ def refuses_redirect_port(redirect_port, sign_in_type):
         redirect_port is not None
         and sign_in_type is not LoginType.CROSS_DEVICE
         and not 1024 <= redirect_port <= 65535
-    )
-
-
-def redirect_port_refused_error():
-    return ParamValidationError(
-        f'--redirect-port must be between 1024 and 65535 when the '
-        f'{CREDENTIAL_DAEMON} signs you in.'
     )
 
 

@@ -30,15 +30,18 @@ from botocore.credential_daemon.discovery import (
 from awscli.customizations.credential_daemon.messages import (
     display_path,
     quoted_names,
-)
-from awscli.customizations.credential_daemon.storage.chooser import (
-    known_decision,
-)
-from awscli.customizations.credential_daemon.storage.policy import (
-    DecisionSource,
+    raise_if_refused,
 )
 from awscli.customizations.credential_daemon.storage.presence import (
     socket_path_present,
+)
+from awscli.customizations.credential_daemon.storage.profiles import (
+    decide_profile,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    Kind,
+    Mode,
+    Source,
 )
 from awscli.customizations.utils import uni_print
 from awscli.utils import is_stderr_a_tty, is_stdin_a_tty
@@ -62,7 +65,7 @@ def print_session_install_hint(storage, cache_dir):
     """
     try:
         if (
-            storage.source is not DecisionSource.DEFAULT
+            storage.source is not Source.DEFAULT
             or not _in_terminal()
             or not _install_hint_applies()
         ):
@@ -86,9 +89,14 @@ def print_keys_install_hint(session, profile_name, path, choice=None):
     """
     try:
         if choice is None:
-            choice = known_decision(session, profile_name)
+            # A refused decision raises here, and prints nothing.
+            choice = raise_if_refused(
+                decide_profile(
+                    session, profile_name, mode=Mode(kind=Kind.STATIC_KEYS)
+                )
+            )
         if (
-            choice.source not in (None, DecisionSource.DEFAULT)
+            choice.source not in (None, Source.DEFAULT)
             or not _in_terminal()
             or not _install_hint_applies()
         ):

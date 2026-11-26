@@ -13,72 +13,65 @@ from botocore.credential_daemon.config import (
 from botocore.credential_daemon.text import strip_control_characters
 from botocore.exceptions import BotoCoreError, ConfigNotFound
 
-from awscli.customizations.credential_daemon.storage.policy import (
+from awscli.customizations.credential_daemon.storage.decide import (
+    StorageTarget,
+    decide,
+)
+from awscli.customizations.credential_daemon.storage.setting import (
+    raw_setting,
+)
+from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
-    CREDENTIAL_STORAGE_ENV_VAR,
-    DecisionSource,
-    Storage,
-    StorageDecision,
-    _normalize,
-    decide_storage,
-    sso_without_role_error,
+    Mode,
+    Section,
+    SectionKind,
+    normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
 
 
-def resolve_credential_storage(session, profile_name, environ=None):
-    """Return ``daemon`` or ``file`` for the profile's own credentials
-    (``resolve_own_storage``), or None if there's no answer yet.
-
-    A ``profile_name`` of None is the default profile, as for the session
-    with no profile selected.
-    """
-    storage = resolve_own_storage(
-        session, profile_or_default(profile_name), environ
-    ).storage
-    return None if storage is None else storage.value
+def answer_section(profile_name, config):
+    """The section that holds ``profile_name``'s credential_storage answer:
+    the profile itself. ``config`` is the profile's config, for profiles
+    whose answer is kept in another section."""
+    return Section(SectionKind.PROFILE, profile_name)
 
 
-def resolve_own_storage(session, profile_name, environ=None):
-    """``resolve_storage`` for the profile's own credentials, such as an
-    aws login session or access keys.
-
-    Raises ``ConfigurationError`` when ``AWS_CREDENTIAL_STORAGE=daemon``
-    asks for the credential daemon for a profile it can't serve.
-    """
+def read_target(session, profile_name, environ=None):
+    """The ``StorageTarget`` for ``profile_name`` (None is the default
+    profile): what its storage decision reads, from both files and
+    ``environ`` (default ``os.environ``)."""
+    profile_name = profile_or_default(profile_name)
     config = profile_config(session, profile_name)
-    if not is_sso_profile_without_role(config):
-        return resolve_storage(session, profile_name, environ)
-    # An SSO profile with no account and no role, such as [profile ci]
-    # with only sso_session = acme, keeps its own credentials in files.
-    # Tools skip credential_daemon for it and use the keys in the files,
-    # so keys stored in the daemon would never be used. So: files, never a
-    # question, and AWS_CREDENTIAL_STORAGE=daemon is refused.
-    if environ is None:
-        environ = os.environ
-    decision = decide_storage(
-        environ.get(CREDENTIAL_STORAGE_ENV_VAR), None, None, False
+    section = answer_section(profile_name, config)
+    env_raw, saved_raw, where = raw_setting(session, section, environ)
+    sso_key = None
+    if is_sso_profile_without_role(config):
+        sso_key = _sso_without_role_key(config)
+    return StorageTarget(
+        profile=profile_name,
+        answer_section=section,
+        env_raw=env_raw,
+        saved_raw=saved_raw,
+        where=where,
+        own_key=CREDENTIAL_DAEMON_KEY in config,
+        sso_without_role_key=sso_key,
     )
-    if decision.storage is Storage.DAEMON:
-        raise sso_without_role_error(profile_name, config)
-    if decision.storage is Storage.FILE:
-        return decision
-    return StorageDecision(Storage.FILE, DecisionSource.SSO_WITHOUT_ROLE)
 
 
-def resolve_storage(session, profile_name, environ=None):
-    """The ``StorageDecision`` the profile's settings make, from
-    ``AWS_CREDENTIAL_STORAGE`` or the profile's ``credential_storage``."""
-    if environ is None:
-        environ = os.environ
-    env_value = environ.get(CREDENTIAL_STORAGE_ENV_VAR)
-    # An empty or blank variable is unset, and a set one wins without the
-    # profile being read.
-    if env_value and env_value.strip():
-        return decide_storage(env_value, None, None, False)
-    section = profile_config(session, profile_name)
-    where = f'profile "{profile_name}"'
-    return decide_storage(None, section.get(CREDENTIAL_STORAGE), where, False)
+def _sso_without_role_key(config):
+    # The key the reason names: [profile ci] with sso_session = acme says
+    # "has sso_session", and one with only sso_start_url says that.
+    if 'sso_session' in config:
+        return 'sso_session'
+    return 'sso_start_url'
+
+
+def decide_profile(session, profile_name, environ=None, mode=Mode()):
+    """The ``Decision`` for ``profile_name``'s credentials, without asking
+    (``decide``). A refusal is in the decision, not raised
+    (``messages.raise_if_refused``)."""
+    return decide(read_target(session, profile_name, environ), mode)
 
 
 def expanded_path(session, variable):
@@ -178,7 +171,7 @@ def _same_value(key, old, new):
         key == CREDENTIAL_STORAGE
         and isinstance(old, str)
         and isinstance(new, str)
-        and _normalize(old) == _normalize(new)
+        and normalize(old) == normalize(new)
     )
 
 

@@ -5,10 +5,7 @@
 import os
 import sys
 
-from botocore.credential_daemon.config import (
-    CREDENTIAL_DAEMON_KEY,
-    DAEMON_SOCKET_ENV_VAR,
-)
+from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
 from botocore.credential_daemon.discovery import (
     default_socket_path,
     socket_override,
@@ -24,22 +21,11 @@ from awscli.customizations.credential_daemon.client import (
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     print_preview_notice,
+    raise_if_refused,
+    sso_without_role_reason,
 )
 from awscli.customizations.credential_daemon.sockets import (
     socket_discovery_notes,
-)
-from awscli.customizations.credential_daemon.storage.kinds import (
-    CredentialKind,
-)
-from awscli.customizations.credential_daemon.storage.policy import (
-    CREDENTIAL_STORAGE,
-    DAEMON,
-    FILE,
-    DecisionSource,
-    Storage,
-    StorageDecision,
-    decide_storage,
-    sso_without_role_reason,
 )
 from awscli.customizations.credential_daemon.storage.presence import (
     credential_daemon_runs_here,
@@ -48,10 +34,22 @@ from awscli.customizations.credential_daemon.storage.presence import (
     unavailable_error,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
+    decide_profile,
     expanded_path,
     profile_config,
     profile_or_default,
-    resolve_own_storage,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    CREDENTIAL_STORAGE,
+    DAEMON,
+    FILE,
+    Storage,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    Kind as CredentialKind,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    Source as DecisionSource,
 )
 from awscli.customizations.prompts import yes_no_choice
 from awscli.customizations.utils import uni_print
@@ -59,15 +57,17 @@ from awscli.utils import is_a_tty, is_stdin_a_tty
 
 
 class StorageChoice:
-    """Where a sign-in's or store's credentials go (``decision``), for
-    what ``kind`` of credentials and which profile (``profile_name``), as
-    ``choose*()`` decided them. Nothing in it is written or shown as it is:
-    config files and messages use the storage's value."""
+    """Where a sign-in's or store's credentials go (``storage`` and
+    ``source``), for what ``kind`` of credentials and which profile
+    (``profile_name``), as ``choose*()`` decided them. Nothing in it is
+    written or shown as it is: config files and messages use the
+    storage's value."""
 
     def __init__(
         self, storage, source, unsaved=False, kind=None, profile_name=None
     ):
-        self.decision = StorageDecision(storage, source)
+        self._storage = storage
+        self._source = source
         self.kind = kind
         self.profile_name = profile_name
         # A new answer, not saved yet.
@@ -78,11 +78,11 @@ class StorageChoice:
 
     @property
     def storage(self):
-        return self.decision.storage
+        return self._storage
 
     @property
     def source(self):
-        return self.decision.source
+        return self._source
 
     @property
     def uses_credential_daemon(self):
@@ -94,34 +94,9 @@ class StorageChoice:
 
 
 def known_decision(session, profile_name, environ=None):
-    """The ``StorageDecision`` a profile already has, without asking:
-    ``AWS_CREDENTIAL_STORAGE``, a saved answer, or ``credential_daemon``
-    in the profile. Undecided for a profile with none of them. An SSO
-    profile with no account and no role always gets files
-    (``resolve_own_storage``).
-    """
-    decision = resolve_own_storage(session, profile_name, environ)
-    if decision.storage is not None:
-        return decision
-    return decide_storage(
-        None,
-        None,
-        None,
-        CREDENTIAL_DAEMON_KEY in profile_config(session, profile_name),
-    )
-
-
-def stores_in_credential_daemon(session, profile_name, environ=None):
-    """Whether a profile's new credentials go to the credential daemon
-    without asking: ``AWS_CREDENTIAL_STORAGE`` or a saved answer says
-    ``daemon``, or the profile has ``credential_daemon`` and no answer.
-
-    A profile with no answer yet isn't one: the storage question checks
-    the credential daemon itself, and files are used if it can't be.
-    """
-    profile_name = profile_or_default(profile_name)
-    decision = known_decision(session, profile_name, environ)
-    return decision.storage is Storage.DAEMON
+    """The decision a profile already has, without asking
+    (``decide_profile``), its refusal raised."""
+    return raise_if_refused(decide_profile(session, profile_name, environ))
 
 
 _QUESTIONS = {
@@ -258,10 +233,17 @@ class CredentialStorageChooser:
         if decision.storage is None:
             return None
         if decision.source is DecisionSource.SSO_WITHOUT_ROLE:
-            self._print_sso_without_role(profile_name)
-        return StorageChoice(*decision, kind=kind, profile_name=profile_name)
+            self._print_sso_without_role(
+                profile_name, decision.target.sso_without_role_key
+            )
+        return StorageChoice(
+            decision.storage,
+            decision.source,
+            kind=kind,
+            profile_name=profile_name,
+        )
 
-    def _print_sso_without_role(self, profile_name):
+    def _print_sso_without_role(self, profile_name, key):
         # Once per command, where the question would otherwise be asked:
         # in a terminal with a credential daemon socket here. Scripts and
         # machines without the credential daemon see what they did before.
@@ -272,9 +254,7 @@ class CredentialStorageChooser:
         ):
             return
         self._sso_without_role_printed = True
-        reason = sso_without_role_reason(
-            profile_name, profile_config(self._session, profile_name)
-        )
+        reason = sso_without_role_reason(profile_name, key)
         uni_print(f'Note: {reason} They\'re stored in ~/.aws.\n', sys.stderr)
 
     def save(self, choice):
@@ -483,13 +463,10 @@ class CredentialStorageChooser:
             config_file,
         )
 
-    def stores_in_credential_daemon(self, profile_name):
-        """``stores_in_credential_daemon`` with this chooser's environment:
-        whether the profile chose the credential daemon, so what the daemon
-        can't take is refused rather than written to files."""
-        return stores_in_credential_daemon(
-            self._session, profile_name, self._environ
-        )
+    def decision_for(self, profile_name):
+        """``known_decision`` with this chooser's environment, for the
+        refusals a command makes before it asks anything."""
+        return known_decision(self._session, profile_name, self._environ)
 
 
 def _question(session, profile_name, kind):

@@ -4,8 +4,10 @@ from awscli.customizations.commands import BasicCommand
 from awscli.customizations.credential_daemon.storage.chooser import (
     StorageChoice,
 )
-from awscli.customizations.credential_daemon.storage.policy import (
-    DecisionSource,
+from awscli.customizations.credential_daemon.storage.values import (
+    Source as DecisionSource,
+)
+from awscli.customizations.credential_daemon.storage.values import (
     Storage,
 )
 from awscli.customizations.login.login import FilesSignIn, LoginCommand

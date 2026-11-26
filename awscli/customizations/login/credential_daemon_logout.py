@@ -20,6 +20,7 @@ from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
 )
 from awscli.customizations.credential_daemon.messages import (
+    CREDENTIAL_DAEMON,
     quoted_names,
     uses_phrase,
     warn_unsupported_platform,
@@ -32,9 +33,6 @@ from awscli.customizations.credential_daemon.sessions import (
     profiles_naming,
     profiles_using_credential_daemon,
     profiles_using_session_file,
-)
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CREDENTIAL_DAEMON,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     credentials_file_origin,

@@ -19,7 +19,6 @@ if not hasattr(socket, 'AF_UNIX'):
     )
 
 from botocore.exceptions import (
-    CredentialDaemonConnectionError,
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
@@ -43,6 +42,9 @@ from awscli.customizations.credential_daemon.sessions import (
 )
 from awscli.customizations.credential_daemon.storage.chooser import (
     CredentialStorageChooser,
+)
+from awscli.customizations.credential_daemon.storage.profiles import (
+    decide_profile,
 )
 from awscli.customizations.exceptions import (
     ConfigurationError,
@@ -3184,7 +3186,9 @@ class TestMovingBack:
             'runs_here',
             return_value=False,
         ):
-            command._credential_daemon.refuse_access_keys('ci', 'login')
+            command._credential_daemon.refuse_access_keys(
+                'ci', 'login', decide_profile(session, 'ci')
+            )
         assert fake.calls == []
 
     @pytest.mark.parametrize(

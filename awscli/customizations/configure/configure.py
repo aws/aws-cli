@@ -168,7 +168,7 @@ class ConfigureCommand(BasicCommand):
             config_writer = ConfigFileWriter()
         self._config_writer = config_writer
         if keys is None:
-            keys = NewProfileKeys(session, config_writer=config_writer)
+            keys = NewProfileKeys(session)
         self._keys = keys
 
     def _needs_session_token(self, new_values):
@@ -239,6 +239,11 @@ class ConfigureCommand(BasicCommand):
             profile = self._session.profile
             temporary = self._has_temporary_keys(new_values, config)
             saved = self._keys.save(profile, new_values, region)
+            if saved is not None and saved.name is not None:
+                # The keys are in the credential daemon now, so nothing
+                # goes to ~/.aws/credentials.
+                del new_values['aws_access_key_id']
+                del new_values['aws_secret_access_key']
             keys_file = self._write_out_creds_file_values(new_values, profile)
             if saved is not None:
                 new_values.update(saved.values)

@@ -1,0 +1,245 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+"""Every informational line about where credentials are stored: the
+storage question, the notes before it, the lines after a sign-in or a
+store, and the install hints. Errors are in ``messages``.
+
+Each function takes the facts it needs and returns text; nothing here
+reads files, the environment or a terminal, or prints. A fact that costs
+a lookup is passed as a function, called only when the text depends on
+it.
+"""
+
+from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
+from botocore.credential_daemon.text import strip_control_characters
+
+from awscli.compat import compat_shell_quote
+from awscli.customizations.credential_daemon.messages import (
+    CREDENTIAL_DAEMON,
+    INSTALL_COMMAND,
+    quoted_names,
+    sso_without_role_reason,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    CREDENTIAL_STORAGE,
+    DAEMON,
+    FILE,
+    Kind,
+    SectionKind,
+    Source,
+    Storage,
+)
+
+_QUESTIONS = {
+    Kind.SESSION: (
+        f'The {CREDENTIAL_DAEMON} is installed on this machine. Store this '
+        f'profile\'s session there instead of in ~/.aws?\n'
+        f'Tools built on older AWS SDKs won\'t be able to use this profile '
+        f'(see docs for a workaround). [Y/n] '
+    ),
+    Kind.STATIC_KEYS: (
+        f'Store these keys in the {CREDENTIAL_DAEMON} instead of '
+        '{credentials_file}?\n'
+        f'Programs will get temporary credentials, so some things stop '
+        f'working (IAM calls without MFA, long presigned URLs).\n'
+        '{mfa_line}'
+        f'Older AWS SDKs can\'t use this profile (see docs for a '
+        f'workaround). [Y/n] '
+    ),
+}
+
+# The command that moves a profile's next sign-in to the credential daemon,
+# by the kind of section that holds the answer.
+_SWITCH_COMMANDS = {
+    SectionKind.PROFILE: (
+        f'aws configure set {CREDENTIAL_STORAGE} {DAEMON} --profile {{name}}'
+    ),
+}
+
+
+def question(decision, credentials_file, mfa_device):
+    """The storage question for ``decision``'s kind of credentials. The
+    keys question names ``credentials_file`` (the setting as written, so
+    ``~`` shows), and says what an MFA device means when the profile has
+    one (``mfa_device``)."""
+    kind = decision.mode.kind
+    if kind is Kind.STATIC_KEYS:
+        mfa_line = ''
+        if mfa_device:
+            # The credential daemon keeps the keys' MFA device and serves
+            # only MFA sessions, so scripts using the profile stop working
+            # until a person signs in.
+            mfa_line = mfa_login_line('This profile has an MFA device', 'it')
+        return _QUESTIONS[kind].format(
+            credentials_file=_shown(credentials_file), mfa_line=mfa_line
+        )
+    return _QUESTIONS[kind]
+
+
+def mfa_login_line(subject, them):
+    """``subject`` (``mfa_serial``), such as ``'ci' has an MFA device``,
+    gets no credentials until ``aws configure mfa-login``, said of
+    ``them``: the credential daemon serves only MFA sessions for keys with
+    a device."""
+    return (
+        f'{subject} (mfa_serial), so programs using {them} get no '
+        f'credentials until you run \'aws configure mfa-login\', and '
+        f'again after each MFA session ends.\n'
+    )
+
+
+def discovery_note(note):
+    """A socket discovery note (``sockets.socket_discovery_notes``), as
+    printed."""
+    return f'Note: {note}'
+
+
+def unusable_note(error, named_socket):
+    """Why an installed credential daemon can't be used, so this command
+    keeps credentials in files. ``named_socket`` is
+    AWS_CREDENTIAL_DAEMON_SOCKET when the failure is at the socket it
+    names."""
+    if named_socket is not None:
+        # Nothing answers at the socket the customer set, such as
+        # AWS_CREDENTIAL_DAEMON_SOCKET=/x/missing.sock: name it rather
+        # than say the credential daemon isn't running.
+        where = (
+            f'{DAEMON_SOCKET_ENV_VAR} is '
+            f'{strip_control_characters(named_socket)}, and the '
+            f'{CREDENTIAL_DAEMON} can\'t be used there'
+        )
+    else:
+        where = f'The {CREDENTIAL_DAEMON} can\'t be used'
+    # The error may quote the daemon's own text.
+    return (
+        f'Note: {where}, so this command keeps credentials in files, in '
+        f'plaintext: {strip_control_characters(str(error))}'
+    )
+
+
+def sso_without_role_note(target):
+    """Why an SSO profile with no account and no role keeps its
+    credentials in files."""
+    reason = sso_without_role_reason(
+        target.profile, target.sso_without_role_key
+    )
+    return f'Note: {reason} They\'re stored in ~/.aws.'
+
+
+def storage_line(choice, in_terminal, socket_present):
+    """The lines for a sign-in's or store's summary that say where the
+    credentials are stored, or None.
+
+    aws configure's keys get a line only when they went to the credential
+    daemon. For a session in files there's a line only ``in_terminal``
+    with a credential daemon
+    socket here, running or not (``socket_present()``, called only when
+    the line depends on it), so scripts and machines without the
+    credential daemon see the output of an AWS CLI without credential
+    daemon support. After a saved no it reminds the customer how to
+    switch; under ``AWS_CREDENTIAL_STORAGE`` it doesn't, because an admin
+    chose.
+    """
+    if choice.kind is Kind.STATIC_KEYS:
+        if choice.storage is Storage.DAEMON:
+            return f'Stored in the {CREDENTIAL_DAEMON}.'
+        return None
+    if choice.storage is Storage.DAEMON:
+        return f'Credentials are stored in the {CREDENTIAL_DAEMON}.'
+    if not in_terminal or choice.source in (
+        Source.DEFAULT,
+        # The note before the sign-in already said where and why.
+        Source.SSO_WITHOUT_ROLE,
+    ):
+        return None
+    plaintext = 'Credentials are stored in ~/.aws, in plaintext.'
+    if choice.source is Source.NEW_ANSWER:
+        return plaintext
+    if not socket_present():
+        return None
+    if choice.source is Source.SAVED:
+        return (
+            'Credentials are stored in ~/.aws, in plaintext '
+            f'({CREDENTIAL_STORAGE} = {FILE}).\n'
+            f'To use the {CREDENTIAL_DAEMON} from the next sign-in: '
+            f'{switch_command(choice.target)}'
+        )
+    return plaintext
+
+
+def saved_line(choice, credentials_file):
+    """The line for a new no, once it's saved, or None. The keys' line
+    names ``credentials_file`` (the setting as written)."""
+    if not choice.new_answer or choice.storage is not Storage.FILE:
+        return None
+    return (
+        f'Saved {CREDENTIAL_STORAGE} = {FILE} for '
+        f"'{_shown(choice.profile)}'. "
+        f'{_later_hint(choice, credentials_file)}'
+    )
+
+
+def _later_hint(choice, credentials_file):
+    # Setting credential_storage moves nothing: a session moves at its
+    # next sign-in, and keys already in ~/.aws/credentials stay there.
+    if choice.kind is Kind.STATIC_KEYS:
+        return f'The keys stay in {_shown(credentials_file)}.'
+    return (
+        f'To use the {CREDENTIAL_DAEMON} from the next sign-in: '
+        f'{switch_command(choice.target)}'
+    )
+
+
+def switch_command(target):
+    """The command that stores ``target``'s next sign-in in the credential
+    daemon, for the section that holds its answer."""
+    section = target.answer_section
+    return _SWITCH_COMMANDS[section.kind].format(
+        name=_command_arg(section.name)
+    )
+
+
+def session_install_hint(cache_dir):
+    """The install hint after a sign-in kept its session in ``cache_dir``
+    (as messages show it)."""
+    return _install_hint(f'this session is stored unencrypted in {cache_dir}')
+
+
+def keys_install_hint(profile_name, path):
+    """The install hint after aws configure wrote ``profile_name``'s
+    long-term IAM access keys to ``path`` (as messages show it)."""
+    # "for new profiles": installing doesn't move these keys, because
+    # aws configure stores keys in the credential daemon only for a new
+    # profile. For example, [ci] keeps writing ~/.aws/credentials after
+    # the install.
+    return _install_hint(
+        f'the IAM access keys for {quoted_names([profile_name])} are '
+        f'stored unencrypted in {path}',
+        for_new_profiles=True,
+    )
+
+
+def _install_hint(what, for_new_profiles=False):
+    # Says it's a developer preview and not for production use, like the
+    # notice install prints, but leaves out the docs link to stay one line.
+    available = (
+        'available for new profiles' if for_new_profiles else 'available'
+    )
+    return (
+        f'note: {what}. A developer preview of the AWS credential daemon '
+        f'is {available} (not for production use): {INSTALL_COMMAND}'
+    )
+
+
+def _shown(name):
+    """A name from a config file as messages show it, with its control
+    characters removed."""
+    return strip_control_characters(name)
+
+
+def _command_arg(name):
+    """A name from a config file in a command to paste: control
+    characters removed, then quoted for the shell."""
+    if not isinstance(name, str):
+        return name
+    return compat_shell_quote(strip_control_characters(name))

@@ -1,21 +1,31 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Whether the credential daemon runs here, and why it can't be used."""
+"""Whether the credential daemon runs here and can be used now, and why
+it can't be used. Whether it can be installed is in ``platform``."""
 
 import logging
 import os
 import socket
+from dataclasses import dataclass
 from enum import Enum
 
 from botocore.credential_daemon.discovery import (
     HomeSocketPath,
     default_socket_path,
+    socket_override,
 )
 from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
     CredentialDaemonTimeoutError,
     CredentialDaemonUntrustedSocketError,
+)
+
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
+from awscli.customizations.credential_daemon.sockets import (
+    socket_discovery_notes,
 )
 
 # One logger name for the package, as before the split, so --debug
@@ -124,3 +134,136 @@ def credential_daemon_runs_here():
     return hasattr(socket, 'AF_UNIX') and (
         default_socket_path(environ={}) is not None
     )
+
+
+@dataclass(frozen=True)
+class Availability:
+    """What the storage question needs to know about the credential daemon
+    (``DaemonAvailability.check``)."""
+
+    # Whether it answered a credential/list.
+    available: bool
+    # Whether the socket discovery notes go before the question: the
+    # credential daemon is installed, or AWS_CREDENTIAL_DAEMON_SOCKET is
+    # set.
+    discovery_notes: bool = False
+    # Why an installed credential daemon can't be used, said once per
+    # command; else None.
+    unusable: object = None
+    # AWS_CREDENTIAL_DAEMON_SOCKET, when ``unusable`` is a failure at the
+    # socket it names; else None.
+    named_socket: object = None
+
+
+class DaemonAvailability:
+    """Whether the credential daemon can be used now, for one command: it's
+    asked once, and what it said is kept.
+
+    ``client`` is a ``CredentialDaemonClient`` to ask instead of the one
+    socket discovery finds (tests).
+    """
+
+    def __init__(self, client=None):
+        self._client = client
+        self._available = None
+        # Why the last check failed, and the socket it dialed.
+        self._unavailable = None
+        self._notes_given = False
+
+    def available(self):
+        """Whether the credential daemon answers a credential/list."""
+        if self._available is None and (
+            self._client is None and not credential_daemon_runs_here()
+        ):
+            # As an AWS CLI without credential daemon support: nothing to
+            # ask about, and nothing to say.
+            self._available = False
+        if self._available is None:
+            client = self._client
+            if client is None:
+                # The call timeout every other command's call has.
+                client = CredentialDaemonClient()
+            error = unavailable_error(client)
+            self._available = error is None
+            if error is not None:
+                self._unavailable = (
+                    error,
+                    getattr(client, "socket_path", None),
+                )
+        return self._available
+
+    def check(self):
+        """``available()``, for the storage question, as an
+        ``Availability``: whether the discovery notes go first, and why an
+        installed credential daemon can't be used, which is given once per
+        command. A machine without the credential daemon gets neither,
+        unless AWS_CREDENTIAL_DAEMON_SOCKET is set: the customer chose a
+        socket, so they're told why it isn't used."""
+        available = self.available()
+        variable = self._socket_variable()
+        silent = not available and self._installed_but_silent()
+        installed = available or silent or self._named_socket_failed(variable)
+        unusable = None
+        named_socket = None
+        if not available and installed:
+            unusable, _ = self._unavailable
+            # Once per command.
+            self._unavailable = None
+            if not silent:
+                named_socket = variable
+        return Availability(
+            available=available,
+            discovery_notes=installed or variable is not None,
+            unusable=unusable,
+            named_socket=named_socket,
+        )
+
+    def notes(self):
+        """The socket discovery notes, the first time they're asked for in
+        a command, else none. Discovery reads os.environ, so the notes do
+        too."""
+        # A DaemonAvailability given a client (tests) doesn't look the
+        # socket up.
+        if self._notes_given or self._client is not None:
+            return []
+        self._notes_given = True
+        return socket_discovery_notes()
+
+    def socket_present(self):
+        """Whether a credential daemon's socket is here, from the file
+        system: a reminder to switch doesn't call the credential daemon,
+        which could wait for the call timeout. A stopped credential
+        daemon counts."""
+        if self._available:
+            return True
+        if self._client is not None:
+            return socket_path_present(
+                getattr(self._client, 'socket_path', None)
+            )
+        if not credential_daemon_runs_here():
+            return False
+        return socket_path_present(default_socket_path())
+
+    def _socket_variable(self):
+        """AWS_CREDENTIAL_DAEMON_SOCKET, or None if it's unset or empty, or
+        the credential daemon doesn't run here."""
+        if not credential_daemon_runs_here():
+            return None
+        return socket_override()
+
+    def _named_socket_failed(self, variable):
+        # An absolute AWS_CREDENTIAL_DAEMON_SOCKET is the socket dialed,
+        # so the failure names it, even with nothing there. A relative one
+        # is ignored, and its discovery note says so.
+        return (
+            variable is not None
+            and os.path.isabs(variable)
+            and self._unavailable is not None
+        )
+
+    def _installed_but_silent(self):
+        # A machine without the credential daemon sees the same output as
+        # an AWS CLI without credential daemon support.
+        if self._unavailable is None:
+            return False
+        return not detect_presence(*self._unavailable).absent

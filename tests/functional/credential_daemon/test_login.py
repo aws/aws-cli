@@ -40,8 +40,8 @@ from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.customizations.credential_daemon.sessions import (
     is_credential_daemon_workaround,
 )
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CredentialStorageChooser,
+from awscli.customizations.credential_daemon.storage.ask import (
+    CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
@@ -865,8 +865,8 @@ class TestConfigWriteFails:
         # The profile already names the new credential, so a failure
         # after its write mustn't sign it out.
         with mock.patch.object(
-            CredentialStorageChooser,
-            'mark_saved',
+            CredentialStorage,
+            'storage_line',
             autospec=True,
             side_effect=PermissionError('Permission denied'),
         ):
@@ -1952,7 +1952,7 @@ class TestSsoProfileWithoutRole:
         assert 'Note:' not in capsys.readouterr().err
 
     def test_a_stopped_daemon_doesnt_fail_it(self, fake, aws_dir):
-        # The checks before the prompts agree with the chooser.
+        # The checks before the prompts agree with the storage question.
         write_config(aws_dir, self.CONFIG)
         fake.stop()
         _, _, rc = self.sign_in(fake, storage_answer=True)
@@ -2643,7 +2643,7 @@ class TestRefusals:
         )
         command = LoginCommand(
             session,
-            chooser=CredentialStorageChooser(
+            storage=CredentialStorage(
                 session, credential_daemon_client=client, environ={}
             ),
             credential_daemon_client=client,
@@ -2676,7 +2676,7 @@ class TestRefusals:
         )
         command = LoginCommand(
             session,
-            chooser=CredentialStorageChooser(
+            storage=CredentialStorage(
                 session, credential_daemon_client=client, environ={}
             ),
             credential_daemon_client=client,
@@ -2698,7 +2698,7 @@ class TestRefusals:
         client = CredentialDaemonClient(socket_path=str(path))
         command = LoginCommand(
             session,
-            chooser=CredentialStorageChooser(
+            storage=CredentialStorage(
                 session, credential_daemon_client=client, environ={}
             ),
             credential_daemon_client=client,
@@ -2751,7 +2751,7 @@ class TestRefusals:
         client = CredentialDaemonClient(socket_path=path)
         command = LoginCommand(
             session,
-            chooser=CredentialStorageChooser(
+            storage=CredentialStorage(
                 session, credential_daemon_client=client, environ={}
             ),
             credential_daemon_client=client,
@@ -2781,7 +2781,7 @@ class TestRefusals:
         client = CredentialDaemonClient()
         command = LoginCommand(
             session,
-            chooser=CredentialStorageChooser(
+            storage=CredentialStorage(
                 session, credential_daemon_client=client, environ={}
             ),
             credential_daemon_client=client,
@@ -3620,7 +3620,7 @@ class TestSignup:
         client = CredentialDaemonClient(socket_path=str(sock_dir / 'gone'))
         command = SignupCommand(
             session,
-            chooser=CredentialStorageChooser(
+            storage=CredentialStorage(
                 session, credential_daemon_client=client, environ={}
             ),
             credential_daemon_client=client,

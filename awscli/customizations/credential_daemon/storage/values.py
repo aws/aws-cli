@@ -1,10 +1,10 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 """The credential_storage setting's name and values, the call context a
-command decides with, and the parse of one value. Nothing here reads files
-or the environment."""
+command decides with, the parse of one value, and what a command writes
+for its answer. Nothing here reads files or the environment."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 CREDENTIAL_STORAGE = 'credential_storage'
@@ -102,6 +102,22 @@ def parse_storage(raw, where):
     if normalized not in (DAEMON, FILE):
         return Refusal(RefusalCode.INVALID_VALUE, (raw, where))
     return Storage(normalized)
+
+
+@dataclass(frozen=True)
+class WritePlan:
+    """The config values a storage answer adds to a command's write
+    (``ask.CredentialStorage.values_for_write``).
+
+    ``profile_values`` go in the command's own write of ``profile``, such
+    as ``{'credential_storage': 'file'}`` after a new no, or ``{}`` when
+    nothing new was answered. ``other_sections`` are values for other
+    sections, by ``Section``; none yet.
+    """
+
+    profile: str
+    profile_values: dict
+    other_sections: dict = field(default_factory=dict)
 
 
 def normalize(value):

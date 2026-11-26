@@ -30,8 +30,8 @@ from awscli.customizations.credential_daemon.client import (
 )
 from awscli.customizations.credential_daemon.messages import PREVIEW_NOTICE
 from awscli.customizations.credential_daemon.names import CLI_TAGS
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CredentialStorageChooser,
+from awscli.customizations.credential_daemon.storage.ask import (
+    CredentialStorage,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock
@@ -88,7 +88,7 @@ def configure(
         ask = mock.Mock(side_effect=answer)
     else:
         ask = mock.Mock(return_value=answer)
-    chooser = CredentialStorageChooser(
+    storage = CredentialStorage(
         session,
         credential_daemon_client=client,
         environ=environ if environ is not None else {},
@@ -98,7 +98,7 @@ def configure(
     command = ConfigureCommand(
         session,
         prompter=Prompter(**values),
-        keys=NewProfileKeys(session, chooser=chooser, client=client),
+        keys=NewProfileKeys(session, storage=storage, client=client),
     )
     with mock.patch(
         'awscli.customizations.configure.configure.maybe_prompt_agent_toolkit'

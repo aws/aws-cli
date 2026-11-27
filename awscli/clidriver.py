@@ -60,6 +60,9 @@ from awscli.compat import (
     validate_preferred_output_encoding,
 )
 from awscli.constants import PARAM_VALIDATION_ERROR_RC
+from awscli.customizations.credential_daemon.storage.setting import (
+    StorageSettingProvider,
+)
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.errorhandler import (
     construct_cli_error_handlers_chain,
@@ -335,6 +338,9 @@ class CLIDriver:
         )
         config_store.set_config_provider(
             'cli_error_format', self._construct_cli_error_format_chain()
+        )
+        config_store.set_config_provider(
+            'credential_storage', StorageSettingProvider(self.session)
         )
 
     def _construct_cli_region_chain(self):

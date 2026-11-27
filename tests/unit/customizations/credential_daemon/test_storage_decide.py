@@ -4,9 +4,13 @@
 refusals and their texts, and the command checks that read a decision.
 Which row wins is pinned by ``test_storage_table.py``."""
 
+import os
+
+import botocore.session
 import pytest
 from botocore.exceptions import CredentialDaemonNotRunningError
 
+from awscli.clidriver import CLIDriver
 from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
 )
@@ -20,6 +24,7 @@ from awscli.customizations.credential_daemon.storage.decide import (
     decide,
 )
 from awscli.customizations.credential_daemon.storage.setting import (
+    StorageSettingProvider,
     env_raw,
     raw_setting,
 )
@@ -99,6 +104,112 @@ class TestSettingReader:
             Section(SectionKind.PROFILE, 'dev'),
             {'AWS_CREDENTIAL_STORAGE': 'file'},
         ) == ('file', 'daemon', 'profile "dev"')
+
+    def test_raw_setting_for_a_profile_not_in_the_files(self):
+        session = mock.Mock()
+        session.full_config = {'profiles': {}}
+        assert raw_setting(
+            session, Section(SectionKind.PROFILE, 'new'), {}
+        ) == (None, None, 'profile "new"')
+
+
+class TestStorageSettingProvider:
+    def session(self, profiles, profile=None):
+        session = mock.Mock()
+        session.full_config = {'profiles': profiles}
+        session.get_config_variable.side_effect = lambda name: {
+            'profile': profile
+        }[name]
+        return session
+
+    def test_the_variable_comes_first(self):
+        provider = StorageSettingProvider(
+            self.session({'dev': {'credential_storage': 'daemon'}}),
+            Section(SectionKind.PROFILE, 'dev'),
+            {'AWS_CREDENTIAL_STORAGE': 'file'},
+        )
+        assert provider.provide() == 'file'
+
+    @pytest.mark.parametrize('environ', [{}, {'AWS_CREDENTIAL_STORAGE': ' '}])
+    def test_then_the_section(self, environ):
+        provider = StorageSettingProvider(
+            self.session({'dev': {'credential_storage': 'daemon'}}),
+            Section(SectionKind.PROFILE, 'dev'),
+            environ,
+        )
+        assert provider.provide() == 'daemon'
+
+    def test_a_profile_not_in_the_files_is_none(self):
+        provider = StorageSettingProvider(
+            self.session({}), Section(SectionKind.PROFILE, 'new'), {}
+        )
+        assert provider.provide() is None
+
+    @pytest.mark.parametrize(
+        'profile, value', [('dev', 'daemon'), (None, 'file')]
+    )
+    def test_no_section_reads_the_session_profile(self, profile, value):
+        session = self.session(
+            {
+                'dev': {'credential_storage': 'daemon'},
+                'default': {'credential_storage': 'file'},
+            },
+            profile=profile,
+        )
+        assert StorageSettingProvider(session, environ={}).provide() == value
+
+
+class TestRegisteredSetting:
+    """``credential_storage`` as the CLI registers it, on a real session."""
+
+    @pytest.fixture
+    def files(self, tmp_path):
+        (tmp_path / 'config').write_text(
+            '[profile dev]\ncredential_storage = daemon\n'
+            '[profile ops]\ncredential_storage = daemon\n'
+            '[profile sso]\nsso_session = sso\n'
+            '[sso-session sso]\ncredential_storage = daemon\n'
+        )
+        (tmp_path / 'credentials').write_text(
+            '[ops]\ncredential_storage = file\n'
+        )
+        environ = {
+            'AWS_CONFIG_FILE': str(tmp_path / 'config'),
+            'AWS_SHARED_CREDENTIALS_FILE': str(tmp_path / 'credentials'),
+        }
+        with mock.patch.dict('os.environ', environ, clear=True):
+            yield
+
+    def setting(self, profile=None):
+        session = botocore.session.Session()
+        if profile is not None:
+            session.set_config_variable('profile', profile)
+        CLIDriver(session=session)
+        return session.get_config_variable('credential_storage')
+
+    def test_the_profile(self, files):
+        assert self.setting('dev') == 'daemon'
+
+    def test_the_variable_wins(self, files):
+        os.environ['AWS_CREDENTIAL_STORAGE'] = 'file'
+        assert self.setting('dev') == 'file'
+
+    def test_a_blank_variable_is_unset(self, files):
+        os.environ['AWS_CREDENTIAL_STORAGE'] = ' '
+        assert self.setting('dev') == 'daemon'
+
+    def test_aws_profile_selects_the_profile(self, files):
+        os.environ['AWS_PROFILE'] = 'dev'
+        assert self.setting() == 'daemon'
+
+    def test_the_credentials_file_wins(self, files):
+        assert self.setting('ops') == 'file'
+
+    def test_the_sso_session_is_not_read(self, files):
+        assert self.setting('sso') is None
+
+    def test_a_profile_not_in_the_files_is_none(self, files):
+        assert self.setting('new') is None
 
 
 class TestDecide:

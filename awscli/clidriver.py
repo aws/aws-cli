@@ -30,6 +30,7 @@ from botocore.configprovider import (
     ScopedConfigProvider,
 )
 from botocore.context import start_as_current_context
+from botocore.credential_daemon.config import CREDENTIAL_STORAGE_KEY
 from botocore.exceptions import ProfileNotFound
 from botocore.history import get_global_history_recorder
 
@@ -60,6 +61,9 @@ from awscli.compat import (
     validate_preferred_output_encoding,
 )
 from awscli.constants import PARAM_VALIDATION_ERROR_RC
+from awscli.customizations.credential_daemon.storage.setting import (
+    StorageSettingProvider,
+)
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.errorhandler import (
     construct_cli_error_handlers_chain,
@@ -335,6 +339,9 @@ class CLIDriver:
         )
         config_store.set_config_provider(
             'cli_error_format', self._construct_cli_error_format_chain()
+        )
+        config_store.set_config_provider(
+            CREDENTIAL_STORAGE_KEY, StorageSettingProvider(self.session)
         )
 
     def _construct_cli_region_chain(self):

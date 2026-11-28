@@ -10,10 +10,14 @@ result. A backend does the rest.
 
 from collections import namedtuple
 
+# The OIDC prompt that opens account creation instead of sign-in.
+CREATE_ACCOUNT_PROMPT = 'create'
+
 # What the command resolved before the sign-in starts. ``choice`` is where
 # the session goes (a storage ``Choice``). ``leaving`` is what the profile
 # leaves in the backend that held its session until now (see
-# ``SignInBackend.leave``), or None.
+# ``SignInBackend.leave``), or None. ``authorize_prompt`` is the OIDC
+# prompt the sign-in asks for, such as ``CREATE_ACCOUNT_PROMPT``, or None.
 SignInRequest = namedtuple(
     'SignInRequest',
     [
@@ -25,8 +29,9 @@ SignInRequest = namedtuple(
         'parsed_globals',
         'choice',
         'leaving',
+        'authorize_prompt',
     ],
-    defaults=(None, None),
+    defaults=(None, None, None),
 )
 
 # What a backend's sign-in returns. ``ok`` is False when the sign-in

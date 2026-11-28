@@ -6,6 +6,7 @@ import pytest
 
 from awscli.customizations.login.backends import (
     ALL_SESSIONS,
+    CREATE_ACCOUNT_PROMPT,
     SignInBackend,
     SignInResult,
     SignOutBackend,
@@ -13,6 +14,7 @@ from awscli.customizations.login.backends import (
 )
 from awscli.customizations.login.login import LoginCommand
 from awscli.customizations.login.logout import LogoutCommand
+from awscli.customizations.login.signup import SignupCommand
 from tests import mock
 
 ARGS = Namespace(remote=False, redirect_port=None)
@@ -26,6 +28,7 @@ class FakeSignIn(SignInBackend):
 
     def sign_in(self, request):
         self.calls.append('sign_in')
+        self.request = request
         return self.result
 
     def write_failed(self, request):
@@ -66,8 +69,8 @@ def config_file_writer():
     return mock.Mock()
 
 
-def login_with(session, config_file_writer, backend):
-    command = LoginCommand(session, mock.Mock(), config_file_writer)
+def login_with(session, config_file_writer, backend, command=LoginCommand):
+    command = command(session, mock.Mock(), config_file_writer)
     command._sign_in_backend = lambda request: backend
     # The region rules have their own tests.
     command._resolve_profile_region = mock.Mock(return_value=None)
@@ -112,6 +115,26 @@ class TestLoginBackends:
             command._run_main(ARGS, GLOBAL_ARGS)
 
         assert backend.calls == ['sign_in', 'write_failed']
+
+    @pytest.mark.parametrize(
+        'command, prompt',
+        [(LoginCommand, None), (SignupCommand, CREATE_ACCOUNT_PROMPT)],
+    )
+    def test_request_carries_the_commands_authorize_prompt(
+        self, session, config_file_writer, command, prompt
+    ):
+        backend = FakeSignIn(SignInResult(ok=False, exit_code=None))
+        command = login_with(session, config_file_writer, backend, command)
+
+        command._run_main(ARGS, GLOBAL_ARGS)
+
+        assert backend.request.authorize_prompt == prompt
+
+
+def test_signup_prompt_is_the_one_backends_check_for():
+    # Both name the prompt that opens account creation, so they can't
+    # drift apart.
+    assert SignupCommand.AUTHORIZE_PROMPT == CREATE_ACCOUNT_PROMPT
 
 
 class TestLogoutBackends:

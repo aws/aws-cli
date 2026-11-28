@@ -455,6 +455,9 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
         self._sso_renewal_failure = None
         self._listing_failures = {}
         self.next_principal = DEFAULT_PRINCIPAL
+        # The home region the next aws login sign-in's identity names, or
+        # None for none.
+        self.next_home_region = None
         self.iam_user_principal = DEFAULT_IAM_USER_PRINCIPAL
         self.roles = [dict(role) for role in DEFAULT_ROLES]
         # Every call, with secrets redacted, for tests to assert on.
@@ -556,6 +559,7 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
             self._sso_renewal_failure = None
             self._listing_failures.clear()
             self.next_principal = DEFAULT_PRINCIPAL
+            self.next_home_region = None
             self.roles = [dict(role) for role in DEFAULT_ROLES]
             self.calls.clear()
 

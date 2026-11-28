@@ -73,8 +73,7 @@ class SignupCommand(LoginCommand):
         # after the account is created, so only --region overrides it.
         return parsed_globals.region or DEFAULT_SIGNUP_REGION
 
-    def _resolve_profile_region(self, profile_name, region, access_token):
-        home_region = self._get_home_region(access_token)
+    def _resolve_profile_region(self, profile_name, region, home_region):
         existing_region = self._get_profile_region(profile_name)
         if not home_region:
             # Only point at setting a region if the profile doesn't have one.

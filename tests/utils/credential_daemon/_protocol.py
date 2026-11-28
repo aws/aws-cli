@@ -64,6 +64,10 @@ KIND_LOGIN = 'aws_login'
 # The aws login identity field for the account's home region (a working
 # name: the credential daemon doesn't return one yet).
 LOGIN_HOME_REGION = 'home_region'
+# The aws login provider field for the OIDC prompt, and the values it
+# takes (working names: the credential daemon doesn't take one yet).
+LOGIN_PROMPT = 'prompt'
+LOGIN_PROMPTS = ('create',)
 KIND_IAM_USER = 'aws_iam_user'
 KIND_SSO = 'aws_idc_sso'
 PROVIDER_KINDS = {
@@ -199,7 +203,14 @@ _PARAMS = {
     LOGIN_METHOD: ('credential',),
 }
 _PROVIDER_PARAMS = {
-    KIND_LOGIN: ('type', 'region', 'remote', 'multi_role', 'callback_port'),
+    KIND_LOGIN: (
+        'type',
+        'region',
+        'remote',
+        'multi_role',
+        'callback_port',
+        LOGIN_PROMPT,
+    ),
     KIND_SSO: (
         'type',
         'start_url',

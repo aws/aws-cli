@@ -10,6 +10,7 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import hashlib
 import json
 import math
 import os
@@ -29,6 +30,7 @@ from botocore.credentials import (
     AssumeRoleProvider,
     CanonicalNameCredentialSourcer,
     ContainerProvider,
+    CredentialResolver,
     Credentials,
     DeferredRefreshableCredentials,
     EnvProvider,
@@ -1108,6 +1110,251 @@ class TestCredentialCacheSetting(BaseAssumeRoleTest):
         second = self.run_command('A', 'assume_role', responses=0)
         self.assertEqual(first, second)
         self.assertEqual(len(self.cache_files()), 1)
+
+
+class TestProfileCredentialPrecedence(BaseAssumeRoleTest):
+    """A profile with more than one kind of credentials resolves to the
+    provider that comes first in the profile chain."""
+
+    def setUp(self):
+        super().setUp()
+        self.credentials_file = os.path.join(self.tempdir, 'credentials')
+        self.environ['AWS_SHARED_CREDENTIALS_FILE'] = self.credentials_file
+        self.sso_token_cache = JSONFileCache(self.tempdir)
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        credential_process = os.path.join(
+            current_dir, 'utils', 'credentialprocess.py'
+        )
+        self.credential_process = f'{sys.executable} {credential_process}'
+
+    def write_credentials_file(self, contents):
+        with open(self.credentials_file, 'w') as f:
+            f.write(contents)
+
+    def cache_sso_token(self, cache_key_source, access_token):
+        cache_key = hashlib.sha1(cache_key_source.encode('utf-8')).hexdigest()
+        self.sso_token_cache[cache_key] = {
+            'accessToken': access_token,
+            'expiresAt': self.some_future_time().strftime(
+                '%Y-%m-%dT%H:%M:%SZ'
+            ),
+        }
+
+    def create_session_and_resolver(self, profile):
+        session = StubbedSession(profile=profile)
+        builder = ProfileProviderBuilder(
+            session,
+            sso_token_cache=self.sso_token_cache,
+            signin_token_cache=JSONFileCache(self.tempdir),
+        )
+        resolver = CredentialResolver(builder.providers(profile_name=profile))
+        return session, resolver
+
+    def stub_sso_role_credentials(
+        self, session, role_name, account_id, access_token
+    ):
+        client_config = Config(
+            region_name='us-east-1',
+            signature_version=UNSIGNED,
+        )
+        sso_stubber = session.stub('sso', config=client_config)
+        sso_stubber.activate()
+        expiration = datetime2timestamp(self.some_future_time()) * 1000
+        random_creds = self.create_random_credentials()
+        role_creds = Credentials(
+            random_creds.access_key,
+            random_creds.secret_key,
+            random_creds.token,
+            account_id=account_id,
+        )
+        sso_stubber.add_response(
+            'get_role_credentials',
+            {
+                'roleCredentials': {
+                    'accessKeyId': role_creds.access_key,
+                    'secretAccessKey': role_creds.secret_key,
+                    'sessionToken': role_creds.token,
+                    'expiration': int(expiration),
+                }
+            },
+            expected_params={
+                'roleName': role_name,
+                'accountId': account_id,
+                'accessToken': access_token,
+            },
+        )
+        return sso_stubber, role_creds
+
+    def test_sso_session_profile_wins_over_credentials_file_keys(self):
+        self.cache_sso_token('dev-session', 'sso.token')
+        self.write_config(
+            '[profile dev]\n'
+            'sso_session = dev-session\n'
+            'sso_account_id = 1234567890\n'
+            'sso_role_name = SSORole\n'
+            '[sso-session dev-session]\n'
+            'sso_region = us-east-1\n'
+            'sso_start_url = https://test.url/start\n'
+        )
+        self.write_credentials_file(
+            '[dev]\n'
+            'aws_access_key_id = AKIDFROMFILE\n'
+            'aws_secret_access_key = secret-from-file\n'
+        )
+        session, resolver = self.create_session_and_resolver('dev')
+        sso_stubber, role_creds = self.stub_sso_role_credentials(
+            session, 'SSORole', '1234567890', 'sso.token'
+        )
+
+        creds = resolver.load_credentials()
+
+        self.assertEqual(creds.method, 'sso')
+        self.assert_creds_equal(creds, role_creds)
+        sso_stubber.assert_no_pending_responses()
+
+    def test_legacy_sso_profile_wins_over_credentials_file_keys(self):
+        self.cache_sso_token('https://test.url/start', 'legacy.token')
+        self.write_config(
+            '[profile dev]\n'
+            'sso_region = us-east-1\n'
+            'sso_start_url = https://test.url/start\n'
+            'sso_account_id = 1234567890\n'
+            'sso_role_name = SSORole\n'
+        )
+        self.write_credentials_file(
+            '[dev]\n'
+            'aws_access_key_id = AKIDFROMFILE\n'
+            'aws_secret_access_key = secret-from-file\n'
+        )
+        session, resolver = self.create_session_and_resolver('dev')
+        sso_stubber, role_creds = self.stub_sso_role_credentials(
+            session, 'SSORole', '1234567890', 'legacy.token'
+        )
+
+        creds = resolver.load_credentials()
+
+        self.assertEqual(creds.method, 'sso')
+        self.assert_creds_equal(creds, role_creds)
+        sso_stubber.assert_no_pending_responses()
+
+    def test_sso_profile_wins_over_config_file_keys(self):
+        self.cache_sso_token('dev-session', 'sso.token')
+        self.write_config(
+            '[profile dev]\n'
+            'aws_access_key_id = AKIDFROMCONFIG\n'
+            'aws_secret_access_key = secret-from-config\n'
+            'sso_session = dev-session\n'
+            'sso_account_id = 1234567890\n'
+            'sso_role_name = SSORole\n'
+            '[sso-session dev-session]\n'
+            'sso_region = us-east-1\n'
+            'sso_start_url = https://test.url/start\n'
+        )
+        session, resolver = self.create_session_and_resolver('dev')
+        sso_stubber, role_creds = self.stub_sso_role_credentials(
+            session, 'SSORole', '1234567890', 'sso.token'
+        )
+
+        creds = resolver.load_credentials()
+
+        self.assertEqual(creds.method, 'sso')
+        self.assert_creds_equal(creds, role_creds)
+        sso_stubber.assert_no_pending_responses()
+
+    def test_profiles_sharing_sso_session_use_one_cached_token(self):
+        # The token is cached under the sso-session name, so every profile
+        # that points at the session uses it with its own account and role.
+        self.cache_sso_token('shared', 'shared.token')
+        self.write_config(
+            '[profile dev]\n'
+            'sso_session = shared\n'
+            'sso_account_id = 1111111111\n'
+            'sso_role_name = DevRole\n'
+            '[profile prod]\n'
+            'sso_session = shared\n'
+            'sso_account_id = 2222222222\n'
+            'sso_role_name = ProdRole\n'
+            '[sso-session shared]\n'
+            'sso_region = us-east-1\n'
+            'sso_start_url = https://test.url/start\n'
+        )
+        for profile, account_id, role_name in (
+            ('dev', '1111111111', 'DevRole'),
+            ('prod', '2222222222', 'ProdRole'),
+        ):
+            session, resolver = self.create_session_and_resolver(profile)
+            sso_stubber, role_creds = self.stub_sso_role_credentials(
+                session, role_name, account_id, 'shared.token'
+            )
+
+            creds = resolver.load_credentials()
+
+            self.assert_creds_equal(creds, role_creds)
+            sso_stubber.assert_no_pending_responses()
+
+    def test_credentials_file_keys_win_over_credential_process(self):
+        # The process would fail if it ran.
+        self.write_config(
+            '[profile dev]\n'
+            f'credential_process = {self.credential_process} --raise-error\n'
+        )
+        self.write_credentials_file(
+            '[dev]\n'
+            'aws_access_key_id = AKIDFROMFILE\n'
+            'aws_secret_access_key = secret-from-file\n'
+        )
+        _, resolver = self.create_session_and_resolver('dev')
+
+        creds = resolver.load_credentials()
+
+        self.assertEqual(creds.method, 'shared-credentials-file')
+        self.assertEqual(creds.access_key, 'AKIDFROMFILE')
+        self.assertEqual(creds.secret_key, 'secret-from-file')
+
+    def test_credentials_file_keys_win_over_login_session(self):
+        self.write_config(
+            '[profile dev]\n'
+            'login_session = arn:aws:iam::0123456789012:user/Admin\n'
+        )
+        self.write_credentials_file(
+            '[dev]\n'
+            'aws_access_key_id = AKIDFROMFILE\n'
+            'aws_secret_access_key = secret-from-file\n'
+        )
+        _, resolver = self.create_session_and_resolver('dev')
+
+        creds = resolver.load_credentials()
+
+        self.assertEqual(creds.method, 'shared-credentials-file')
+        self.assertEqual(creds.access_key, 'AKIDFROMFILE')
+
+    def test_credential_process_wins_over_config_file_keys(self):
+        self.write_config(
+            '[profile dev]\n'
+            'aws_access_key_id = AKIDFROMCONFIG\n'
+            'aws_secret_access_key = secret-from-config\n'
+            f'credential_process = {self.credential_process}\n'
+        )
+        _, resolver = self.create_session_and_resolver('dev')
+
+        creds = resolver.load_credentials()
+
+        self.assertEqual(creds.method, 'custom-process')
+        self.assertEqual(creds.access_key, 'spam')
+        self.assertEqual(creds.secret_key, 'eggs')
+
+    def test_config_file_keys_used_when_profile_has_nothing_else(self):
+        self.write_config(
+            '[profile dev]\n'
+            'aws_access_key_id = AKIDFROMCONFIG\n'
+            'aws_secret_access_key = secret-from-config\n'
+        )
+        _, resolver = self.create_session_and_resolver('dev')
+
+        creds = resolver.load_credentials()
+
+        self.assertEqual(creds.method, 'config-file')
+        self.assertEqual(creds.access_key, 'AKIDFROMCONFIG')
 
 
 class TestProcessProvider(unittest.TestCase):

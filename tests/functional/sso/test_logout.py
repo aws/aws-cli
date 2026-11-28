@@ -155,3 +155,14 @@ class TestLogoutCommand(BaseSSOTest):
         )
         self.assert_file_does_not_exist(token)
         self.assert_file_does_not_exist(creds)
+
+    def test_logout_leaves_config_file_unchanged(self):
+        content = self.get_sso_session_config('test-session')
+        self.set_config_file_content(content=content)
+        token = self.add_cached_token('token.json')
+        creds = self.add_cached_aws_credentials('sso-creds.json')
+        self.run_cmd('sso logout', expected_rc=0)
+        self.assert_file_does_not_exist(token)
+        self.assert_file_does_not_exist(creds)
+        with open(self.config_file) as f:
+            self.assertEqual(f.read(), content)

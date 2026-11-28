@@ -21,6 +21,7 @@ from tests.utils.credential_daemon._protocol import (
     KIND_IAM_USER,
     KIND_LOGIN,
     KIND_SSO,
+    LOGIN_HOME_REGION,
     LOGIN_METHOD,
     NO_SESSION,
     PROVIDER_KINDS,
@@ -327,7 +328,10 @@ class SignInMixin:
                 {'region': region},
                 params,
             )
-        return {'credential': name, 'identity': identity_record(principal)}
+        return {
+            'credential': name,
+            'identity': self._login_identity(principal),
+        }
 
     def _bootstrap_login_by_identity(self, params, provider, interaction):
         if 'credential' in params:
@@ -355,7 +359,10 @@ class SignInMixin:
                 {'region': region},
                 params,
             )
-        return {'credential': name, 'identity': identity_record(principal)}
+        return {
+            'credential': name,
+            'identity': self._login_identity(principal),
+        }
 
     def _commit_login(self, name, region, principal, params, approved):
         """Decide, after the sign-in, whether it may replace what ``name``
@@ -523,6 +530,16 @@ class SignInMixin:
                     waiting.remove(event)
                 if not waiting:
                     self._signins.pop(name, None)
+
+    def _login_identity(self, principal):
+        """The ``identity`` an aws login sign-in returns, with the home
+        region when there is one."""
+        identity = identity_record(principal)
+        with self._lock:
+            home_region = self.next_home_region
+        if home_region is not None:
+            identity[LOGIN_HOME_REGION] = home_region
+        return identity
 
     def _identity(self):
         if self._backing is not None:

@@ -32,11 +32,11 @@ SignInRequest = namedtuple(
 # What a backend's sign-in returns. ``ok`` is False when the sign-in
 # stopped without signing in; the command then exits with ``exit_code``
 # (None is 0) and writes nothing. Otherwise ``profile_values`` are the
-# keys to save to the profile, and ``access_token`` is the token the
-# sign-in returned, or None if the backend doesn't hand it out.
+# keys to save to the profile, and ``home_region`` is the account's home
+# region the sign-in returned, or None if it returned none.
 SignInResult = namedtuple(
     'SignInResult',
-    ['ok', 'exit_code', 'profile_values', 'access_token'],
+    ['ok', 'exit_code', 'profile_values', 'home_region'],
     defaults=(None, None),
 )
 

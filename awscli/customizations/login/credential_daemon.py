@@ -120,6 +120,13 @@ HOME_REGION_FIELD = 'home_region'
 # At most 63 characters, a host label, as botocore requires.
 _REGION_NAME = re.compile(r'(?=.{1,63}$)[a-z0-9]+(?:-[a-z0-9]+)+')
 
+# What a signup says when it created an account but stopped before the
+# profile used it.
+ACCOUNT_CREATED = (
+    'Your new account was created. To sign in to it with another profile: '
+    'aws login --profile NEW_PROFILE'
+)
+
 # The aws login provider field that carries the OIDC prompt to Sign-In,
 # such as "create" for aws signup. A working name until the credential
 # daemon defines one.
@@ -445,7 +452,13 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             self._refuse_access_keys(rows, profile_name, stored)
             if by_identity:
                 signed_in = self._sign_in_by_identity(
-                    client, provider, rows, profile_name, stored, old_session
+                    client,
+                    provider,
+                    rows,
+                    profile_name,
+                    stored,
+                    old_session,
+                    request,
                 )
             else:
                 signed_in = self._sign_in_to_stored_name(
@@ -458,6 +471,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         )
         try:
             if not pending.accept():
+                self._note_account_created(request)
                 return SignInResult(ok=False, exit_code=self.exit_code)
             self._check_new_credential(
                 client, profile_name, signed_in, old_session
@@ -467,6 +481,17 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
                 'aws_access_key_id' in profile
             )
             values = self._profile_values(request.choice, name)
+        except ConfigurationError as e:
+            self._clear_if_pending(
+                pending, profile_name, name, signed_in.others
+            )
+            if not creates_account(request):
+                raise
+            # The error is printed after the command stops, so the note
+            # goes at its end. For example, a credential the credential
+            # daemon can't return yet ends with the note, since the account
+            # exists and aws login can sign in to it.
+            raise ConfigurationError(f'{e}\n{ACCOUNT_CREATED}') from e
         except BaseException:
             self._clear_if_pending(
                 pending, profile_name, name, signed_in.others
@@ -559,6 +584,18 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             signed_in.name,
             signed_in.others,
         )
+        # The command re-raises the write's own error after this, so the
+        # note comes before it.
+        self._note_account_created(request, sys.stderr)
+
+    @staticmethod
+    def _note_account_created(request, stream=None):
+        """Say that signup created an account, when it stopped after the
+        sign-in without pointing the profile at it."""
+        if creates_account(request):
+            # For example, a no to the identity question: the account
+            # exists, and aws login signs in to it.
+            uni_print(f'{ACCOUNT_CREATED}\n', stream)
 
     def after_write(self, request, result):
         signed_in = self._signed_in
@@ -617,7 +654,14 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         }
 
     def _sign_in_by_identity(
-        self, client, provider, rows, profile_name, stored, old_session
+        self,
+        client,
+        provider,
+        rows,
+        profile_name,
+        stored,
+        old_session,
+        request,
     ):
         """Sign in to the credential the credential daemon names after who
         signs in.
@@ -641,6 +685,10 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
                     f'credential name and identity. Update it. Profile '
                     f'\'{profile_name}\' wasn\'t changed.'
                     f'{self._clear_unexpected_name(client, rows, name)}'
+                    # The bootstrap returned, so a signup created the
+                    # account even though its reply can't be used: the
+                    # note goes at the end, and aws login signs in to it.
+                    f'{_account_created_line(request)}'
                 )
             )
         # The bootstrap kept the credential's tags; add the CLI's.
@@ -929,6 +977,12 @@ class _ToStoredName:
         )
         uni_print(f'\nProfile \'{self._profile_name}\' wasn\'t changed.\n')
         return False
+
+
+def _account_created_line(request):
+    """The line that ends an error when signup created an account but
+    stopped before the profile used it, or '' otherwise."""
+    return f'\n{ACCOUNT_CREATED}' if creates_account(request) else ''
 
 
 def refuses_redirect_port(redirect_port, sign_in_type):

@@ -12,14 +12,12 @@ from awscli.customizations.credential_daemon.messages import (
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.decide import (
     StorageDecision,
-    files_without_setting,
 )
 from awscli.customizations.credential_daemon.storage.presence import (
     DaemonAvailability,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
-    read_target,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
@@ -150,12 +148,6 @@ class CredentialStorage:
         except EOFError:
             # Ctrl-D stops the command as Ctrl-C does.
             raise KeyboardInterrupt from None
-
-    def files_choice(self, profile_name):
-        """Files for ``profile_name``, without reading the setting."""
-        target = read_target(self._session, profile_name, self._environ)
-        decision = files_without_setting(target)
-        return Choice(decision, decision.storage, decision.source)
 
     def values_for_write(self, choice):
         """The ``WritePlan`` for ``choice``'s new answer."""

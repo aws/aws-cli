@@ -64,6 +64,11 @@ KIND_LOGIN = 'aws_login'
 # The aws login identity field for the account's home region (a working
 # name: the credential daemon doesn't return one yet).
 LOGIN_HOME_REGION = 'home_region'
+# The aws login provider field for the OIDC prompt, and the values it
+# takes: "create" opens account creation (aws signup).
+LOGIN_PROMPT = 'prompt'
+LOGIN_PROMPTS = ('create',)
+PROMPT_OVER_EXISTING = 'prompt_over_existing_credential'
 KIND_IAM_USER = 'aws_iam_user'
 KIND_SSO = 'aws_idc_sso'
 PROVIDER_KINDS = {
@@ -201,7 +206,14 @@ _PARAMS = {
     LOGIN_METHOD: ('credential',),
 }
 _PROVIDER_PARAMS = {
-    KIND_LOGIN: ('type', 'region', 'remote', 'multi_role', 'callback_port'),
+    KIND_LOGIN: (
+        'type',
+        'region',
+        'remote',
+        'multi_role',
+        'callback_port',
+        LOGIN_PROMPT,
+    ),
     KIND_SSO: (
         'type',
         'start_url',
@@ -248,6 +260,49 @@ class DomainError(RpcError):
 class InvalidParams(RpcError):
     def __init__(self, message):
         super().__init__(INVALID_PARAMS, message)
+
+
+def prompt_over_existing_error(name):
+    """credsd's refusal of a prompt on a credential that already exists,
+    before the sign-in starts."""
+    return DomainError(
+        'VALIDATION_ERROR',
+        f"credential '{name}' already exists, so this bootstrap cannot ask "
+        'for account creation: it would create an account and only then '
+        'ask for approval to move the credential to it. Nothing was '
+        'started. Bootstrap with name_prefix to create an account under a '
+        'new credential, or omit prompt to sign in again.',
+        reason=PROMPT_OVER_EXISTING,
+    )
+
+
+@contextlib.contextmanager
+def after_account_creation(provider, account=None):
+    """Add credsd's account-created note to a refusal raised inside, for a
+    ``provider`` with prompt "create": naming ``account``, else a hedge."""
+    try:
+        yield
+    except RpcError as e:
+        if provider.get(LOGIN_PROMPT) != 'create':
+            raise
+        if account is not None:
+            note = (
+                f'AWS account {account} was created by this sign-in and '
+                'credsd stored nothing for it; re-running this bootstrap '
+                'creates another account. Re-run without prompt to store '
+                'the account that now exists.'
+            )
+            data = dict(e.data or {}, account_created=account)
+        else:
+            note = (
+                'This sign-in asked Sign-In for account creation and credsd '
+                'cannot tell whether an account was created; credsd stored '
+                'nothing. Check for a new AWS account before re-running '
+                'with prompt, which asks for another.'
+            )
+            data = e.data
+        message = f"{e.message.rstrip('.')}. {note}"
+        raise RpcError(e.code, message, data) from e
 
 
 @dataclasses.dataclass

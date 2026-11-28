@@ -34,6 +34,13 @@ SignInRequest = namedtuple(
     defaults=(None, None, None),
 )
 
+
+def creates_account(request):
+    """Whether ``request`` asks Sign-In to create an account (aws
+    signup)."""
+    return request.authorize_prompt == CREATE_ACCOUNT_PROMPT
+
+
 # What a backend's sign-in returns. ``ok`` is False when the sign-in
 # stopped without signing in; the command then exits with ``exit_code``
 # (None is 0) and writes nothing. Otherwise ``profile_values`` are the

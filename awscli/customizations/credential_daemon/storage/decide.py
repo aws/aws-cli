@@ -184,15 +184,5 @@ def decide(target, context=StorageContext()):
     return StorageDecision(target, context)
 
 
-def files_without_setting(target):
-    """Files for ``target``, for a command that ignores the setting."""
-    return StorageDecision(
-        target,
-        StorageContext(),
-        CredentialLocation.FILE,
-        StorageDecisionSource.DEFAULT,
-    )
-
-
 def _refused(target, context, refusal):
     return StorageDecision(target, context, refusal=refusal)

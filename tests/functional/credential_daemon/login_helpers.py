@@ -161,7 +161,10 @@ def login(
     command = command_class(
         session, storage=storage, credential_daemon_client=client
     )
-    ask_replace = mock.Mock(return_value=replace)
+    if isinstance(replace, BaseException):
+        ask_replace = mock.Mock(side_effect=replace)
+    else:
+        ask_replace = mock.Mock(return_value=replace)
     with (
         mock.patch(f'{HANDLER}.is_stdin_a_tty', return_value=tty),
         mock.patch(f'{HANDLER}.yes_no_choice', ask_replace),

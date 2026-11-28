@@ -346,3 +346,128 @@ def test_signup_declined_identity_change_writes_nothing(
     assert 'session' in choice.call_args[0][0]
     mock_token_loader.save_token.assert_not_called()
     mock_config_file_writer.update_config.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    'profile_config,expected_style',
+    [
+        pytest.param(
+            {'web_identity_token_file': '/path'},
+            'Web Identity',
+            id='web identity',
+        ),
+        pytest.param({'sso_role_name': 'role'}, 'SSO', id='sso role'),
+        pytest.param(
+            {'sso_account_id': '123456789012'}, 'SSO', id='sso account'
+        ),
+        pytest.param(
+            {'role_arn': 'arn:aws:iam::123456789012:role/MyRole'},
+            'Assume Role',
+            id='assume role',
+        ),
+        pytest.param(
+            {'credential_process': '/path/to/credential/process'},
+            'Credential Process',
+            id='credential process',
+        ),
+    ],
+)
+def test_signup_existing_credentials_error_names_the_style(
+    signup_command,
+    mock_session,
+    mock_fetch_token,
+    mock_token_loader,
+    mock_config_file_writer,
+    profile_config,
+    expected_style,
+):
+    mock_session.full_config = {'profiles': {'new-profile': profile_config}}
+
+    with pytest.raises(ConfigurationError) as e:
+        signup_command._run_main(DEFAULT_ARGS, DEFAULT_GLOBAL_ARGS)
+
+    assert str(e.value) == (
+        "Profile 'new-profile' is already configured with "
+        f"{expected_style} credentials.\n\nYou may run 'aws signup --profile "
+        "new-profile-name' to create a new profile with the specified name. "
+        "Otherwise you must first manually remove the existing credentials "
+        "from 'new-profile'.\n"
+    )
+    mock_fetch_token.assert_not_called()
+    mock_token_loader.save_token.assert_not_called()
+    mock_config_file_writer.update_config.assert_not_called()
+
+
+def test_signup_accepted_identity_change_updates_the_profile(
+    signup_command,
+    mock_session,
+    mock_fetch_token,
+    mock_token_loader,
+    mock_config_file_writer,
+):
+    mock_session.full_config = {
+        'profiles': {
+            'new-profile': {
+                'login_session': 'arn:aws:iam::111122223333:user/Other',
+            }
+        }
+    }
+    mock_fetch_token.return_value = (
+        _token(_id_token(aws_home_region='us-east-2')),
+        LOGIN_SESSION,
+    )
+
+    with mock.patch(
+        'awscli.customizations.login.login.yes_no_choice', return_value=True
+    ) as choice:
+        signup_command._run_main(DEFAULT_ARGS, DEFAULT_GLOBAL_ARGS)
+
+    choice.assert_called_once_with(
+        '\nProfile new-profile is already configured to use session '
+        'arn:aws:iam::111122223333:user/Other. Do you want to overwrite it '
+        f'to use {LOGIN_SESSION} instead? (y/n): '
+    )
+    session_id, saved_token = mock_token_loader.save_token.call_args[0]
+    assert session_id == LOGIN_SESSION
+    assert saved_token['signInRegion'] == 'us-east-1'
+    mock_config_file_writer.update_config.assert_called_once_with(
+        {
+            '__section__': 'profile new-profile',
+            'login_session': LOGIN_SESSION,
+            'region': 'us-east-2',
+        },
+        'configfile',
+    )
+
+
+def test_signup_identity_change_without_a_terminal_saves_nothing(
+    signup_command,
+    mock_session,
+    mock_fetch_token,
+    mock_token_loader,
+    mock_config_file_writer,
+    mock_stdin_a_tty,
+):
+    # The overwrite question reads stdin even without a terminal, so an
+    # empty stdin ends the command before anything is saved.
+    mock_stdin_a_tty.return_value = False
+    mock_session.full_config = {
+        'profiles': {
+            'new-profile': {
+                'login_session': 'arn:aws:iam::111122223333:user/Other',
+            }
+        }
+    }
+    mock_fetch_token.return_value = (
+        _token(_id_token(aws_home_region='us-east-2')),
+        LOGIN_SESSION,
+    )
+
+    with mock.patch(
+        'awscli.customizations.prompts.compat_input', side_effect=EOFError
+    ):
+        with pytest.raises(EOFError):
+            signup_command._run_main(DEFAULT_ARGS, DEFAULT_GLOBAL_ARGS)
+
+    mock_token_loader.save_token.assert_not_called()
+    mock_config_file_writer.update_config.assert_not_called()

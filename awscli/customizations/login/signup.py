@@ -1,7 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 from awscli.customizations.commands import BasicCommand
-from awscli.customizations.login.login import FilesSignIn, LoginCommand
+from awscli.customizations.login.login import LoginCommand
 from awscli.customizations.utils import uni_print
 
 # Sign-In is allowed here for every new account, whatever its home region.
@@ -20,48 +20,16 @@ class SignupCommand(LoginCommand):
         'refresh token is valid.\n\n'
         'You can override the directory where the CLI will store the '
         'temporary credentials with the ``AWS_LOGIN_CACHE_DIRECTORY`` '
-        'environment variable.'
+        'environment variable.\n\n'
+        'If the profile uses the credential daemon '
+        '(``credential_storage = daemon``), the credential daemon keeps the '
+        'session and refreshes its credentials instead, and nothing is '
+        'cached on disk. The profile gets ``credential_daemon``, not '
+        '``login_session``, and ``AWS_LOGIN_CACHE_DIRECTORY`` doesn\'t '
+        'apply.'
     )
     EXAMPLES = BasicCommand.FROM_FILE()
     AUTHORIZE_PROMPT = 'create'
-
-    def _files_sign_in(self):
-        return SignupFilesSignIn(
-            self._session,
-            self._token_loader,
-            storage=self._storage,
-            config_writer=self._config_file_writer,
-        )
-
-    def _check_ready_before_prompts(
-        self, profile_name, redirect_port, sign_in_type
-    ):
-        # Signup signs in with files, so there's no setting to read and
-        # nothing to ask. A credential_daemon that holds access keys is
-        # still refused, as aws login refuses it on a move back to files.
-        # For example, with credential_daemon = keys.dev, aws signup
-        # --profile dev fails before the browser opens: the sign-in would
-        # remove the profile's credential_daemon and leave the keys in the
-        # credential daemon with no profile pointing at them.
-        decision = self._storage.files_choice(profile_name).decision
-        self._credential_daemon.refuse_access_keys(
-            profile_name, self.NAME, decision
-        )
-        return decision
-
-    def ensure_profile_does_not_have_existing_credentials(self, profile_name):
-        # Signup always signs in with files and refuses here only what aws
-        # login refuses on any profile, such as access keys in it. The
-        # setting doesn't refuse it: on a profile with credential_storage =
-        # daemon, aws signup --profile dev writes the session to files and
-        # prints nothing about it.
-        super().ensure_profile_does_not_have_existing_credentials(profile_name)
-        return False
-
-    def _choose_storage(self, profile_name, decision):
-        """Files, without asking: the credential daemon can't ask Sign-In to
-        create an account."""
-        return self._storage.files_choice(profile_name)
 
     def _resolve_region(self, parsed_globals):
         # Signup takes place in us-east-1, which works for every new account
@@ -93,10 +61,3 @@ class SignupCommand(LoginCommand):
         # there's nothing to choose between.
         self._print_home_region_set(home_region)
         return home_region
-
-
-class SignupFilesSignIn(FilesSignIn):
-    def _print_install_hint(self, choice):
-        # No hint: the daemon wouldn't protect a session signup keeps in
-        # a file by design.
-        pass

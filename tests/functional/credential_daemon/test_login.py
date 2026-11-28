@@ -55,6 +55,7 @@ from awscli.customizations.login.credential_daemon import (
 )
 from awscli.customizations.login.login import LoginCommand
 from awscli.customizations.login.signup import SignupCommand
+from awscli.customizations.login.utils import SameDeviceLoginTokenFetcher
 from awscli.errorhandler import construct_cli_error_handlers_chain
 from tests import mock
 from tests.functional.credential_daemon.login_helpers import (
@@ -3467,186 +3468,245 @@ class TestIsCredentialDaemonWorkaround:
 LOGIN_TTY = 'awscli.customizations.login.login.is_stdin_a_tty'
 
 
+ROOT = 'arn:aws:iam::111122223333:root'
+# The name the credential daemon gives ROOT's aws login credential.
+ROOT_NAME = 'login.111122223333-root'
+# Signup's own region: us-east-1 unless --region says otherwise.
+NO_REGION = Namespace(region=None, endpoint_url=None, verify_ssl=None)
+
+
 class TestSignup:
-    # aws signup asks Sign-In to create an account and signs in with
-    # files. A profile that was in the credential daemon leaves it as with
-    # aws login on its files path: its credential_daemon goes with the
-    # write, so the new account's session is the one used.
-    def signup(self, fake, environ=None, replace=None, profile='dev'):
-        fetch, uri, auth = files_sign_in()
-        with fetch, uri, auth, mock.patch(LOGIN_TTY, return_value=True):
+    # aws signup decides where the session goes as aws login does. Through
+    # the credential daemon it asks Sign-In to create an account (prompt
+    # "create") and names the credential after the new account's root.
+    @pytest.fixture(autouse=True)
+    def new_account(self, fake):
+        fake.next_principal = ROOT
+        fake.next_home_region = 'us-east-2'
+
+    def signup(self, fake, tty=True, **kwargs):
+        with mock.patch(LOGIN_TTY, return_value=tty):
             return login(
                 fake,
-                profile=profile,
-                environ=environ,
-                replace=replace,
+                tty=tty,
                 command_class=SignupCommand,
+                parsed_globals=NO_REGION,
                 return_rc=True,
+                **kwargs,
             )
 
-    def assert_signed_in_with_files(self, aws_dir, ask, rc):
+    def bootstrap_provider(self, fake):
+        [params] = [p for m, p in fake.calls if m == 'credential/bootstrap']
+        return params['provider']
+
+    def test_new_profile_signs_in_to_the_new_account(
+        self, fake, aws_dir, browser, capsys
+    ):
+        ask, _, rc = self.signup(fake, storage_answer=True)
+        assert not rc
+        assert ask.called
+        assert self.bootstrap_provider(fake) == {
+            'type': 'aws_login',
+            'region': 'us-east-1',
+            'prompt': 'create',
+        }
+        assert 'prompt=create' in browser.call_args[0][0]
+        # The new account's home region is its only region, so it's set
+        # without asking, as with files.
+        assert read_config(aws_dir) == (
+            '[profile dev]\n'
+            'credential_storage = daemon\n'
+            f'credential_daemon = {ROOT_NAME}\n'
+            'region = us-east-2\n'
+        )
+        assert fake.credential(ROOT_NAME).kind == KIND_LOGIN
+        out = capsys.readouterr().out
+        assert f'Signed in as {ROOT}\n' in out
+        assert 'Credentials are stored in the credential daemon.' in out
+        assert (
+            'Set region to us-east-2, the home region for this account.'
+            in (out)
+        )
+
+    def test_no_home_region_says_so(self, fake, aws_dir, browser, capsys):
+        fake.next_home_region = None
+        _, _, rc = self.signup(fake, storage_answer=True)
+        assert not rc
+        assert 'region' not in read_config(aws_dir)
+        assert (
+            '\nCould not determine the home region for this account. To set '
+            'the region for this profile, run "aws configure set region '
+            'REGION --profile dev".\n'
+        ) in capsys.readouterr().out
+
+    @pytest.mark.parametrize('use_home_region', [True, False])
+    def test_a_profile_region_is_asked_about(
+        self, fake, aws_dir, browser, use_home_region
+    ):
+        write_config(
+            aws_dir,
+            '[profile dev]\ncredential_storage = daemon\n'
+            'region = ca-central-1\n',
+        )
+        with mock.patch(
+            'awscli.customizations.login.login.yes_no_choice',
+            return_value=use_home_region,
+        ) as choice:
+            _, _, rc = self.signup(fake)
+        assert not rc
+        assert (
+            'the home region for this account is us-east-2'
+            in (choice.call_args[0][0])
+        )
+        expected = 'us-east-2' if use_home_region else 'ca-central-1'
+        assert f'region = {expected}' in read_config(aws_dir)
+
+    def test_a_no_signs_up_with_files(self, fake, aws_dir, capsys):
+        fetch, uri, auth = files_sign_in()
+        with (
+            fetch,
+            uri,
+            auth,
+            mock.patch(
+                'awscli.customizations.login.login.SameDeviceLoginTokenFetcher',
+                wraps=SameDeviceLoginTokenFetcher,
+            ) as fetcher,
+        ):
+            ask, _, rc = self.signup(fake, storage_answer=False)
+        assert not rc
+        assert ask.called
+        assert fetcher.call_args.kwargs['prompt'] == 'create'
+        config = read_config(aws_dir)
+        assert 'credential_storage = file' in config
+        assert f'login_session = {OLD_SESSION}' in config
+        assert not [m for m, _ in fake.calls if m == 'credential/bootstrap']
+
+    def test_no_terminal_signs_up_with_files_without_asking(
+        self, fake, aws_dir
+    ):
+        fetch, uri, auth = files_sign_in()
+        with fetch, uri, auth:
+            ask, _, rc = self.signup(fake, tty=False)
         assert not rc
         assert not ask.called
         config = read_config(aws_dir)
         assert f'login_session = {OLD_SESSION}' in config
+        assert 'credential_storage' not in config
+        assert fake.calls == []
+
+    def test_remote_sends_the_prompt(self, fake, aws_dir, capsys):
+        _, _, rc = self.signup(
+            fake,
+            args=['--remote'],
+            storage_answer=True,
+            codes=['abc'],
+        )
+        assert not rc
+        assert self.bootstrap_provider(fake) == {
+            'type': 'aws_login',
+            'region': 'us-east-1',
+            'remote': True,
+            'prompt': 'create',
+        }
+        assert f'credential_daemon = {ROOT_NAME}' in read_config(aws_dir)
+
+    @pytest.mark.parametrize('replace', [True, False])
+    def test_a_files_profile_asks_before_it_changes_identity(
+        self, fake, aws_dir, browser, capsys, replace
+    ):
+        # A new account is another identity than the session file's, so
+        # the move into the credential daemon asks first, as aws login does
+        # for another role.
+        write_config(
+            aws_dir, f'[profile dev]\nlogin_session = {OLD_SESSION}\n'
+        )
+        _, ask_replace, rc = self.signup(
+            fake, storage_answer=True, replace=replace
+        )
+        assert not rc
+        assert ask_replace.call_args[0][0] == (
+            f'\nProfile dev is already configured to use session '
+            f'{OLD_SESSION}. Do you want to overwrite it to use {ROOT} '
+            'instead? (y/n): '
+        )
+        config = read_config(aws_dir)
+        if replace:
+            assert f'credential_daemon = {ROOT_NAME}' in config
+            assert 'login_session' not in config
+        else:
+            assert config == f'[profile dev]\nlogin_session = {OLD_SESSION}\n'
+            assert_cleared(fake, ROOT_NAME)
+
+    @pytest.mark.parametrize('stored', ['custom', ALICE])
+    @pytest.mark.parametrize('replace', [True, False])
+    def test_a_daemon_profile_signs_in_by_identity(
+        self, fake, aws_dir, browser, stored, replace
+    ):
+        # credential_daemon means the credential daemon, with no question.
+        # The new account gets its own credential, whatever the profile
+        # stores, and a yes points the profile at it. The old credential
+        # stays, as after aws login as another role.
+        fake.seed(stored, kind=KIND_LOGIN, principal=DEFAULT_PRINCIPAL)
+        config = f'[profile dev]\ncredential_daemon = {stored}\n'
+        write_config(aws_dir, config)
+        ask, ask_replace, rc = self.signup(fake, replace=replace)
+        assert not rc
+        assert not ask.called
+        assert ask_replace.called
+        assert self.bootstrap_provider(fake)['prompt'] == 'create'
+        bootstrap = [p for m, p in fake.calls if m == 'credential/bootstrap']
+        assert bootstrap[0]['name_prefix'] == 'login.'
+        if replace:
+            assert f'credential_daemon = {ROOT_NAME}' in read_config(aws_dir)
+        else:
+            assert read_config(aws_dir) == config
+            assert_cleared(fake, ROOT_NAME)
+        assert fake.credential(stored).status != NO_SESSION
+
+    def test_files_chosen_moves_the_profile_out(self, fake, aws_dir, capsys):
+        # As aws login with files: credential_daemon goes with the write,
+        # so the new account's session is the one used.
+        fake.seed(ALICE, kind=KIND_LOGIN)
+        write_config(aws_dir, f'[profile dev]\ncredential_daemon = {ALICE}\n')
+        fetch, uri, auth = files_sign_in()
+        with fetch, uri, auth:
+            ask, _, rc = self.signup(
+                fake, environ={'AWS_CREDENTIAL_STORAGE': 'file'}
+            )
+        assert not rc
+        assert not ask.called
+        config = read_config(aws_dir)
         assert 'credential_daemon' not in config
-        assert len(list((aws_dir / 'cache').iterdir())) == 1
+        assert f'login_session = {OLD_SESSION}' in config
+        assert_cleared(fake, ALICE)
+        assert (
+            "Moved this profile's session out of the credential daemon"
+        ) in capsys.readouterr().out
 
-    def test_new_profile_is_not_asked(self, fake, aws_dir, capsys):
-        ask, _, rc = self.signup(fake)
-        self.assert_signed_in_with_files(aws_dir, ask, rc)
-        assert fake.calls == []
-        assert 'credential_storage' not in read_config(aws_dir)
-        assert capsys.readouterr().err == ''
-
-    @pytest.mark.parametrize(
-        'saved, environ',
-        [
-            ('credential_storage = file\n', {}),
-            ('', {'AWS_CREDENTIAL_STORAGE': 'file'}),
-            # The variable wins over the profile's answer.
-            (
-                'credential_storage = daemon\n',
-                {'AWS_CREDENTIAL_STORAGE': 'file'},
-            ),
-        ],
-    )
-    def test_files_chosen_signs_in_with_files(
-        self, fake, aws_dir, capsys, saved, environ
-    ):
-        write_config(aws_dir, f'[profile dev]\n{saved}')
-        ask, _, rc = self.signup(fake, environ=environ)
-        self.assert_signed_in_with_files(aws_dir, ask, rc)
-        assert fake.calls == []
-        out, err = capsys.readouterr()
-        assert 'Updated profile dev to use' in out
-        assert err == ''
-
-    @pytest.mark.parametrize(
-        'saved, environ',
-        [
-            ('credential_storage = daemon\n', {}),
-            ('', {'AWS_CREDENTIAL_STORAGE': 'daemon'}),
-            (
-                'credential_storage = file\n',
-                {'AWS_CREDENTIAL_STORAGE': 'daemon'},
-            ),
-        ],
-    )
-    def test_daemon_storage_signs_in_with_files(
-        self, fake, aws_dir, capsys, saved, environ
-    ):
-        # A profile with no credential_daemon has nothing in the credential
-        # daemon: signup signs in with files, says nothing about it, and
-        # leaves credential_storage as it was.
-        write_config(aws_dir, f'[profile dev]\n{saved}')
-        ask, _, rc = self.signup(fake, environ=environ)
-        self.assert_signed_in_with_files(aws_dir, ask, rc)
-        assert fake.calls == []
-        assert read_config(aws_dir).startswith(f'[profile dev]\n{saved}')
-        out, err = capsys.readouterr()
-        assert 'Updated profile dev to use' in out
-        assert 'credential daemon' not in out
-        assert err == ''
-
-    @pytest.mark.parametrize(
-        'source, signed_out',
-        [
-            (KIND_LOGIN, True),
-            (KIND_SSO, True),
-            ('aws_roles_anywhere', False),
-            ('static_secret', False),
-            ('unsupported', False),
-            (None, False),
-        ],
-    )
-    @pytest.mark.parametrize('storage', ['daemon', 'file'])
-    def test_a_daemon_profile_leaves_the_credential_daemon(
-        self, fake, aws_dir, capsys, source, signed_out, storage
-    ):
-        # As aws login with files: the write removes credential_daemon, a
-        # session the CLI can sign out is signed out, and anything else
-        # stays in the credential daemon with a line that says so. None:
-        # the credential daemon doesn't have it.
-        if source is not None:
-            fake.seed('custom', kind=source)
-        write_config(
-            aws_dir,
-            f'[profile dev]\ncredential_storage = {storage}\n'
-            'credential_daemon = custom\n',
-        )
-        ask, _, rc = self.signup(fake)
-        self.assert_signed_in_with_files(aws_dir, ask, rc)
-        assert f'credential_storage = {storage}' in read_config(aws_dir)
-        out, err = capsys.readouterr()
-        if signed_out:
-            assert fake.credential('custom').status == NO_SESSION
-            assert (
-                "Moved this profile's session out of the credential daemon"
-            ) in out
-        elif source is not None:
-            assert fake.credential('custom').status != NO_SESSION
-            assert (
-                "Signed in to profile 'dev' with a session file. Kept "
-                "credential 'custom' in the credential daemon; it isn't a "
-                "sign-in and the CLI doesn't manage it."
-            ) in out
-        assert err == ''
-
-    def test_the_workaround_line_goes_with_credential_daemon(
-        self, fake, aws_dir
-    ):
-        # The line for older tools only reaches the credential daemon, so
-        # it goes with credential_daemon, as with aws login.
-        fake.seed(BOB_NAME, principal=BOB)
-        workaround = (
-            'credential_process = aws configure export-credentials '
-            '--profile dev --format process'
-        )
-        write_config(
-            aws_dir,
-            '[profile dev]\ncredential_storage = daemon\n'
-            f'credential_daemon = {BOB_NAME}\n{workaround}\n',
-        )
-        ask, _, rc = self.signup(fake)
-        self.assert_signed_in_with_files(aws_dir, ask, rc)
-        assert 'credential_process' not in read_config(aws_dir)
-        assert fake.credential(BOB_NAME).status == NO_SESSION
-
-    @pytest.mark.parametrize('storage', ['daemon', 'file'])
+    @pytest.mark.parametrize('storage', ['', 'credential_storage = file\n'])
     def test_access_keys_in_the_credential_daemon_are_refused(
         self, fake, aws_dir, browser, storage
     ):
-        # As aws login refuses them on its files path: signing in would
-        # remove credential_daemon and leave the keys in the credential
-        # daemon with no profile pointing at them. Refused before the
-        # browser opens, and nothing changes.
+        # As aws login, before the browser opens: the credential daemon
+        # path refuses keys as files refuse them in the profile, and the
+        # files path would leave them with no profile pointing at them.
         fake.seed(
-            'keys.ci',
+            'keys.dev',
             kind=KIND_IAM_USER,
-            principal='arn:aws:iam::123456789012:user/ci',
+            principal='arn:aws:iam::123456789012:user/dev',
         )
-        config = (
-            f'[profile ci]\ncredential_storage = {storage}\n'
-            'credential_daemon = keys.ci\n'
-        )
+        config = f'[profile dev]\n{storage}credential_daemon = keys.dev\n'
         write_config(aws_dir, config)
         fetch, uri, auth = files_sign_in()
         with (
             fetch as fetched,
             uri,
             auth,
-            mock.patch(LOGIN_TTY, return_value=True),
             pytest.raises(ConfigurationError) as e,
         ):
-            login(fake, profile='ci', command_class=SignupCommand)
-        assert str(e.value) == (
-            "Profile 'ci' is already configured with Access Key "
-            "credentials.\n\nTo use files for it, remove credential_daemon "
-            "from the profile and enter its keys with 'aws configure "
-            "--profile ci'. Or run 'aws signup --profile new-profile-name' "
-            "to create a new profile.\n"
-        )
+            self.signup(fake)
+        assert 'already configured with Access Key credentials' in str(e.value)
+        assert "'aws signup --profile new-profile-name'" in str(e.value)
         rc = construct_cli_error_handlers_chain().handle_exception(
             e.value, stdout=io.StringIO(), stderr=io.StringIO()
         )
@@ -3654,74 +3714,27 @@ class TestSignup:
         assert not fetched.called
         assert not browser.called
         assert [m for m, _ in fake.calls] == ['credential/list']
-        assert fake.credential('keys.ci').kind == KIND_IAM_USER
         assert read_config(aws_dir) == config
 
     def test_access_keys_in_the_profile_are_still_refused(self, fake, aws_dir):
-        # As on any profile, keys in it would win over login_session, so
-        # signup refuses them before the browser opens, credential_daemon
-        # or not.
-        fake.seed('custom', kind=KIND_LOGIN)
-        config = (
-            '[profile dev]\ncredential_storage = daemon\n'
-            'credential_daemon = custom\naws_access_key_id = AKIAX\n'
-        )
+        config = '[profile dev]\naws_access_key_id = AKIAX\n'
         write_config(aws_dir, config)
-        fetch, uri, auth = files_sign_in()
-        with (
-            fetch as fetched,
-            uri,
-            auth,
-            mock.patch(LOGIN_TTY, return_value=True),
-            pytest.raises(ConfigurationError) as e,
-        ):
-            login(fake, command_class=SignupCommand)
-        assert "already configured with Access Key credentials" in str(e.value)
+        with pytest.raises(ConfigurationError) as e:
+            self.signup(fake)
         assert "aws signup --profile new-profile-name" in str(e.value)
-        assert not fetched.called
-        assert [m for m, _ in fake.calls] == ['credential/list']
-        assert fake.credential('custom').status != NO_SESSION
+        assert fake.calls == []
         assert read_config(aws_dir) == config
 
-    def test_a_failing_credential_daemon_refuses_before_the_sign_in(
-        self, fake, aws_dir, browser
+    def test_credential_daemon_not_running_fails_before_the_browser(
+        self, aws_dir, sock_dir, browser
     ):
-        # As aws login: the CLI can't tell whether the credential holds
-        # keys, so nothing moves.
-        fake.seed('custom', kind=KIND_LOGIN)
-        fake.fail_next('credential/list', 'INTERNAL', 'busy')
-        config = (
-            '[profile dev]\ncredential_storage = daemon\n'
-            'credential_daemon = custom\n'
-        )
-        write_config(aws_dir, config)
-        fetch, uri, auth = files_sign_in()
-        with (
-            fetch as fetched,
-            uri,
-            auth,
-            pytest.raises(CredentialDaemonError) as e,
-        ):
-            login(fake, command_class=SignupCommand)
-        assert 'busy' in str(e.value)
-        assert not fetched.called
-        assert not browser.called
-        assert read_config(aws_dir) == config
-
-    def test_no_credential_daemon_signs_in_with_files(
-        self, aws_dir, sock_dir, capsys
-    ):
-        # Nothing at the socket, such as after an uninstall: nothing there
-        # can be dropped, so the profile moves to files and a note says
-        # what may be left behind.
-        write_config(
-            aws_dir,
-            '[profile dev]\ncredential_storage = daemon\n'
-            'credential_daemon = keys.dev\n',
-        )
+        # The customer chose the credential daemon, so signup fails as aws
+        # login does rather than keeping the session in a file.
+        write_config(aws_dir, '[profile dev]\ncredential_storage = daemon\n')
         session = Session(profile='dev')
-        socket_path = str(sock_dir / 'gone')
-        client = CredentialDaemonClient(socket_path=socket_path)
+        client = CredentialDaemonClient(
+            socket_path=str(sock_dir / 'gone.sock')
+        )
         command = SignupCommand(
             session,
             storage=CredentialStorage(
@@ -3729,19 +3742,16 @@ class TestSignup:
             ),
             credential_daemon_client=client,
         )
-        fetch, uri, auth = files_sign_in()
-        with fetch, uri, auth, mock.patch(LOGIN_TTY, return_value=True):
-            rc = command([], GLOBALS)
-        assert not rc
-        config = read_config(aws_dir)
-        assert f'login_session = {OLD_SESSION}' in config
-        assert 'credential_daemon' not in config
-        assert capsys.readouterr().err == (
-            f'Note: no credential daemon is running at {socket_path}, so '
-            "its old copy of this profile's credential wasn't cleared. "
-            'If the credential daemon runs elsewhere (for example, on the '
-            'host of this container), '
-            "clear credential 'keys.dev' there.\n"
+        with pytest.raises(ConfigurationError) as e:
+            command([], NO_REGION)
+        assert str(e.value).startswith("The credential daemon isn't running")
+        rc = construct_cli_error_handlers_chain().handle_exception(
+            e.value, stdout=io.StringIO(), stderr=io.StringIO()
+        )
+        assert rc == 253
+        assert not browser.called
+        assert read_config(aws_dir) == (
+            '[profile dev]\ncredential_storage = daemon\n'
         )
 
 
@@ -3885,6 +3895,14 @@ class TestRegionThroughTheDaemon:
 
 
 class TestHelp:
+    def test_signup_describes_the_credential_daemon(self):
+        text = rendered_help('signup')
+        assert 'AWS_LOGIN_CACHE_DIRECTORY' in text
+        assert (
+            'the credential daemon keeps the session and refreshes its '
+            'credentials instead, and nothing is cached on disk'
+        ) in text
+
     def test_describes_the_credential_daemon(self):
         text = rendered_help('login')
         # The file path keeps the wording it had before the credential

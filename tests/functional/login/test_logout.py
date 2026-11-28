@@ -266,3 +266,87 @@ class TestLogoutCommand:
 
         captured = capsys.readouterr()
         assert "Removed 1 cached login credential" in captured.out
+
+    def test_logout_keeps_other_profiles_session_files(
+        self, logout_cmd, session, login_cache_dir, login_session_id
+    ):
+        other_session_id = "arn:aws:sts::012345678901:assumed-role/Login/bar"
+        session.full_config['profiles']['other-profile'] = {
+            'login_session': other_session_id,
+        }
+        other_file = login_cache_dir.join(
+            f"{generate_login_cache_key(other_session_id)}.json"
+        )
+        other_file.write(b'')
+        session_file = login_cache_dir.join(
+            f"{generate_login_cache_key(login_session_id)}.json"
+        )
+        session.profile = 'login-profile'
+
+        parsed_args = mock.Mock()
+        parsed_args.all = False
+        rc = logout_cmd._run_main(parsed_args, mock.Mock())
+
+        assert rc == 0
+        assert not session_file.exists()
+        assert other_file.exists()
+
+    def test_logout_when_session_file_already_removed(
+        self, logout_cmd, session, login_cache_dir, login_session_id, capsys
+    ):
+        session_file = login_cache_dir.join(
+            f"{generate_login_cache_key(login_session_id)}.json"
+        )
+        session_file.remove()
+        session.profile = 'login-profile'
+
+        parsed_args = mock.Mock()
+        parsed_args.all = False
+        rc = logout_cmd._run_main(parsed_args, mock.Mock())
+
+        assert rc == 0
+        captured = capsys.readouterr()
+        assert (
+            "Removed cached login credentials for profile 'login-profile'"
+            in captured.out
+        )
+        assert captured.err == ''
+
+    def test_logout_no_login_session_returns_zero(
+        self, logout_cmd, session, login_cache_dir, login_session_id
+    ):
+        session_file = login_cache_dir.join(
+            f"{generate_login_cache_key(login_session_id)}.json"
+        )
+        session.profile = 'default'
+
+        parsed_args = mock.Mock()
+        parsed_args.all = False
+        rc = logout_cmd._run_main(parsed_args, mock.Mock())
+
+        assert rc == 0
+        assert session_file.exists()
+
+    def test_logout_all_returns_zero_and_keeps_non_login_files(
+        self, logout_cmd, login_cache_dir, valid_token_structure, capsys
+    ):
+        sso_token = {
+            "startUrl": "https://test.awsapps.com/start",
+            "region": "us-east-1",
+            "accessToken": "sso-token",
+            "expiresAt": "2025-11-10T12:00:00Z",
+        }
+        sso_token_file = login_cache_dir.join("sso_token.json")
+        sso_token_file.write(json.dumps(sso_token))
+        login_token_file = login_cache_dir.join("login_token.json")
+        login_token_file.write(json.dumps(valid_token_structure))
+
+        parsed_args = mock.Mock()
+        parsed_args.all = True
+        rc = logout_cmd._run_main(parsed_args, mock.Mock())
+
+        assert rc == 0
+        assert not login_token_file.exists()
+        assert sso_token_file.exists()
+        captured = capsys.readouterr()
+        assert "Removed 1 cached login credential." in captured.out

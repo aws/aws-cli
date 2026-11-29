@@ -344,7 +344,7 @@ class TestPreviewNotice:
     def test_the_notice_text(self):
         # As the credential daemon docs word it.
         assert PREVIEW_NOTICE == (
-            'note: The credential daemon support in this build is a '
+            'Note: The credential daemon support in this build is a '
             'developer preview under active development. Don\'t use it in '
             'production environments. For more information, see '
             'https://docs.aws.amazon.com/cli/latest/userguide/'

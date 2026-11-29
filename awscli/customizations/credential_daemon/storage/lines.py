@@ -244,7 +244,7 @@ def _install_hint(what, for_new_profiles=False, only_link_missing=False):
         )
         offer = f'is {available} (not for production use): {INSTALL_COMMAND}'
     return (
-        f'note: {what}. A developer preview of the AWS credential daemon '
+        f'Note: {what}. A developer preview of the AWS credential daemon '
         f'{offer}'
     )
 

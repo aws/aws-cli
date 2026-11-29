@@ -221,7 +221,7 @@ class TestMoveToFiles:
         captured = capsys.readouterr()
         assert captured.out == ''
         assert captured.err == (
-            'note: no credential daemon is running at '
+            'Note: no credential daemon is running at '
             f"{tmp_path / 'missing.sock'}, so "
             "its old copy of this profile's credential wasn't cleared. "
             'If the credential daemon runs elsewhere (for example, on the '

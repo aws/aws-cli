@@ -60,6 +60,15 @@ def home(home_aws_dir):
     return home_aws_dir.parent
 
 
+@pytest.fixture(autouse=True)
+def own_socket(tmp_path):
+    """Where the credential daemon's own socket is, which the home link
+    points at. Nothing is there unless a test puts something there."""
+    path = tmp_path / 'run' / 'credsd' / 'credsd.sock'
+    with mock.patch.object(hint, 'own_socket_path', return_value=str(path)):
+        yield path
+
+
 @pytest.fixture
 def terminal():
     with mock.patch.object(hint, '_in_terminal', return_value=True):
@@ -164,6 +173,72 @@ class TestShownForAccessKeys:
         write_config(home, '[profile ci]\nregion = us-west-2\n')
         configure(aws_secret_access_key=SECRET_KEY)
         assert capsys.readouterr().err == KEYS_NOTE
+
+
+LINK_LOGIN_NOTE = (
+    'note: this session is stored unencrypted in ~/.aws/login/cache. A '
+    'developer preview of the AWS credential daemon (not for production '
+    'use) is installed but isn\'t linked for this user. To use it, run: '
+    'aws configure credential-daemon link\n'
+)
+LINK_KEYS_NOTE = (
+    "note: the IAM access keys for 'ci' are stored unencrypted in "
+    '~/.aws/credentials. A developer preview of the AWS credential daemon '
+    '(not for production use) is installed but isn\'t linked for this '
+    'user. To use it for new profiles, run: aws configure credential-daemon '
+    'link\n'
+)
+
+
+class TestInstalledButNotLinked:
+    """The credential daemon runs here, but ~/.aws/credential-daemon.sock
+    isn't there: installing again wouldn't help, linking would."""
+
+    @pytest.fixture
+    def installed(self, own_socket):
+        own_socket.parent.mkdir(parents=True)
+        own_socket.write_text('')
+        return own_socket
+
+    def test_nothing_installed(self, fake, home, terminal, supported, capsys):
+        file_login(fake)
+        assert capsys.readouterr().err == LOGIN_NOTE
+
+    def test_own_socket_only(
+        self, fake, home, installed, terminal, supported, capsys
+    ):
+        file_login(fake)
+        assert capsys.readouterr().err == LINK_LOGIN_NOTE
+
+    def test_own_socket_only_for_access_keys(
+        self, home, installed, terminal, supported, capsys
+    ):
+        configure(
+            aws_access_key_id=ACCESS_KEY, aws_secret_access_key=SECRET_KEY
+        )
+        assert capsys.readouterr().err == LINK_KEYS_NOTE
+
+    def test_a_link_to_nothing(
+        self, fake, home, installed, terminal, supported, capsys
+    ):
+        # A link left from an uninstall: linking again replaces it.
+        (home / '.aws' / 'credential-daemon.sock').symlink_to(home / 'nothing')
+        file_login(fake)
+        assert capsys.readouterr().err == LINK_LOGIN_NOTE
+
+    def test_linked(self, fake, home, installed, terminal, supported, capsys):
+        (home / '.aws' / 'credential-daemon.sock').symlink_to(installed)
+        file_login(fake)
+        assert capsys.readouterr().err == ''
+
+    def test_socket_variable_set_to_nothing(
+        self, fake, home, monkeypatch, installed, terminal, supported, capsys
+    ):
+        # The variable wins over the link, so the note doesn't name link.
+        missing = str(home / 'missing.sock')
+        monkeypatch.setenv('AWS_CREDENTIAL_DAEMON_SOCKET', missing)
+        file_login(fake, environ={'AWS_CREDENTIAL_DAEMON_SOCKET': missing})
+        assert capsys.readouterr().err == LOGIN_NOTE
 
 
 class TestNotShown:

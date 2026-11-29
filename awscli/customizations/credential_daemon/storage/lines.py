@@ -17,6 +17,7 @@ from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     INSTALL_COMMAND,
+    LINK_COMMAND,
     quoted_names,
     sso_without_role_reason,
 )
@@ -199,15 +200,20 @@ def switch_command(target):
     )
 
 
-def session_install_hint(cache_dir):
+def session_install_hint(cache_dir, only_link_missing=False):
     """The install hint after a sign-in kept its session in ``cache_dir``
-    (as messages show it)."""
-    return _install_hint(f'this session is stored unencrypted in {cache_dir}')
+    (as messages show it). ``only_link_missing``: the credential daemon is
+    installed but this user's socket isn't linked to it."""
+    return _install_hint(
+        f'this session is stored unencrypted in {cache_dir}',
+        only_link_missing=only_link_missing,
+    )
 
 
-def keys_install_hint(profile_name, path):
+def keys_install_hint(profile_name, path, only_link_missing=False):
     """The install hint after aws configure wrote ``profile_name``'s
-    long-term IAM access keys to ``path`` (as messages show it)."""
+    long-term IAM access keys to ``path`` (as messages show it).
+    ``only_link_missing`` as for ``session_install_hint``."""
     # "for new profiles": installing doesn't move these keys, because
     # aws configure stores keys in the credential daemon only for a new
     # profile. For example, [ci] keeps writing ~/.aws/credentials after
@@ -216,18 +222,30 @@ def keys_install_hint(profile_name, path):
         f'the IAM access keys for {quoted_names([profile_name])} are '
         f'stored unencrypted in {path}',
         for_new_profiles=True,
+        only_link_missing=only_link_missing,
     )
 
 
-def _install_hint(what, for_new_profiles=False):
+def _install_hint(what, for_new_profiles=False, only_link_missing=False):
     # Says it's a developer preview and not for production use, like the
     # notice install prints, but leaves out the docs link to stay one line.
-    available = (
-        'available for new profiles' if for_new_profiles else 'available'
-    )
+    if only_link_missing:
+        # For example, credsd runs system-wide at /run/credsd/credsd.sock
+        # but this user has no ~/.aws/credential-daemon.sock: installing
+        # again wouldn't help, and link would.
+        use = 'use it for new profiles' if for_new_profiles else 'use it'
+        offer = (
+            '(not for production use) is installed but isn\'t linked for '
+            f'this user. To {use}, run: {LINK_COMMAND}'
+        )
+    else:
+        available = (
+            'available for new profiles' if for_new_profiles else 'available'
+        )
+        offer = f'is {available} (not for production use): {INSTALL_COMMAND}'
     return (
         f'note: {what}. A developer preview of the AWS credential daemon '
-        f'is {available} (not for production use): {INSTALL_COMMAND}'
+        f'{offer}'
     )
 
 

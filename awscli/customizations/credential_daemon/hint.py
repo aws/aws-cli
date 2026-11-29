@@ -1,29 +1,15 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""A hint to install the credential daemon.
-
-Before the credential daemon is installed, ``aws login`` says, in a
-terminal, how to install it when it writes a session to a file, and
-``aws configure`` when it writes access keys to one::
-
-    note: this session is stored unencrypted in ~/.aws/login/cache. A
-    developer preview of the AWS credential daemon is available (not for
-    production use): aws configure credential-daemon install
-
-``credential_storage = file`` on the profile, or
-``AWS_CREDENTIAL_STORAGE = file``, turns it off, and so does a machine that
-``install`` has no release for. Commands that only use credentials, such as
-API calls, never show it.
-
-The texts are in ``storage.lines``.
-"""
+"""A hint to install the credential daemon."""
 
 import logging
+import os
 import sys
 
 from botocore.credential_daemon.discovery import (
     NoSocketPath,
     default_socket_path,
+    socket_override,
 )
 
 from awscli.customizations.credential_daemon.messages import (
@@ -33,6 +19,7 @@ from awscli.customizations.credential_daemon.messages import (
 from awscli.customizations.credential_daemon.platform import (
     install_supported,
 )
+from awscli.customizations.credential_daemon.sockets import own_socket_path
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.presence import (
     socket_path_present,
@@ -70,7 +57,12 @@ def print_session_install_hint(choice, cache_dir):
             or not _install_hint_applies()
         ):
             return
-        _print(lines.session_install_hint(display_path(cache_dir)))
+        _print(
+            lines.session_install_hint(
+                display_path(cache_dir),
+                only_link_missing=_only_the_link_is_missing(),
+            )
+        )
     except Exception as e:
         # A hint must never break the command.
         LOG.debug('Install hint failed: %s', e, exc_info=True)
@@ -102,7 +94,13 @@ def print_keys_install_hint(session, profile_name, path, choice=None):
             or not _install_hint_applies()
         ):
             return
-        _print(lines.keys_install_hint(profile_name, display_path(path)))
+        _print(
+            lines.keys_install_hint(
+                profile_name,
+                display_path(path),
+                only_link_missing=_only_the_link_is_missing(),
+            )
+        )
     except Exception as e:
         # A hint must never break the command.
         LOG.debug('Install hint failed: %s', e, exc_info=True)
@@ -125,3 +123,21 @@ def _credential_daemon_is_installed():
     # A link to nothing is what an uninstall leaves for other users, or a
     # container that mounts ~/.aws but not the socket.
     return socket_path_present(path)
+
+
+def _only_the_link_is_missing():
+    """Whether the credential daemon's own socket is there, which
+    ``aws configure credential-daemon link`` links to, while the socket
+    the CLI would dial isn't (``_credential_daemon_is_installed``).
+
+    Not when AWS_CREDENTIAL_DAEMON_SOCKET is set to an absolute path: it
+    wins over the link, so linking wouldn't help. A relative one counts as
+    unset, as discovery ignores it.
+    """
+    override = socket_override()
+    if override and os.path.isabs(override):
+        return False
+    # Only the path is looked at, as for the home link: nothing is dialed.
+    # For example, a socket file a stopped credential daemon left still
+    # names link, and link then says it isn't running and how to start it.
+    return socket_path_present(own_socket_path())

@@ -1,0 +1,703 @@
+{
+  "version":"2.0",
+  "metadata":{
+    "apiVersion":"2024-10-09",
+    "auth":["aws.auth#sigv4"],
+    "endpointPrefix":"appconfigcloudextension",
+    "jsonVersion":"1.1",
+    "protocol":"json",
+    "protocols":["json"],
+    "serviceFullName":"AWS AppConfig Cloud Extension",
+    "serviceId":"AppConfigCloudExtension",
+    "signatureVersion":"v4",
+    "signingName":"appconfig",
+    "targetPrefix":"AppConfig",
+    "uid":"appconfigcloudextension-2024-10-09"
+  },
+  "operations":{
+    "GetConfiguration":{
+      "name":"GetConfiguration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetConfigurationRequest"},
+      "output":{"shape":"GetConfigurationResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ServiceUnavailableException"},
+        {"shape":"RequestEntityTooLargeException"},
+        {"shape":"BadGatewayException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"UpgradeRequiredException"},
+        {"shape":"InternalServerException"},
+        {"shape":"LoopDetectedException"}
+      ],
+      "documentation":"<p>Returns the latest deployed configuration for an application, environment, and configuration profile, served from the Extension's local cache. The Extension keeps the cache current by polling AWS AppConfig in the background, so repeated calls don't call AWS AppConfig.</p>",
+      "readonly":true
+    },
+    "GetFlag":{
+      "name":"GetFlag",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetFlagRequest"},
+      "output":{"shape":"GetFlagResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ServiceUnavailableException"},
+        {"shape":"RequestEntityTooLargeException"},
+        {"shape":"BadGatewayException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"UpgradeRequiredException"},
+        {"shape":"InternalServerException"},
+        {"shape":"LoopDetectedException"}
+      ],
+      "documentation":"<p>Returns one flag of a feature flag configuration profile from the Extension's local cache. For a profile with variants, the flag's rules are evaluated locally against the request context.</p>",
+      "readonly":true
+    }
+  },
+  "shapes":{
+    "AccessDeniedException":{
+      "type":"structure",
+      "required":[
+        "message",
+        "reason"
+      ],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        },
+        "reason":{
+          "shape":"AccessDeniedReason",
+          "documentation":"<p>Why access was denied.</p>"
+        }
+      },
+      "documentation":"<p>Access was denied. The reason says whether AWS Cloud Extensions couldn't authenticate the caller, or a service the Extension calls denied it.</p>",
+      "exception":true
+    },
+    "AccessDeniedReason":{
+      "type":"string",
+      "documentation":"<p>The reasons access is denied.</p>",
+      "enum":[
+        "MISSING_AUTHENTICATION",
+        "SIGNATURE_EXPIRED",
+        "UNKNOWN_ACCESS_KEY",
+        "IAM_CREDENTIAL_USED",
+        "SIGNATURE_MISMATCH",
+        "ACCESS_DENIED_BY_REMOTE"
+      ]
+    },
+    "AllowedValues":{
+      "type":"list",
+      "member":{"shape":"String"},
+      "documentation":"<p>The values a member allows.</p>"
+    },
+    "BadGatewayException":{
+      "type":"structure",
+      "required":[
+        "message",
+        "reason"
+      ],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        },
+        "reason":{
+          "shape":"BadGatewayReason",
+          "documentation":"<p>Why no usable answer came back, and so what to fix.</p>"
+        },
+        "extension":{
+          "shape":"String",
+          "documentation":"<p>The Extension the request is for, when the reason concerns one.</p>"
+        },
+        "version":{
+          "shape":"String",
+          "documentation":"<p>The Extension's version, when the reason concerns one.</p>"
+        }
+      },
+      "documentation":"<p>No usable answer came back: from the service AWS Cloud Extensions retrieves its profile from, from the Extension, or from a service the Extension calls. The reason says what to do, such as fixing the profile or role, checking the Extension's settings, or using an earlier version of the Extension.</p>",
+      "exception":true,
+      "fault":true
+    },
+    "BadGatewayReason":{
+      "type":"string",
+      "documentation":"<p>The reasons no usable answer came back.</p>",
+      "enum":[
+        "PROFILE_NOT_FOUND",
+        "PROFILE_ACCESS_DENIED",
+        "PROFILE_RETRIEVAL_THROTTLED",
+        "PROFILE_RETRIEVAL_FAILED",
+        "PROFILE_UNREADABLE",
+        "EXTENSION_INVALID_RESPONSE",
+        "EXTENSION_CRASHED",
+        "EXTENSION_INITIALIZE_FAILED",
+        "EXTENSION_UNREADABLE",
+        "EXTENSION_LOAD_FAILED",
+        "REMOTE_UNREACHABLE"
+      ]
+    },
+    "Boolean":{
+      "type":"boolean",
+      "box":true
+    },
+    "ConfigurationContent":{
+      "type":"blob",
+      "documentation":"<p>The content of a deployed AWS AppConfig configuration.</p>"
+    },
+    "ConfigurationIdentifier":{
+      "type":"string",
+      "documentation":"<p>The name or ID of an AWS AppConfig configuration profile.</p>",
+      "max":128,
+      "min":1
+    },
+    "Constraint":{
+      "type":"structure",
+      "members":{
+        "required":{
+          "shape":"Boolean",
+          "documentation":"<p>The member is @required and missing. Always true when set.</p>"
+        },
+        "type":{
+          "shape":"TypeConstraint",
+          "documentation":"<p>The value is not the member's type.</p>"
+        },
+        "length":{
+          "shape":"LengthConstraint",
+          "documentation":"<p>The value's length is outside @length.</p>"
+        },
+        "range":{
+          "shape":"RangeConstraint",
+          "documentation":"<p>The value is outside @range.</p>"
+        },
+        "pattern":{
+          "shape":"PatternConstraint",
+          "documentation":"<p>The value doesn't match @pattern.</p>"
+        },
+        "enum":{
+          "shape":"EnumConstraint",
+          "documentation":"<p>The value is not one of the enum's values.</p>"
+        },
+        "union":{
+          "shape":"Boolean",
+          "documentation":"<p>The union sets no member or more than one. Always true when set.</p>"
+        }
+      },
+      "documentation":"<p>The constraint a value failed, named for the Smithy trait or rule that declares it, with what it allows.</p>",
+      "union":true
+    },
+    "Double":{
+      "type":"double",
+      "box":true
+    },
+    "EnumConstraint":{
+      "type":"structure",
+      "required":["allowed"],
+      "members":{
+        "allowed":{
+          "shape":"AllowedValues",
+          "documentation":"<p>The values allowed.</p>"
+        }
+      },
+      "documentation":"<p>The value is not one of the allowed values.</p>"
+    },
+    "FieldConstraint":{
+      "type":"structure",
+      "required":[
+        "field",
+        "constraint"
+      ],
+      "members":{
+        "field":{
+          "shape":"String",
+          "documentation":"<p>The member's path from the input: a.b for a nested member, a[0] for a list element, a[key] for a map value.</p>"
+        },
+        "value":{
+          "shape":"String",
+          "documentation":"<p>The value as sent. It is omitted for a missing member, a length or union failure, and a @sensitive member.</p>"
+        },
+        "constraint":{
+          "shape":"Constraint",
+          "documentation":"<p>The constraint the value failed.</p>"
+        }
+      },
+      "documentation":"<p>A member whose value failed one of its constraints.</p>"
+    },
+    "FlagAttributeKey":{
+      "type":"string",
+      "documentation":"<p>The key of a flag attribute.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z][a-zA-Z\\d_-]{0,63}"
+    },
+    "FlagAttributeNumberList":{
+      "type":"list",
+      "member":{"shape":"Double"},
+      "documentation":"<p>A list of number attribute values.</p>"
+    },
+    "FlagAttributeStringList":{
+      "type":"list",
+      "member":{"shape":"String"},
+      "documentation":"<p>A list of string attribute values.</p>"
+    },
+    "FlagAttributeValue":{
+      "type":"structure",
+      "members":{
+        "string":{
+          "shape":"String",
+          "documentation":"<p>A string attribute value.</p>"
+        },
+        "number":{
+          "shape":"Double",
+          "documentation":"<p>A number attribute value.</p>"
+        },
+        "boolean":{
+          "shape":"Boolean",
+          "documentation":"<p>A boolean attribute value.</p>"
+        },
+        "stringList":{
+          "shape":"FlagAttributeStringList",
+          "documentation":"<p>A list of strings attribute value.</p>"
+        },
+        "numberList":{
+          "shape":"FlagAttributeNumberList",
+          "documentation":"<p>A list of numbers attribute value.</p>"
+        }
+      },
+      "documentation":"<p>A flag attribute value. Exactly one member is set, according to the attribute's type.</p>",
+      "union":true
+    },
+    "FlagAttributes":{
+      "type":"map",
+      "key":{"shape":"FlagAttributeKey"},
+      "value":{"shape":"FlagAttributeValue"},
+      "documentation":"<p>A flag's attribute values, by attribute key. Attributes whose keys don't match FlagAttributeKey are left out.</p>"
+    },
+    "FlagKey":{
+      "type":"string",
+      "documentation":"<p>The key of a flag in a feature flag configuration profile.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z][a-zA-Z\\d_-]{0,63}"
+    },
+    "GetConfigurationRequest":{
+      "type":"structure",
+      "required":[
+        "application",
+        "environment",
+        "configuration"
+      ],
+      "members":{
+        "application":{
+          "shape":"Identifier",
+          "documentation":"<p>The name or ID of the AWS AppConfig application.</p>"
+        },
+        "environment":{
+          "shape":"Identifier",
+          "documentation":"<p>The name or ID of the AWS AppConfig environment the configuration is deployed to.</p>"
+        },
+        "configuration":{
+          "shape":"ConfigurationIdentifier",
+          "documentation":"<p>The name or ID of the AWS AppConfig configuration profile.</p>"
+        }
+      },
+      "documentation":"<p>The input of GetConfiguration.</p>"
+    },
+    "GetConfigurationResponse":{
+      "type":"structure",
+      "required":[
+        "content",
+        "contentType",
+        "revision"
+      ],
+      "members":{
+        "content":{
+          "shape":"ConfigurationContent",
+          "documentation":"<p>The deployed configuration's content. For a feature flag profile, the flags rendered as JSON without request context.</p>"
+        },
+        "contentType":{
+          "shape":"String",
+          "documentation":"<p>The content type of the deployed configuration, such as application/json.</p>"
+        },
+        "revision":{
+          "shape":"String",
+          "documentation":"<p>A value that changes whenever the served content changes. Compare it with an earlier value to detect a change.</p>"
+        },
+        "versionLabel":{
+          "shape":"String",
+          "documentation":"<p>The label of the deployed configuration version, present only when the version has a label.</p>"
+        }
+      },
+      "documentation":"<p>The output of GetConfiguration.</p>"
+    },
+    "GetFlagRequest":{
+      "type":"structure",
+      "required":[
+        "application",
+        "environment",
+        "configuration",
+        "flag"
+      ],
+      "members":{
+        "application":{
+          "shape":"Identifier",
+          "documentation":"<p>The name or ID of the AWS AppConfig application.</p>"
+        },
+        "environment":{
+          "shape":"Identifier",
+          "documentation":"<p>The name or ID of the AWS AppConfig environment the configuration is deployed to.</p>"
+        },
+        "configuration":{
+          "shape":"ConfigurationIdentifier",
+          "documentation":"<p>The name or ID of the feature flag configuration profile.</p>"
+        },
+        "flag":{
+          "shape":"FlagKey",
+          "documentation":"<p>The key of the flag to return.</p>"
+        },
+        "context":{
+          "shape":"RequestContext",
+          "documentation":"<p>The request context that the flag's variant rules are evaluated against.</p>"
+        }
+      },
+      "documentation":"<p>The input of GetFlag.</p>"
+    },
+    "GetFlagResponse":{
+      "type":"structure",
+      "required":["enabled"],
+      "members":{
+        "enabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Whether the flag is enabled.</p>"
+        },
+        "variant":{
+          "shape":"String",
+          "documentation":"<p>The name of the variant the request context matched, absent when the flag has no variants.</p>"
+        },
+        "attributes":{
+          "shape":"FlagAttributes",
+          "documentation":"<p>The flag's attribute values, by attribute key, absent when the flag has none.</p>"
+        }
+      },
+      "documentation":"<p>The output of GetFlag.</p>"
+    },
+    "Identifier":{
+      "type":"string",
+      "documentation":"<p>The name or ID of an AWS AppConfig application or environment.</p>",
+      "max":64,
+      "min":1
+    },
+    "Integer":{
+      "type":"integer",
+      "box":true
+    },
+    "InternalServerException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        }
+      },
+      "documentation":"<p>An unexpected internal error occurred. Retry the request.</p>",
+      "exception":true,
+      "fault":true,
+      "retryable":{"throttling":false}
+    },
+    "LengthConstraint":{
+      "type":"structure",
+      "required":["tested"],
+      "members":{
+        "min":{
+          "shape":"Long",
+          "documentation":"<p>The shortest length allowed.</p>"
+        },
+        "max":{
+          "shape":"Long",
+          "documentation":"<p>The longest length allowed.</p>"
+        },
+        "tested":{
+          "shape":"Long",
+          "documentation":"<p>The value's length.</p>"
+        }
+      },
+      "documentation":"<p>The value's length is outside the allowed range.</p>"
+    },
+    "Long":{
+      "type":"long",
+      "box":true
+    },
+    "LoopDetectedException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        }
+      },
+      "documentation":"<p>The request is part of a chain of calls that loops back through AWS Cloud Extensions.</p>",
+      "exception":true,
+      "fault":true
+    },
+    "PatternConstraint":{
+      "type":"structure",
+      "required":["pattern"],
+      "members":{
+        "pattern":{
+          "shape":"String",
+          "documentation":"<p>The pattern the value must match.</p>"
+        }
+      },
+      "documentation":"<p>The value doesn't match the required pattern.</p>"
+    },
+    "RangeConstraint":{
+      "type":"structure",
+      "members":{
+        "min":{
+          "shape":"Double",
+          "documentation":"<p>The smallest value allowed.</p>"
+        },
+        "max":{
+          "shape":"Double",
+          "documentation":"<p>The largest value allowed.</p>"
+        }
+      },
+      "documentation":"<p>The value is outside the allowed range.</p>"
+    },
+    "RequestContext":{
+      "type":"map",
+      "key":{"shape":"RequestContextKey"},
+      "value":{"shape":"RequestContextValue"},
+      "documentation":"<p>Request context values that variant rules read, by context key.</p>",
+      "max":100,
+      "min":0
+    },
+    "RequestContextKey":{
+      "type":"string",
+      "documentation":"<p>A request context key that variant rules can read.</p>",
+      "max":1024,
+      "min":0
+    },
+    "RequestContextValue":{
+      "type":"string",
+      "documentation":"<p>A request context value, used as sent. A value that a rule reads as a timestamp is invalid when it contains :: or null.</p>",
+      "max":1024,
+      "min":0
+    },
+    "RequestEntityTooLargeException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        }
+      },
+      "documentation":"<p>The request body is larger than AWS Cloud Extensions accepts.</p>",
+      "exception":true
+    },
+    "SemanticError":{
+      "type":"structure",
+      "required":["problem"],
+      "members":{
+        "problem":{
+          "shape":"String",
+          "documentation":"<p>An UPPER_SNAKE code for what was wrong.</p>"
+        },
+        "item":{
+          "shape":"String",
+          "documentation":"<p>The member or item the problem concerns.</p>"
+        },
+        "value":{
+          "shape":"String",
+          "documentation":"<p>The value the problem concerns.</p>"
+        }
+      },
+      "documentation":"<p>A request the Extension refused for a reason of its own, named by problem.</p>"
+    },
+    "ServiceUnavailableException":{
+      "type":"structure",
+      "required":[
+        "message",
+        "reason"
+      ],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        },
+        "reason":{
+          "shape":"ServiceUnavailableReason",
+          "documentation":"<p>Why the request can't be served now.</p>"
+        },
+        "extension":{
+          "shape":"String",
+          "documentation":"<p>The Extension the request is for, when the reason concerns one.</p>"
+        }
+      },
+      "documentation":"<p>AWS Cloud Extensions can't serve the request now. Retry it.</p>",
+      "exception":true,
+      "fault":true,
+      "retryable":{"throttling":false}
+    },
+    "ServiceUnavailableReason":{
+      "type":"string",
+      "documentation":"<p>The reasons AWS Cloud Extensions can't serve a request now.</p>",
+      "enum":[
+        "PROFILE_LOADING",
+        "EXTENSION_LOADING",
+        "EXTENSION_REMOVED",
+        "EXTENSION_RELOADED",
+        "EXTENSION_EXITED",
+        "RUNTIME_SHUTTING_DOWN",
+        "SECRET_KEY_UNAVAILABLE"
+      ]
+    },
+    "String":{"type":"string"},
+    "ThrottlingException":{
+      "type":"structure",
+      "required":[
+        "message",
+        "reason",
+        "extension"
+      ],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        },
+        "reason":{
+          "shape":"ThrottlingReason",
+          "documentation":"<p>What throttled the call.</p>"
+        },
+        "retryAfterSeconds":{
+          "shape":"Integer",
+          "documentation":"<p>Not set by AWS SDK clients: AWS Cloud Extensions sends the retry delay, in seconds, only in the Retry-After response header.</p>"
+        },
+        "extension":{
+          "shape":"String",
+          "documentation":"<p>The Extension the call is for.</p>"
+        }
+      },
+      "documentation":"<p>The call was throttled. Retry after the time Retry-After gives, when it is set. The reason says what throttled it.</p>",
+      "exception":true,
+      "retryable":{"throttling":true}
+    },
+    "ThrottlingReason":{
+      "type":"string",
+      "documentation":"<p>The sources of throttling.</p>",
+      "enum":[
+        "THROTTLED_BY_RUNTIME",
+        "THROTTLED_BY_REMOTE"
+      ]
+    },
+    "TypeConstraint":{
+      "type":"structure",
+      "required":["expected"],
+      "members":{
+        "expected":{
+          "shape":"String",
+          "documentation":"<p>The Smithy type the value must have, such as integer or timestamp.</p>"
+        }
+      },
+      "documentation":"<p>The value is not of the member's type.</p>"
+    },
+    "UpgradeRequiredException":{
+      "type":"structure",
+      "required":[
+        "message",
+        "reason",
+        "extension",
+        "version"
+      ],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        },
+        "reason":{
+          "shape":"UpgradeRequiredReason",
+          "documentation":"<p>What needs the newer version.</p>"
+        },
+        "extension":{
+          "shape":"String",
+          "documentation":"<p>The Extension the request is for.</p>"
+        },
+        "version":{
+          "shape":"String",
+          "documentation":"<p>The Extension's version.</p>"
+        }
+      },
+      "documentation":"<p>The Extension needs a newer version of AWS Cloud Extensions. Upgrade it, or use an earlier version of the Extension.</p>",
+      "exception":true
+    },
+    "UpgradeRequiredReason":{
+      "type":"string",
+      "documentation":"<p>The reasons an Extension needs a newer version of AWS Cloud Extensions.</p>",
+      "enum":[
+        "EXTENSION_REQUIRES_RUNTIME_UPGRADE",
+        "AUTHENTICATION_REQUIRES_RUNTIME_UPGRADE"
+      ]
+    },
+    "ValidationError":{
+      "type":"structure",
+      "members":{
+        "fieldConstraint":{
+          "shape":"FieldConstraint",
+          "documentation":"<p>A member's value failed a constraint the model declares.</p>"
+        },
+        "semanticError":{
+          "shape":"SemanticError",
+          "documentation":"<p>A request the Extension refused for a reason of its own.</p>"
+        }
+      },
+      "documentation":"<p>One validation failure: either a constraint a member failed, or a semantic error.</p>",
+      "union":true
+    },
+    "ValidationErrors":{
+      "type":"list",
+      "member":{"shape":"ValidationError"},
+      "documentation":"<p>The validation failures of a request.</p>"
+    },
+    "ValidationException":{
+      "type":"structure",
+      "required":[
+        "message",
+        "reason"
+      ],
+      "members":{
+        "message":{
+          "shape":"String",
+          "documentation":"<p>A description of the error.</p>"
+        },
+        "reason":{
+          "shape":"ValidationExceptionReason",
+          "documentation":"<p>Why the request is invalid.</p>"
+        },
+        "errors":{
+          "shape":"ValidationErrors",
+          "documentation":"<p>The failures, when reason is FIELD_VALIDATION_FAILED. A configuration or flag that doesn't exist is a semanticError with problem RESOURCE_NOT_FOUND or FLAG_NOT_FOUND.</p>"
+        }
+      },
+      "documentation":"<p>The request does not fit the operation's model. The message describes every failure and may change; read reason and errors to act on them.</p>",
+      "exception":true
+    },
+    "ValidationExceptionReason":{
+      "type":"string",
+      "documentation":"<p>The reasons a request is invalid.</p>",
+      "enum":[
+        "FIELD_VALIDATION_FAILED",
+        "CANNOT_PARSE",
+        "UNKNOWN_OPERATION"
+      ]
+    }
+  },
+  "documentation":"<p>Serves AWS AppConfig configurations and feature flags from a local cache through the AWS Cloud Extensions runtime. By default, send requests to http://localhost:5333/appconfig.</p>"
+}

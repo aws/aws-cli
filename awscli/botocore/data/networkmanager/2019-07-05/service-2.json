@@ -349,6 +349,63 @@
       ],
       "documentation":"<p>Creates an Amazon Web Services site-to-site VPN attachment on an edge location of a core network.</p>"
     },
+    "CreateSseConnect":{
+      "name":"CreateSseConnect",
+      "http":{
+        "method":"POST",
+        "requestUri":"/sse-connects"
+      },
+      "input":{"shape":"CreateSseConnectRequest"},
+      "output":{"shape":"CreateSseConnectResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
+        {"shape":"DryRunOperation"}
+      ],
+      "documentation":"<p>Creates an Amazon VPC SSE connect (SSE connect). An SSE connect sends traffic from your Amazon Web Services Transit Gateway or Amazon Web Services Cloud WAN network through a third-party Security Service Edge (SSE) provider for inspection, policy enforcement, and internet egress.</p> <p>You can create one SSE connect for each SSE provider in your account. The SSE provider must be available in each Amazon Web Services Region that you specify. To find these Regions, use <a>ListSSERegions</a>.</p>"
+    },
+    "CreateSseConnectAttachment":{
+      "name":"CreateSseConnectAttachment",
+      "http":{
+        "method":"POST",
+        "requestUri":"/sse-connect-attachments"
+      },
+      "input":{"shape":"CreateSseConnectAttachmentRequest"},
+      "output":{"shape":"CreateSseConnectAttachmentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Creates an attachment between an SSE connect and a Cloud WAN core network. A core network uses a single attachment to an SSE connect for all Regions, so you don't specify an edge location. The SSE connect must be in the <code>AVAILABLE</code> state.</p> <p>The attachment propagates default routes (<code>0.0.0.0/0</code> and <code>::/0</code>) toward your core network. To send traffic to the SSE provider, place the attachment in a network function group and use a <code>send-to</code> segment action in your core network policy.</p>"
+    },
+    "CreateSseConnectTransitGatewayAttachment":{
+      "name":"CreateSseConnectTransitGatewayAttachment",
+      "http":{
+        "method":"POST",
+        "requestUri":"/sse-connect-tgw-attachments"
+      },
+      "input":{"shape":"CreateSseConnectTransitGatewayAttachmentRequest"},
+      "output":{"shape":"CreateSseConnectTransitGatewayAttachmentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
+        {"shape":"DryRunOperation"}
+      ],
+      "documentation":"<p>Creates an attachment between an SSE connect and a transit gateway. The attachment is in the Region of the transit gateway, which doesn't need to be one of the Regions of the SSE connect. The SSE connect must be in the <code>AVAILABLE</code> state.</p> <p>If another account owns the transit gateway, the attachment is in the <code>PENDING_ATTACHMENT_ACCEPTANCE</code> state until the transit gateway owner accepts it. You can't change the transit gateway of an attachment.</p>"
+    },
     "CreateTransitGatewayPeering":{
       "name":"CreateTransitGatewayPeering",
       "http":{
@@ -636,6 +693,44 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Deletes an existing site. The site cannot be associated with any device or link.</p>"
+    },
+    "DeleteSseConnect":{
+      "name":"DeleteSseConnect",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/sse-connects/{SseConnectId}"
+      },
+      "input":{"shape":"DeleteSseConnectRequest"},
+      "output":{"shape":"DeleteSseConnectResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
+        {"shape":"DryRunOperation"}
+      ],
+      "documentation":"<p>Deletes an SSE connect. You must delete all attachments of the SSE connect before you delete it. Deleting an SSE connect doesn't cancel your subscription with the SSE provider.</p>"
+    },
+    "DeleteSseConnectTransitGatewayAttachment":{
+      "name":"DeleteSseConnectTransitGatewayAttachment",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/sse-connect-tgw-attachments/{SseConnectTransitGatewayAttachmentId}"
+      },
+      "input":{"shape":"DeleteSseConnectTransitGatewayAttachmentRequest"},
+      "output":{"shape":"DeleteSseConnectTransitGatewayAttachmentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
+        {"shape":"DryRunOperation"}
+      ],
+      "documentation":"<p>Deletes an SSE connect transit gateway attachment. Before you delete the attachment, update the transit gateway route tables that direct traffic to it.</p>"
     },
     "DeregisterTransitGateway":{
       "name":"DeregisterTransitGateway",
@@ -1205,6 +1300,74 @@
       ],
       "documentation":"<p>Gets information about one or more of your sites in a global network.</p>"
     },
+    "GetSseConnect":{
+      "name":"GetSseConnect",
+      "http":{
+        "method":"GET",
+        "requestUri":"/sse-connects/{SseConnectId}"
+      },
+      "input":{"shape":"GetSseConnectRequest"},
+      "output":{"shape":"GetSseConnectResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns information about an SSE connect, including its state, link status, Regions, and peer health.</p>"
+    },
+    "GetSseConnectAttachment":{
+      "name":"GetSseConnectAttachment",
+      "http":{
+        "method":"GET",
+        "requestUri":"/sse-connect-attachments/{attachmentId}"
+      },
+      "input":{"shape":"GetSseConnectAttachmentRequest"},
+      "output":{"shape":"GetSseConnectAttachmentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns information about an attachment between an SSE connect and a Cloud WAN core network.</p>"
+    },
+    "GetSseConnectRoutes":{
+      "name":"GetSseConnectRoutes",
+      "http":{
+        "method":"POST",
+        "requestUri":"/sse-connects/{SseConnectId}/routes"
+      },
+      "input":{"shape":"GetSseConnectRoutesRequest"},
+      "output":{"shape":"GetSseConnectRoutesResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the routes of an SSE connect in a Region. You can filter the routes by destination CIDR block or by route destination. Results are paginated. Use the <code>NextToken</code> parameter to retrieve additional results.</p>"
+    },
+    "GetSseConnectTransitGatewayAttachment":{
+      "name":"GetSseConnectTransitGatewayAttachment",
+      "http":{
+        "method":"GET",
+        "requestUri":"/sse-connect-tgw-attachments/{SseConnectTransitGatewayAttachmentId}"
+      },
+      "input":{"shape":"GetSseConnectTransitGatewayAttachmentRequest"},
+      "output":{"shape":"GetSseConnectTransitGatewayAttachmentResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns information about an SSE connect transit gateway attachment, including the ID of the underlying transit gateway attachment.</p>"
+    },
     "GetTransitGatewayConnectPeerAssociations":{
       "name":"GetTransitGatewayConnectPeerAssociations",
       "http":{
@@ -1517,6 +1680,55 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Lists the peerings for a core network.</p>"
+    },
+    "ListSSERegions":{
+      "name":"ListSSERegions",
+      "http":{
+        "method":"GET",
+        "requestUri":"/sse-regions"
+      },
+      "input":{"shape":"ListSSERegionsRequest"},
+      "output":{"shape":"ListSSERegionsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the Regions where an SSE provider is available. You can specify these Regions when you create or update an SSE connect. Results are paginated. Use the <code>NextToken</code> parameter to retrieve additional results.</p>"
+    },
+    "ListSseConnectTransitGatewayAttachments":{
+      "name":"ListSseConnectTransitGatewayAttachments",
+      "http":{
+        "method":"GET",
+        "requestUri":"/sse-connect-tgw-attachments"
+      },
+      "input":{"shape":"ListSseConnectTransitGatewayAttachmentsRequest"},
+      "output":{"shape":"ListSseConnectTransitGatewayAttachmentsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the SSE connect transit gateway attachments in your account. You can return only the attachments of a specific SSE connect. Results are paginated. Use the <code>NextToken</code> parameter to retrieve additional results.</p>"
+    },
+    "ListSseConnects":{
+      "name":"ListSseConnects",
+      "http":{
+        "method":"GET",
+        "requestUri":"/sse-connects"
+      },
+      "input":{"shape":"ListSseConnectsRequest"},
+      "output":{"shape":"ListSseConnectsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the SSE connects in your account. Results are paginated. Use the <code>NextToken</code> parameter to retrieve additional results.</p>"
     },
     "ListTagsForResource":{
       "name":"ListTagsForResource",
@@ -1918,6 +2130,25 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Updates the information for an existing site. To remove information for any of the parameters, specify an empty string.</p>"
+    },
+    "UpdateSseConnect":{
+      "name":"UpdateSseConnect",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/sse-connects/{SseConnectId}"
+      },
+      "input":{"shape":"UpdateSseConnectRequest"},
+      "output":{"shape":"UpdateSseConnectResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
+        {"shape":"DryRunOperation"}
+      ],
+      "documentation":"<p>Updates the description or the Regions of an SSE connect. Specify at least one of <code>Description</code> or <code>SseRegions</code>. You can't change the SSE provider. The SSE connect must be in the <code>AVAILABLE</code> state.</p> <p>You can't remove a Region while a core network is attached to the SSE connect in that Region. Update the core network attachment first.</p>"
     },
     "UpdateVpcAttachment":{
       "name":"UpdateVpcAttachment",
@@ -4159,6 +4390,129 @@
         }
       }
     },
+    "CreateSseConnectAttachmentRequest":{
+      "type":"structure",
+      "required":[
+        "CoreNetworkId",
+        "SseConnectArn"
+      ],
+      "members":{
+        "CoreNetworkId":{
+          "shape":"CoreNetworkId",
+          "documentation":"<p>The ID of the core network to attach to the SSE connect.</p>"
+        },
+        "SseConnectArn":{
+          "shape":"SseConnectArn",
+          "documentation":"<p>The ARN of the SSE connect.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags to apply to the attachment.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same client token, the operation returns the result of the original request instead of creating another resource.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateSseConnectAttachmentResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnectAttachment":{
+          "shape":"SseConnectAttachment",
+          "documentation":"<p>Information about the SSE connect core network attachment.</p>"
+        }
+      }
+    },
+    "CreateSseConnectRequest":{
+      "type":"structure",
+      "required":[
+        "SseRegions",
+        "SseVendor"
+      ],
+      "members":{
+        "Description":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>A description of the SSE connect.</p>"
+        },
+        "SseRegions":{
+          "shape":"SseRegionNameList",
+          "documentation":"<p>The Regions where the SSE connect peers with the SSE provider. You must specify at least two Regions, and the SSE provider must be available in each Region.</p>"
+        },
+        "SseVendor":{
+          "shape":"SseVendor",
+          "documentation":"<p>The SSE provider to connect to. You can't change the SSE provider after you create the SSE connect.</p>"
+        },
+        "SseLicenseModel":{
+          "shape":"SseLicenseModel",
+          "documentation":"<p>How you subscribe to the SSE provider. Valid values:</p> <ul> <li> <p> <code>BRING_YOUR_OWN_LICENSE</code> – You have an agreement directly with the SSE provider. This is the default.</p> </li> <li> <p> <code>AWS_MARKETPLACE</code> – You subscribed to the SSE provider through Amazon Web Services Marketplace.</p> </li> </ul>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>AccessDeniedException</code>.</p>",
+          "box":true
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags to apply to the SSE connect.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same client token, the operation returns the result of the original request instead of creating another resource.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateSseConnectResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnect":{
+          "shape":"SseConnect",
+          "documentation":"<p>Information about the SSE connect.</p>"
+        }
+      }
+    },
+    "CreateSseConnectTransitGatewayAttachmentRequest":{
+      "type":"structure",
+      "required":[
+        "SseConnectId",
+        "TransitGatewayArn"
+      ],
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect.</p>"
+        },
+        "TransitGatewayArn":{
+          "shape":"TransitGatewayArn",
+          "documentation":"<p>The ARN of the transit gateway to attach.</p>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>AccessDeniedException</code>.</p>",
+          "box":true
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags to apply to the attachment.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same client token, the operation returns the result of the original request instead of creating another resource.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateSseConnectTransitGatewayAttachmentResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnectTransitGatewayAttachment":{
+          "shape":"SseConnectTransitGatewayAttachment",
+          "documentation":"<p>Information about the SSE connect transit gateway attachment.</p>"
+        }
+      }
+    },
     "CreateTransitGatewayPeeringRequest":{
       "type":"structure",
       "required":[
@@ -4665,6 +5019,62 @@
         }
       }
     },
+    "DeleteSseConnectRequest":{
+      "type":"structure",
+      "required":["SseConnectId"],
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect to delete.</p>",
+          "location":"uri",
+          "locationName":"SseConnectId"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>AccessDeniedException</code>.</p>",
+          "box":true,
+          "location":"querystring",
+          "locationName":"dryRun"
+        }
+      }
+    },
+    "DeleteSseConnectResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnect":{
+          "shape":"SseConnect",
+          "documentation":"<p>Information about the SSE connect.</p>"
+        }
+      }
+    },
+    "DeleteSseConnectTransitGatewayAttachmentRequest":{
+      "type":"structure",
+      "required":["SseConnectTransitGatewayAttachmentId"],
+      "members":{
+        "SseConnectTransitGatewayAttachmentId":{
+          "shape":"SseConnectTransitGatewayAttachmentId",
+          "documentation":"<p>The ID of the SSE connect transit gateway attachment to delete.</p>",
+          "location":"uri",
+          "locationName":"SseConnectTransitGatewayAttachmentId"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>AccessDeniedException</code>.</p>",
+          "box":true,
+          "location":"querystring",
+          "locationName":"dryRun"
+        }
+      }
+    },
+    "DeleteSseConnectTransitGatewayAttachmentResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnectTransitGatewayAttachment":{
+          "shape":"SseConnectTransitGatewayAttachment",
+          "documentation":"<p>Information about the SSE connect transit gateway attachment.</p>"
+        }
+      }
+    },
     "DeregisterTransitGatewayRequest":{
       "type":"structure",
       "required":[
@@ -4995,6 +5405,16 @@
           "documentation":"<p>The transit gateway Connect peer association.</p>"
         }
       }
+    },
+    "DryRunOperation":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{"shape":"ServerSideString"}
+      },
+      "documentation":"<p>You have the required permissions. You specified the <code>DryRun</code> parameter, so the request didn't run.</p>",
+      "error":{"httpStatusCode":412},
+      "exception":true
     },
     "EdgeOverride":{
       "type":"structure",
@@ -6124,6 +6544,118 @@
         }
       }
     },
+    "GetSseConnectAttachmentRequest":{
+      "type":"structure",
+      "required":["AttachmentId"],
+      "members":{
+        "AttachmentId":{
+          "shape":"AttachmentId",
+          "documentation":"<p>The ID of the attachment.</p>",
+          "location":"uri",
+          "locationName":"attachmentId"
+        }
+      }
+    },
+    "GetSseConnectAttachmentResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnectAttachment":{
+          "shape":"SseConnectAttachment",
+          "documentation":"<p>Information about the SSE connect core network attachment.</p>"
+        }
+      }
+    },
+    "GetSseConnectRequest":{
+      "type":"structure",
+      "required":["SseConnectId"],
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect.</p>",
+          "location":"uri",
+          "locationName":"SseConnectId"
+        }
+      }
+    },
+    "GetSseConnectResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnect":{
+          "shape":"SseConnect",
+          "documentation":"<p>Information about the SSE connect.</p>"
+        }
+      }
+    },
+    "GetSseConnectRoutesRequest":{
+      "type":"structure",
+      "required":[
+        "SseConnectId",
+        "RegionName"
+      ],
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect.</p>",
+          "location":"uri",
+          "locationName":"SseConnectId"
+        },
+        "RegionName":{
+          "shape":"ExternalRegionCode",
+          "documentation":"<p>The Region to return routes for. The Region must be one of the Regions of the SSE connect or a Region where the SSE connect has an attachment.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        },
+        "DestinationFilters":{
+          "shape":"SseConnectRouteDestinationFilterMap",
+          "documentation":"<p>Filters the routes by route destination. A route matches a filter if any of its destinations has one of the filter values. If you specify more than one filter, a route must match all of them. The following filters are supported:</p> <ul> <li> <p> <code>sse-connect-transit-gateway-attachment-id</code> – The ID of an SSE connect transit gateway attachment.</p> </li> <li> <p> <code>sse-connect-core-network-attachment-id</code> – The ID of an SSE connect core network attachment.</p> </li> <li> <p> <code>sse-region</code> – The Region of the SSE provider destination.</p> </li> <li> <p> <code>sse-vendor</code> – The SSE provider of the destination.</p> </li> <li> <p> <code>sse-route-type</code> – The type of SSE provider route, <code>DEFAULT</code> or <code>SNAT</code>.</p> </li> </ul>"
+        },
+        "ExactCidrMatches":{
+          "shape":"SseConnectRouteCidrMatchList",
+          "documentation":"<p>Returns only the routes whose destination CIDR block exactly matches one of these CIDR blocks.</p>"
+        }
+      }
+    },
+    "GetSseConnectRoutesResponse":{
+      "type":"structure",
+      "required":["Routes"],
+      "members":{
+        "Routes":{
+          "shape":"SseConnectRouteList",
+          "documentation":"<p>The routes.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "GetSseConnectTransitGatewayAttachmentRequest":{
+      "type":"structure",
+      "required":["SseConnectTransitGatewayAttachmentId"],
+      "members":{
+        "SseConnectTransitGatewayAttachmentId":{
+          "shape":"SseConnectTransitGatewayAttachmentId",
+          "documentation":"<p>The ID of the SSE connect transit gateway attachment.</p>",
+          "location":"uri",
+          "locationName":"SseConnectTransitGatewayAttachmentId"
+        }
+      }
+    },
+    "GetSseConnectTransitGatewayAttachmentResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnectTransitGatewayAttachment":{
+          "shape":"SseConnectTransitGatewayAttachment",
+          "documentation":"<p>Information about the SSE connect transit gateway attachment.</p>"
+        }
+      }
+    },
     "GetTransitGatewayConnectPeerAssociationsRequest":{
       "type":"structure",
       "required":["GlobalNetworkId"],
@@ -7088,6 +7620,112 @@
         "Peerings":{
           "shape":"PeeringList",
           "documentation":"<p>Lists the transit gateway peerings for the <code>ListPeerings</code> request.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListSSERegionsRequest":{
+      "type":"structure",
+      "required":["SseVendor"],
+      "members":{
+        "SseVendor":{
+          "shape":"SseVendor",
+          "documentation":"<p>The SSE provider.</p>",
+          "location":"querystring",
+          "locationName":"sseVendor"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListSSERegionsResponse":{
+      "type":"structure",
+      "required":["Regions"],
+      "members":{
+        "Regions":{
+          "shape":"ExternalRegionCodeList",
+          "documentation":"<p>The Regions where the SSE provider is available.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListSseConnectTransitGatewayAttachmentsRequest":{
+      "type":"structure",
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of an SSE connect. If you specify this parameter, only the attachments of this SSE connect are returned.</p>",
+          "location":"querystring",
+          "locationName":"sseConnectId"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListSseConnectTransitGatewayAttachmentsResponse":{
+      "type":"structure",
+      "required":["SseConnectTransitGatewayAttachments"],
+      "members":{
+        "SseConnectTransitGatewayAttachments":{
+          "shape":"SseConnectTransitGatewayAttachmentList",
+          "documentation":"<p>The SSE connect transit gateway attachments.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListSseConnectsRequest":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListSseConnectsResponse":{
+      "type":"structure",
+      "required":["SseConnects"],
+      "members":{
+        "SseConnects":{
+          "shape":"SseConnectList",
+          "documentation":"<p>The SSE connects.</p>"
         },
         "NextToken":{
           "shape":"NextToken",
@@ -8479,6 +9117,378 @@
       },
       "documentation":"<p>Creates a site-to-site VPN attachment.</p>"
     },
+    "SseConnect":{
+      "type":"structure",
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect.</p>"
+        },
+        "SseConnectArn":{
+          "shape":"SseConnectArn",
+          "documentation":"<p>The ARN of the SSE connect.</p>"
+        },
+        "Description":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The description of the SSE connect.</p>"
+        },
+        "SseRegions":{
+          "shape":"SseRegionList",
+          "documentation":"<p>The Regions where the SSE connect peers with the SSE provider, and the peer health in each Region.</p>"
+        },
+        "AttachmentRegions":{
+          "shape":"SseConnectAttachmentRegionList",
+          "documentation":"<p>The Regions where the SSE connect has attachments.</p>"
+        },
+        "SseVendor":{
+          "shape":"SseVendor",
+          "documentation":"<p>The SSE provider.</p>"
+        },
+        "State":{
+          "shape":"SseConnectState",
+          "documentation":"<p>The state of the SSE connect. Valid values:</p> <ul> <li> <p> <code>CREATING</code> – The SSE connect is being created.</p> </li> <li> <p> <code>AVAILABLE</code> – The SSE connect is available for use.</p> </li> <li> <p> <code>UPDATING</code> – An update is in progress.</p> </li> <li> <p> <code>FAILED</code> – The operation didn't complete.</p> </li> <li> <p> <code>DELETING</code> – The SSE connect is being deleted.</p> </li> <li> <p> <code>DELETED</code> – The SSE connect was deleted.</p> </li> </ul>"
+        },
+        "PartnerLinkStatus":{
+          "shape":"SseConnectPartnerLinkStatus",
+          "documentation":"<p>The status of the link between the SSE connect and your account with the SSE provider. The link status is separate from the state of the SSE connect. Link the SSE connect before you add attachments.</p> <ul> <li> <p> <code>PENDING</code> – Account linking is in progress.</p> </li> <li> <p> <code>LINKED</code> – Account linking is complete.</p> </li> <li> <p> <code>NOT_LINKED</code> – The SSE connect isn't linked to an account with the SSE provider.</p> </li> </ul>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The timestamp when the SSE connect was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The timestamp when the SSE connect was last updated.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags associated with the SSE connect.</p>"
+        }
+      },
+      "documentation":"<p>Describes an SSE connect, which connects your transit gateways or core network to an SSE provider.</p>"
+    },
+    "SseConnectArn":{
+      "type":"string",
+      "max":500,
+      "min":1,
+      "pattern":"^arn:aws[a-z-]*:networkmanager::[0-9]{12}:sse-connect/sse-connect-[0-9a-f]{8,17}$"
+    },
+    "SseConnectAttachment":{
+      "type":"structure",
+      "members":{
+        "Attachment":{
+          "shape":"Attachment",
+          "documentation":"<p>The attachment details.</p>"
+        },
+        "SseConnectArn":{
+          "shape":"SseConnectArn",
+          "documentation":"<p>The ARN of the SSE connect.</p>"
+        }
+      },
+      "documentation":"<p>Describes an attachment between an SSE connect and a Cloud WAN core network.</p>"
+    },
+    "SseConnectAttachmentRegion":{
+      "type":"structure",
+      "members":{
+        "RegionName":{
+          "shape":"ExternalRegionCode",
+          "documentation":"<p>The name of the Region.</p>"
+        }
+      },
+      "documentation":"<p>Describes a Region where an SSE connect has attachments.</p>"
+    },
+    "SseConnectAttachmentRegionList":{
+      "type":"list",
+      "member":{"shape":"SseConnectAttachmentRegion"},
+      "max":30,
+      "min":0
+    },
+    "SseConnectId":{
+      "type":"string",
+      "max":50,
+      "min":1,
+      "pattern":"^sse-connect-[0-9a-f]{8,17}$"
+    },
+    "SseConnectList":{
+      "type":"list",
+      "member":{"shape":"SseConnect"}
+    },
+    "SseConnectPartnerLinkStatus":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "LINKED",
+        "NOT_LINKED"
+      ]
+    },
+    "SseConnectPeerHealthStatus":{
+      "type":"string",
+      "enum":[
+        "HEALTHY",
+        "UNHEALTHY"
+      ]
+    },
+    "SseConnectRoute":{
+      "type":"structure",
+      "members":{
+        "DestinationCidrBlock":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The destination CIDR block of the route.</p>"
+        },
+        "Destinations":{
+          "shape":"SseConnectRouteDestinationList",
+          "documentation":"<p>The destinations of the route.</p>"
+        },
+        "Source":{
+          "shape":"SseConnectRouteSource",
+          "documentation":"<p>The source of the traffic that this route applies to. Valid values:</p> <ul> <li> <p> <code>SSE</code> – Traffic that the SSE connect receives from the SSE provider.</p> </li> <li> <p> <code>ATTACHED_NETWORK</code> – Traffic that the SSE connect receives from an attached transit gateway or core network.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Describes a route of an SSE connect.</p>"
+    },
+    "SseConnectRouteCidrMatchList":{
+      "type":"list",
+      "member":{"shape":"ConstrainedString"},
+      "max":10,
+      "min":0
+    },
+    "SseConnectRouteDestination":{
+      "type":"structure",
+      "members":{
+        "SseDestination":{
+          "shape":"SseRouteSseDestination",
+          "documentation":"<p>The SSE provider destination, if the route points to the SSE provider.</p>"
+        },
+        "TransitGatewayDestination":{
+          "shape":"SseRouteTransitGatewayDestination",
+          "documentation":"<p>The transit gateway destination, if the route points to an SSE connect transit gateway attachment.</p>"
+        },
+        "CoreNetworkDestination":{
+          "shape":"SseRouteCoreNetworkDestination",
+          "documentation":"<p>The core network destination, if the route points to an SSE connect core network attachment.</p>"
+        }
+      },
+      "documentation":"<p>Describes a destination of an SSE connect route. Exactly one of the members is set.</p>"
+    },
+    "SseConnectRouteDestinationFilterMap":{
+      "type":"map",
+      "key":{"shape":"FilterName"},
+      "value":{"shape":"SseConnectRouteFilterValues"},
+      "max":20,
+      "min":0
+    },
+    "SseConnectRouteDestinationList":{
+      "type":"list",
+      "member":{"shape":"SseConnectRouteDestination"}
+    },
+    "SseConnectRouteFilterValues":{
+      "type":"list",
+      "member":{"shape":"FilterValue"},
+      "max":20,
+      "min":0
+    },
+    "SseConnectRouteList":{
+      "type":"list",
+      "member":{"shape":"SseConnectRoute"}
+    },
+    "SseConnectRouteSource":{
+      "type":"string",
+      "enum":[
+        "SSE",
+        "ATTACHED_NETWORK"
+      ]
+    },
+    "SseConnectSseRegion":{
+      "type":"structure",
+      "members":{
+        "RegionName":{
+          "shape":"ExternalRegionCode",
+          "documentation":"<p>The name of the Region.</p>"
+        },
+        "PeerHealthStatus":{
+          "shape":"SseConnectPeerHealthStatus",
+          "documentation":"<p>The health of the connection between the SSE connect and the SSE provider in the Region.</p>"
+        }
+      },
+      "documentation":"<p>Describes a Region where an SSE connect peers with the SSE provider.</p>"
+    },
+    "SseConnectState":{
+      "type":"string",
+      "enum":[
+        "CREATING",
+        "AVAILABLE",
+        "UPDATING",
+        "FAILED",
+        "DELETING",
+        "DELETED"
+      ]
+    },
+    "SseConnectTransitGatewayAttachment":{
+      "type":"structure",
+      "members":{
+        "SseConnectTransitGatewayAttachmentId":{
+          "shape":"SseConnectTransitGatewayAttachmentId",
+          "documentation":"<p>The ID of the SSE connect transit gateway attachment.</p>"
+        },
+        "SseConnectTransitGatewayAttachmentArn":{
+          "shape":"SseConnectTransitGatewayAttachmentArn",
+          "documentation":"<p>The ARN of the SSE connect transit gateway attachment.</p>"
+        },
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect.</p>"
+        },
+        "OwnerAccountId":{
+          "shape":"AWSAccountId",
+          "documentation":"<p>The ID of the account that owns the attachment.</p>"
+        },
+        "TransitGatewayArn":{
+          "shape":"TransitGatewayArn",
+          "documentation":"<p>The ARN of the transit gateway.</p>"
+        },
+        "TransitGatewayAttachmentId":{
+          "shape":"TransitGatewayAttachmentId",
+          "documentation":"<p>The ID of the underlying transit gateway attachment. Use this ID to accept or reject the attachment and to configure transit gateway route table association and propagation.</p>"
+        },
+        "State":{
+          "shape":"SseConnectTransitGatewayAttachmentState",
+          "documentation":"<p>The state of the attachment. Valid values:</p> <ul> <li> <p> <code>CREATING</code> – The attachment is being created.</p> </li> <li> <p> <code>PENDING_ATTACHMENT_ACCEPTANCE</code> – The transit gateway owner must accept the attachment.</p> </li> <li> <p> <code>AVAILABLE</code> – The attachment is available for routing.</p> </li> <li> <p> <code>UPDATING</code> – An update is in progress.</p> </li> <li> <p> <code>FAILED</code> – The attachment couldn't be created or updated.</p> </li> <li> <p> <code>REJECTED</code> – The transit gateway owner rejected the attachment.</p> </li> <li> <p> <code>DELETING</code> – The attachment is being deleted.</p> </li> <li> <p> <code>DELETED</code> – The attachment was deleted.</p> </li> </ul>"
+        },
+        "StateReason":{
+          "shape":"SseConnectTransitGatewayAttachmentStateReason",
+          "documentation":"<p>The reason for the current state of the attachment, if available.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The timestamp when the attachment was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The timestamp when the attachment was last updated.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags associated with the attachment.</p>"
+        }
+      },
+      "documentation":"<p>Describes an attachment between an SSE connect and a transit gateway.</p>"
+    },
+    "SseConnectTransitGatewayAttachmentArn":{
+      "type":"string",
+      "max":500,
+      "min":1,
+      "pattern":"^arn:aws[a-z-]*:networkmanager::[0-9]{12}:sse-connect-tgw-attachment/sse-connect-tgw-attach-[0-9a-f]{17}$"
+    },
+    "SseConnectTransitGatewayAttachmentId":{
+      "type":"string",
+      "max":50,
+      "min":1,
+      "pattern":"^sse-connect-tgw-attach-[0-9a-f]{17}$"
+    },
+    "SseConnectTransitGatewayAttachmentList":{
+      "type":"list",
+      "member":{"shape":"SseConnectTransitGatewayAttachment"}
+    },
+    "SseConnectTransitGatewayAttachmentState":{
+      "type":"string",
+      "enum":[
+        "CREATING",
+        "PENDING_ATTACHMENT_ACCEPTANCE",
+        "AVAILABLE",
+        "UPDATING",
+        "FAILED",
+        "REJECTED",
+        "DELETING",
+        "DELETED"
+      ]
+    },
+    "SseConnectTransitGatewayAttachmentStateReason":{
+      "type":"structure",
+      "members":{
+        "Code":{
+          "shape":"SseConnectTransitGatewayAttachmentStateReasonCode",
+          "documentation":"<p>The reason code. <code>TRANSIT_GATEWAY_OWNER_REJECTED</code> means that the transit gateway owner rejected the attachment.</p>"
+        },
+        "Message":{
+          "shape":"ServerSideString",
+          "documentation":"<p>A message that describes the reason for the state.</p>"
+        }
+      },
+      "documentation":"<p>Describes the reason for the state of an SSE connect transit gateway attachment.</p>"
+    },
+    "SseConnectTransitGatewayAttachmentStateReasonCode":{
+      "type":"string",
+      "enum":["TRANSIT_GATEWAY_OWNER_REJECTED"]
+    },
+    "SseLicenseModel":{
+      "type":"string",
+      "enum":[
+        "BRING_YOUR_OWN_LICENSE",
+        "AWS_MARKETPLACE"
+      ]
+    },
+    "SseRegionList":{
+      "type":"list",
+      "member":{"shape":"SseConnectSseRegion"},
+      "max":30,
+      "min":2
+    },
+    "SseRegionNameList":{
+      "type":"list",
+      "member":{"shape":"ExternalRegionCode"},
+      "max":30,
+      "min":2
+    },
+    "SseRouteCoreNetworkDestination":{
+      "type":"structure",
+      "members":{
+        "SseConnectCoreNetworkAttachmentId":{
+          "shape":"AttachmentId",
+          "documentation":"<p>The ID of the SSE connect core network attachment.</p>"
+        }
+      },
+      "documentation":"<p>Describes a core network route destination.</p>"
+    },
+    "SseRouteSseDestination":{
+      "type":"structure",
+      "members":{
+        "SseRegion":{
+          "shape":"ExternalRegionCode",
+          "documentation":"<p>The Region of the SSE provider destination.</p>"
+        },
+        "SseVendor":{
+          "shape":"SseVendor",
+          "documentation":"<p>The SSE provider.</p>"
+        },
+        "SseRouteType":{
+          "shape":"SseRouteType",
+          "documentation":"<p>The type of SSE provider route. Valid values:</p> <ul> <li> <p> <code>DEFAULT</code> – A default route that sends traffic from your network to the SSE provider.</p> </li> <li> <p> <code>SNAT</code> – A route for the source NAT (SNAT) prefixes that the SSE provider assigned to your account.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Describes an SSE provider route destination.</p>"
+    },
+    "SseRouteTransitGatewayDestination":{
+      "type":"structure",
+      "members":{
+        "SseConnectTransitGatewayAttachmentId":{
+          "shape":"SseConnectTransitGatewayAttachmentId",
+          "documentation":"<p>The ID of the SSE connect transit gateway attachment.</p>"
+        }
+      },
+      "documentation":"<p>Describes a transit gateway route destination.</p>"
+    },
+    "SseRouteType":{
+      "type":"string",
+      "enum":[
+        "SNAT",
+        "DEFAULT"
+      ]
+    },
+    "SseVendor":{
+      "type":"string",
+      "max":64,
+      "min":1
+    },
     "StartOrganizationServiceAccessUpdateRequest":{
       "type":"structure",
       "required":["Action"],
@@ -9187,6 +10197,40 @@
         "Site":{
           "shape":"Site",
           "documentation":"<p>Information about the site.</p>"
+        }
+      }
+    },
+    "UpdateSseConnectRequest":{
+      "type":"structure",
+      "required":["SseConnectId"],
+      "members":{
+        "SseConnectId":{
+          "shape":"SseConnectId",
+          "documentation":"<p>The ID of the SSE connect to update.</p>",
+          "location":"uri",
+          "locationName":"SseConnectId"
+        },
+        "SseRegions":{
+          "shape":"SseRegionNameList",
+          "documentation":"<p>The complete list of Regions where the SSE connect peers with the SSE provider. This list replaces the current Regions. You must specify at least two Regions, and the SSE provider must be available in each Region. If you omit this parameter, the Regions are unchanged.</p>"
+        },
+        "Description":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The new description of the SSE connect. If you omit this parameter, the description is unchanged.</p>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>AccessDeniedException</code>.</p>",
+          "box":true
+        }
+      }
+    },
+    "UpdateSseConnectResponse":{
+      "type":"structure",
+      "members":{
+        "SseConnect":{
+          "shape":"SseConnect",
+          "documentation":"<p>Information about the SSE connect.</p>"
         }
       }
     },

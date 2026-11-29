@@ -1,0 +1,25 @@
+{
+    "version": "1.0",
+    "testCases": [
+        {
+            "documentation": "Defaults to the local runtime on its default port",
+            "params": {},
+            "expect": {
+                "endpoint": {
+                    "url": "http://localhost:5333/appconfig"
+                }
+            }
+        },
+        {
+            "documentation": "Uses the endpoint the caller set",
+            "params": {
+                "Endpoint": "http://localhost:6000/appconfig-dev"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "http://localhost:6000/appconfig-dev"
+                }
+            }
+        }
+    ]
+}

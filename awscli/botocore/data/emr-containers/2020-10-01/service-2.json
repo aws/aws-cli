@@ -2984,7 +2984,7 @@
         },
         "state": {
           "shape": "VirtualClusterState",
-          "documentation": "<p>The state of the virtual cluster.</p>"
+          "documentation": "<p>The state of the virtual cluster. Virtual clusters that are created asynchronously start in <code>SUBMITTED</code> and move through <code>BOOTSTRAPPING</code> to <code>RUNNING</code>. Valid values:</p> <ul> <li><p><code>SUBMITTED</code> - The service accepted the request to create the virtual cluster, and creation hasn't started yet.</p></li> <li><p><code>BOOTSTRAPPING</code> - The service is provisioning the virtual cluster.</p></li> <li><p><code>RUNNING</code> - The virtual cluster is ready.</p></li> <li><p><code>TERMINATING</code> - The virtual cluster is being deleted, or is being cleaned up after its creation failed.</p></li> <li><p><code>TERMINATED</code> - The virtual cluster is deleted. This is a terminal state.</p></li> <li><p><code>TERMINATED_WITH_ERRORS</code> - The virtual cluster terminated with errors. This is a terminal state. For the cause, see <code>stateDetails</code> and <code>failureReason</code>.</p></li> <li><p><code>ARRESTED</code> - The virtual cluster can't be used, and action is required before it can return to service.</p></li> </ul>"
         },
         "containerProvider": {
           "shape": "ContainerProvider",
@@ -3013,6 +3013,14 @@
         "schedulerStatus": {
           "shape": "SchedulerStatus",
           "documentation": "<p>The current in-queue and concurrent job-run counts for the virtual cluster.</p>"
+        },
+        "stateDetails": {
+          "shape": "String256",
+          "documentation": "<p>The details about the current state of the virtual cluster.</p>"
+        },
+        "failureReason": {
+          "shape": "FailureReason",
+          "documentation": "<p>The reason for the virtual cluster to be in its current state.</p>"
         }
       },
       "documentation": "<p>This entity describes a virtual cluster. A virtual cluster is a Kubernetes namespace that Amazon EMR is registered with. Amazon EMR uses virtual clusters to run jobs and host endpoints. Multiple virtual clusters can be backed by the same physical cluster. However, each virtual cluster maps to one namespace on an Amazon EKS cluster. Virtual clusters do not create any active resources that contribute to your bill or that require lifecycle management outside the service.</p>"
@@ -3029,7 +3037,10 @@
         "RUNNING",
         "TERMINATING",
         "TERMINATED",
-        "ARRESTED"
+        "ARRESTED",
+        "SUBMITTED",
+        "BOOTSTRAPPING",
+        "TERMINATED_WITH_ERRORS"
       ]
     },
     "VirtualClusterStates": {

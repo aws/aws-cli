@@ -408,6 +408,22 @@
       ],
       "documentation":"<p>Fetches mapping details for the specified Amazon EMR Studio and identity (user or group).</p>"
     },
+    "GetSystemTablesConfiguration":{
+      "name":"GetSystemTablesConfiguration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetSystemTablesConfigurationInput"},
+      "output":{"shape":"GetSystemTablesConfigurationOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Returns the system tables configuration of your account in the current Region. For each Amazon EMR platform, the response shows which system tables are enabled, how they are encrypted, and the status of each table. You can request a single platform.</p>"
+    },
     "ListBootstrapActions":{
       "name":"ListBootstrapActions",
       "http":{
@@ -673,6 +689,23 @@
       "output":{"shape":"PutManagedScalingPolicyOutput"},
       "documentation":"<p>Creates or updates a managed scaling policy for an Amazon EMR cluster. The managed scaling policy defines the limits for resources, such as Amazon EC2 instances that can be added or terminated from a cluster. The policy only applies to the core and task nodes. The master node cannot be scaled after initial configuration. </p>"
     },
+    "PutSystemTablesConfiguration":{
+      "name":"PutSystemTablesConfiguration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"PutSystemTablesConfigurationInput"},
+      "output":{"shape":"PutSystemTablesConfigurationOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Enables or disables system tables for one or more Amazon EMR platforms in your account in the current Region. System tables store Amazon EMR operational data as Apache Iceberg tables in Amazon S3 Tables in your account. For each platform in the request, the operation replaces that platform's system tables configuration; platforms that you don't specify are unchanged. The operation isn't atomic across platforms: if it returns an error, some of the platforms in the request might already be updated. Call <code>GetSystemTablesConfiguration</code> to see the current configuration of each platform before you retry. Tables are set up asynchronously: a table that you enable reports <code>PROVISIONING</code> until it is ready. Use <code>GetSystemTablesConfiguration</code> to check its status. If the storage for your system tables is still transitioning after a recent deletion, the operation returns a <code>ConflictException</code>. Wait a few minutes and retry.</p>"
+    },
     "RemoveAutoScalingPolicy":{
       "name":"RemoveAutoScalingPolicy",
       "http":{
@@ -873,6 +906,17 @@
     }
   },
   "shapes":{
+    "AccessDeniedException":{
+      "type":"structure",
+      "members":{
+        "Message":{
+          "shape":"ErrorMessage",
+          "documentation":"<p>The message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>You do not have sufficient permissions to perform this operation.</p>",
+      "exception":true
+    },
     "ActionOnFailure":{
       "type":"string",
       "enum":[
@@ -1728,6 +1772,17 @@
     "ConfigurationList":{
       "type":"list",
       "member":{"shape":"Configuration"}
+    },
+    "ConflictException":{
+      "type":"structure",
+      "members":{
+        "Message":{
+          "shape":"ErrorMessage",
+          "documentation":"<p>The message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>The request conflicts with the current state of the resource.</p>",
+      "exception":true
     },
     "CreatePersistentAppUIInput":{
       "type":"structure",
@@ -2679,6 +2734,27 @@
           "documentation":"<p>The session mapping details for the specified Amazon EMR Studio and identity, including session policy ARN and creation time.</p>"
         }
       }
+    },
+    "GetSystemTablesConfigurationInput":{
+      "type":"structure",
+      "members":{
+        "Platform":{
+          "shape":"SystemTablesPlatform",
+          "documentation":"<p>The platform to return. If you omit it, the response includes every platform.</p>"
+        }
+      },
+      "documentation":"<p>Input to the <code>GetSystemTablesConfiguration</code> operation.</p>"
+    },
+    "GetSystemTablesConfigurationOutput":{
+      "type":"structure",
+      "required":["Configurations"],
+      "members":{
+        "Configurations":{
+          "shape":"SystemTablesConfigurationSummaryList",
+          "documentation":"<p>The system tables configuration of every platform, or of the platform that you requested. A platform that has never been configured has a <code>Mode</code> of <code>NONE</code>, and each of its tables is <code>DISABLED</code>.</p>"
+        }
+      },
+      "documentation":"<p>Output of the <code>GetSystemTablesConfiguration</code> operation.</p>"
     },
     "HadoopJarStepConfig":{
       "type":"structure",
@@ -3951,6 +4027,11 @@
       "type":"list",
       "member":{"shape":"KeyValue"}
     },
+    "KmsKeyArn":{
+      "type":"string",
+      "max":2048,
+      "min":1
+    },
     "ListBootstrapActionsInput":{
       "type":"structure",
       "required":["ClusterId"],
@@ -5034,6 +5115,28 @@
     "PutManagedScalingPolicyOutput":{
       "type":"structure",
       "members":{}
+    },
+    "PutSystemTablesConfigurationInput":{
+      "type":"structure",
+      "required":["Platforms"],
+      "members":{
+        "Platforms":{
+          "shape":"SystemTablesConfigurationList",
+          "documentation":"<p>The system tables configuration to apply to each platform. Specify each platform at most once.</p>"
+        }
+      },
+      "documentation":"<p>Input to the <code>PutSystemTablesConfiguration</code> operation.</p>"
+    },
+    "PutSystemTablesConfigurationOutput":{
+      "type":"structure",
+      "required":["Configurations"],
+      "members":{
+        "Configurations":{
+          "shape":"SystemTablesConfigurationSummaryList",
+          "documentation":"<p>The resulting system tables configuration of every platform, including platforms that the request didn't change.</p>"
+        }
+      },
+      "documentation":"<p>Output of the <code>PutSystemTablesConfiguration</code> operation.</p>"
     },
     "ReconfigurationType":{
       "type":"string",
@@ -6549,6 +6652,156 @@
       "type":"list",
       "member":{"shape":"XmlStringMaxLen256"}
     },
+    "SystemTable":{
+      "type":"structure",
+      "required":[
+        "TableType",
+        "Status"
+      ],
+      "members":{
+        "TableType":{
+          "shape":"SystemTableType",
+          "documentation":"<p>The type of the system table.</p>"
+        },
+        "Status":{
+          "shape":"SystemTableStatus",
+          "documentation":"<p>The status of the system table for the platform.</p>"
+        },
+        "StatusReason":{
+          "shape":"SystemTableStatusReason",
+          "documentation":"<p>Why the table is <code>FAILED</code>. Present only when <code>Status</code> is <code>FAILED</code>.</p>"
+        }
+      },
+      "documentation":"<p>A system table and its status for a platform.</p>"
+    },
+    "SystemTableList":{
+      "type":"list",
+      "member":{"shape":"SystemTable"},
+      "max":10
+    },
+    "SystemTableStatus":{
+      "type":"string",
+      "documentation":"<p>The status of a system table for a platform: <code>DISABLED</code> (the platform doesn't have the table enabled), <code>PROVISIONING</code> (the table is being set up), <code>ACTIVE</code> (the table is ready), or <code>FAILED</code> (the table couldn't be set up; see <code>StatusReason</code>).</p>",
+      "enum":[
+        "DISABLED",
+        "PROVISIONING",
+        "ACTIVE",
+        "FAILED"
+      ]
+    },
+    "SystemTableStatusReason":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "SystemTableType":{
+      "type":"string",
+      "documentation":"<p>The type of a system table: <code>JOB_RUNS</code> (job run history), <code>JOB_LIFECYCLE</code> (job run state changes), <code>SESSIONS</code> (session history), or <code>SESSION_LIFECYCLE</code> (session state changes).</p>",
+      "enum":[
+        "JOB_RUNS",
+        "JOB_LIFECYCLE",
+        "SESSIONS",
+        "SESSION_LIFECYCLE"
+      ]
+    },
+    "SystemTablesConfiguration":{
+      "type":"structure",
+      "required":[
+        "Platform",
+        "SystemTables"
+      ],
+      "members":{
+        "Platform":{
+          "shape":"SystemTablesPlatform",
+          "documentation":"<p>The platform that the configuration applies to.</p>"
+        },
+        "SystemTables":{
+          "shape":"SystemTablesSelection",
+          "documentation":"<p>The system tables to enable for the platform.</p>"
+        },
+        "EncryptionConfiguration":{
+          "shape":"SystemTablesEncryptionConfiguration",
+          "documentation":"<p>The encryption of the system tables. Valid only when <code>Mode</code> is <code>ALL</code>. System tables are shared across platforms, so a <code>KmsKeyArn</code> that you specify for any platform applies to every platform that the request enables, and all platforms that specify a key must use the same <code>KmsKeyArn</code>.</p>"
+        }
+      },
+      "documentation":"<p>The system tables configuration to apply to one Amazon EMR platform.</p>"
+    },
+    "SystemTablesConfigurationList":{
+      "type":"list",
+      "member":{"shape":"SystemTablesConfiguration"},
+      "max":4,
+      "min":1
+    },
+    "SystemTablesConfigurationSummary":{
+      "type":"structure",
+      "required":[
+        "Platform",
+        "SystemTables",
+        "Tables"
+      ],
+      "members":{
+        "Platform":{
+          "shape":"SystemTablesPlatform",
+          "documentation":"<p>The platform that the configuration applies to.</p>"
+        },
+        "SystemTables":{
+          "shape":"SystemTablesSelection",
+          "documentation":"<p>The system tables that are enabled for the platform. <code>Mode</code> is <code>ALL</code> when the platform's tables are enabled and <code>NONE</code> otherwise.</p>"
+        },
+        "EncryptionConfiguration":{
+          "shape":"SystemTablesEncryptionConfiguration",
+          "documentation":"<p>The encryption of the system tables. Present only when the tables are encrypted with a customer managed KMS key.</p>"
+        },
+        "Tables":{
+          "shape":"SystemTableList",
+          "documentation":"<p>The status of each system table type for the platform, including table types that the platform doesn't enable.</p>"
+        }
+      },
+      "documentation":"<p>The current system tables configuration of one Amazon EMR platform, with the status of each system table.</p>"
+    },
+    "SystemTablesConfigurationSummaryList":{
+      "type":"list",
+      "member":{"shape":"SystemTablesConfigurationSummary"},
+      "max":4
+    },
+    "SystemTablesEncryptionConfiguration":{
+      "type":"structure",
+      "members":{
+        "KmsKeyArn":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the customer managed KMS key that encrypts the system tables. Specify the full key ARN; key aliases and key IDs are not accepted.</p>"
+        }
+      },
+      "documentation":"<p>The encryption configuration of the system tables. If you specify a <code>KmsKeyArn</code>, the tables are encrypted with that customer managed KMS key. Otherwise, service-managed encryption is used. You can't change the encryption of tables that already exist.</p>"
+    },
+    "SystemTablesMode":{
+      "type":"string",
+      "documentation":"<p>Which system tables are enabled for a platform: <code>ALL</code> (every table type) or <code>NONE</code> (no table types).</p>",
+      "enum":[
+        "ALL",
+        "NONE"
+      ]
+    },
+    "SystemTablesPlatform":{
+      "type":"string",
+      "documentation":"<p>An Amazon EMR platform that system tables can be enabled for: <code>EMR_EC2</code> (Amazon EMR on EC2), <code>EMR_SERVERLESS</code> (Amazon EMR Serverless), or <code>EMR_EKS</code> (Amazon EMR on EKS).</p>",
+      "enum":[
+        "EMR_EC2",
+        "EMR_SERVERLESS",
+        "EMR_EKS"
+      ]
+    },
+    "SystemTablesSelection":{
+      "type":"structure",
+      "required":["Mode"],
+      "members":{
+        "Mode":{
+          "shape":"SystemTablesMode",
+          "documentation":"<p> <code>ALL</code> enables every system table type and <code>NONE</code> disables every system table type.</p>"
+        }
+      },
+      "documentation":"<p>Specifies which system tables are enabled for a platform.</p>"
+    },
     "Tag":{
       "type":"structure",
       "members":{
@@ -6618,6 +6871,17 @@
         }
       },
       "documentation":"<p>Output of the <code>TerminateSession</code> operation.</p>"
+    },
+    "ThrottlingException":{
+      "type":"structure",
+      "members":{
+        "Message":{
+          "shape":"ErrorMessage",
+          "documentation":"<p>The message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>The request was denied because of request throttling. Retry the request after a delay.</p>",
+      "exception":true
     },
     "ThroughputVal":{
       "type":"integer",
@@ -6740,6 +7004,17 @@
       "type":"integer",
       "max":100,
       "min":1
+    },
+    "ValidationException":{
+      "type":"structure",
+      "members":{
+        "Message":{
+          "shape":"ErrorMessage",
+          "documentation":"<p>The message associated with the exception.</p>"
+        }
+      },
+      "documentation":"<p>The request failed because an input parameter is not valid.</p>",
+      "exception":true
     },
     "VolumeSpecification":{
       "type":"structure",

@@ -109,6 +109,25 @@
       "documentation":"<p>Deletes a namespace. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-namespace-delete.html\">Delete a namespace</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> <dl> <dt>Permissions</dt> <dd> <p>You must have the <code>s3tables:DeleteNamespace</code> permission to use this operation. </p> </dd> </dl>",
       "idempotent":true
     },
+    "DeleteStorageLensConfiguration":{
+      "name":"DeleteStorageLensConfiguration",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/storagelens/{storageLensId}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteStorageLensConfigurationRequest"},
+      "errors":[
+        {"shape":"InternalServerErrorException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"NotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"BadRequestException"}
+      ],
+      "documentation":"<p>Deletes an Amazon S3 Storage Lens for Tables configuration. Send the request to the configuration's home Region. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-storage-lens.html\">Gaining visibility into your S3 Tables storage activity and usage with Amazon S3 Storage Lens for Tables</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> <dl> <dt>Permissions</dt> <dd> <p>You must have the <code>s3tables:DeleteStorageLensConfiguration</code> permission to use this operation. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-storage-lens-permissions.html\">Setting Amazon S3 Storage Lens for Tables permissions</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> </dd> </dl>",
+      "idempotent":true
+    },
     "DeleteTable":{
       "name":"DeleteTable",
       "http":{
@@ -283,6 +302,29 @@
       ],
       "documentation":"<p>Disassociates a replica table from replication, making it a standalone writable table. Any in-progress replication to the table stops, and in-flight commits fail without being committed to the table. Disassociating a table from replication is permanent and can't be reversed.</p> <p>You can only disassociate a replica table. If you call this operation on a table that isn't a replica table, including a table that you have already disassociated, the request fails.</p> <p>After you disassociate a table from replication, you can write to the table as you do any other table. <code>GetTable</code> no longer returns <code>managedByService</code> and <code>managedTableInformation</code> for the table, and <code>ListTables</code> no longer returns <code>managedByService</code> for it. On the source table, <code>GetTableReplicationStatus</code> reports a failure for this destination the next time replication to it is attempted.</p> <p>Disassociating a table from replication doesn't change its maintenance configuration. Review the maintenance settings of the table, such as compaction, after you disassociate it.</p> <dl> <dt>Permissions</dt> <dd> <p>You must have the <code>s3tables:DisassociateTableReplication</code> permission to use this operation.</p> </dd> </dl>"
     },
+    "GetChannel":{
+      "name":"GetChannel",
+      "http":{
+        "method":"GET",
+        "requestUri":"/tables/channel",
+        "responseCode":200
+      },
+      "input":{"shape":"GetChannelRequest"},
+      "output":{"shape":"GetChannelResponse"},
+      "errors":[
+        {"shape":"InternalServerErrorException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"NotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"BadRequestException"}
+      ],
+      "documentation":"<p>Gets the current state of a table's channel in Amazon S3 Tables.</p> <p>The operation returns the following information about the channel:</p> <ul> <li> <p>The state of the channel</p> </li> <li> <p>The approximate number of rows that the channel has buffered and not yet committed to the table</p> </li> <li> <p>An error code and a message that describe the error, if an error blocks commits</p> </li> </ul> <p>The default channel is created the first time that <code>PutRows</code> writes to the table. Until then, <code>GetChannel</code> fails with a <code>NotFoundException</code> error.</p> <dl> <dt>Permissions</dt> <dd> <p>To use this operation, you must have the <code>s3tables:GetChannel</code> permission on the table.</p> </dd> </dl>",
+      "readonly":true,
+      "staticContextParams":{
+        "IsPutRowsEndpoint":{"value":true}
+      }
+    },
     "GetNamespace":{
       "name":"GetNamespace",
       "http":{
@@ -302,6 +344,26 @@
         {"shape":"BadRequestException"}
       ],
       "documentation":"<p>Gets details about a namespace. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-namespace.html\">Table namespaces</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> <dl> <dt>Permissions</dt> <dd> <p>You must have the <code>s3tables:GetNamespace</code> permission to use this operation. </p> </dd> </dl>",
+      "readonly":true
+    },
+    "GetStorageLensConfiguration":{
+      "name":"GetStorageLensConfiguration",
+      "http":{
+        "method":"GET",
+        "requestUri":"/storagelens/{storageLensId}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetStorageLensConfigurationRequest"},
+      "output":{"shape":"GetStorageLensConfigurationResponse"},
+      "errors":[
+        {"shape":"InternalServerErrorException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"NotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"BadRequestException"}
+      ],
+      "documentation":"<p>Gets an Amazon S3 Storage Lens for Tables configuration. Send the request to the configuration's home Region. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-storage-lens.html\">Gaining visibility into your S3 Tables storage activity and usage with Amazon S3 Storage Lens for Tables</a> in the <i>Amazon Simple Storage Service User Guide</i>. For a complete list of S3 Storage Lens for Tables metrics, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-storage-lens-metrics-glossary.html\">Amazon S3 Storage Lens for Tables metrics glossary</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> <dl> <dt>Permissions</dt> <dd> <p>You must have the <code>s3tables:GetStorageLensConfiguration</code> permission to use this operation. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-storage-lens-permissions.html\">Setting Amazon S3 Storage Lens for Tables permissions</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> </dd> </dl>",
       "readonly":true
     },
     "GetTable":{
@@ -729,6 +791,26 @@
       "documentation":"<p>Lists the namespaces within a table bucket. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-namespace.html\">Table namespaces</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> <dl> <dt>Permissions</dt> <dd> <p>You must have the <code>s3tables:ListNamespaces</code> permission to use this operation. </p> </dd> </dl>",
       "readonly":true
     },
+    "ListStorageLensConfigurations":{
+      "name":"ListStorageLensConfigurations",
+      "http":{
+        "method":"GET",
+        "requestUri":"/storagelens",
+        "responseCode":200
+      },
+      "input":{"shape":"ListStorageLensConfigurationsRequest"},
+      "output":{"shape":"ListStorageLensConfigurationsResponse"},
+      "errors":[
+        {"shape":"InternalServerErrorException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"NotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"BadRequestException"}
+      ],
+      "documentation":"<p>Lists the Amazon S3 Storage Lens for Tables configurations in your account whose home Region is the Region that you send the request to. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-storage-lens.html\">Gaining visibility into your S3 Tables storage activity and usage with Amazon S3 Storage Lens for Tables</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> <p>Results are paginated. To get the next page of results, pass the <code>nextToken</code> from a response in your next request. Continue until a response has no <code>nextToken</code>.</p> <dl> <dt>Permissions</dt> <dd> <p>You must have the <code>s3tables:ListStorageLensConfigurations</code> permission to use this operation. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-storage-lens-permissions.html\">Setting Amazon S3 Storage Lens for Tables permissions</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> </dd> </dl>",
+      "readonly":true
+    },
     "ListTableBuckets":{
       "name":"ListTableBuckets",
       "http":{
@@ -807,8 +889,54 @@
         {"shape":"ConflictException"},
         {"shape":"BadRequestException"}
       ],
-      "documentation":"<p>Lists all of the tags applied to a specified Amazon S3 Tables resource. Each tag is a label consisting of a key and value pair. Tags can help you organize, track costs for, and control access to resources. </p> <note> <p>For a list of S3 resources that support tagging, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html#manage-tags\">Managing tags for Amazon S3 resources</a>.</p> </note> <dl> <dt>Permissions</dt> <dd> <p>For tables and table buckets, you must have the <code>s3tables:ListTagsForResource</code> permission to use this operation.</p> </dd> </dl>",
+      "documentation":"<p>Lists all of the tags applied to a specified Amazon S3 Tables resource. Each tag is a label consisting of a key and value pair. Tags can help you organize, track costs for, and control access to resources. </p> <note> <p>For a list of S3 resources that support tagging, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html#manage-tags\">Managing tags for Amazon S3 resources</a>.</p> </note> <dl> <dt>Permissions</dt> <dd> <p>For tables, table buckets, and S3 Storage Lens for Tables configurations, you must have the <code>s3tables:ListTagsForResource</code> permission to use this operation.</p> </dd> </dl>",
       "readonly":true
+    },
+    "PutRows":{
+      "name":"PutRows",
+      "http":{
+        "method":"POST",
+        "requestUri":"/tables/rows",
+        "responseCode":200
+      },
+      "input":{"shape":"PutRowsRequest"},
+      "output":{"shape":"PutRowsResponse"},
+      "errors":[
+        {"shape":"InternalServerErrorException"},
+        {"shape":"NotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ServiceUnavailableException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"BadRequestException"}
+      ],
+      "documentation":"<p>The <code>PutRows</code> operation writes rows to a channel of a table in Amazon S3 Tables, so that you can stream data into the table.</p> <p>The following limits apply to each request:</p> <ul> <li> <p>The maximum payload size is 50 MiB (52,428,800 bytes). If the payload is larger, the request fails with a <code>BadRequestException</code> error.</p> </li> <li> <p>The maximum number of rows in a payload is 500,000. If the payload contains more rows, the request fails with a <code>BadRequestException</code> error.</p> </li> <li> <p>Only the <code>default</code> channel is supported. If you specify any other <code>channelId</code>, the request fails with a <code>BadRequestException</code> error.</p> </li> </ul> <p>You can gzip-compress the request body and set <code>Content-Encoding: gzip</code>. The 50 MiB limit applies to the request body and, if the body is compressed, also to the decompressed body. The data decoded from the payload is also limited to 50 MiB.</p> <p>To send Avro, set <code>payloadFormat</code> to <code>AVRO</code>. The payload of each request must be a single Apache Avro Object Container File (OCF) with at least one row. To write more files, send a separate request for each one. Each field of the writer schema must match a column of the table. The row limit counts the rows in the file.</p> <dl> <dt>Permissions</dt> <dd> <p>To use this operation, you must have all of the following permissions on the table. Amazon S3 Tables doesn't have a separate <code>s3tables:PutRows</code> permission.</p> <ul> <li> <p> <code>s3tables:GetTableData</code> </p> </li> <li> <p> <code>s3tables:PutTableData</code> </p> </li> <li> <p> <code>s3tables:GetTableMetadataLocation</code> </p> </li> <li> <p> <code>s3tables:UpdateTableMetadataLocation</code> </p> </li> </ul> </dd> </dl>",
+      "httpChecksum":{
+        "requestAlgorithmMember":"checksumAlgorithm",
+        "requestChecksumRequired":true
+      },
+      "staticContextParams":{
+        "IsPutRowsEndpoint":{"value":true}
+      }
+    },
+    "PutStorageLensConfiguration":{
+      "name":"PutStorageLensConfiguration",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/storagelens/{storageLensId}",
+        "responseCode":200
+      },
+      "input":{"shape":"PutStorageLensConfigurationRequest"},
+      "output":{"shape":"PutStorageLensConfigurationResponse"},
+      "errors":[
+        {"shape":"InternalServerErrorException"},
+        {"shape":"ForbiddenException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ConflictException"},
+        {"shape":"BadRequestException"}
+      ],
+      "documentation":"<p>Creates a new Amazon S3 Storage Lens for Tables configuration, or replaces an existing configuration that has the same ID. A configuration reports daily metrics about how the data in your table buckets is stored, accessed, and maintained. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-storage-lens.html\">Gaining visibility into your S3 Tables storage activity and usage with Amazon S3 Storage Lens for Tables</a> in the <i>Amazon Simple Storage Service User Guide</i>. For a complete list of S3 Storage Lens for Tables metrics, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-storage-lens-metrics-glossary.html\">Amazon S3 Storage Lens for Tables metrics glossary</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> <p>The Amazon Web Services Region that you send the request to becomes the configuration's home Region, and you can't change it later. You can create a configuration only in a supported home Region.</p> <dl> <dt>Permissions</dt> <dd> <p>To use this operation, you must have the following permissions:</p> <ul> <li> <p> <code>s3tables:PutStorageLensConfiguration</code> </p> </li> <li> <p> <code>s3tables:TagResource</code> – Required if you specify <code>tags</code>.</p> </li> <li> <p> <code>s3tables:UntagResource</code> – Required if the request removes tags from an existing configuration.</p> </li> <li> <p> <code>s3tables:CreateTableBucket</code> and <code>s3tables:PutTableBucketPolicy</code> – Required if you enable <code>storageLensTableDestination</code>. S3 Storage Lens uses them to create the Amazon Web Services managed table bucket <code>aws-s3</code> in your account.</p> </li> <li> <p> <code>organizations:DescribeOrganization</code> and <code>organizations:ListAWSServiceAccessForOrganization</code> – Required if you specify <code>awsOrg</code>.</p> </li> <li> <p> <code>organizations:ListDelegatedAdministrators</code> – Required if you specify <code>awsOrg</code> in a delegated administrator account.</p> </li> <li> <p> <code>iam:CreateServiceLinkedRole</code> – Required if you specify <code>awsOrg</code> and the service-linked role <code>AWSServiceRoleForS3StorageLens</code> doesn't exist in your account.</p> </li> </ul> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-storage-lens-permissions.html\">Setting Amazon S3 Storage Lens for Tables permissions</a> in the <i>Amazon Simple Storage Service User Guide</i>.</p> </dd> </dl>",
+      "idempotent":true
     },
     "PutTableBucketEncryption":{
       "name":"PutTableBucketEncryption",
@@ -1057,7 +1185,7 @@
         {"shape":"ConflictException"},
         {"shape":"BadRequestException"}
       ],
-      "documentation":"<p>Starts migrating an Amazon Web Services Glue Data Catalog table into a new table in a table bucket. The migration runs asynchronously: this operation returns the migration ID and its initial state, and you track progress with <code>GetTableMigration</code>.</p> <p>The namespace must already exist, and a table with the specified name must not. The migration creates the table during planning and commits data to it as it runs. Until you call <code>CompleteTableMigration</code>, you can read the table but you can't write to it. If the migration fails or is cancelled, the table and the data already committed to it remain.</p> <p>The migration first checks the source and the destination, and writes the table compatibility and object compatibility reports to the bucket that you specify in <code>migrationOutput</code>. If you set <code>reviewMigrationPlan</code> to <code>true</code>, the migration waits in the <code>pendingReview</code> state so that you can review the reports, and continues only when you call <code>UpdateTableMigration</code> with <code>requestedState</code> set to <code>queued</code>. If you don't continue or cancel the migration within 30 days, the migration fails. Otherwise it continues to migrate the data, and writes the object migration report when the migration ends. If planning fails, the migration writes no object migration report.</p> <dl> <dt>Permissions</dt> <dd> <ul> <li> <p>You must have the <code>s3tables:StartTableMigration</code> permission to use this operation.</p> </li> <li> <p>You must have the <code>iam:PassRole</code> permission on the role that you specify in <code>roleARN</code>, with a condition that allows passing it to <code>migration.s3tables.amazonaws.com</code>. The associated resource is the table bucket.</p> </li> <li> <p>If <code>destinationTable</code> specifies SSE-KMS encryption, you must have the <code>kms:DescribeKey</code> and <code>kms:GenerateDataKey</code> permissions on the KMS key. You must also grant the S3 Tables maintenance principal access to the key. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-kms-permissions.html\">Permissions requirements for S3 Tables SSE-KMS encryption</a>.</p> </li> </ul> </dd> </dl>"
+      "documentation":"<p>Starts migrating an Amazon Web Services Glue Data Catalog table into a new table in a table bucket. The migration runs asynchronously: this operation returns the migration ID and its initial state, and you track progress with <code>GetTableMigration</code>.</p> <p>The namespace must already exist. If a table with the specified name already exists, the request fails with a <code>ConflictException</code>. The request has no client token. If a request times out, call <code>ListTableMigrations</code> to check whether the migration started before you retry.</p> <p>The migration creates the table during planning and commits data to it as it runs. Until you call <code>CompleteTableMigration</code>, you can read the table, but you can't write to it. If the migration fails or is cancelled, the table and the data already committed to it remain.</p> <p>The migration first checks the source and the destination, and writes the table compatibility and object compatibility reports to the bucket that you specify in <code>migrationOutput</code>. If you set <code>reviewMigrationPlan</code> to <code>true</code>, the migration waits in the <code>pendingReview</code> state so that you can review the reports, and continues only when you call <code>UpdateTableMigration</code> with <code>requestedState</code> set to <code>queued</code>. Otherwise, it continues to migrate the data, and writes the object migration report when the migration ends. If planning fails, the migration writes no object migration report.</p> <dl> <dt>Permissions</dt> <dd> <ul> <li> <p>You must have the <code>s3tables:StartTableMigration</code> permission to use this operation.</p> </li> <li> <p>You must have the <code>iam:PassRole</code> permission on the role that you specify in <code>roleARN</code>, with a condition that allows passing it to <code>migration.s3tables.amazonaws.com</code>. Set the <code>iam:AssociatedResourceArn</code> condition key to the table bucket ARN.</p> </li> <li> <p>If <code>destinationTable</code> specifies SSE-KMS encryption, you must have the <code>kms:DescribeKey</code> and <code>kms:GenerateDataKey</code> permissions on the KMS key. You must also grant the S3 Tables maintenance principal access to the key. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-kms-permissions.html\">Permissions requirements for S3 Tables SSE-KMS encryption</a>.</p> </li> </ul> </dd> </dl>"
     },
     "SyncTableMigration":{
       "name":"SyncTableMigration",
@@ -1077,7 +1205,7 @@
         {"shape":"ConflictException"},
         {"shape":"BadRequestException"}
       ],
-      "documentation":"<p>Migrates the changes in the source table since the previous start or sync, such as added and deleted source objects, into the destination table. The sync runs asynchronously: this operation returns the migration ID of the sync and its initial state, and you track progress with <code>GetTableMigration</code>.</p> <p>A sync uses the source, destination and data migration settings of the table's migration, and plans the work and writes its reports in the same way as <code>StartTableMigration</code>. You can sync after a start or sync that succeeded, failed or was cancelled, if an earlier start or sync of the table has a valid plan (<code>hasValidPlan</code>). You can't sync a table while a start or sync is in progress for it, and you can sync a table until you call <code>CompleteTableMigration</code> for it. If a source object that an earlier migration migrated has since been overwritten, the sync fails.</p> <dl> <dt>Permissions</dt> <dd> <ul> <li> <p>You must have the <code>s3tables:SyncTableMigration</code> permission to use this operation.</p> </li> <li> <p>You must have the <code>iam:PassRole</code> permission on the role that you specify in <code>roleARN</code>, with a condition that allows passing it to <code>migration.s3tables.amazonaws.com</code>. The associated resource is the table.</p> </li> </ul> </dd> </dl>"
+      "documentation":"<p>Migrates the changes in the source table since the previous start or sync, such as added and deleted source objects, into the destination table. The sync runs asynchronously: this operation returns the migration ID of the sync and its initial state, and you track progress with <code>GetTableMigration</code>.</p> <p>A sync uses the source, destination, and data migration settings of the table's migration, and plans the work and writes its reports in the same way as <code>StartTableMigration</code>. You can sync after a start or sync that succeeded, failed, or was cancelled, if an earlier start or sync of the table has a valid plan (<code>hasValidPlan</code>). You can't sync a table while a start or sync is in progress for it, and you can sync a table until you call <code>CompleteTableMigration</code> for it.</p> <p>If you overwrite a source object after an earlier migration migrated it, the sync fails. If no earlier start or sync of the table has a valid plan, you can't sync the table. To migrate it again, delete the destination table and start a new migration.</p> <dl> <dt>Permissions</dt> <dd> <ul> <li> <p>You must have the <code>s3tables:SyncTableMigration</code> permission to use this operation.</p> </li> <li> <p>You must have the <code>iam:PassRole</code> permission on the role that you specify in <code>roleARN</code>, with a condition that allows passing it to <code>migration.s3tables.amazonaws.com</code>. Set the <code>iam:AssociatedResourceArn</code> condition key to the table ARN.</p> </li> </ul> </dd> </dl>"
     },
     "TagResource":{
       "name":"TagResource",
@@ -1096,7 +1224,7 @@
         {"shape":"ConflictException"},
         {"shape":"BadRequestException"}
       ],
-      "documentation":"<p>Applies one or more user-defined tags to an Amazon S3 Tables resource or updates existing tags. Each tag is a label consisting of a key and value pair. Tags can help you organize, track costs for, and control access to your resources. You can add up to 50 tags for each S3 resource. </p> <note> <p>For a list of S3 resources that support tagging, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html#manage-tags\">Managing tags for Amazon S3 resources</a>.</p> </note> <dl> <dt>Permissions</dt> <dd> <p>For tables and table buckets, you must have the <code>s3tables:TagResource</code> permission to use this operation.</p> </dd> </dl>",
+      "documentation":"<p>Applies one or more user-defined tags to an Amazon S3 Tables resource or updates existing tags. Each tag is a label consisting of a key and value pair. Tags can help you organize, track costs for, and control access to your resources. You can add up to 50 tags for each S3 resource. </p> <note> <p>For a list of S3 resources that support tagging, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html#manage-tags\">Managing tags for Amazon S3 resources</a>.</p> </note> <dl> <dt>Permissions</dt> <dd> <p>For tables, table buckets, and S3 Storage Lens for Tables configurations, you must have the <code>s3tables:TagResource</code> permission to use this operation.</p> </dd> </dl>",
       "idempotent":true
     },
     "UntagResource":{
@@ -1116,7 +1244,7 @@
         {"shape":"ConflictException"},
         {"shape":"BadRequestException"}
       ],
-      "documentation":"<p>Removes the specified user-defined tags from an Amazon S3 Tables resource. You can pass one or more tag keys. </p> <note> <p>For a list of S3 resources that support tagging, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html#manage-tags\">Managing tags for Amazon S3 resources</a>.</p> </note> <dl> <dt>Permissions</dt> <dd> <p>For tables and table buckets, you must have the <code>s3tables:UntagResource</code> permission to use this operation.</p> </dd> </dl>",
+      "documentation":"<p>Removes the specified user-defined tags from an Amazon S3 Tables resource. You can pass one or more tag keys. </p> <note> <p>For a list of S3 resources that support tagging, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html#manage-tags\">Managing tags for Amazon S3 resources</a>.</p> </note> <dl> <dt>Permissions</dt> <dd> <p>For tables, table buckets, and S3 Storage Lens for Tables configurations, you must have the <code>s3tables:UntagResource</code> permission to use this operation.</p> </dd> </dl>",
       "idempotent":true
     },
     "UpdateTableMetadataLocation":{
@@ -1156,7 +1284,7 @@
         {"shape":"ConflictException"},
         {"shape":"BadRequestException"}
       ],
-      "documentation":"<p>Requests a state change for a migration. Identify the migration by its <code>migrationId</code> or by the <code>tableARN</code> of its destination table.</p> <p>Set <code>requestedState</code> to <code>queued</code> to continue a migration in the <code>pendingReview</code> state; the migration moves to <code>queued</code> or <code>migrating</code>. Set it to <code>cancelled</code> to cancel a migration in the <code>new</code>, <code>planning</code>, <code>pendingReview</code>, <code>queued</code> or <code>migrating</code> state; the migration moves to <code>cancelling</code>, finishes the work in progress, and then ends in the <code>cancelled</code> state, or in the <code>failed</code> state if any objects failed to migrate. Data that the migration already committed stays in the destination table.</p> <dl> <dt>Permissions</dt> <dd> <ul> <li> <p>You must have the <code>s3tables:UpdateTableMigration</code> permission to use this operation.</p> </li> </ul> </dd> </dl>"
+      "documentation":"<p>Requests a state change for a migration. Identify the migration by its <code>migrationId</code> or by the <code>tableARN</code> of its destination table.</p> <p>Set <code>requestedState</code> to <code>queued</code> to continue a migration in the <code>pendingReview</code> state. The migration then moves to <code>queued</code> or <code>migrating</code>. Set it to <code>cancelled</code> to cancel a migration that's <code>new</code>, <code>planning</code>, <code>pendingReview</code>, <code>queued</code>, or <code>migrating</code>. A migration in the <code>new</code> state moves directly to <code>cancelled</code>. From the other states, the migration moves to <code>cancelling</code> and finishes the work in progress. It then ends in the <code>cancelled</code> state, or in the <code>failed</code> state if any objects failed to migrate. Data that the migration already committed stays in the destination table.</p> <p>If you request <code>queued</code> for a migration that's already <code>queued</code> or <code>migrating</code>, the request fails with a <code>ConflictException</code>. From any other state except <code>pendingReview</code>, it fails with a <code>BadRequestException</code>.</p> <dl> <dt>Permissions</dt> <dd> <ul> <li> <p>You must have the <code>s3tables:UpdateTableMigration</code> permission to use this operation.</p> </li> </ul> </dd> </dl>"
     }
   },
   "shapes":{
@@ -1178,6 +1306,12 @@
       "min":12,
       "pattern":"[0-9].*"
     },
+    "AwsOrgARN":{
+      "type":"string",
+      "max":2048,
+      "min":1,
+      "pattern":"arn:aws[-a-z0-9]*:organizations::[0-9]{12}:organization/[a-z]-[a-z0-9]+"
+    },
     "BadRequestException":{
       "type":"structure",
       "members":{
@@ -1190,9 +1324,45 @@
       },
       "exception":true
     },
+    "Blob":{"type":"blob"},
     "Boolean":{
       "type":"boolean",
       "box":true
+    },
+    "ChannelErrorCode":{
+      "type":"string",
+      "documentation":"<p>Specifies the code of an error that requires your action and that is blocking a channel from committing rows to the table. The following values are possible:</p> <ul> <li> <p> <code>kms_access_denied</code> – Amazon S3 Tables doesn't have permission to use the table's AWS Key Management Service (AWS KMS) key. To resolve this error, update the key policy so that Amazon S3 Tables can use the key.</p> </li> <li> <p> <code>kms_key_disabled</code> – The table's AWS KMS key is disabled, pending deletion, or pending import. To resolve this error, enable the key, cancel its scheduled deletion, or import its key material.</p> </li> <li> <p> <code>kms_key_not_found</code> – The table's AWS KMS key doesn't exist, for example because the key was deleted. You can't recover a deleted key or change the encryption key of an existing table. To continue writing rows, create a table that uses a KMS key that exists, and write rows to that table.</p> </li> </ul>",
+      "enum":[
+        "kms_key_disabled",
+        "kms_access_denied",
+        "kms_key_not_found"
+      ]
+    },
+    "ChannelId":{
+      "type":"string",
+      "documentation":"<p>The identifier of a channel of a table. Only <code>default</code> is supported.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z0-9-]+"
+    },
+    "ChannelState":{
+      "type":"string",
+      "documentation":"<p>Specifies the state of a channel. <code>GetChannel</code> returns one of the following values:</p> <ul> <li> <p> <code>active</code> – The channel is operating normally.</p> </li> <li> <p> <code>failing</code> – The channel can't commit rows to the table because of an error that requires your action. For details, see <code>errorCode</code> and <code>errorMessage</code> in the <code>GetChannel</code> response.</p> </li> </ul>",
+      "enum":[
+        "active",
+        "failing"
+      ]
+    },
+    "ChecksumAlgorithm":{
+      "type":"string",
+      "documentation":"<p>Specifies the algorithm to use to calculate the checksum of a <code>PutRows</code> payload. The following values are possible:</p> <ul> <li> <p> <code>CRC32</code> </p> </li> <li> <p> <code>CRC32C</code> </p> </li> <li> <p> <code>CRC64NVME</code> </p> </li> <li> <p> <code>SHA1</code> </p> </li> <li> <p> <code>SHA256</code> </p> </li> </ul>",
+      "enum":[
+        "CRC32",
+        "CRC32C",
+        "CRC64NVME",
+        "SHA1",
+        "SHA256"
+      ]
     },
     "ChecksumCRC64NVME":{
       "type":"string",
@@ -1226,7 +1396,7 @@
       "members":{
         "message":{"shape":"ErrorMessage"}
       },
-      "documentation":"<p>The request failed because there is a conflict with a previous write. You can retry the request.</p>",
+      "documentation":"<p>The request conflicts with the resource's current state, such as a previous write, an existing table, or a migration that's in progress or already in the requested state. If the conflict is with a concurrent write, you can retry the request.</p>",
       "error":{
         "httpStatusCode":409,
         "senderFault":true
@@ -1384,7 +1554,7 @@
       "members":{
         "maintenanceSettings":{
           "shape":"MaintenanceSettings",
-          "documentation":"<p>The maintenance settings for the destination table. The migration applies them when it creates the table: snapshot management starts then, and compaction starts after you complete the migration. If you don't specify a setting, the migration uses its default: a target file size of 512 MB, the binpack compaction strategy, at least 3 snapshots, and a maximum snapshot age of 120 hours. Unreferenced file removal follows the table bucket's configuration after you complete the migration.</p>"
+          "documentation":"<p>The maintenance settings for the destination table. For when these settings take effect and their default values, see <code>MaintenanceSettings</code>.</p>"
         },
         "migrationPolicies":{
           "shape":"MigrationPolicies",
@@ -1398,7 +1568,7 @@
       "members":{
         "maintenanceSettings":{
           "shape":"MaintenanceSettings",
-          "documentation":"<p>The maintenance settings for the destination table. The migration applies them when it creates the table: snapshot management starts then, and compaction starts after you complete the migration. If you don't specify a setting, the migration uses its default: a target file size of 512 MB, the binpack compaction strategy, at least 3 snapshots, and a maximum snapshot age of 120 hours. Unreferenced file removal follows the table bucket's configuration after you complete the migration.</p>"
+          "documentation":"<p>The maintenance settings for the destination table. For when these settings take effect and their default values, see <code>MaintenanceSettings</code>.</p>"
         },
         "migrationPolicies":{
           "shape":"MigrationPolicies",
@@ -1425,6 +1595,18 @@
           "documentation":"<p>The name of the namespace.</p>",
           "location":"uri",
           "locationName":"namespace"
+        }
+      }
+    },
+    "DeleteStorageLensConfigurationRequest":{
+      "type":"structure",
+      "required":["storageLensId"],
+      "members":{
+        "storageLensId":{
+          "shape":"StorageLensConfigurationId",
+          "documentation":"<p>The ID of the S3 Storage Lens configuration.</p>",
+          "location":"uri",
+          "locationName":"storageLensId"
         }
       }
     },
@@ -1694,6 +1876,50 @@
       },
       "exception":true
     },
+    "GetChannelRequest":{
+      "type":"structure",
+      "required":["tableARN"],
+      "members":{
+        "tableARN":{
+          "shape":"TableARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the table that the channel belongs to.</p>",
+          "contextParam":{"name":"TableResourceArn"},
+          "location":"querystring",
+          "locationName":"tableArn"
+        },
+        "channelId":{
+          "shape":"ChannelId",
+          "documentation":"<p>The identifier of the channel whose state you want to get. If you don't specify a channel, the operation uses <code>default</code>. Only <code>default</code> is supported.</p>",
+          "location":"querystring",
+          "locationName":"channelId"
+        }
+      }
+    },
+    "GetChannelResponse":{
+      "type":"structure",
+      "required":[
+        "state",
+        "approximateNumberOfBufferedRows"
+      ],
+      "members":{
+        "state":{
+          "shape":"ChannelState",
+          "documentation":"<p>The current state of the channel. The state is one of the following values:</p> <ul> <li> <p> <code>active</code> – The channel is operating normally.</p> </li> <li> <p> <code>failing</code> – The channel can't commit rows to the table because of an error that requires your action. For details, see <code>errorCode</code> and <code>errorMessage</code>.</p> </li> </ul>"
+        },
+        "approximateNumberOfBufferedRows":{
+          "shape":"Long",
+          "documentation":"<p>The approximate number of rows that the channel has buffered and not yet committed to the table.</p>"
+        },
+        "errorCode":{
+          "shape":"ChannelErrorCode",
+          "documentation":"<p>The code of the error that's blocking the channel from committing buffered rows to the table. For how to fix each error, see <code>ChannelErrorCode</code>. <code>GetChannel</code> returns this value only when <code>state</code> is <code>failing</code>.</p>"
+        },
+        "errorMessage":{
+          "shape":"String",
+          "documentation":"<p>A message that describes the error in <code>errorCode</code>. <code>GetChannel</code> returns this value only together with <code>errorCode</code>.</p>"
+        }
+      }
+    },
     "GetNamespaceRequest":{
       "type":"structure",
       "required":[
@@ -1747,6 +1973,28 @@
         "tableBucketId":{
           "shape":"TableBucketId",
           "documentation":"<p>The unique identifier of the table bucket containing this namespace.</p>"
+        }
+      }
+    },
+    "GetStorageLensConfigurationRequest":{
+      "type":"structure",
+      "required":["storageLensId"],
+      "members":{
+        "storageLensId":{
+          "shape":"StorageLensConfigurationId",
+          "documentation":"<p>The ID of the S3 Storage Lens configuration.</p>",
+          "location":"uri",
+          "locationName":"storageLensId"
+        }
+      }
+    },
+    "GetStorageLensConfigurationResponse":{
+      "type":"structure",
+      "required":["storageLensConfiguration"],
+      "members":{
+        "storageLensConfiguration":{
+          "shape":"StorageLensConfiguration",
+          "documentation":"<p>The S3 Storage Lens configuration.</p>"
         }
       }
     },
@@ -2642,7 +2890,7 @@
         },
         "schemaV2":{
           "shape":"IcebergSchemaV2",
-          "documentation":"<p>The schema for an Iceberg table using the V2 format. Use this property to define table schemas that include nested or complex data types such as <code>struct</code>, <code>list</code>, or <code>map</code>, in addition to primitive types. For schemas with only primitive types, you can use either <code>schema</code> or <code>schemaV2</code>.</p>"
+          "documentation":"<p>The schema for an Iceberg table. Use this property to define table schemas that include nested or complex data types such as <code>struct</code>, <code>list</code>, or <code>map</code>, in addition to primitive types. For schemas with only primitive types, you can use either <code>schema</code> or <code>schemaV2</code>.</p>"
         },
         "partitionSpec":{
           "shape":"IcebergPartitionSpec",
@@ -2743,16 +2991,16 @@
         },
         "schemaId":{
           "shape":"Integer",
-          "documentation":"<p>An optional unique identifier for the schema. Schema IDs are used by Apache Iceberg to track schema evolution.</p>",
+          "documentation":"<p>An optional ID for the schema. Apache Iceberg uses schema IDs to track schema evolution.</p>",
           "locationName":"schema-id"
         },
         "identifierFieldIds":{
           "shape":"IntegerList",
-          "documentation":"<p>A list of field IDs that are used as the identifier fields for the table. Identifier fields uniquely identify a row in the table.</p>",
+          "documentation":"<p>The IDs of the fields that uniquely identify each row in the table.</p>",
           "locationName":"identifier-field-ids"
         }
       },
-      "documentation":"<p>Contains details about the schema for an Iceberg table using the V2 format. This schema format supports nested and complex data types such as <code>struct</code>, <code>list</code>, and <code>map</code>, in addition to primitive types.</p>"
+      "documentation":"<p>Contains details about the schema for an Iceberg table. This schema format supports nested and complex data types such as <code>struct</code>, <code>list</code>, and <code>map</code>, in addition to primitive types.</p>"
     },
     "IcebergSnapshotManagementSettings":{
       "type":"structure",
@@ -2818,12 +3066,12 @@
       "members":{
         "orderId":{
           "shape":"Integer",
-          "documentation":"<p>The unique identifier for this sort order. If not specified, defaults to <code>1</code>. The order ID is used by Apache Iceberg to track sort order evolution.</p>",
+          "documentation":"<p>The ID of the sort order. Use <code>1</code> for a new sort order. Apache Iceberg uses the ID to track changes to a table's sort order.</p>",
           "locationName":"order-id"
         },
         "fields":{
           "shape":"IcebergSortFieldList",
-          "documentation":"<p>The list of sort fields that define how data is sorted within files. Each field specifies a source field, sort direction, and null ordering. This field is required if <code>writeOrder</code> is provided.</p>"
+          "documentation":"<p>The sort fields that define how data is sorted within files. Each field specifies a source field, sort direction, and null ordering. A sort order for a migration can have at most five fields.</p>"
         }
       },
       "documentation":"<p>Defines the sort order for data within an Iceberg table. Sorting data can improve query performance by enabling more efficient data skipping.</p>"
@@ -2949,6 +3197,31 @@
         }
       }
     },
+    "ListStorageLensConfigurationsRequest":{
+      "type":"structure",
+      "members":{
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The <code>nextToken</code> from a previous response, to get the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListStorageLensConfigurationsResponse":{
+      "type":"structure",
+      "required":["storageLensConfigurations"],
+      "members":{
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>A token to pass as <code>nextToken</code> to get the next page of results. If there are no more results, this value isn't returned.</p>"
+        },
+        "storageLensConfigurations":{
+          "shape":"StorageLensConfigurationSummaryList",
+          "documentation":"<p>The S3 Storage Lens configurations.</p>"
+        }
+      }
+    },
     "ListTableBucketsLimit":{
       "type":"integer",
       "box":true,
@@ -3044,7 +3317,7 @@
         },
         "hasValidPlan":{
           "shape":"Boolean",
-          "documentation":"<p>The <code>hasValidPlan</code> value to filter the list by. Migrations that are still planning aren't listed, whichever value you specify.</p>",
+          "documentation":"<p>The <code>hasValidPlan</code> value to filter the list by. Whichever value you specify, <code>ListTableMigrations</code> lists a migration only after planning records a result.</p>",
           "location":"querystring",
           "locationName":"hasValidPlan"
         },
@@ -3143,7 +3416,7 @@
       "members":{
         "resourceArn":{
           "shape":"ResourceArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon S3 Tables resource that you want to list tags for. The tagged resource can be a table bucket or a table. For a list of all S3 resources that support tagging, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html#manage-tags\">Managing tags for Amazon S3 resources</a>.</p>",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon S3 Tables resource that you want to list tags for. The tagged resource can be a table bucket, a table, or an S3 Storage Lens for Tables configuration. For a list of all S3 resources that support tagging, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html#manage-tags\">Managing tags for Amazon S3 resources</a>.</p>",
           "location":"uri",
           "locationName":"resourceArn"
         }
@@ -3252,7 +3525,7 @@
         },
         "strategy":{
           "shape":"IcebergCompactionStrategy",
-          "documentation":"<p>The compaction strategy. The only valid value is <code>binpack</code>, which is the default.</p>"
+          "documentation":"<p>The compaction strategy. The only valid value is <code>binpack</code>, which is the default. The request fails if you specify <code>auto</code>, <code>sort</code>, or <code>z-order</code>.</p>"
         }
       },
       "documentation":"<p>The compaction settings that a migration applies to the destination table.</p>"
@@ -3285,7 +3558,7 @@
       "members":{
         "code":{
           "shape":"MigrationFailureCode",
-          "documentation":"<p>The failure code. It names the cause or the report that lists the findings. Valid values:</p> <ul> <li> <p> <code>rolePermissions</code> - S3 Tables couldn't assume the migration role, or the role doesn't have a permission that the migration needs. <code>detail</code> is the role ARN.</p> </li> <li> <p> <code>sourcePermissions</code> - The migration role couldn't read the Amazon Web Services Glue table or the source objects. <code>detail</code> names the table (<code>database.table</code>) or the source bucket.</p> </li> <li> <p> <code>destinationPermissions</code> - The migration role couldn't write to the table bucket or the report bucket. <code>detail</code> names the bucket.</p> </li> <li> <p> <code>resourceNotFound</code> - A resource that you specified doesn't exist, such as the Amazon Web Services Glue table or the source bucket. <code>detail</code> names it.</p> </li> <li> <p> <code>sourceNotSupported</code> - The source table can't be migrated, for example because it is empty, has too many objects, or has columns or partitions that can't be migrated. The table compatibility report lists the findings.</p> </li> <li> <p> <code>tableCompatibilityReport</code> - The migration couldn't create the destination table, for example because a table with that name already exists or the KMS key can't be used. For a sync, the destination table changed after the previous migration. The table compatibility report lists the finding.</p> </li> <li> <p> <code>objectCompatibilityReport</code> - Some source objects can't be migrated, for example because they are archived, or because they were overwritten after an earlier migration migrated them. The object compatibility report lists them.</p> </li> <li> <p> <code>objectMigrationReport</code> - Some source objects failed to migrate. The object migration report lists them and the cause for each.</p> </li> <li> <p> <code>reportBucketNotSupported</code> - The report bucket can't receive the migration's reports, for example because it is in a different Region than the table bucket.</p> </li> <li> <p> <code>internalError</code> - S3 Tables encountered an internal error. Retry the migration, and contact Amazon Web Services Support if the error persists.</p> </li> </ul>"
+          "documentation":"<p>The failure code. It names the cause or the report that lists the findings. Valid values:</p> <ul> <li> <p> <code>rolePermissions</code> - S3 Tables couldn't assume the migration role, or the role doesn't have a permission that the migration needs. <code>detail</code> is the role ARN.</p> </li> <li> <p> <code>sourcePermissions</code> - The migration role couldn't read the Amazon Web Services Glue table or the source objects. <code>detail</code> names the table (<code>database.table</code>) or the source bucket.</p> </li> <li> <p> <code>destinationPermissions</code> - The migration role couldn't write to the table bucket, the destination table or the report bucket. <code>detail</code> names the destination table or the bucket.</p> </li> <li> <p> <code>resourceNotFound</code> - A resource that you specified doesn't exist, such as the Amazon Web Services Glue table, the source bucket, or the report bucket. <code>detail</code> names it.</p> </li> <li> <p> <code>sourceNotSupported</code> - The source table can't be migrated, for example because it is empty, has too many objects, or has columns or partitions that can't be migrated. The table compatibility report lists the findings.</p> </li> <li> <p> <code>tableCompatibilityReport</code> - The migration couldn't create the destination table, for example because a table with that name was created while the migration ran, or the KMS key can't be used. For a sync, the destination table changed after the previous migration. The table compatibility report lists the finding.</p> </li> <li> <p> <code>objectCompatibilityReport</code> - Some source objects can't be migrated, for example because they are archived, or because they were overwritten after an earlier migration migrated them. The object compatibility report lists them.</p> </li> <li> <p> <code>objectMigrationReport</code> - Some source objects failed to migrate. The object migration report lists them and the cause for each.</p> </li> <li> <p> <code>reportBucketNotSupported</code> - The report bucket can't receive the migration's reports, for example because it is in a different Region than the table bucket.</p> </li> <li> <p> <code>internalError</code> - S3 Tables encountered an internal error. Retry the migration, and contact Amazon Web Services Support if the error persists. A migration that waits in the <code>pendingReview</code> state for more than 30 days also fails with this code.</p> </li> </ul>"
         },
         "detail":{
           "shape":"MigrationFailureDetail",
@@ -3311,7 +3584,7 @@
       "members":{
         "bucket":{
           "shape":"S3BucketARN",
-          "documentation":"<p>The general purpose bucket that the migration writes every report to.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the general purpose bucket that the migration writes every report to, for example <code>arn:aws:s3:::amzn-s3-demo-bucket</code>. Specify the ARN, not the bucket name.</p>"
         },
         "prefixes":{
           "shape":"MigrationReportPrefixes",
@@ -3331,7 +3604,7 @@
       "members":{
         "bucket":{
           "shape":"S3BucketARN",
-          "documentation":"<p>The general purpose bucket that the migration writes every report to.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the general purpose bucket that the migration writes every report to.</p>"
         },
         "tableCompatibilityReport":{
           "shape":"ReportOverview",
@@ -3353,11 +3626,11 @@
       "members":{
         "unmatchedSourceFieldsPolicy":{
           "shape":"UnmatchedSourceFieldsPolicy",
-          "documentation":"<p>The migration policy for a source field that has no matching column in the destination schema. Valid values:</p> <ul> <li> <p> <code>fail</code> - Fails the migration. This is the default.</p> </li> <li> <p> <code>drop</code> - Leaves source columns that the destination schema doesn't have out of the destination table, and doesn't migrate source objects outside the Amazon Web Services Glue table's partition locations.</p> </li> </ul> <p>A destination schema that leaves out a partition column or a field of a struct column fails the migration under either value.</p>"
+          "documentation":"<p>The migration policy for a source field that has no matching column in the destination schema. Valid values:</p> <ul> <li> <p> <code>fail</code> - Fails the migration. Source objects under the table location that no Amazon Web Services Glue partition references, including objects in a subdirectory of an unpartitioned table, also fail the migration. This is the default.</p> </li> <li> <p> <code>drop</code> - Leaves source columns that the destination schema doesn't have out of the destination table, and doesn't migrate source objects outside the Amazon Web Services Glue table's partition locations.</p> </li> </ul> <p>A destination schema that leaves out a partition column or a field of a struct column fails the migration under either value.</p>"
         },
         "incompatibleValuesPolicy":{
           "shape":"IncompatibleValuesPolicy",
-          "documentation":"<p>The migration policy for a source value that the destination column's type can't hold. Valid values:</p> <ul> <li> <p> <code>fail</code> - Fails the migration. This is the default.</p> </li> <li> <p> <code>setNull</code> - Writes null for a value that the destination column's type can't hold. If a column's type in a source object is incompatible with the destination column's type, the column is null for that whole object.</p> </li> </ul> <p>A required column, or a type that migration doesn't support, fails the migration under either value.</p>"
+          "documentation":"<p>The migration policy for a source value that the destination column's type can't hold. Valid values:</p> <ul> <li> <p> <code>fail</code> - Fails the migration. This is the default.</p> </li> <li> <p> <code>setNull</code> - Writes null for a value that the destination column's type can't hold. If a column's or nested field's type in a source object is incompatible with the destination type, that column or field is null for that whole object.</p> </li> </ul> <p>A value that would be written as null in a required column, or a type that migration doesn't support, fails the migration under either value.</p>"
         }
       },
       "documentation":"<p>The policies for source data that doesn't fit the destination schema.</p>"
@@ -3441,7 +3714,7 @@
           "documentation":"<p>The number of source objects that haven't migrated or failed yet. When a migration fails or is cancelled, these are the objects that it didn't migrate.</p>"
         }
       },
-      "documentation":"<p>The number of source objects that migrated, failed or are pending. For a sync, the counts cover every object of the table after the sync, including objects that earlier migrations migrated. The counts are set when planning finishes and updated when the migration ends.</p>"
+      "documentation":"<p>The number of source objects that migrated, failed or are pending. For a sync, the counts can include objects that earlier migrations migrated. The counts are set when planning finishes and updated when the migration ends.</p>"
     },
     "MigrationSummary":{
       "type":"structure",
@@ -3628,6 +3901,14 @@
       },
       "documentation":"<p>Amazon S3 keys for log objects are partitioned in the following format: <code>[targetPrefix][SourceAccountId]/[SourceRegion]/[SourceTableBucket]/[YYYY]/[MM]/[DD]/[YYYY]-[MM]-[DD]-[hh]-[mm]-[ss]-[UniqueString]</code> </p>"
     },
+    "PayloadFormat":{
+      "type":"string",
+      "documentation":"<p>Specifies the format of the rows in a <code>PutRows</code> payload. The following values are possible:</p> <ul> <li> <p> <code>JSON</code> – Newline-delimited JSON: each row is one JSON object on its own line.</p> </li> <li> <p> <code>AVRO</code> – Apache Avro data in the Object Container File (OCF) format. Other Avro encodings, such as single-object encoding or Avro data without the container, aren't accepted. Each field of the writer schema must match a column of the table.</p> </li> </ul>",
+      "enum":[
+        "JSON",
+        "AVRO"
+      ]
+    },
     "PlanningStats":{
       "type":"structure",
       "members":{
@@ -3637,7 +3918,7 @@
         },
         "objectsPlanned":{
           "shape":"Long",
-          "documentation":"<p>The number of source objects in the migration. For a start, these are the data files in the Amazon Web Services Glue table's partitions, or under the table's location if the table isn't partitioned. For a sync, these are all the data files of the table after the sync, including files that earlier migrations migrated.</p>"
+          "documentation":"<p>The number of source objects in the migration. For a start, these are the source objects in the Amazon Web Services Glue table's partitions, or under the table's location if the table isn't partitioned. For a sync, these are all the source objects of the table after the sync, including objects that earlier migrations migrated.</p>"
         },
         "partitionCount":{
           "shape":"Long",
@@ -3651,6 +3932,94 @@
       "box":true,
       "max":2147483647,
       "min":1
+    },
+    "PutRowsRequest":{
+      "type":"structure",
+      "required":[
+        "tableARN",
+        "payload",
+        "payloadFormat"
+      ],
+      "members":{
+        "tableARN":{
+          "shape":"TableARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the table to write rows to.</p>",
+          "contextParam":{"name":"TableResourceArn"},
+          "location":"querystring",
+          "locationName":"tableArn"
+        },
+        "channelId":{
+          "shape":"ChannelId",
+          "documentation":"<p>The identifier of the channel to write rows to. If you don't specify a channel, the operation uses <code>default</code>. Only <code>default</code> is supported.</p>",
+          "location":"querystring",
+          "locationName":"channelId"
+        },
+        "payload":{
+          "shape":"Blob",
+          "documentation":"<p>The rows to write, encoded in the format that you specify in <code>payloadFormat</code>. The maximum payload size is 50 MiB (52,428,800 bytes), and the maximum number of rows is 500,000.</p>"
+        },
+        "payloadFormat":{
+          "shape":"PayloadFormat",
+          "documentation":"<p>Specifies the format of the rows in <code>payload</code>. The following values are valid:</p> <ul> <li> <p> <code>JSON</code> – Newline-delimited JSON: each row is one JSON object on its own line.</p> </li> <li> <p> <code>AVRO</code> – Apache Avro data in the Object Container File (OCF) format. Other Avro encodings, such as single-object encoding or Avro data without the container, aren't accepted. Each field of the writer schema must match a column of the table.</p> </li> </ul>",
+          "location":"header",
+          "locationName":"x-amz-payload-format"
+        },
+        "checksumAlgorithm":{
+          "shape":"ChecksumAlgorithm",
+          "documentation":"<p>(Optional) The algorithm to use to calculate the checksum of the payload. Each <code>PutRows</code> request must include a payload checksum. If you use an AWS SDK, the SDK calculates the checksum for you. If the checksum doesn't match the payload, the request fails with a <code>BadRequestException</code> error.</p>",
+          "location":"header",
+          "locationName":"x-amz-sdk-checksum-algorithm"
+        }
+      },
+      "payload":"payload"
+    },
+    "PutRowsResponse":{
+      "type":"structure",
+      "required":["acceptedRows"],
+      "members":{
+        "acceptedRows":{
+          "shape":"PutRowsResponseAcceptedRowsLong",
+          "documentation":"<p>The number of rows that the channel accepted.</p>"
+        }
+      }
+    },
+    "PutRowsResponseAcceptedRowsLong":{
+      "type":"long",
+      "box":true,
+      "min":0
+    },
+    "PutStorageLensConfigurationRequest":{
+      "type":"structure",
+      "required":[
+        "storageLensId",
+        "storageLensConfiguration"
+      ],
+      "members":{
+        "storageLensId":{
+          "shape":"StorageLensConfigurationId",
+          "documentation":"<p>The ID of the S3 Storage Lens configuration. It must match the <code>id</code> in <code>storageLensConfiguration</code>.</p>",
+          "location":"uri",
+          "locationName":"storageLensId"
+        },
+        "storageLensConfiguration":{
+          "shape":"StorageLensConfiguration",
+          "documentation":"<p>The S3 Storage Lens configuration.</p>"
+        },
+        "tags":{
+          "shape":"Tags",
+          "documentation":"<p>A map of user-defined tags that you would like to apply to the S3 Storage Lens configuration. A tag is a key-value pair that you apply to your resources. Tags can help you organize, track costs for, and control access to resources. For more information, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html\">Tagging for cost allocation or attribute-based access control (ABAC)</a>.</p> <p>If you specify <code>tags</code> for an existing configuration, they replace all of its tags. To remove all of its tags, specify an empty map. If you don't specify <code>tags</code>, the existing tags don't change. A configuration can have up to 50 tags.</p> <note> <p>You must have the <code>s3tables:TagResource</code> permission in addition to the <code>s3tables:PutStorageLensConfiguration</code> permission to apply tags. To remove tags from an existing configuration, you must also have the <code>s3tables:UntagResource</code> permission.</p> </note>"
+        }
+      }
+    },
+    "PutStorageLensConfigurationResponse":{
+      "type":"structure",
+      "required":["arn"],
+      "members":{
+        "arn":{
+          "shape":"StorageLensARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the S3 Storage Lens configuration.</p>"
+        }
+      }
     },
     "PutTableBucketEncryptionRequest":{
       "type":"structure",
@@ -3942,6 +4311,16 @@
         }
       }
     },
+    "Region":{
+      "type":"string",
+      "max":30,
+      "min":5,
+      "pattern":"[a-z0-9-]+"
+    },
+    "RegionList":{
+      "type":"list",
+      "member":{"shape":"Region"}
+    },
     "RenameTableRequest":{
       "type":"structure",
       "required":[
@@ -4085,7 +4464,7 @@
       "type":"string",
       "max":2048,
       "min":1,
-      "pattern":"arn:aws[-a-z0-9]*:[a-z0-9]+:[-a-z0-9]*:[0-9]{12}:bucket/.+"
+      "pattern":"arn:aws[-a-z0-9]*:[a-z0-9]+:[-a-z0-9]*:[0-9]{12}:(bucket|storage-lens)/.+"
     },
     "ResourcePolicy":{
       "type":"string",
@@ -4103,6 +4482,47 @@
       "max":1024,
       "min":12,
       "pattern":"arn:aws[-a-z0-9]*:s3[a-z]*:[-a-z0-9]*:([0-9]{12})?:.+"
+    },
+    "S3BucketDestination":{
+      "type":"structure",
+      "required":[
+        "format",
+        "outputSchemaVersion",
+        "accountId",
+        "arn"
+      ],
+      "members":{
+        "format":{
+          "shape":"StorageLensOutputFormat",
+          "documentation":"<p>The format of the export files.</p>"
+        },
+        "outputSchemaVersion":{
+          "shape":"StorageLensOutputSchemaVersion",
+          "documentation":"<p>The schema version of the export files.</p>"
+        },
+        "accountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The ID of the account that owns the bucket.</p>"
+        },
+        "arn":{
+          "shape":"S3BucketARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the bucket, such as <code>arn:aws:s3:::amzn-s3-demo-bucket</code>.</p>"
+        },
+        "prefix":{
+          "shape":"S3BucketDestinationPrefixString",
+          "documentation":"<p>The prefix in the bucket where S3 Storage Lens delivers the export files.</p>"
+        },
+        "encryption":{
+          "shape":"EncryptionConfiguration",
+          "documentation":"<p>The server-side encryption for the export files. To use SSE-KMS, set <code>sseAlgorithm</code> to <code>aws:kms</code> and specify <code>kmsKeyArn</code>. The KMS key must be in the same Region as the configuration.</p>"
+        }
+      },
+      "documentation":"<p>A general purpose bucket that S3 Storage Lens exports daily metrics files to. The bucket policy must allow S3 Storage Lens for Tables to write the export files to the bucket.</p>"
+    },
+    "S3BucketDestinationPrefixString":{
+      "type":"string",
+      "max":1024,
+      "min":1
     },
     "SSEAlgorithm":{
       "type":"string",
@@ -4171,7 +4591,7 @@
           "documentation":"<p>An optional description of the field.</p>"
         }
       },
-      "documentation":"<p>Contains details about a schema field in the V2 format. This field format supports nested and complex data types such as <code>struct</code>, <code>list</code>, and <code>map</code>, in addition to primitive types.</p>"
+      "documentation":"<p>Contains details about a schema field. This field format supports nested and complex data types such as <code>struct</code>, <code>list</code>, and <code>map</code>, in addition to primitive types.</p>"
     },
     "SchemaV2FieldList":{
       "type":"list",
@@ -4180,6 +4600,17 @@
     "SchemaV2FieldType":{
       "type":"string",
       "enum":["struct"]
+    },
+    "ServiceUnavailableException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"ErrorMessage"}
+      },
+      "documentation":"<p>The request failed because the service is temporarily unavailable. Retry your request.</p>",
+      "error":{"httpStatusCode":503},
+      "exception":true,
+      "fault":true,
+      "retryable":{"throttling":false}
     },
     "SourceConfiguration":{
       "type":"structure",
@@ -4224,7 +4655,7 @@
         },
         "reviewMigrationPlan":{
           "shape":"Boolean",
-          "documentation":"<p>Specifies whether the migration waits in the <code>pendingReview</code> state, so that you can review the compatibility reports before it migrates any data. If <code>true</code>, the migration continues when you call <code>UpdateTableMigration</code> with <code>requestedState</code> set to <code>queued</code>. If you don't continue or cancel the migration within 30 days, the migration fails. The default is <code>false</code>.</p>"
+          "documentation":"<p>Specifies whether the migration waits in the <code>pendingReview</code> state, so that you can review the compatibility reports before it migrates any data. Valid values:</p> <ul> <li> <p> <code>true</code> - The migration waits in <code>pendingReview</code> until you call <code>UpdateTableMigration</code> with <code>requestedState</code> set to <code>queued</code>. If you don't continue or cancel the migration within 30 days, the migration fails with <code>internalError</code>.</p> </li> <li> <p> <code>false</code> - The migration continues without waiting for review. This is the default.</p> </li> </ul>"
         },
         "migrationOutput":{
           "shape":"MigrationOutputConfiguration",
@@ -4267,6 +4698,186 @@
       },
       "documentation":"<p>The configuration details for the storage class of tables or table buckets. This allows you to optimize storage costs by selecting the appropriate storage class based on your access patterns and performance requirements.</p>"
     },
+    "StorageLensARN":{
+      "type":"string",
+      "max":1024,
+      "min":4,
+      "pattern":"arn:aws[-a-z0-9]*:[a-z0-9]+:[-a-z0-9]*:[0-9]{12}:storage-lens/.+"
+    },
+    "StorageLensAwsOrg":{
+      "type":"structure",
+      "members":{
+        "arn":{
+          "shape":"AwsOrgARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Web Services organization that your account belongs to, such as <code>arn:aws:organizations::111122223333:organization/o-exampleorgid</code>.</p>"
+        }
+      },
+      "documentation":"<p>The Amazon Web Services organization for an organization-level S3 Storage Lens configuration.</p>"
+    },
+    "StorageLensConfiguration":{
+      "type":"structure",
+      "required":[
+        "id",
+        "advancedMetricsCategories",
+        "isEnabled"
+      ],
+      "members":{
+        "id":{
+          "shape":"StorageLensConfigurationId",
+          "documentation":"<p>The ID of the S3 Storage Lens configuration. In a <code>PutStorageLensConfiguration</code> request, it must match <code>storageLensId</code>.</p>"
+        },
+        "advancedMetricsCategories":{
+          "shape":"StorageLensMetricsCategoryList",
+          "documentation":"<p>The metrics categories that S3 Storage Lens collects advanced metrics for. Every configuration includes the basic storage metrics. Advanced metrics are optional and incur charges. To collect only the basic storage metrics, specify an empty list. Each category can appear in the list only once. Valid values:</p> <ul> <li> <p> <code>StorageMetrics</code> - How much data your tables store, such as meterable bytes and file counts by Apache Iceberg file type (data files, delete files, metadata files, and manifest files), and each table's maintenance settings. Specify this category to collect the advanced storage metrics in addition to the basic storage metrics.</p> </li> <li> <p> <code>ActivityMetrics</code> - How your tables are accessed, such as request counts by request type, bytes uploaded and downloaded, error counts by status code, and request latency.</p> </li> <li> <p> <code>MaintenanceMetrics</code> - What managed table maintenance did, such as the outcomes of compaction, unreferenced file removal, and snapshot expiration, including the files that each operation removed and any errors that occurred.</p> </li> </ul>"
+        },
+        "include":{
+          "shape":"StorageLensScope",
+          "documentation":"<p>The table buckets and Regions to include in the configuration. You can specify <code>include</code> or <code>exclude</code>, but not both. If you specify <code>include</code>, it must contain at least one table bucket or Region.</p>"
+        },
+        "exclude":{
+          "shape":"StorageLensScope",
+          "documentation":"<p>The table buckets and Regions to exclude from the configuration. You can specify <code>include</code> or <code>exclude</code>, but not both. If you specify <code>exclude</code>, it must contain at least one table bucket or Region.</p>"
+        },
+        "dataExport":{
+          "shape":"StorageLensDataExport",
+          "documentation":"<p>The properties of your S3 Storage Lens metrics export, including the destinations, schema, and format. If you specify <code>dataExport</code>, you must specify at least one destination.</p>"
+        },
+        "isEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the S3 Storage Lens configuration is enabled.</p>"
+        },
+        "awsOrg":{
+          "shape":"StorageLensAwsOrg",
+          "documentation":"<p>The Amazon Web Services organization for an organization-level configuration. To create an organization-level configuration, you must send the request from the organization's management account or from a delegated administrator account for S3 Storage Lens, and trusted access for S3 Storage Lens must be enabled in Amazon Web Services Organizations. An organization-level configuration can't include or exclude specific table buckets.</p>"
+        },
+        "storageLensArn":{
+          "shape":"StorageLensARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the S3 Storage Lens configuration, such as <code>arn:aws:s3tables:us-east-1:111122223333:storage-lens/example-configuration</code>. This property is read-only. S3 Storage Lens ignores it in a <code>PutStorageLensConfiguration</code> request.</p>"
+        }
+      },
+      "documentation":"<p>An Amazon S3 Storage Lens for Tables configuration.</p>"
+    },
+    "StorageLensConfigurationId":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[a-zA-Z0-9-_.]+"
+    },
+    "StorageLensConfigurationItem":{
+      "type":"structure",
+      "required":["isEnabled"],
+      "members":{
+        "isEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the feature is enabled.</p>"
+        }
+      },
+      "documentation":"<p>Specifies whether an S3 Storage Lens feature, such as publishing metrics to Amazon CloudWatch, is enabled.</p>"
+    },
+    "StorageLensConfigurationSummary":{
+      "type":"structure",
+      "required":[
+        "homeRegion",
+        "id",
+        "storageLensArn"
+      ],
+      "members":{
+        "homeRegion":{
+          "shape":"Region",
+          "documentation":"<p>The home Region of the S3 Storage Lens configuration. S3 Storage Lens stores the configuration's metrics in this Region.</p>"
+        },
+        "id":{
+          "shape":"StorageLensConfigurationId",
+          "documentation":"<p>The ID of the S3 Storage Lens configuration.</p>"
+        },
+        "storageLensArn":{
+          "shape":"StorageLensARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the S3 Storage Lens configuration.</p>"
+        },
+        "isEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the S3 Storage Lens configuration is enabled.</p>"
+        }
+      },
+      "documentation":"<p>Contains details about an S3 Storage Lens configuration.</p>"
+    },
+    "StorageLensConfigurationSummaryList":{
+      "type":"list",
+      "member":{"shape":"StorageLensConfigurationSummary"}
+    },
+    "StorageLensDataExport":{
+      "type":"structure",
+      "members":{
+        "cloudWatchMetrics":{
+          "shape":"StorageLensConfigurationItem",
+          "documentation":"<p>Specifies whether S3 Storage Lens publishes metrics to Amazon CloudWatch.</p>"
+        },
+        "s3BucketDestination":{
+          "shape":"S3BucketDestination",
+          "documentation":"<p>The general purpose bucket that S3 Storage Lens exports metrics files to.</p>"
+        },
+        "storageLensTableDestination":{
+          "shape":"StorageLensTableDestination",
+          "documentation":"<p>Specifies whether S3 Storage Lens exports metrics to read-only tables in the Amazon Web Services managed table bucket <code>aws-s3</code>.</p>"
+        }
+      },
+      "documentation":"<p>The properties of your S3 Storage Lens metrics export, including the destinations, schema, and format. You must specify at least one destination.</p>"
+    },
+    "StorageLensMetricsCategoryList":{
+      "type":"list",
+      "member":{"shape":"StorageLensMetricsCategoryType"}
+    },
+    "StorageLensMetricsCategoryType":{
+      "type":"string",
+      "documentation":"<p>A category of S3 Storage Lens for Tables metrics.</p>",
+      "enum":[
+        "ActivityMetrics",
+        "MaintenanceMetrics",
+        "StorageMetrics"
+      ]
+    },
+    "StorageLensOutputFormat":{
+      "type":"string",
+      "documentation":"<p>The format of S3 Storage Lens metrics export files.</p>",
+      "enum":[
+        "CSV",
+        "Parquet"
+      ]
+    },
+    "StorageLensOutputSchemaVersion":{
+      "type":"string",
+      "documentation":"<p>The schema version of S3 Storage Lens metrics export files.</p>",
+      "enum":["V_1"]
+    },
+    "StorageLensScope":{
+      "type":"structure",
+      "members":{
+        "tableBuckets":{
+          "shape":"TableBucketARNList",
+          "documentation":"<p>The Amazon Resource Names (ARNs) of the table buckets, up to 50.</p>"
+        },
+        "regions":{
+          "shape":"RegionList",
+          "documentation":"<p>The Regions, such as <code>us-east-1</code>, up to 50. A configuration can report on table buckets in Regions other than its home Region.</p>"
+        }
+      },
+      "documentation":"<p>The table buckets and Regions that an S3 Storage Lens configuration includes or excludes.</p>"
+    },
+    "StorageLensTableDestination":{
+      "type":"structure",
+      "required":["isEnabled"],
+      "members":{
+        "isEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the export to tables is enabled. When set to <code>true</code>, S3 Storage Lens exports metrics to tables in addition to any other destinations that you configure.</p>"
+        },
+        "encryption":{
+          "shape":"EncryptionConfiguration",
+          "documentation":"<p>The server-side encryption for the tables that S3 Storage Lens exports metrics to. To use SSE-KMS, set <code>sseAlgorithm</code> to <code>aws:kms</code> and specify <code>kmsKeyArn</code>. The KMS key must be in the same Region as the configuration. After S3 Storage Lens creates the tables, you can't change their encryption.</p>"
+        }
+      },
+      "documentation":"<p>Configures S3 Storage Lens to export metrics to read-only Apache Iceberg tables in the Amazon Web Services managed table bucket <code>aws-s3</code> in your account. This stores your metrics in a structured, queryable table format.</p>"
+    },
     "String":{"type":"string"},
     "SyncTableMigrationRequest":{
       "type":"structure",
@@ -4286,7 +4897,7 @@
         },
         "reviewMigrationPlan":{
           "shape":"Boolean",
-          "documentation":"<p>Specifies whether the sync waits in the <code>pendingReview</code> state, so that you can review the compatibility reports before it migrates any data. If <code>true</code>, the migration continues when you call <code>UpdateTableMigration</code> with <code>requestedState</code> set to <code>queued</code>. If you don't continue or cancel the migration within 30 days, the migration fails. The default is <code>false</code>.</p>"
+          "documentation":"<p>Specifies whether the sync waits in the <code>pendingReview</code> state, so that you can review the compatibility reports before it migrates any data. Valid values:</p> <ul> <li> <p> <code>true</code> - The sync waits in <code>pendingReview</code> until you call <code>UpdateTableMigration</code> with <code>requestedState</code> set to <code>queued</code>. If you don't continue or cancel the sync within 30 days, the sync fails with <code>internalError</code>.</p> </li> <li> <p> <code>false</code> - The sync continues without waiting for review. This is the default.</p> </li> </ul>"
         },
         "migrationOutput":{
           "shape":"MigrationOutputConfiguration",
@@ -4324,6 +4935,10 @@
     "TableBucketARN":{
       "type":"string",
       "pattern":"(arn:aws[-a-z0-9]*:[a-z0-9]+:[-a-z0-9]*:[0-9]{12}:bucket/[a-z0-9_-]{3,63})"
+    },
+    "TableBucketARNList":{
+      "type":"list",
+      "member":{"shape":"TableBucketARN"}
     },
     "TableBucketId":{"type":"string"},
     "TableBucketLoggingStatus":{
@@ -4725,7 +5340,7 @@
       "members":{
         "resourceArn":{
           "shape":"ResourceArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon S3 Tables resource that you're applying tags to. The tagged resource can be a table bucket or a table. For a list of all S3 resources that support tagging, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html#manage-tags\">Managing tags for Amazon S3 resources</a>.</p>",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon S3 Tables resource that you're applying tags to. The tagged resource can be a table bucket, a table, or an S3 Storage Lens for Tables configuration. For a list of all S3 resources that support tagging, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html#manage-tags\">Managing tags for Amazon S3 resources</a>.</p>",
           "location":"uri",
           "locationName":"resourceArn"
         },
@@ -4788,7 +5403,7 @@
       "members":{
         "resourceArn":{
           "shape":"ResourceArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon S3 Tables resource that you're removing tags from. The tagged resource can be a table bucket or a table. For a list of all S3 resources that support tagging, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html#manage-tags\">Managing tags for Amazon S3 resources</a>.</p>",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon S3 Tables resource that you're removing tags from. The tagged resource can be a table bucket, a table, or an S3 Storage Lens for Tables configuration. For a list of all S3 resources that support tagging, see <a href=\"https://docs.aws.amazon.com/AmazonS3/latest/userguide/tagging.html#manage-tags\">Managing tags for Amazon S3 resources</a>.</p>",
           "location":"uri",
           "locationName":"resourceArn"
         },
@@ -4892,7 +5507,7 @@
         },
         "requestedState":{
           "shape":"MigrationRequestedState",
-          "documentation":"<p>The state to move the migration to: <code>queued</code> to continue a migration in the <code>pendingReview</code> state, or <code>cancelled</code> to cancel a migration in the <code>new</code>, <code>planning</code>, <code>pendingReview</code>, <code>queued</code> or <code>migrating</code> state.</p>"
+          "documentation":"<p>The state to move the migration to: <code>queued</code> to continue a migration in the <code>pendingReview</code> state, or <code>cancelled</code> to cancel a migration in the <code>new</code>, <code>planning</code>, <code>pendingReview</code>, <code>queued</code>, or <code>migrating</code> state.</p>"
         },
         "updateDescription":{
           "shape":"UpdateTableMigrationRequestUpdateDescriptionString",

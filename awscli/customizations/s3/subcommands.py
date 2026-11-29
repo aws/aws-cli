@@ -1049,7 +1049,10 @@ class PresignCommand(S3Command):
         "Generate a pre-signed URL for an Amazon S3 object. This allows "
         "anyone who receives the pre-signed URL to retrieve the S3 object "
         "with an HTTP GET request. All presigned URL's now use sigv4 "
-        "so the region needs to be configured explicitly."
+        "so the region needs to be configured explicitly. If "
+        "``--upload-id`` and ``--part-number`` are specified, the "
+        "pre-signed URL retrieves a single part of a multipart upload "
+        "instead of the whole object."
     )
     USAGE = "<S3Uri>"
     ARG_TABLE = [
@@ -1063,6 +1066,24 @@ class PresignCommand(S3Command):
                 'URL expires.  Default is 3600 seconds. Maximum is 604800 seconds.'
             ),
         },
+        {
+            'name': 'upload-id',
+            'help_text': (
+                'Upload ID of the multipart upload containing the part to '
+                'retrieve. Must be specified with ``--part-number``. When '
+                'specified, the pre-signed URL is generated for the '
+                '``GetPart`` operation instead of ``GetObject``.'
+            ),
+        },
+        {
+            'name': 'part-number',
+            'cli_type_name': 'integer',
+            'help_text': (
+                'Part number of the part to retrieve. This is a positive '
+                'integer between 1 and 10,000. Must be specified with '
+                '``--upload-id``.'
+            ),
+        },
     ]
 
     def _run_main(self, parsed_args, parsed_globals):
@@ -1071,14 +1092,31 @@ class PresignCommand(S3Command):
         if path.startswith('s3://'):
             path = path[5:]
         bucket, key = find_bucket_key(path)
+        operation_name, params = self._get_operation_and_params(
+            parsed_args, bucket, key
+        )
         url = self.client.generate_presigned_url(
-            'get_object',
-            {'Bucket': bucket, 'Key': key},
+            operation_name,
+            params,
             ExpiresIn=parsed_args.expires_in,
         )
         uni_print(url)
         uni_print('\n')
         return 0
+
+    def _get_operation_and_params(self, parsed_args, bucket, key):
+        params = {'Bucket': bucket, 'Key': key}
+        upload_id = parsed_args.upload_id
+        part_number = parsed_args.part_number
+        if upload_id is None and part_number is None:
+            return 'get_object', params
+        if upload_id is None or part_number is None:
+            raise ParamValidationError(
+                '--upload-id and --part-number must be specified together.'
+            )
+        params['UploadId'] = upload_id
+        params['PartNumber'] = part_number
+        return 'get_part', params
 
 
 class S3TransferCommand(S3Command):

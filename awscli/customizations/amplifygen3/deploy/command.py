@@ -26,7 +26,10 @@ from awscli.customizations.amplifygen3._progress import (
     format_elapsed,
     progress_enabled,
 )
-from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.api import (
+    AmplifyApiClient,
+    configured_region,
+)
 from awscli.customizations.amplifygen3.arn_utils import (
     parse_branch_arn,
 )
@@ -463,6 +466,21 @@ def _create_deployment(
             time.sleep(delay)
 
 
+def _deploying_to_line(app_name, session, parsed_globals):
+    """``Deploying to App "NAME" in REGION region``, newline included.
+
+    REGION is the one the API client will use (``--region``, else the
+    configured region), and so the one the ``Monitor:`` link names. With none
+    configured the line names the app alone: the client reports the missing
+    region right after, and this line must not change which error comes first.
+    """
+    try:
+        region = configured_region(session, parsed_globals)
+    except ValidationError:
+        return f'Deploying to App "{app_name}"\n'
+    return f'Deploying to App "{app_name}" in {region} region\n'
+
+
 class DeployCommand(AmplifyBaseCommand):
     NAME = 'deploy'
     DESCRIPTION = (
@@ -855,8 +873,11 @@ class DeployCommand(AmplifyBaseCommand):
         name_needs_confirming = (
             config_missing and name_source in _INFERRED_NAME_SOURCES
         )
-        # The first line of every deploy, so the target app is never a guess.
-        sys.stdout.write(f'Deploying to App "{app_name}"\n')
+        # The first line of every deploy, so the target app and the Region
+        # it goes to are never a guess.
+        sys.stdout.write(
+            _deploying_to_line(app_name, self._session, parsed_globals)
+        )
         sys.stdout.flush()
         if (
             parsed_args.yes

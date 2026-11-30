@@ -9,22 +9,25 @@ import os
 import secrets
 import stat
 
-from botocore.credential_daemon import (
+from botocore.credential_daemon.discovery import (
     HOME_SOCKET_DIR_NAME,
     HOME_SOCKET_FILE_NAME,
-    LINK_COMMAND,
-    LINK_REMOVE_COMMAND,
     SHOWN_HOME_SOCKET,
     check_home_socket,
-    check_socket_folders,
     home_socket_path,
-    probe_socket,
 )
+from botocore.credential_daemon.text import strip_control_characters
+from botocore.credential_daemon.transport import probe_socket
+from botocore.credential_daemon.trust import check_socket_folders
 from botocore.exceptions import CredentialDaemonError
 
-from awscli.botocore.credential_daemon import strip_control_characters
 from awscli.customizations.configure.credential_daemon_install.release import (
     CREDENTIAL_DAEMON_PRODUCT,
+)
+from awscli.customizations.credential_daemon.messages import (
+    LINK_COMMAND,
+    LINK_REMOVE_COMMAND,
+    cli_advice_added,
 )
 from awscli.customizations.exceptions import ConfigurationError
 
@@ -204,6 +207,17 @@ def link_as_user(entry, target):
 _LINK_AS_REPLY_BYTES = 64 * 1024
 
 
+def _probe_socket(target):
+    # The checks' errors, in the words the CLI's commands use for them.
+    with cli_advice_added():
+        probe_socket(target)
+
+
+def _check_home_socket(link):
+    with cli_advice_added():
+        check_home_socket(link)
+
+
 def _create_users_link(home, target):
     """Link ``<home>/.aws/credential-daemon.sock`` to ``target`` as ``link``
     does, run as the user (``link_as_user``'s child). Returns ``(link as
@@ -259,7 +273,7 @@ def create_home_link(
                 f'left. Remove it{then}.'
             )
     if check_target:
-        probe_socket(target)
+        _probe_socket(target)
     else:
         # The socket and its peer are checked when the link is used; the
         # folders a socket could be replaced in are checked now.
@@ -283,7 +297,7 @@ def create_home_link(
         raise
     if check_target:
         try:
-            check_home_socket(link)
+            _check_home_socket(link)
         except BaseException:
             if os.path.islink(link) and os.readlink(link) == target:
                 os.unlink(link)

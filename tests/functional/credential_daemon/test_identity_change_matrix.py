@@ -25,9 +25,11 @@ import contextlib
 import itertools
 
 import pytest
-from botocore.credential_daemon import CredentialDaemonClient
 from botocore.exceptions import CredentialDaemonNotRunningError
 
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock
 from tests.functional.credential_daemon.test_identity_change_on_move import (  # noqa: F401

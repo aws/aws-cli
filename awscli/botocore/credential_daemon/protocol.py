@@ -104,9 +104,9 @@ def _error_from_response(error):
     if not isinstance(data, dict):
         data = {}
     if error.get('code') != _DOMAIN_ERROR:
-        # The credential daemon refused the request itself: a CLI bug, or a
-        # credential daemon version this CLI doesn't match. The SEP counts it
-        # as any other error reply.
+        # The credential daemon refused the request itself: a client bug, or
+        # a credential daemon version this client doesn't match. The SEP
+        # counts it as any other error reply.
         return CredentialDaemonRequestRejectedError(
             error_msg=(
                 f'The credential daemon rejected the request: {message}'

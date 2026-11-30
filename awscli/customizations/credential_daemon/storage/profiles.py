@@ -4,8 +4,10 @@
 
 import os
 
-from botocore.credential_daemon import profiles_with_config_file_keys
-from botocore.credential_daemon.config import is_sso_profile_without_role
+from botocore.credential_daemon.config import (
+    is_sso_profile_without_role,
+    profiles_with_config_file_keys,
+)
 
 from awscli.customizations.credential_daemon.storage.policy import (
     CREDENTIAL_STORAGE,

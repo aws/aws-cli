@@ -834,23 +834,33 @@ class CredentialDaemonError(BotoCoreError):
 
 
 class CredentialDaemonConnectionError(CredentialDaemonError):
-    """The CLI couldn't reach the credential daemon, or lost its connection to
-    it."""
+    """The client couldn't reach the credential daemon, or lost its
+    connection to it.
+
+    :ivar situation: What was found at the socket, for a caller that adds
+        its own advice: a ``credential_daemon.discovery.SocketSituation``,
+        or None. The message never depends on it.
+    """
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault('situation', None)
+        super().__init__(**kwargs)
+        self.situation = kwargs['situation']
 
 
 class CredentialDaemonUnsupportedPlatformError(
     CredentialDaemonConnectionError
 ):
     """The credential daemon doesn't run on this platform, such as Windows,
-    so the CLI can't connect to it."""
+    so the client can't connect to it."""
 
 
 class CredentialDaemonNotRunningError(CredentialDaemonConnectionError):
     """Nothing is listening on the credential daemon's socket.
 
-    :ivar hint: What to tell the customer to do, if not how to start the
-        credential daemon: the empty string when the message already says
-        it, or None for the usual hint (``credential_daemon.start_hint``).
+    :ivar hint: What to tell the customer to do, for a caller that adds
+        advice to the message: the empty string when the message already
+        says it, or None for the caller's usual advice.
     """
 
     def __init__(self, **kwargs):
@@ -868,8 +878,8 @@ class CredentialDaemonTimeoutError(CredentialDaemonNotRunningError):
 
 
 class CredentialDaemonUntrustedSocketError(CredentialDaemonConnectionError):
-    """The CLI didn't trust what's on the credential daemon's socket, so it
-    sent nothing (``UNTRUSTED_SOCKET``).
+    """The client didn't trust what's on the credential daemon's socket, so
+    it sent nothing (``UNTRUSTED_SOCKET``).
 
     Another user could own the socket, a folder above it, or the process
     serving it, or on macOS the process serving it isn't the signed
@@ -884,10 +894,10 @@ class CredentialDaemonUntrustedSocketError(CredentialDaemonConnectionError):
 
 
 class CredentialDaemonProtocolError(CredentialDaemonError):
-    """The credential daemon sent something this version of the CLI doesn't
+    """The credential daemon sent something this client doesn't
     understand.
 
-    For a credential/get reply the CLI can't use, raise it with
+    For a credential/get reply the client can't use, raise it with
     ``credential_name`` and ``problem``, which never holds a value from the
     reply.
     """
@@ -899,8 +909,8 @@ class CredentialDaemonProtocolError(CredentialDaemonError):
 
 
 class CredentialDaemonUnsupportedMaterialError(CredentialDaemonError):
-    """The credential daemon sent a type of credential this version of the
-    CLI can't use, such as a bearer token (the SEP's UNSUPPORTED_MATERIAL).
+    """The credential daemon sent a type of credential this client can't
+    use, such as a bearer token (the SEP's UNSUPPORTED_MATERIAL).
 
     ``material_type`` is shown as passed, so it has its control characters
     removed first.
@@ -923,8 +933,8 @@ class CredentialDaemonReauthRequiredError(CredentialDaemonError):
 
 
 class CredentialDaemonCredentialNotFoundError(CredentialDaemonError):
-    """The credential daemon has no credential with the name the CLI asked
-    for.
+    """The credential daemon has no credential with the name the client
+    asked for.
 
     ``advice`` says how to create it again.
     """
@@ -989,9 +999,9 @@ class CredentialDaemonIdentityMismatchError(CredentialDaemonError):
 
 
 class CredentialDaemonRequestRejectedError(CredentialDaemonError):
-    """The credential daemon refused the request with an error the CLI has no
-    name for (the SEP's REQUEST_REJECTED). ``code`` is the credential daemon's
-    own code."""
+    """The credential daemon refused the request with an error the client
+    has no name for (the SEP's REQUEST_REJECTED). ``code`` is the credential
+    daemon's own code."""
 
 
 class CredentialDaemonApprovalRequiredError(CredentialDaemonError):

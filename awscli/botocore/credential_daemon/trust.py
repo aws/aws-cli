@@ -9,14 +9,21 @@ import stat
 import struct
 import sys
 
-from botocore.credential_daemon.discovery import (
-    LINUX_OWN_SOCKET_PATH,
-    MACOS_OWN_SOCKET_PATH,
-    _not_running,
-    _untrusted,
-)
+from botocore.credential_daemon.discovery import _not_running, _untrusted
 from botocore.credential_daemon.host import Host
 from botocore.credential_daemon.text import _os_error, strip_control_characters
+
+# The AWS credential daemon's own system socket paths, on Linux and on
+# macOS. A link at ~/.aws/credential-daemon.sock can point at one;
+# discovery never looks at them.
+OWN_SOCKET_DIR_NAME = 'credsd'
+OWN_SOCKET_FILE_NAME = 'credsd.sock'
+LINUX_OWN_SOCKET_PATH = os.path.join(
+    '/run', OWN_SOCKET_DIR_NAME, OWN_SOCKET_FILE_NAME
+)
+MACOS_OWN_SOCKET_PATH = os.path.join(
+    '/var/run', OWN_SOCKET_DIR_NAME, OWN_SOCKET_FILE_NAME
+)
 
 # A user namespace shows every uid it doesn't map, the caller's own
 # included, as this one (the overflow uid). It never counts as the
@@ -81,8 +88,8 @@ def check_socket(path):
 
     Returns the resolved path, which is the one to dial, and the socket
     file's owner. Raises ``CredentialDaemonUntrustedSocketError`` if
-    another user could own or replace the socket or the CLI can't check a
-    folder on the way, and ``CredentialDaemonNotRunningError`` if no
+    another user could own or replace the socket or the caller can't check
+    a folder on the way, and ``CredentialDaemonNotRunningError`` if no
     socket is there, as a failed connect would.
 
     1. Every symbolic link in the path is resolved.
@@ -104,7 +111,7 @@ def check_socket(path):
     caller.
     """
     shown = strip_control_characters(path)
-    # No socket is NOT_RUNNING whoever runs the CLI, so a machine without
+    # No socket is NOT_RUNNING whoever the caller is, so a machine without
     # the credential daemon gets the not-running error, not a trust error.
     try:
         canon = os.path.realpath(path)
@@ -212,7 +219,7 @@ def _check_folders(shown, canon_dir, euid, missing_ok=False):
 
 def _lstat_folder(shown, folder):
     # A folder that's gone means no socket, as for the socket itself; one
-    # the CLI can't stat (no search permission on its parent), or that
+    # the caller can't stat (no search permission on its parent), or that
     # isn't a folder, can't be checked, so it isn't trusted.
     try:
         st = os.lstat(folder)

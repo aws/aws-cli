@@ -7,10 +7,12 @@ import socket
 import textwrap
 from argparse import Namespace
 
-from botocore.credential_daemon import CredentialDaemonClient
 from botocore.exceptions import CredentialDaemonTimeoutError
 from botocore.session import Session
 
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
 from awscli.customizations.credential_daemon.storage.chooser import (
     CredentialStorageChooser,
 )

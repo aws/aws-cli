@@ -3,8 +3,9 @@
 """Helpers shared by the SSO tests that run against the fake credential
 daemon."""
 
-from botocore.credential_daemon.client import CredentialDaemonClient
-
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
 from tests import mock
 
 START_HINT_TEXT = (

@@ -803,6 +803,12 @@ PLUGIN_REGISTRY = {
     'doc-title.kms.create-grant': [
         ('awscli.customizations.kms', 'register_fix_kms_create_grant_docs')
     ],
+    'explain-credential-daemon-error': [
+        (
+            'awscli.customizations.credential_daemon.advice',
+            'register_credential_daemon_advice',
+        )
+    ],
     'operation-args-parsed.cloudfront.create-distribution': [
         ('awscli.customizations.cloudfront', 'register')
     ],

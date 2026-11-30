@@ -9,11 +9,11 @@ It sits below both packages, which import each other's modules.
 import os
 
 from botocore.compat import compat_shell_split
-from botocore.credential_daemon import (
+from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     profiles_with_config_file_keys,
-    strip_control_characters,
 )
+from botocore.credential_daemon.text import strip_control_characters
 
 from awscli.customizations.credential_daemon.messages import (
     warn_ignored_next_to_daemon,

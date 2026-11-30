@@ -7,7 +7,10 @@ import os
 import socket
 from enum import Enum
 
-from botocore.credential_daemon import HomeSocketPath, default_socket_path
+from botocore.credential_daemon.discovery import (
+    HomeSocketPath,
+    default_socket_path,
+)
 from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonNotRunningError,

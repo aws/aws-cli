@@ -7,10 +7,8 @@ import logging
 import os
 import sys
 
-from botocore.credential_daemon import (
-    Source,
+from botocore.credential_daemon.config import (
     credential_daemon_value,
-    is_logout_unsupported,
     is_sso_profile_without_role,
 )
 from botocore.exceptions import (
@@ -25,6 +23,10 @@ from awscli.customizations.credential_daemon.messages import (
     quoted_names,
     uses_phrase,
     warn_unsupported_platform,
+)
+from awscli.customizations.credential_daemon.model import (
+    Source,
+    is_logout_unsupported,
 )
 from awscli.customizations.credential_daemon.sessions import (
     profiles_naming,

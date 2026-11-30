@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """One connection to the credential daemon: connect, check, send and read."""
 
+import enum
 import json
 import logging
 import os
@@ -15,13 +16,12 @@ from botocore.credential_daemon.codesign import (
 from botocore.credential_daemon.discovery import (
     HomeSocketPath,
     NoSocketPath,
-    _connect_failed_hint,
+    _connect_failed_situation,
     _no_socket,
     check_home_socket,
 )
 from botocore.credential_daemon.host import Host
 from botocore.credential_daemon.messages import UNSUPPORTED_PLATFORM_MESSAGE
-from botocore.credential_daemon.model import SocketChecks
 from botocore.credential_daemon.protocol import _result_from_reply
 from botocore.credential_daemon.text import (
     _os_error,
@@ -53,6 +53,23 @@ DEFAULT_TIMEOUT = 5
 
 
 _READ_SIZE = 64 * 1024
+
+
+class SocketChecks(enum.Enum):
+    """How much a connection checks before anything is sent on it.
+
+    ``FULL``, for every call that sends a secret or starts a sign-in, runs
+    every check, including the code signature check on macOS at every
+    socket. ``PEER``, for the credential provider's credential/get, which
+    sends only a credential's name, runs the socket's folder and owner
+    checks and the peer uid check, but not the code signature check.
+    Neither level turns the checks off.
+    """
+
+    FULL = 'full'
+    PEER = 'peer'
+
+
 # What _Connection._receive decodes a line that isn't JSON to.
 _NOT_JSON = object()
 
@@ -144,7 +161,9 @@ class _Connection:
                     'The credential daemon isn\'t running: can\'t connect '
                     f'to {shown}: {_os_error(e)}.'
                 ),
-                hint=_connect_failed_hint(requested, via_home_socket),
+                situation=_connect_failed_situation(
+                    requested, via_home_socket
+                ),
             ) from e
         # On macOS, FULL checks the code signature at every socket, the
         # system socket too. For example, a source-built daemon installed as
@@ -254,7 +273,7 @@ class _Connection:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             if self._drain_once():
-                # The credential daemon answered while the CLI waited on the
+                # The credential daemon answered while the client waited on the
                 # customer, such as with its own AUTH_TIMEOUT. Send nothing, so
                 # the next read shows that answer.
                 return
@@ -327,9 +346,10 @@ class _Connection:
                 )
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                # The credential daemon may have answered while the CLI waited
-                # on the customer, such as with its own AUTH_TIMEOUT. Show that
-                # rather than saying the credential daemon didn't respond.
+                # The credential daemon may have answered while the client
+                # waited on the customer, such as with its own AUTH_TIMEOUT.
+                # Show that rather than saying the credential daemon didn't
+                # respond.
                 # Only once, so a daemon that keeps sending can't hold the call
                 # open.
                 if self._drain_once():
@@ -338,7 +358,7 @@ class _Connection:
             self._sock.settimeout(remaining)
             try:
                 # Never reads past the limit, so a daemon that sends no
-                # newline can't make the CLI buffer without end.
+                # newline can't make the client buffer without end.
                 data = self._sock.recv(self._read_size())
             except socket.timeout as e:
                 raise self._call_timed_out() from e

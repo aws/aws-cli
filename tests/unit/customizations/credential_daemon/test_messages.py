@@ -1,7 +1,10 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 import pytest
-from botocore.credential_daemon import USE_FILES_HERE_HINT
+from botocore.credential_daemon.discovery import (
+    NO_SOCKET_REMEDY,
+    SocketSituation,
+)
 from botocore.exceptions import (
     CredentialDaemonNotRunningError,
     CredentialDaemonRequestRejectedError,
@@ -9,7 +12,10 @@ from botocore.exceptions import (
 )
 
 from awscli.customizations.credential_daemon.messages import (
+    LINK_REMOVE_COMMAND,
+    NO_SOCKET_HINT,
     PREVIEW_NOTICE,
+    USE_FILES_HERE_HINT,
     WITHOUT_DAEMON_FLAG_HINT,
     approval_message,
     confirm_delete_leftover,
@@ -23,6 +29,7 @@ from awscli.customizations.credential_daemon.messages import (
     signed_out_count_message,
     unavailable_here_error,
     use_files_hint,
+    with_cli_advice,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock
@@ -237,6 +244,55 @@ class TestApprovalMessage:
         ):
             message = approval_message(self.error(''), 'Until.', why='Why:')
         assert message == 'Why:\n  Run: creds approve\nUntil.'
+
+
+class TestWithCliAdvice:
+    def no_socket(self):
+        return CredentialDaemonNotRunningError(
+            error_msg=(
+                "The credential daemon isn't running: there's no socket at "
+                f'/h/.aws/credential-daemon.sock. {NO_SOCKET_REMEDY}'
+            ),
+            situation=SocketSituation.NO_SOCKET,
+        )
+
+    def test_no_socket_gets_the_clis_remedy_in_place_of_botocores(self):
+        advised = with_cli_advice(self.no_socket())
+        assert str(advised) == (
+            "The credential daemon isn't running: there's no socket at "
+            f'/h/.aws/credential-daemon.sock. {NO_SOCKET_HINT}'
+        )
+        assert advised.hint == ''
+
+    @pytest.mark.parametrize(
+        'situation, field',
+        [
+            (SocketSituation.DANGLING_LINK, 'message'),
+            (SocketSituation.LINK_NOT_ANSWERING, 'hint'),
+        ],
+    )
+    def test_a_link_gets_the_link_remove_hint(self, situation, field):
+        error = CredentialDaemonNotRunningError(
+            error_msg="The credential daemon isn't running: x.",
+            situation=situation,
+        )
+        advised = with_cli_advice(error)
+        if field == 'message':
+            assert str(advised).endswith(LINK_REMOVE_COMMAND + "'.")
+            assert advised.hint == ''
+        else:
+            assert str(advised) == str(error)
+            assert advised.hint.endswith(LINK_REMOVE_COMMAND + "'.")
+
+    def test_advice_is_added_once(self):
+        # An error already advised, such as from the CLI's own client,
+        # gets nothing more on a second pass.
+        once = with_cli_advice(self.no_socket())
+        assert with_cli_advice(once) is once
+
+    def test_an_error_with_no_situation_is_kept(self):
+        error = CredentialDaemonNotRunningError(error_msg='x')
+        assert with_cli_advice(error) is error
 
 
 class TestPreviewNotice:

@@ -16,11 +16,6 @@ if not hasattr(socket, 'AF_UNIX'):
         'The credential daemon uses Unix sockets', allow_module_level=True
     )
 
-from botocore.credential_daemon import (
-    CLI_TAGS,
-    CredentialDaemonClient,
-    LogoutResult,
-)
 from botocore.exceptions import (
     CredentialDaemonTimeoutError,
     InvalidConfigError,
@@ -28,6 +23,11 @@ from botocore.exceptions import (
 from botocore.session import Session
 from botocore.utils import generate_login_cache_key
 
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
+from awscli.customizations.credential_daemon.model import LogoutResult
+from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.customizations.login.logout import LogoutCommand
 from tests import mock
 from tests.functional.credential_daemon.login_helpers import (

@@ -2,6 +2,21 @@
 CHANGELOG
 =========
 
+2.42.7
+======
+
+* api-change:``bedrock-agentcore``: Amazon Bedrock AgentCore payments now supports traditional commerce. Your shopping agent or app can take buyer-approved payments through your own Payment Service Provider, with AgentCore handling credentials, buyer approval, and the audit trail.
+* api-change:``customer-profiles``: Amazon Connect Customer Profiles now supports PredictiveIntent, AI-powered model delivering four real-time customer intent Web Session Summary, Price Sensitivity, Upgrade,Upsell Propensity, and Last Search Intent enabling personalized customer interactions.
+* api-change:``ecr``: ECR Pull Through Cache Support for ECR Public release
+* api-change:``quicksight``: This release adds Kiro identity propagation support for AWS Quick customers using IAM Identity Center
+* api-change:``sagemaker``: Amazon SageMaker Studio - UI-based, evaluation-driven model optimization platform
+* api-change:``ecr-public``: ECR Public now supports premium content.
+* api-change:``bedrock-agentcore-control``: Amazon Bedrock AgentCore payments now supports traditional commerce. Your shopping agent or app can take buyer-approved payments through your own Payment Service Provider, with AgentCore handling credentials, buyer approval, and the audit trail. The CPU configurations for Runtime now have x86
+* api-change:``qconnect``: Adding support for Context reuse
+* api-change:``cloudformation``: AWS CloudFormation ListHookResults adds a HookCategory filter. MANAGED for results from Hooks managed by AWS, CUSTOM for all other Hooks. ListTypes adds the AWS MANAGED category to list Hooks managed by Amazon (Type HOOK, Visibility PUBLIC).
+* api-change:``connect``: This is the combined reInvent release for Amazon Connect.
+
+
 2.42.6
 ======
 

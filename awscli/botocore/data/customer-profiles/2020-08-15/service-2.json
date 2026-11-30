@@ -67,6 +67,24 @@
       ],
       "documentation":"<p>Fetch the possible attribute values given the attribute name.</p>"
     },
+    "BatchGetIntentForProfile":{
+      "name":"BatchGetIntentForProfile",
+      "http":{
+        "method":"POST",
+        "requestUri":"/domains/{DomainName}/intents/{IntentDomain}/batch-get-for-profile",
+        "responseCode":200
+      },
+      "input":{"shape":"BatchGetIntentForProfileRequest"},
+      "output":{"shape":"BatchGetIntentForProfileResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns intents for a profile. Predictive Intent analyzes the recent web clickstream activity of the profile to generate the requested intents. The profile is identified using a search key, which consists of a <code>KeyName</code> and a <code>KeyValues</code> list.</p> <p>The search key must match exactly one profile. If no profile matches the search key, the operation returns a <code>ResourceNotFoundException</code>. If more than one profile matches the search key, the operation returns a <code>BadRequestException</code>.</p> <p>The operation supports partial success. Intents that can't be generated, for example because the intent type isn't enabled in the intent definition or the profile doesn't have enough recent activity, are returned in <code>Errors</code>.</p>"
+    },
     "BatchGetProfile":{
       "name":"BatchGetProfile",
       "http":{
@@ -465,6 +483,25 @@
       ],
       "documentation":"<p>Removes an integration from a specific domain.</p>"
     },
+    "DeleteIntentDefinition":{
+      "name":"DeleteIntentDefinition",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/domains/{DomainName}/intents/{IntentDomain}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteIntentDefinitionRequest"},
+      "output":{"shape":"DeleteIntentDefinitionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Deletes the intent definition for an intent domain in a domain.</p>",
+      "idempotent":true
+    },
     "DeleteProfile":{
       "name":"DeleteProfile",
       "http":{
@@ -847,6 +884,25 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Returns an integration for a domain.</p>"
+    },
+    "GetIntentDefinition":{
+      "name":"GetIntentDefinition",
+      "http":{
+        "method":"GET",
+        "requestUri":"/domains/{DomainName}/intents/{IntentDomain}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetIntentDefinitionRequest"},
+      "output":{"shape":"GetIntentDefinitionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns the intent definition for an intent domain in a domain.</p>",
+      "readonly":true
     },
     "GetMatches":{
       "name":"GetMatches",
@@ -1376,6 +1432,24 @@
       ],
       "documentation":"<p>Lists all of the integrations in your domain.</p>"
     },
+    "ListIntentTypes":{
+      "name":"ListIntentTypes",
+      "http":{
+        "method":"GET",
+        "requestUri":"/intent-types",
+        "responseCode":200
+      },
+      "input":{"shape":"ListIntentTypesRequest"},
+      "output":{"shape":"ListIntentTypesResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Returns the Predictive Intent types that you can enable in an intent definition, grouped by intent domain.</p>",
+      "readonly":true
+    },
     "ListObjectTypeAttributeValues":{
       "name":"ListObjectTypeAttributeValues",
       "http":{
@@ -1725,6 +1799,25 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Adds an integration between the service and a third-party service, which includes Amazon AppFlow and Amazon Connect.</p> <p>An integration can belong to only one domain.</p> <p>To add or remove tags on an existing Integration, see <a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_TagResource.html\"> TagResource </a>/<a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_UntagResource.html\"> UntagResource</a>.</p>"
+    },
+    "PutIntentDefinition":{
+      "name":"PutIntentDefinition",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/domains/{DomainName}/intents/{IntentDomain}",
+        "responseCode":200
+      },
+      "input":{"shape":"PutIntentDefinitionRequest"},
+      "output":{"shape":"PutIntentDefinitionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Creates or updates the intent definition for an intent domain in a domain. The intent definition specifies which Predictive Intent types are enabled. Each request replaces the full set of intent configurations, so include every intent type that you want to keep.</p> <p>To add or remove tags on an existing intent definition, see <a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_TagResource.html\">TagResource</a>/<a href=\"https://docs.aws.amazon.com/customerprofiles/latest/APIReference/API_UntagResource.html\">UntagResource</a>.</p>",
+      "idempotent":true
     },
     "PutProfileObject":{
       "name":"PutProfileObject",
@@ -2633,6 +2726,65 @@
         }
       }
     },
+    "BatchGetIntentForProfileRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "IntentDomain",
+        "Intents",
+        "KeyName",
+        "KeyValues"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the Customer Profiles domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent definition. The only supported value is <code>DEFAULT</code>.</p>",
+          "location":"uri",
+          "locationName":"IntentDomain"
+        },
+        "Intents":{
+          "shape":"IntentTypeList",
+          "documentation":"<p>A list of intent types to generate. Intent types that aren't enabled in the intent definition are returned in <code>Errors</code> with the <code>INTENT_NOT_ENABLED</code> error code.</p>"
+        },
+        "KeyName":{
+          "shape":"BatchGetIntentForProfileRequestKeyNameString",
+          "documentation":"<p>A searchable identifier of a customer profile. You can use a predefined key, such as <code>_profileId</code>, <code>_phone</code>, or <code>_email</code>, or a custom-defined key. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/mapping-key-definitions.html#object-type-mapping-default-search-keys\">Key definitions in Customer Profiles object type mappings</a>.</p>"
+        },
+        "KeyValues":{
+          "shape":"KeyValues",
+          "documentation":"<p>A list of key values. Provide one value for each field of the search key.</p>"
+        }
+      }
+    },
+    "BatchGetIntentForProfileRequestKeyNameString":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[a-zA-Z0-9_-]+"
+    },
+    "BatchGetIntentForProfileResponse":{
+      "type":"structure",
+      "required":[
+        "Intents",
+        "Errors"
+      ],
+      "members":{
+        "Intents":{
+          "shape":"IntentResultList",
+          "documentation":"<p>A list of the intents that were generated. The list is empty if no intent could be generated.</p>"
+        },
+        "Errors":{
+          "shape":"IntentErrorList",
+          "documentation":"<p>A list of errors for the requested intent types that couldn't be generated. The list is empty if every requested intent was generated.</p>"
+        }
+      }
+    },
     "BatchGetProfileError":{
       "type":"structure",
       "required":[
@@ -3515,6 +3667,10 @@
           "shape":"name",
           "documentation":"<p>The destination is triggered only for profiles that meet the criteria of a segment definition.</p>"
         },
+        "IntentFilterDefinition":{
+          "shape":"IntentFilterDefinition",
+          "documentation":"<p>Defines a filter on the intents of a profile. When set, the destination is triggered only if the event trigger conditions are met and the profile's intents also meet this filter. The intent types used in the filter must be enabled in the intent definition of the domain.</p>"
+        },
         "EventTriggerLimits":{
           "shape":"EventTriggerLimits",
           "documentation":"<p>Defines limits controlling whether an event triggers the destination, based on ingestion latency and the number of invocations per profile over specific time periods.</p>"
@@ -3547,6 +3703,10 @@
         "SegmentFilter":{
           "shape":"name",
           "documentation":"<p>The destination is triggered only for profiles that meet the criteria of a segment definition.</p>"
+        },
+        "IntentFilterDefinition":{
+          "shape":"IntentFilterDefinition",
+          "documentation":"<p>The filter on the intents of a profile. The destination is triggered only for profiles whose intents meet this filter.</p>"
         },
         "EventTriggerLimits":{
           "shape":"EventTriggerLimits",
@@ -4400,6 +4560,31 @@
         }
       }
     },
+    "DeleteIntentDefinitionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "IntentDomain"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the Customer Profiles domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent definition. The only supported value is <code>DEFAULT</code>.</p>",
+          "location":"uri",
+          "locationName":"IntentDomain"
+        }
+      }
+    },
+    "DeleteIntentDefinitionResponse":{
+      "type":"structure",
+      "members":{}
+    },
     "DeleteProfileKeyRequest":{
       "type":"structure",
       "required":[
@@ -4895,7 +5080,7 @@
       "type":"string",
       "max":64,
       "min":1,
-      "pattern":"(\\d+|\\$[a-z_]+)"
+      "pattern":"(\\d+|\\$[A-Za-z0-9_]+)"
     },
     "DiversityValuesMap":{
       "type":"map",
@@ -6118,6 +6303,10 @@
           "shape":"name",
           "documentation":"<p>The destination is triggered only for profiles that meet the criteria of a segment definition.</p>"
         },
+        "IntentFilterDefinition":{
+          "shape":"IntentFilterDefinition",
+          "documentation":"<p>The filter on the intents of a profile. The destination is triggered only for profiles whose intents meet this filter.</p>"
+        },
         "EventTriggerLimits":{
           "shape":"EventTriggerLimits",
           "documentation":"<p>Defines limits controlling whether an event triggers the destination, based on ingestion latency and the number of invocations per profile over specific time periods.</p>"
@@ -6281,6 +6470,59 @@
         "Scope":{
           "shape":"Scope",
           "documentation":"<p>Specifies whether the integration applies to profile level data (associated with profiles) or domain level data (not associated with any specific profile). The default value is PROFILE.</p>"
+        }
+      }
+    },
+    "GetIntentDefinitionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "IntentDomain"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the Customer Profiles domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent definition. The only supported value is <code>DEFAULT</code>.</p>",
+          "location":"uri",
+          "locationName":"IntentDomain"
+        }
+      }
+    },
+    "GetIntentDefinitionResponse":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "IntentDomain",
+        "Intents",
+        "CreatedAt",
+        "LastUpdatedAt"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the Customer Profiles domain.</p>"
+        },
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent definition.</p>"
+        },
+        "Intents":{
+          "shape":"IntentConfigList",
+          "documentation":"<p>The intent configurations of the intent definition.</p>"
+        },
+        "CreatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the intent definition was created.</p>"
+        },
+        "LastUpdatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the intent definition was most recently updated.</p>"
         }
       }
     },
@@ -7741,6 +7983,280 @@
       "type":"list",
       "member":{"shape":"ListIntegrationItem"}
     },
+    "Intent":{
+      "type":"structure",
+      "required":[
+        "IntentDomain",
+        "Type"
+      ],
+      "members":{
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent. The only supported value is <code>DEFAULT</code>.</p>"
+        },
+        "Type":{
+          "shape":"IntentType",
+          "documentation":"<p>The intent type. You can use <code>PRICE_SENSITIVITY</code>, <code>UPGRADE_UPSELL_PROPENSITY</code>, or <code>LAST_SEARCH_INTENT</code>. <code>WEB_SESSION_SUMMARY</code> can't be used in an intent filter.</p>"
+        }
+      },
+      "documentation":"<p>Identifies an intent by its intent domain and intent type.</p>"
+    },
+    "IntentConfig":{
+      "type":"structure",
+      "members":{
+        "PriceSensitivityConfig":{
+          "shape":"PriceSensitivityConfig",
+          "documentation":"<p>The configuration of the <code>PRICE_SENSITIVITY</code> intent type.</p>"
+        },
+        "WebSessionSummaryConfig":{
+          "shape":"WebSessionSummaryConfig",
+          "documentation":"<p>The configuration of the <code>WEB_SESSION_SUMMARY</code> intent type.</p>"
+        },
+        "UpgradeUpsellPropensityConfig":{
+          "shape":"UpgradeUpsellPropensityConfig",
+          "documentation":"<p>The configuration of the <code>UPGRADE_UPSELL_PROPENSITY</code> intent type.</p>"
+        },
+        "LastSearchIntentConfig":{
+          "shape":"LastSearchIntentConfig",
+          "documentation":"<p>The configuration of the <code>LAST_SEARCH_INTENT</code> intent type.</p>"
+        }
+      },
+      "documentation":"<p>The configuration of a single intent type. Specify exactly one member.</p>",
+      "union":true
+    },
+    "IntentConfigList":{
+      "type":"list",
+      "member":{"shape":"IntentConfig"},
+      "max":20,
+      "min":1
+    },
+    "IntentDomain":{
+      "type":"string",
+      "enum":["DEFAULT"]
+    },
+    "IntentError":{
+      "type":"structure",
+      "required":[
+        "IntentType",
+        "Code"
+      ],
+      "members":{
+        "IntentType":{
+          "shape":"IntentType",
+          "documentation":"<p>The intent type that couldn't be generated.</p>"
+        },
+        "Code":{
+          "shape":"IntentErrorCode",
+          "documentation":"<p>The error code that describes why the intent couldn't be generated.</p>"
+        },
+        "Message":{
+          "shape":"IntentErrorMessageString",
+          "documentation":"<p>A message that describes the error.</p>"
+        }
+      },
+      "documentation":"<p>An error for an intent type that couldn't be generated.</p>"
+    },
+    "IntentErrorCode":{
+      "type":"string",
+      "documentation":"<p>Error codes for intents that couldn't be generated.</p>",
+      "enum":[
+        "INSUFFICIENT_DATA",
+        "INTENT_NOT_ENABLED",
+        "INTERNAL_SERVER_ERROR"
+      ]
+    },
+    "IntentErrorList":{
+      "type":"list",
+      "member":{"shape":"IntentError"},
+      "documentation":"<p>A list of errors for intents that couldn't be generated.</p>",
+      "max":10,
+      "min":0
+    },
+    "IntentErrorMessageString":{
+      "type":"string",
+      "max":1024,
+      "min":0
+    },
+    "IntentFilterComparisonOperator":{
+      "type":"string",
+      "enum":[
+        "INCLUSIVE",
+        "EXCLUSIVE",
+        "CONTAINS",
+        "GREATER_THAN",
+        "LESS_THAN",
+        "GREATER_THAN_OR_EQUAL",
+        "LESS_THAN_OR_EQUAL",
+        "EQUAL"
+      ]
+    },
+    "IntentFilterCondition":{
+      "type":"structure",
+      "required":[
+        "Intent",
+        "ComparisonOperator",
+        "Values"
+      ],
+      "members":{
+        "Intent":{
+          "shape":"Intent",
+          "documentation":"<p>The intent to evaluate.</p>"
+        },
+        "ComparisonOperator":{
+          "shape":"IntentFilterComparisonOperator",
+          "documentation":"<p>The operator used to compare the intent against the values. For <code>PRICE_SENSITIVITY</code> and <code>UPGRADE_UPSELL_PROPENSITY</code>, use <code>INCLUSIVE</code>, <code>EXCLUSIVE</code>, <code>EQUAL</code>, <code>GREATER_THAN</code>, <code>GREATER_THAN_OR_EQUAL</code>, <code>LESS_THAN</code>, or <code>LESS_THAN_OR_EQUAL</code>. For <code>LAST_SEARCH_INTENT</code>, use <code>CONTAINS</code>.</p>"
+        },
+        "Values":{
+          "shape":"IntentFilterValues",
+          "documentation":"<p>A list of values used for comparison. For <code>PRICE_SENSITIVITY</code> and <code>UPGRADE_UPSELL_PROPENSITY</code>, specify exactly one value, <code>HIGH</code> or <code>LOW</code>. For <code>LAST_SEARCH_INTENT</code>, specify up to 10 search phrases. The condition is met if the last search intent of the profile contains any of the phrases.</p>"
+        }
+      },
+      "documentation":"<p>A condition that an intent of a profile must meet.</p>"
+    },
+    "IntentFilterConditions":{
+      "type":"list",
+      "member":{"shape":"IntentFilterCondition"},
+      "max":5,
+      "min":1
+    },
+    "IntentFilterDefinition":{
+      "type":"structure",
+      "required":[
+        "Groups",
+        "LogicalOperator"
+      ],
+      "members":{
+        "Groups":{
+          "shape":"IntentFilterGroups",
+          "documentation":"<p>A list of groups of intent conditions. Only one group is supported.</p>"
+        },
+        "LogicalOperator":{
+          "shape":"EventTriggerLogicalOperator",
+          "documentation":"<p>The operator used to combine the groups.</p>"
+        }
+      },
+      "documentation":"<p>Defines a filter on the intents of a profile. An event trigger with an intent filter triggers the destination only for profiles whose intents meet the filter.</p>"
+    },
+    "IntentFilterGroup":{
+      "type":"structure",
+      "required":[
+        "Conditions",
+        "LogicalOperator"
+      ],
+      "members":{
+        "Conditions":{
+          "shape":"IntentFilterConditions",
+          "documentation":"<p>A list of intent conditions. You can specify up to 5 conditions, and each intent type can appear at most once in a group.</p>"
+        },
+        "LogicalOperator":{
+          "shape":"EventTriggerLogicalOperator",
+          "documentation":"<p>The operator used to combine the conditions in the group.</p>"
+        }
+      },
+      "documentation":"<p>A group of intent conditions that are combined using a logical operator.</p>"
+    },
+    "IntentFilterGroups":{
+      "type":"list",
+      "member":{"shape":"IntentFilterGroup"},
+      "max":1,
+      "min":1
+    },
+    "IntentFilterValues":{
+      "type":"list",
+      "member":{"shape":"string1To255"},
+      "max":10,
+      "min":1
+    },
+    "IntentResult":{
+      "type":"structure",
+      "required":["IntentType"],
+      "members":{
+        "IntentType":{
+          "shape":"IntentType",
+          "documentation":"<p>The intent type.</p>"
+        },
+        "Summary":{
+          "shape":"sensitiveString1To4000",
+          "documentation":"<p>A natural language summary of the intent. This is returned for the <code>WEB_SESSION_SUMMARY</code> and <code>LAST_SEARCH_INTENT</code> intent types.</p>"
+        },
+        "Value":{
+          "shape":"sensitiveString1To255",
+          "documentation":"<p>The classification of the intent, such as <code>HIGH</code> or <code>LOW</code>. This is returned for the <code>PRICE_SENSITIVITY</code> and <code>UPGRADE_UPSELL_PROPENSITY</code> intent types.</p>"
+        }
+      },
+      "documentation":"<p>An intent generated for a profile.</p>"
+    },
+    "IntentResultList":{
+      "type":"list",
+      "member":{"shape":"IntentResult"},
+      "documentation":"<p>List of successfully resolved intent results.</p>",
+      "max":10,
+      "min":0
+    },
+    "IntentType":{
+      "type":"string",
+      "enum":[
+        "PRICE_SENSITIVITY",
+        "WEB_SESSION_SUMMARY",
+        "UPGRADE_UPSELL_PROPENSITY",
+        "LAST_SEARCH_INTENT"
+      ]
+    },
+    "IntentTypeGroup":{
+      "type":"structure",
+      "required":[
+        "IntentDomain",
+        "Types"
+      ],
+      "members":{
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain.</p>"
+        },
+        "Types":{
+          "shape":"IntentTypeInfoList",
+          "documentation":"<p>The intent types that are available for the intent domain.</p>"
+        }
+      },
+      "documentation":"<p>The intent types that are available for an intent domain.</p>"
+    },
+    "IntentTypeGroupList":{
+      "type":"list",
+      "member":{"shape":"IntentTypeGroup"},
+      "max":25,
+      "min":0
+    },
+    "IntentTypeInfo":{
+      "type":"structure",
+      "required":[
+        "IntentType",
+        "Description"
+      ],
+      "members":{
+        "IntentType":{
+          "shape":"IntentType",
+          "documentation":"<p>The intent type.</p>"
+        },
+        "Description":{
+          "shape":"text",
+          "documentation":"<p>A description of the intent type.</p>"
+        }
+      },
+      "documentation":"<p>Information about an intent type.</p>"
+    },
+    "IntentTypeInfoList":{
+      "type":"list",
+      "member":{"shape":"IntentTypeInfo"},
+      "max":25,
+      "min":0
+    },
+    "IntentTypeList":{
+      "type":"list",
+      "member":{"shape":"IntentType"},
+      "documentation":"<p>The intent types that can be requested and returned.</p>",
+      "max":10,
+      "min":1
+    },
     "InternalServerException":{
       "type":"structure",
       "members":{
@@ -7817,6 +8333,18 @@
       "value":{"shape":"ObjectTypeKeyList"},
       "sensitive":true
     },
+    "KeyValueMember":{
+      "type":"string",
+      "max":255,
+      "min":1
+    },
+    "KeyValues":{
+      "type":"list",
+      "member":{"shape":"KeyValueMember"},
+      "max":10,
+      "min":1,
+      "sensitive":true
+    },
     "KeyValuesList":{
       "type":"list",
       "member":{"shape":"string1To255"},
@@ -7829,6 +8357,17 @@
       "max":2048,
       "min":20,
       "pattern":"arn:aws:kms:.*:[0-9]+:.*"
+    },
+    "LastSearchIntentConfig":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"optionalBoolean",
+          "documentation":"<p>Whether the intent type is enabled.</p>"
+        }
+      },
+      "documentation":"<p>The configuration of the <code>LAST_SEARCH_INTENT</code> intent type.</p>"
     },
     "LayoutItem":{
       "type":"structure",
@@ -8414,6 +8953,49 @@
         "NextToken":{
           "shape":"token",
           "documentation":"<p>The pagination token from the previous ListIntegrations API call.</p>"
+        }
+      }
+    },
+    "ListIntentTypesRequest":{
+      "type":"structure",
+      "members":{
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain to return intent types for. If you don't specify a value, intent types for all intent domains are returned.</p>",
+          "location":"querystring",
+          "locationName":"intent-domain"
+        },
+        "MaxResults":{
+          "shape":"ListIntentTypesRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return per page. The value must be between 10 and 100. The default value is 10.</p>",
+          "location":"querystring",
+          "locationName":"max-results"
+        },
+        "NextToken":{
+          "shape":"token",
+          "documentation":"<p>The token for the next set of results. Use the value returned in the previous response in the next request to retrieve the next set of results.</p>",
+          "location":"querystring",
+          "locationName":"next-token"
+        }
+      }
+    },
+    "ListIntentTypesRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":10
+    },
+    "ListIntentTypesResponse":{
+      "type":"structure",
+      "required":["Items"],
+      "members":{
+        "Items":{
+          "shape":"IntentTypeGroupList",
+          "documentation":"<p>A list of intent types, grouped by intent domain.</p>"
+        },
+        "NextToken":{
+          "shape":"token",
+          "documentation":"<p>If there are additional results, this is the token for the next set of results.</p>"
         }
       }
     },
@@ -9668,6 +10250,17 @@
       "type":"list",
       "member":{"shape":"ContactPreference"}
     },
+    "PriceSensitivityConfig":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"optionalBoolean",
+          "documentation":"<p>Whether the intent type is enabled.</p>"
+        }
+      },
+      "documentation":"<p>The configuration of the <code>PRICE_SENSITIVITY</code> intent type.</p>"
+    },
     "Profile":{
       "type":"structure",
       "members":{
@@ -10313,6 +10906,77 @@
         }
       }
     },
+    "PutIntentDefinitionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "IntentDomain",
+        "Intents"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the Customer Profiles domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent definition. The only supported value is <code>DEFAULT</code>.</p>",
+          "location":"uri",
+          "locationName":"IntentDomain"
+        },
+        "Intents":{
+          "shape":"IntentConfigList",
+          "documentation":"<p>A list of intent configurations. Each entry configures one intent type, and each intent type can appear at most once. At least one intent type must be enabled.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags used to organize, track, or control access for this resource. You can specify tags only when you create the intent definition. If you specify tags when you update an existing intent definition, the operation returns a <code>BadRequestException</code>.</p>"
+        }
+      }
+    },
+    "PutIntentDefinitionResponse":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "IntentDomain",
+        "IntentDefinitionArn",
+        "Intents",
+        "CreatedAt",
+        "LastUpdatedAt"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the Customer Profiles domain.</p>"
+        },
+        "IntentDomain":{
+          "shape":"IntentDomain",
+          "documentation":"<p>The intent domain of the intent definition.</p>"
+        },
+        "IntentDefinitionArn":{
+          "shape":"Arn",
+          "documentation":"<p>The Amazon Resource Name of the intent definition.</p>"
+        },
+        "Intents":{
+          "shape":"IntentConfigList",
+          "documentation":"<p>The intent configurations of the intent definition.</p>"
+        },
+        "CreatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the intent definition was created.</p>"
+        },
+        "LastUpdatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the intent definition was most recently updated.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags used to organize, track, or control access for this resource.</p>"
+        }
+      }
+    },
     "PutProfileObjectRequest":{
       "type":"structure",
       "required":[
@@ -10890,7 +11554,7 @@
     "RecommenderSchemaFieldList":{
       "type":"list",
       "member":{"shape":"RecommenderSchemaField"},
-      "max":9,
+      "max":100,
       "min":1
     },
     "RecommenderSchemaFields":{
@@ -12586,6 +13250,10 @@
           "shape":"name",
           "documentation":"<p>The destination is triggered only for profiles that meet the criteria of a segment definition.</p>"
         },
+        "IntentFilterDefinition":{
+          "shape":"IntentFilterDefinition",
+          "documentation":"<p>Defines a filter on the intents of a profile. When set, the destination is triggered only if the event trigger conditions are met and the profile's intents also meet this filter. The intent types used in the filter must be enabled in the intent definition of the domain.</p>"
+        },
         "EventTriggerLimits":{
           "shape":"EventTriggerLimits",
           "documentation":"<p>Defines limits controlling whether an event triggers the destination, based on ingestion latency and the number of invocations per profile over specific time periods.</p>"
@@ -12614,6 +13282,10 @@
         "SegmentFilter":{
           "shape":"name",
           "documentation":"<p>The destination is triggered only for profiles that meet the criteria of a segment definition.</p>"
+        },
+        "IntentFilterDefinition":{
+          "shape":"IntentFilterDefinition",
+          "documentation":"<p>The filter on the intents of a profile. The destination is triggered only for profiles whose intents meet this filter.</p>"
         },
         "EventTriggerLimits":{
           "shape":"EventTriggerLimits",
@@ -12805,6 +13477,17 @@
         }
       }
     },
+    "UpgradeUpsellPropensityConfig":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"optionalBoolean",
+          "documentation":"<p>Whether the intent type is enabled.</p>"
+        }
+      },
+      "documentation":"<p>The configuration of the <code>UPGRADE_UPSELL_PROPENSITY</code> intent type.</p>"
+    },
     "UploadJobItem":{
       "type":"structure",
       "members":{
@@ -12897,6 +13580,17 @@
       "member":{"shape":"string1To255"},
       "max":50,
       "min":1
+    },
+    "WebSessionSummaryConfig":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"optionalBoolean",
+          "documentation":"<p>Whether the intent type is enabled.</p>"
+        }
+      },
+      "documentation":"<p>The configuration of the <code>WEB_SESSION_SUMMARY</code> intent type.</p>"
     },
     "WorkflowAttributes":{
       "type":"structure",

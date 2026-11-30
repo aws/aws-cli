@@ -9377,6 +9377,53 @@
       },
       "documentation":"<p>Details about automated evaluations.</p>"
     },
+    "AutoEvaluationParticipantIdentifier":{
+      "type":"string",
+      "max":500,
+      "min":1
+    },
+    "AutoEvaluationParticipantIdentifierList":{
+      "type":"list",
+      "member":{"shape":"AutoEvaluationParticipantIdentifier"},
+      "max":100,
+      "min":1
+    },
+    "AutoEvaluationParticipantSelection":{
+      "type":"structure",
+      "required":[
+        "ParticipantType",
+        "SelectionMode"
+      ],
+      "members":{
+        "ParticipantType":{
+          "shape":"AutoEvaluationParticipantType",
+          "documentation":"<p>The type of automated participant to evaluate. If the evaluation form specifies an automated participant role, this value must match it.</p>"
+        },
+        "SelectionMode":{
+          "shape":"AutoEvaluationParticipantSelectionMode",
+          "documentation":"<p>Whether to evaluate all participants of the specified type in the contact (<code>ALL</code>) or only the participants listed in <code>ParticipantIdentifiers</code> (<code>SPECIFIC</code>).</p>"
+        },
+        "ParticipantIdentifiers":{
+          "shape":"AutoEvaluationParticipantIdentifierList",
+          "documentation":"<p>The identifiers of the participants to evaluate. Each entry can be a resource ID or an ARN of an AI agent or an Amazon Lex bot alias; version qualifiers are ignored. This field is required when <code>SelectionMode</code> is <code>SPECIFIC</code>, and is not supported when <code>SelectionMode</code> is <code>ALL</code>.</p>"
+        }
+      },
+      "documentation":"<p>Specifies which automated participants in a contact to evaluate with an automated evaluation.</p>"
+    },
+    "AutoEvaluationParticipantSelectionMode":{
+      "type":"string",
+      "enum":[
+        "ALL",
+        "SPECIFIC"
+      ]
+    },
+    "AutoEvaluationParticipantType":{
+      "type":"string",
+      "enum":[
+        "AI_AGENT",
+        "LEX_BOT"
+      ]
+    },
     "AutoEvaluationStatus":{
       "type":"string",
       "enum":[
@@ -11975,7 +12022,9 @@
         "AGENT",
         "SYSTEM",
         "CUSTOM_BOT",
-        "CUSTOMER"
+        "CUSTOMER",
+        "LEX_BOT",
+        "AI_AGENT"
       ]
     },
     "ContactRecordingType":{
@@ -14178,6 +14227,10 @@
         "InitializationData":{
           "shape":"TestCaseInitializationData",
           "documentation":"<p>Defines the initial custom attributes for your test.</p>"
+        },
+        "SyntheticCustomerConfiguration":{
+          "shape":"SyntheticCustomerConfiguration",
+          "documentation":"<p>The configuration of an AI-driven synthetic customer that you use to simulate the customer side of the test. If you set <code>Enabled</code> to <code>true</code> and the test case status to <code>PUBLISHED</code>, you must provide a <code>Persona</code> with a <code>Name</code>, and a <code>Scenario</code> with a <code>Name</code>, <code>Goal</code>, and <code>ExpectedOutcome</code>. If the test case status is <code>SAVED</code>, you can provide a partial configuration.</p>"
         },
         "Status":{
           "shape":"TestCaseStatus",
@@ -19526,6 +19579,8 @@
         "AI_SESSION_COMPLETENESS_SCORE",
         "AI_SESSION_FAITHFULNESS_SCORE",
         "AI_AGENT_MAX_PROMPT_LATENCY",
+        "AI_AGENT_INVOCATION_SUCCESS",
+        "AI_AGENT_GOAL_SUCCESS",
         "AI_TOOL_MAX_LATENCY",
         "AI_TOOL_SELECTION_ACCURACY",
         "AI_TOOL_PARAMETER_ACCURACY",
@@ -19542,6 +19597,14 @@
         }
       },
       "documentation":"<p>The automatic evaluation configuration of an evaluation form.</p>"
+    },
+    "EvaluationFormAutomatedParticipantRole":{
+      "type":"string",
+      "enum":[
+        "LEX_BOT",
+        "AI_AGENT",
+        "SYSTEM"
+      ]
     },
     "EvaluationFormContactAttributeKey":{
       "type":"string",
@@ -20498,6 +20561,10 @@
           "shape":"ContactInteractionType",
           "documentation":"<p>The contact interaction type for this evaluation form.</p>"
         },
+        "AutomatedParticipantRole":{
+          "shape":"EvaluationFormAutomatedParticipantRole",
+          "documentation":"<p>The role of the automated participant that this evaluation form targets. This applies when the <code>ContactInteractionType</code> is <code>AUTOMATED</code>, and identifies which automated participant the evaluation is for, such as an Amazon Lex bot (<code>LEX_BOT</code>), an AI agent (<code>AI_AGENT</code>), or the system (<code>SYSTEM</code>).</p>"
+        },
         "Tags":{
           "shape":"TagMap",
           "documentation":"<p>The tags used to organize, track, or control access for this resource. For example, { \"Tags\": {\"key1\":\"value1\", \"key2\":\"value2\"} }.</p>"
@@ -20736,6 +20803,10 @@
         "ContactInteractionType":{
           "shape":"ContactInteractionType",
           "documentation":"<p>The contact interaction type for this evaluation form.</p>"
+        },
+        "AutomatedParticipantRole":{
+          "shape":"EvaluationFormAutomatedParticipantRole",
+          "documentation":"<p>The role of the automated participant that this evaluation form targets. This applies when the <code>ContactInteractionType</code> is <code>AUTOMATED</code>, and identifies which automated participant the evaluation is for, such as an Amazon Lex bot (<code>LEX_BOT</code>), an AI agent (<code>AI_AGENT</code>), or the system (<code>SYSTEM</code>).</p>"
         }
       },
       "documentation":"<p>Configuration that specifies the target for an evaluation form.</p>"
@@ -21643,7 +21714,8 @@
         "OnAlertUpdate",
         "OnSchedulePublish",
         "OnScheduleUpdate",
-        "OnScheduleTimeOffRequestActivity"
+        "OnScheduleTimeOffRequestActivity",
+        "OnAIAgentLogAvailable"
       ]
     },
     "ExecutionRecord":{
@@ -21664,6 +21736,10 @@
         "Record":{
           "shape":"ExecutionRecordString",
           "documentation":"<p>The details of the executed record.</p>"
+        },
+        "RecordType":{
+          "shape":"RecordType",
+          "documentation":"<p>The type of the execution record. Valid values:</p> <ul> <li> <p> <code>INITIATION</code> - The test case execution was requested. If the execution couldn't start, the record includes an error message.</p> </li> <li> <p> <code>EXECUTION_START</code> - The test case execution started.</p> </li> <li> <p> <code>OBSERVATION</code> - An observation in the test case was evaluated.</p> </li> <li> <p> <code>MESSAGE</code> - A message was exchanged during the test, such as a turn between the synthetic customer and your flow.</p> </li> <li> <p> <code>COMPLETION</code> - The test case execution ended. This includes executions that passed, failed, timed out, or were stopped. The record includes the final status.</p> </li> </ul>"
         }
       },
       "documentation":"<p>Contains information about a test case execution record.</p>"
@@ -29428,7 +29504,10 @@
         "AI_TOOL_MAX_LATENCY",
         "AI_TOOL_SELECTION_ACCURACY",
         "AI_TOOL_PARAMETER_ACCURACY",
-        "AI_TOOL_UTILIZATION_ACCURACY"
+        "AI_TOOL_UTILIZATION_ACCURACY",
+        "AI_AGENT_CONVERSATION_TURNS",
+        "AI_AGENT_CONTEXT_FIDELITY_SCORE",
+        "LEX_BOT_INTENTS_SUCCESS_RATE"
       ]
     },
     "NumericQuestionPropertyValueAutomation":{
@@ -30147,6 +30226,59 @@
       "type":"list",
       "member":{"shape":"PersistentConnectionConfig"},
       "documentation":"<p>The list of persistent connection configuration settings for each channel.</p>"
+    },
+    "PersonaCommunicationStyle":{
+      "type":"string",
+      "enum":[
+        "STANDARD",
+        "VERBOSE",
+        "CONCISE",
+        "TERSE"
+      ]
+    },
+    "PersonaCooperativeness":{
+      "type":"string",
+      "enum":[
+        "NEUTRAL",
+        "COOPERATIVE",
+        "UNCOOPERATIVE"
+      ]
+    },
+    "PersonaDomainKnowledge":{
+      "type":"string",
+      "max":1024
+    },
+    "PersonaEmotionalState":{
+      "type":"string",
+      "enum":[
+        "NEUTRAL",
+        "FRUSTRATED",
+        "ANGRY",
+        "ANXIOUS",
+        "HAPPY",
+        "CONFUSED"
+      ]
+    },
+    "PersonaLanguage":{
+      "type":"string",
+      "max":256
+    },
+    "PersonaName":{
+      "type":"string",
+      "max":64,
+      "min":1
+    },
+    "PersonaVoice":{
+      "type":"string",
+      "max":256
+    },
+    "PersonaVoiceEngine":{
+      "type":"string",
+      "enum":[
+        "STANDARD",
+        "NEURAL",
+        "GENERATIVE"
+      ]
     },
     "PersonalizeDomainName":{
       "type":"string",
@@ -32290,6 +32422,16 @@
       },
       "documentation":"<p>A record primary value.</p>"
     },
+    "RecordType":{
+      "type":"string",
+      "enum":[
+        "INITIATION",
+        "EXECUTION_START",
+        "OBSERVATION",
+        "COMPLETION",
+        "MESSAGE"
+      ]
+    },
     "RecordingDeletionReason":{"type":"string"},
     "RecordingInfo":{
       "type":"structure",
@@ -33794,6 +33936,75 @@
       "max":2000,
       "min":1,
       "pattern":"s3://\\S+/.+|https://\\\\S+\\\\.s3\\\\.\\\\S+\\\\.amazonaws\\\\.com/\\\\S+"
+    },
+    "ScenarioExpectedOutcome":{
+      "type":"string",
+      "max":512,
+      "min":1
+    },
+    "ScenarioGoal":{
+      "type":"string",
+      "max":512,
+      "min":1
+    },
+    "ScenarioInitialQuery":{
+      "type":"string",
+      "max":512
+    },
+    "ScenarioKnownInput":{
+      "type":"structure",
+      "required":[
+        "InputName",
+        "InputValue"
+      ],
+      "members":{
+        "InputName":{
+          "shape":"ScenarioKnownInputName",
+          "documentation":"<p>The name of the input, for example <code>ReservationId</code>.</p>"
+        },
+        "InputValue":{
+          "shape":"ScenarioKnownInputValue",
+          "documentation":"<p>The value of the input.</p>"
+        }
+      },
+      "documentation":"<p>Contains a named value that the synthetic customer provides when asked.</p>"
+    },
+    "ScenarioKnownInputName":{
+      "type":"string",
+      "max":32,
+      "min":1,
+      "sensitive":true
+    },
+    "ScenarioKnownInputValue":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "sensitive":true
+    },
+    "ScenarioKnownInputsList":{
+      "type":"list",
+      "member":{"shape":"ScenarioKnownInput"},
+      "max":20
+    },
+    "ScenarioMaxTurns":{
+      "type":"integer",
+      "max":50,
+      "min":1
+    },
+    "ScenarioName":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "ScenarioStopConditions":{
+      "type":"structure",
+      "members":{
+        "MaxTurns":{
+          "shape":"ScenarioMaxTurns",
+          "documentation":"<p>The maximum number of exchanges between the synthetic customer and your flow. If you don't specify a value, the default is 50.</p>"
+        }
+      },
+      "documentation":"<p>Contains the limits that end a synthetic customer simulation.</p>"
     },
     "ScreenShareCapability":{
       "type":"string",
@@ -36416,6 +36627,10 @@
           "shape":"ResourceId",
           "documentation":"<p>The unique identifier for the evaluation form.</p>"
         },
+        "ContactParticipant":{
+          "shape":"EvaluationContactParticipant",
+          "documentation":"<p>The target contact participant in this evaluation. Specify this when you need to evaluate a particular automated participant, such as an AI agent or an Amazon Lex bot.</p>"
+        },
         "AutoEvaluationConfiguration":{
           "shape":"AutoEvaluationConfiguration",
           "documentation":"<p>Whether automated evaluations are enabled.</p>"
@@ -37337,6 +37552,10 @@
         "EvaluationFormId":{
           "shape":"EvaluationFormId",
           "documentation":"<p>The identifier of the auto-evaluation enabled form.</p>"
+        },
+        "ParticipantSelection":{
+          "shape":"AutoEvaluationParticipantSelection",
+          "documentation":"<p>The automated participants in the contact to evaluate. Amazon Connect submits one evaluation for each selected participant. This field is required when <code>TriggerEventSource</code> is <code>OnAIAgentLogAvailable</code>, and is not supported for any other event source.</p>"
         }
       },
       "documentation":"<p>Information about the submit automated evaluation action.</p>"
@@ -37502,6 +37721,93 @@
     "SuspendContactRecordingResponse":{
       "type":"structure",
       "members":{}
+    },
+    "SyntheticCustomerConfiguration":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"NullableBoolean",
+          "documentation":"<p>Specifies whether the test case runs with the AI-driven synthetic customer. If you set this to <code>true</code>, the synthetic customer interacts with your flow, and you must include a <code>Persona</code> with a <code>Name</code>, and a <code>Scenario</code> with a <code>Name</code>, <code>Goal</code>, and <code>ExpectedOutcome</code>, before you publish the test case. If you set this to <code>false</code>, the test case runs from its observations. Your <code>Persona</code> and <code>Scenario</code> remain part of the test case, so you can turn the synthetic customer back on later, but they aren't used in the test.</p>"
+        },
+        "Persona":{
+          "shape":"SyntheticCustomerPersona",
+          "documentation":"<p>Who the synthetic customer is.</p>"
+        },
+        "Scenario":{
+          "shape":"SyntheticCustomerScenario",
+          "documentation":"<p>The situation and goal of the synthetic customer.</p>"
+        }
+      },
+      "documentation":"<p>Contains the configuration of an AI-driven synthetic customer that you use to simulate the customer side of a test case.</p>"
+    },
+    "SyntheticCustomerPersona":{
+      "type":"structure",
+      "members":{
+        "Name":{
+          "shape":"PersonaName",
+          "documentation":"<p>The name of the persona.</p>"
+        },
+        "CommunicationStyle":{
+          "shape":"PersonaCommunicationStyle",
+          "documentation":"<p>How the synthetic customer communicates.</p>"
+        },
+        "Language":{
+          "shape":"PersonaLanguage",
+          "documentation":"<p>The language that the synthetic customer uses, for example <code>en-US</code>.</p>"
+        },
+        "Voice":{
+          "shape":"PersonaVoice",
+          "documentation":"<p>The Amazon Polly voice for the synthetic customer, for example <code>Joanna</code>.</p>"
+        },
+        "VoiceEngine":{
+          "shape":"PersonaVoiceEngine",
+          "documentation":"<p>The Amazon Polly engine that synthesizes the speech of the synthetic customer. Choose an engine that the selected <code>Voice</code> supports. If you don't specify an engine, Amazon Polly uses the standard engine.</p>"
+        },
+        "DomainKnowledge":{
+          "shape":"PersonaDomainKnowledge",
+          "documentation":"<p>The background knowledge that the synthetic customer brings to the conversation.</p>"
+        },
+        "EmotionalState":{
+          "shape":"PersonaEmotionalState",
+          "documentation":"<p>How the synthetic customer feels during the conversation.</p>"
+        },
+        "Cooperativeness":{
+          "shape":"PersonaCooperativeness",
+          "documentation":"<p>How cooperative the synthetic customer is.</p>"
+        }
+      },
+      "documentation":"<p>Defines who the synthetic customer is, including how they communicate, what they know, and how they behave.</p>"
+    },
+    "SyntheticCustomerScenario":{
+      "type":"structure",
+      "members":{
+        "Name":{
+          "shape":"ScenarioName",
+          "documentation":"<p>The name of the scenario.</p>"
+        },
+        "Goal":{
+          "shape":"ScenarioGoal",
+          "documentation":"<p>What the synthetic customer is trying to accomplish.</p>"
+        },
+        "ExpectedOutcome":{
+          "shape":"ScenarioExpectedOutcome",
+          "documentation":"<p>The result that counts as a successful test.</p>"
+        },
+        "InitialQuery":{
+          "shape":"ScenarioInitialQuery",
+          "documentation":"<p>The opening message of the synthetic customer.</p>"
+        },
+        "StopConditions":{
+          "shape":"ScenarioStopConditions",
+          "documentation":"<p>The limits that end the simulation if the expected outcome isn't reached.</p>"
+        },
+        "KnownInputs":{
+          "shape":"ScenarioKnownInputsList",
+          "documentation":"<p>The information that the synthetic customer knows and provides when asked, such as a reservation number. You can specify up to 20 inputs.</p>"
+        }
+      },
+      "documentation":"<p>Defines the situation of the synthetic customer, what they're trying to accomplish, and the result that counts as success.</p>"
     },
     "TagAndConditionList":{
       "type":"list",
@@ -38012,6 +38318,10 @@
           "shape":"TestCaseInitializationData",
           "documentation":"<p>Defines the test attributes for precise data representation. The value must be a valid JSON string.</p>"
         },
+        "SyntheticCustomerConfiguration":{
+          "shape":"SyntheticCustomerConfiguration",
+          "documentation":"<p>The configuration of the AI-driven synthetic customer that you use to simulate the customer side of the test.</p>"
+        },
         "Description":{
           "shape":"TestCaseDescription",
           "documentation":"<p>The description of the test case.</p>"
@@ -38461,6 +38771,17 @@
       "member":{"shape":"TranscriptCriteria"},
       "max":6,
       "min":0
+    },
+    "TranscriptionLanguageCode":{
+      "type":"string",
+      "max":20,
+      "min":1,
+      "pattern":"^[a-z]{2,3}-[A-Z]{2}$"
+    },
+    "TranscriptionLanguageCodeList":{
+      "type":"list",
+      "member":{"shape":"TranscriptionLanguageCode"},
+      "max":5
     },
     "TransferContactRequest":{
       "type":"structure",
@@ -40786,6 +41107,10 @@
           "shape":"TestCaseInitializationData",
           "documentation":"<p>Defines the test attributes for precise data representation.</p>"
         },
+        "SyntheticCustomerConfiguration":{
+          "shape":"SyntheticCustomerConfiguration",
+          "documentation":"<p>The configuration of an AI-driven synthetic customer that you use to simulate the customer side of the test. If you specify this parameter, it replaces your entire existing configuration. If you omit it, Amazon Connect keeps your existing configuration. If you set <code>Enabled</code> to <code>true</code> and the test case status to <code>PUBLISHED</code>, you must provide a <code>Persona</code> with a <code>Name</code>, and a <code>Scenario</code> with a <code>Name</code>, <code>Goal</code>, and <code>ExpectedOutcome</code>.</p>"
+        },
         "Name":{
           "shape":"TestCaseName",
           "documentation":"<p>The name of the test case.</p>"
@@ -41344,7 +41669,7 @@
         },
         "Visibility":{
           "shape":"Visibility",
-          "documentation":"<p>The visibility setting for the workspace. Valid values are: <code>ALL</code> (available to all users), <code>ASSIGNED</code> (available only to assigned users and routing profiles), and <code>NONE</code> (not visible to any users).</p>"
+          "documentation":"<p>The visibility setting for the workspace. Valid values are: <code>ALL</code> (available to all users), <code>ASSIGNED</code> (available only to assigned users and routing profiles), <code>PUBLIC</code> (available to end customers who sign in with a customer profile), and <code>NONE</code> (not visible to any users).</p>"
         }
       }
     },
@@ -42356,6 +42681,7 @@
       "enum":[
         "ALL",
         "ASSIGNED",
+        "PUBLIC",
         "NONE"
       ]
     },
@@ -42540,6 +42866,10 @@
         "FlowId":{
           "shape":"ContactFlowId",
           "documentation":"<p>The flow identifier for the test.</p>"
+        },
+        "TranscriptionLanguageCodes":{
+          "shape":"TranscriptionLanguageCodeList",
+          "documentation":"<p>The language codes that Amazon Connect uses to transcribe the voice call during the test, for example <code>en-US</code>. You can specify up to 5 unique codes. If you specify more than one code, Amazon Connect identifies the language automatically from those codes.</p>"
         }
       },
       "documentation":"<p>Parameters for initiating a voice call test.</p>"
@@ -42799,7 +43129,7 @@
       "members":{
         "Visibility":{
           "shape":"Visibility",
-          "documentation":"<p>Controls who can access the workspace. Valid values are: <code>ALL</code> (all users), <code>ASSIGNED</code> (only assigned users and routing profiles), and <code>NONE</code> (not visible).</p>"
+          "documentation":"<p>Controls who can access the workspace. Valid values are: <code>ALL</code> (all users), <code>ASSIGNED</code> (only assigned users and routing profiles), <code>PUBLIC</code> (end customers who sign in with a customer profile), and <code>NONE</code> (not visible).</p>"
         },
         "Id":{
           "shape":"WorkspaceId",

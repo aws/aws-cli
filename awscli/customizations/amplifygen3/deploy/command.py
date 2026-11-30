@@ -64,6 +64,9 @@ from awscli.customizations.amplifygen3.deploy.deployer import (
     deployment_watch_hint,
     note_traffic_propagation,
 )
+from awscli.customizations.amplifygen3.deploy.delete import (
+    DeploymentDeleteCommand,
+)
 from awscli.customizations.amplifygen3.deploy.disable import (
     DeploymentDisableCommand,
 )
@@ -2105,5 +2108,6 @@ class DeploymentCommand(AmplifyGroupCommand):
         # found where the other ways to switch deployments are.
         {'name': 'rollback', 'command_class': DeploymentRollbackCommand},
         {'name': 'disable', 'command_class': DeploymentDisableCommand},
+        {'name': 'delete', 'command_class': DeploymentDeleteCommand},
         {'name': 'authorize', 'command_class': DeploymentAuthorizeCommand},
     ]

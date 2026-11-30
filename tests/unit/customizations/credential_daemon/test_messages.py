@@ -3,11 +3,13 @@
 import pytest
 from botocore.credential_daemon.discovery import (
     NO_SOCKET_REMEDY,
+    START_REMEDY,
     SocketSituation,
 )
 from botocore.exceptions import (
     CredentialDaemonNotRunningError,
     CredentialDaemonRequestRejectedError,
+    CredentialDaemonTimeoutError,
     CredentialDaemonUnsupportedPlatformError,
 )
 
@@ -283,6 +285,62 @@ class TestWithCliAdvice:
         else:
             assert str(advised) == str(error)
             assert advised.hint.endswith(LINK_REMOVE_COMMAND + "'.")
+
+    @pytest.mark.parametrize(
+        'error_class, before, situation',
+        [
+            (
+                CredentialDaemonNotRunningError,
+                "The credential daemon isn't running: can't connect to "
+                '/h/d.sock: Connection refused.',
+                None,
+            ),
+            (
+                CredentialDaemonNotRunningError,
+                "The credential daemon isn't running: can't connect to "
+                '/h/.aws/credential-daemon.sock: Connection refused.',
+                SocketSituation.LINK_NOT_ANSWERING,
+            ),
+            (
+                CredentialDaemonTimeoutError,
+                "The credential daemon didn't accept the connection on "
+                '/h/d.sock within the 1-second connect timeout.',
+                None,
+            ),
+            (
+                CredentialDaemonTimeoutError,
+                "The credential daemon on /h/d.sock didn't respond within "
+                'the 5-second call timeout.',
+                None,
+            ),
+        ],
+        ids=[
+            'refused',
+            'refused-at-a-link',
+            'connect-timeout',
+            'call-timeout',
+        ],
+    )
+    def test_botocores_start_remedy_leaves_the_cli_output_as_it_was(
+        self, error_class, before, situation
+    ):
+        # ``before`` is botocore's message without the remedy.
+        def shown(message):
+            error = error_class(error_msg=message, situation=situation)
+            return daemon_down_message(with_cli_advice(error))
+
+        after = shown(f'{before} {START_REMEDY}')
+        assert after == shown(before)
+        assert START_REMEDY not in after
+
+    def test_dropping_the_start_remedy_keeps_the_hint(self):
+        error = CredentialDaemonNotRunningError(
+            error_msg=f"The credential daemon isn't running: x. {START_REMEDY}",
+            hint='',
+        )
+        advised = with_cli_advice(error)
+        assert str(advised) == "The credential daemon isn't running: x."
+        assert advised.hint == ''
 
     def test_advice_is_added_once(self):
         # An error already advised, such as from the CLI's own client,

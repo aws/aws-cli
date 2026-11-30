@@ -218,6 +218,11 @@ def _check_home_socket(link):
         check_home_socket(link)
 
 
+def _check_socket_folders(target):
+    with cli_advice_added():
+        check_socket_folders(target)
+
+
 def _create_users_link(home, target):
     """Link ``<home>/.aws/credential-daemon.sock`` to ``target`` as ``link``
     does, run as the user (``link_as_user``'s child). Returns ``(link as
@@ -277,7 +282,7 @@ def create_home_link(
     else:
         # The socket and its peer are checked when the link is used; the
         # folders a socket could be replaced in are checked now.
-        check_socket_folders(target)
+        _check_socket_folders(target)
     tmp = os.path.join(
         folder,
         f'.{HOME_SOCKET_FILE_NAME}.{os.getpid()}.{secrets.token_hex(4)}',

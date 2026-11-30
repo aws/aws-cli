@@ -14,6 +14,7 @@ from botocore.credential_daemon.codesign import (
     checks_code_signature,
 )
 from botocore.credential_daemon.discovery import (
+    START_REMEDY,
     HomeSocketPath,
     NoSocketPath,
     _connect_failed_situation,
@@ -147,7 +148,7 @@ class _Connection:
                 error_msg=(
                     'The credential daemon didn\'t accept the '
                     f'connection on {shown} within the '
-                    f'{_seconds(timeout)} connect timeout.'
+                    f'{_seconds(timeout)} connect timeout. {START_REMEDY}'
                 )
             ) from e
         except OSError as e:
@@ -159,7 +160,7 @@ class _Connection:
             raise CredentialDaemonNotRunningError(
                 error_msg=(
                     'The credential daemon isn\'t running: can\'t connect '
-                    f'to {shown}: {_os_error(e)}.'
+                    f'to {shown}: {_os_error(e)}. {START_REMEDY}'
                 ),
                 situation=_connect_failed_situation(
                     requested, via_home_socket
@@ -243,7 +244,7 @@ class _Connection:
             raise CredentialDaemonProtocolError(
                 error_msg=(
                     'The credential daemon sent a progress '
-                    'message the CLI can\'t read.'
+                    'message that can\'t be read.'
                 )
             )
         if on_progress is None:
@@ -296,7 +297,8 @@ class _Connection:
         return CredentialDaemonTimeoutError(
             error_msg=(
                 f'The credential daemon{where} didn\'t respond within the '
-                f'{_seconds(self._call_timeout)} call timeout.'
+                f'{_seconds(self._call_timeout)} call timeout. '
+                f'{START_REMEDY}'
             )
         )
 

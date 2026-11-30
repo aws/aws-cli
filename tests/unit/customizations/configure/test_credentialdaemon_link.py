@@ -421,6 +421,35 @@ class TestWaitForTheDaemon:
             '  sudo aws configure credential-daemon install'
         )
 
+    def test_the_wait_drops_botocores_start_remedy(self):
+        # The install remedy says what to do, so the last error doesn't
+        # also say to start the daemon.
+        from botocore.credential_daemon.discovery import START_REMEDY
+        from botocore.exceptions import CredentialDaemonNotRunningError
+
+        refused = (
+            "The credential daemon isn't running: can't connect to "
+            '/run/credsd/credsd.sock: Connection refused.'
+        )
+        health = mock.Mock(
+            side_effect=CredentialDaemonNotRunningError(
+                error_msg=f'{refused} {START_REMEDY}'
+            )
+        )
+        clock = FakeClock()
+        with pytest.raises(ConfigurationError) as e:
+            install(
+                is_root=True,
+                environ={},
+                own_socket='/run/credsd/credsd.sock',
+                socket_wait=30,
+                sleep=clock.sleep,
+                clock=clock,
+                health=health,
+            )
+        assert f'(last error: {refused}).\n' in str(e.value)
+        assert START_REMEDY not in str(e.value)
+
     def test_the_wait_shows_whole_seconds(self):
         # Each try's call timeout is what's left of the wait, which the
         # tries themselves use up, and the client's error repeats it. A
@@ -853,6 +882,31 @@ class TestCreateHomeLink:
             create_home_link(missing, {'HOME': str(home)}, check_target=False)
         probe.assert_not_called()
         assert os.readlink(link_path(home)) == missing
+
+    def test_without_the_check_a_folder_error_drops_botocores_remedy(
+        self, home, tmp_path
+    ):
+        # The CLI says how to start the daemon in its own words.
+        from botocore.credential_daemon.discovery import (
+            START_REMEDY,
+            _not_running,
+        )
+        from botocore.exceptions import CredentialDaemonNotRunningError
+
+        error = _not_running('/run/d.sock', 'No such file or directory')
+        with mock.patch.object(
+            links, 'check_socket_folders', side_effect=error
+        ):
+            with pytest.raises(CredentialDaemonNotRunningError) as e:
+                create_home_link(
+                    '/run/d.sock', {'HOME': str(home)}, check_target=False
+                )
+        assert str(e.value) == (
+            "The credential daemon isn't running: can't connect to "
+            '/run/d.sock: No such file or directory.'
+        )
+        assert str(error).endswith(START_REMEDY)
+        assert not os.path.lexists(link_path(home))
 
     def test_the_link_is_made_0600_where_links_have_a_mode(self, home, target):
         lchmod = mock.Mock()

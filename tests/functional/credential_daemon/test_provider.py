@@ -29,7 +29,10 @@ from botocore.credential_daemon.client import (
     # What the provider builds; the CLI's subclass adds its own advice.
     CredentialDaemonClient as BotocoreCredentialDaemonClient,
 )
-from botocore.credential_daemon.discovery import SocketSituation
+from botocore.credential_daemon.discovery import (
+    START_REMEDY,
+    SocketSituation,
+)
 from botocore.credential_daemon.transport import SocketChecks, _Connection
 from botocore.credentials import (
     ContainerProvider,
@@ -47,6 +50,7 @@ from botocore.exceptions import (
     CredentialDaemonProviderUnavailableError,
     CredentialDaemonReauthRequiredError,
     CredentialDaemonRequestRejectedError,
+    CredentialDaemonTimeoutError,
     CredentialDaemonUnsupportedMaterialError,
     CredentialDaemonUnsupportedPlatformError,
     CredentialDaemonUntrustedSocketError,
@@ -69,6 +73,10 @@ from tests.functional.botocore.test_useragent import (
 from tests.functional.credential_daemon.advice_helpers import (
     cli_event_emitter,
     cli_session,
+)
+from tests.functional.credential_daemon.login_helpers import (
+    socket_checks_pass,
+    timeout_message,
 )
 from tests.functional.credential_daemon.sso_helpers import (
     no_credential_daemon_calls,
@@ -730,8 +738,8 @@ class TestSocketChecks:
             cli_session(profile='dev').get_credentials()
         assert e.value.code == 'UNTRUSTED_SOCKET'
         assert str(e.value) == (
-            'The CLI didn\'t trust the credential daemon socket '
-            f'{fake.socket_path}, so it sent nothing to it: '
+            'The credential daemon socket '
+            f'{fake.socket_path} isn\'t trusted, so nothing was sent to it: '
             f'{untrusted_socket}.'
         )
         assert START_HINT not in str(e.value)
@@ -1884,7 +1892,7 @@ class TestResponsesTheFakeDoesNotSend:
         with pytest.raises(CredentialDaemonProtocolError) as e:
             self.provider(result).load()
         assert str(e.value) == (
-            "The credential daemon sent a reply the CLI can't use for 'dev': "
+            "The credential daemon sent a reply that can't be used for 'dev': "
             'expires_at is missing.'
         )
 
@@ -1957,9 +1965,9 @@ class TestResponsesTheFakeDoesNotSend:
         with pytest.raises(CredentialDaemonUnsupportedMaterialError) as e:
             self.provider(result).load()
         assert str(e.value) == (
-            'This version of the AWS CLI doesn\'t support material type '
-            "bearer[2K from the credential daemon for 'dev'. Update the AWS "
-            'CLI.'
+            'Material type bearer[2K from the credential daemon for \'dev\' '
+            'isn\'t supported by this client. Update the tool you\'re running '
+            'to a newer version.'
         )
         assert e.value.code == 'UNSUPPORTED_MATERIAL'
         assert not isinstance(e.value, CredentialDaemonProtocolError)
@@ -2033,7 +2041,7 @@ class TestResponsesTheFakeDoesNotSend:
         with pytest.raises(CredentialDaemonProtocolError) as e:
             self.provider(result).load()
         assert str(e.value) == (
-            "The credential daemon sent a reply the CLI can't use for 'dev': "
+            "The credential daemon sent a reply that can't be used for 'dev': "
             f'material.{field} is missing.'
         )
 
@@ -2727,6 +2735,46 @@ class TestBotocoreAlone:
             'AWS_CREDENTIAL_DAEMON_SOCKET.'
         )
         assert e.value.situation is SocketSituation.NO_SOCKET
+
+    def test_a_refused_connect_says_how_to_start_the_daemon(
+        self, aws_dir, no_host_credentials, sock_dir, monkeypatch
+    ):
+        # A socket file nothing listens on: the connect is refused.
+        path = sock_dir / 'd.sock'
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        listener.bind(str(path))
+        listener.close()
+        monkeypatch.setenv('AWS_CREDENTIAL_DAEMON_SOCKET', str(path))
+        write_config(aws_dir, DEV_PROFILE)
+        with pytest.raises(CredentialDaemonNotRunningError) as e:
+            botocore.session.Session(profile='dev').get_credentials()
+        assert str(e.value) == (
+            "The credential daemon isn't running: can't connect to "
+            f'{path}: Connection refused. Start the credential daemon, or '
+            'set AWS_CREDENTIAL_DAEMON_SOCKET to its socket.'
+        )
+
+    @pytest.mark.parametrize('which', ['connect', 'call'])
+    def test_a_timeout_says_how_to_start_the_daemon(self, which):
+        path = '/run/d.sock'
+        if which == 'connect':
+            patches = {'connect': mock.Mock(side_effect=socket.timeout)}
+        else:
+            patches = {
+                'connect': mock.Mock(),
+                'sendall': mock.Mock(),
+                'recv': mock.Mock(side_effect=socket.timeout),
+            }
+        client = BotocoreCredentialDaemonClient(socket_path=path)
+        with (
+            mock.patch.multiple(socket.socket, **patches),
+            socket_checks_pass(path),
+            pytest.raises(CredentialDaemonTimeoutError) as e,
+        ):
+            client.get_credentials('dev')
+        assert str(e.value) == (
+            f'{timeout_message(which, path)} {START_REMEDY}'
+        )
 
     def test_unsupported_platform_names_no_way_out(
         self, aws_dir, no_host_credentials, monkeypatch

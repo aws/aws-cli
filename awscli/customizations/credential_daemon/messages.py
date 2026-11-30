@@ -15,6 +15,7 @@ from botocore.credential_daemon.config import (
 from botocore.credential_daemon.discovery import (
     NO_SOCKET_REMEDY,
     SHOWN_HOME_SOCKET,
+    START_REMEDY,
     SocketSituation,
 )
 from botocore.credential_daemon.messages import (
@@ -111,13 +112,15 @@ def uninstalled_link_hint():
 def with_cli_advice(error):
     """``error``, a connection error from botocore's client, with the
     CLI's advice for what was found at the socket (its ``situation``),
-    or ``error`` itself when there's none to add.
+    or ``error`` itself when there's none to add. botocore's own start
+    remedy is dropped first (``without_start_remedy``).
 
     No socket and a link to nothing say what to do in the message, with
     ``hint`` empty. A link nothing answers on gets its hint in ``hint``,
     for ``start_hint``. A daemon that isn't the signed one is told to
     install the signed release.
     """
+    error = without_start_remedy(error)
     situation = getattr(error, 'situation', None)
     if situation == SocketSituation.NO_SOCKET:
         # The CLI's remedy names its commands in place of botocore's.
@@ -134,8 +137,36 @@ def with_cli_advice(error):
     return error
 
 
+def without_start_remedy(error):
+    """``error`` without the remedy botocore ends a failed connect or a
+    timeout with, or ``error`` itself when it has none. The CLI says how to
+    start the credential daemon with its own commands (``start_hint``)."""
+    # botocore ends a failed connect or a timeout with START_REMEDY, since
+    # the SEP's Errors table says these must say how to start the daemon,
+    # and botocore can't name the CLI's commands. For example, "The
+    # credential daemon isn't running: can't connect to
+    # ~/.aws/credential-daemon.sock: Connection refused. Start the
+    # credential daemon, or set AWS_CREDENTIAL_DAEMON_SOCKET to its
+    # socket." The CLI's START_HINT says the same with its commands, so the
+    # remedy is dropped here and the hint is added where it always was.
+    # Keeping both would say how to start the daemon twice.
+    suffix = f' {START_REMEDY}'
+    message = str(error)
+    if not isinstance(
+        error, CredentialDaemonNotRunningError
+    ) or not message.endswith(suffix):
+        return error
+    return _rebuilt(
+        error,
+        message[: -len(suffix)],
+        situation=error.situation,
+        hint=error.hint,
+    )
+
+
 def _rebuilt(error, message, **fields):
-    # No situation: the advice is in, so a second pass adds nothing.
+    # No situation unless ``fields`` passes it on: once the advice is in, a
+    # second pass adds nothing.
     return type(error)(
         error_msg=message,
         code=error.code,

@@ -903,7 +903,7 @@ class CredentialDaemonProtocolError(CredentialDaemonError):
     """
 
     fmt = (
-        "The credential daemon sent a reply the CLI can't use for "
+        "The credential daemon sent a reply that can't be used for "
         "'{credential_name}': {problem}."
     )
 
@@ -917,9 +917,9 @@ class CredentialDaemonUnsupportedMaterialError(CredentialDaemonError):
     """
 
     fmt = (
-        "This version of the AWS CLI doesn't support material type "
-        "{material_type} from the credential daemon for '{credential_name}'. "
-        "Update the AWS CLI."
+        "Material type {material_type} from the credential daemon for "
+        "'{credential_name}' isn't supported by this client. Update the tool "
+        "you're running to a newer version."
     )
 
 

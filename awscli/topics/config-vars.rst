@@ -504,39 +504,44 @@ Example configuration with parameters::
 Storing Credentials in a Credential Daemon
 ------------------------------------------
 
-A credential daemon keeps a profile's credentials on this machine instead of
-in plaintext files under ``~/.aws``. Two values in the AWS CLI config file
-control it:
+A credential daemon keeps a profile's credentials on your computer instead of
+in plaintext files under ``~/.aws``. Two profile settings control it:
 
-* ``credential_daemon`` - The name of the credential in the credential daemon
-  that holds the profile's credentials. It says where the credentials are
-  now: every command that uses the profile gets its credentials from the
-  credential daemon, whatever ``credential_storage`` says. The AWS CLI reads
-  it only from the config file (``~/.aws/config``), not from the shared
-  credentials file. The AWS CLI adds it when credentials move into the
-  credential daemon and removes it when they move back to files.
-* ``credential_storage`` - Where the profile's next sign-in or key store
-  goes: ``daemon`` for the credential daemon, or ``file`` for files under
-  ``~/.aws``. A sign-in or key store is ``aws login``, or ``aws configure``
-  when you enter access keys.
-  Like ``credential_daemon``, it's read only from the config file.
+``credential_daemon``
+    The name of the credential in the credential daemon that holds the
+    profile's credentials. Every command that uses the profile gets its
+    credentials from the credential daemon, regardless of the
+    ``credential_storage`` value. The exception is a profile with
+    ``sso_session`` (or ``sso_start_url``) but neither ``sso_account_id`` nor
+    ``sso_role_name``: commands ignore this setting for it. ``aws login`` adds
+    this setting when a session moves into the credential daemon. It removes
+    the setting when the session moves back to files. ``aws configure`` adds
+    it when it stores a new profile's access keys in the credential daemon.
+
+``credential_storage``
+    Where the profile's next ``aws login`` session goes, or a new profile's
+    access keys from ``aws configure``: ``daemon`` for the credential daemon,
+    or ``file`` for files under ``~/.aws``. Other access keys and SSO tokens
+    stay in files. ``aws configure`` writes access keys for a profile that
+    already exists to files, even when it uses the credential daemon; they
+    aren't used while ``credential_daemon`` is set.
+
+Like other profile settings, the AWS CLI reads both settings from the config
+file and the shared credentials file, and the shared credentials file's value
+wins. The AWS CLI writes them to the config file only. ``aws login`` fails if
+the shared credentials file sets one of them to another value for the
+profile, because the change wouldn't take effect. It fails before it changes
+anything, except when it signs in as another identity, whose credential name
+is known only after the sign-in. In that case, the AWS CLI signs out of the
+new session. Move the setting to the config file, then run the command again.
 
 Setting ``credential_storage`` moves nothing. With
 ``credential_storage = file`` on a profile that has ``credential_daemon``,
-the profile keeps using the credential daemon until its credentials move:
-
-* A session moves at the next sign-in. The sign-in writes the session to
-  files, removes ``credential_daemon``, and signs out the credential daemon's
-  copy. If the credential daemon isn't installed, its copy stays in its
-  storage on your computer, and the AWS CLI prints a warning that it wasn't
-  signed out.
-* Access keys move when you enter them again with ``aws configure``. The AWS
-  CLI writes them to files, removes ``credential_daemon``, and deletes the
-  credential daemon's copy. The credential daemon asks you to approve the
-  deletion with Touch ID or sudo. If you decline, the keys stay in the
-  credential daemon and the AWS CLI prints a warning that they weren't
-  deleted. If another profile's ``credential_daemon`` names the same
-  credential, the AWS CLI keeps it and says which profile uses it.
+the profile keeps using the credential daemon until its session moves at the
+next sign-in. The sign-in writes the session to files, removes
+``credential_daemon``, and signs out the credential daemon's copy. If the
+credential daemon isn't installed, its copy stays in its storage on your
+computer, and the AWS CLI prints a warning that it wasn't signed out.
 
 ``aws login`` fails for a profile whose credential in the credential daemon
 holds access keys, regardless of the ``credential_storage`` value.
@@ -553,8 +558,8 @@ for it.
 
 If you haven't installed the credential daemon and ``aws login`` writes a
 session to files, or ``aws configure`` writes access keys to them, the AWS CLI
-prints a note on how to install it, in a terminal. To stop this note, set ``credential_storage = file`` or
-``AWS_CREDENTIAL_STORAGE = file``.
+prints a note on how to install it, in a terminal. To stop this note, set
+``credential_storage = file`` or ``AWS_CREDENTIAL_STORAGE = file``.
 
 Example: a profile in the credential daemon that moves back to files at its
 next sign-in::
@@ -569,7 +574,7 @@ next sign-in::
 ``dev`` uses the credential daemon until ``aws login`` runs. After that,
 ``dev`` uses files, and ``credential_daemon`` is gone.
 
-This setting can also be configured via the environment:
+You can also set ``credential_storage`` through an environment variable:
 
 ``AWS_CREDENTIAL_STORAGE``
     ``daemon`` or ``file``. Overrides ``credential_storage`` in every

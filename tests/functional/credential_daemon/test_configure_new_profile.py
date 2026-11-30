@@ -434,6 +434,18 @@ class TestExistingProfile:
         assert ACCESS_KEY in read(home, 'credentials')
         assert 'credential_' not in read(home, 'config')
 
+    def test_a_profile_only_in_the_credentials_file_is_not_new(
+        self, fake, home
+    ):
+        # credential_daemon there names the credential too, and the
+        # profile exists, so the keys go to files as before.
+        write(home, 'credentials', '[ci]\ncredential_daemon = keys.ci\n')
+        fake.seed('keys.ci', kind=KIND_IAM_USER)
+        ask = configure(fake, **new_keys())
+        ask.assert_not_called()
+        assert fake.calls == []
+        assert SECRET_KEY in read(home, 'credentials')
+
 
 class TestPreviewNotice:
     def test_said_once_before_the_storage_question(self, fake, home, capsys):

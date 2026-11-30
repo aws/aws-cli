@@ -484,17 +484,11 @@ def test_sso_token_provider_profile_with_role_reads_token(tmp_path):
     assert provider.load_token().get_frozen_token().token == "cachedtoken"
 
 
-def test_sso_token_provider_reads_credential_daemon_from_config_file_only(
-    tmp_path,
-):
-    # As for the credential provider, a credential_daemon in the
-    # credentials file is ignored.
+def test_sso_token_provider_doesnt_read_the_files_again(tmp_path):
+    # credential_daemon comes from the profile's merged config (both
+    # files), as for the credential provider; the files aren't read again.
     config = _daemon_sso_config(
-        {
-            "credential_daemon": "sso.admin",
-            "sso_account_id": "123456789012",
-            "sso_role_name": "Admin",
-        }
+        {"sso_account_id": "123456789012", "sso_role_name": "Admin"}
     )
     token_cache = {_DAEMON_SSO_CACHE_KEY: _cached_sso_token()}
     session = _daemon_sso_session(

@@ -113,11 +113,11 @@ class TestOneProfile:
             in capsys.readouterr().out
         )
 
-    def test_credential_daemon_in_the_credentials_file_is_ignored(
+    def test_credential_daemon_in_the_credentials_file_is_used(
         self, fake, tmp_path, capsys
     ):
-        # credential_daemon counts only in the config file, so this
-        # profile signs out of files.
+        # credential_daemon counts in the credentials file too, so this
+        # profile signs out of the credential daemon.
         fake.seed('dev')
         (tmp_path / 'config').write_text('[profile dev]\n')
         (tmp_path / 'credentials').write_text(
@@ -136,8 +136,8 @@ class TestOneProfile:
             ),
         )
         assert command._run_main(Namespace(all=False), mock.Mock()) == 0
-        assert fake.credential('dev').status == ACTIVE
-        assert 'no login session found' in capsys.readouterr().err
+        assert fake.credential('dev').status == NO_SESSION
+        assert 'no login session found' not in capsys.readouterr().err
 
     def test_names_the_other_profiles_it_signs_out(self, fake, capsys):
         fake.seed('login.shared')

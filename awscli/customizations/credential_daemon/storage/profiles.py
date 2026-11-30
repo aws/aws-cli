@@ -4,10 +4,14 @@
 
 import os
 
+from botocore.configloader import load_config, raw_config_parse
 from botocore.credential_daemon.config import (
+    CREDENTIAL_DAEMON_KEY,
+    CREDENTIAL_LOCATION_KEYS,
     is_sso_profile_without_role,
-    profiles_with_config_file_keys,
 )
+from botocore.credential_daemon.text import strip_control_characters
+from botocore.exceptions import BotoCoreError, ConfigNotFound
 
 from awscli.customizations.credential_daemon.storage.policy import (
     CREDENTIAL_STORAGE,
@@ -15,9 +19,11 @@ from awscli.customizations.credential_daemon.storage.policy import (
     DecisionSource,
     Storage,
     StorageDecision,
+    _normalize,
     decide_storage,
     sso_without_role_error,
 )
+from awscli.customizations.exceptions import ConfigurationError
 
 
 def resolve_credential_storage(session, profile_name, environ=None):
@@ -91,6 +97,101 @@ def profile_or_default(profile_name):
 
 
 def profile_config(session, profile_name):
-    # credential_storage and credential_daemon count only in the config
-    # file, where aws configure set writes them.
-    return profiles_with_config_file_keys(session).get(profile_name, {})
+    return session.full_config.get('profiles', {}).get(profile_name, {})
+
+
+def read_config_sections(path):
+    """The sections of the config or credentials file at ``path``, as
+    written (no profile merging), or {} if there's no file."""
+    if not os.path.isfile(path):
+        return {}
+    return raw_config_parse(path, parse_subsections=False)
+
+
+def credentials_file_profile(session, profile_name):
+    """The profile's section in the credentials file alone, or {}."""
+    return read_config_sections(
+        expanded_path(session, 'credentials_file')
+    ).get(profile_name, {})
+
+
+def credentials_file_origin(session, profile_name):
+    """Where the profile's credential name came from, for a message about a
+    name that isn't there, when it's the credentials file: " (set by
+    credential_daemon in ~/.aws/credentials [dev])", else ''.
+
+    Removing the line from ~/.aws/config alone would change nothing, so the
+    message says which file has it. The path is as the customer wrote it,
+    without control characters.
+    """
+    if CREDENTIAL_DAEMON_KEY not in credentials_file_profile(
+        session, profile_name
+    ):
+        return ''
+    path = strip_control_characters(
+        session.get_config_variable('credentials_file')
+    )
+    shown = strip_control_characters(profile_name)
+    return f' (set by {CREDENTIAL_DAEMON_KEY} in {path} [{shown}])'
+
+
+def refuse_shadowed_write(session, profile_name, new_values):
+    """Refuse to write ``credential_daemon`` or ``credential_storage`` to
+    the profile in the config file when the credentials file sets it to
+    something else.
+
+    The credentials file wins, so the write wouldn't change where the
+    profile's credentials are, while the command would say it had. Call it
+    before the command changes anything, with the values it will write,
+    and again at the write. A value of None removes the key.
+    """
+    keys = [key for key in CREDENTIAL_LOCATION_KEYS if key in new_values]
+    if not keys:
+        return
+    shadowing = credentials_file_profile(session, profile_name)
+    for key in keys:
+        # For example, with credential_daemon = login.dev under [dev] in
+        # ~/.aws/credentials and credential_storage = file in the config
+        # file, aws login --profile dev would remove credential_daemon from
+        # the config file only, so it fails and changes nothing. A write the
+        # credentials file overrides is harmless for a setting like region,
+        # but here the command would say the credentials are in one place
+        # while the next sign-in puts them in another.
+        if key in shadowing and not _same_value(
+            key, shadowing[key], new_values[key]
+        ):
+            raise ShadowedWriteError(
+                shadowed_write_message(session, profile_name, key)
+            )
+
+
+class ShadowedWriteError(ConfigurationError):
+    """A ``credential_daemon`` or ``credential_storage`` write the
+    credentials file would override (``refuse_shadowed_write``)."""
+
+
+def _same_value(key, old, new):
+    if old == new:
+        return True
+    # credential_storage is read without case or spaces.
+    return (
+        key == CREDENTIAL_STORAGE
+        and isinstance(old, str)
+        and isinstance(new, str)
+        and _normalize(old) == _normalize(new)
+    )
+
+
+def shadowed_write_message(session, profile_name, key):
+    # The paths as the customer set them, so ~ shows as written.
+    credentials_file = strip_control_characters(
+        session.get_config_variable('credentials_file')
+    )
+    config_file = strip_control_characters(
+        session.get_config_variable('config_file')
+    )
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' sets {key} "
+        f'in {credentials_file}, which overrides {config_file}. Move it to '
+        f'{config_file}, then run the command again.'
+    )

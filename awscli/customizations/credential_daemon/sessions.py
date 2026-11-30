@@ -11,7 +11,6 @@ import os
 from botocore.compat import compat_shell_split
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
-    profiles_with_config_file_keys,
 )
 from botocore.credential_daemon.text import strip_control_characters
 
@@ -112,7 +111,7 @@ def profiles_naming(session, name, profile_name):
     """
     return sorted(
         other
-        for other, config in profiles_with_config_file_keys(session).items()
+        for other, config in session.full_config.get('profiles', {}).items()
         if other != profile_name and config.get(CREDENTIAL_DAEMON_KEY) == name
     )
 
@@ -129,6 +128,6 @@ def profiles_using_credential_daemon(session):
     """The profiles with ``credential_daemon``, sorted."""
     return sorted(
         name
-        for name, profile in profiles_with_config_file_keys(session).items()
+        for name, profile in session.full_config.get('profiles', {}).items()
         if CREDENTIAL_DAEMON_KEY in profile
     )

@@ -36,6 +36,9 @@ from awscli.customizations.credential_daemon.sessions import (
 from awscli.customizations.credential_daemon.storage.chooser import (
     CREDENTIAL_DAEMON,
 )
+from awscli.customizations.credential_daemon.storage.profiles import (
+    credentials_file_origin,
+)
 from awscli.customizations.login.backends import (
     ALL_SESSIONS,
     SignOutBackend,
@@ -151,9 +154,10 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
             # sign-in.
             result = client.logout(name)
         except CredentialDaemonCredentialNotFoundError:
+            origin = credentials_file_origin(self._session, profile)
             uni_print(
                 f"warning: the {CREDENTIAL_DAEMON} has no "
-                f"credential named '{name}' "
+                f"credential named '{name}'{origin} "
                 f"for profile '{profile}'\n",
                 sys.stderr,
             )

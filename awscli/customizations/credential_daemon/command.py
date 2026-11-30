@@ -10,7 +10,6 @@ import sys
 
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
-    profiles_with_config_file_keys,
 )
 from botocore.credential_daemon.text import (
     end_sentence,
@@ -78,9 +77,9 @@ class CredentialDaemonCommandSupport:
         return self._client
 
     def profile_config(self, profile_name):
-        """The profile's config, with credential_daemon and
-        credential_storage read from the config file alone."""
-        return profiles_with_config_file_keys(self._session).get(
+        """The profile's config, from both the config and credentials
+        files."""
+        return self._session.full_config.get('profiles', {}).get(
             profile_name, {}
         )
 

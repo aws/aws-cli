@@ -17,6 +17,9 @@ import os
 from botocore.exceptions import ClientError
 
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.sso.credential_daemon_logout import (
+    CredentialDaemonSSOLogout,
+)
 from awscli.customizations.sso.utils import AWS_CREDS_CACHE_DIR, SSO_TOKEN_DIR
 
 LOG = logging.getLogger(__name__)
@@ -27,17 +30,37 @@ class LogoutCommand(BasicCommand):
     DESCRIPTION = (
         'Removes all cached AWS IAM Identity Center access tokens and any '
         'cached temporary AWS credentials retrieved with SSO access tokens '
-        'across all profiles. To use these profiles again, run: '
-        '``aws sso login``'
+        'across all profiles, and signs out of the SSO sessions that the '
+        'CLI stored in the credential daemon. To use these profiles again, '
+        'run: ``aws sso login``'
     )
     ARG_TABLE = []
 
-    def _run_main(self, parsed_args, parsed_globals):
-        SSOTokenSweeper(self._session, parsed_globals).delete_credentials(
-            SSO_TOKEN_DIR
+    def __init__(self, session, credential_daemon_client=None):
+        super().__init__(session)
+        self._credential_daemon = CredentialDaemonSSOLogout(
+            session, client=credential_daemon_client
         )
-        SSOCredentialSweeper().delete_credentials(AWS_CREDS_CACHE_DIR)
-        return 0
+
+    def _run_main(self, parsed_args, parsed_globals):
+        # An unknown profile fails first, as for any command, so nothing is
+        # deleted or signed out: aws --profile typo sso logout exits 255
+        # with ProfileNotFound and keeps every session.
+        self._session.get_scoped_config()
+        # The files first, as before: they need no credential daemon. Then
+        # the credential daemon, even when a file sweep raised, such as for
+        # a token file that can't be deleted; that error is raised after,
+        # as before. Not after Ctrl-C: the customer stopped the command.
+        # Exit 1 when the credential daemon kept a session.
+        try:
+            SSOTokenSweeper(self._session, parsed_globals).delete_credentials(
+                SSO_TOKEN_DIR
+            )
+            SSOCredentialSweeper().delete_credentials(AWS_CREDS_CACHE_DIR)
+        except Exception:
+            self._credential_daemon.sign_out()
+            raise
+        return 0 if self._credential_daemon.sign_out() else 1
 
 
 class BaseCredentialSweeper:

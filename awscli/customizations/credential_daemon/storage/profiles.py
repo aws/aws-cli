@@ -3,15 +3,21 @@
 """Reads and writes of a profile's settings in the config files."""
 
 import os
+from dataclasses import dataclass
 
 from botocore.configloader import load_config, raw_config_parse
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     CREDENTIAL_LOCATION_KEYS,
+    get_credential_daemon_name,
     is_sso_profile_without_role,
 )
 from botocore.credential_daemon.text import strip_control_characters
-from botocore.exceptions import BotoCoreError, ConfigNotFound
+from botocore.exceptions import (
+    BotoCoreError,
+    ConfigNotFound,
+    InvalidConfigError,
+)
 
 from awscli.customizations.credential_daemon.storage.decide import (
     StorageTarget,
@@ -35,6 +41,58 @@ def answer_section(profile_name, config):
     the profile itself. ``config`` is the profile's config, for profiles
     whose answer is kept in another section."""
     return Section(SectionKind.PROFILE, profile_name)
+
+
+@dataclass(frozen=True)
+class BrokenPointer:
+    """A ``credential_daemon`` that tools refuse with a config error, such
+    as ``credential_daemon = my keys``, or one next to role_arn.
+
+    ``text`` is the value as read, or None when it isn't one line.
+    ``message`` is the config error tools show for it.
+    """
+
+    text: object
+    message: str
+
+
+@dataclass(frozen=True)
+class Pointer:
+    """A profile's ``credential_daemon``, as ``credential_daemon_name``
+    reads it.
+
+    ``present`` is whether the key is in the profile's config at all.
+    ``name`` is the credential the profile uses, a ``BrokenPointer`` when
+    tools refuse the value, or None when the profile uses none.
+    """
+
+    present: bool
+    name: object = None
+
+
+def credential_daemon_name(profile_name, config):
+    """The ``Pointer`` for ``profile_name``'s ``credential_daemon``, from
+    its merged ``config``, read as the credential provider reads it. The
+    one reader of a profile's own pointer for the storage code. Never
+    raises."""
+    present = CREDENTIAL_DAEMON_KEY in config
+    if not present:
+        return Pointer(present=False)
+    try:
+        name = get_credential_daemon_name(profile_name, config)
+    except InvalidConfigError as e:
+        # Tools refuse the profile with this error, so it names nothing a
+        # command can use or clear. For example, credential_daemon = my
+        # keys, or credential_daemon next to role_arn.
+        value = config[CREDENTIAL_DAEMON_KEY]
+        text = value if isinstance(value, str) else None
+        return Pointer(present=True, name=BrokenPointer(text, str(e)))
+    # Tools skip credential_daemon on an SSO profile with no account and
+    # no role, such as [profile ci] with only sso_session = acme, and use
+    # the files instead, so it names no credential.
+    if is_sso_profile_without_role(config):
+        return Pointer(present=True)
+    return Pointer(present=True, name=name)
 
 
 def read_target(session, profile_name, environ=None):

@@ -408,6 +408,18 @@ def note_copy_left_uninstalled(
     )
 
 
+def warn_if_sso_session_live(name, result):
+    """Warn when SSO didn't end the session that ``credential/logout``
+    signed out of credential ``name``, so it may still be live.
+
+    ``result`` is the ``LogoutResult``. The sign-out here still worked, so
+    this changes no exit code. Nothing is printed for any other result.
+    """
+    warning = sso_session_live_warning(name, result)
+    if warning is not None:
+        uni_print(f'{warning}\n', sys.stderr)
+
+
 def sso_session_live_warning(name, result):
     """The warning when SSO didn't end the session that
     ``credential/logout`` signed out of credential ``name``, so it may

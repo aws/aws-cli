@@ -44,6 +44,17 @@ def is_cli_keys_row(row):
     return row.source == Source.IAM_USER and created_by_cli(row)
 
 
+def is_cli_sso_row(row):
+    """Whether credential/list ``row`` holds an SSO session, the kind of
+    credential the CLI signs an SSO group in to. Its source decides, never
+    its name."""
+    # For example, a hand edit that left credential_daemon = sso.acme on
+    # [profile dev] after aws login made sso.acme an aws login credential:
+    # its source is aws_login, so aws sso login won't sign the session in
+    # over it.
+    return row.source == Source.SSO
+
+
 def tagged_credential_name(tag, name):
     """The credential name the CLI makes for ``name`` under ``tag``.
 

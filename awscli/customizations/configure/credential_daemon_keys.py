@@ -33,6 +33,7 @@ from awscli.customizations.credential_daemon.keys.actions import (
     keys_action,
     keys_mode,
     section_keeps_files,
+    sso_keeps_pointer,
 )
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     ACCESS_KEY_ID_KEY,
@@ -656,6 +657,12 @@ class KeysSet:
                     profile_name,
                 )
             )
+        if pointer.name is not None and sso_keeps_pointer(
+            profile_keys.read(self._session, profile_name)
+        ):
+            # Such as credential_daemon = sso.acme on an SSO profile: the
+            # key goes to the files, as aws configure writes it there.
+            return
         target = read_target(self._session, profile_name)
         decision = decide(target)
         if pointer.name is None and _hides_saved_daemon(target, decision):

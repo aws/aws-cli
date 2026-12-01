@@ -234,6 +234,15 @@ class KeyFacts:
         return None
 
     @property
+    def signs_in_with_sso(self):
+        """Whether the profile gets its credentials from SSO: an SSO
+        profile with an account or a role."""
+        # The SSO settings themselves, not other_source's first hit: with
+        # credential_process next to them, credential_daemon still signs
+        # the profile in through SSO.
+        return _other_sso_source(self.merged)
+
+    @property
     def used_pair(self):
         """The ``KeysAt`` botocore gets the profile's access keys from, or
         None: the credentials file's section when it has a key ID, else the

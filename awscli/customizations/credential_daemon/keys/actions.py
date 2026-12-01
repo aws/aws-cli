@@ -170,11 +170,31 @@ def files_as_before(facts):
         # role_arn with source_profile, or sso_session with an account and
         # a role, keeps its own behavior: the keys go to the files.
         return True
+    if sso_keeps_pointer(facts):
+        return True
     # Two sections for one profile, such as [default] with region and
     # [profile default] with mfa_serial: the session reads only the last,
     # while aws configure writes to the first, so a pointer would land
     # where nothing reads it. Files, as before.
     return facts.config_headers > 1
+
+
+def sso_keeps_pointer(facts):
+    """Whether keys typed for the profile ``facts`` describe go to the
+    files and leave its ``credential_daemon`` as it is."""
+    # For example
+    #   [profile dev]
+    #   sso_session = acme
+    #   sso_account_id = 111111111111
+    #   sso_role_name = Dev
+    #   credential_daemon = sso.acme
+    # The keys go to the files, and credential_daemon and sso.acme stay,
+    # with nothing said, whatever the storage and whether sso.acme is
+    # listed. That's what aws configure does today for an SSO profile: it
+    # writes the keys though SSO wins. Storing them would replace the
+    # pointer, so dev would stop signing in with SSO, and refusing would
+    # stop a command that works today.
+    return facts.signs_in_with_sso and facts.pointer.name != facts.keys_name
 
 
 def _pair(facts):

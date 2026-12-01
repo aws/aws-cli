@@ -256,6 +256,7 @@ def target(
     broken_signer=None,
     token_readers=(),
     saved=None,
+    adds_profile=False,
 ):
     return StorageTarget(
         profile=profile,
@@ -269,6 +270,7 @@ def target(
             eligible=eligible,
             in_daemon=in_daemon,
             token_readers=token_readers,
+            adds_profile=adds_profile,
         ),
         broken_signer=broken_signer,
         ignored_profile_raw=ignored,
@@ -314,6 +316,23 @@ class TestLines:
             "Store sso-session 'acme' in the credential daemon instead of in "
             "~/.aws?\nTools built on older AWS SDKs won't be able to use its "
             'profiles (see docs for a workaround). [Y/n] '
+        )
+
+    @pytest.mark.parametrize(
+        'eligible, listed, them',
+        [
+            (('dev',), "'dev' and the new profile", 'these profiles'),
+            ((), 'the new profile', 'this profile'),
+        ],
+    )
+    def test_the_question_for_a_profile_being_added(
+        self, eligible, listed, them
+    ):
+        # aws configure sso, before the new profile has a name.
+        assert self.question(eligible=eligible, adds_profile=True) == (
+            f"Store sso-session 'acme' (profiles: {listed}) in the credential "
+            "daemon instead of in ~/.aws?\nTools built on older AWS SDKs "
+            f"won't be able to use {them} (see docs for a workaround). [Y/n] "
         )
 
     def test_other_kinds_keep_their_questions(self):

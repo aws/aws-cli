@@ -4,7 +4,7 @@
 
 import os
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from botocore.configloader import raw_config_parse
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
@@ -44,6 +44,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     refuse_shadowed_sections,
     session_writable,
     sso_group,
+    with_new_profile,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
@@ -81,6 +82,11 @@ class SSOWrites:
         """Add ``values`` to ``section``'s, over earlier ones."""
         if values:
             self.sections.setdefault(section, {}).update(values)
+
+    def pop_for(self, section):
+        """Take ``section``'s values out of the write, for a command that
+        writes that section itself (aws configure sso), or {}."""
+        return self.sections.pop(section, {})
 
     def pointed(self, credential_name):
         """The profiles this write points at ``credential_name``."""
@@ -270,8 +276,15 @@ class SSOStorageFlow:
         sso_session=None,
         redirect_port=None,
         use_device_code=False,
+        **session_facts,
     ):
-        """The ``Choice`` for the sign-in, or None to sign in with files."""
+        """The ``Choice`` for a sign-in of ``profile_name``'s SSO group, or
+        of ``sso_session`` when given, or None when the profile is in no
+        group the credential daemon signs in, so the command signs in with
+        files as before. Fails before any prompt, write or browser when
+        the sign-in can't go where it's decided. ``session_facts`` go to
+        ``profiles.read_target`` (aws configure sso's ``adds_profile`` and
+        ``session_config``)."""
         if sso_session is not None and not session_writable(sso_session):
             return None
         if sso_session is None and not _in_a_group(self.session, profile_name):
@@ -282,7 +295,10 @@ class SSOStorageFlow:
         )
         # A port the credential daemon can't listen on means no question.
         decision = self.storage.decision_for(
-            profile_name, Mode(Kind.SSO, may_ask=not port_refused), sso_session
+            profile_name,
+            Mode(Kind.SSO, may_ask=not port_refused),
+            sso_session,
+            **session_facts,
         )
         target = decision.target
         self.sign_in_backend.refuse_redirect_port(decision, port_refused)
@@ -310,7 +326,9 @@ class SSOStorageFlow:
         )
         return choice
 
-    def confirm_pointer_removal(self, choice, profile, replaces):
+    def confirm_pointer_removal(
+        self, choice, profile, replaces, before_sign_in=True
+    ):
         """Ask once per profile whether to remove the credential it names,
         ``replaces`` (None: nothing to ask)."""
         # Nobody chose files, so ask before the browser. A saved file,
@@ -326,7 +344,9 @@ class SSOStorageFlow:
         if choice.source in lines.FILES_CHANGED_LINES:
             if lines.chose_files(choice.target):
                 return
-            note = self.storage.storage_line(choice, before_sign_in=True)
+            note = self.storage.storage_line(
+                choice, before_sign_in=before_sign_in
+            )
             if note is not None:
                 uni_print(f'{note}\n')
                 self._files_note_printed = True
@@ -340,8 +360,31 @@ class SSOStorageFlow:
         """Whether the customer said no to removing ``profile``'s pointer."""
         return self._pointer_answers.get(profile) is False
 
+    @property
+    def existing(self):
+        """Whether the credential daemon had the group's credential before
+        this sign-in (``SSOSignIn.check_credential``)."""
+        return self._existing is not None
+
+    def with_profile(self, choice, name, values):
+        """``choice`` for the profile ``name`` that aws configure sso
+        writes with ``values``, once it has a name: the same storage,
+        source and answer, with the group's profiles read again
+        (``profiles.with_new_profile``)."""
+        # Not decided again: that could ask a second question after the
+        # browser. The answer stands as given before it.
+        target = with_new_profile(
+            choice.target, self.session.full_config, name, values
+        )
+        return replace(
+            choice, decision=replace(choice.decision, target=target)
+        )
+
     def plan(self, choice):
-        """The ``SSOWrites`` for ``choice``, planned before the browser."""
+        """The ``SSOWrites`` for ``choice``. A write the credentials file
+        would override is refused now. aws sso login plans once, before
+        the browser; aws configure sso plans then and again once the
+        profile it adds has a name."""
         writes = SSOWrites()
         for planner in PLANNERS:
             step = planner(self, choice, writes)
@@ -356,9 +399,12 @@ class SSOStorageFlow:
             choice, start_url, sso_region, existing=self._existing, **options
         )
 
-    def finish(self, choice, writes):
-        """Write the sections, run the steps, and return the exit code."""
-        written = []
+    def finish(self, choice, writes, written=()):
+        """Once the sign-in has worked: write ``writes.sections`` in one
+        pass, then run each ``after`` step. Returns 1 if the write failed
+        or a step left something behind, else 0. ``written`` is the
+        sections the command wrote itself before (aws configure sso's)."""
+        written = list(written)
         try:
             # The credentials file may have changed while the browser was open.
             refuse_shadowed_sections(self.session, writes.sections)
@@ -389,11 +435,16 @@ class SSOStorageFlow:
             return ''
         name = choice.target.group.credential_name()
         profiles = choice.target.session_profiles
+        # A profile aws configure sso wrote itself (not in writes.sections)
+        # is its new profile, which names it.
         named = set(profiles.in_daemon + profiles.refused_pointed) | {
             section.name
             for section in written
             if section.kind is SectionKind.PROFILE
-            and writes.sections[section].get(CREDENTIAL_DAEMON_KEY) == name
+            and (
+                section not in writes.sections
+                or writes.sections[section].get(CREDENTIAL_DAEMON_KEY) == name
+            )
         }
         if named:
             return ''

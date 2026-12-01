@@ -83,6 +83,11 @@ class Section:
 class SSOGroup:
     """The profiles that sign in to SSO together."""
 
+    # Whether each profile in the group holds its own copy of the answer.
+    # No for [sso-session acme], which holds it for every profile on the
+    # session.
+    members_hold_answer = False
+
     def credential_name(self):
         """The group's credential name, such as ``sso.acme``."""
         raise NotImplementedError
@@ -142,6 +147,10 @@ class SSOSessionProfiles:
     # Profiles the sign-in can't point at the credential daemon, such as
     # [profile dev]q], whose section the config writer can't find.
     kept_on_files: tuple = ()
+    # Whether the command is about to add a profile to the group, such as
+    # aws configure sso before the new profile has a name: the group then
+    # has a reader even when none of its profiles can get a pointer yet.
+    adds_profile: bool = False
 
 
 @dataclass(frozen=True)

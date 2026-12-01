@@ -1,6 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import hashlib
 import os
 from dataclasses import replace
 
@@ -35,10 +36,14 @@ from awscli.customizations.credential_daemon.storage.values import (
     SessionGroup,
     Source,
     SSOPeers,
+    StartUrlGroup,
     Storage,
     WritePlan,
 )
 from tests import mock
+from tests.utils.credential_daemon.skips import (
+    skip_if_header_ends_at_first_bracket,
+)
 
 SSO = Mode(Kind.SSO)
 SESSION = Mode(Kind.SESSION)
@@ -88,8 +93,11 @@ class TestSessionGroup:
     [
         (ON_ACME, SessionGroup('acme')),
         ({'sso_session': 'acme'}, SessionGroup('acme')),
-        # A legacy profile, with sso_start_url and no sso_session.
-        (LEGACY, None),
+        # A legacy profile, with sso_start_url and no sso_session: the
+        # profiles on that start URL, as written.
+        (LEGACY, StartUrlGroup('https://acme.awsapps.com/start')),
+        ({**LEGACY, 'sso_start_url': ' '}, None),
+        ({**LEGACY, 'sso_session': ''}, None),
         ({}, None),
         ({'sso_session': ''}, None),
         ({'sso_session': ' '}, None),
@@ -576,7 +584,8 @@ def test_sso_peers(profiles, signer, fields):
         # The value as read, and the config error tools show for it.
         broken = (broken[0], broken[1].text)
         assert peers.broken_signer[1].message
-    assert replace(peers, broken_signer=broken) == SSOPeers(
+    # member_storage has its own test.
+    assert replace(peers, broken_signer=broken, member_storage=()) == SSOPeers(
         credential_name='sso.acme', **fields
     )
 
@@ -602,7 +611,9 @@ def test_read_target_fills_the_peers(files):
     )
     target = read_target(session, 'dev', {}, SSO)
     assert target.peers == SSOPeers(
-        eligible=('dev', 'prod'), credential_name='sso.acme'
+        eligible=('dev', 'prod'),
+        credential_name='sso.acme',
+        member_storage=(('dev', None), ('prod', None)),
     )
 
 
@@ -1005,6 +1016,20 @@ def test_other_commands_ignore_token_readers(files, mode):
     assert decision.source is not Source.TOKEN_READER
 
 
+@skip_if_header_ends_at_first_bracket
+def test_a_peer_the_writer_cant_find_holds_no_answer(files):
+    session = session_for(
+        files,
+        DEV_ON_ACME + '[profile prod]q]\nsso_session = acme\n'
+        'sso_account_id = 222222222222\nsso_role_name = Admin\n'
+        + ACME_SECTION,
+    )
+    peers = read_target(session, 'dev', {}, SSO).peers
+    assert peers.eligible == ('dev',)
+    assert peers.kept_on_files == ('prod]q',)
+    assert [name for name, _ in peers.member_storage] == ['dev']
+
+
 def test_the_targets_session_settings(files):
     session = session_for(
         files,
@@ -1173,3 +1198,126 @@ class TestAddsProfile:
             {'sso_session': 'acme', 'role_arn': 'arn:aws:iam::1:role/R'},
         )
         assert new.peers.eligible == ('dev',)
+
+
+class TestStartUrlGroup:
+    """Legacy profiles: sso_start_url and no sso_session."""
+
+    URL = 'https://acme.awsapps.com/start'
+
+    def test_its_attributes(self):
+        group = StartUrlGroup(self.URL)
+        assert (
+            group.cache_key()
+            == hashlib.sha1(self.URL.encode('utf-8')).hexdigest()
+        )
+        assert group.credential_name() == (
+            'sso.acme.awsapps.com-start-66ae158b'
+        )
+        assert group.label() == f'the SSO sign-in for {self.URL}'
+        assert group.answer_section('old') == Section(
+            SectionKind.PROFILE, 'old'
+        )
+        assert group.members_hold_answer
+        assert group.device_code_only
+        assert group.session_name is None
+
+    @pytest.mark.parametrize(
+        'url, name',
+        [
+            # The scheme and a trailing slash count, as for the token file.
+            ('http://acme.awsapps.com/start', 'sso.acme.awsapps.com-start-'),
+            (
+                'https://acme.awsapps.com/start/',
+                'sso.acme.awsapps.com-start--',
+            ),
+            # Cut to fit, with the hash kept.
+            ('https://' + 'a' * 80 + '.com', 'sso.' + 'a' * 51 + '-'),
+        ],
+    )
+    def test_names(self, url, name):
+        made = StartUrlGroup(url).credential_name()
+        assert made.startswith(name)
+        assert len(made) <= 64
+        assert made != StartUrlGroup(self.URL).credential_name()
+
+    def test_a_session_and_a_legacy_group_on_one_url_are_two(self):
+        assert StartUrlGroup(self.URL) != SessionGroup(self.URL)
+
+    def test_peers_and_what_each_member_says(self):
+        profiles = {
+            'old': {**LEGACY, 'credential_storage': 'daemon'},
+            'old2': {
+                **LEGACY,
+                'sso_account_id': '222222222222',
+                'credential_storage': 'deamon',
+            },
+            'other': {**LEGACY, 'sso_start_url': self.URL + '/'},
+            'tok': {'sso_start_url': self.URL, 'sso_region': 'us-east-1'},
+            'dev': acme_profile(),
+        }
+        peers = sso_peers(loaded(profiles), StartUrlGroup(self.URL), 'old')
+        assert peers.eligible == ('old', 'old2')
+        assert peers.token_readers == ('tok',)
+        assert peers.credential_name == 'sso.acme.awsapps.com-start-66ae158b'
+        assert peers.member_storage == (
+            ('old', 'daemon'),
+            ('old2', 'deamon'),
+            ('tok', None),
+        )
+
+    def test_a_signers_answer_is_its_own(self, files):
+        session = session_for(
+            files,
+            '[profile old]\nsso_start_url = https://acme.awsapps.com/start\n'
+            'sso_region = us-west-2\nsso_account_id = 111111111111\n'
+            'sso_role_name = Dev\ncredential_storage = file\n',
+        )
+        target = read_target(session, 'old', {}, SSO)
+        assert target.group == StartUrlGroup(self.URL)
+        assert target.answer_section == Section(SectionKind.PROFILE, 'old')
+        assert target.saved_raw == 'file'
+        assert target.ignored_profile_raw is None
+        assert target.extra_scopes == ()
+        assert (
+            target.sso_start_url,
+            target.sso_region,
+            target.registration_scopes,
+        ) == (self.URL, 'us-west-2', None)
+        assert decide(target, SSO).source is Source.SAVED
+
+    def test_configures_first_target(self, files):
+        session = session_for(
+            files,
+            '[profile old]\nsso_start_url = https://acme.awsapps.com/start\n'
+            'sso_region = us-east-1\nsso_account_id = 111111111111\n'
+            'sso_role_name = Dev\ncredential_storage = daemon\n',
+        )
+        overlay = {'sso_start_url': self.URL, 'sso_region': 'us-east-1'}
+        # Without --profile, nothing is saved for the profile being added.
+        target = read_target(
+            session,
+            None,
+            {},
+            SSO,
+            start_url=self.URL,
+            adds_profile=True,
+            session_config=overlay,
+        )
+        assert (target.saved_raw, target.peers.eligible) == (None, ('old',))
+        assert target.sso_region == 'us-east-1'
+        # With --profile old, old's answer.
+        target = read_target(
+            session,
+            'old',
+            {},
+            SSO,
+            start_url=self.URL,
+            adds_profile=True,
+            session_config=overlay,
+        )
+        assert target.saved_raw == 'daemon'
+        assert target.profile is None
+        new = with_new_profile(target, session.full_config, 'new', LEGACY)
+        assert new.answer_section == Section(SectionKind.PROFILE, 'new')
+        assert new.peers.eligible == ('old', 'new')

@@ -34,6 +34,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SessionGroup,
     Source,
     SSOPeers,
+    StartUrlGroup,
     Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -54,20 +55,33 @@ ACME_SECTION = Section(SectionKind.SSO_SESSION, 'acme')
 
 
 @pytest.mark.parametrize(
-    'use_device_code, redirect_port, fields',
+    'group, use_device_code, redirect_port, fields',
     [
-        pytest.param(False, None, {}, id='default: authorization code'),
-        pytest.param(True, None, {'remote': True}, id='--use-device-code'),
+        pytest.param(ACME, False, None, {}, id='default: authorization code'),
         pytest.param(
-            False, 8400, {'callback_port': 8400}, id='--redirect-port'
+            ACME, True, None, {'remote': True}, id='--use-device-code'
         ),
         pytest.param(
-            True, 8400, {'remote': True}, id='device code listens on no port'
+            ACME, False, 8400, {'callback_port': 8400}, id='--redirect-port'
+        ),
+        pytest.param(
+            ACME,
+            True,
+            8400,
+            {'remote': True},
+            id='device code listens on no port',
+        ),
+        pytest.param(
+            StartUrlGroup('https://acme.awsapps.com/start'),
+            False,
+            8400,
+            {'remote': True},
+            id='a legacy group signs in with device code only',
         ),
     ],
 )
-def test_flow_fields(use_device_code, redirect_port, fields):
-    assert flow_fields(use_device_code, redirect_port) == fields
+def test_flow_fields(group, use_device_code, redirect_port, fields):
+    assert flow_fields(group, use_device_code, redirect_port) == fields
 
 
 @pytest.mark.parametrize(
@@ -609,7 +623,7 @@ class TestPlan:
         from dataclasses import replace
 
         t = replace(
-            target(profile='ci', in_daemon=('dev',)),
+            target(profile='ci', in_daemon=('dev',), token_readers=('ci',)),
             sso_without_role_key='sso_session',
         )
         c = Choice(

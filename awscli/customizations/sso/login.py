@@ -70,9 +70,8 @@ class LoginCommand(BaseSSOCommand):
             on_pending_authorization = PrintOnlyHandler()
         # Where the sign-in goes is decided after upstream's own checks
         # and the start URL's resolution, and before anything is asked or
-        # opened. A profile in no group the credential daemon signs in,
-        # such as one with sso_start_url and no sso_session, signs in with
-        # files as before (choice None).
+        # opened. A profile in no group the credential daemon signs in
+        # signs in with files as before (choice None).
         flow = self._flow()
         choice = flow.choose(
             self._session.get_config_variable('profile'),

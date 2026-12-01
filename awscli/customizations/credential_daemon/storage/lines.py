@@ -46,6 +46,10 @@ from awscli.customizations.credential_daemon.storage.values import (
 # How many names a list of profiles shows before "and N more".
 _LISTED_NAMES = 3
 
+# The profile aws configure sso adds, as the storage question lists it
+# before it has a name.
+_NEW_PROFILE = 'the new profile'
+
 _QUESTIONS = {
     Kind.SESSION: (
         f'The {CREDENTIAL_DAEMON} is installed on this machine. Store this '
@@ -181,10 +185,19 @@ def _sso_question(decision):
         if target.session_profiles is not None
         else ()
     )
-    profiles = f' (profiles: {listed_names(eligible)})' if eligible else ''
-    them = {0: 'its profiles', 1: 'this profile'}.get(
-        len(eligible), 'these profiles'
-    )
+    count = len(eligible)
+    listed = listed_names(eligible) if eligible else ''
+    if (
+        target.session_profiles is not None
+        and target.session_profiles.adds_profile
+    ):
+        # aws configure sso asks before the profile it adds has a name:
+        # (profiles: 'dev' and the new profile), or (profiles: the new
+        # profile) for a new session.
+        listed = f'{listed} and {_NEW_PROFILE}' if listed else _NEW_PROFILE
+        count += 1
+    profiles = f' (profiles: {listed})' if listed else ''
+    them = {0: 'its profiles', 1: 'this profile'}.get(count, 'these profiles')
     return (
         f'Store {_shown(target.group.label())}{profiles} in the '
         f'{CREDENTIAL_DAEMON} instead of in ~/.aws?\n'

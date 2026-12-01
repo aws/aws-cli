@@ -106,14 +106,16 @@ class CredentialStorage:
         self._availability = DaemonAvailability(credential_daemon_client)
         self._sso_without_role_printed = False
 
-    def decision_for(self, profile_name, mode):
-        """The decision ``profile_name`` (None is the default profile)
-        already has, without asking, with this command's environment, for
-        the command's ``Mode``: whether it may ask, and about what. A
-        refusal is raised, for the checks a command makes before it asks
-        anything."""
+    def decision_for(self, profile_name, mode, sso_session=None):
+        """The decision ``profile_name`` (None is the default profile), or
+        ``sso_session`` for an SSO sign-in of a session, already has,
+        without asking, with this command's environment, for the command's
+        ``Mode``: whether it may ask, and about what. A refusal is raised,
+        for the checks a command makes before it asks anything."""
         return raise_if_refused(
-            decide_profile(self._session, profile_name, self._environ, mode)
+            decide_profile(
+                self._session, profile_name, self._environ, mode, sso_session
+            )
         )
 
     def choose(self, decision):
@@ -149,6 +151,22 @@ class CredentialStorage:
             raise KeyboardInterrupt from None
         storage = Storage.DAEMON if answer else Storage.FILE
         return Choice(decision, storage, Source.NEW_ANSWER)
+
+    def would_ask(self, decision):
+        """Whether ``choose`` would ask the storage question for
+        ``decision`` if its command could use the credential daemon:
+        nothing decides it, in a terminal, with the credential daemon there
+        to answer. Prints nothing; calls the credential daemon only when
+        the rest holds."""
+        # For a sign-in that can't use the credential daemon, such as aws
+        # sso login --redirect-port 80, so it can say why it uses files.
+        # An unusable credential daemon gets no note here: the question
+        # wouldn't have been asked either, and the sign-in works as before.
+        return (
+            decision.storage is None
+            and self._is_tty()
+            and self._availability.available()
+        )
 
     def files_choice(self, profile_name):
         """Files for ``profile_name``, without reading the setting or

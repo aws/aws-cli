@@ -11,6 +11,8 @@ from botocore.credential_daemon.config import (
     is_valid_credential_name,
 )
 
+from awscli.customizations.credential_daemon.model import Source
+
 # The credential daemon has one name space for every type of credential, so
 # the names the CLI makes start with a tag for what's stored. Today each type
 # has its own place on disk, and [profile acme] and [sso-session acme] don't
@@ -27,6 +29,17 @@ DISALLOWED_NAME_CHARACTER = re.compile(r'[^A-Za-z0-9._-]')
 # clear only credentials that carry them.
 CREATED_BY_TAG = 'created-by'
 CLI_TAGS = {CREATED_BY_TAG: 'aws-cli'}
+
+
+def is_cli_sso_row(row):
+    """Whether credential/list ``row`` holds an SSO session, the kind of
+    credential the CLI signs an SSO group in to. Its source decides, never
+    its name."""
+    # For example, a hand edit that left credential_daemon = sso.acme on
+    # [profile dev] after aws login made sso.acme an aws login credential:
+    # its source is aws_login, so aws sso login won't sign the session in
+    # over it.
+    return row.source == Source.SSO
 
 
 def tagged_credential_name(tag, name):

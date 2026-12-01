@@ -245,8 +245,22 @@ SSO_DECISIONS = [
         'credential_daemon = sso.acme\n',
         '',
         {},
-        (None, None),
-        id='a profile already pointed at the session is still asked',
+        (Storage.DAEMON, Source.PROFILE),
+        id='a group already in the credential daemon signs in there',
+    ),
+    pytest.param(
+        'credential_daemon = sso.acme\n',
+        'credential_storage = file\n',
+        {},
+        (Storage.FILE, Source.SAVED),
+        id='a saved answer wins over the pointers',
+    ),
+    pytest.param(
+        'credential_daemon = sso.acme\n',
+        '',
+        {'AWS_CREDENTIAL_STORAGE': 'file'},
+        (Storage.FILE, Source.ENV),
+        id='the variable wins over the pointers',
     ),
     pytest.param(
         '',
@@ -277,21 +291,45 @@ def test_an_invalid_session_answer_names_the_session(files):
     )
 
 
+def test_a_role_arn_signer_follows_the_session(files):
+    # The group decides an SSO sign-in through a role chain: the role reads
+    # dev's credentials. The profile itself never gets a pointer.
+    session = session_for(
+        files,
+        DEV_ON_ACME + '[profile admin]\nsso_session = acme\n'
+        'role_arn = arn:aws:iam::222222222222:role/Admin\n'
+        'source_profile = dev\n'
+        + ACME_SECTION
+        + 'credential_storage = daemon\n',
+    )
+    decision = decide_profile(session, 'admin', {}, SSO)
+    assert (decision.storage, decision.source) == (
+        Storage.DAEMON,
+        Source.SAVED,
+    )
+    assert decision.target.peers.eligible == ('dev',)
+
+
 # The session's answer is its group's, not ci's: neither daemon nor a typo
 # there refuses ci, as they would in [profile ci] for aws login.
 @pytest.mark.parametrize('value', ['daemon', 'deamon'])
-def test_an_sso_profile_without_a_role_uses_files(files, value):
+def test_a_token_only_signer_keeps_files(files, value):
+    # [profile ci] reads the session's access token from the files, so
+    # its sign-in keeps refreshing them, whatever the session says.
     session = session_for(
         files,
-        '[profile ci]\nsso_session = acme\n'
+        DEV_ON_ACME
+        + 'credential_daemon = sso.acme\n'
+        + '[profile ci]\nsso_session = acme\n'
         + ACME_SECTION
         + f'credential_storage = {value}\n',
     )
-    decision = decide_profile(session, 'ci', {}, SSO)
-    assert (decision.storage, decision.source) == (
-        Storage.FILE,
-        Source.SSO_WITHOUT_ROLE,
-    )
+    for mode in (SSO, SESSION):
+        decision = decide_profile(session, 'ci', {}, mode)
+        assert (decision.storage, decision.source) == (
+            Storage.FILE,
+            Source.SSO_WITHOUT_ROLE,
+        )
 
 
 @pytest.mark.parametrize('mode', [SESSION, KEYS])
@@ -362,6 +400,11 @@ ACME_CONFIG = {
     'sso_start_url': 'https://acme.awsapps.com/start',
     'sso_region': 'us-east-1',
 }
+
+
+def loaded(profiles):
+    # The full config sso_peers reads: these profiles, and acme.
+    return {'profiles': profiles, 'sso_sessions': {'acme': ACME_CONFIG}}
 
 
 def acme_profile(**keys):
@@ -502,8 +545,7 @@ PEERS = [
 
 @pytest.mark.parametrize('profiles, signer, fields', PEERS)
 def test_sso_peers(profiles, signer, fields):
-    loaded = {'profiles': profiles, 'sso_sessions': {'acme': ACME_CONFIG}}
-    peers = sso_peers(loaded, SessionGroup('acme'), signer)
+    peers = sso_peers(loaded(profiles), SessionGroup('acme'), signer)
     broken = peers.broken_signer
     if broken is not None:
         # The value as read, and the config error tools show for it.
@@ -517,11 +559,11 @@ def test_sso_peers(profiles, signer, fields):
 def test_a_peer_the_provider_refuses_is_left_out():
     # Tools refuse a profile whose sso-session isn't in the config, so its
     # pointer names nothing: the signer gets the note, as for my keys.
-    loaded = {
+    config = {
         'profiles': {'dev': acme_profile(credential_daemon='sso.acme')},
         'sso_sessions': {},
     }
-    peers = sso_peers(loaded, SessionGroup('acme'), 'dev')
+    peers = sso_peers(config, SessionGroup('acme'), 'dev')
     assert peers.eligible == ()
     assert peers.broken_signer[0] == 'dev'
     assert 'does not exist' in peers.broken_signer[1].message
@@ -544,19 +586,80 @@ def test_read_target_has_no_peers_outside_a_group(files):
     assert read_target(session, 'dev', {}, SSO).peers is None
 
 
-def test_the_peers_change_no_decision(files):
-    # Same decision as without them, for every command kind: rows that
-    # read them come with the commands that use them.
+def test_another_profile_in_the_daemon_decides_for_the_group(files):
+    # prod has no pointer of its own; dev's decides for the whole session.
+    # aws login on prod decides on prod alone, as before.
     session = session_for(
         files,
-        config_text(dev='credential_daemon = sso.acme\n'),
+        config_text(dev='credential_daemon = sso.acme\n')
+        + '[profile prod]\nsso_session = acme\n'
+        'sso_account_id = 222222222222\nsso_role_name = Admin\n',
     )
     for mode, expected in [
-        (SSO, (None, None)),
-        (SESSION, (Storage.DAEMON, Source.PROFILE)),
+        (SSO, (Storage.DAEMON, Source.PROFILE)),
+        (SESSION, (None, None)),
     ]:
-        decision = decide_profile(session, 'dev', {}, mode)
+        decision = decide_profile(session, 'prod', {}, mode)
         assert (decision.storage, decision.source) == expected
+
+
+def test_a_pointer_to_another_credential_doesnt_decide(files):
+    # dev names login.dev, not the group's credential, so the session is
+    # still asked, and dev keeps its pointer (other_credential).
+    session = session_for(
+        files, config_text(dev='credential_daemon = login.dev\n')
+    )
+    decision = decide_profile(session, 'dev', {}, SSO)
+    assert (decision.storage, decision.source) == (None, None)
+    assert decision.target.peers.other_credential == ('dev',)
+    assert decision.target.peers.eligible == ()
+
+
+class TestSessionTarget:
+    """aws sso login --sso-session acme: the session, with no signing
+    profile."""
+
+    def test_no_profile_signs(self, files):
+        session = session_for(
+            files,
+            config_text(
+                dev='credential_storage = file\n',
+                acme='credential_storage = daemon\n',
+            )
+            + '[profile prod]\nsso_session = acme\n'
+            'sso_account_id = 222222222222\nsso_role_name = Admin\n',
+        )
+        target = read_target(session, 'dev', {}, SSO, sso_session='acme')
+        assert target.profile is None
+        assert target.group == SessionGroup('acme')
+        assert target.answer_section == ACME
+        assert target.saved_raw == 'daemon'
+        assert target.peers.eligible == ('dev', 'prod')
+        assert target.ignored_profile_raw is None
+        assert target.own_key is False
+
+    def test_a_session_no_profile_uses(self, files):
+        session = session_for(files, ACME_SECTION)
+        target = read_target(session, None, {}, SSO, sso_session='acme')
+        assert target.peers.eligible == ()
+        assert (
+            decide_profile(session, None, {}, SSO, sso_session='acme').storage
+            is None
+        )
+
+
+@pytest.mark.parametrize(
+    'dev, ignored',
+    [
+        ('credential_storage = file\n', 'file'),
+        ('', None),
+    ],
+)
+def test_the_profiles_own_answer_is_kept_for_the_warning(files, dev, ignored):
+    session = session_for(files, config_text(dev=dev))
+    assert read_target(session, 'dev', {}, SSO).ignored_profile_raw == ignored
+    # aws login reads it as its answer, never as ignored.
+    assert read_target(session, 'dev', {}, SESSION).ignored_profile_raw is None
 
 
 class TestRefuseShadowedSections:
@@ -611,3 +714,19 @@ class TestTokenFile:
         assert os.path.isfile(
             sso_cache.token_file(SessionGroup('acme'), directory)
         )
+
+
+@pytest.mark.parametrize(
+    'names, eligible',
+    [
+        # A "]" in the name: the writer can't find its section.
+        (('dev]q', 'prod'), ('prod',)),
+        # dev's header would match [profile dev]q] above it.
+        (('dev]q', 'dev'), ()),
+        (('dev', 'prod'), ('dev', 'prod')),
+    ],
+)
+def test_profiles_the_writer_cant_address_are_left_out(names, eligible):
+    profiles = {name: dict(ON_ACME) for name in names}
+    peers = sso_peers(loaded(profiles), SessionGroup('acme'))
+    assert peers.eligible == eligible

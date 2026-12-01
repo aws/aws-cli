@@ -1,0 +1,1020 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+import socket
+import textwrap
+from argparse import Namespace
+
+import pytest
+
+if not hasattr(socket, 'AF_UNIX'):
+    pytest.skip(
+        'The credential daemon uses Unix sockets', allow_module_level=True
+    )
+
+from botocore.exceptions import CredentialDaemonError
+from botocore.session import Session
+
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
+from awscli.customizations.credential_daemon.storage.ask import (
+    CredentialStorage,
+)
+from awscli.customizations.exceptions import (
+    ConfigurationError,
+    ParamValidationError,
+)
+from awscli.customizations.sso.credential_daemon import SSOSignIn
+from awscli.customizations.sso.login import LoginCommand
+from awscli.customizations.sso.storage_flow import SSOStorageFlow
+from tests import mock
+from tests.functional.credential_daemon.sso_helpers import (
+    FLOW_FAILURES,
+    START_HINT_TEXT,
+    printed,
+)
+from tests.utils.credential_daemon import (
+    KIND_LOGIN,
+    KIND_SSO,
+    FakeCredentialDaemon,
+)
+from tests.utils.credential_daemon.skips import (
+    skip_if_header_ends_at_first_bracket,
+)
+
+GLOBALS = Namespace(
+    region=None, endpoint_url=None, verify_ssl=None, connect_timeout=None
+)
+LOGIN = 'awscli.customizations.sso.login'
+SSO_DAEMON = 'awscli.customizations.sso.credential_daemon'
+
+ACME = '''
+    [sso-session acme]
+    sso_start_url = https://acme.awsapps.com/start
+    sso_region = us-east-1
+'''
+DEV = '''
+    [profile dev]
+    sso_session = acme
+    sso_account_id = 111111111111
+    sso_role_name = Dev
+'''
+PROD = '''
+    [profile prod]
+    sso_session = acme
+    sso_account_id = 222222222222
+    sso_role_name = Admin
+'''
+ADMIN = '''
+    [profile admin]
+    sso_session = acme
+    role_arn = arn:aws:iam::222222222222:role/Admin
+    source_profile = dev
+'''
+ACME_PAIRS = [
+    {'account_id': '111111111111', 'role_name': 'Dev'},
+    {'account_id': '222222222222', 'role_name': 'Admin'},
+]
+QUESTION = (
+    "Store sso-session 'acme' (profiles: 'dev', 'prod') in the credential "
+    'daemon instead of in ~/.aws? [Y/n] '
+)
+DAEMON_LINE = 'Credentials are stored in the credential daemon.\n'
+PORT_80_NOTE = (
+    "note: The credential daemon can't listen on port 80, so this sign-in "
+    'uses files. To store it in the credential daemon, use a port from 1024 '
+    'to 65535.\n'
+)
+
+
+def write_config(aws_dir, *configs):
+    (aws_dir / 'config').write_text(
+        ''.join(textwrap.dedent(config) for config in configs)
+    )
+
+
+def read_config(aws_dir):
+    return (aws_dir / 'config').read_text()
+
+
+def bootstraps(fake):
+    return [
+        params
+        for method, params in fake.calls
+        if method == 'credential/bootstrap'
+    ]
+
+
+@pytest.fixture
+def browser():
+    with mock.patch(
+        f'{SSO_DAEMON}.open_browser_with_original_ld_path'
+    ) as open_:
+        yield open_
+
+
+@pytest.fixture
+def file_login():
+    with mock.patch(f'{LOGIN}.do_sso_login') as login:
+        yield login
+
+
+def sso_login(
+    fake,
+    args=('--profile', 'dev'),
+    tty=True,
+    answer=None,
+    environ=None,
+    client=None,
+):
+    """Run aws sso login against ``fake``, answering the storage question
+    with ``answer``. Returns the question mock and the exit code."""
+    args = list(args)
+    profile = None
+    if '--profile' in args:
+        i = args.index('--profile')
+        profile = args[i + 1]
+        del args[i : i + 2]
+    session = Session(profile=profile)
+    if client is None:
+        client = CredentialDaemonClient(
+            socket_path=fake.socket_path, timeout=5
+        )
+    ask = mock.Mock(return_value=answer)
+    storage = CredentialStorage(
+        session,
+        credential_daemon_client=client,
+        environ=environ if environ is not None else {},
+        is_tty=lambda: tty,
+        ask=ask,
+    )
+    flow = SSOStorageFlow(
+        session,
+        storage=storage,
+        sign_in=SSOSignIn(session, client=client),
+    )
+    rc = LoginCommand(session, storage_flow=flow)(args, GLOBALS)
+    return ask, rc
+
+
+class TestFirstSignIn:
+    def test_yes_stores_the_session_and_points_every_profile(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, PROD, ACME)
+        ask, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        # The question, word for word.
+        assert ask.call_args[0][0] == QUESTION
+        assert ask.call_args[1] == {'default': True}
+        assert read_config(aws_dir) == textwrap.dedent(
+            '''
+            [profile dev]
+            sso_session = acme
+            sso_account_id = 111111111111
+            sso_role_name = Dev
+            credential_daemon = sso.acme
+
+            [profile prod]
+            sso_session = acme
+            sso_account_id = 222222222222
+            sso_role_name = Admin
+            credential_daemon = sso.acme
+
+            [sso-session acme]
+            sso_start_url = https://acme.awsapps.com/start
+            sso_region = us-east-1
+            credential_storage = daemon
+            '''
+        )
+        file_login.assert_not_called()
+        [params] = bootstraps(fake)
+        assert params['credential'] == 'sso.acme'
+        assert params['provider'] == {
+            'type': 'aws_idc_sso',
+            'start_url': 'https://acme.awsapps.com/start',
+            'sso_region': 'us-east-1',
+            'allowed_roles': ACME_PAIRS,
+            # The signing profile's pair, for a new credential.
+            'account_id': '111111111111',
+            'role_name': 'Dev',
+        }
+        assert fake.credential('sso.acme').kind == KIND_SSO
+        assert fake.credential('sso.acme').tags == {'created-by': 'aws-cli'}
+        # The authorization code flow: the browser opens the URL.
+        url = browser.call_args[0][0]
+        assert url.startswith(
+            'https://oidc.us-east-1.credential-daemon.invalid/authorize?'
+        )
+        out = capsys.readouterr().out
+        assert out.endswith(
+            'Successfully logged into Start URL: '
+            'https://acme.awsapps.com/start\n'
+            f'{DAEMON_LINE}'
+            "Pointed profiles 'prod' at the credential daemon.\n"
+        )
+        assert url in out
+
+    def test_no_signs_in_with_files_and_saves_file(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, PROD, ACME)
+        ask, rc = sso_login(fake, answer=False)
+        assert rc == 0
+        assert ask.called
+        file_login.assert_called_once()
+        assert bootstraps(fake) == []
+        config = read_config(aws_dir)
+        assert config.endswith(
+            'sso_region = us-east-1\ncredential_storage = file\n'
+        )
+        assert 'credential_daemon' not in config
+        out = capsys.readouterr().out
+        assert (
+            'Credentials are stored in ~/.aws, in plaintext.\n'
+            "Saved credential_storage = file for sso-session 'acme'. "
+            'To use the credential daemon from the next sign-in: '
+            'aws configure set credential_storage daemon --sso-session '
+            'acme\n'
+        ) in out
+
+    def test_no_terminal_uses_files_and_saves_nothing(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, PROD, ACME)
+        before = read_config(aws_dir)
+        ask, rc = sso_login(fake, tty=False)
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert read_config(aws_dir) == before
+        assert 'credential daemon' not in capsys.readouterr().out
+
+    def test_a_long_list_is_cut_short(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        profiles = ''.join(
+            f'[profile p{i}]\nsso_session = acme\n'
+            f'sso_account_id = 11111111111{i}\nsso_role_name = Dev\n'
+            for i in range(5)
+        )
+        write_config(aws_dir, profiles, ACME)
+        ask, _ = sso_login(fake, args=('--profile', 'p0'), answer=True)
+        assert ask.call_args[0][0].startswith(
+            "Store sso-session 'acme' (profiles: 'p0', 'p1', 'p2' and 2 "
+            'more) in'
+        )
+        assert (
+            "Pointed profiles 'p1', 'p2', 'p3' and 1 more at the credential "
+            'daemon.\n'
+        ) in capsys.readouterr().out
+
+
+class TestLaterSignIns:
+    def test_a_saved_daemon_signs_in_without_asking(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, PROD, ACME, 'credential_storage = daemon\n')
+        ask, rc = sso_login(fake)
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_not_called()
+        assert read_config(aws_dir).count('credential_daemon = sso.acme') == 2
+        # Nothing new was saved, so there's no saved line.
+        assert 'Saved' not in capsys.readouterr().out
+
+    def test_signing_in_again_needs_no_approval_and_keeps_the_pair(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, PROD, ACME, 'credential_storage = daemon\n')
+        sso_login(fake)
+        capsys.readouterr()
+        # Through prod this time: the stored pair (dev's) is kept.
+        ask, rc = sso_login(fake, args=('--profile', 'prod'))
+        assert rc == 0
+        second = bootstraps(fake)[1]['provider']
+        assert 'account_id' not in second
+        assert second['allowed_roles'] == ACME_PAIRS
+        assert fake.approval_requests() == []
+        out = capsys.readouterr().out
+        assert DAEMON_LINE in out
+        # Every profile was pointed already.
+        assert 'Pointed' not in out
+
+    def test_a_group_already_in_the_daemon_signs_in_there(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # No answer on the session, but dev reads sso.acme: the sign-in
+        # goes there without asking, and points prod.
+        write_config(
+            aws_dir, DEV, 'credential_daemon = sso.acme\n', PROD, ACME
+        )
+        fake.seed('sso.acme', kind=KIND_SSO, principal=None).provider = {
+            'start_url': 'https://acme.awsapps.com/start',
+            'sso_region': 'us-east-1',
+            'account_id': '111111111111',
+            'role_name': 'Dev',
+            'allowed_roles': ACME_PAIRS,
+        }
+        ask, rc = sso_login(fake, args=('--profile', 'prod'))
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_not_called()
+        config = read_config(aws_dir)
+        assert config.count('credential_daemon = sso.acme') == 2
+        # Nothing is saved: the pointers say where the group is.
+        assert 'credential_storage' not in config
+        out = capsys.readouterr().out
+        assert DAEMON_LINE in out
+        # prod signed in, so it isn't named.
+        assert 'Pointed' not in out
+
+    def test_a_changed_pair_list_needs_approval_and_saves_nothing(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        sso_login(fake)
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_daemon = sso.acme\n',
+            PROD,
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        before = read_config(aws_dir)
+        with pytest.raises(ConfigurationError) as e:
+            sso_login(fake)
+        assert 'sudo creds request approve' in str(e.value)
+        assert str(e.value).endswith(
+            "Once it's approved, run this command again. No profile was "
+            'changed.'
+        )
+        assert read_config(aws_dir) == before
+
+
+class TestDaemonDown:
+    def test_a_saved_daemon_fails_and_names_the_files_command(
+        self, aws_dir, file_login, tmp_path
+    ):
+        write_config(aws_dir, DEV, PROD, ACME, 'credential_storage = daemon\n')
+        with FakeCredentialDaemon() as fake:
+            client = CredentialDaemonClient(
+                socket_path=fake.socket_path, timeout=5
+            )
+        # Stopped: nothing answers at its socket.
+        with pytest.raises(ConfigurationError) as e:
+            sso_login(fake, client=client)
+        message = str(e.value)
+        assert START_HINT_TEXT in message
+        assert message.endswith(
+            'Then try again, or to use files: aws configure set '
+            'credential_storage file --sso-session acme'
+        )
+        file_login.assert_not_called()
+
+    def stopped_client(self):
+        with FakeCredentialDaemon() as fake:
+            client = CredentialDaemonClient(
+                socket_path=fake.socket_path, timeout=5
+            )
+        return fake, client
+
+    def test_a_group_in_the_daemon_names_the_files_command(
+        self, aws_dir, file_login
+    ):
+        write_config(aws_dir, DEV, 'credential_daemon = sso.acme\n', ACME)
+        fake, client = self.stopped_client()
+        with pytest.raises(ConfigurationError) as e:
+            sso_login(fake, client=client)
+        assert str(e.value).endswith(
+            'or to use files: aws configure set credential_storage file '
+            '--sso-session acme'
+        )
+
+    def test_the_variable_names_no_files_command(self, aws_dir, file_login):
+        # AWS_CREDENTIAL_STORAGE=daemon wins over the session's answer.
+        write_config(aws_dir, DEV, ACME)
+        fake, client = self.stopped_client()
+        with pytest.raises(ConfigurationError) as e:
+            sso_login(
+                fake,
+                client=client,
+                environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+            )
+        assert str(e.value).endswith('Then try again.')
+
+    def test_where_it_doesnt_run_the_session_is_named(
+        self, fake, aws_dir, file_login
+    ):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        with mock.patch(
+            'awscli.customizations.credential_daemon.command.'
+            'credential_daemon_runs_here',
+            return_value=False,
+        ):
+            with pytest.raises(ConfigurationError) as e:
+                sso_login(fake)
+        message = str(e.value)
+        assert "sso-session 'acme'" in message
+        assert message.endswith(
+            'To use files for it: aws configure set credential_storage file '
+            '--sso-session acme'
+        )
+        assert fake.calls == []
+        file_login.assert_not_called()
+
+
+class TestFlows:
+    """How the sign-in runs: the request fields each flag sends."""
+
+    @pytest.fixture
+    def config(self, aws_dir):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        return aws_dir
+
+    def flow(self, fake):
+        provider = bootstraps(fake)[-1]['provider']
+        return {
+            key: provider[key]
+            for key in ('remote', 'callback_port')
+            if key in provider
+        }
+
+    def test_authorization_code_by_default(
+        self, fake, config, browser, file_login, capsys
+    ):
+        sso_login(fake)
+        assert self.flow(fake) == {}
+        browser.assert_called_once()
+        assert "run this command again with the '--use-device-code'" in (
+            capsys.readouterr().out
+        )
+
+    def test_no_browser_prints_the_url_only(
+        self, fake, config, browser, file_login, capsys
+    ):
+        sso_login(fake, args=('--profile', 'dev', '--no-browser'))
+        assert self.flow(fake) == {}
+        browser.assert_not_called()
+        out = capsys.readouterr().out
+        assert 'Browser will not be automatically opened.' in out
+        assert (
+            'https://oidc.us-east-1.credential-daemon.invalid/authorize?'
+            in out
+        )
+
+    def test_use_device_code_sends_remote(
+        self, fake, config, browser, file_login, capsys
+    ):
+        sso_login(fake, args=('--profile', 'dev', '--use-device-code'))
+        assert self.flow(fake) == {'remote': True}
+        out = capsys.readouterr().out
+        assert 'MOCK-CODE' in out
+        # The bare verification URL is the one opened.
+        browser.assert_called_once_with(
+            'https://device.sso.us-east-1.credential-daemon.invalid/'
+        )
+
+    def test_redirect_port_sends_callback_port(
+        self, fake, config, browser, file_login
+    ):
+        port = _free_port()
+        sso_login(fake, args=('--profile', 'dev', '--redirect-port', port))
+        assert self.flow(fake) == {'callback_port': int(port)}
+
+    def test_device_code_with_a_redirect_port_sends_no_port(
+        self, fake, config, browser, file_login
+    ):
+        sso_login(
+            fake,
+            args=(
+                '--profile',
+                'dev',
+                '--use-device-code',
+                '--redirect-port',
+                '80',
+            ),
+        )
+        assert self.flow(fake) == {'remote': True}
+
+    def test_a_port_below_1024_is_refused_before_anything(
+        self, fake, config, browser, file_login
+    ):
+        before = read_config(config)
+        with pytest.raises(ParamValidationError) as e:
+            sso_login(fake, args=('--profile', 'dev', '--redirect-port', '80'))
+        assert '--redirect-port must be between 1024 and 65535' in str(e.value)
+        assert fake.calls == []
+        file_login.assert_not_called()
+        assert read_config(config) == before
+
+    def test_a_port_below_1024_isnt_asked_about(
+        self, fake, aws_dir, file_login
+    ):
+        # No answer yet: files, as aws login does, and nothing is saved.
+        write_config(aws_dir, DEV, ACME)
+        before = read_config(aws_dir)
+        ask, rc = sso_login(
+            fake, args=('--profile', 'dev', '--redirect-port', '80')
+        )
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert read_config(aws_dir) == before
+        # Only the check that the credential daemon would have been asked
+        # about, for the note: nothing is signed in there.
+        assert [m for m, _ in fake.calls] == ['credential/list']
+
+    def test_a_port_below_1024_says_why_it_uses_files(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, ACME)
+        seen = []
+        file_login.side_effect = lambda *a, **k: seen.append(
+            capsys.readouterr().err
+        )
+        _, rc = sso_login(
+            fake, args=('--profile', 'dev', '--redirect-port', '80')
+        )
+        assert rc == 0
+        # Before the browser.
+        assert seen == [PORT_80_NOTE]
+
+    @pytest.mark.parametrize(
+        'saved, environ',
+        [
+            pytest.param('credential_storage = file\n', {}, id='saved file'),
+            pytest.param('', {'AWS_CREDENTIAL_STORAGE': 'file'}, id='env'),
+        ],
+    )
+    def test_no_note_when_files_were_chosen(
+        self, fake, aws_dir, file_login, capsys, saved, environ
+    ):
+        write_config(aws_dir, DEV, ACME, saved)
+        _, rc = sso_login(
+            fake,
+            args=('--profile', 'dev', '--redirect-port', '80'),
+            environ=environ,
+        )
+        assert rc == 0
+        assert 'note:' not in capsys.readouterr().err
+
+    def test_no_note_without_a_credential_daemon(
+        self, aws_dir, file_login, capsys
+    ):
+        # Stopped: nothing answers at its socket, so no question would have
+        # been asked either.
+        write_config(aws_dir, DEV, ACME)
+        with FakeCredentialDaemon() as fake:
+            client = CredentialDaemonClient(
+                socket_path=fake.socket_path, timeout=5
+            )
+        _, rc = sso_login(
+            fake,
+            args=('--profile', 'dev', '--redirect-port', '80'),
+            client=client,
+        )
+        assert rc == 0
+        file_login.assert_called_once()
+        assert PORT_80_NOTE not in capsys.readouterr().err
+
+    def test_no_note_without_a_terminal(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, ACME)
+        _, rc = sso_login(
+            fake, args=('--profile', 'dev', '--redirect-port', '80'), tty=False
+        )
+        assert rc == 0
+        assert PORT_80_NOTE not in capsys.readouterr().err
+        assert fake.calls == []
+
+    def test_no_note_with_the_device_code(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # The device code flow listens on no port, so the question is
+        # asked as without --redirect-port.
+        write_config(aws_dir, DEV, ACME)
+        ask, rc = sso_login(
+            fake,
+            args=(
+                '--profile',
+                'dev',
+                '--use-device-code',
+                '--redirect-port',
+                '80',
+            ),
+            answer=False,
+        )
+        assert rc == 0
+        ask.assert_called_once()
+        assert PORT_80_NOTE not in capsys.readouterr().err
+
+    @pytest.mark.parametrize('reason, message', FLOW_FAILURES)
+    def test_flow_failures_name_the_device_code_flag(
+        self, fake, config, browser, file_login, reason, message
+    ):
+        before = read_config(config)
+        fake.fail_auth_code_sign_in(reason)
+        with pytest.raises(CredentialDaemonError) as e:
+            sso_login(fake)
+        # Printed as upstream's sign-in failures are: no "(...)" label,
+        # exit 255.
+        assert printed(e.value) == (f'\naws: [ERROR]: {message}\n', 255)
+        assert e.value.data['reason'] == reason
+        # No automatic fallback to the other flow, and nothing saved.
+        assert len(bootstraps(fake)) == 1
+        assert read_config(config) == before
+        file_login.assert_not_called()
+
+    def test_another_sign_in_failure_is_shown_as_it_came(
+        self, fake, config, browser, file_login
+    ):
+        fake.fail_next('credential/bootstrap', 'INTERNAL', 'Storage is locked')
+        with pytest.raises(CredentialDaemonError) as e:
+            sso_login(fake)
+        assert 'device code' not in str(e.value)
+        assert printed(e.value) == (
+            '\naws: [ERROR]: Storage is locked (INTERNAL)\n',
+            255,
+        )
+
+
+class TestVanityStartUrl:
+    def test_the_daemon_gets_the_resolved_url_and_region(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(
+            aws_dir,
+            DEV,
+            '''
+            [sso-session acme]
+            sso_start_url = https://sso.acme.com
+            sso_region = us-east-1
+            credential_storage = daemon
+            ''',
+        )
+        with mock.patch(
+            f'{LOGIN}.resolve_start_url',
+            return_value=(
+                'https://d-1234567890.portal.us-west-2.app.aws',
+                'us-west-2',
+            ),
+        ):
+            sso_login(fake)
+        provider = bootstraps(fake)[0]['provider']
+        assert provider['start_url'] == (
+            'https://d-1234567890.portal.us-west-2.app.aws'
+        )
+        assert provider['sso_region'] == 'us-west-2'
+        # The credential keeps the session's name, and sso_start_url stays
+        # as written; sso_region is rewritten after the sign-in.
+        config = read_config(aws_dir)
+        assert 'credential_daemon = sso.acme' in config
+        assert 'sso_start_url = https://sso.acme.com' in config
+        assert 'sso_region = us-west-2' in config
+        assert 'SSO region updated to us-west-2' in capsys.readouterr().out
+
+
+class TestSessionTarget:
+    def test_sso_session_lists_and_points_every_profile(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, PROD, ACME)
+        ask, rc = sso_login(fake, args=('--sso-session', 'acme'), answer=True)
+        assert rc == 0
+        assert ask.call_args[0][0] == QUESTION
+        out = capsys.readouterr().out
+        # No profile signed in, so the line names each one it pointed.
+        assert (
+            "Pointed profiles 'dev', 'prod' at the credential daemon.\n" in out
+        )
+
+
+class TestPeers:
+    def test_a_role_arn_profile_follows_the_session_and_gets_no_pointer(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, ADMIN, ACME)
+        ask, rc = sso_login(fake, args=('--profile', 'admin'), answer=True)
+        assert rc == 0
+        assert ask.call_args[0][0].startswith(
+            "Store sso-session 'acme' (profiles: 'dev') in"
+        )
+        config = read_config(aws_dir)
+        assert config.count('credential_daemon') == 1
+        assert 'source_profile = dev\n\n' in config
+        # dev's pair: admin has none.
+        provider = bootstraps(fake)[0]['provider']
+        assert (provider['account_id'], provider['role_name']) == (
+            '111111111111',
+            'Dev',
+        )
+        assert "Pointed profiles 'dev' at the credential daemon." in (
+            capsys.readouterr().out
+        )
+
+    def test_a_token_only_profile_keeps_signing_in_with_files(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # ci reads the session's access token from the files itself.
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_daemon = sso.acme\n',
+            '[profile ci]\nsso_session = acme\n',
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        before = read_config(aws_dir)
+        ask, rc = sso_login(fake, args=('--profile', 'ci'))
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert bootstraps(fake) == []
+        assert read_config(aws_dir) == before
+
+    @skip_if_header_ends_at_first_bracket
+    def test_a_profile_whose_section_cant_be_written_is_left_out(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # [profile dev]q] above [profile dev]: a write for dev could land
+        # in it, so neither is pointed.
+        write_config(
+            aws_dir,
+            '[profile dev]q]\nsso_session = acme\n'
+            'sso_account_id = 333333333333\nsso_role_name = Q\n',
+            DEV,
+            PROD,
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        _, rc = sso_login(fake, args=('--profile', 'prod'))
+        assert rc == 0
+        config = read_config(aws_dir)
+        assert config.count('credential_daemon = sso.acme') == 1
+        assert config.index('credential_daemon') > config.index(
+            '[profile prod]'
+        )
+        assert bootstraps(fake)[0]['provider']['allowed_roles'] == [
+            ACME_PAIRS[1]
+        ]
+
+    def test_a_profile_naming_another_credential_keeps_it(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_daemon = login.dev\n',
+            PROD,
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        sso_login(fake)
+        config = read_config(aws_dir)
+        assert 'credential_daemon = login.dev' in config
+        assert config.count('credential_daemon = sso.acme') == 1
+        # prod is the only profile pointed, and the only pair allowed.
+        assert bootstraps(fake)[0]['provider']['allowed_roles'] == [
+            ACME_PAIRS[1]
+        ]
+        assert "Pointed profiles 'prod'" in capsys.readouterr().out
+
+    def test_a_broken_pointer_on_the_signer_gets_a_note(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_daemon = my keys\n',
+            PROD,
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        sso_login(fake)
+        config = read_config(aws_dir)
+        assert 'credential_daemon = my keys' in config
+        err = capsys.readouterr().err
+        assert err.startswith(
+            "Note: profile 'dev' doesn't use this sign-in: The "
+            'credential_daemon "my keys" in profile "dev" is not valid.'
+        )
+
+    def test_the_profiles_own_answer_is_ignored_with_a_warning(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_storage = file\n',
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        sso_login(fake)
+        file_login.assert_not_called()
+        assert (
+            "warning: credential_storage in profile 'dev' is ignored, "
+            "because the profile uses sso-session 'acme'.\n"
+        ) in capsys.readouterr().err
+
+
+class TestEmptyAllowedRoles:
+    """A saved daemon on a session whose only profile has role_arn: the
+    sign-in sends no pair and an empty list, and points nobody."""
+
+    @pytest.fixture
+    def config(self, aws_dir):
+        write_config(aws_dir, ADMIN, ACME, 'credential_storage = daemon\n')
+        return aws_dir
+
+    def test_a_stored_credential_with_an_empty_list(
+        self, fake, config, browser, file_login
+    ):
+        fake.seed('sso.acme', kind=KIND_SSO, principal=None).provider = {
+            'start_url': 'https://acme.awsapps.com/start',
+            'sso_region': 'us-east-1',
+            'account_id': '111111111111',
+            'role_name': 'Dev',
+            'allowed_roles': [],
+        }
+        before = read_config(config)
+        _, rc = sso_login(fake, args=('--profile', 'admin'))
+        assert rc == 0
+        provider = bootstraps(fake)[0]['provider']
+        assert provider['allowed_roles'] == []
+        assert 'account_id' not in provider
+        assert read_config(config) == before
+
+    def test_a_new_credential_with_one_role(
+        self, fake, config, browser, file_login
+    ):
+        fake.roles = [fake.roles[0]]
+        before = read_config(config)
+        _, rc = sso_login(fake, args=('--profile', 'admin'))
+        assert rc == 0
+        provider = bootstraps(fake)[0]['provider']
+        assert provider['allowed_roles'] == []
+        assert 'account_id' not in provider
+        # The credential daemon picked the only role there is.
+        stored = fake.credential('sso.acme').provider
+        assert (stored['account_id'], stored['role_name']) == (
+            fake.roles[0]['account_id'],
+            fake.roles[0]['role_name'],
+        )
+        assert read_config(config) == before
+
+    def test_a_new_credential_with_several_accounts_is_refused(
+        self, fake, config, browser, file_login
+    ):
+        before = read_config(config)
+        with pytest.raises(ConfigurationError) as e:
+            sso_login(fake, args=('--profile', 'admin'))
+        assert str(e.value).endswith(
+            'Set sso_account_id and sso_role_name in the profile and sign '
+            "in again, or run 'aws configure sso'."
+        )
+        assert read_config(config) == before
+
+
+class TestAnotherKind:
+    def test_a_credential_of_another_kind_is_refused_before_the_browser(
+        self, fake, aws_dir, browser, file_login
+    ):
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_daemon = sso.acme\n',
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        fake.seed('sso.acme', kind=KIND_LOGIN)
+        before = read_config(aws_dir)
+        with pytest.raises(ConfigurationError) as e:
+            sso_login(fake)
+        assert str(e.value) == (
+            "Profile 'dev' has credential_daemon = sso.acme, which isn't an "
+            'SSO session, so nothing was signed in. Remove credential_daemon '
+            'from the profile, then sign in again.'
+        )
+        assert bootstraps(fake) == []
+        browser.assert_not_called()
+        assert read_config(aws_dir) == before
+
+
+class TestLeftoverCredentialProcess:
+    def test_a_pointed_profile_with_credential_process_gets_a_warning(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(
+            aws_dir,
+            DEV,
+            PROD,
+            'credential_process = /bin/echo {}\n',
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert "'prod'" in capsys.readouterr().err
+
+
+class TestCredentialsFile:
+    def test_a_pointer_in_the_credentials_file_is_kept(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # prod names its own credential there, so the sign-in leaves it
+        # alone: nothing is written that the credentials file overrides.
+        write_config(aws_dir, DEV, PROD, ACME, 'credential_storage = daemon\n')
+        (aws_dir / 'credentials').write_text(
+            '[prod]\ncredential_daemon = login.prod\n'
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert read_config(aws_dir).count('credential_daemon') == 1
+        assert bootstraps(fake)[0]['provider']['allowed_roles'] == [
+            ACME_PAIRS[0]
+        ]
+
+
+class TestAnotherKindAfterTheQuestion:
+    def test_a_yes_over_another_kind_is_refused_and_saves_nothing(
+        self, fake, aws_dir, browser, file_login
+    ):
+        write_config(aws_dir, DEV, ACME)
+        fake.seed('sso.acme', kind=KIND_LOGIN)
+        before = read_config(aws_dir)
+        with pytest.raises(ConfigurationError) as e:
+            sso_login(fake, answer=True)
+        assert str(e.value).startswith("The credential 'sso.acme' in the ")
+        assert bootstraps(fake) == []
+        browser.assert_not_called()
+        assert read_config(aws_dir) == before
+
+
+class TestFailedWrite:
+    def test_no_write_lines_after_a_failed_write(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, PROD, ACME)
+        with mock.patch(
+            'awscli.customizations.configure.writer.ConfigFileWriter.'
+            'update_config',
+            side_effect=OSError('disk full'),
+        ):
+            _, rc = sso_login(fake, answer=True)
+        assert rc == 1
+        captured = capsys.readouterr()
+        assert "the config file wasn't updated: disk full." in captured.err
+        assert DAEMON_LINE in captured.out
+        assert 'Pointed' not in captured.out
+        assert 'Saved' not in captured.out
+
+
+class TestOutsideAGroup:
+    def test_a_legacy_profile_signs_in_with_files(
+        self, fake, aws_dir, file_login
+    ):
+        write_config(
+            aws_dir,
+            '''
+            [profile old]
+            sso_start_url = https://acme.awsapps.com/start
+            sso_region = us-east-1
+            sso_account_id = 111111111111
+            sso_role_name = Dev
+            credential_storage = daemon
+            ''',
+        )
+        ask, rc = sso_login(fake, args=('--profile', 'old'))
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert fake.calls == []
+
+    @pytest.mark.parametrize(
+        'environ', [{}, {'AWS_CREDENTIAL_STORAGE': 'deamon'}]
+    )
+    def test_a_legacy_profiles_setting_isnt_read(
+        self, fake, aws_dir, file_login, environ
+    ):
+        write_config(
+            aws_dir,
+            '''
+            [profile old]
+            sso_start_url = https://acme.awsapps.com/start
+            sso_region = us-east-1
+            credential_storage = deamon
+            ''',
+        )
+        _, rc = sso_login(fake, args=('--profile', 'old'), environ=environ)
+        assert rc == 0
+        file_login.assert_called_once()
+
+
+def _free_port():
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1', 0))
+        return str(probe.getsockname()[1])

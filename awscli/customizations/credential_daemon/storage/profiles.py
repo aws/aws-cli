@@ -175,8 +175,16 @@ def sso_peers(loaded_config, group, signer=None):
     in_daemon = []
     other_credential = []
     broken_signer = None
-    for name, config in loaded_config.get('profiles', {}).items():
+    profiles = loaded_config.get('profiles', {})
+    for name, config in profiles.items():
         if sso_group(config) != group:
+            continue
+        if not _addressable(name, profiles):
+            # The config writer finds a section by its header up to the
+            # first "]", so a write for [profile dev]q] would land in
+            # [profile dev], and one for [profile dev] could land in
+            # [profile dev]q] above it. Such a profile is left out of the
+            # group's sign-in: no pointer, no role, not listed.
             continue
         pointer = credential_daemon_name(name, loaded_config)
         if pointer.error is not None:
@@ -209,6 +217,14 @@ def sso_peers(loaded_config, group, signer=None):
     )
 
 
+def _addressable(name, profiles_config):
+    """Whether the config writer can write profile ``name``'s section and
+    no other."""
+    if ']' in name:
+        return False
+    return not any(other.startswith(f'{name}]') for other in profiles_config)
+
+
 def _can_use_group_credential(config):
     # The rule tools use to read an SSO profile's credentials from the
     # credential daemon: an account and a role. A profile with role_arn,
@@ -224,23 +240,49 @@ def _can_use_group_credential(config):
     )
 
 
-def read_target(session, profile_name, environ=None, mode=Mode()):
+def read_target(
+    session, profile_name, environ=None, mode=Mode(), sso_session=None
+):
     """The ``StorageTarget`` for ``profile_name`` (None is the default
     profile): what its storage decision for a command with ``mode`` reads,
-    from both files and ``environ`` (default ``os.environ``)."""
+    from both files and ``environ`` (default ``os.environ``).
+
+    ``sso_session`` names the sso-session an SSO sign-in is for, such as
+    ``aws sso login --sso-session acme``: the target is then the session,
+    with no signing profile (``profile`` is None).
+    """
+    if sso_session is not None:
+        return _session_target(session, sso_session, environ)
     profile_name = profile_or_default(profile_name)
     config = profile_config(session, profile_name)
     section = answer_section(profile_name, config, mode.kind)
     env_raw, saved_raw, where = raw_setting(session, section, environ)
-    sso_key = None
-    if is_sso_profile_without_role(config):
-        sso_key = _sso_without_role_key(config)
     # Only an SSO sign-in reads the group: aws login and aws configure
     # keys decide on the profile alone.
     group = sso_group(config) if mode.kind is Kind.SSO else None
+    sso_key = None
+    if is_sso_profile_without_role(config) and not (
+        group is not None and 'role_arn' in config
+    ):
+        # A profile with no account and no role uses the session's access
+        # token from the files itself, such as [profile ci] with only
+        # sso_session = acme, so aws sso login --profile ci keeps signing
+        # in with files, which refreshes that token. Not one with
+        # role_arn: aws sso login --profile admin, with sso_session = acme
+        # and role_arn, signs in for the profiles admin's role reads from,
+        # so it follows acme's answer, and is asked about acme when it has
+        # none.
+        sso_key = _sso_without_role_key(config)
     peers = None
+    ignored = None
     if group is not None:
         peers = sso_peers(session.full_config, group, profile_name)
+    if section.kind is SectionKind.SSO_SESSION:
+        # The session's answer wins for the sign-in, so the profile's own
+        # is ignored, with a warning. For example, credential_storage =
+        # file in [profile dev], with credential_storage = daemon in
+        # [sso-session acme], signs dev in through the credential daemon.
+        ignored = config.get(CREDENTIAL_STORAGE)
     return StorageTarget(
         profile=profile_name,
         answer_section=section,
@@ -251,6 +293,26 @@ def read_target(session, profile_name, environ=None, mode=Mode()):
         sso_without_role_key=sso_key,
         group=group,
         peers=peers,
+        ignored_profile_raw=ignored,
+    )
+
+
+def _session_target(session, sso_session, environ):
+    # aws sso login --sso-session acme signs the session in whichever
+    # profile is selected, so no profile signs: the question lists every
+    # profile on the session, and the sign-in points each one.
+    group = SessionGroup(sso_session)
+    section = group.answer_section(None)
+    env_raw, saved_raw, where = raw_setting(session, section, environ)
+    return StorageTarget(
+        profile=None,
+        answer_section=section,
+        env_raw=env_raw,
+        saved_raw=saved_raw,
+        where=where,
+        own_key=False,
+        group=group,
+        peers=sso_peers(session.full_config, group),
     )
 
 
@@ -262,11 +324,15 @@ def _sso_without_role_key(config):
     return 'sso_start_url'
 
 
-def decide_profile(session, profile_name, environ=None, mode=Mode()):
-    """The ``Decision`` for ``profile_name``'s credentials, without asking
-    (``decide``). A refusal is in the decision, not raised
+def decide_profile(
+    session, profile_name, environ=None, mode=Mode(), sso_session=None
+):
+    """The ``Decision`` for ``profile_name``'s credentials, or for
+    ``sso_session``'s (``read_target``), without asking (``decide``). A
+    refusal is in the decision, not raised
     (``messages.raise_if_refused``)."""
-    return decide(read_target(session, profile_name, environ, mode), mode)
+    target = read_target(session, profile_name, environ, mode, sso_session)
+    return decide(target, mode)
 
 
 def expanded_path(session, variable):

@@ -46,6 +46,9 @@ class StorageTarget:
     group: object = None
     # The profiles in that group (values.SsoPeers), or None.
     peers: object = None
+    # For an SSO sign-in whose answer is the group's, credential_storage
+    # in the signing profile itself, which the sign-in ignores; else None.
+    ignored_profile_raw: object = None
 
 
 @dataclass(frozen=True)
@@ -71,6 +74,8 @@ def decide(target, mode=Mode()):
       ``credential_storage``;
     - a valid ``AWS_CREDENTIAL_STORAGE``;
     - ``credential_storage`` in the profile (an invalid one is refused);
+    - for an SSO sign-in, a profile in the group already in the
+      credential daemon: the credential daemon;
     - ``credential_daemon`` in the profile: the credential daemon, except
       for an SSO sign-in;
     - else undecided, for the storage question.
@@ -135,6 +140,21 @@ def decide(target, mode=Mode()):
         return _refused(target, mode, saved)
     if saved is not None:
         return Decision(target, mode, saved, Source.SAVED)
+    # With no answer, an SSO group whose profiles already read its
+    # credential from the credential daemon signs in there, without
+    # asking:
+    #   [profile dev]
+    #   sso_session = acme
+    #   credential_daemon = sso.acme
+    # aws sso login --profile prod, on the same session, signs sso.acme in
+    # again. A sign-in with files would leave dev reading a credential
+    # nobody signs in any more.
+    if (
+        mode.kind is Kind.SSO
+        and target.peers is not None
+        and target.peers.in_daemon
+    ):
+        return Decision(target, mode, Storage.DAEMON, Source.PROFILE)
     # With nothing set, a profile that already names a credential stores
     # new credentials in the credential daemon without asking:
     #   [profile dev]

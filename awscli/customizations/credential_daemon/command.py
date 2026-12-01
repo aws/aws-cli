@@ -65,6 +65,17 @@ def _files_command(session, decision):
     """The command that moves ``decision``'s next sign-in to files, when
     that alone is the way to files, else None."""
     target = decision.target
+    if target.group is not None:
+        # An SSO sign-in's answer is its group's, and setting file on the
+        # group's section moves the whole group to files at its next
+        # sign-in, profiles that name the credential included. So the
+        # command is the way to files both for a saved daemon and for a
+        # group already in the credential daemon with no answer. For
+        # example, "aws configure set credential_storage file
+        # --sso-session acme". AWS_CREDENTIAL_STORAGE=daemon wins over it.
+        if decision.source in (Source.SAVED, Source.PROFILE):
+            return lines.file_command(target.answer_section)
+        return None
     # Only a saved answer: the command names the section that holds it.
     # For example, with credential_storage = daemon in profile dev, it's
     # "aws configure set credential_storage file --profile dev".
@@ -142,6 +153,13 @@ class CredentialDaemonCommandSupport:
         credential_storage or AWS_CREDENTIAL_STORAGE if it says daemon.
         """
         target = decision.target
+        if target.group is not None:
+            # An SSO sign-in is refused for its group, which holds the
+            # answer: "sso-session 'acme'".
+            return unavailable_here_error(
+                strip_control_characters(target.group.label()),
+                use_files_hint(self.files_command(decision)),
+            )
         subject = profile_subject(target.profile)
         from_env = decision.source is Source.ENV
         if target.own_key:

@@ -38,6 +38,7 @@ from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_name,
+    is_role_pair,
     profile_config,
 )
 from awscli.customizations.credential_daemon.storage.values import (
@@ -62,6 +63,11 @@ AUTHORIZE_URL = 'authorize_url'
 DEVICE_CODE = 'device_code'
 
 DEVICE_CODE_FLAG = '--use-device-code'
+# Asks the credential daemon to offer the AWS accounts and roles it can list
+# (``select_account``, then ``select_role``) for a new credential, as aws
+# configure sso's pickers show them, instead of taking a pair the request
+# names.
+SELECT_ACCOUNT_AND_ROLE = 'select_account_and_role'
 
 _NO_PAIR = (
     'Set sso_account_id and sso_role_name in the profile and sign in '
@@ -112,11 +118,17 @@ def sign_in_failed_message(error):
 
 
 class CredentialDaemonSSOSignInHandler:
-    """Shows the sign-in URL or device code, and refuses its questions."""
+    """Shows the credential daemon's sign-in URL or device code with the
+    handlers the file sign-in uses. Its account and role questions go to
+    ``on_select(progress)``, whose answer is sent back; without it they're
+    refused: nothing here can choose."""
 
-    def __init__(self, on_pending_authorization, use_device_code=False):
+    def __init__(
+        self, on_pending_authorization, use_device_code=False, on_select=None
+    ):
         self._on_pending_authorization = on_pending_authorization
         self._use_device_code = use_device_code
+        self._on_select = on_select
 
     def __call__(self, progress):
         kind = progress.get('type')
@@ -134,6 +146,8 @@ class CredentialDaemonSSOSignInHandler:
         elif kind == DEVICE_CODE:
             self._show_device_code(progress)
         elif kind in _SELECTION_STEPS:
+            if self._on_select is not None:
+                return self._on_select(progress)
             self._refuse_selection(kind)
         return None
 
@@ -221,10 +235,17 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             )
         return row
 
-    def allowed_roles(self, session_profiles):
-        """The sorted, distinct account and role pairs of the profiles."""
-        # Sent even when empty, so pairs no profile uses are dropped.
+    def allowed_roles(self, session_profiles, extra_pairs=()):
+        """The account and role pairs the credential allows: every distinct
+        ``sso_account_id`` and ``sso_role_name`` of
+        ``session_profiles.eligible``, and ``extra_pairs`` (a profile's
+        about to be written), sorted, as ``allowed_roles``
+        entries. ``[]`` when there's none."""
+        # The list says what ~/.aws/config holds, so a pair a profile no
+        # longer uses is dropped at the next sign-in. Left out, the
+        # credential daemon would keep the stored list.
         pairs = {pair for pair in self._pairs(session_profiles.eligible)}
+        pairs.update(pair for pair in extra_pairs if is_role_pair(pair))
         return [
             {'account_id': account_id, 'role_name': role_name}
             for account_id, role_name in sorted(pairs)
@@ -239,8 +260,22 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         use_device_code=False,
         redirect_port=None,
         existing=None,
+        on_select=None,
+        extra_pairs=(),
     ):
-        """Sign ``choice``'s group in and return the result and ``name``."""
+        """Sign ``choice``'s group in through the credential daemon at
+        ``start_url`` (the resolved one) in ``sso_region``, and return the
+        result with the credential's ``name``. ``existing`` is the row
+        ``check_credential`` returned.
+
+        ``on_pending_authorization`` shows the sign-in URL or device code,
+        opening the browser by default, as the file sign-in does.
+
+        For aws configure sso: with ``on_select``, a new credential's
+        account and role are chosen in the credential daemon's
+        ``select_account`` and ``select_role``, which ``on_select(progress)``
+        answers. ``extra_pairs`` join ``allowed_roles``.
+        """
         if on_pending_authorization is None:
             on_pending_authorization = default_authorization_handler()
         target = choice.target
@@ -249,17 +284,29 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             'type': Source.SSO.value,
             'start_url': start_url,
             'sso_region': sso_region,
-            'allowed_roles': self.allowed_roles(target.session_profiles),
+            'allowed_roles': self.allowed_roles(
+                target.session_profiles, extra_pairs
+            ),
         }
         provider.update(flow_fields(use_device_code, redirect_port))
-        if existing is None:
-            # A new credential gets a pair a profile uses; a stored one keeps
-            # its own.
+        if existing is None and on_select is not None:
+            # aws configure sso adds a profile with the account and role the
+            # customer picks, so none is named: the credential daemon offers
+            # what it can list, and stores the pair picked.
+            provider[SELECT_ACCOUNT_AND_ROLE] = True
+        elif existing is None:
+            # Nothing here answers the credential daemon's account and role
+            # questions, so a new credential gets a pair the profiles use:
+            # the signing profile's, else the first one's. One sign-in
+            # serves every pair it allows, so any of them will do. Over a
+            # stored credential the pair is left out and kept: for example,
+            # with dev and prod on sso_session = acme, a sign-in through
+            # prod keeps dev's pair, and allowed_roles lets it serve both.
             pair = self._first_pair(target)
             if pair is not None:
                 provider['account_id'], provider['role_name'] = pair
         handler = CredentialDaemonSSOSignInHandler(
-            on_pending_authorization, use_device_code
+            on_pending_authorization, use_device_code, on_select
         )
         files_command = self.files_command(choice.decision)
         try:

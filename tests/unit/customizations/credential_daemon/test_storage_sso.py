@@ -14,6 +14,7 @@ from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
 )
+from awscli.customizations.credential_daemon.storage.decide import decide
 from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
     _broken_signer,
@@ -23,6 +24,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     refuse_shadowed_sections,
     sso_group,
     sso_session_profiles,
+    with_new_profile,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     Kind,
@@ -65,6 +67,7 @@ class TestSessionGroup:
         assert group.credential_name() == 'sso.acme'
         assert group.label() == "sso-session 'acme'"
         assert group.answer_section('dev') == ACME
+        assert group.members_hold_answer is False
 
     def test_cache_key_is_upstreams_token_file_name(self):
         cache = {}
@@ -1019,3 +1022,150 @@ def test_profiles_left_on_files(files):
     )
     assert session_profiles.kept_on_files == ('dev]q',)
     assert session_profiles.eligible == ('ok',)
+
+
+class TestAddsProfile:
+    """aws configure sso: decided for the session before the profile it
+    adds has a name, then read again for that profile."""
+
+    ROLE_ARN_ONLY = (
+        '[profile ra]\nsso_session = acme\n'
+        'role_arn = arn:aws:iam::1:role/R\nsource_profile = x\n'
+    )
+
+    def test_a_session_with_no_reader_is_asked(self, files):
+        session = session_for(files, self.ROLE_ARN_ONLY + ACME_SECTION)
+        for adds_profile, expected in [
+            (False, (Storage.FILE, Source.NO_SESSION_PROFILES)),
+            (True, (None, None)),
+        ]:
+            decision = decide_profile(
+                session,
+                None,
+                {},
+                SSO,
+                sso_session='acme',
+                adds_profile=adds_profile,
+            )
+            assert (decision.storage, decision.source) == expected
+            assert (
+                decision.target.session_profiles.adds_profile is adds_profile
+            )
+
+    def test_a_new_session_reads_the_settings_just_entered(self, files):
+        session = session_for(files, '')
+        target = read_target(
+            session,
+            None,
+            {},
+            SSO,
+            sso_session='acme',
+            adds_profile=True,
+            session_config={
+                'sso_start_url': 'https://acme.awsapps.com/start',
+                'sso_region': 'us-east-1',
+                'sso_registration_scopes': 'sso:account:access,x:y',
+            },
+        )
+        assert target.extra_scopes == ('x:y',)
+        assert target.sso_start_url == 'https://acme.awsapps.com/start'
+        assert target.registration_scopes == ('sso:account:access', 'x:y')
+        assert decide(target, SSO).source is Source.SCOPES
+
+    def test_with_new_profile_reads_the_peers_for_the_new_profile(self, files):
+        session = session_for(
+            files,
+            config_text()
+            + '[profile admin]\ncredential_daemon = login.admin\n',
+        )
+        target = read_target(
+            session, None, {}, SSO, sso_session='acme', adds_profile=True
+        )
+        assert target.session_profiles.eligible == ('dev',)
+        new = with_new_profile(
+            target,
+            session.full_config,
+            'admin',
+            {
+                'sso_session': 'acme',
+                'sso_account_id': '222222222222',
+                'sso_role_name': 'Admin',
+            },
+        )
+        assert new.profile == 'admin'
+        assert new.session_profiles.eligible == ('dev', 'admin')
+        assert new.session_profiles.signer_replaces == 'login.admin'
+        assert not new.session_profiles.adds_profile
+        # Every other fact is the first target's.
+        assert (
+            replace(
+                new, profile=None, session_profiles=target.session_profiles
+            )
+            == target
+        )
+
+    def test_with_new_profile_on_a_session_not_written_yet(self, files):
+        # aws configure sso --profile dev entering a new acme, where dev
+        # has credential_daemon = login.dev: the reader's SSO check reads
+        # acme as the command will write it.
+        session = session_for(
+            files, '[profile dev]\ncredential_daemon = login.dev\n'
+        )
+        target = read_target(
+            session,
+            None,
+            {},
+            SSO,
+            sso_session='acme',
+            adds_profile=True,
+            session_config={
+                'sso_start_url': 'https://acme.awsapps.com/start',
+                'sso_region': 'us-east-1',
+            },
+        )
+        new = with_new_profile(target, session.full_config, 'dev', ON_ACME)
+        assert new.session_profiles.eligible == ('dev',)
+        assert new.session_profiles.signer_replaces == 'login.dev'
+        assert new.broken_signer is None
+
+    def test_a_session_not_written_yet_keeps_its_peers_in_the_daemon(
+        self, files
+    ):
+        # dev already points at sso.acme, and aws configure sso writes acme
+        # again: before the browser, dev counts as in the daemon, as it
+        # does once the new profile has a name.
+        session = session_for(
+            files,
+            '[profile dev]\nsso_session = acme\n'
+            'sso_account_id = 111111111111\nsso_role_name = Dev\n'
+            'credential_daemon = sso.acme\n',
+        )
+        target = read_target(
+            session,
+            None,
+            {},
+            SSO,
+            sso_session='acme',
+            adds_profile=True,
+            session_config={
+                'sso_start_url': 'https://acme.awsapps.com/start',
+                'sso_region': 'us-east-1',
+            },
+        )
+        assert target.session_profiles.in_daemon == ('dev',)
+        assert decide(target, SSO).source is Source.PROFILE
+        new = with_new_profile(target, session.full_config, 'prod', ON_ACME)
+        assert new.session_profiles.in_daemon == ('dev',)
+
+    def test_with_new_profile_gives_a_role_arn_profile_no_pointer(self, files):
+        session = session_for(files, config_text())
+        target = read_target(
+            session, None, {}, SSO, sso_session='acme', adds_profile=True
+        )
+        new = with_new_profile(
+            target,
+            session.full_config,
+            'ra',
+            {'sso_session': 'acme', 'role_arn': 'arn:aws:iam::1:role/R'},
+        )
+        assert new.session_profiles.eligible == ('dev',)

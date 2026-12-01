@@ -127,7 +127,9 @@ class SessionGroup(SSOGroup):
 
 @dataclass(frozen=True)
 class SSOSessionProfiles:
-    """The profiles in an SSO group, in config file order."""
+    """The profiles in an SSO group, as one sign-in through ``signer``
+    sees them (``profiles.sso_session_profiles``). Profile names are in
+    config file order."""
 
     # The profiles the group's credential is for.
     eligible: tuple = ()
@@ -136,8 +138,13 @@ class SSOSessionProfiles:
     # Profiles naming the group's credential whose account or role the
     # daemon refuses.
     refused_pointed: tuple = ()
-    # Profiles with no account, role or role_arn, which read the SSO
-    # access token from the files themselves.
+    # The credential the signing profile names, such as login.dev, which
+    # the sign-in replaces with the group's (the profile is then eligible),
+    # or with files removes from the profile, or None.
+    signer_replaces: object = None
+    # Profiles in the group that read the group's SSO access token from
+    # the files themselves: no account, no role and no role_arn, such as
+    # [profile ci] with only sso_session = acme.
     token_readers: tuple = ()
     # Profiles in the group that keep reading the group's SSO token from
     # the files when it's in the credential daemon, because the sign-in

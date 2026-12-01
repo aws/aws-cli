@@ -13,7 +13,10 @@ it.
 import enum
 from dataclasses import dataclass
 
-from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
+from botocore.credential_daemon.config import (
+    CREDENTIAL_DAEMON_KEY,
+    DAEMON_SOCKET_ENV_VAR,
+)
 from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
@@ -215,6 +218,61 @@ def redirect_port_files_note(port):
     )
 
 
+def signed_out_before_line(profile):
+    """The line after an SSO sign-in signed out the credential that
+    ``profile`` named before the sign-in pointed it at the group's."""
+    return (
+        f"Signed out of the session that profile '{_shown(profile)}' used "
+        'before.'
+    )
+
+
+def removed_pointer_line(profile):
+    """The line after an SSO sign-in with files removed ``profile``'s
+    credential_daemon, which named another credential, so the profile
+    reads the sign-in's files."""
+    return (
+        f"Removed {CREDENTIAL_DAEMON_KEY} from profile '{_shown(profile)}'; "
+        'it now uses the SSO sign-in.'
+    )
+
+
+def remove_pointer_question(profile, credential):
+    """The yes/no question before an SSO sign-in with files that wasn't
+    asked about storage, through ``profile``, whose credential_daemon
+    names another ``credential``: whether to remove it."""
+    shown = _shown(profile)
+    return (
+        f"\nProfile '{shown}' gets its credentials from the "
+        f'{CREDENTIAL_DAEMON} ({_shown(credential)}). Remove '
+        f"{CREDENTIAL_DAEMON_KEY} so '{shown}' uses this SSO sign-in? (y/n): "
+    )
+
+
+def chose_files(target):
+    """Whether the customer chose files for ``target``: its saved answer
+    or AWS_CREDENTIAL_STORAGE says file. For a session its config keeps on
+    files, which is decided before either is read."""
+    # Either one: with AWS_CREDENTIAL_STORAGE=daemon over a saved file,
+    # the customer still chose files once, so nothing asks again.
+    raws = [target.saved_raw, target.env_raw]
+    return any(isinstance(raw, str) and normalize(raw) == FILE for raw in raws)
+
+
+def kept_pointer_warning(profile, credential):
+    """The warning after an SSO sign-in with files through ``profile``,
+    after a no to ``remove_pointer_question``: the profile still uses
+    ``credential``, and how to change that."""
+    shown = _shown(profile)
+    return (
+        f"warning: Profile '{shown}' still gets its credentials from the "
+        f'{CREDENTIAL_DAEMON} ({_shown(credential)}), not from this SSO '
+        f'sign-in. To use the SSO sign-in, remove {CREDENTIAL_DAEMON_KEY} '
+        f"from profile '{shown}', or run this command again and choose to "
+        'remove it.'
+    )
+
+
 def ignored_storage_warning(target):
     """The warning that an SSO sign-in ignores the profile's own
     credential_storage, or None."""
@@ -286,7 +344,7 @@ def sso_without_role_note(target):
     return f'Note: {reason} They\'re stored in ~/.aws.'
 
 
-def storage_line(choice, in_terminal, socket_present):
+def storage_line(choice, in_terminal, socket_present, before_sign_in=False):
     """The lines for a sign-in's or store's summary that say where the
     credentials are stored, or None.
 
@@ -298,7 +356,8 @@ def storage_line(choice, in_terminal, socket_present):
     credential daemon see the output of an AWS CLI without credential
     daemon support. After a saved no it reminds the customer how to
     switch; under ``AWS_CREDENTIAL_STORAGE`` it doesn't, because an admin
-    chose.
+    chose. ``before_sign_in`` is for a line that prints before the
+    browser (``_files_note_lead``).
     """
     if choice.kind is Kind.STATIC_KEYS:
         if choice.storage is not Storage.DAEMON:
@@ -313,7 +372,7 @@ def storage_line(choice, in_terminal, socket_present):
     if choice.source in _FILES_NOTES:
         # Always when daemon was asked for and files were used.
         if _says_daemon(choice.target) or (in_terminal and socket_present()):
-            return _FILES_NOTES[choice.source](choice.target)
+            return _FILES_NOTES[choice.source](choice.target, before_sign_in)
         return None
     if not in_terminal or choice.source in (
         Source.DEFAULT,
@@ -379,10 +438,24 @@ def _keys_stored_line(start, profile, device):
     )
 
 
-def scopes_note(target):
-    """Why a session with extra scopes signed in with files."""
+def _files_note_lead(before_sign_in):
+    # The note says what the sign-in did: "Signed in with files: ...". When
+    # it prints before the browser, ahead of the question about removing a
+    # pointer in aws sso login or aws configure sso --profile, it says what
+    # the sign-in does: "Signs in with files: sso-session 'acme' sets ...".
+    # aws configure sso without --profile asks that question after the
+    # browser, so its note says what the sign-in did.
+    if before_sign_in:
+        return 'Signs in with files'
+    return 'Signed in with files'
+
+
+def scopes_note(target, before_sign_in=False):
+    """Why an SSO session with extra registration scopes signed in with
+    files, or signs in with them ``before_sign_in``."""
     return (
-        f'Signed in with files: {_shown(target.group.label())} sets '
+        f'{_files_note_lead(before_sign_in)}: '
+        f'{_shown(target.group.label())} sets '
         f"sso_registration_scopes, which the {CREDENTIAL_DAEMON} doesn't "
         'support.'
     )
@@ -404,7 +477,7 @@ def scopes_changed_line(target):
     )
 
 
-def token_reader_note(target):
+def token_reader_note(target, before_sign_in=False):
     """Why an SSO session that a profile reads the access token of
     signed in with files: it names the profile signing in when it's such
     a profile, else the first."""
@@ -413,7 +486,7 @@ def token_reader_note(target):
     readers = target.session_profiles.token_readers
     reader = target.profile if target.profile in readers else readers[0]
     return (
-        f"Signed in with files: profile '{_shown(reader)}' on "
+        f"{_files_note_lead(before_sign_in)}: profile '{_shown(reader)}' on "
         f'{_shown(target.group.label())} reads the SSO token from '
         f"~/.aws/sso/cache, which the {CREDENTIAL_DAEMON} doesn't serve."
     )

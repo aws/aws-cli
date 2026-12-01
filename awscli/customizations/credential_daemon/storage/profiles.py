@@ -31,6 +31,7 @@ from awscli.customizations.credential_daemon.storage.setting import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
+    SSO_ACCOUNT_ACCESS_SCOPE,
     Kind,
     Mode,
     Section,
@@ -175,9 +176,23 @@ def sso_peers(loaded_config, group, signer=None):
     in_daemon = []
     other_credential = []
     broken_signer = None
+    token_readers = []
     profiles = loaded_config.get('profiles', {})
     for name, config in profiles.items():
         if sso_group(config) != group:
+            continue
+        if _reads_token(config):
+            # Such as [profile ci] with only sso_session = acme, a
+            # CodeCatalyst profile: it gets no AWS credentials, and reads
+            # the session's access token from ~/.aws/sso/cache itself. Its
+            # name and pointer don't matter: it reads the token file
+            # whatever they say.
+            token_readers.append(name)
+            pointer = credential_daemon_name(name, loaded_config)
+            if name == signer and pointer.error is not None:
+                # aws sso login --profile ci with credential_daemon = my
+                # keys still gets the note about its broken value.
+                broken_signer = (name, pointer.error)
             continue
         if not _addressable(name, profiles):
             # The config writer finds a section by its header up to the
@@ -214,7 +229,15 @@ def sso_peers(loaded_config, group, signer=None):
         other_credential=tuple(other_credential),
         credential_name=credential_name,
         broken_signer=broken_signer,
+        token_readers=tuple(token_readers),
     )
+
+
+def _reads_token(config):
+    # No account and no role, as tools read it, and no role_arn: a
+    # profile with role_arn, such as [profile admin] with source_profile =
+    # dev, gets its credentials through its source profile, not the token.
+    return is_sso_profile_without_role(config) and 'role_arn' not in config
 
 
 def _addressable(name, profiles_config):
@@ -294,6 +317,7 @@ def read_target(
         group=group,
         peers=peers,
         ignored_profile_raw=ignored,
+        extra_scopes=_extra_scopes(session, group),
     )
 
 
@@ -313,6 +337,29 @@ def _session_target(session, sso_session, environ):
         own_key=False,
         group=group,
         peers=sso_peers(session.full_config, group),
+        extra_scopes=_extra_scopes(session, group),
+    )
+
+
+def _extra_scopes(session, group):
+    # The session's sso_registration_scopes beyond sso:account:access, as
+    # upstream's parse_sso_registration_scopes splits them: commas, spaces
+    # around each, empty ones dropped. The storage code never imports the
+    # sso commands, which import it.
+    if group is None:
+        return ()
+    raw = (
+        session.full_config.get('sso_sessions', {})
+        .get(group.name, {})
+        .get('sso_registration_scopes')
+    )
+    if not isinstance(raw, str):
+        return ()
+    scopes = (scope.strip() for scope in raw.split(','))
+    return tuple(
+        scope
+        for scope in scopes
+        if scope and scope != SSO_ACCOUNT_ACCESS_SCOPE
     )
 
 

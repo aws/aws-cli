@@ -16,6 +16,8 @@ from awscli.customizations.credential_daemon.names import (
 )
 
 CREDENTIAL_STORAGE = 'credential_storage'
+# The registration scope every SSO sign-in gets; any other is extra.
+SSO_ACCOUNT_ACCESS_SCOPE = 'sso:account:access'
 CREDENTIAL_STORAGE_ENV_VAR = 'AWS_CREDENTIAL_STORAGE'
 DAEMON = 'daemon'
 FILE = 'file'
@@ -45,6 +47,16 @@ class Source(Enum):
     # role, so the credential daemon is never used for it
     # (``sso_without_role_reason``).
     SSO_WITHOUT_ROLE = 'sso-without-role'
+    # Files, because the SSO session asks for registration scopes beyond
+    # sso:account:access, for a tool that reads its access token from the
+    # files.
+    SCOPES = 'scopes'
+    # Files, because a profile on the SSO session reads the session's
+    # access token from the files itself.
+    TOKEN_READER = 'token-reader'
+    # Files, not asked: no profile in the SSO group could read the group's
+    # credential from the credential daemon.
+    NO_PEERS = 'no-peers'
 
 
 class Kind(Enum):
@@ -132,6 +144,10 @@ class SsoPeers:
     # profile's credential_daemon, such as credential_daemon = my keys;
     # else None.
     broken_signer: object = None
+    # Profiles in the group that read the group's SSO access token from
+    # the files themselves: no account, no role and no role_arn, such as
+    # [profile ci] with only sso_session = acme.
+    token_readers: tuple = ()
 
 
 # A group of profiles that share one SSO sign-in. A group class has the

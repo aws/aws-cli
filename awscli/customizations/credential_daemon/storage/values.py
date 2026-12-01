@@ -148,6 +148,11 @@ class SsoPeers:
     # the files themselves: no account, no role and no role_arn, such as
     # [profile ci] with only sso_session = acme.
     token_readers: tuple = ()
+    # Profiles in the group that keep reading the group's SSO token from
+    # the files when it's in the credential daemon, because the sign-in
+    # can't point them there, such as one the config writer can't address
+    # ([profile dev]q]).
+    kept_on_files: tuple = ()
 
 
 # A group of profiles that share one SSO sign-in. A group class has the

@@ -414,11 +414,18 @@ def warn_if_sso_session_live(name, result):
     ``result`` is the ``LogoutResult``. The sign-out here still worked, so
     this changes no exit code. Nothing is printed for any other result.
     """
+    warning = sso_session_live_warning(name, result)
+    if warning is not None:
+        uni_print(f'{warning}\n', sys.stderr)
+
+
+def sso_session_live_warning(name, result):
+    """The warning ``warn_if_sso_session_live`` prints, or None."""
     # For example, the portal can't be reached when aws sso logout signs
     # sso.acme out: the credential daemon has dropped its tokens, but the
     # SSO session may still be live in the browser, so say where to end it.
     if not result.provider_failed:
-        return
+        return None
     message = (
         f"warning: signed out of '{strip_control_characters(name)}' in the "
         f"{CREDENTIAL_DAEMON}, but SSO didn't end its session, which may "
@@ -435,7 +442,7 @@ def warn_if_sso_session_live(name, result):
             f' The access token stays valid until {expires_at}; the SSO '
             'session may last longer.'
         )
-    uni_print(f'{message}\n', sys.stderr)
+    return message
 
 
 # The most of a value the credential daemon sent that a line shows.

@@ -83,6 +83,10 @@ class SessionGroup:
     # Whether each profile in the group holds its own copy of the answer.
     # No: [sso-session acme] holds it for every profile on the session.
     members_hold_answer: ClassVar[bool] = False
+    # Whether the group signs in only with the device code flow. No: a
+    # session has a client registration of its own, which the
+    # authorization code flow needs.
+    device_code_only: ClassVar[bool] = False
 
     def cache_key(self):
         """The key of the group's token in ~/.aws/sso/cache, as upstream

@@ -11,11 +11,14 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import os
+import sys
 
 from botocore.useragent import register_feature_id
 
 from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.credential_daemon.storage.values import Storage
 from awscli.customizations.sso.resolve import resolve_start_url
+from awscli.customizations.sso.storage_flow import SSOStorageFlow
 from awscli.customizations.sso.utils import (
     LOGIN_ARGS,
     BaseSSOCommand,
@@ -49,6 +52,10 @@ class LoginCommand(BaseSSOCommand):
         },
     ]
 
+    def __init__(self, session, storage_flow=None):
+        super().__init__(session)
+        self._storage_flow = storage_flow
+
     def _run_main(self, parsed_args, parsed_globals):
         validate_redirect_port(parsed_args.redirect_port)
         sso_config = self._get_sso_config(sso_session=parsed_args.sso_session)
@@ -61,16 +68,59 @@ class LoginCommand(BaseSSOCommand):
         on_pending_authorization = None
         if parsed_args.no_browser:
             on_pending_authorization = PrintOnlyHandler()
-        self._sign_in(
-            sso_config,
-            parsed_args,
-            parsed_globals,
-            resolved_url,
-            region,
-            on_pending_authorization,
+        # Where the sign-in goes is decided after upstream's own checks
+        # and the start URL's resolution, and before anything is asked or
+        # opened. A profile in no group the credential daemon signs in,
+        # such as one with sso_start_url and no sso_session, signs in with
+        # files as before (choice None).
+        flow = self._flow()
+        choice = flow.choose(
+            self._session.get_config_variable('profile'),
+            sso_session=parsed_args.sso_session,
+            redirect_port=parsed_args.redirect_port,
+            use_device_code=parsed_args.use_device_code,
         )
+        writes = None if choice is None else flow.plan(choice)
+        if choice is not None and choice.storage is Storage.DAEMON:
+            # The credential daemon gets the resolved URL and region: it
+            # doesn't follow a vanity URL's redirect. The credential's name
+            # stays the group's.
+            flow.sign_in(
+                choice,
+                resolved_url,
+                region,
+                on_pending_authorization=on_pending_authorization,
+                use_device_code=parsed_args.use_device_code,
+                redirect_port=parsed_args.redirect_port,
+            )
+        else:
+            self._sign_in(
+                sso_config,
+                parsed_args,
+                parsed_globals,
+                resolved_url,
+                region,
+                on_pending_authorization,
+            )
+        exit_code = 0
+        if choice is not None:
+            exit_code = flow.finish(choice, writes)
         self._after_sign_in(sso_config, configured_region, region, start_url)
-        return 0
+        if choice is not None:
+            self._print_summary(flow, choice, writes)
+        return exit_code
+
+    def _flow(self):
+        if self._storage_flow is None:
+            self._storage_flow = SSOStorageFlow(self._session)
+        return self._storage_flow
+
+    def _print_summary(self, flow, choice, writes):
+        out, err = flow.summary_lines(choice, writes)
+        for line in out:
+            uni_print(f'{line}\n')
+        for line in err:
+            uni_print(f'{line}\n', sys.stderr)
 
     def _resolve(self, parsed_globals, start_url, configured_region):
         """The start URL to sign in at and its SSO region, as

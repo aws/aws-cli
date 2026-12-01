@@ -23,10 +23,16 @@ from botocore.exceptions import ClientError, ProfileNotFound
 from awscli.compat import compat_input
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.configure import profile_to_section
+from awscli.customizations.configure.credential_daemon_mfa import (
+    CredentialDaemonMFALogin,
+)
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.errorformat import write_error
 
 LOG = logging.getLogger(__name__)
+
+# STS's own default for GetSessionToken.
+DEFAULT_DURATION_SECONDS = 43200
 
 
 class InteractiveMFAPrompter:
@@ -83,7 +89,6 @@ class ConfigureMFALoginCommand(BasicCommand):
             'action': 'store',
             'required': False,
             'cli_type_name': 'integer',
-            'default': 43200,
         },
         {
             'name': 'serial-number',
@@ -113,6 +118,7 @@ class ConfigureMFALoginCommand(BasicCommand):
         if config_writer is None:
             config_writer = ConfigFileWriter()
         self._config_writer = config_writer
+        self._credential_daemon = CredentialDaemonMFALogin(session)
 
     def _generate_profile_name_from_mfa(self, mfa_serial):
         """Generate a deterministic profile name from MFA serial/ARN."""
@@ -143,6 +149,8 @@ class ConfigureMFALoginCommand(BasicCommand):
             target_profile = self._prompter.get_value(
                 target_profile, 'Profile to update'
             )
+        # Both --update-profile and a name typed at the prompt end here.
+        self._credential_daemon.refuse_shadowed_target(target_profile)
         return target_profile
 
     def _get_mfa_token(self):
@@ -159,6 +167,11 @@ class ConfigureMFALoginCommand(BasicCommand):
         self, sts_client, duration_seconds, mfa_serial, token_code
     ):
         """Call STS to get temporary credentials."""
+        # --duration-seconds has no argparse default, so the credential
+        # daemon's part can tell whether it was given. Both flows call STS
+        # here, so the default is applied here once.
+        if duration_seconds is None:
+            duration_seconds = DEFAULT_DURATION_SECONDS
         try:
             response = sts_client.get_session_token(
                 DurationSeconds=duration_seconds,
@@ -221,6 +234,17 @@ class ConfigureMFALoginCommand(BasicCommand):
         return 0
 
     def _run_main(self, parsed_args, parsed_globals):
+        # Before session.get_credentials(), which for a profile in the
+        # credential daemon would fail until there's an MFA session.
+        rc = self._credential_daemon.start(
+            serial_number=parsed_args.serial_number,
+            update_profile_given=parsed_args.update_profile is not None,
+            duration_given=parsed_args.duration_seconds is not None,
+            get_mfa_token=self._get_mfa_token,
+        )
+        if rc is not None:
+            return rc
+
         duration_seconds = parsed_args.duration_seconds
 
         # Use the CLI session directly

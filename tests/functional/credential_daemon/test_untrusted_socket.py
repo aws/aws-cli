@@ -46,8 +46,8 @@ from tests.utils.credential_daemon import (
 UNTRUSTED = "The credential daemon socket"
 UNTRUSTED_TAIL = "isn't trusted, so nothing was sent to it"
 GLOBALS = Namespace(region=None, endpoint_url=None, verify_ssl=None)
-# Access keys, mfa-login and SSO don't use the credential daemon in this
-# version, so only aws login and aws logout are here.
+# Storing access keys and SSO don't use the credential daemon in this
+# version, so aws login, aws logout and aws configure mfa-login are here.
 CONFIG = '''
 [profile dev]
 region = us-west-2
@@ -159,6 +159,8 @@ COMMANDS = {
     'login to files': (253, ['login', '--profile', 'moving']),
     'logout': (1, ['logout', '--profile', 'signed-in']),
     'logout --all': (1, ['logout', '--all']),
+    # Before the MFA code prompt.
+    'mfa-login': (253, ['configure', 'mfa-login', '--profile', 'moving']),
 }
 
 

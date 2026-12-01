@@ -237,8 +237,10 @@ SSO_DECISIONS = [
         'credential_daemon = login.dev\n',
         '',
         {},
-        (Storage.FILE, Source.NO_PEERS),
-        id='a profile that names another credential is no reader',
+        # The signer replaces login.dev with the session's credential, so
+        # it's a reader: asked, not NO_PEERS.
+        (None, None),
+        id='a signer that names another credential is asked',
     ),
     pytest.param(
         'credential_daemon = sso.acme\n',
@@ -445,6 +447,24 @@ PEERS = [
         id='one names another credential',
     ),
     pytest.param(
+        {
+            'dev': acme_profile(credential_daemon='login.dev'),
+            'prod': acme_profile(),
+        },
+        'dev',
+        {'eligible': ('dev', 'prod'), 'signer_replaces': 'login.dev'},
+        id='the signer naming another credential replaces it',
+    ),
+    pytest.param(
+        {
+            'dev': acme_profile(credential_daemon='login.dev'),
+            'prod': acme_profile(),
+        },
+        None,
+        {'eligible': ('prod',)},
+        id='with no signer, nothing is replaced',
+    ),
+    pytest.param(
         {'dev': acme_profile(), 'admin': ADMIN},
         'admin',
         {'eligible': ('dev',)},
@@ -606,8 +626,10 @@ def test_another_profile_in_the_daemon_decides_for_the_group(files):
 
 
 def test_a_pointer_to_another_credential_doesnt_decide(files):
-    # dev names login.dev, not the group's credential, so prod's eligibility
-    # decides: the session is still asked, and dev keeps its pointer.
+    # dev names login.dev, not the group's credential, so it doesn't put
+    # the session in the credential daemon: the session is still asked.
+    # Signing in through dev replaces login.dev (signer_replaces); through
+    # prod, dev keeps its pointer and isn't eligible.
     session = session_for(
         files,
         config_text(dev='credential_daemon = login.dev\n')
@@ -616,6 +638,11 @@ def test_a_pointer_to_another_credential_doesnt_decide(files):
     )
     decision = decide_profile(session, 'dev', {}, SSO)
     assert (decision.storage, decision.source) == (None, None)
+    assert decision.target.peers.signer_replaces == 'login.dev'
+    assert decision.target.peers.eligible == ('dev', 'prod')
+    decision = decide_profile(session, 'prod', {}, SSO)
+    assert (decision.storage, decision.source) == (None, None)
+    assert decision.target.peers.signer_replaces is None
     assert decision.target.peers.eligible == ('prod',)
 
 

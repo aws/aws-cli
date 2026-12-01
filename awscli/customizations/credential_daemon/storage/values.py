@@ -149,6 +149,10 @@ class SSOPeers:
     eligible: tuple = ()
     # The eligible profiles that already name the group's credential.
     in_daemon: tuple = ()
+    # The credential the signing profile names, such as login.dev, which
+    # the sign-in replaces with the group's (the profile is then eligible),
+    # or with files removes from the profile, or None.
+    signer_replaces: object = None
     # The name the group's credential has in the credential daemon.
     credential_name: str = None
     # (profile, profiles.BrokenPointer) when tools refuse the signing

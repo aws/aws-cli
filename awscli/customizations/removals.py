@@ -135,6 +135,10 @@ def register_removals(event_handler):
         on_event='building-command-table.healthlake',
         remove_commands=['update-profile-with-agent'],
     )
+    cmd_remover.remove(
+        on_event='building-command-table.assurance',
+        remove_commands=['chat'],
+    )
 
 
 class CommandRemover:

@@ -20,6 +20,7 @@ from botocore.exceptions import (
     ConfigNotFound,
     InvalidConfigError,
 )
+from botocore.utils import SSO_ROLE_CONFIG_VARS
 
 from awscli.customizations.credential_daemon.storage.decide import (
     StorageTarget,
@@ -35,6 +36,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     Section,
     SectionKind,
     SessionGroup,
+    SsoPeers,
     normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -159,6 +161,69 @@ def _sso_profile_config(profile_name, config, loaded_config):
         )
 
 
+def sso_peers(loaded_config, group, signer=None):
+    """The ``SsoPeers`` of ``group`` among the profiles of
+    ``loaded_config`` (the full config, as from ``Session.full_config``,
+    profiles in file order), for a sign-in through the profile ``signer``.
+    The only place that turns the profiles' pointers into peer facts."""
+    # The group's name is made from its config, so a profile that points
+    # at the group stores that same name: any other name is another
+    # credential. For example, with [sso-session acme], sso.acme is the
+    # group's and login.dev isn't.
+    credential_name = group.credential_name()
+    eligible = []
+    in_daemon = []
+    other_credential = []
+    broken_signer = None
+    for name, config in loaded_config.get('profiles', {}).items():
+        if sso_group(config) != group:
+            continue
+        pointer = credential_daemon_name(name, loaded_config)
+        if pointer.error is not None:
+            # Left out of everything: it names nothing the credential
+            # daemon can hold, and tools refuse the profile with a config
+            # error until it's fixed. Only the signing profile gets a
+            # note, since it's the one the customer asked about. For
+            # example, credential_daemon = my keys, or sso.acme on a
+            # profile with sso_account_id but no sso_role_name.
+            if name == signer:
+                broken_signer = (name, pointer.error)
+            continue
+        if not _can_use_group_credential(config):
+            continue
+        if pointer.name is None:
+            eligible.append(name)
+        elif pointer.name == credential_name:
+            eligible.append(name)
+            in_daemon.append(name)
+        else:
+            # Such as credential_daemon = login.dev: it keeps that
+            # credential, and the group's sign-in doesn't change it.
+            other_credential.append(name)
+    return SsoPeers(
+        eligible=tuple(eligible),
+        in_daemon=tuple(in_daemon),
+        other_credential=tuple(other_credential),
+        credential_name=credential_name,
+        broken_signer=broken_signer,
+    )
+
+
+def _can_use_group_credential(config):
+    # The rule tools use to read an SSO profile's credentials from the
+    # credential daemon: an account and a role. A profile with role_arn,
+    # such as [profile admin] with source_profile = dev, gets its
+    # credentials through its source profile, and tools refuse
+    # credential_daemon next to role_arn or web_identity_token_file. A
+    # profile with only one of the account and the role gets no pointer
+    # either: the sign-in still refreshes the group for it.
+    if not all(key in config for key in SSO_ROLE_CONFIG_VARS):
+        return False
+    return not any(
+        key in config for key in ('role_arn', 'web_identity_token_file')
+    )
+
+
 def read_target(session, profile_name, environ=None, mode=Mode()):
     """The ``StorageTarget`` for ``profile_name`` (None is the default
     profile): what its storage decision for a command with ``mode`` reads,
@@ -173,6 +238,9 @@ def read_target(session, profile_name, environ=None, mode=Mode()):
     # Only an SSO sign-in reads the group: aws login and aws configure
     # keys decide on the profile alone.
     group = sso_group(config) if mode.kind is Kind.SSO else None
+    peers = None
+    if group is not None:
+        peers = sso_peers(session.full_config, group, profile_name)
     return StorageTarget(
         profile=profile_name,
         answer_section=section,
@@ -182,6 +250,7 @@ def read_target(session, profile_name, environ=None, mode=Mode()):
         own_key=CREDENTIAL_DAEMON_KEY in config,
         sso_without_role_key=sso_key,
         group=group,
+        peers=peers,
     )
 
 
@@ -282,6 +351,17 @@ def refuse_shadowed_write(session, profile_name, new_values):
             raise ShadowedWriteError(
                 shadowed_write_message(session, profile_name, key)
             )
+
+
+def refuse_shadowed_sections(session, sections):
+    """``refuse_shadowed_write`` for every profile section in
+    ``sections`` (``Section`` to the values a command writes there, None
+    removing a key). Other sections, such as an sso-session, are skipped:
+    the credentials file has none. Call it before the command changes
+    anything, and again at the write."""
+    for section, values in sections.items():
+        if section.kind is SectionKind.PROFILE:
+            refuse_shadowed_write(session, section.name, values)
 
 
 class ShadowedWriteError(ConfigurationError):

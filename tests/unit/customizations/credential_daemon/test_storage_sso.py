@@ -1,21 +1,27 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import os
 from dataclasses import replace
 
 import botocore.session
 import pytest
+from botocore.credentials import JSONFileCache
 from botocore.utils import SSOTokenLoader
 
+from awscli.customizations.credential_daemon.storage import sso_cache
 from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
+    ShadowedWriteError,
     answer_section,
     decide_profile,
     read_target,
+    refuse_shadowed_sections,
     sso_group,
+    sso_peers,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     Kind,
@@ -26,6 +32,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     SessionGroup,
     Source,
+    SsoPeers,
     Storage,
     WritePlan,
 )
@@ -347,3 +354,260 @@ def test_values_for_write(files, section, new_answer, storage, plan):
     source = Source.NEW_ANSWER if new_answer else Source.SAVED
     choice = Choice(decision, storage, source)
     assert CredentialStorage(session).values_for_write(choice) == plan
+
+
+# [sso-session acme] as the session loads it, for the pointer reader's
+# SSO check.
+ACME_CONFIG = {
+    'sso_start_url': 'https://acme.awsapps.com/start',
+    'sso_region': 'us-east-1',
+}
+
+
+def acme_profile(**keys):
+    return {**ON_ACME, **keys}
+
+
+ADMIN = {
+    'sso_session': 'acme',
+    'role_arn': 'arn:aws:iam::222222222222:role/Admin',
+    'source_profile': 'dev',
+}
+
+# The peers of [sso-session acme]: (profiles, signer) -> SsoPeers fields.
+PEERS = [
+    pytest.param(
+        {'dev': acme_profile(), 'prod': acme_profile()},
+        'dev',
+        {'eligible': ('dev', 'prod')},
+        id='every profile with an account and a role',
+    ),
+    pytest.param(
+        {
+            'dev': acme_profile(credential_daemon='sso.acme'),
+            'prod': acme_profile(),
+        },
+        'dev',
+        {'eligible': ('dev', 'prod'), 'in_daemon': ('dev',)},
+        id='one already points at the group',
+    ),
+    pytest.param(
+        {
+            'dev': acme_profile(credential_daemon='login.dev'),
+            'prod': acme_profile(),
+        },
+        'prod',
+        {'eligible': ('prod',), 'other_credential': ('dev',)},
+        id='one names another credential',
+    ),
+    pytest.param(
+        {'dev': acme_profile(), 'admin': ADMIN},
+        'admin',
+        {'eligible': ('dev',)},
+        id='a role_arn profile is never a peer',
+    ),
+    pytest.param(
+        {'admin': ADMIN},
+        'admin',
+        {},
+        id='no profile can get a pointer',
+    ),
+    pytest.param(
+        {
+            'dev': acme_profile(),
+            'wi': acme_profile(web_identity_token_file='/t'),
+        },
+        'dev',
+        {'eligible': ('dev',)},
+        id='nor a web identity profile',
+    ),
+    pytest.param(
+        {
+            'dev': acme_profile(),
+            'half': {'sso_session': 'acme', 'sso_account_id': '1'},
+            'ci': {'sso_session': 'acme'},
+        },
+        'dev',
+        {'eligible': ('dev',)},
+        id='nor one without both an account and a role',
+    ),
+    pytest.param(
+        {
+            'dev': acme_profile(),
+            'other': {**ON_ACME, 'sso_session': 'other'},
+            'legacy': LEGACY,
+            'plain': {'region': 'us-west-2'},
+        },
+        'dev',
+        {'eligible': ('dev',)},
+        id='only the group',
+    ),
+    pytest.param(
+        {
+            'dev': acme_profile(credential_daemon='my keys'),
+            'prod': acme_profile(),
+        },
+        'dev',
+        {'eligible': ('prod',), 'broken_signer': ('dev', 'my keys')},
+        id='a signer whose pointer is not a name gets a note, no pointer',
+    ),
+    pytest.param(
+        {'dev': acme_profile(), 'admin': {**ADMIN, 'credential_daemon': 'x'}},
+        'admin',
+        {'eligible': ('dev',)},
+        id="a role-less signer's pointer is ignored, as tools ignore it",
+    ),
+    pytest.param(
+        {
+            'dev': acme_profile(),
+            'both': acme_profile(
+                role_arn='arn:aws:iam::1:role/R', credential_daemon='x'
+            ),
+        },
+        'both',
+        {'eligible': ('dev',), 'broken_signer': ('both', 'x')},
+        id='a pointer next to role_arn, which tools refuse, gets the note',
+    ),
+    pytest.param(
+        {
+            'dev': acme_profile(),
+            'half': {
+                'sso_session': 'acme',
+                'sso_account_id': '1',
+                'credential_daemon': 'sso.acme',
+            },
+        },
+        'dev',
+        {'eligible': ('dev',)},
+        id='a pointer on a profile without both an account and a role is '
+        'left alone',
+    ),
+    pytest.param(
+        {
+            'dev': acme_profile(),
+            'prod': acme_profile(credential_daemon='my keys'),
+        },
+        'dev',
+        {'eligible': ('dev',)},
+        id='a peer whose pointer is not a name is left out quietly',
+    ),
+    pytest.param(
+        {'dev': acme_profile(), 'prod': acme_profile()},
+        None,
+        {'eligible': ('dev', 'prod')},
+        id='no signer',
+    ),
+]
+
+
+@pytest.mark.parametrize('profiles, signer, fields', PEERS)
+def test_sso_peers(profiles, signer, fields):
+    loaded = {'profiles': profiles, 'sso_sessions': {'acme': ACME_CONFIG}}
+    peers = sso_peers(loaded, SessionGroup('acme'), signer)
+    broken = peers.broken_signer
+    if broken is not None:
+        # The value as read, and the config error tools show for it.
+        broken = (broken[0], broken[1].text)
+        assert peers.broken_signer[1].message
+    assert replace(peers, broken_signer=broken) == SsoPeers(
+        credential_name='sso.acme', **fields
+    )
+
+
+def test_a_peer_the_provider_refuses_is_left_out():
+    # Tools refuse a profile whose sso-session isn't in the config, so its
+    # pointer names nothing: the signer gets the note, as for my keys.
+    loaded = {
+        'profiles': {'dev': acme_profile(credential_daemon='sso.acme')},
+        'sso_sessions': {},
+    }
+    peers = sso_peers(loaded, SessionGroup('acme'), 'dev')
+    assert peers.eligible == ()
+    assert peers.broken_signer[0] == 'dev'
+    assert 'does not exist' in peers.broken_signer[1].message
+
+
+def test_read_target_fills_the_peers(files):
+    session = session_for(
+        files,
+        config_text() + '[profile prod]\nsso_session = acme\n'
+        'sso_account_id = 222222222222\nsso_role_name = Admin\n',
+    )
+    target = read_target(session, 'dev', {}, SSO)
+    assert target.peers == SsoPeers(
+        eligible=('dev', 'prod'), credential_name='sso.acme'
+    )
+
+
+def test_read_target_has_no_peers_outside_a_group(files):
+    session = session_for(files, '[profile dev]\nregion = us-west-2\n')
+    assert read_target(session, 'dev', {}, SSO).peers is None
+
+
+def test_the_peers_change_no_decision(files):
+    # Same decision as without them, for every command kind: rows that
+    # read them come with the commands that use them.
+    session = session_for(
+        files,
+        config_text(dev='credential_daemon = sso.acme\n'),
+    )
+    for mode, expected in [
+        (SSO, (None, None)),
+        (SESSION, (Storage.DAEMON, Source.PROFILE)),
+    ]:
+        decision = decide_profile(session, 'dev', {}, mode)
+        assert (decision.storage, decision.source) == expected
+
+
+class TestRefuseShadowedSections:
+    def test_checks_profile_sections(self, files):
+        session = session_for(
+            files,
+            config_text(),
+            credentials='[dev]\ncredential_daemon = login.dev\n',
+        )
+        sections = {
+            ACME: {'credential_storage': 'daemon'},
+            DEV: {'credential_daemon': 'sso.acme'},
+        }
+        with pytest.raises(ShadowedWriteError):
+            refuse_shadowed_sections(session, sections)
+
+    def test_an_sso_session_alone_is_never_shadowed(self, files):
+        # The credentials file has profiles only: [acme] there is a profile
+        # named acme, not the session.
+        session = session_for(
+            files,
+            config_text(),
+            credentials='[acme]\ncredential_storage = file\n',
+        )
+        refuse_shadowed_sections(
+            session, {ACME: {'credential_storage': 'daemon'}}
+        )
+
+    def test_a_removal_is_checked_too(self, files):
+        session = session_for(
+            files,
+            config_text(),
+            credentials='[dev]\ncredential_daemon = sso.acme\n',
+        )
+        with pytest.raises(ShadowedWriteError):
+            refuse_shadowed_sections(
+                session, {DEV: {'credential_daemon': None}}
+            )
+
+
+class TestTokenFile:
+    def test_named_as_upstream_names_it(self, tmp_path):
+        cache = JSONFileCache(str(tmp_path))
+        SSOTokenLoader(cache=cache).save_token(
+            'https://acme.awsapps.com/start', {'a': 'b'}, session_name='acme'
+        )
+        directory = str(tmp_path)
+        assert sso_cache.token_file_exists(SessionGroup('acme'), directory)
+        assert not sso_cache.token_file_exists(
+            SessionGroup('other'), directory
+        )
+        assert os.path.isfile(
+            sso_cache.token_file(SessionGroup('acme'), directory)
+        )

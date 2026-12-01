@@ -23,11 +23,11 @@
       "input":{"shape":"AssociateCollectorInput"},
       "output":{"shape":"AssociateCollectorOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"}
       ],
       "documentation":"<p>Associates one Collector with this Environment and configures the customer role Continuum uses to authorize access to associated Collector data. The caller must have permission on the Environment and permission to pass the role. Continuum assumes the supplied role and calls GetCollectorDataAccessAuthorization on the requested Collector; only a successful authorization response permits the association. The caller does not need Collector data-access permission. The Environment retains its other Collector associations. Calling again with an existing association is safe and does not create a duplicate.</p>",
@@ -43,11 +43,11 @@
       "input":{"shape":"CreateCodeFindingInput"},
       "output":{"shape":"CreateCodeFindingOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"}
       ],
       "documentation":"<p>Ingests a customer-supplied security finding into an environment. Continuum validates the document synchronously against the required overlay fields for the declared format; invalid documents are rejected with a ValidationException. The maximum accepted document size is 256 KB. The environment must have a source configured, and the finding must identify a code location so Continuum can tie it to a repository in the environment's build. Continuum assigns a findingId and stores the verbatim document. When no successful build yet contains the finding's repository, the finding stays SUBMITTED until the next successful build; if that build does not contain it either, the finding is DISCARDED with discardReason SOURCE_REPO_NOT_FOUND.</p>",
@@ -63,11 +63,11 @@
       "input":{"shape":"CreateCodeScanInput"},
       "output":{"shape":"CreateCodeScanOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"},
         {"shape":"ServiceQuotaExceededException"}
       ],
@@ -83,10 +83,10 @@
       "input":{"shape":"CreateCollectorInput"},
       "output":{"shape":"CreateCollectorOutput"},
       "errors":[
-        {"shape":"ValidationException"},
         {"shape":"InternalServerException"},
-        {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"},
         {"shape":"ServiceQuotaExceededException"}
       ],
@@ -102,11 +102,11 @@
       "input":{"shape":"CreateEnvironmentInput"},
       "output":{"shape":"CreateEnvironmentOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"},
         {"shape":"ServiceQuotaExceededException"}
       ],
@@ -122,14 +122,69 @@
       "input":{"shape":"CreateIntegrationInput"},
       "output":{"shape":"CreateIntegrationOutput"},
       "errors":[
-        {"shape":"ValidationException"},
         {"shape":"InternalServerException"},
-        {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"},
         {"shape":"ServiceQuotaExceededException"}
       ],
-      "documentation":"<p>Creates a new integration with an external source provider. Repeating an identical request with the same clientToken returns the original integrationId, integrationArn, and createdAt. Token records are retained for eight hours after success or terminal failure, including after the integration is deleted; replaying a deleted integration's token does not recreate it. An identical request with a retained terminal failure returns the recorded error.</p> <p>Reusing a token with different parameters returns ValidationException. A fresh token starts a new create attempt; if the name is already owned by another integration, ConflictException includes that integration's identifier. An attempt still in progress may return ThrottlingException with retryAfterSeconds set to 1; retry with the same token and identical parameters.</p> <p>GitHub authorization codes are single use. Retry an unresolved attempt with its original token and unchanged parameters first. If the service reports a terminal failure, an expired attempt, or a successful token exchange whose integration could not be saved, restart GitHub authorization with a fresh token and authorization code. The service does not checkpoint provider results for recovery by another request.</p>"
+      "documentation":"<p>Creates a Continuum Integration. The ContinuumControlPlane adapter Lambda forwards the API Gateway event (customer identity + FAS) to HoFES, which executes this operation.</p>"
+    },
+    "CreatePackageDecision":{
+      "name":"CreatePackageDecision",
+      "http":{
+        "method":"POST",
+        "requestUri":"/supplychain/package-decisions",
+        "responseCode":200
+      },
+      "input":{"shape":"CreatePackageDecisionRequest"},
+      "output":{"shape":"CreatePackageDecisionResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Evaluates one package against the service-managed malicious-package baseline and the calling account's policies, and records an immutable decision. Call it before installing a package to learn whether to allow or deny it.</p>",
+      "endpoint":{"hostPrefix":"data-"}
+    },
+    "CreateSupplyChainPolicy":{
+      "name":"CreateSupplyChainPolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/supplychain/policies",
+        "responseCode":200
+      },
+      "input":{"shape":"CreateSupplyChainPolicyRequest"},
+      "output":{"shape":"CreateSupplyChainPolicyResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Creates a Supply Chain policy in the calling account and Region. A policy holds up to five deny rules, which CreatePackageDecision evaluates for every package.</p>"
+    },
+    "CreateSupplyChainPolicyException":{
+      "name":"CreateSupplyChainPolicyException",
+      "http":{
+        "method":"POST",
+        "requestUri":"/supplychain/policy-exceptions",
+        "responseCode":200
+      },
+      "input":{"shape":"CreateSupplyChainPolicyExceptionRequest"},
+      "output":{"shape":"CreateSupplyChainPolicyExceptionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Creates a policy exception that suppresses specific rules of one policy, customer-managed or service-managed, for packages that match a package identity, until the exception expires. An exception never produces an allow decision on its own.</p>"
     },
     "DeleteCollector":{
       "name":"DeleteCollector",
@@ -140,11 +195,11 @@
       },
       "input":{"shape":"DeleteCollectorInput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"}
       ],
       "documentation":"<p>Deletes the Collector for the caller's account. The Collector first enters PENDING_DELETION, then the service removes its schedule, AWS Config service-linked recorder, versioned S3 bucket, KMS key, and persisted record.</p>",
@@ -159,11 +214,11 @@
       },
       "input":{"shape":"DeleteEnvironmentInput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"}
       ],
       "documentation":"<p>Deletes an environment and its associated resources.</p>",
@@ -178,14 +233,50 @@
       },
       "input":{"shape":"DeleteIntegrationInput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"}
       ],
-      "documentation":"<p>Deletes an integration and releases its name and account quota. Its retained CreateIntegration token receipt can still replay the original result without recreating the integration. Shared provider registrations are retained: deleting one integration does not remove provider access used by another integration. A fresh GitHub CreateIntegration attempt requires a fresh OAuth authorization code and a new clientToken.</p>",
+      "documentation":"<p>Deletes a Continuum integration owned by the forwarded customer account.</p>",
+      "idempotent":true
+    },
+    "DeleteSupplyChainPolicy":{
+      "name":"DeleteSupplyChainPolicy",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/supplychain/policies/{id}",
+        "responseCode":204
+      },
+      "input":{"shape":"DeleteSupplyChainPolicyRequest"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Deletes a policy and every policy exception that references it.</p>",
+      "idempotent":true
+    },
+    "DeleteSupplyChainPolicyException":{
+      "name":"DeleteSupplyChainPolicyException",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/supplychain/policy-exceptions/{id}",
+        "responseCode":204
+      },
+      "input":{"shape":"DeleteSupplyChainPolicyExceptionRequest"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Deletes a policy exception. Subsequent decisions no longer consider this exception.</p>",
       "idempotent":true
     },
     "DisassociateCollector":{
@@ -197,10 +288,10 @@
       },
       "input":{"shape":"DisassociateCollectorInput"},
       "errors":[
-        {"shape":"ValidationException"},
         {"shape":"InternalServerException"},
-        {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"}
       ],
       "documentation":"<p>Removes one Collector association from this Environment, preserving its other associations. The stored Collector data-access role is cleared when no Collector associations remain. The Environment owner must have permission to disassociate. A current Collector access grant is not required, and the Collector does not need to remain active or present, so stale or revoked associations can be cleaned up.</p>",
@@ -216,11 +307,11 @@
       "input":{"shape":"GetCodeFindingInput"},
       "output":{"shape":"GetCodeFindingOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Retrieves the current state and details of a finding.</p>",
       "readonly":true
@@ -235,11 +326,11 @@
       "input":{"shape":"GetCodeIssueInput"},
       "output":{"shape":"GetCodeIssueOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Retrieves the current state and details of an issue.</p>",
       "readonly":true
@@ -254,11 +345,11 @@
       "input":{"shape":"GetCodeIssueArtifactInput"},
       "output":{"shape":"GetCodeIssueArtifactOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Retrieves one immutable artifact attached to an issue, including its content.</p>",
       "readonly":true
@@ -273,11 +364,11 @@
       "input":{"shape":"GetCodeScanInput"},
       "output":{"shape":"GetCodeScanOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Retrieves one customer-visible environment scan.</p>",
       "readonly":true
@@ -292,11 +383,11 @@
       "input":{"shape":"GetCollectorInput"},
       "output":{"shape":"GetCollectorOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Retrieves the current state of the Collector for the caller's account.</p>",
       "readonly":true
@@ -311,10 +402,10 @@
       "input":{"shape":"GetCollectorDataAccessAuthorizationInput"},
       "output":{"shape":"GetCollectorDataAccessAuthorizationOutput"},
       "errors":[
-        {"shape":"ValidationException"},
         {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Authorizes an Environment's access to a Collector's data. Continuum calls this operation with the Environment's Collector data-access role before it reads the Collector's inventory, so grant continuum:GetCollectorDataAccessAuthorization to that role and, for a Collector in another account, in the Collector's resource policy. The operation evaluates the action against the exact Collector ARN and the Collector's current resource policy using IAM and the caller's authenticated request context, with environmentArn as the continuum:EnvironmentArn condition key. A successful request returns HTTP 200 with no response members. If access is not granted, the operation returns AccessDeniedException without disclosing Collector existence, ownership, or the policy layer that denied access. The service does not reinterpret the policy using only an account ID.</p>",
       "readonly":true
@@ -329,11 +420,11 @@
       "input":{"shape":"GetEnvironmentInput"},
       "output":{"shape":"GetEnvironmentOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Retrieves the current state and configuration of an environment.</p>",
       "readonly":true
@@ -348,13 +439,33 @@
       "input":{"shape":"GetIntegrationInput"},
       "output":{"shape":"GetIntegrationOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
-      "documentation":"<p>Retrieves information about an integration.</p>",
+      "documentation":"<p>Reads a Continuum integration owned by the forwarded customer account.</p>",
+      "readonly":true
+    },
+    "GetPackageDecision":{
+      "name":"GetPackageDecision",
+      "http":{
+        "method":"GET",
+        "requestUri":"/supplychain/package-decisions/{decisionId}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetPackageDecisionRequest"},
+      "output":{"shape":"GetPackageDecisionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns one package decision owned by the calling account. Never re-evaluates. Use ListDecisionEvidence to read the evidence recorded for the decision.</p>",
+      "endpoint":{"hostPrefix":"data-"},
       "readonly":true
     },
     "GetResourcePolicy":{
@@ -367,13 +478,90 @@
       "input":{"shape":"GetResourcePolicyInput"},
       "output":{"shape":"GetResourcePolicyOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Retrieves the resource policy attached to a Continuum resource.</p>",
+      "readonly":true
+    },
+    "GetSupplyChainManagedPolicy":{
+      "name":"GetSupplyChainManagedPolicy",
+      "http":{
+        "method":"GET",
+        "requestUri":"/supplychain/managed-policies/{id}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetSupplyChainManagedPolicyRequest"},
+      "output":{"shape":"GetSupplyChainManagedPolicyResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns one read-only policy created and managed by an AWS service, such as the malicious-package baseline. You can read a service-managed policy and create policy exceptions for it, but you can't change or delete it.</p>",
+      "readonly":true
+    },
+    "GetSupplyChainPolicy":{
+      "name":"GetSupplyChainPolicy",
+      "http":{
+        "method":"GET",
+        "requestUri":"/supplychain/policies/{id}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetSupplyChainPolicyRequest"},
+      "output":{"shape":"GetSupplyChainPolicyResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns one policy owned by the calling account. The path identifier is the opaque ID returned by CreateSupplyChainPolicy.</p>",
+      "readonly":true
+    },
+    "GetSupplyChainPolicyException":{
+      "name":"GetSupplyChainPolicyException",
+      "http":{
+        "method":"GET",
+        "requestUri":"/supplychain/policy-exceptions/{id}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetSupplyChainPolicyExceptionRequest"},
+      "output":{"shape":"GetSupplyChainPolicyExceptionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns one policy exception owned by the calling account, with its status computed from expiresAt. The path identifier is the opaque ID returned by CreateSupplyChainPolicyException.</p>",
+      "readonly":true
+    },
+    "GetVulnerability":{
+      "name":"GetVulnerability",
+      "http":{
+        "method":"GET",
+        "requestUri":"/supplychain/vulnerabilities/{vulnerabilityId}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetVulnerabilityRequest"},
+      "output":{"shape":"GetVulnerabilityResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns metadata for one vulnerability ID, such as an ID from MandatoryBaselineEvidence.vulnerabilityIds.</p>",
+      "endpoint":{"hostPrefix":"data-"},
       "readonly":true
     },
     "ListAssociatedCollectors":{
@@ -386,11 +574,11 @@
       "input":{"shape":"ListAssociatedCollectorsInput"},
       "output":{"shape":"ListAssociatedCollectorsOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Lists the Collectors currently associated with one Environment in ascending collectorId order. Each entry carries the Collector ARN, so a listed association can be passed straight to DisassociateCollector, including when the Collector belongs to another account. An association recorded before Continuum persisted the ARN is omitted from the response, because without the ARN it cannot be acted on.</p>",
       "readonly":true
@@ -405,11 +593,11 @@
       "input":{"shape":"ListAssociatedEnvironmentsInput"},
       "output":{"shape":"ListAssociatedEnvironmentsOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Lists the Environments currently associated with one Collector in lexicographically ascending environmentArn order. The ARN identifies each Environment across accounts within the Collector's Region.</p>",
       "readonly":true
@@ -424,11 +612,11 @@
       "input":{"shape":"ListCodeFindingsInput"},
       "output":{"shape":"ListCodeFindingsOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Lists the findings in an environment in descending findingId order.</p>",
       "readonly":true
@@ -443,11 +631,11 @@
       "input":{"shape":"ListCodeIssueArtifactsInput"},
       "output":{"shape":"ListCodeIssueArtifactsOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Lists the artifacts attached to an issue in descending artifactId order. Content is returned by GetCodeIssueArtifact.</p>",
       "readonly":true
@@ -462,11 +650,11 @@
       "input":{"shape":"ListCodeIssuesInput"},
       "output":{"shape":"ListCodeIssuesOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Lists the issues in an environment in descending issueId order.</p>",
       "readonly":true
@@ -481,11 +669,11 @@
       "input":{"shape":"ListCodeScansInput"},
       "output":{"shape":"ListCodeScansOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Lists customer-visible scans for one environment in descending scanRunId order.</p>",
       "readonly":true
@@ -500,12 +688,32 @@
       "input":{"shape":"ListCollectorsInput"},
       "output":{"shape":"ListCollectorsOutput"},
       "errors":[
-        {"shape":"ValidationException"},
         {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Lists the Collectors owned by the authenticated caller's account, including a Collector whose deletion is in progress. A Collector that is still being created is omitted. The account-scoped Collector quota currently permits at most one result, so no result ordering applies.</p>",
+      "readonly":true
+    },
+    "ListDecisionEvidence":{
+      "name":"ListDecisionEvidence",
+      "http":{
+        "method":"GET",
+        "requestUri":"/supplychain/package-decisions/{decisionId}/evidence",
+        "responseCode":200
+      },
+      "input":{"shape":"ListDecisionEvidenceRequest"},
+      "output":{"shape":"ListDecisionEvidenceResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns the immutable evidence recorded for one decision: which baseline, rules, and policy exceptions applied to the package. Never re-evaluates.</p>",
+      "endpoint":{"hostPrefix":"data-"},
       "readonly":true
     },
     "ListEnvironments":{
@@ -518,10 +726,10 @@
       "input":{"shape":"ListEnvironmentsInput"},
       "output":{"shape":"ListEnvironmentsOutput"},
       "errors":[
-        {"shape":"ValidationException"},
         {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
       "documentation":"<p>Lists all environments in your account in descending environmentId order. This complete-inventory operation intentionally has no response filters; see the input documentation for the API standards justification.</p>",
       "readonly":true
@@ -536,12 +744,86 @@
       "input":{"shape":"ListIntegrationsInput"},
       "output":{"shape":"ListIntegrationsOutput"},
       "errors":[
-        {"shape":"ValidationException"},
         {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
         {"shape":"ThrottlingException"},
-        {"shape":"AccessDeniedException"}
+        {"shape":"ValidationException"}
       ],
-      "documentation":"<p>Lists the integrations in your account in descending integrationId order.</p>",
+      "documentation":"<p>Lists Continuum integrations owned by the forwarded customer account.</p>",
+      "readonly":true
+    },
+    "ListPackageDecisions":{
+      "name":"ListPackageDecisions",
+      "http":{
+        "method":"GET",
+        "requestUri":"/supplychain/package-decisions",
+        "responseCode":200
+      },
+      "input":{"shape":"ListPackageDecisionsRequest"},
+      "output":{"shape":"ListPackageDecisionsResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Lists the package decisions made for the calling account, newest first by completedAt. Decisions are retained for 45 days.</p>",
+      "endpoint":{"hostPrefix":"data-"},
+      "readonly":true
+    },
+    "ListSupplyChainPolicies":{
+      "name":"ListSupplyChainPolicies",
+      "http":{
+        "method":"GET",
+        "requestUri":"/supplychain/policies",
+        "responseCode":200
+      },
+      "input":{"shape":"ListSupplyChainPoliciesRequest"},
+      "output":{"shape":"ListSupplyChainPoliciesResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Lists customer-managed and service-managed policies visible to the calling account in the current Region.</p>",
+      "readonly":true
+    },
+    "ListSupplyChainPolicyExceptions":{
+      "name":"ListSupplyChainPolicyExceptions",
+      "http":{
+        "method":"GET",
+        "requestUri":"/supplychain/policy-exceptions",
+        "responseCode":200
+      },
+      "input":{"shape":"ListSupplyChainPolicyExceptionsRequest"},
+      "output":{"shape":"ListSupplyChainPolicyExceptionsResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Lists policy exceptions owned by the calling account in the current Region.</p>",
+      "readonly":true
+    },
+    "ListTagsForResource":{
+      "name":"ListTagsForResource",
+      "http":{
+        "method":"GET",
+        "requestUri":"/tags/{resourceArn}",
+        "responseCode":200
+      },
+      "input":{"shape":"ListTagsForResourceInput"},
+      "output":{"shape":"ListTagsForResourceOutput"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns the tags on a Continuum resource.</p>",
       "readonly":true
     },
     "PutResourcePolicy":{
@@ -554,11 +836,11 @@
       "input":{"shape":"PutResourcePolicyInput"},
       "output":{"shape":"PutResourcePolicyOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"}
       ],
       "documentation":"<p>Creates or replaces the resource policy attached to a Continuum resource.</p>",
@@ -574,13 +856,51 @@
       "input":{"shape":"StartIntegrationAuthorizationInput"},
       "output":{"shape":"StartIntegrationAuthorizationOutput"},
       "errors":[
-        {"shape":"ValidationException"},
         {"shape":"InternalServerException"},
-        {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"}
       ],
-      "documentation":"<p>Starts an OAuth authorization for a new integration and returns the values the caller sends to the provider's authorization endpoint. The authorization belongs to the calling AWS account, can be redeemed once by CreateIntegration from that same account, and expires after ten minutes.</p>"
+      "documentation":"<p>Starts an OAuth authorization for a new Continuum integration. Returns a server-stored OAuth <code>state</code> nonce and the PKCE code challenge for the matching code verifier HoFES retains. The caller sends the state and code challenge to the provider's authorize endpoint; CreateIntegration redeems the authorization code with the matching state.</p>"
+    },
+    "TagResource":{
+      "name":"TagResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/tags/{resourceArn}",
+        "responseCode":204
+      },
+      "input":{"shape":"TagResourceInput"},
+      "output":{"shape":"TagResourceOutput"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Adds tags to a Continuum resource, or changes the values of tags that it already has. Tags that the request doesn't name stay as they are.</p>",
+      "idempotent":true
+    },
+    "UntagResource":{
+      "name":"UntagResource",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/tags/{resourceArn}",
+        "responseCode":204
+      },
+      "input":{"shape":"UntagResourceInput"},
+      "output":{"shape":"UntagResourceOutput"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Removes tags from a Continuum resource. A key that the resource doesn't have is ignored.</p>",
+      "idempotent":true
     },
     "UpdateCollector":{
       "name":"UpdateCollector",
@@ -592,11 +912,11 @@
       "input":{"shape":"UpdateCollectorInput"},
       "output":{"shape":"UpdateCollectorOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"}
       ],
       "documentation":"<p>Updates the customer-controlled mutable properties of a Collector. Only the name and Kubernetes cluster IAM role can be changed.</p>",
@@ -612,14 +932,14 @@
       "input":{"shape":"UpdateEnvironmentInput"},
       "output":{"shape":"UpdateEnvironmentOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"}
       ],
-      "documentation":"<p>Updates the customer-controlled mutable properties of an environment. Only the name, the environment's S3 integration source and repository selections, its scan frequency, its network policy, and its patch creation policy can be changed.</p>",
+      "documentation":"<p>Updates the customer-controlled mutable properties of an environment. Only the name, the environment's S3 integration source and repository selections, its scan frequency, its network policy, its patch creation policy, its focus mode, and its pentest configuration can be changed.</p>",
       "idempotent":true
     },
     "UpdateIntegration":{
@@ -632,15 +952,53 @@
       "input":{"shape":"UpdateIntegrationInput"},
       "output":{"shape":"UpdateIntegrationOutput"},
       "errors":[
-        {"shape":"ValidationException"},
-        {"shape":"InternalServerException"},
         {"shape":"ResourceNotFoundException"},
-        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
         {"shape":"ConflictException"}
       ],
-      "documentation":"<p>Rotates the credentials used by an Amazon S3 integration. Only S3 integrations can be updated; GitHub integrations cannot be modified. The integration's name, provider type, and bucket remain fixed.</p> <p>The caller must have iam:PassRole permission for the supplied role, including when only the external ID changes. Continuum verifies that the role can be assumed with the requested external ID and can access the existing bucket before saving both credentials atomically. Omitting externalId preserves its current value. Repeating both current credentials leaves updatedAt unchanged, but still requires authorization and access validation.</p>",
+      "documentation":"<p>Updates a Continuum integration. Only S3 integrations can be updated today; GitHub integrations cannot be modified. The integration's name, provider type, and bucket remain fixed.</p>",
       "idempotent":true
+    },
+    "UpdateSupplyChainPolicy":{
+      "name":"UpdateSupplyChainPolicy",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/supplychain/policies/{id}",
+        "responseCode":200
+      },
+      "input":{"shape":"UpdateSupplyChainPolicyRequest"},
+      "output":{"shape":"UpdateSupplyChainPolicyResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Updates an existing policy. You can change the description, add rules, and change rules that have no active policy exception. The name can't be changed, existing rules can't be removed, and rules with an active policy exception can't be changed until the exception expires or is deleted. The policy's ID, ARN, and tags don't change.</p>"
+    },
+    "UpdateSupplyChainPolicyException":{
+      "name":"UpdateSupplyChainPolicyException",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/supplychain/policy-exceptions/{id}",
+        "responseCode":200
+      },
+      "input":{"shape":"UpdateSupplyChainPolicyExceptionRequest"},
+      "output":{"shape":"UpdateSupplyChainPolicyExceptionResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Replaces the mutable fields of an active policy exception: the rules it suppresses, the package it applies to, the justification, and the expiry time. The name and the referenced policy can't be changed, and an expired exception can't be updated. The exception's ID, ARN, and tags don't change.</p>"
     }
   },
   "shapes":{
@@ -653,12 +1011,25 @@
           "documentation":"<p>Error description.</p>"
         }
       },
-      "documentation":"<p>The request is not authorized. Verify that your credentials and request signature are valid and that you have permission to perform this action.</p>",
+      "documentation":"<p>You don't have permission to perform this action. Verify that your IAM policy includes the required permissions.</p>",
       "error":{
         "httpStatusCode":403,
         "senderFault":true
       },
       "exception":true
+    },
+    "AdvisoryUrl":{
+      "type":"string",
+      "documentation":"<p>The URL of a security advisory, up to 2,048 characters.</p>",
+      "max":2048,
+      "min":1
+    },
+    "AdvisoryUrlList":{
+      "type":"list",
+      "member":{"shape":"AdvisoryUrl"},
+      "documentation":"<p>Advisory URLs, up to 100.</p>",
+      "max":100,
+      "min":0
     },
     "AffectedPackage":{
       "type":"structure",
@@ -762,7 +1133,7 @@
           "idempotencyToken":true
         },
         "collectorArn":{
-          "shape":"CollectorArn",
+          "shape":"AssociationCollectorArn",
           "documentation":"<p>The ARN of the Collector to associate with this Environment.</p>"
         },
         "collectorDataAccessRoleArn":{
@@ -867,6 +1238,13 @@
       "min":1,
       "pattern":"[!-~]{1,128}"
     },
+    "AssociationCollectorArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of the Collector. Format: arn:{partition}:continuum:{region}:{account}:collectors/{collectorId} The resource-id segment is a fresh, randomly generated identifier assigned when the Collector is created - not a fixed or predictable value.</p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:[a-z0-9-]+:continuum:[a-z0-9-]+:[0-9]{12}:collectors/[a-z0-9]+"
+    },
     "AttackFlowId":{
       "type":"string",
       "documentation":"<p>Identifier of an attack flow within a validation bundle.</p>",
@@ -881,7 +1259,7 @@
     },
     "AuthorizationCode":{
       "type":"string",
-      "documentation":"<p>An OAuth authorization code used during the integration authentication flow.</p>",
+      "documentation":"<p>An OAuth authorization code returned by the provider after the user authorizes.</p>",
       "max":512,
       "min":1,
       "sensitive":true
@@ -903,6 +1281,20 @@
       "max":128,
       "min":1,
       "pattern":"[a-zA-Z0-9_-]+"
+    },
+    "CcvGitLabTargetPath":{
+      "type":"string",
+      "documentation":"<p>The GitLab group or project path (nested, slash-separated), e.g. &quot;my-org/platform/widgets&quot;. Each slash-delimited segment must start with an alphanumeric, so <code>..</code> segments and empty, leading or trailing slashes are rejected.</p>",
+      "max":1024,
+      "min":1,
+      "pattern":"[A-Za-z0-9][A-Za-z0-9._\\-]*(/[A-Za-z0-9][A-Za-z0-9._\\-]*)*"
+    },
+    "ClientToken":{
+      "type":"string",
+      "documentation":"<p>A token that you provide to identify retries of the same request. A UUID works well.</p>",
+      "max":128,
+      "min":1,
+      "pattern":"[!-~]+"
     },
     "CodeConfigurationDetails":{
       "type":"structure",
@@ -1114,6 +1506,71 @@
       "documentation":"<p>The source collected by a Collector. Additional kinds can be added as they become supported; recorder provisioning remains a service detail.</p>",
       "enum":["AWS_COLLECTOR"]
     },
+    "Condition":{
+      "type":"structure",
+      "required":[
+        "signal",
+        "operator"
+      ],
+      "members":{
+        "signal":{
+          "shape":"Signal",
+          "documentation":"<p>The package attribute that the condition tests.</p>"
+        },
+        "operator":{
+          "shape":"Operator",
+          "documentation":"<p>How the signal is compared with the value.</p>"
+        },
+        "value":{
+          "shape":"ConditionValue",
+          "documentation":"<p>The value to compare the signal with. Omit it for the PRESENT operator, which takes no value.</p>"
+        }
+      },
+      "documentation":"<p>A single condition: a signal, an operator, and a value. The service checks that the operator and value are valid for the signal when the policy is created or updated.</p>"
+    },
+    "ConditionList":{
+      "type":"list",
+      "member":{"shape":"Condition"},
+      "documentation":"<p>The conditions of a rule.</p>",
+      "max":20,
+      "min":1
+    },
+    "ConditionScalar":{
+      "type":"string",
+      "documentation":"<p>A condition value, from 1 to 256 characters.</p>",
+      "max":256,
+      "min":1
+    },
+    "ConditionStringSet":{
+      "type":"list",
+      "member":{"shape":"ConditionScalar"},
+      "documentation":"<p>A set of 1 to 20 unique condition values.</p>",
+      "max":20,
+      "min":1
+    },
+    "ConditionValue":{
+      "type":"structure",
+      "members":{
+        "packageIdentity":{
+          "shape":"PackageIdentity",
+          "documentation":"<p>The package to match, for the PACKAGE_IDENTITY signal.</p>"
+        },
+        "severity":{
+          "shape":"InspectorSeverity",
+          "documentation":"<p>An Amazon Inspector severity, for the INSPECTOR_SEVERITY signal.</p>"
+        },
+        "stringValue":{
+          "shape":"ConditionScalar",
+          "documentation":"<p>A single value, for the EQUALS and NOT_EQUALS operators.</p>"
+        },
+        "stringSet":{
+          "shape":"ConditionStringSet",
+          "documentation":"<p>A set of up to 20 values, for the IN operator.</p>"
+        }
+      },
+      "documentation":"<p>The value of a condition. Specify exactly one member, matching the signal and operator: <code>packageIdentity</code> for PACKAGE_IDENTITY with MATCHES, <code>severity</code> for INSPECTOR_SEVERITY with AT_LEAST, EQUALS, or NOT_EQUALS, <code>stringValue</code> for EQUALS or NOT_EQUALS, and <code>stringSet</code> for IN.</p>",
+      "union":true
+    },
     "ConfigRecorderArn":{
       "type":"string",
       "documentation":"<p>ARN of the AWS Config Recorder provisioned by this Collector. Accepts both recorder shapes:</p> <ul> <li>Customer-Managed: ...:config-recorder/{name}</li> <li>Service-Linked: ...:configuration-recorder/{name}/{id} (a service-linked recorder ARN from PutServiceLinkedConfigurationRecorder uses the <code>configuration-recorder</code> resource type and carries a trailing id segment).</li> </ul>",
@@ -1127,10 +1584,10 @@
       "members":{
         "message":{
           "shape":"String",
-          "documentation":"<p>Description of the conflict.</p>"
+          "documentation":"<p>Error description.</p>"
         }
       },
-      "documentation":"<p>The request could not be completed due to a conflict with the current state of the resource.</p>",
+      "documentation":"<p>The request conflicts with the current state of the resource. Check the state of the resource and try again.</p>",
       "error":{
         "httpStatusCode":409,
         "senderFault":true
@@ -1312,7 +1769,7 @@
           "documentation":"<p>Type-specific configuration. Omission creates a code environment with the default operating policy and no sources.</p>"
         }
       },
-      "documentation":"<p>Specifies the name and type-specific configuration of the new environment. Source and operating-policy settings belong to configuration.codeConfiguration.</p>"
+      "documentation":"<p>Specifies the name and type-specific configuration of the new environment. Source and operating-policy settings belong to configuration.codeConfiguration. Pentest settings belong to configuration.pentestConfiguration.</p>"
     },
     "CreateEnvironmentOutput":{
       "type":"structure",
@@ -1351,16 +1808,24 @@
       "members":{
         "clientToken":{
           "shape":"IntegrationClientToken",
-          "documentation":"<p>An optional token identifying one create attempt within the caller's account, Region, and operation. SDKs generate a token when omitted. If a request reaches the service without a token, the service generates one for that request. Each request without a token starts a new attempt. To replay an attempt, supply the same token and identical input. Authorized users and roles in the same account can retry an attempt this way. Token records are retained for eight hours after success or terminal failure, including after deletion of a successfully created integration. Different input with the same token returns ValidationException.</p>",
+          "documentation":"<p>Optional idempotency token identifying one create attempt within the caller's account, Region, and operation. The service treats requests with the same token and identical input as replays of the first attempt.</p>",
           "idempotencyToken":true
         },
         "name":{
           "shape":"IntegrationName",
-          "documentation":"<p>The name for the integration.</p>"
+          "documentation":"<p>Caller-provided name for the new integration. Unique per account.</p>"
         },
         "providerConfiguration":{
           "shape":"ProviderConfiguration",
-          "documentation":"<p>The provider-specific configuration required to create the integration. Only one member may be specified.</p>"
+          "documentation":"<p>Provider-specific configuration. Exactly one union member is set.</p>"
+        },
+        "kmsKeyId":{
+          "shape":"KmsKeyId",
+          "documentation":"<p>Optional customer managed KMS key ID. If present, Continuum provisions a Miyu CMK domain on this key and binds the integration's secrets to it.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>Tags to add to the integration when it's created.</p>"
         }
       },
       "documentation":"<p>Specifies the provider configuration and name for the new integration.</p>"
@@ -1375,18 +1840,199 @@
       "members":{
         "integrationId":{
           "shape":"IntegrationId",
-          "documentation":"<p>The unique identifier of the created integration.</p>"
+          "documentation":"<p>Unique identifier of the created integration.</p>"
         },
         "integrationArn":{
           "shape":"IntegrationArn",
-          "documentation":"<p>The ARN of the created integration.</p>"
+          "documentation":"<p>ARN of the created integration.</p>"
         },
         "createdAt":{
           "shape":"SyntheticTimestamp_date_time",
-          "documentation":"<p>The timestamp when the integration was created.</p>"
+          "documentation":"<p>Time at which the integration was created.</p>"
+        },
+        "kmsKeyId":{
+          "shape":"KmsKeyId",
+          "documentation":"<p>Identifier of the customer managed KMS key, in key ARN form, resolved from the request's kmsKeyId. As in KMS responses, the key ID is returned as the key ARN. Present only when the request supplied kmsKeyId.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags on the integration.</p>"
         }
       },
       "documentation":"<p>Contains the original identifier, ARN, and creation time of the new or replayed integration. A replay can refer to an integration that has since been deleted.</p>"
+    },
+    "CreatePackageDecisionRequest":{
+      "type":"structure",
+      "required":["purl"],
+      "members":{
+        "purl":{
+          "shape":"PackageUrl",
+          "documentation":"<p>The package URL (purl) of the package version to evaluate, such as <code>pkg:npm/lodash@4.17.21</code>.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>Idempotency token. Generated SDKs fill it automatically. Within one hour, the same token with the same parameters returns the original decision, and the same token with different parameters returns ValidationException. Requests without a token are rejected with ValidationException.</p>",
+          "idempotencyToken":true
+        }
+      },
+      "documentation":"<p>Input for <code>CreatePackageDecision</code>.</p>"
+    },
+    "CreatePackageDecisionResponse":{
+      "type":"structure",
+      "required":[
+        "decisionId",
+        "canonicalPurl",
+        "evaluatedAction",
+        "enforcementAction",
+        "enforcementMode",
+        "reason"
+      ],
+      "members":{
+        "decisionId":{
+          "shape":"DecisionId",
+          "documentation":"<p>The ID of the decision. Use it with GetPackageDecision and ListDecisionEvidence.</p>"
+        },
+        "canonicalPurl":{
+          "shape":"PackageUrl",
+          "documentation":"<p>The package URL (purl) that was evaluated, as accepted by the service.</p>"
+        },
+        "evaluatedAction":{
+          "shape":"PackageAction",
+          "documentation":"<p>The result of policy evaluation: DENY when the malicious-package baseline or a deny rule matched and no policy exception suppressed it, otherwise ALLOW.</p>"
+        },
+        "enforcementAction":{
+          "shape":"PackageAction",
+          "documentation":"<p>The action to take. It differs from evaluatedAction only when enforcementMode is AUDIT: evaluatedAction is then DENY and enforcementAction is ALLOW.</p>"
+        },
+        "enforcementMode":{
+          "shape":"EnforcementMode",
+          "documentation":"<p>The strongest enforcement mode among matches that a policy exception didn't suppress: ENFORCE for the malicious-package baseline or an enforced rule, AUDIT for an audit-mode rule. NONE when there is no such match, including when policy exceptions suppressed every match.</p>"
+        },
+        "reason":{
+          "shape":"DecisionReason",
+          "documentation":"<p>Why the decision was made.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>CreatePackageDecision</code>.</p>"
+    },
+    "CreateSupplyChainPolicyExceptionRequest":{
+      "type":"structure",
+      "required":["exception"],
+      "members":{
+        "exception":{
+          "shape":"SupplyChainPolicyException",
+          "documentation":"<p>The exception to create: the policy and rules it suppresses, the package it applies to, a justification, and an expiry time.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>Tags to add to the policy exception when it's created.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>Idempotency token. Generated SDKs fill it automatically. Within one hour, the same token with the same exception returns the exception it created. The same token with a different exception, or after that exception was deleted, returns ConflictException. Tags are not compared, and a repeated create leaves the exception's tags unchanged.</p>",
+          "idempotencyToken":true
+        }
+      },
+      "documentation":"<p>Input for <code>CreateSupplyChainPolicyException</code>.</p>"
+    },
+    "CreateSupplyChainPolicyExceptionResponse":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "exception",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"PolicyExceptionId",
+          "documentation":"<p>Opaque identifier generated by the service.</p>"
+        },
+        "arn":{
+          "shape":"PolicyExceptionArn",
+          "documentation":"<p>The ARN of the policy exception.</p>"
+        },
+        "exception":{
+          "shape":"SupplyChainPolicyException",
+          "documentation":"<p>The policy exception as stored.</p>"
+        },
+        "status":{
+          "shape":"ExceptionStatus",
+          "documentation":"<p>Computed from expiresAt at read time.</p>"
+        },
+        "createdAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy exception was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy exception was last updated. Equal to createdAt for a new exception.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags on the policy exception.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>CreateSupplyChainPolicyException</code>.</p>"
+    },
+    "CreateSupplyChainPolicyRequest":{
+      "type":"structure",
+      "required":["policy"],
+      "members":{
+        "policy":{
+          "shape":"SupplyChainPolicy",
+          "documentation":"<p>The policy to create: its name, description, and rules.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>Tags to add to the policy when it's created.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>Idempotency token. Generated SDKs fill it automatically. Within one hour, the same token with the same policy returns the policy it created. The same token with a different policy, or after that policy was deleted, returns ConflictException. Tags are not compared, and a repeated create leaves the policy's tags unchanged.</p>",
+          "idempotencyToken":true
+        }
+      },
+      "documentation":"<p>Input for <code>CreateSupplyChainPolicy</code>.</p>"
+    },
+    "CreateSupplyChainPolicyResponse":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "policy",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"PolicyId",
+          "documentation":"<p>Opaque identifier generated by the service.</p>"
+        },
+        "arn":{
+          "shape":"PolicyArn",
+          "documentation":"<p>The ARN of the policy.</p>"
+        },
+        "policy":{
+          "shape":"SupplyChainPolicy",
+          "documentation":"<p>The policy as stored.</p>"
+        },
+        "createdAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy was last updated. Equal to createdAt for a new policy.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags on the policy.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>CreateSupplyChainPolicy</code>.</p>"
     },
     "CveId":{
       "type":"string",
@@ -1406,6 +2052,61 @@
       "documentation":"<p>CWE identifiers classifying a finding.</p>",
       "max":64,
       "min":0
+    },
+    "CweList":{
+      "type":"list",
+      "member":{"shape":"CweNumber"},
+      "documentation":"<p>CWE numbers, up to 100.</p>",
+      "max":100,
+      "min":0
+    },
+    "CweNumber":{
+      "type":"integer",
+      "documentation":"<p>CWE number, such as 79 or 1333.</p>",
+      "box":true,
+      "min":1
+    },
+    "DecisionEvidence":{
+      "type":"structure",
+      "members":{
+        "mandatoryBaseline":{
+          "shape":"MandatoryBaselineEvidence",
+          "documentation":"<p>The service-managed malicious-package baseline matched the package.</p>"
+        },
+        "policyRuleMatch":{
+          "shape":"PolicyRuleMatchEvidence",
+          "documentation":"<p>A rule in one of your policies matched the package.</p>"
+        },
+        "policyException":{
+          "shape":"PolicyExceptionEvidence",
+          "documentation":"<p>A policy exception suppressed one or more matching rules.</p>"
+        }
+      },
+      "documentation":"<p>One item of evidence recorded for a decision. Exactly one member is set.</p>",
+      "union":true
+    },
+    "DecisionEvidencePage":{
+      "type":"list",
+      "member":{"shape":"DecisionEvidence"},
+      "documentation":"<p>A page of decision evidence.</p>",
+      "max":100,
+      "min":0
+    },
+    "DecisionId":{
+      "type":"string",
+      "documentation":"<p>The ID of a package decision, generated by the service.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z0-9]+"
+    },
+    "DecisionReason":{
+      "type":"string",
+      "documentation":"<p>Why a decision was made.</p>",
+      "enum":[
+        "NO_DENY_MATCH",
+        "MALICIOUS_PACKAGE",
+        "POLICY_RULE_MATCHED"
+      ]
     },
     "DeleteCollectorInput":{
       "type":"structure",
@@ -1446,6 +2147,67 @@
       },
       "documentation":"<p>Specifies the integration to delete.</p>"
     },
+    "DeleteSupplyChainPolicyExceptionRequest":{
+      "type":"structure",
+      "required":["id"],
+      "members":{
+        "id":{
+          "shape":"PolicyExceptionId",
+          "documentation":"<p>The ID of the policy exception to delete.</p>",
+          "location":"uri",
+          "locationName":"id"
+        }
+      },
+      "documentation":"<p>Input for <code>DeleteSupplyChainPolicyException</code>.</p>"
+    },
+    "DeleteSupplyChainPolicyRequest":{
+      "type":"structure",
+      "required":["id"],
+      "members":{
+        "id":{
+          "shape":"PolicyId",
+          "documentation":"<p>The ID of the policy to delete.</p>",
+          "location":"uri",
+          "locationName":"id"
+        }
+      },
+      "documentation":"<p>Input for <code>DeleteSupplyChainPolicy</code>.</p>"
+    },
+    "DeliveredChangeRequest":{
+      "type":"structure",
+      "required":[
+        "state",
+        "checkedAt"
+      ],
+      "members":{
+        "state":{
+          "shape":"DeliveredChangeRequestState",
+          "documentation":"<p>Whether the pull or merge request is still open, was merged, or was closed without being merged.</p>"
+        },
+        "mergedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>When it was merged. Present only when <code>state</code> is MERGED and the provider reported the time.</p>"
+        },
+        "closedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>When it was closed, merged or not. Absent while it is open.</p>"
+        },
+        "checkedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>When Continuum last read it from the provider.</p>"
+        }
+      },
+      "documentation":"<p>The state of a delivered pull or merge request, as Continuum last read it from GitHub or GitLab. Continuum reads it again each time a scan of the environment is queued.</p>"
+    },
+    "DeliveredChangeRequestState":{
+      "type":"string",
+      "documentation":"<p>The state of a delivered pull or merge request.</p>",
+      "enum":[
+        "OPEN",
+        "MERGED",
+        "CLOSED"
+      ]
+    },
     "DeliveryGitCommitSha":{
       "type":"string",
       "max":40,
@@ -1469,7 +2231,7 @@
     },
     "DeliveryReason":{
       "type":"string",
-      "documentation":"<p>Cause of a PATCH delivery's current state; used only by DeliveryState.reason. These are outcomes of one delivery lifecycle, not shared operation error enums. The two existing skip-code wire values are retained for compatibility.</p>",
+      "documentation":"<p>Cause of a PATCH delivery's current state. Stored on DeliveryState.reason and summarized on IssuePatchDelivery for failed and skipped deliveries. These are outcomes of one delivery lifecycle, not shared operation error enums. The two existing skip-code wire values are retained for compatibility.</p>",
       "enum":[
         "ARTIFACT_READ_FAILED",
         "ARTIFACT_SOURCE_MISMATCH",
@@ -1551,7 +2313,23 @@
         "UNKNOWN_SOURCE_PROVIDER",
         "UNSUPPORTED_ENVIRONMENT_SCHEMA",
         "github_destination_not_enabled",
-        "patch_creation_policy_disabled"
+        "patch_creation_policy_disabled",
+        "GITHUB_ACCESS_LOST",
+        "GITHUB_INSTALLATION_NOT_FOUND",
+        "GITLAB_ACCESS_DENIED",
+        "GITLAB_BASE_NOT_FOUND",
+        "GITLAB_BRANCH_CONFLICT",
+        "GITLAB_BRANCH_PROTECTED",
+        "GITLAB_NOT_FOUND",
+        "GITLAB_PROJECT_CHANGED",
+        "GITLAB_PROJECT_NOT_FOUND",
+        "GITLAB_RATE_LIMITED",
+        "GITLAB_REQUEST_FAILED",
+        "GITLAB_REQUEST_REJECTED",
+        "GITLAB_RESPONSE_INVALID",
+        "INVALID_GITLAB_PROVENANCE",
+        "gitlab_destination_not_enabled",
+        "GITHUB_BRANCH_CREATION_REFUSED"
       ]
     },
     "DeliveryStatus":{
@@ -1569,6 +2347,17 @@
       "max":1024,
       "min":1
     },
+    "DenyWhen":{
+      "type":"structure",
+      "required":["allOf"],
+      "members":{
+        "allOf":{
+          "shape":"ConditionList",
+          "documentation":"<p>The conditions, from 1 to 20. All of them must be true for the rule to match.</p>"
+        }
+      },
+      "documentation":"<p>The conditions of a rule. All of them must be true for the rule to match.</p>"
+    },
     "DestinationTarget":{
       "type":"structure",
       "members":{
@@ -1579,6 +2368,10 @@
         "github":{
           "shape":"GitHubTarget",
           "documentation":"<p>The GitHub repository the patch is delivered to, including the pull request once it is opened.</p>"
+        },
+        "gitlab":{
+          "shape":"GitLabTarget",
+          "documentation":"<p>The GitLab project the patch is delivered to, including the merge request once it is opened.</p>"
         }
       },
       "documentation":"<p>Identity only. Future providers may add union members without duplicating state.</p>",
@@ -1598,7 +2391,7 @@
           "locationName":"environmentId"
         },
         "collectorArn":{
-          "shape":"CollectorArn",
+          "shape":"AssociationCollectorArn",
           "documentation":"<p>The ARN of the Collector to disassociate from this Environment.</p>"
         }
       },
@@ -1627,6 +2420,22 @@
       "type":"double",
       "box":true
     },
+    "Ecosystem":{
+      "type":"string",
+      "documentation":"<p>A package ecosystem in lowercase, such as <code>npm</code> or <code>pypi</code>.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z][a-z0-9-]*"
+    },
+    "EnforcementMode":{
+      "type":"string",
+      "documentation":"<p>The enforcement mode that applied to a decision.</p>",
+      "enum":[
+        "NONE",
+        "AUDIT",
+        "ENFORCE"
+      ]
+    },
     "EnvironmentArn":{
       "type":"string",
       "documentation":"<p>The Amazon Resource Name (ARN) of an Environment resource, of the form arn:{partition}:continuum:{region}:{account}:environments/{environmentId}.</p>",
@@ -1648,6 +2457,14 @@
         "patchCreationPolicy":{
           "shape":"PatchCreationPolicy",
           "documentation":"<p>Whether Continuum creates a patch for a proposed remediation. Defaults to DISABLED.</p>"
+        },
+        "focusMode":{
+          "shape":"FocusMode",
+          "documentation":"<p>Which findings Continuum pursues, by the severity reported when the finding is created. Defaults to COMPREHENSIVE.</p>"
+        },
+        "issueBudget":{
+          "shape":"IssueBudget",
+          "documentation":"<p>Caps the new issues each scan may start. Absent, or maxIssuesPerScan 0, means no cap. A change takes effect at the next scan.</p>"
         }
       },
       "documentation":"<p>Environment-level operating policy.</p>"
@@ -1737,7 +2554,7 @@
         },
         "repository":{
           "shape":"RepositoryName",
-          "documentation":"<p>Repository selected from that integration in owner/repository form.</p>"
+          "documentation":"<p>Repository selected from that integration: owner/repository for GitHub, or the project's full (possibly nested) path for GitLab.</p>"
         },
         "defaultBranch":{
           "shape":"RepositoryBranch",
@@ -1824,6 +2641,21 @@
       "documentation":"<p>A human-readable message providing additional context about the current environment status.</p>",
       "max":1024,
       "min":1
+    },
+    "ExceptionName":{
+      "type":"string",
+      "documentation":"<p>The display name of a policy exception: 1 to 128 characters, starting with a letter or digit, and made of letters, digits, underscores, periods, and hyphens.</p>",
+      "max":128,
+      "min":1,
+      "pattern":"[a-zA-Z0-9][a-zA-Z0-9_.-]*"
+    },
+    "ExceptionStatus":{
+      "type":"string",
+      "documentation":"<p>The lifecycle status of a policy exception, computed from expiresAt when the exception is read.</p>",
+      "enum":[
+        "ACTIVE",
+        "EXPIRED"
+      ]
     },
     "ExploitEffect":{
       "type":"string",
@@ -2091,12 +2923,13 @@
     },
     "FindingStatus":{
       "type":"string",
-      "documentation":"<p>The lifecycle status of a finding as it moves through Continuum's processing pipeline. CONFIRMED and DISCARDED are terminal states -- a CONFIRMED finding is promoted into a separate Issue (not yet implemented), which owns the subsequent remediation lifecycle; the finding's own status does not change after that.</p>",
+      "documentation":"<p>The lifecycle status of a finding as it moves through Continuum's processing pipeline. CONFIRMED, DISCARDED and NOT_PURSUED are terminal states -- a CONFIRMED finding is promoted into a separate Issue (not yet implemented), which owns the subsequent remediation lifecycle; the finding's own status does not change after that. Clients must tolerate status values added in the future.</p>",
       "enum":[
         "SUBMITTED",
         "VALIDATING",
         "CONFIRMED",
-        "DISCARDED"
+        "DISCARDED",
+        "NOT_PURSUED"
       ]
     },
     "FindingStatusMessage":{
@@ -2212,6 +3045,10 @@
         "filePath":{
           "shape":"FindingFilePath",
           "documentation":"<p>The file the finding is about, when it has a code location.</p>"
+        },
+        "notPursuedReason":{
+          "shape":"NotPursuedReason",
+          "documentation":"<p>May be present when status is NOT_PURSUED: why Continuum did not pursue it. Only findings submitted with CreateCodeFinding are listed when not pursued, so in practice FOCUS_MODE.</p>"
         }
       },
       "documentation":"<p>A summary of a finding returned in list responses. Shares FindingLifecycleFields with the read operations so the list and get projections cannot drift. Carries a lean content subset -- fetch the finding for its full contents.</p>"
@@ -2374,6 +3211,14 @@
       "member":{"shape":"FlowVerdict"},
       "max":50,
       "min":1
+    },
+    "FocusMode":{
+      "type":"string",
+      "documentation":"<p>Policy governing which findings Continuum pursues.</p> <p>This selects promotion scope, not finding visibility. In FOCUSED a finding that is not pursued is still created and still readable through GetCodeFinding and ListCodeFindings, reporting the severity its producer assigned, with status NOT_PURSUED. Continuum does not create an issue for it, so no exploitability validation, severity scoring or remediation runs.</p> <p>The policy is applied once, when a finding is created, using the environment's focus mode at that moment and the severity reported on the finding. It is never reapplied to existing findings: a finding not pursued under FOCUSED is not pursued later after a change to COMPREHENSIVE, and a finding waiting for a successful build follows the focus mode in force when it was created. A change affects only findings created after it.</p>",
+      "enum":[
+        "COMPREHENSIVE",
+        "FOCUSED"
+      ]
     },
     "GetCodeFindingInput":{
       "type":"structure",
@@ -2607,6 +3452,10 @@
         "completedAt":{
           "shape":"SyntheticTimestamp_date_time",
           "documentation":"<p>When processing finished, whether by creating an issue or discarding. Absent while the finding is still in flight.</p>"
+        },
+        "notPursuedReason":{
+          "shape":"NotPursuedReason",
+          "documentation":"<p>May be present when status is NOT_PURSUED: why Continuum did not pursue it. Only findings submitted with CreateCodeFinding are returned when not pursued, so in practice FOCUS_MODE.</p>"
         }
       },
       "documentation":"<p>Contains the current state and details of the requested finding. Which type-specific members are populated depends on <code>type</code>.</p>"
@@ -3033,9 +3882,78 @@
         "updatedAt":{
           "shape":"SyntheticTimestamp_date_time",
           "documentation":"<p>The timestamp when the integration was last updated.</p>"
+        },
+        "kmsKeyId":{
+          "shape":"KmsKeyId",
+          "documentation":"<p>Customer managed KMS key ID, if the integration was created with one.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags on the integration.</p>"
         }
       },
       "documentation":"<p>Contains metadata for the requested integration.</p>"
+    },
+    "GetPackageDecisionRequest":{
+      "type":"structure",
+      "required":["decisionId"],
+      "members":{
+        "decisionId":{
+          "shape":"DecisionId",
+          "documentation":"<p>The ID of the decision, as returned by CreatePackageDecision.</p>",
+          "location":"uri",
+          "locationName":"decisionId"
+        }
+      },
+      "documentation":"<p>Input for <code>GetPackageDecision</code>.</p>"
+    },
+    "GetPackageDecisionResponse":{
+      "type":"structure",
+      "required":[
+        "decisionId",
+        "evaluatedAt",
+        "completedAt",
+        "canonicalPurl",
+        "evaluatedAction",
+        "enforcementAction",
+        "enforcementMode",
+        "reason"
+      ],
+      "members":{
+        "decisionId":{
+          "shape":"DecisionId",
+          "documentation":"<p>The ID of the decision.</p>"
+        },
+        "evaluatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the package was evaluated. Policy exceptions are applied based on this time.</p>"
+        },
+        "completedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the decision was recorded.</p>"
+        },
+        "canonicalPurl":{
+          "shape":"PackageUrl",
+          "documentation":"<p>The package URL (purl) that was evaluated, as accepted by the service.</p>"
+        },
+        "evaluatedAction":{
+          "shape":"PackageAction",
+          "documentation":"<p>The result of policy evaluation: DENY when the malicious-package baseline or a deny rule matched and no policy exception suppressed it, otherwise ALLOW.</p>"
+        },
+        "enforcementAction":{
+          "shape":"PackageAction",
+          "documentation":"<p>The action the caller was told to take. It differs from evaluatedAction only when enforcementMode is AUDIT.</p>"
+        },
+        "enforcementMode":{
+          "shape":"EnforcementMode",
+          "documentation":"<p>The strongest enforcement mode among matches that a policy exception didn't suppress: ENFORCE for the malicious-package baseline or an enforced rule, AUDIT for an audit-mode rule. NONE when there is no such match, including when policy exceptions suppressed every match.</p>"
+        },
+        "reason":{
+          "shape":"DecisionReason",
+          "documentation":"<p>Why the decision was made.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>GetPackageDecision</code>.</p>"
     },
     "GetResourcePolicyInput":{
       "type":"structure",
@@ -3064,6 +3982,200 @@
       },
       "documentation":"<p>Contains the resource policy.</p>"
     },
+    "GetSupplyChainManagedPolicyRequest":{
+      "type":"structure",
+      "required":["id"],
+      "members":{
+        "id":{
+          "shape":"ManagedPolicyId",
+          "documentation":"<p>The ID of the service-managed policy. ListSupplyChainPolicies returns the IDs.</p>",
+          "location":"uri",
+          "locationName":"id"
+        }
+      },
+      "documentation":"<p>Input for <code>GetSupplyChainManagedPolicy</code>.</p>"
+    },
+    "GetSupplyChainManagedPolicyResponse":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "managedBy",
+        "policy"
+      ],
+      "members":{
+        "id":{
+          "shape":"ManagedPolicyId",
+          "documentation":"<p>The ID of the service-managed policy.</p>"
+        },
+        "arn":{
+          "shape":"ManagedPolicyArn",
+          "documentation":"<p>The ARN of the service-managed policy.</p>"
+        },
+        "managedBy":{
+          "shape":"ServicePrincipal",
+          "documentation":"<p>The AWS service that manages the policy, as a service principal.</p>"
+        },
+        "policy":{
+          "shape":"SupplyChainPolicy",
+          "documentation":"<p>The name, description, and rules of the policy.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>GetSupplyChainManagedPolicy</code>.</p>"
+    },
+    "GetSupplyChainPolicyExceptionRequest":{
+      "type":"structure",
+      "required":["id"],
+      "members":{
+        "id":{
+          "shape":"PolicyExceptionId",
+          "documentation":"<p>The ID of the policy exception.</p>",
+          "location":"uri",
+          "locationName":"id"
+        }
+      },
+      "documentation":"<p>Input for <code>GetSupplyChainPolicyException</code>.</p>"
+    },
+    "GetSupplyChainPolicyExceptionResponse":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "exception",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"PolicyExceptionId",
+          "documentation":"<p>The ID of the policy exception.</p>"
+        },
+        "arn":{
+          "shape":"PolicyExceptionArn",
+          "documentation":"<p>The ARN of the policy exception.</p>"
+        },
+        "exception":{
+          "shape":"SupplyChainPolicyException",
+          "documentation":"<p>The definition of the policy exception.</p>"
+        },
+        "status":{
+          "shape":"ExceptionStatus",
+          "documentation":"<p>Computed from expiresAt at read time.</p>"
+        },
+        "createdAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy exception was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy exception was last updated.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags on the policy exception.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>GetSupplyChainPolicyException</code>.</p>"
+    },
+    "GetSupplyChainPolicyRequest":{
+      "type":"structure",
+      "required":["id"],
+      "members":{
+        "id":{
+          "shape":"PolicyId",
+          "documentation":"<p>The ID of the policy.</p>",
+          "location":"uri",
+          "locationName":"id"
+        }
+      },
+      "documentation":"<p>Input for <code>GetSupplyChainPolicy</code>.</p>"
+    },
+    "GetSupplyChainPolicyResponse":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "policy",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"PolicyId",
+          "documentation":"<p>The ID of the policy.</p>"
+        },
+        "arn":{
+          "shape":"PolicyArn",
+          "documentation":"<p>The ARN of the policy.</p>"
+        },
+        "policy":{
+          "shape":"SupplyChainPolicy",
+          "documentation":"<p>The name, description, and rules of the policy.</p>"
+        },
+        "createdAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy was last updated.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags on the policy.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>GetSupplyChainPolicy</code>.</p>"
+    },
+    "GetVulnerabilityRequest":{
+      "type":"structure",
+      "required":["vulnerabilityId"],
+      "members":{
+        "vulnerabilityId":{
+          "shape":"VulnerabilityId",
+          "documentation":"<p>The vulnerability ID, such as CVE-2024-1234 or an ID from MandatoryBaselineEvidence.vulnerabilityIds.</p>",
+          "location":"uri",
+          "locationName":"vulnerabilityId"
+        }
+      },
+      "documentation":"<p>Input for <code>GetVulnerability</code>.</p>"
+    },
+    "GetVulnerabilityResponse":{
+      "type":"structure",
+      "required":["id"],
+      "members":{
+        "id":{
+          "shape":"VulnerabilityId",
+          "documentation":"<p>The vulnerability ID.</p>"
+        },
+        "malicious":{
+          "shape":"Boolean",
+          "documentation":"<p>Whether Amazon Inspector classifies this vulnerability as malicious.</p>"
+        },
+        "severity":{
+          "shape":"VulnerabilitySeverity",
+          "documentation":"<p>Amazon Inspector's severity rating.</p>"
+        },
+        "analysisState":{
+          "shape":"VulnerabilityAnalysisState",
+          "documentation":"<p>Amazon Inspector's analysis state.</p>"
+        },
+        "description":{
+          "shape":"VulnerabilityDescription",
+          "documentation":"<p>A description of the vulnerability.</p>"
+        },
+        "cwes":{
+          "shape":"CweList",
+          "documentation":"<p>The CWE numbers of the weaknesses behind the vulnerability.</p>"
+        },
+        "advisoryUrls":{
+          "shape":"AdvisoryUrlList",
+          "documentation":"<p>URLs of advisories that describe the vulnerability.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>GetVulnerability</code>.</p>"
+    },
     "GitHubAuthorizationConfiguration":{
       "type":"structure",
       "required":[
@@ -3073,15 +4185,15 @@
       "members":{
         "authorizationCode":{
           "shape":"AuthorizationCode",
-          "documentation":"<p>The OAuth authorization code returned by GitHub after the user authorizes the application.</p>"
+          "documentation":"<p>OAuth authorization code returned by GitHub after the user authorizes the application.</p>"
         },
         "state":{
           "shape":"OAuthState",
-          "documentation":"<p>The <code>state</code> returned by GitHub in the OAuth callback. It must be the state that StartIntegrationAuthorization returned to the same AWS account, and the authorization request must have sent that call's codeChallenge. The state can be redeemed once. A stage that enforces authorization sessions rejects a missing, expired, already used, or other-account state with ValidationException; restart the authorization with StartIntegrationAuthorization.</p>"
+          "documentation":"<p>Opaque <code>state</code> echoed back by GitHub in its OAuth callback. Must match the state that StartIntegrationAuthorization returned to the same AWS account; the authorization request must have sent that call's codeChallenge. The state can be redeemed once.</p>"
         },
         "redirectUrl":{
           "shape":"RedirectUrl",
-          "documentation":"<p>The redirect URL used to obtain the authorization code. Must match one of the redirect URLs registered on the GitHub App. If omitted, the App's default redirect URL is used. Not stored or returned after creation.</p>"
+          "documentation":"<p>Optional redirect URL used to obtain the authorization code. Must match one of the redirect URLs registered on the GitHub App. If omitted, the App's default redirect URL is used. Not stored or returned.</p>"
         }
       },
       "documentation":"<p>Write-only OAuth credentials used to authorize a GitHub.com integration. Not stored or returned after creation.</p>"
@@ -3096,7 +4208,7 @@
         },
         "organizationName":{
           "shape":"GitHubOrganizationName",
-          "documentation":"<p>The name of the GitHub organization to associate with the integration. If not specified, the integration is associated with the authenticated user's personal account.</p>"
+          "documentation":"<p>Optional name of the GitHub organization to associate with the integration. If omitted, the integration is associated with the authenticated user's personal account.</p>"
         }
       },
       "documentation":"<p>Configuration for a GitHub.com integration using the OAuth authorization code flow.</p>"
@@ -3113,7 +4225,7 @@
     },
     "GitHubOrganizationName":{
       "type":"string",
-      "documentation":"<p>The name of a GitHub organization.</p>",
+      "documentation":"<p>GitHub organization name.</p>",
       "max":39,
       "min":1,
       "pattern":"[a-zA-Z0-9]([a-zA-Z0-9\\-]*[a-zA-Z0-9])?"
@@ -3146,7 +4258,7 @@
     },
     "GitLabAccessToken":{
       "type":"string",
-      "documentation":"<p>A write-only GitLab access token (personal, group or project access token). A type-agnostic bearer token; not stored or returned after creation.</p>",
+      "documentation":"<p>GitLab access token (personal, group or project). Write-only; not stored or returned.</p>",
       "max":512,
       "min":1,
       "sensitive":true
@@ -3162,7 +4274,7 @@
       "members":{
         "instanceUrl":{
           "shape":"GitLabInstanceUrl",
-          "documentation":"<p>The HTTPS base URL of the GitLab instance (gitlab.com or self-managed).</p>"
+          "documentation":"<p>HTTPS base URL of the GitLab instance (gitlab.com or self-managed).</p>"
         },
         "targetType":{
           "shape":"GitLabTargetType",
@@ -3170,11 +4282,11 @@
         },
         "targetPath":{
           "shape":"GitLabTargetPath",
-          "documentation":"<p>The group or project path the integration targets.</p>"
+          "documentation":"<p>Group or project path the integration targets.</p>"
         },
         "accessToken":{
           "shape":"GitLabAccessToken",
-          "documentation":"<p>The GitLab access token (personal, group or project). Write-only; not stored or returned after creation. If the token carries the self-rotate scope, rotation is opted in and Continuum manages the token thereafter.</p>"
+          "documentation":"<p>GitLab access token. Write-only; not stored or returned after creation.</p>"
         }
       },
       "documentation":"<p>Configuration for a GitLab integration using a pasted access token.</p>"
@@ -3213,21 +4325,50 @@
     },
     "GitLabInstanceUrl":{
       "type":"string",
-      "documentation":"<p>The HTTPS base URL of the GitLab instance (gitlab.com or a self-managed instance).</p>",
+      "documentation":"<p>HTTPS base URL of the GitLab instance (gitlab.com or a self-managed instance).</p>",
       "max":2083,
       "min":9,
       "pattern":"https://\\S+"
     },
+    "GitLabMergeRequestUri":{
+      "type":"string",
+      "max":8192,
+      "min":1,
+      "pattern":"https://[^\\s]+"
+    },
+    "GitLabTarget":{
+      "type":"structure",
+      "required":["projectPath"],
+      "members":{
+        "projectPath":{
+          "shape":"CcvGitLabTargetPath",
+          "documentation":"<p>The project's full path (for example <code>group/subgroup/project</code>) as the Build recorded it.</p>"
+        },
+        "mergeRequestNumber":{
+          "shape":"DeliveryPullRequestNumber",
+          "documentation":"<p>Project-scoped merge request number assigned by GitLab (the <code>!N</code> it shows; its API calls it the IID).</p>"
+        },
+        "mergeRequestUri":{
+          "shape":"GitLabMergeRequestUri",
+          "documentation":"<p>Canonical HTTPS URL returned by GitLab for the opened merge request. Absent until publication has returned a merge request.</p>"
+        },
+        "headSha":{
+          "shape":"DeliveryGitCommitSha",
+          "documentation":"<p>The head commit SHA of the merge request. Absent until the merge request is opened.</p>"
+        }
+      },
+      "documentation":"<p>The GitLab project a patch is delivered to, and the merge request that carries it once opened.</p>"
+    },
     "GitLabTargetPath":{
       "type":"string",
-      "documentation":"<p>The GitLab group or project path (nested, slash-separated), e.g. &quot;my-org/platform/widgets&quot;. Each slash-delimited segment must start with an alphanumeric, so <code>..</code> segments and empty, leading or trailing slashes are rejected.</p>",
+      "documentation":"<p>GitLab group or project path (nested, slash-separated), e.g. \"my-org/platform/widgets\".</p>",
       "max":1024,
       "min":1,
       "pattern":"[A-Za-z0-9][A-Za-z0-9._\\-]*(/[A-Za-z0-9][A-Za-z0-9._\\-]*)*"
     },
     "GitLabTargetType":{
       "type":"string",
-      "documentation":"<p>Whether the GitLab integration targets an entire group or a single project.</p>",
+      "documentation":"<p>Whether a GitLab integration targets an entire group or a single project.</p>",
       "enum":[
         "GROUP",
         "PROJECT"
@@ -3241,20 +4382,31 @@
         "NONE"
       ]
     },
+    "InspectorSeverity":{
+      "type":"string",
+      "documentation":"<p>An Amazon Inspector severity. UNTRIAGED is valid only with EQUALS and IN; it is rejected with AT_LEAST and NOT_EQUALS.</p>",
+      "enum":[
+        "LOW",
+        "MEDIUM",
+        "HIGH",
+        "CRITICAL",
+        "UNTRIAGED"
+      ]
+    },
     "Integer":{
       "type":"integer",
       "box":true
     },
     "IntegrationArn":{
       "type":"string",
-      "documentation":"<p>The Amazon Resource Name (ARN) of an Integration resource, of the form arn:{partition}:continuum:{region}:{account}:integrations/{integrationId}.</p>",
+      "documentation":"<p>ARN of a Continuum integration, of the form arn:{partition}:continuum:{region}:{account}:integrations/{integrationId}.</p>",
       "max":1011,
       "min":1,
-      "pattern":"arn:[a-z0-9-]+:continuum:[a-z0-9-]+:[0-9]{12}:integrations/[a-z0-9]+"
+      "pattern":"arn:[a-z0-9-]+:continuum:[a-z0-9-]+:[0-9]{12}:integrations/[a-z0-9-]+"
     },
     "IntegrationAuthorizationProviderType":{
       "type":"string",
-      "documentation":"<p>A provider whose OAuth authorization can be started with StartIntegrationAuthorization.</p>",
+      "documentation":"<p>Provider accepted by StartIntegrationAuthorization. The authorization code the provider returns is redeemed by CreateIntegration's matching arm.</p>",
       "enum":["GITHUB"]
     },
     "IntegrationClientToken":{
@@ -3266,14 +4418,14 @@
     },
     "IntegrationId":{
       "type":"string",
-      "documentation":"<p>The unique identifier for an Integration resource.</p>",
+      "documentation":"<p>Unique identifier of a Continuum integration.</p>",
       "max":64,
       "min":1,
-      "pattern":"[a-z0-9]+"
+      "pattern":"[a-z0-9-]+"
     },
     "IntegrationName":{
       "type":"string",
-      "documentation":"<p>The name for an integration.</p>",
+      "documentation":"<p>Caller-provided name of a Continuum integration.</p>",
       "max":255,
       "min":1
     },
@@ -3294,7 +4446,7 @@
     },
     "IntegrationS3RoleArn":{
       "type":"string",
-      "documentation":"<p>IAM role assumed by Continuum to read a customer-managed S3 integration.</p>",
+      "documentation":"<p>IAM role Continuum assumes to read from a customer-managed S3 bucket.</p>",
       "max":1011,
       "min":1,
       "pattern":"arn:[a-z0-9-]+:iam::[0-9]{12}:role/[a-zA-Z0-9_+=,.@/-]+"
@@ -3343,13 +4495,17 @@
         "updatedAt":{
           "shape":"SyntheticTimestamp_date_time",
           "documentation":"<p>The timestamp when the integration was last updated.</p>"
+        },
+        "kmsKeyId":{
+          "shape":"KmsKeyId",
+          "documentation":"<p>ARN of the customer managed KMS key, if the integration was created with one.</p>"
         }
       },
-      "documentation":"<p>A summary of an integration returned in list responses.</p>"
+      "documentation":"<p>Summary of a Continuum integration returned in list responses.</p>"
     },
     "IntegrationType":{
       "type":"string",
-      "documentation":"<p>The immutable provider type for an integration.</p>",
+      "documentation":"<p>Provider type for a Continuum integration.</p>",
       "enum":[
         "GITHUB",
         "GITLAB",
@@ -3365,7 +4521,7 @@
           "documentation":"<p>Error description.</p>"
         }
       },
-      "documentation":"<p>The request couldn't be processed because of an internal server issue. Try again later. If the problem persists, contact AWS Support.</p>",
+      "documentation":"<p>An unexpected error occurred on the server. Try the request again.</p>",
       "error":{"httpStatusCode":500},
       "exception":true,
       "fault":true,
@@ -3492,6 +4648,17 @@
         "PATCH"
       ]
     },
+    "IssueBudget":{
+      "type":"structure",
+      "required":["maxIssuesPerScan"],
+      "members":{
+        "maxIssuesPerScan":{
+          "shape":"MaxIssuesPerScan",
+          "documentation":"<p>Maximum new issues per scan, 1 to 1000. 0 removes the cap.</p>"
+        }
+      },
+      "documentation":"<p>Per-scan cap on new issues. When a scan produces more pursued findings than the cap, Continuum starts issues for the highest-ranked findings (severity, then CVSS base score) after the scan completes, and records the rest as NOT_PURSUED with notPursuedReason ISSUE_BUDGET. Like scan-produced findings not pursued because of the focus mode, those findings are retained by the service but are not returned by GetCodeFinding or ListCodeFindings. The cap applies only to findings a scan produces, never to findings submitted with CreateCodeFinding. 0 removes the cap. The cap in force when a scan starts applies to that scan; a change takes effect at the next scan.</p>"
+    },
     "IssueConfidence":{
       "type":"integer",
       "documentation":"<p>The likelihood that this issue is a true positive, expressed as a percentage (0-100). Distinct from severity, which measures impact rather than likelihood. Continuum sets this value; callers can't set it.</p>",
@@ -3555,6 +4722,10 @@
         "failureReasons":{
           "shape":"IssuePatchDeliveryFailureReasons",
           "documentation":"<p>Distinct reasons of the failed deliveries, in ascending order. Present only when failedCount is greater than zero.</p>"
+        },
+        "skippedReasons":{
+          "shape":"IssuePatchDeliverySkippedReasons",
+          "documentation":"<p>Distinct modeled reasons of the skipped deliveries, in ascending order. Absent when no skipped delivery has a reason.</p>"
         }
       },
       "documentation":"<p>Customer delivery of the patches Continuum produced for an issue, summarized across the issue's PATCH artifacts when the issue is read. Each artifact keeps its own <code>delivery.destination</code> with the full detail; this summary lets a caller see a failed delivery without listing artifacts.</p>"
@@ -3565,6 +4736,10 @@
       "min":0
     },
     "IssuePatchDeliveryFailureReasons":{
+      "type":"list",
+      "member":{"shape":"DeliveryReason"}
+    },
+    "IssuePatchDeliverySkippedReasons":{
       "type":"list",
       "member":{"shape":"DeliveryReason"}
     },
@@ -3699,6 +4874,18 @@
       "type":"string",
       "documentation":"<p>A free-form synopsis of the issue: reasoning, evidence references, and completion criteria. Supplementary evidence and provenance belong in issue artifacts (added via a separate operation) rather than duplicated here.</p>",
       "max":4096,
+      "min":1
+    },
+    "Justification":{
+      "type":"string",
+      "documentation":"<p>A justification for a policy exception, from 1 to 2,048 characters.</p>",
+      "max":2048,
+      "min":1
+    },
+    "KmsKeyId":{
+      "type":"string",
+      "documentation":"<p>Identifies a customer managed KMS key. On create, accepts a key ID, key ARN, alias name, or alias ARN. On read, the service returns the resolved key ARN.</p>",
+      "max":2048,
       "min":1
     },
     "KubernetesClusterExternalId":{
@@ -4015,6 +5202,52 @@
       },
       "documentation":"<p>Contains summaries of the caller account's Collectors.</p>"
     },
+    "ListDecisionEvidenceRequest":{
+      "type":"structure",
+      "required":["decisionId"],
+      "members":{
+        "decisionId":{
+          "shape":"DecisionId",
+          "documentation":"<p>The ID of the decision, as returned by CreatePackageDecision.</p>",
+          "location":"uri",
+          "locationName":"decisionId"
+        },
+        "maxResults":{
+          "shape":"ListDecisionEvidenceRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of evidence items to return, from 1 to 100.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call, to get the next page of evidence.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      },
+      "documentation":"<p>Input for <code>ListDecisionEvidence</code>.</p>"
+    },
+    "ListDecisionEvidenceRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListDecisionEvidenceResponse":{
+      "type":"structure",
+      "required":["evidence"],
+      "members":{
+        "evidence":{
+          "shape":"DecisionEvidencePage",
+          "documentation":"<p>The evidence recorded for the decision.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token to pass in the next call to get the next page of evidence. Absent when there is no more evidence.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>ListDecisionEvidence</code>.</p>"
+    },
     "ListEnvironmentsInput":{
       "type":"structure",
       "members":{
@@ -4053,13 +5286,13 @@
       "members":{
         "maxResults":{
           "shape":"MaxResults",
-          "documentation":"<p>The maximum number of results to return in a single call.</p>",
+          "documentation":"<p>Maximum number of integrations to return per page.</p>",
           "location":"querystring",
           "locationName":"maxResults"
         },
         "nextToken":{
           "shape":"NextToken",
-          "documentation":"<p>A pagination token returned by a previous call. Set to null for the first request; use the returned token for subsequent calls.</p>",
+          "documentation":"<p>Pagination token returned by a previous call. Omit for the first request.</p>",
           "location":"querystring",
           "locationName":"nextToken"
         }
@@ -4076,14 +5309,239 @@
         },
         "nextToken":{
           "shape":"NextToken",
-          "documentation":"<p>A pagination token to retrieve the next page of results. Absent when there are no more results.</p>"
+          "documentation":"<p>Pagination token for the next page. Absent when there are no more results.</p>"
         }
       },
       "documentation":"<p>Contains the list of integration summaries and an optional pagination token.</p>"
     },
+    "ListPackageDecisionsRequest":{
+      "type":"structure",
+      "members":{
+        "completedAfter":{
+          "shape":"Timestamp",
+          "documentation":"<p>Only return decisions completed at or after this time.</p>",
+          "location":"querystring",
+          "locationName":"completedAfter"
+        },
+        "completedBefore":{
+          "shape":"Timestamp",
+          "documentation":"<p>Only return decisions completed before this time.</p>",
+          "location":"querystring",
+          "locationName":"completedBefore"
+        },
+        "maxResults":{
+          "shape":"ListPackageDecisionsRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of decisions to return, from 1 to 100.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call, to get the next page of decisions.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      },
+      "documentation":"<p>Input for <code>ListPackageDecisions</code>.</p>"
+    },
+    "ListPackageDecisionsRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListPackageDecisionsResponse":{
+      "type":"structure",
+      "required":["decisions"],
+      "members":{
+        "decisions":{
+          "shape":"PackageDecisionSummaryList",
+          "documentation":"<p>The decisions, newest first.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token to pass in the next call to get the next page of decisions. Absent when there are no more decisions.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>ListPackageDecisions</code>.</p>"
+    },
+    "ListSupplyChainPoliciesRequest":{
+      "type":"structure",
+      "members":{
+        "policyType":{
+          "shape":"SupplyChainPolicyType",
+          "documentation":"<p>Filters the response by policy ownership. When omitted, both customer-managed and service-managed policies are returned.</p>",
+          "location":"querystring",
+          "locationName":"policyType"
+        },
+        "maxResults":{
+          "shape":"ListSupplyChainPoliciesRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of policies to return, from 1 to 100.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call, to get the next page of policies.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      },
+      "documentation":"<p>Input for <code>ListSupplyChainPolicies</code>.</p>"
+    },
+    "ListSupplyChainPoliciesRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListSupplyChainPoliciesResponse":{
+      "type":"structure",
+      "required":["policies"],
+      "members":{
+        "policies":{
+          "shape":"PolicyList",
+          "documentation":"<p>The policies, one entry per policy.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token to pass in the next call to get the next page of policies. Absent when there are no more policies.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>ListSupplyChainPolicies</code>.</p>"
+    },
+    "ListSupplyChainPolicyExceptionsRequest":{
+      "type":"structure",
+      "members":{
+        "maxResults":{
+          "shape":"ListSupplyChainPolicyExceptionsRequestMaxResultsInteger",
+          "documentation":"<p>The maximum number of policy exceptions to return, from 1 to 100.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call, to get the next page of policy exceptions.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      },
+      "documentation":"<p>Input for <code>ListSupplyChainPolicyExceptions</code>.</p>"
+    },
+    "ListSupplyChainPolicyExceptionsRequestMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListSupplyChainPolicyExceptionsResponse":{
+      "type":"structure",
+      "required":["exceptions"],
+      "members":{
+        "exceptions":{
+          "shape":"PolicyExceptionSummaryList",
+          "documentation":"<p>The policy exceptions.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token to pass in the next call to get the next page of policy exceptions. Absent when there are no more policy exceptions.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>ListSupplyChainPolicyExceptions</code>.</p>"
+    },
+    "ListTagsForResourceInput":{
+      "type":"structure",
+      "required":["resourceArn"],
+      "members":{
+        "resourceArn":{
+          "shape":"TaggableResourceArn",
+          "documentation":"<p>The ARN of the resource whose tags to return.</p>",
+          "location":"uri",
+          "locationName":"resourceArn"
+        }
+      }
+    },
+    "ListTagsForResourceOutput":{
+      "type":"structure",
+      "members":{
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags on the resource, as a map of tag keys to tag values.</p>"
+        }
+      }
+    },
     "Long":{
       "type":"long",
       "box":true
+    },
+    "ManagedPolicyArn":{
+      "type":"string",
+      "documentation":"<p>ARN of an account-scoped, service-managed Supply Chain policy.</p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z-]*:continuum:[a-z0-9-]+:[0-9]{12}:supply-chain-managed-policy/[a-z0-9]{1,64}"
+    },
+    "ManagedPolicyId":{
+      "type":"string",
+      "documentation":"<p>Opaque, AWS-defined identifier of a service-managed Supply Chain policy.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z0-9]+"
+    },
+    "ManagedPolicySummary":{
+      "type":"structure",
+      "required":[
+        "id",
+        "policyType",
+        "arn",
+        "managedBy",
+        "name"
+      ],
+      "members":{
+        "id":{
+          "shape":"ManagedPolicyId",
+          "documentation":"<p>The ID of the service-managed policy.</p>"
+        },
+        "policyType":{
+          "shape":"SupplyChainPolicyType",
+          "documentation":"<p>Identifies this entry as a service-managed policy.</p>"
+        },
+        "arn":{
+          "shape":"ManagedPolicyArn",
+          "documentation":"<p>The ARN of the service-managed policy.</p>"
+        },
+        "managedBy":{
+          "shape":"ServicePrincipal",
+          "documentation":"<p>The AWS service that manages the policy, as a service principal.</p>"
+        },
+        "name":{
+          "shape":"PolicyName",
+          "documentation":"<p>The display name of the policy.</p>"
+        }
+      },
+      "documentation":"<p>Metadata for a read-only policy managed by an AWS service.</p>"
+    },
+    "MandatoryBaselineEvidence":{
+      "type":"structure",
+      "required":["baselineArn"],
+      "members":{
+        "baselineArn":{
+          "shape":"ManagedPolicyArn",
+          "documentation":"<p>The ARN of the service-managed policy that matched.</p>"
+        },
+        "vulnerabilityIds":{
+          "shape":"VulnerabilityIdList",
+          "documentation":"<p>The vulnerability IDs that Amazon Inspector associated with the package at evaluation time, returned unchanged. The list doesn't say which ID caused the malicious verdict. Pass any of them to GetVulnerability.</p>"
+        }
+      },
+      "documentation":"<p>Evidence that the service-managed malicious-package baseline matched the package.</p>"
+    },
+    "MaxIssuesPerScan":{
+      "type":"integer",
+      "documentation":"<p>Maximum new issues one scan may start. 0 means no cap.</p>",
+      "box":true,
+      "max":1000,
+      "min":0
     },
     "MaxResults":{
       "type":"integer",
@@ -4098,24 +5556,133 @@
       "max":2048,
       "min":1
     },
+    "NotPursuedReason":{
+      "type":"string",
+      "documentation":"<p>Why Continuum did not pursue a finding. Present only on findings that are returned, so in practice on a finding submitted with CreateCodeFinding, with reason FOCUS_MODE. Clients must tolerate values added in the future.</p>",
+      "enum":[
+        "FOCUS_MODE",
+        "ISSUE_BUDGET"
+      ]
+    },
     "OAuthCodeChallenge":{
       "type":"string",
-      "documentation":"<p>A PKCE code challenge (RFC 7636): the base64url encoding, without padding, of the SHA-256 digest of the code verifier the service keeps.</p>",
+      "documentation":"<p>PKCE code challenge (RFC 7636): the base64url-encoded SHA-256 digest of the code verifier.</p>",
       "max":128,
       "min":43,
       "pattern":"[A-Za-z0-9_-]+"
     },
     "OAuthCodeChallengeMethod":{
       "type":"string",
-      "documentation":"<p>The PKCE code challenge method (RFC 7636).</p>",
+      "documentation":"<p>PKCE code challenge method.</p>",
       "enum":["S256"]
     },
     "OAuthState":{
       "type":"string",
-      "documentation":"<p>An opaque OAuth <code>state</code> value. StartIntegrationAuthorization returns one, and CreateIntegration redeems it, together with the authorization code, for the same AWS account. Sensitive so clients and the service never log it.</p>",
+      "documentation":"<p>An opaque OAuth <code>state</code> value that binds the authorization callback to the request that started it.</p>",
       "max":1024,
       "min":1,
       "sensitive":true
+    },
+    "Operator":{
+      "type":"string",
+      "documentation":"<p>How a condition compares a signal with its value.</p>",
+      "enum":[
+        "MATCHES",
+        "AT_LEAST",
+        "EQUALS",
+        "NOT_EQUALS",
+        "IN",
+        "PRESENT"
+      ]
+    },
+    "PackageAction":{
+      "type":"string",
+      "documentation":"<p>An action on a package.</p>",
+      "enum":[
+        "ALLOW",
+        "DENY"
+      ]
+    },
+    "PackageDecisionSummary":{
+      "type":"structure",
+      "required":[
+        "decisionId",
+        "evaluatedAt",
+        "completedAt",
+        "canonicalPurl",
+        "evaluatedAction",
+        "enforcementAction",
+        "enforcementMode",
+        "reason"
+      ],
+      "members":{
+        "decisionId":{
+          "shape":"DecisionId",
+          "documentation":"<p>The ID of the decision.</p>"
+        },
+        "evaluatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the package was evaluated. Policy exceptions are applied based on this time.</p>"
+        },
+        "completedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the decision was recorded.</p>"
+        },
+        "canonicalPurl":{
+          "shape":"PackageUrl",
+          "documentation":"<p>The package URL (purl) that was evaluated, as accepted by the service.</p>"
+        },
+        "evaluatedAction":{
+          "shape":"PackageAction",
+          "documentation":"<p>The result of policy evaluation: DENY when the malicious-package baseline or a deny rule matched and no policy exception suppressed it, otherwise ALLOW.</p>"
+        },
+        "enforcementAction":{
+          "shape":"PackageAction",
+          "documentation":"<p>The action the caller was told to take. It differs from evaluatedAction only when enforcementMode is AUDIT.</p>"
+        },
+        "enforcementMode":{
+          "shape":"EnforcementMode",
+          "documentation":"<p>The strongest enforcement mode among matches that a policy exception didn't suppress: ENFORCE for the malicious-package baseline or an enforced rule, AUDIT for an audit-mode rule. NONE when there is no such match, including when policy exceptions suppressed every match.</p>"
+        },
+        "reason":{
+          "shape":"DecisionReason",
+          "documentation":"<p>Why the decision was made.</p>"
+        }
+      },
+      "documentation":"<p>A package decision returned by ListPackageDecisions.</p>"
+    },
+    "PackageDecisionSummaryList":{
+      "type":"list",
+      "member":{"shape":"PackageDecisionSummary"},
+      "documentation":"<p>A page of package decisions.</p>",
+      "max":100,
+      "min":0
+    },
+    "PackageIdentity":{
+      "type":"structure",
+      "required":[
+        "ecosystem",
+        "name"
+      ],
+      "members":{
+        "ecosystem":{
+          "shape":"Ecosystem",
+          "documentation":"<p>The package ecosystem, such as <code>npm</code> or <code>pypi</code>.</p>"
+        },
+        "name":{
+          "shape":"PackageName",
+          "documentation":"<p>The package name, as used in its ecosystem.</p>"
+        },
+        "version":{
+          "shape":"PackageVersion",
+          "documentation":"<p>Exact version. Mutually exclusive with versionRange, validated server-side.</p>"
+        },
+        "versionRange":{
+          "shape":"PackageVersionRange",
+          "documentation":"<p>A version range as one or more comparisons separated by commas, such as <code>&gt;=1.0, &lt;2.0</code>. Each comparison is <code>=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, or <code>&lt;=</code> followed by a version in the ecosystem's own format. Ecosystem shorthands such as <code>^1.0</code> or <code>~=1.2</code> aren't accepted. Mutually exclusive with version.</p>"
+        }
+      },
+      "documentation":"<p>Identifies a package or a set of versions of a package. The ecosystem and name are required; the version members narrow the match when present. Omitting both version members matches every version.</p>"
     },
     "PackageManager":{
       "type":"string",
@@ -4125,13 +5692,26 @@
     },
     "PackageName":{
       "type":"string",
-      "documentation":"<p>The name of a software package implicated by a finding.</p>",
+      "documentation":"<p>A package name, from 1 to 512 characters.</p>",
       "max":512,
       "min":1
     },
+    "PackageUrl":{
+      "type":"string",
+      "documentation":"<p>A package URL (purl) that identifies one package version, such as <code>pkg:npm/lodash@4.17.21</code> or <code>pkg:pypi/requests@2.32.3</code>.</p>",
+      "max":4096,
+      "min":7,
+      "pattern":"pkg:[a-z][a-z0-9-\\.]+/.*"
+    },
     "PackageVersion":{
       "type":"string",
-      "documentation":"<p>A package version string. Not parsed or compared by Continuum -- version syntax is ecosystem-specific.</p>",
+      "documentation":"<p>An exact package version, from 1 to 256 characters.</p>",
+      "max":256,
+      "min":1
+    },
+    "PackageVersionRange":{
+      "type":"string",
+      "documentation":"<p>A version range as explicit bounds separated by commas, such as <code>&gt;=1.0, &lt;2.0</code>, from 1 to 256 characters.</p>",
       "max":256,
       "min":1
     },
@@ -4196,6 +5776,10 @@
         "updatedAt":{
           "shape":"SyntheticTimestamp_date_time",
           "documentation":"<p>When the delivery status last changed.</p>"
+        },
+        "changeRequest":{
+          "shape":"DeliveredChangeRequest",
+          "documentation":"<p>The pull request (GitHub) or merge request (GitLab) this patch was delivered as, as Continuum last read it from the provider. Absent until Continuum first reads it, and for deliveries that are not a pull or merge request.</p>"
         }
       },
       "documentation":"<p>Delivery of a patch to a destination the customer owns: an object in the environment's source bucket or a pull request in the source repository.</p>"
@@ -4248,6 +5832,228 @@
       "member":{"shape":"PerFindingResult"},
       "max":50,
       "min":1
+    },
+    "PolicyArn":{
+      "type":"string",
+      "documentation":"<p>ARN of an account-owned Supply Chain policy.</p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z-]*:continuum:[a-z0-9-]+:[0-9]{12}:supply-chain-policy/[a-z0-9]{1,64}"
+    },
+    "PolicyDescription":{
+      "type":"string",
+      "documentation":"<p>A description of a policy, up to 1,024 characters.</p>",
+      "max":1024,
+      "min":0
+    },
+    "PolicyEnforcementMode":{
+      "type":"string",
+      "documentation":"<p>The enforcement mode of a rule in a customer-managed policy.</p>",
+      "enum":[
+        "AUDIT",
+        "ENFORCE"
+      ]
+    },
+    "PolicyExceptionArn":{
+      "type":"string",
+      "documentation":"<p>ARN of an account-owned Supply Chain policy exception.</p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z-]*:continuum:[a-z0-9-]+:[0-9]{12}:supply-chain-policy-exception/[a-z0-9]{1,64}"
+    },
+    "PolicyExceptionEvidence":{
+      "type":"structure",
+      "required":[
+        "exceptionArn",
+        "policyArn",
+        "ruleIds"
+      ],
+      "members":{
+        "exceptionArn":{
+          "shape":"PolicyExceptionArn",
+          "documentation":"<p>The ARN of the policy exception.</p>"
+        },
+        "policyArn":{
+          "shape":"PolicyReferenceArn",
+          "documentation":"<p>The ARN of the policy that the exception applies to.</p>"
+        },
+        "ruleIds":{
+          "shape":"RuleIdList",
+          "documentation":"<p>The IDs of the rules that the exception suppressed.</p>"
+        }
+      },
+      "documentation":"<p>Evidence that a policy exception applied to the decision.</p>"
+    },
+    "PolicyExceptionId":{
+      "type":"string",
+      "documentation":"<p>Opaque, service-generated policy-exception identifier.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z0-9]+"
+    },
+    "PolicyExceptionSummary":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "name",
+        "policyArn",
+        "ruleIds",
+        "status",
+        "expiresAt",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"PolicyExceptionId",
+          "documentation":"<p>The ID of the policy exception.</p>"
+        },
+        "arn":{
+          "shape":"PolicyExceptionArn",
+          "documentation":"<p>The ARN of the policy exception.</p>"
+        },
+        "name":{
+          "shape":"ExceptionName",
+          "documentation":"<p>The display name of the policy exception.</p>"
+        },
+        "policyArn":{
+          "shape":"PolicyReferenceArn",
+          "documentation":"<p>The ARN of the policy that the exception applies to.</p>"
+        },
+        "ruleIds":{
+          "shape":"RuleIdList",
+          "documentation":"<p>The IDs of the rules that the exception suppresses.</p>"
+        },
+        "status":{
+          "shape":"ExceptionStatus",
+          "documentation":"<p>Computed from expiresAt at read time.</p>"
+        },
+        "expiresAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy exception expires.</p>"
+        },
+        "createdAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy exception was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy exception was last updated.</p>"
+        }
+      },
+      "documentation":"<p>Metadata returned by ListSupplyChainPolicyExceptions. Use GetSupplyChainPolicyException to retrieve package scope and justification.</p>"
+    },
+    "PolicyExceptionSummaryList":{
+      "type":"list",
+      "member":{"shape":"PolicyExceptionSummary"},
+      "documentation":"<p>A page of policy exceptions.</p>",
+      "max":100,
+      "min":0
+    },
+    "PolicyId":{
+      "type":"string",
+      "documentation":"<p>Opaque, service-generated policy identifier.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z0-9]+"
+    },
+    "PolicyList":{
+      "type":"list",
+      "member":{"shape":"PolicyListEntry"},
+      "documentation":"<p>A page of policies.</p>",
+      "max":100,
+      "min":0
+    },
+    "PolicyListEntry":{
+      "type":"structure",
+      "members":{
+        "policy":{
+          "shape":"PolicySummary",
+          "documentation":"<p>A customer-managed policy.</p>"
+        },
+        "managedPolicy":{
+          "shape":"ManagedPolicySummary",
+          "documentation":"<p>A service-managed policy.</p>"
+        }
+      },
+      "documentation":"<p>One customer-owned or service-managed policy returned by the list operation.</p>",
+      "union":true
+    },
+    "PolicyName":{
+      "type":"string",
+      "documentation":"<p>The display name of a policy: 1 to 128 characters, starting with a letter or digit, and made of letters, digits, underscores, periods, and hyphens.</p>",
+      "max":128,
+      "min":1,
+      "pattern":"[a-zA-Z0-9][a-zA-Z0-9_.-]*"
+    },
+    "PolicyReferenceArn":{
+      "type":"string",
+      "documentation":"<p>ARN of either a customer-owned policy or a service-managed policy.</p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z-]*:continuum:[a-z0-9-]+:[0-9]{12}:(supply-chain-policy|supply-chain-managed-policy)/[a-z0-9]{1,64}"
+    },
+    "PolicyRuleMatchEvidence":{
+      "type":"structure",
+      "required":[
+        "policyArn",
+        "ruleId",
+        "enforcementMode"
+      ],
+      "members":{
+        "policyArn":{
+          "shape":"PolicyArn",
+          "documentation":"<p>The ARN of the policy.</p>"
+        },
+        "ruleId":{
+          "shape":"RuleId",
+          "documentation":"<p>The ID of the rule that matched.</p>"
+        },
+        "enforcementMode":{
+          "shape":"EnforcementMode",
+          "documentation":"<p>The enforcement mode of the rule.</p>"
+        }
+      },
+      "documentation":"<p>Evidence that a rule in one of your policies matched the package.</p>"
+    },
+    "PolicySummary":{
+      "type":"structure",
+      "required":[
+        "id",
+        "policyType",
+        "arn",
+        "name",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"PolicyId",
+          "documentation":"<p>The ID of the policy.</p>"
+        },
+        "policyType":{
+          "shape":"SupplyChainPolicyType",
+          "documentation":"<p>Identifies this entry as a customer-managed policy.</p>"
+        },
+        "arn":{
+          "shape":"PolicyArn",
+          "documentation":"<p>The ARN of the policy.</p>"
+        },
+        "name":{
+          "shape":"PolicyName",
+          "documentation":"<p>The display name of the policy.</p>"
+        },
+        "createdAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy was last updated.</p>"
+        }
+      },
+      "documentation":"<p>Metadata returned by ListSupplyChainPolicies. Use GetSupplyChainPolicy to retrieve rules and description.</p>"
     },
     "PrevalidationSignal":{
       "type":"structure",
@@ -4339,7 +6145,7 @@
           "documentation":"<p>Configuration for a customer-managed S3 integration.</p>"
         }
       },
-      "documentation":"<p>Provider-specific configuration for creating an integration. Only one member may be specified.</p>",
+      "documentation":"<p>Provider-specific configuration for a Continuum integration. Exactly one member is set.</p>",
       "union":true
     },
     "ProviderDetails":{
@@ -4358,7 +6164,7 @@
           "documentation":"<p>Public details for a customer-managed S3 integration.</p>"
         }
       },
-      "documentation":"<p>Provider-specific details for an integration. Only one member will be present.</p>",
+      "documentation":"<p>Provider-specific details for an integration. Exactly one member is present.</p>",
       "union":true
     },
     "PutResourcePolicyInput":{
@@ -4432,7 +6238,8 @@
       "documentation":"<p>An HTTPS redirect/callback URL used during the OAuth authorization flow. Must be one of the redirect URLs registered on the underlying GitHub App.</p>",
       "max":2083,
       "min":9,
-      "pattern":"https://.*"
+      "pattern":"https://(.*)",
+      "sensitive":true
     },
     "RemediationProposalBody":{
       "type":"structure",
@@ -4470,10 +6277,10 @@
     },
     "RepositoryName":{
       "type":"string",
-      "documentation":"<p>The name of a repository in owner/repository format (e.g. acme/payments-api). For an organization-scoped integration, the owner segment must match the integration's GitHub organization (validated at environment creation time). For a personal-account integration, the owner segment is the personal GitHub username and is not validated.</p>",
-      "max":255,
+      "documentation":"<p>The repository's slash-separated path: two or more segments.</p> <p>A GitHub repository is exactly owner/repository (e.g. acme/payments-api). For an organization-scoped integration, the owner segment must match the integration's GitHub organization (validated at environment creation time). For a personal-account integration, the owner segment is the personal GitHub username and is not validated.</p> <p>A GitLab project is its full path, which may be nested in subgroups (e.g. acme/platform/payments-api). It must be the project targeted by a Project integration or a project under the group targeted by a Group integration.</p> <p>The pattern only bounds the alphabet and requires two or more segments; it admits a segment led by <code>.</code>, <code>_</code> or <code>-</code> because GitHub repository names can start that way (e.g. acme/.github). The service applies the provider rules when it creates or updates an environment: a GitHub repository must have exactly two segments, and every segment of a GitLab path must start with a letter or digit, so <code>.</code> and <code>..</code> segments are rejected.</p>",
+      "max":1024,
       "min":1,
-      "pattern":"[a-zA-Z0-9_\\-\\.]+/[a-zA-Z0-9_\\-\\.]+"
+      "pattern":"[a-zA-Z0-9_\\-\\.]+(/[a-zA-Z0-9_\\-\\.]+)+"
     },
     "ResourceNotFoundException":{
       "type":"structure",
@@ -4481,10 +6288,10 @@
       "members":{
         "message":{
           "shape":"String",
-          "documentation":"<p>Description of the resource that was not found.</p>"
+          "documentation":"<p>Error description.</p>"
         }
       },
-      "documentation":"<p>The specified resource was not found. Verify that the resource identifier is correct and that the resource exists.</p>",
+      "documentation":"<p>The resource you requested doesn't exist. Check the identifier and try again.</p>",
       "error":{
         "httpStatusCode":404,
         "senderFault":true
@@ -4518,6 +6325,49 @@
       "min":1,
       "pattern":"arn:[a-z0-9-]+:continuum:[a-z0-9-]+:[0-9]{12}:[a-z-]+/[a-z0-9]+(/[a-z-]+/[a-z0-9]+)*"
     },
+    "Rule":{
+      "type":"structure",
+      "required":[
+        "ruleId",
+        "enforcementMode",
+        "denyWhen"
+      ],
+      "members":{
+        "ruleId":{
+          "shape":"RuleId",
+          "documentation":"<p>The identifier of the rule, unique within the policy. Policy exceptions and decision evidence refer to rules by this ID.</p>"
+        },
+        "enforcementMode":{
+          "shape":"PolicyEnforcementMode",
+          "documentation":"<p>What happens when the rule matches. ENFORCE denies the package. AUDIT records the match and allows the package.</p>"
+        },
+        "denyWhen":{
+          "shape":"DenyWhen",
+          "documentation":"<p>The conditions that must all be true for the rule to match.</p>"
+        }
+      },
+      "documentation":"<p>A single deny rule. The rule matches a package when all of its conditions are true. When several rules match, the strongest enforcement mode wins.</p>"
+    },
+    "RuleId":{
+      "type":"string",
+      "documentation":"<p>The ID of a rule within a policy.</p>",
+      "max":128,
+      "min":1
+    },
+    "RuleIdList":{
+      "type":"list",
+      "member":{"shape":"RuleId"},
+      "documentation":"<p>The IDs of 1 to 100 rules.</p>",
+      "max":100,
+      "min":1
+    },
+    "RuleList":{
+      "type":"list",
+      "member":{"shape":"Rule"},
+      "documentation":"<p>The deny rules of a policy.</p>",
+      "max":5,
+      "min":1
+    },
     "S3Configuration":{
       "type":"structure",
       "required":[
@@ -4532,11 +6382,11 @@
         },
         "roleArn":{
           "shape":"IntegrationS3RoleArn",
-          "documentation":"<p>Role Continuum will assume to read from the source bucket.</p>"
+          "documentation":"<p>IAM role Continuum assumes to read from the source bucket.</p>"
         },
         "externalId":{
           "shape":"IntegrationS3ExternalId",
-          "documentation":"<p>Caller-provided external ID required by the role trust policy.</p>"
+          "documentation":"<p>Caller-provided external ID required by the role's trust policy. Sensitive; never returned on read operations.</p>"
         }
       },
       "documentation":"<p>Configuration for a customer-managed S3 integration.</p>"
@@ -4551,7 +6401,7 @@
         "bucket":{"shape":"IntegrationS3BucketName"},
         "roleArn":{"shape":"IntegrationS3RoleArn"}
       },
-      "documentation":"<p>Public details for a customer-managed S3 integration. The sensitive external ID is intentionally omitted.</p>"
+      "documentation":"<p>Public details for a customer-managed S3 integration. The sensitive external ID is omitted.</p>"
     },
     "S3Target":{
       "type":"structure",
@@ -4631,29 +6481,46 @@
         "FAILED"
       ]
     },
+    "ServicePrincipal":{
+      "type":"string",
+      "documentation":"<p>AWS service principal that owns and manages a policy.</p>",
+      "max":128,
+      "min":1,
+      "pattern":"[a-z0-9-]+(\\.[a-z0-9-]+)*\\.amazonaws\\.com"
+    },
     "ServiceQuotaExceededException":{
       "type":"structure",
       "required":["message"],
       "members":{
         "message":{
           "shape":"String",
-          "documentation":"<p>Description of the quota that was exceeded.</p>"
+          "documentation":"<p>Error description.</p>"
         },
         "quotaCode":{
           "shape":"String",
-          "documentation":"<p>The quota code for the exceeded limit.</p>"
+          "documentation":"<p>Code identifying the quota that would be exceeded.</p>"
         },
         "serviceCode":{
           "shape":"String",
-          "documentation":"<p>The service code for the exceeded limit.</p>"
+          "documentation":"<p>Code identifying the service that owns the quota.</p>"
         }
       },
-      "documentation":"<p>The request would exceed a service quota. Review your quota and request an increase if needed.</p>",
+      "documentation":"<p>The request would exceed a service quota. Request a quota increase or reduce your usage, then try again.</p>",
       "error":{
         "httpStatusCode":402,
         "senderFault":true
       },
       "exception":true
+    },
+    "Signal":{
+      "type":"string",
+      "documentation":"<p>The package attribute that a condition tests. MALICIOUS is used only by service-managed policies and is rejected in customer-managed policies.</p>",
+      "enum":[
+        "PACKAGE_IDENTITY",
+        "INSPECTOR_SEVERITY",
+        "KEV",
+        "MALICIOUS"
+      ]
     },
     "SignalAccessLevel":{
       "type":"string",
@@ -4963,11 +6830,11 @@
       "members":{
         "providerType":{
           "shape":"IntegrationAuthorizationProviderType",
-          "documentation":"<p>The provider to authorize. Only GITHUB is supported.</p>"
+          "documentation":"<p>Provider to authorize.</p>"
         },
         "name":{
           "shape":"IntegrationName",
-          "documentation":"<p>The name the integration will be created with. When specified, the request fails with ConflictException if an integration with this name already exists in the account, before the caller leaves for the provider. The name is only checked: it is not reserved, stored, or authorized. CreateIntegration requires its own name, checks it again, and may use a different one.</p>"
+          "documentation":"<p>Optional name the resulting integration will be created with. When set, the service pre-reserves the name against the forwarded customer account.</p>"
         }
       },
       "documentation":"<p>Specifies the provider to authorize and, optionally, the name the new integration will use.</p>"
@@ -4983,27 +6850,152 @@
       "members":{
         "state":{
           "shape":"OAuthState",
-          "documentation":"<p>An opaque value to send as the OAuth <code>state</code> parameter. Pass the value the provider returns in its callback to CreateIntegration as <code>authorization.state</code>.</p>"
+          "documentation":"<p>Opaque value to send as the OAuth <code>state</code> parameter. Pass the value the provider returns in its callback to CreateIntegration as <code>providerConfiguration.github.authorization.state</code>.</p>"
         },
         "codeChallenge":{
           "shape":"OAuthCodeChallenge",
-          "documentation":"<p>The PKCE code challenge to send as the OAuth <code>code_challenge</code> parameter.</p>"
+          "documentation":"<p>PKCE code challenge to send as the OAuth <code>code_challenge</code> parameter.</p>"
         },
         "codeChallengeMethod":{
           "shape":"OAuthCodeChallengeMethod",
-          "documentation":"<p>The PKCE challenge method to send as the OAuth <code>code_challenge_method</code> parameter.</p>"
+          "documentation":"<p>PKCE challenge method to send as the OAuth <code>code_challenge_method</code> parameter.</p>"
         },
         "expiresAt":{
           "shape":"SyntheticTimestamp_date_time",
-          "documentation":"<p>The time after which CreateIntegration no longer accepts this authorization.</p>"
+          "documentation":"<p>Time after which CreateIntegration no longer accepts this authorization. Uses the same date-time wire format as every other Continuum integration timestamp.</p>"
         }
       },
       "documentation":"<p>Contains the values to send to the provider's authorization endpoint.</p>"
     },
     "String":{"type":"string"},
+    "SupplyChainPolicy":{
+      "type":"structure",
+      "required":[
+        "name",
+        "rules"
+      ],
+      "members":{
+        "name":{
+          "shape":"PolicyName",
+          "documentation":"<p>The display name of the policy.</p>"
+        },
+        "description":{
+          "shape":"PolicyDescription",
+          "documentation":"<p>A description of the policy.</p>"
+        },
+        "rules":{
+          "shape":"RuleList",
+          "documentation":"<p>The deny rules of the policy, from 1 to 5.</p>"
+        }
+      },
+      "documentation":"<p>A deny-only policy owned by one account in one Region. A policy holds up to five rules, and each rule is evaluated on its own. A package is denied when an ENFORCE rule matches it and no active policy exception suppresses that rule.</p>"
+    },
+    "SupplyChainPolicyException":{
+      "type":"structure",
+      "required":[
+        "name",
+        "policyArn",
+        "ruleIds",
+        "package",
+        "justification",
+        "expiresAt"
+      ],
+      "members":{
+        "name":{
+          "shape":"ExceptionName",
+          "documentation":"<p>Customer-chosen display name.</p>"
+        },
+        "policyArn":{
+          "shape":"PolicyReferenceArn",
+          "documentation":"<p>The ARN of the policy that the exception applies to, either a customer-managed or a service-managed policy in the same account and Region.</p>"
+        },
+        "ruleIds":{
+          "shape":"RuleIdList",
+          "documentation":"<p>The IDs of the rules in that policy to suppress.</p>"
+        },
+        "package":{
+          "shape":"PackageIdentity",
+          "documentation":"<p>The package that the exception applies to. Rules are suppressed only for packages that match this identity.</p>"
+        },
+        "justification":{
+          "shape":"Justification",
+          "documentation":"<p>Why the exception is needed.</p>"
+        },
+        "expiresAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>Must be in the future and no later than 365 days after the exception was originally created.</p>"
+        }
+      },
+      "documentation":"<p>Temporarily suppresses specific rules of exactly one referenced customer or service-managed policy. An exception never produces an allow decision.</p>"
+    },
+    "SupplyChainPolicyType":{
+      "type":"string",
+      "documentation":"<p>Ownership class used to filter ListSupplyChainPolicies.</p>",
+      "enum":[
+        "CUSTOMER_MANAGED",
+        "SERVICE_MANAGED"
+      ]
+    },
     "SyntheticTimestamp_date_time":{
       "type":"timestamp",
       "timestampFormat":"iso8601"
+    },
+    "TagKey":{
+      "type":"string",
+      "documentation":"<p>The key of a tag.</p>",
+      "max":128,
+      "min":1
+    },
+    "TagKeyList":{
+      "type":"list",
+      "member":{"shape":"TagKey"},
+      "documentation":"<p>The keys of the tags to remove.</p>",
+      "max":50,
+      "min":1
+    },
+    "TagMap":{
+      "type":"map",
+      "key":{"shape":"TagKey"},
+      "value":{"shape":"TagValue"},
+      "documentation":"<p>The tags on a resource, as a map of tag keys to tag values. A resource carries at most 50 tags of your own, plus up to 3 <code>aws:cloudformation:</code> tags when a CloudFormation stack creates it.</p>",
+      "max":53,
+      "min":0
+    },
+    "TagResourceInput":{
+      "type":"structure",
+      "required":[
+        "resourceArn",
+        "tags"
+      ],
+      "members":{
+        "resourceArn":{
+          "shape":"TaggableResourceArn",
+          "documentation":"<p>The ARN of the resource to tag.</p>",
+          "location":"uri",
+          "locationName":"resourceArn"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags to add, as a map of tag keys to tag values.</p>"
+        }
+      }
+    },
+    "TagResourceOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "TagValue":{
+      "type":"string",
+      "documentation":"<p>The value of a tag.</p>",
+      "max":256,
+      "min":0
+    },
+    "TaggableResourceArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a Continuum resource, such as <code>arn:aws:continuum:us-east-1:111122223333:defense/operators/01a159be871571ecbd74a6eedc7e51d3</code>.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"arn:aws(-[a-z]+)*:continuum:[a-z0-9-]+:[0-9]{12}:[a-z][a-z-]*/.+"
     },
     "ThrottlingException":{
       "type":"structure",
@@ -5022,6 +7014,32 @@
       "exception":true,
       "retryable":{"throttling":true}
     },
+    "Timestamp":{"type":"timestamp"},
+    "UntagResourceInput":{
+      "type":"structure",
+      "required":[
+        "resourceArn",
+        "tagKeys"
+      ],
+      "members":{
+        "resourceArn":{
+          "shape":"TaggableResourceArn",
+          "documentation":"<p>The ARN of the resource to untag.</p>",
+          "location":"uri",
+          "locationName":"resourceArn"
+        },
+        "tagKeys":{
+          "shape":"TagKeyList",
+          "documentation":"<p>The keys of the tags to remove.</p>",
+          "location":"querystring",
+          "locationName":"tagKeys"
+        }
+      }
+    },
+    "UntagResourceOutput":{
+      "type":"structure",
+      "members":{}
+    },
     "UpdateCodeConfiguration":{
       "type":"structure",
       "members":{
@@ -5031,7 +7049,7 @@
         },
         "environmentConfiguration":{
           "shape":"EnvironmentConfiguration",
-          "documentation":"<p>Operating-policy changes. network replaces the environment's network policy; a network without allowedDomains allows no domains. Builds accepted before the change keep the domains they were accepted with. patchCreationPolicy replaces the patch creation policy. scanFrequency updates scan cadence. Omitted members preserve their stored values.</p>"
+          "documentation":"<p>Operating-policy changes. network replaces the environment's network policy; a network without allowedDomains allows no domains. Builds accepted before the change keep the domains they were accepted with. patchCreationPolicy replaces the patch creation policy. scanFrequency updates scan cadence. focusMode replaces the focus mode and applies only to findings created after the change; findings created before it are unaffected. Omitted members preserve their stored values.</p>"
         }
       },
       "documentation":"<p>Mutable source and operating-policy settings for a code environment.</p>"
@@ -5134,7 +7152,7 @@
           "documentation":"<p>Type-specific configuration changes. Omission preserves the configuration.</p>"
         }
       },
-      "documentation":"<p>Specifies the mutable environment properties. Supply a name or a change under configuration.codeConfiguration. Its sourceConfiguration.s3Sources and sourceConfiguration.repositorySources replace the S3 source and repository selections. Its environmentConfiguration has patch semantics: omitted members preserve stored values, scanFrequency updates scan cadence, and network and patchCreationPolicy replace the corresponding policies.</p>"
+      "documentation":"<p>Specifies the mutable environment properties. Supply a name, a change under configuration.codeConfiguration, or configuration.pentestConfiguration. Its sourceConfiguration.s3Sources and sourceConfiguration.repositorySources replace the S3 source and repository selections. Its environmentConfiguration has patch semantics: omitted members preserve stored values, scanFrequency updates scan cadence, and network, patchCreationPolicy and focusMode replace the corresponding policies. A focusMode change applies only to findings created after it; findings created before it are unaffected.</p>"
     },
     "UpdateEnvironmentOutput":{
       "type":"structure",
@@ -5178,7 +7196,7 @@
         },
         "configuration":{
           "shape":"EnvironmentConfigurationDetails",
-          "documentation":"<p>Type-specific state, including Collector details and the latest scan. Read source and operating-policy settings through GetEnvironment.</p>"
+          "documentation":"<p>Type-specific state, including Collector details, the latest scan, and the pentest configuration. Read source and operating-policy settings through GetEnvironment.</p>"
         }
       },
       "documentation":"<p>Contains the current state of the updated environment. Use GetEnvironment to read its source and environment configuration.</p>"
@@ -5198,7 +7216,7 @@
         },
         "providerConfiguration":{
           "shape":"UpdateProviderConfiguration",
-          "documentation":"<p>The provider-specific changes to apply. The member must match the integration's provider type, and only S3 integrations can be updated.</p>"
+          "documentation":"<p>Provider-specific changes to apply. The union member must match the integration's provider type, and only S3 integrations can be updated.</p>"
         }
       },
       "documentation":"<p>Specifies the S3 integration and the credentials to validate and save.</p>"
@@ -5239,7 +7257,7 @@
           "documentation":"<p>Replacement credentials for a customer-managed S3 integration.</p>"
         }
       },
-      "documentation":"<p>Provider-specific changes for updating an integration. Only S3 integrations can be updated, so S3 is the only member.</p>",
+      "documentation":"<p>Provider-specific changes for updating a Continuum integration. Only S3 is supported.</p>",
       "union":true
     },
     "UpdateS3Configuration":{
@@ -5248,14 +7266,125 @@
       "members":{
         "roleArn":{
           "shape":"IntegrationS3RoleArn",
-          "documentation":"<p>The role to use. Supply the current role when rotating only the external ID. The caller must be allowed to pass this exact role to Continuum.</p>"
+          "documentation":"<p>Role to use. Supply the current role when rotating only the external ID.</p>"
         },
         "externalId":{
           "shape":"IntegrationS3ExternalId",
-          "documentation":"<p>The replacement external ID used when assuming the supplied role. If omitted, the existing external ID is preserved. This value is sensitive and is never included in the public integration response.</p>"
+          "documentation":"<p>If omitted, the existing external ID is preserved. Sensitive; never included on read.</p>"
         }
       },
       "documentation":"<p>Replacement credentials for a customer-managed S3 integration. The bucket cannot be changed.</p>"
+    },
+    "UpdateSupplyChainPolicyExceptionRequest":{
+      "type":"structure",
+      "required":[
+        "id",
+        "exception"
+      ],
+      "members":{
+        "id":{
+          "shape":"PolicyExceptionId",
+          "documentation":"<p>The ID of the policy exception to update.</p>",
+          "location":"uri",
+          "locationName":"id"
+        },
+        "exception":{
+          "shape":"SupplyChainPolicyException",
+          "documentation":"<p>The updated policy exception. The name and policyArn must match the existing exception.</p>"
+        }
+      },
+      "documentation":"<p>Input for <code>UpdateSupplyChainPolicyException</code>.</p>"
+    },
+    "UpdateSupplyChainPolicyExceptionResponse":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "exception",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"PolicyExceptionId",
+          "documentation":"<p>The ID of the policy exception.</p>"
+        },
+        "arn":{
+          "shape":"PolicyExceptionArn",
+          "documentation":"<p>The ARN of the policy exception.</p>"
+        },
+        "exception":{
+          "shape":"SupplyChainPolicyException",
+          "documentation":"<p>The policy exception as stored after the update.</p>"
+        },
+        "status":{
+          "shape":"ExceptionStatus",
+          "documentation":"<p>Computed from expiresAt at read time.</p>"
+        },
+        "createdAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy exception was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time of this update.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>UpdateSupplyChainPolicyException</code>.</p>"
+    },
+    "UpdateSupplyChainPolicyRequest":{
+      "type":"structure",
+      "required":[
+        "id",
+        "policy"
+      ],
+      "members":{
+        "id":{
+          "shape":"PolicyId",
+          "documentation":"<p>The ID of the policy to update.</p>",
+          "location":"uri",
+          "locationName":"id"
+        },
+        "policy":{
+          "shape":"SupplyChainPolicy",
+          "documentation":"<p>The updated policy. The name must match the existing name, and the rules must include every existing rule ID.</p>"
+        }
+      },
+      "documentation":"<p>Input for <code>UpdateSupplyChainPolicy</code>.</p>"
+    },
+    "UpdateSupplyChainPolicyResponse":{
+      "type":"structure",
+      "required":[
+        "id",
+        "arn",
+        "policy",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"PolicyId",
+          "documentation":"<p>The ID of the policy.</p>"
+        },
+        "arn":{
+          "shape":"PolicyArn",
+          "documentation":"<p>The ARN of the policy.</p>"
+        },
+        "policy":{
+          "shape":"SupplyChainPolicy",
+          "documentation":"<p>The policy as stored after the update.</p>"
+        },
+        "createdAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time the policy was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"SyntheticTimestamp_date_time",
+          "documentation":"<p>The time of this update.</p>"
+        }
+      },
+      "documentation":"<p>Output for <code>UpdateSupplyChainPolicy</code>.</p>"
     },
     "ValidationConfidence":{
       "type":"double",
@@ -5271,6 +7400,12 @@
         "BUILD_PROVEN",
         "RUNTIME_PROVEN"
       ]
+    },
+    "ValidationDiagramNodeId":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[A-Za-z][A-Za-z0-9_]*"
     },
     "ValidationEvidenceBody":{
       "type":"structure",
@@ -5315,9 +7450,16 @@
       "type":"structure",
       "required":["message"],
       "members":{
-        "message":{"shape":"String"},
-        "fieldList":{"shape":"ValidationExceptionFieldList"}
+        "message":{
+          "shape":"String",
+          "documentation":"<p>Error description.</p>"
+        },
+        "fieldList":{
+          "shape":"ValidationExceptionFieldList",
+          "documentation":"<p>The fields that failed validation, if the failure is about specific fields.</p>"
+        }
       },
+      "documentation":"<p>The request isn't valid. Check the request parameters and try again.</p>",
       "exception":true
     },
     "ValidationExceptionField":{
@@ -5327,9 +7469,16 @@
         "message"
       ],
       "members":{
-        "path":{"shape":"String"},
-        "message":{"shape":"String"}
-      }
+        "path":{
+          "shape":"String",
+          "documentation":"<p>The path to the field that failed validation.</p>"
+        },
+        "message":{
+          "shape":"String",
+          "documentation":"<p>Why the field failed validation.</p>"
+        }
+      },
+      "documentation":"<p>A field that failed validation.</p>"
     },
     "ValidationExceptionFieldList":{
       "type":"list",
@@ -5350,6 +7499,14 @@
         "observedEffect":{
           "shape":"ExploitEffect",
           "documentation":"<p>Effect the execution actually produced. <code>observedEffect</code> rather than <code>effect</code>: this one was witnessed, and the name has to stay distinguishable from <code>ValidationSourceAnalysis.inferredEffect</code>, which was not.</p>"
+        },
+        "setting":{
+          "shape":"ValidationProofSetting",
+          "documentation":"<p>Agent-declared real boundary, conditions and substitutions. Absent: not recorded.</p>"
+        },
+        "resultMaterials":{
+          "shape":"ValidationProofResultMaterials",
+          "documentation":"<p>Runtime before/after states of paths declared before the gate. Empty means none declared. Absent: result materials were not recorded.</p>"
         }
       },
       "documentation":"<p>Proof of exploitability the validation agent produced by executing code against the repository under test, with the output that execution produced.</p>"
@@ -5394,16 +7551,35 @@
       },
       "documentation":"<p>A concrete exploit payload and the effect validation observed from it.</p>"
     },
+    "ValidationLineNumber":{
+      "type":"integer",
+      "box":true,
+      "min":1
+    },
     "ValidationProofCode":{
       "type":"structure",
       "required":["proofCode"],
       "members":{
         "proofCode":{
           "shape":"ValidationProofMaterials",
-          "documentation":"<p>Proof program files, main file first, in their retained order.</p>"
+          "documentation":"<p>Runtime pre-gate text of declared program files, helpers, payloads, fixtures and configuration, in declaration order with the main file first when retained. Zero-byte helpers are skipped; whitespace-only nonempty files are retained. Legacy content has one unnamed payload entry. Command present and no entry having a path means command-only: one actual command entry.</p>"
+        },
+        "command":{
+          "shape":"ValidationProofCommand",
+          "documentation":"<p>Exact command the existing gate ran. Absent: invocation was not recorded.</p>"
+        },
+        "workingDirectory":{
+          "shape":"ValidationProofWorkingDirectory",
+          "documentation":"<p>Repository-relative gate directory; a single dot means root. Absent: not recorded.</p>"
         }
       },
-      "documentation":"<p>The executed proof's program. Further members, such as command, workingDirectory and supportingInputs, can be added later as optional details.</p>"
+      "documentation":"<p>The whole declared harness and its invocation. Declaration completeness is not guaranteed.</p>"
+    },
+    "ValidationProofCommand":{
+      "type":"string",
+      "max":131072,
+      "min":1,
+      "pattern":"[\\s\\S]*\\S[\\s\\S]*"
     },
     "ValidationProofConsoleOutput":{
       "type":"string",
@@ -5417,7 +7593,11 @@
       "members":{
         "content":{
           "shape":"ValidationProofMaterialText",
-          "documentation":"<p>The file's non-blank text, exactly as retained.</p>"
+          "documentation":"<p>Pre-gate file text, including whitespace-only files, or the actual command for command-only.</p>"
+        },
+        "path":{
+          "shape":"ValidationProofPath",
+          "documentation":"<p>Where the file lived, relative to the validation workspace root, e.g. &quot;.scanner/harness/ctxmod.py&quot;. Absent on command-only entries or when not recorded.</p>"
         }
       },
       "documentation":"<p>One proof program file. Further members, such as path and purpose, can be added later as optional details.</p>"
@@ -5446,10 +7626,113 @@
       },
       "documentation":"<p>Retained run output. Further members, such as completion and outputCompleteness, can be added later as optional details.</p>"
     },
+    "ValidationProofPath":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "ValidationProofResultChange":{
+      "type":"string",
+      "enum":[
+        "CREATED",
+        "MODIFIED",
+        "DELETED",
+        "UNCHANGED"
+      ]
+    },
+    "ValidationProofResultMaterial":{
+      "type":"structure",
+      "required":[
+        "path",
+        "change"
+      ],
+      "members":{
+        "path":{
+          "shape":"ValidationProofResultPath",
+          "documentation":"<p>Canonical workspace-relative path or sandbox /tmp/... path.</p>"
+        },
+        "change":{
+          "shape":"ValidationProofResultChange",
+          "documentation":"<p>Computed by comparing runtime reads, never selected by the agent.</p>"
+        },
+        "before":{
+          "shape":"ValidationProofResultText",
+          "documentation":"<p>Present iff the result existed before the gate. Empty text is a real zero-byte file. MODIFIED and DELETED require it. UNCHANGED has both contents present and equal, or both absent.</p>"
+        },
+        "after":{
+          "shape":"ValidationProofResultText",
+          "documentation":"<p>Present iff the result existed after the gate. Empty text is a real zero-byte file. CREATED and MODIFIED require it. UNCHANGED has both contents present and equal, or both absent.</p>"
+        }
+      },
+      "documentation":"<p>One predeclared result path, read by the runtime around the existing gate.</p>"
+    },
+    "ValidationProofResultMaterials":{
+      "type":"list",
+      "member":{"shape":"ValidationProofResultMaterial"},
+      "max":32,
+      "min":0
+    },
+    "ValidationProofResultPath":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "ValidationProofResultText":{
+      "type":"string",
+      "max":131072,
+      "min":0
+    },
+    "ValidationProofSetting":{
+      "type":"structure",
+      "required":[
+        "testBoundary",
+        "conditions",
+        "substitutions"
+      ],
+      "members":{
+        "testBoundary":{
+          "shape":"ValidationProofSettingText",
+          "documentation":"<p>What was exercised for real. Plain text, including literal technical expressions.</p>"
+        },
+        "conditions":{
+          "shape":"ValidationProofSettingItems",
+          "documentation":"<p>Preconditions the agent declared. Empty means none declared.</p>"
+        },
+        "substitutions":{
+          "shape":"ValidationProofSettingItems",
+          "documentation":"<p>Mocks or substitutes the agent declared. Empty means none declared.</p>"
+        }
+      },
+      "documentation":"<p>Agent-declared boundary, prerequisites and substitutions, not verified inventory.</p>"
+    },
+    "ValidationProofSettingItem":{
+      "type":"string",
+      "max":1024,
+      "min":1,
+      "pattern":"[\\s\\S]*\\S[\\s\\S]*"
+    },
+    "ValidationProofSettingItems":{
+      "type":"list",
+      "member":{"shape":"ValidationProofSettingItem"},
+      "max":32,
+      "min":0
+    },
+    "ValidationProofSettingText":{
+      "type":"string",
+      "max":4096,
+      "min":1,
+      "pattern":"[\\s\\S]*\\S[\\s\\S]*"
+    },
     "ValidationProofSummary":{
       "type":"string",
       "documentation":"<p>The Markdown analysis summary; its structure allows optional additions.</p>",
       "max":16384,
+      "min":1
+    },
+    "ValidationProofWorkingDirectory":{
+      "type":"string",
+      "documentation":"<p>Canonical repository-relative directory. A single dot means its root.</p>",
+      "max":1024,
       "min":1
     },
     "ValidationSourceAnalysis":{
@@ -5463,9 +7746,72 @@
         "inferredEffect":{
           "shape":"ExploitEffect",
           "documentation":"<p>Effect the agent concluded WOULD occur. Deliberately not <code>effect</code>: nothing was executed, so this is reasoned from the source and must not be read as an observation. See <code>ValidationExecutedProof.observedEffect</code>.</p>"
+        },
+        "diagram":{
+          "shape":"ValidationSourceDiagram",
+          "documentation":"<p>Mermaid flowchart of the entry-to-sink path. Absent: none produced.</p>"
+        },
+        "references":{
+          "shape":"ValidationSourceReferences",
+          "documentation":"<p>Exact source lines cited by diagram nodes. Absent: none retained.</p>"
         }
       },
       "documentation":"<p>Proof of exploitability the validation agent produced by reading the repository's source, with nothing built or run. Further members, such as diagram and references, can be added later as optional details.</p>"
+    },
+    "ValidationSourceDiagram":{
+      "type":"string",
+      "documentation":"<p>Mermaid flowchart of the source entry-to-sink path.</p>",
+      "max":16384,
+      "min":1
+    },
+    "ValidationSourceExcerpt":{
+      "type":"string",
+      "max":16384,
+      "min":1
+    },
+    "ValidationSourcePath":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "ValidationSourceReference":{
+      "type":"structure",
+      "required":[
+        "nodeId",
+        "path",
+        "startLine",
+        "excerpt"
+      ],
+      "members":{
+        "nodeId":{
+          "shape":"ValidationDiagramNodeId",
+          "documentation":"<p>The diagram node supported by these lines.</p>"
+        },
+        "path":{
+          "shape":"ValidationSourcePath",
+          "documentation":"<p>File relative to the validation workspace root.</p>"
+        },
+        "startLine":{
+          "shape":"ValidationLineNumber",
+          "documentation":"<p>First line, one-based and inclusive.</p>"
+        },
+        "endLine":{
+          "shape":"ValidationLineNumber",
+          "documentation":"<p>Last line, inclusive. Absent means one line.</p>"
+        },
+        "excerpt":{
+          "shape":"ValidationSourceExcerpt",
+          "documentation":"<p>Exact source text read by the runtime, apart from secret redaction.</p>"
+        }
+      },
+      "documentation":"<p>Source lines retained by the runtime, apart from secret redaction.</p>"
+    },
+    "ValidationSourceReferences":{
+      "type":"list",
+      "member":{"shape":"ValidationSourceReference"},
+      "documentation":"<p>Exact source ranges supporting the diagram nodes, in producer order.</p>",
+      "max":64,
+      "min":1
     },
     "ValidationTerminalStatus":{
       "type":"string",
@@ -5475,6 +7821,50 @@
         "FAILED",
         "NO_SOURCE_AVAILABLE",
         "PARTIAL"
+      ]
+    },
+    "VulnerabilityAnalysisState":{
+      "type":"string",
+      "documentation":"<p>CycloneDX vulnerability impact analysis state.</p>",
+      "enum":[
+        "RESOLVED",
+        "RESOLVED_WITH_PEDIGREE",
+        "EXPLOITABLE",
+        "IN_TRIAGE",
+        "FALSE_POSITIVE",
+        "NOT_AFFECTED"
+      ]
+    },
+    "VulnerabilityDescription":{
+      "type":"string",
+      "documentation":"<p>A description of a vulnerability, up to 10,000 characters.</p>",
+      "max":10000,
+      "min":1
+    },
+    "VulnerabilityId":{
+      "type":"string",
+      "documentation":"<p>Vulnerability identifier assigned by the vulnerability source, such as CVE-2024-1234, GHSA-xxxx-xxxx-xxxx, or IN-MAL-NPM-2026-782. Any ID in MandatoryBaselineEvidence.vulnerabilityIds is accepted. It is not generated by this service.</p>",
+      "max":128,
+      "min":1
+    },
+    "VulnerabilityIdList":{
+      "type":"list",
+      "member":{"shape":"VulnerabilityId"},
+      "documentation":"<p>Vulnerability IDs, from 1 to 1,024.</p>",
+      "max":1024,
+      "min":1
+    },
+    "VulnerabilitySeverity":{
+      "type":"string",
+      "documentation":"<p>CycloneDX vulnerability severity.</p>",
+      "enum":[
+        "CRITICAL",
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "INFO",
+        "NONE",
+        "UNKNOWN"
       ]
     }
   },

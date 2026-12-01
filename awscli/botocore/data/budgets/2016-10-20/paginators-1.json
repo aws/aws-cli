@@ -47,6 +47,25 @@
       "limit_key": "MaxResults",
       "output_token": "NextToken",
       "result_key": "BudgetNotificationsForAccount"
+    },
+    "DescribeBudgetSpend": {
+      "input_token": "NextToken",
+      "limit_key": "MaxResults",
+      "non_aggregate_keys": [
+        "BudgetLimit",
+        "BudgetLimitDimensions",
+        "GroupDefinitions",
+        "TimePeriod",
+        "LastUpdatedTime"
+      ],
+      "output_token": "NextToken",
+      "result_key": "SpendByGroup"
+    },
+    "DescribeBudgetSpendForPrincipal": {
+      "input_token": "NextToken",
+      "limit_key": "MaxResults",
+      "output_token": "NextToken",
+      "result_key": "SpendByBudget"
     }
   }
 }

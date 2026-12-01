@@ -289,6 +289,43 @@
       ],
       "documentation":"<p>Describes the history for <code>DAILY</code>, <code>MONTHLY</code>, and <code>QUARTERLY</code> budgets. Budget history isn't available for <code>ANNUAL</code> budgets.</p>"
     },
+    "DescribeBudgetSpend":{
+      "name":"DescribeBudgetSpend",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeBudgetSpendRequest"},
+      "output":{"shape":"DescribeBudgetSpendResponse"},
+      "errors":[
+        {"shape":"InternalErrorException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"NotFoundException"},
+        {"shape":"InvalidNextTokenException"},
+        {"shape":"ExpiredNextTokenException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Describes the spend of a budget for the budget's current period. Use this operation with a budget that uses the <code>PublicOnDemandCost</code> or <code>EstimatedContractedCost</code> metric.</p> <p>By default, the response has one row for each budget limit. If the budget has <code>BudgetLimitDimensions</code>, set <code>GroupBy</code> to the budget's <code>SpendAttributions</code> key to get one row for each principal instead. Use <code>FilterExpression</code> to return only some principals. Rows are sorted by spend, from highest to lowest.</p> <p>Results are paginated. Use the <code>NextToken</code> parameter to retrieve additional results.</p>"
+    },
+    "DescribeBudgetSpendForPrincipal":{
+      "name":"DescribeBudgetSpendForPrincipal",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeBudgetSpendForPrincipalRequest"},
+      "output":{"shape":"DescribeBudgetSpendForPrincipalResponse"},
+      "errors":[
+        {"shape":"InternalErrorException"},
+        {"shape":"InvalidParameterException"},
+        {"shape":"InvalidNextTokenException"},
+        {"shape":"ExpiredNextTokenException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Describes one principal's spend in each user-based budget in the account, for each budget's current period. A user-based budget uses the <code>PublicOnDemandCost</code> or <code>EstimatedContractedCost</code> metric.</p> <p>Results are paginated. Use the <code>NextToken</code> parameter to retrieve additional results.</p>"
+    },
     "DescribeBudgets":{
       "name":"DescribeBudgets",
       "http":{
@@ -646,7 +683,8 @@
       "enum":[
         "APPLY_IAM_POLICY",
         "APPLY_SCP_POLICY",
-        "RUN_SSM_DOCUMENTS"
+        "RUN_SSM_DOCUMENTS",
+        "BLOCK_SERVICE"
       ]
     },
     "Actions":{
@@ -713,6 +751,21 @@
       "documentation":"<p> The billing view status must be HEALTHY to perform this action. Try again when the status is HEALTHY. </p>",
       "exception":true
     },
+    "BlockServiceActionDefinition":{
+      "type":"structure",
+      "required":["Service"],
+      "members":{
+        "Service":{
+          "shape":"BlockedService",
+          "documentation":"<p>The service to block.</p>"
+        }
+      },
+      "documentation":"<p>The block service action definition details. A <code>BLOCK_SERVICE</code> action blocks new requests to the specified service when the action runs. You can use this action only with a <code>COST</code> budget whose metric is <code>PublicOnDemandCost</code> or <code>EstimatedContractedCost</code>.</p>"
+    },
+    "BlockedService":{
+      "type":"string",
+      "enum":["BEDROCK"]
+    },
     "Budget":{
       "type":"structure",
       "required":[
@@ -728,6 +781,14 @@
         "BudgetLimit":{
           "shape":"Spend",
           "documentation":"<p>The total amount of cost, usage, RI utilization, RI coverage, Savings Plans utilization, or Savings Plans coverage that you want to track with your budget.</p> <p> <code>BudgetLimit</code> is required for cost or usage budgets, but optional for RI or Savings Plans utilization or coverage budgets. RI and Savings Plans utilization or coverage budgets default to <code>100</code>. This is the only valid value for RI or Savings Plans utilization or coverage budgets. You can't use <code>BudgetLimit</code> with <code>PlannedBudgetLimits</code> for <code>CreateBudget</code> and <code>UpdateBudget</code> actions. </p>"
+        },
+        "BudgetLimitDimensions":{
+          "shape":"BudgetLimitDimensions",
+          "documentation":"<p>The dimension that the budget limit applies to. When you set a dimension, the <code>BudgetLimit</code> applies to each value of that dimension separately instead of to the budget as a whole. For example, with the <code>IDENTITY_CENTER_USER</code> key, each IAM Identity Center user gets their own limit of <code>BudgetLimit</code>.</p> <p>If you don't set <code>BudgetLimitDimensions</code>, the limit applies to the total spend of the budget. You can specify at most one dimension. The dimension key must be the same value as the budget's <code>SpendAttributions</code>.</p>"
+        },
+        "SpendAttributions":{
+          "shape":"SpendAttributions",
+          "documentation":"<p>The kind of principal whose spend counts toward the budget. You can specify exactly one value.</p>"
         },
         "PlannedBudgetLimits":{
           "shape":"PlannedBudgetLimits",
@@ -786,9 +847,49 @@
         "HealthStatus":{
           "shape":"HealthStatus",
           "documentation":"<p>The current operational state of a Billing View derived resource.</p>"
+        },
+        "SpendSummary":{
+          "shape":"SpendSummary",
+          "documentation":"<p>A read-only summary of the budget's spend for the current period. <code>DescribeBudget</code> and <code>DescribeBudgets</code> return this field for budgets that use the <code>PublicOnDemandCost</code> or <code>EstimatedContractedCost</code> metric. You can't set it in <code>CreateBudget</code> or <code>UpdateBudget</code>.</p>"
         }
       },
       "documentation":"<p>Represents the output of the <code>CreateBudget</code> operation. The content consists of the detailed metadata and data file information, and the current status of the <code>budget</code> object.</p> <p>This is the Amazon Resource Name (ARN) pattern for a budget: </p> <p> <code>arn:aws:budgets::AccountId:budget/budgetName</code> </p>"
+    },
+    "BudgetLimitDimension":{
+      "type":"structure",
+      "required":[
+        "Type",
+        "Key"
+      ],
+      "members":{
+        "Type":{
+          "shape":"BudgetLimitDimensionType",
+          "documentation":"<p>The type of the dimension. The only valid value is <code>DIMENSION</code>.</p>"
+        },
+        "Key":{
+          "shape":"BudgetLimitDimensionKey",
+          "documentation":"<p>The key of the dimension. The key must be the same value as the budget's <code>SpendAttributions</code>. Valid values are the following:</p> <ul> <li> <p> <code>IDENTITY_CENTER_USER</code> – Applies separately to each IAM Identity Center user.</p> </li> <li> <p> <code>IAM_PRINCIPAL</code> – Applies separately to each IAM user or role.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>A dimension that a budget limit applies to separately for each value.</p>"
+    },
+    "BudgetLimitDimensionKey":{
+      "type":"string",
+      "documentation":"<p>The key of a budget limit dimension. A key is 1 to 1,024 characters long.</p>",
+      "max":1024,
+      "min":1
+    },
+    "BudgetLimitDimensionType":{
+      "type":"string",
+      "documentation":"<p>The type of a budget limit dimension.</p>",
+      "enum":["DIMENSION"]
+    },
+    "BudgetLimitDimensions":{
+      "type":"list",
+      "member":{"shape":"BudgetLimitDimension"},
+      "documentation":"<p>A list of dimensions that a budget limit applies to. The list can contain at most one dimension.</p>",
+      "max":1,
+      "min":0
     },
     "BudgetName":{
       "type":"string",
@@ -1154,6 +1255,10 @@
         "SsmActionDefinition":{
           "shape":"SsmActionDefinition",
           "documentation":"<p>The Amazon Web Services Systems Manager (SSM) action definition details. </p>"
+        },
+        "BlockServiceActionDefinition":{
+          "shape":"BlockServiceActionDefinition",
+          "documentation":"<p>The block service action definition details. </p>"
         }
       },
       "documentation":"<p>Specifies all of the type-specific parameters. </p>"
@@ -1339,7 +1444,11 @@
       "members":{
         "AccountId":{"shape":"AccountId"},
         "MaxResults":{"shape":"MaxResults"},
-        "NextToken":{"shape":"GenericString"}
+        "NextToken":{"shape":"GenericString"},
+        "Metrics":{
+          "shape":"MetricsFilter",
+          "documentation":"<p> The metrics to filter by. If you specify this parameter, the response includes only the actions for budgets that use one of the specified metrics. </p>"
+        }
       }
     },
     "DescribeBudgetActionsForAccountResponse":{
@@ -1386,7 +1495,11 @@
           "shape":"MaxResultsBudgetNotifications",
           "documentation":"<p> An integer that represents how many budgets a paginated response contains. The default is 50. </p>"
         },
-        "NextToken":{"shape":"GenericString"}
+        "NextToken":{"shape":"GenericString"},
+        "Metrics":{
+          "shape":"MetricsFilter",
+          "documentation":"<p>The metrics to filter by. If you specify this parameter, the response includes only the notifications for budgets that use one of the specified metrics.</p>"
+        }
       }
     },
     "DescribeBudgetNotificationsForAccountResponse":{
@@ -1458,6 +1571,115 @@
       },
       "documentation":"<p> Response of DescribeBudget </p>"
     },
+    "DescribeBudgetSpendForPrincipalRequest":{
+      "type":"structure",
+      "required":[
+        "AccountId",
+        "Principal"
+      ],
+      "members":{
+        "AccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The <code>accountId</code> that is associated with the budgets.</p>"
+        },
+        "Principal":{
+          "shape":"SpendPrincipal",
+          "documentation":"<p>The principal whose spend you want to describe.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResultsDescribeBudgets",
+          "documentation":"<p>The maximum number of results to return in one page. Valid range is 1 to 1000. If you don't specify <code>MaxResults</code>, the default is 100.</p>"
+        },
+        "NextToken":{
+          "shape":"SpendPaginationToken",
+          "documentation":"<p>The pagination token that you include in your request to indicate the next set of results that you want to retrieve.</p>"
+        }
+      },
+      "documentation":"<p> Request of DescribeBudgetSpendForPrincipal </p>"
+    },
+    "DescribeBudgetSpendForPrincipalResponse":{
+      "type":"structure",
+      "required":["SpendByBudget"],
+      "members":{
+        "SpendByBudget":{
+          "shape":"PerBudgetSpendItemList",
+          "documentation":"<p>The principal's spend in each budget. Each item has the budget's own current period.</p>"
+        },
+        "NextToken":{
+          "shape":"SpendPaginationToken",
+          "documentation":"<p>The pagination token in the service response that indicates the next set of results that you can retrieve.</p>"
+        }
+      },
+      "documentation":"<p> Response of DescribeBudgetSpendForPrincipal </p>"
+    },
+    "DescribeBudgetSpendRequest":{
+      "type":"structure",
+      "required":[
+        "AccountId",
+        "BudgetName"
+      ],
+      "members":{
+        "AccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The <code>accountId</code> that is associated with the budget.</p>"
+        },
+        "BudgetName":{
+          "shape":"BudgetName",
+          "documentation":"<p>The name of the budget whose spend you want to describe.</p>"
+        },
+        "GroupBy":{
+          "shape":"GroupDefinitions",
+          "documentation":"<p>How to group the spend. You can specify no entry or one entry. To get one row for each principal, specify one <code>DIMENSION</code> entry whose key is the budget's <code>SpendAttributions</code> value. If you don't specify <code>GroupBy</code>, the response uses the budget's <code>BudgetLimitDimensions</code>.</p>"
+        },
+        "FilterExpression":{
+          "shape":"Expression",
+          "documentation":"<p>The principals to return spend for. Specify one <code>Dimensions</code> clause whose key is the budget's <code>SpendAttributions</code> value, with the <code>EQUALS</code> match option and 1 to 20 principal IDs. If you don't specify <code>FilterExpression</code>, Amazon Web Services Budgets returns spend for every principal that has spend in the budget.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResultsDescribeBudgets",
+          "documentation":"<p>The maximum number of results to return in one page. Valid range is 1 to 1000. If you don't specify <code>MaxResults</code>, the default is 100.</p>"
+        },
+        "NextToken":{
+          "shape":"SpendPaginationToken",
+          "documentation":"<p>The pagination token that you include in your request to indicate the next set of results that you want to retrieve.</p>"
+        }
+      },
+      "documentation":"<p> Request of DescribeBudgetSpend </p>"
+    },
+    "DescribeBudgetSpendResponse":{
+      "type":"structure",
+      "members":{
+        "BudgetLimit":{
+          "shape":"Spend",
+          "documentation":"<p>The budget limit of the budget.</p>"
+        },
+        "BudgetLimitDimensions":{
+          "shape":"BudgetLimitDimensions",
+          "documentation":"<p>The dimension that the budget limit applies to. With this value and <code>BudgetLimit</code>, you can tell whether a row is a principal's own limit or a share of a limit for all principals.</p>"
+        },
+        "GroupDefinitions":{
+          "shape":"GroupDefinitions",
+          "documentation":"<p>The grouping that the response uses. The <code>Keys</code> of each row in <code>SpendByGroup</code> follow this order.</p>"
+        },
+        "SpendByGroup":{
+          "shape":"SpendGroupList",
+          "documentation":"<p>The rows of spend for the current period.</p>"
+        },
+        "TimePeriod":{
+          "shape":"TimePeriod",
+          "documentation":"<p>The current period of the budget.</p>"
+        },
+        "LastUpdatedTime":{
+          "shape":"GenericTimestamp",
+          "documentation":"<p>The time when Amazon Web Services Budgets last updated the spend for the current period.</p>"
+        },
+        "NextToken":{
+          "shape":"SpendPaginationToken",
+          "documentation":"<p>The pagination token in the service response that indicates the next set of results that you can retrieve.</p>"
+        }
+      },
+      "documentation":"<p> Response of DescribeBudgetSpend </p>"
+    },
     "DescribeBudgetsRequest":{
       "type":"structure",
       "required":["AccountId"],
@@ -1477,6 +1699,10 @@
         "ShowFilterExpression":{
           "shape":"NullableBoolean",
           "documentation":"<p>Specifies whether the response includes the filter expression associated with the budgets. By showing the filter expression, you can see detailed filtering logic applied to the budgets, such as Amazon Web Services services or tags that are being tracked.</p>"
+        },
+        "Metrics":{
+          "shape":"MetricsFilter",
+          "documentation":"<p>The metrics to filter by. If you specify this parameter, the response includes only budgets that use one of the specified metrics.</p>"
         }
       },
       "documentation":"<p> Request of DescribeBudgets </p>"
@@ -1590,6 +1816,9 @@
         "OPERATION",
         "PURCHASE_TYPE",
         "REGION",
+        "IDENTITY_CENTER_USER",
+        "IDENTITY_CENTER_GROUP",
+        "IAM_PRINCIPAL",
         "SERVICE",
         "SERVICE_CODE",
         "USAGE_TYPE",
@@ -1724,6 +1953,10 @@
           "shape":"ExpressionDimensionValues",
           "documentation":"<p>The specific Dimension to use for Expression.</p>"
         },
+        "IdentityCenterAttributes":{
+          "shape":"IdentityCenterAttributeValues",
+          "documentation":"<p>The filter that limits results based on the attributes of IAM Identity Center users.</p>"
+        },
         "Tags":{
           "shape":"TagValues",
           "documentation":"<p>The specific Tag to use for Expression.</p>"
@@ -1782,6 +2015,31 @@
       "min":1,
       "pattern":"^([\\u0021-\\u007F]+\\u002F)?[\\w+=,.@-]+$"
     },
+    "GroupDefinition":{
+      "type":"structure",
+      "required":[
+        "Type",
+        "Key"
+      ],
+      "members":{
+        "Type":{
+          "shape":"BudgetLimitDimensionType",
+          "documentation":"<p>The type of the group. The only valid value is <code>DIMENSION</code>.</p>"
+        },
+        "Key":{
+          "shape":"BudgetLimitDimensionKey",
+          "documentation":"<p>The key to group by. The key must be the same value as the budget's <code>SpendAttributions</code>. Valid values are <code>IDENTITY_CENTER_USER</code> and <code>IAM_PRINCIPAL</code>.</p>"
+        }
+      },
+      "documentation":"<p>How to group the spend of a budget. A group definition has the same shape as the group definition of the Cost Explorer <code>GetCostAndUsage</code> operation.</p>"
+    },
+    "GroupDefinitions":{
+      "type":"list",
+      "member":{"shape":"GroupDefinition"},
+      "documentation":"<p>A list of group definitions. The list can contain at most two entries.</p>",
+      "max":2,
+      "min":0
+    },
     "Groups":{
       "type":"list",
       "member":{"shape":"Group"},
@@ -1797,7 +2055,7 @@
         },
         "StatusReason":{
           "shape":"HealthStatusReason",
-          "documentation":"<p>The reason for the current status.</p> <ul> <li> <p> <code>BILLING_VIEW_NO_ACCESS</code>: The billing view resource does not grant <code>billing:GetBillingViewData</code> permission to this account.</p> </li> <li> <p> <code>BILLING_VIEW_UNHEALTHY</code>: The billing view associated with the budget is unhealthy.</p> </li> <li> <p> <code>FILTER_INVALID</code>: The filter contains reference to an account you do not have access to.</p> </li> <li> <p> <code>MULTI_YEAR_HISTORICAL_DATA_DISABLED</code>: The budget is not being updated. Enable multi-year historical data in your Cost Management preferences.</p> </li> </ul>"
+          "documentation":"<p>The reason for the current status.</p> <ul> <li> <p> <code>BILLING_VIEW_NO_ACCESS</code>: The billing view resource does not grant <code>billing:GetBillingViewData</code> permission to this account.</p> </li> <li> <p> <code>BILLING_VIEW_UNHEALTHY</code>: The billing view associated with the budget is unhealthy.</p> </li> <li> <p> <code>FILTER_INVALID</code>: The filter contains reference to an account you do not have access to.</p> </li> <li> <p> <code>MULTI_YEAR_HISTORICAL_DATA_DISABLED</code>: The budget is not being updated. Enable multi-year historical data in your Cost Management preferences.</p> </li> <li> <p> <code>IDENTITY_CENTER_PREFERENCE_CHANGED</code>: The IAM Identity Center instance that the budget uses no longer matches the instance in your account's Cost Management preferences.</p> </li> </ul>"
         },
         "LastUpdatedTime":{"shape":"GenericTimestamp"}
       },
@@ -1809,7 +2067,8 @@
         "BILLING_VIEW_NO_ACCESS",
         "BILLING_VIEW_UNHEALTHY",
         "FILTER_INVALID",
-        "MULTI_YEAR_HISTORICAL_DATA_DISABLED"
+        "MULTI_YEAR_HISTORICAL_DATA_DISABLED",
+        "IDENTITY_CENTER_PREFERENCE_CHANGED"
       ]
     },
     "HealthStatusValue":{
@@ -1857,6 +2116,57 @@
       },
       "documentation":"<p>The Identity and Access Management (IAM) action definition details. </p>"
     },
+    "IdentityCenterAttributeName":{
+      "type":"string",
+      "documentation":"<p>The name of an IAM Identity Center user attribute.</p>",
+      "enum":[
+        "organization",
+        "division",
+        "department",
+        "costCenter"
+      ]
+    },
+    "IdentityCenterAttributeValue":{
+      "type":"string",
+      "documentation":"<p>The value of an IAM Identity Center user attribute.</p>",
+      "max":1024,
+      "min":1,
+      "pattern":"[^\\p{Cntrl}\\r\\n]*",
+      "sensitive":true
+    },
+    "IdentityCenterAttributeValueList":{
+      "type":"list",
+      "member":{"shape":"IdentityCenterAttributeValue"},
+      "documentation":"<p>A list of 1 to 200 IAM Identity Center user attribute values.</p>",
+      "max":200,
+      "min":1,
+      "sensitive":true
+    },
+    "IdentityCenterAttributeValues":{
+      "type":"structure",
+      "required":["Key"],
+      "members":{
+        "Key":{
+          "shape":"IdentityCenterAttributeName",
+          "documentation":"<p>The name of the Identity Center user attribute to filter on. Valid values are <code>organization</code>, <code>division</code>, <code>department</code>, and <code>costCenter</code>.</p>"
+        },
+        "Values":{
+          "shape":"IdentityCenterAttributeValueList",
+          "documentation":"<p>The specific values of the Identity Center user attribute. You can specify 1 to 200 values. Each value is 1 to 1,024 characters long and can't contain control characters.</p>"
+        },
+        "MatchOptions":{
+          "shape":"MatchOptions",
+          "documentation":"<p>The match options that you can use to filter your results.</p>"
+        }
+      },
+      "documentation":"<p>The IAM Identity Center user attribute values used for filtering the costs by key and value pairs.</p>"
+    },
+    "InAlarmCount":{
+      "type":"integer",
+      "documentation":"<p>The number of budget limits that are at or above a notification threshold.</p>",
+      "box":true,
+      "min":0
+    },
     "InstanceId":{
       "type":"string",
       "max":63,
@@ -1892,6 +2202,14 @@
       },
       "documentation":"<p>An error on the client occurred. Typically, the cause is an invalid input value.</p>",
       "exception":true
+    },
+    "LimitStatus":{
+      "type":"string",
+      "documentation":"<p>Specifies whether spend has reached its budget limit. Valid values are <code>WITHIN_LIMIT</code> and <code>LIMIT_REACHED</code>.</p>",
+      "enum":[
+        "WITHIN_LIMIT",
+        "LIMIT_REACHED"
+      ]
     },
     "ListTagsForResourceRequest":{
       "type":"structure",
@@ -1958,13 +2276,22 @@
         "NetAmortizedCost",
         "UsageQuantity",
         "NormalizedUsageAmount",
-        "Hours"
+        "Hours",
+        "PublicOnDemandCost",
+        "EstimatedContractedCost"
       ]
     },
     "Metrics":{
       "type":"list",
       "member":{"shape":"Metric"},
       "max":1
+    },
+    "MetricsFilter":{
+      "type":"list",
+      "member":{"shape":"Metric"},
+      "documentation":"<p>A list of metrics to filter results by.</p>",
+      "max":10,
+      "min":1
     },
     "NotFoundException":{
       "type":"structure",
@@ -2001,6 +2328,10 @@
         "NotificationState":{
           "shape":"NotificationState",
           "documentation":"<p>Specifies whether this notification is in alarm. If a budget notification is in the <code>ALARM</code> state, you passed the set threshold for the budget.</p>"
+        },
+        "InAlarmCount":{
+          "shape":"InAlarmCount",
+          "documentation":"<p>The number of budget limits that are at or above the notification threshold in the current period. Amazon Web Services Budgets returns this field only for a budget that has <code>BudgetLimitDimensions</code> set and uses the <code>PublicOnDemandCost</code> or <code>EstimatedContractedCost</code> metric. Amazon Web Services Budgets ignores this field in a request.</p>"
         }
       },
       "documentation":"<p>A notification that's associated with a budget. A budget can have up to ten notifications. </p> <p>Each notification must have at least one subscriber. A notification can have one SNS subscriber and up to 10 email subscribers, for a total of 11 subscribers.</p> <p>For example, if you have a budget for 200 dollars and you want to be notified when you go over 160 dollars, create a notification with the following parameters:</p> <ul> <li> <p>A notificationType of <code>ACTUAL</code> </p> </li> <li> <p>A <code>thresholdType</code> of <code>PERCENTAGE</code> </p> </li> <li> <p>A <code>comparisonOperator</code> of <code>GREATER_THAN</code> </p> </li> <li> <p>A notification <code>threshold</code> of <code>80</code> </p> </li> </ul>"
@@ -2065,6 +2396,53 @@
       "max":2147483647,
       "min":1,
       "pattern":"([0-9]*\\.)?[0-9]+"
+    },
+    "PerBudgetSpendItem":{
+      "type":"structure",
+      "members":{
+        "BudgetName":{
+          "shape":"BudgetName",
+          "documentation":"<p>The name of the budget.</p>"
+        },
+        "BudgetLimit":{
+          "shape":"Spend",
+          "documentation":"<p>The budget limit that applies to the principal.</p>"
+        },
+        "TimePeriod":{
+          "shape":"TimePeriod",
+          "documentation":"<p>The current period of the budget.</p>"
+        },
+        "Spend":{
+          "shape":"Spend",
+          "documentation":"<p>The principal's spend in the budget for the current period.</p>"
+        },
+        "LimitStatus":{
+          "shape":"LimitStatus",
+          "documentation":"<p>Specifies whether the principal's spend has reached the budget limit.</p>"
+        },
+        "LastUsageTime":{
+          "shape":"GenericTimestamp",
+          "documentation":"<p>The time of the principal's most recent usage that counts toward the budget.</p>"
+        },
+        "BudgetLimitDimensions":{
+          "shape":"BudgetLimitDimensions",
+          "documentation":"<p>The dimension that the budget limit applies to.</p>"
+        },
+        "LastUpdatedTime":{
+          "shape":"GenericTimestamp",
+          "documentation":"<p>The time when Amazon Web Services Budgets last updated the spend for the current period.</p>"
+        },
+        "Keys":{
+          "shape":"SpendGroupKeys",
+          "documentation":"<p>The values of the budget's <code>BudgetLimitDimensions</code>, in the same order. For a budget with a limit for each principal, this is the ID of the principal. For a budget with one limit for all principals, the list is empty.</p>"
+        }
+      },
+      "documentation":"<p>A principal's spend in one budget for that budget's current period.</p>"
+    },
+    "PerBudgetSpendItemList":{
+      "type":"list",
+      "member":{"shape":"PerBudgetSpendItem"},
+      "documentation":"<p>A list of a principal's spend, one item for each budget.</p>"
     },
     "PlannedBudgetLimits":{
       "type":"map",
@@ -2224,6 +2602,133 @@
       },
       "documentation":"<p>The amount of cost or usage that's measured for a budget.</p> <p> <i>Cost example:</i> A <code>Spend</code> for <code>3 USD</code> of costs has the following parameters:</p> <ul> <li> <p>An <code>Amount</code> of <code>3</code> </p> </li> <li> <p>A <code>Unit</code> of <code>USD</code> </p> </li> </ul> <p> <i>Usage example:</i> A <code>Spend</code> for <code>3 GB</code> of S3 usage has the following parameters:</p> <ul> <li> <p>An <code>Amount</code> of <code>3</code> </p> </li> <li> <p>A <code>Unit</code> of <code>GB</code> </p> </li> </ul>"
     },
+    "SpendAttribution":{
+      "type":"string",
+      "documentation":"<p>The kind of principal whose spend counts toward a budget. Valid values are <code>IDENTITY_CENTER_USER</code> and <code>IAM_PRINCIPAL</code>.</p>",
+      "enum":[
+        "IDENTITY_CENTER_USER",
+        "IAM_PRINCIPAL"
+      ]
+    },
+    "SpendAttributions":{
+      "type":"list",
+      "member":{"shape":"SpendAttribution"},
+      "documentation":"<p>A list that contains exactly one kind of principal.</p>",
+      "max":1,
+      "min":1
+    },
+    "SpendGroup":{
+      "type":"structure",
+      "members":{
+        "Keys":{
+          "shape":"SpendGroupKeys",
+          "documentation":"<p>The values that identify the row, one for each entry in <code>GroupDefinitions</code>, in the same order. When you group by the budget's <code>SpendAttributions</code> key, the value is the ID of the principal. The list is empty for the total spend of a budget without <code>BudgetLimitDimensions</code>.</p>"
+        },
+        "Spend":{
+          "shape":"Spend",
+          "documentation":"<p>The spend of the row in the current period.</p>"
+        },
+        "LimitStatus":{
+          "shape":"LimitStatus",
+          "documentation":"<p>Specifies whether the spend has reached the budget limit that the row counts toward. That limit is the principal's own limit, or the limit of the whole budget.</p>"
+        },
+        "LastUsageTime":{
+          "shape":"GenericTimestamp",
+          "documentation":"<p>The time of the most recent usage that counts toward the row. Amazon Web Services Budgets doesn't return this field when the budget has no <code>BudgetLimitDimensions</code> or when the budget has no usage in the current period yet.</p>"
+        }
+      },
+      "documentation":"<p>One row of a budget's spend for the current period. The row is the spend of one limit, or of one principal's share when you group by the budget's <code>SpendAttributions</code> key.</p>"
+    },
+    "SpendGroupKey":{
+      "type":"string",
+      "documentation":"<p>A value that identifies a spend row, such as an Identity Center user ID or an IAM ARN.</p>",
+      "max":2048,
+      "min":0,
+      "sensitive":true
+    },
+    "SpendGroupKeys":{
+      "type":"list",
+      "member":{"shape":"SpendGroupKey"},
+      "documentation":"<p>A list of up to two values that identify a spend row.</p>",
+      "max":2,
+      "min":0,
+      "sensitive":true
+    },
+    "SpendGroupList":{
+      "type":"list",
+      "member":{"shape":"SpendGroup"},
+      "documentation":"<p>A list of spend rows.</p>"
+    },
+    "SpendPaginationToken":{
+      "type":"string",
+      "documentation":"<p>A pagination token that Amazon Web Services Budgets returns from a spend operation. Pass it unchanged in the next request. A token is 1 to 4,096 characters long.</p>",
+      "max":4096,
+      "min":1,
+      "pattern":"^[A-Za-z0-9+/=_-]+$",
+      "sensitive":true
+    },
+    "SpendPrincipal":{
+      "type":"structure",
+      "required":[
+        "Type",
+        "Id"
+      ],
+      "members":{
+        "Type":{
+          "shape":"SpendPrincipalType",
+          "documentation":"<p>The kind of principal. Valid values are <code>IDENTITY_CENTER_USER</code> and <code>IAM_PRINCIPAL</code>.</p>"
+        },
+        "Id":{
+          "shape":"SpendPrincipalInputId",
+          "documentation":"<p>The ID of the principal. The value depends on the principal type:</p> <ul> <li> <p>For an Identity Center user, specify the user ID.</p> </li> <li> <p>For an IAM principal, specify the ARN of the IAM root user, IAM user or role, or the STS assumed-role or federated-user ARN.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>A principal whose spend you want to query.</p>"
+    },
+    "SpendPrincipalCount":{
+      "type":"integer",
+      "documentation":"<p>A count of principals or limits.</p>",
+      "box":true,
+      "min":0
+    },
+    "SpendPrincipalInputId":{
+      "type":"string",
+      "documentation":"<p>The ID of a principal to query, such as an Identity Center user ID or an IAM ARN. An ID is 1 to 2,048 characters long.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"^(([0-9a-f]{10}-)?[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}|arn:aws(-[a-z]+)*:(iam::[0-9]{12}:(root|(role|user)/([\\x21-\\x7E]{1,510}/)?[A-Za-z0-9+=,.@_-]{1,64})|sts::[0-9]{12}:(assumed-role/[A-Za-z0-9+=,.@_-]{1,64}/[A-Za-z0-9+=,.@_-]{2,64}|federated-user/[A-Za-z0-9+=,.@_-]{2,32})))$",
+      "sensitive":true
+    },
+    "SpendPrincipalType":{
+      "type":"string",
+      "documentation":"<p>The kind of principal that you can query spend for.</p>",
+      "enum":[
+        "IDENTITY_CENTER_USER",
+        "IAM_PRINCIPAL"
+      ]
+    },
+    "SpendSummary":{
+      "type":"structure",
+      "members":{
+        "PrincipalsWithSpend":{
+          "shape":"SpendPrincipalCount",
+          "documentation":"<p>The number of principals that have spend in the current period. Amazon Web Services Budgets doesn't return this field for a budget without <code>BudgetLimitDimensions</code>.</p>"
+        },
+        "LimitsReached":{
+          "shape":"SpendPrincipalCount",
+          "documentation":"<p>The number of budget limits that have been reached in the current period. Amazon Web Services Budgets doesn't return this field for a budget that has no <code>BudgetLimitDimensions</code>.</p>"
+        },
+        "TotalSpend":{
+          "shape":"Spend",
+          "documentation":"<p>The total spend of the budget in the current period.</p>"
+        },
+        "LastUpdatedTime":{
+          "shape":"GenericTimestamp",
+          "documentation":"<p>The time when Amazon Web Services Budgets last updated the spend for the current period.</p>"
+        }
+      },
+      "documentation":"<p>A read-only summary of a budget's spend for the current budget period.</p>"
+    },
     "SsmActionDefinition":{
       "type":"structure",
       "required":[
@@ -2380,6 +2885,7 @@
       "documentation":"<p> The time unit of the budget, such as MONTHLY or QUARTERLY.</p>",
       "enum":[
         "DAILY",
+        "WEEKLY",
         "MONTHLY",
         "QUARTERLY",
         "ANNUALLY",

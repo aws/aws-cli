@@ -1181,7 +1181,7 @@
         {"shape":"InvalidRequestException"},
         {"shape":"InvalidParameterException"}
       ],
-      "documentation":"<p>Updates a EKS Pod Identity association. In an update, you can change the IAM role, the target IAM role, or <code>disableSessionTags</code>. You must change at least one of these in an update. An association can't be moved between clusters, namespaces, or service accounts. If you need to edit the namespace or service account, you need to delete the association and then create a new association with your desired settings.</p> <p>Similar to Amazon Web Services IAM behavior, EKS Pod Identity associations are eventually consistent, and may take several seconds to be effective after the initial API call returns successfully. You must design your applications to account for these potential delays. We recommend that you don’t include association create/updates in the critical, high-availability code paths of your application. Instead, make changes in a separate initialization or setup routine that you run less frequently.</p> <p>You can set a <i>target IAM role</i> in the same or a different account for advanced scenarios. With a target role, EKS Pod Identity automatically performs two role assumptions in sequence: first assuming the role in the association that is in this account, then using those credentials to assume the target IAM role. This process provides your Pod with temporary credentials that have the permissions defined in the target role, allowing secure access to resources in another Amazon Web Services account.</p>"
+      "documentation":"<p>Updates a EKS Pod Identity association. In an update, you can change the IAM role, the target IAM role, <code>disableSessionTags</code>, or <code>workloadIdentityConfig</code>. You must change at least one of these in an update. An association can't be moved between clusters, namespaces, or service accounts. If you need to edit the namespace or service account, you need to delete the association and then create a new association with your desired settings.</p> <p>Similar to Amazon Web Services IAM behavior, EKS Pod Identity associations are eventually consistent, and may take several seconds to be effective after the initial API call returns successfully. You must design your applications to account for these potential delays. We recommend that you don’t include association create/updates in the critical, high-availability code paths of your application. Instead, make changes in a separate initialization or setup routine that you run less frequently.</p> <p>You can set a <i>target IAM role</i> in the same or a different account for advanced scenarios. With a target role, EKS Pod Identity automatically performs two role assumptions in sequence: first assuming the role in the association that is in this account, then using those credentials to assume the target IAM role. This process provides your Pod with temporary credentials that have the permissions defined in the target role, allowing secure access to resources in another Amazon Web Services account.</p>"
     }
   },
   "shapes":{
@@ -3053,7 +3053,7 @@
         },
         "principalArn":{
           "shape":"String",
-          "documentation":"<p>The ARN of the IAM principal for the <code>AccessEntry</code>. You can specify one ARN for each access entry. You can't specify the same ARN in more than one access entry. This value can't be changed after access entry creation.</p> <p>The valid principals differ depending on the type of the access entry in the <code>type</code> field. For <code>STANDARD</code> access entries, you can use every IAM principal type. For nodes (<code>EC2</code> (for EKS Auto Mode), <code>EC2_LINUX</code>, <code>EC2_WINDOWS</code>, <code>FARGATE_LINUX</code>, and <code>HYBRID_LINUX</code>), the only valid ARN is IAM roles. You can't use the STS session principal type with access entries because this is a temporary principal for each session and not a permanent identity that can be assigned permissions.</p> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#bp-users-federation-idp\">IAM best practices</a> recommend using IAM roles with temporary credentials, rather than IAM users with long-term credentials. </p>"
+          "documentation":"<p>The ARN of the IAM principal for the <code>AccessEntry</code>. You can specify one ARN for each access entry. You can't specify the same ARN in more than one access entry. This value can't be changed after access entry creation.</p> <p>The valid principals differ depending on the type of the access entry in the <code>type</code> field. For <code>STANDARD</code> access entries, you can use every IAM principal type. For nodes (<code>EC2</code>, <code>EC2_LINUX</code>, <code>EC2_WINDOWS</code>, <code>FARGATE_LINUX</code>, and <code>HYBRID_LINUX</code>), the only valid ARN is IAM roles. You can't use the STS session principal type with access entries because this is a temporary principal for each session and not a permanent identity that can be assigned permissions.</p> <p> <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#bp-users-federation-idp\">IAM best practices</a> recommend using IAM roles with temporary credentials, rather than IAM users with long-term credentials. </p>"
         },
         "kubernetesGroups":{
           "shape":"StringList",
@@ -3074,7 +3074,7 @@
         },
         "type":{
           "shape":"String",
-          "documentation":"<p>The type of the new access entry. Valid values are <code>STANDARD</code>, <code>FARGATE_LINUX</code>, <code>EC2_LINUX</code>, <code>EC2_WINDOWS</code>, <code>EC2</code> (for EKS Auto Mode), <code>HYBRID_LINUX</code>, and <code>HYPERPOD_LINUX</code>. </p> <p>If the <code>principalArn</code> is for an IAM role that's used for self-managed Amazon EC2 nodes, specify <code>EC2_LINUX</code> or <code>EC2_WINDOWS</code>. Amazon EKS grants the necessary permissions to the node for you. If the <code>principalArn</code> is for any other purpose, specify <code>STANDARD</code>. If you don't specify a value, Amazon EKS sets the value to <code>STANDARD</code>. If you have the access mode of the cluster set to <code>API_AND_CONFIG_MAP</code>, it's unnecessary to create access entries for IAM roles used with Fargate profiles or managed Amazon EC2 nodes, because Amazon EKS creates entries in the <code>aws-auth</code> <code>ConfigMap</code> for the roles. You can't change this value once you've created the access entry.</p> <p>If you set the value to <code>EC2_LINUX</code> or <code>EC2_WINDOWS</code>, you can't specify values for <code>kubernetesGroups</code>, or associate an <code>AccessPolicy</code> to the access entry.</p>"
+          "documentation":"<p>The type of the new access entry. Valid values are <code>STANDARD</code>, <code>FARGATE_LINUX</code>, <code>EC2_LINUX</code>, <code>EC2_WINDOWS</code>, <code>EC2</code>, <code>HYBRID_LINUX</code>, and <code>HYPERPOD_LINUX</code>. </p> <p>If the <code>principalArn</code> is for an IAM role that's used for self-managed Amazon EC2 nodes, specify <code>EC2_LINUX</code> or <code>EC2_WINDOWS</code>. Amazon EKS grants the necessary permissions to the node for you. If the <code>principalArn</code> is for any other purpose, specify <code>STANDARD</code>. If you don't specify a value, Amazon EKS sets the value to <code>STANDARD</code>. If you have the access mode of the cluster set to <code>API_AND_CONFIG_MAP</code>, it's unnecessary to create access entries for IAM roles used with Fargate profiles or managed Amazon EC2 nodes, because Amazon EKS creates entries in the <code>aws-auth</code> <code>ConfigMap</code> for the roles. You can't change this value once you've created the access entry.</p> <p>If you set the value to <code>EC2_LINUX</code> or <code>EC2_WINDOWS</code>, you can't specify values for <code>kubernetesGroups</code>, or associate an <code>AccessPolicy</code> to the access entry.</p>"
         }
       }
     },
@@ -3580,6 +3580,10 @@
         "policy":{
           "shape":"String",
           "documentation":"<p>An optional IAM policy in JSON format (as an escaped string) that applies additional restrictions to this pod identity association beyond the IAM policies attached to the IAM role. This policy is applied as the intersection of the role's policies and this policy, allowing you to reduce the permissions that applications in the pods can use. Use this policy to enforce least privilege access while still leveraging a shared IAM role across multiple applications.</p> <p> <b>Important considerations</b> </p> <ul> <li> <p> <b>Session tags:</b> When using this policy, <code>disableSessionTags</code> must be set to <code>true</code>.</p> </li> <li> <p> <b>Target role permissions:</b> If you specify both a <code>TargetRoleArn</code> and a policy, the policy restrictions apply only to the target role's permissions, not to the initial role used for assuming the target role.</p> </li> </ul>"
+        },
+        "workloadIdentityConfig":{
+          "shape":"WorkloadIdentityConfigRequest",
+          "documentation":"<p>The workload identity configuration for the association. Workload identity gives each workload a SPIFFE ID in addition to the permissions that the IAM role grants. By default, the SPIFFE ID is carried in the workload's Amazon Web Services credentials, with no additional configuration. It can also be delivered as an X.509 certificate or a JWT. Workload identity applies only to Pods that are created after it's enabled.</p> <p>To enable workload identity, set <code>enabled</code> to <code>true</code> and provide <code>templateArn</code> and <code>providerArn</code>. You can't enable workload identity on an association that also sets <code>targetRoleArn</code>.</p> <p>You create the workload identity template, its policy, and the IAM Workload Identity Provider before you create the association. EKS Pod Identity doesn't create them for you. The trust policy of the IAM role in <code>roleArn</code> must also allow the <code>sts:SetContext</code> action in addition to <code>sts:AssumeRole</code>. EKS Pod Identity can't add this permission. If it's missing, credential requests from workloads that use this association fail.</p>"
         }
       }
     },
@@ -6791,6 +6795,10 @@
         "policy":{
           "shape":"String",
           "documentation":"<p>An optional IAM policy in JSON format (as an escaped string) that applies additional restrictions to this pod identity association beyond the IAM policies attached to the IAM role. This policy is applied as the intersection of the role's policies and this policy, allowing you to reduce the permissions that applications in the pods can use. Use this policy to enforce least privilege access while still leveraging a shared IAM role across multiple applications.</p>"
+        },
+        "workloadIdentityConfig":{
+          "shape":"WorkloadIdentityConfigResponse",
+          "documentation":"<p>The workload identity configuration of the association. This object is absent if workload identity was never configured for the association. It shows the stored configuration. After a change, workloads that are already running might use the previous configuration until their current session expires.</p>"
         }
       },
       "documentation":"<p>Amazon EKS Pod Identity associations provide the ability to manage credentials for your applications, similar to the way that Amazon EC2 instance profiles provide credentials to Amazon EC2 instances.</p>"
@@ -8106,6 +8114,10 @@
         "policy":{
           "shape":"String",
           "documentation":"<p>An optional IAM policy in JSON format (as an escaped string) that applies additional restrictions to this pod identity association beyond the IAM policies attached to the IAM role. This policy is applied as the intersection of the role's policies and this policy, allowing you to reduce the permissions that applications in the pods can use. Use this policy to enforce least privilege access while still leveraging a shared IAM role across multiple applications.</p> <p> <b>Important considerations</b> </p> <ul> <li> <p> <b>Session tags:</b> When using this policy, <code>disableSessionTags</code> must be set to <code>true</code>.</p> </li> <li> <p> <b>Target role permissions:</b> If you specify both a <code>TargetRoleArn</code> and a policy, the policy restrictions apply only to the target role's permissions, not to the initial role used for assuming the target role.</p> </li> </ul>"
+        },
+        "workloadIdentityConfig":{
+          "shape":"WorkloadIdentityConfigRequest",
+          "documentation":"<p>The workload identity configuration to change on the association. Omit a member to keep its current value. To change the template or provider, provide both ARNs, even if only one changes. Changing the ARNs doesn't change <code>enabled</code>.</p> <ul> <li> <p> <b>Enable:</b> Set <code>enabled</code> to <code>true</code>. Provide <code>templateArn</code> and <code>providerArn</code> unless the association already has them. The trust policy of the IAM role must allow <code>sts:SetContext</code>. Workload identity applies only to Pods that are created after it's enabled. Recreate existing Pods to have them receive the identity.</p> </li> <li> <p> <b>Disable:</b> Set <code>enabled</code> to <code>false</code>. The association keeps its ARNs, so you can enable workload identity again without providing them.</p> </li> <li> <p> <b>Clear the ARNs:</b> Set <code>templateArn</code> and <code>providerArn</code> to an empty string. You can do this only while workload identity is disabled, or in the same request that disables it.</p> </li> </ul> <p>You can't use <code>targetRoleArn</code> while workload identity is enabled. To switch to workload identity, set <code>enabled</code> to <code>true</code> and clear <code>targetRoleArn</code> in the same request. To switch back, set <code>enabled</code> to <code>false</code> and set <code>targetRoleArn</code> in the same request.</p> <p>Changes to workload identity can take several hours to take effect. Workloads that are already running might continue to receive new workload identities until their current session expires, and identities that were already issued remain valid until they expire.</p>"
         }
       }
     },
@@ -8311,6 +8323,42 @@
         "RUNNING",
         "HIBERNATED"
       ]
+    },
+    "WorkloadIdentityConfigRequest":{
+      "type":"structure",
+      "members":{
+        "enabled":{
+          "shape":"BoxedBoolean",
+          "documentation":"<p>Whether workload identity is enabled for the association. This value is required when you include <code>workloadIdentityConfig</code> in a create request. When you update an association, omit this value to keep the current value.</p>"
+        },
+        "templateArn":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM workload identity template to use for the association. The template defines how attested facts about the workload, such as its Kubernetes namespace, service account, and Pod, are rendered into the workload's SPIFFE ID. The template's policy defines the attestation that a Pod must satisfy to receive a workload identity.</p> <p>The template must be in the same Amazon Web Services account as the cluster. Provide <code>templateArn</code> and <code>providerArn</code> together.</p>"
+        },
+        "providerArn":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM Workload Identity Provider to use for the association. The provider is the authority that issues the workload's identity context. It can be in the same Amazon Web Services account as the cluster, or it can be an organization-level provider. Provide <code>providerArn</code> and <code>templateArn</code> together.</p>"
+        }
+      },
+      "documentation":"<p>The workload identity configuration for an EKS Pod Identity association.</p>"
+    },
+    "WorkloadIdentityConfigResponse":{
+      "type":"structure",
+      "members":{
+        "enabled":{
+          "shape":"BoxedBoolean",
+          "documentation":"<p>Whether workload identity is enabled for the association. When this value is <code>false</code>, the <code>templateArn</code> and <code>providerArn</code> values, if present, aren't in effect.</p>"
+        },
+        "templateArn":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM workload identity template that's stored on the association.</p>"
+        },
+        "providerArn":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM Workload Identity Provider that's stored on the association.</p>"
+        }
+      },
+      "documentation":"<p>The workload identity configuration that's stored on an EKS Pod Identity association.</p>"
     },
     "ZeroCapacity":{
       "type":"integer",

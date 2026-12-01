@@ -192,3 +192,59 @@ fn outputs_the_crt_would_not_publish_fail_validation() -> Result<()> {
     assert!(validate(&prefix).is_err());
     Ok(())
 }
+
+fn configuration_header(disabled: &[&str]) -> String {
+    let mut text =
+        String::from("#ifndef OPENSSL_CONFIGURATION_H\n# define OPENSSL_CONFIGURATION_H\n");
+    for name in disabled {
+        text.push_str(&format!("# ifndef {name}\n#  define {name}\n# endif\n"));
+    }
+    text.push_str("#endif\n");
+    text
+}
+
+#[test]
+fn generated_configuration_must_disable_autoload_dso_and_engines() -> Result<()> {
+    let all = [
+        "OPENSSL_NO_AUTOLOAD_CONFIG",
+        "OPENSSL_NO_DSO",
+        "OPENSSL_NO_ENGINE",
+    ];
+    check_runtime_loading_disabled(&configuration_header(&all))?;
+    for missing in all {
+        let disabled: Vec<&str> = all.into_iter().filter(|name| *name != missing).collect();
+        assert!(
+            check_runtime_loading_disabled(&configuration_header(&disabled)).is_err(),
+            "{missing}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn openssl_runtime_paths_are_administrator_only() {
+    for (target, prefix, openssldir) in [
+        (
+            "VC-WIN64A",
+            "C:\\Program Files\\aws-cli-native",
+            "C:\\Program Files\\aws-cli-native\\ssl",
+        ),
+        (
+            "linux-x86_64",
+            "/usr/local/lib/aws-cli-native",
+            "/etc/aws-cli-native/ssl",
+        ),
+        (
+            "darwin64-arm64-cc",
+            "/usr/local/lib/aws-cli-native",
+            "/Library/Application Support/aws-cli-native/ssl",
+        ),
+    ] {
+        let paths = openssl_runtime_paths(target);
+        assert_eq!(
+            (paths.prefix, paths.openssldir),
+            (prefix, openssldir),
+            "{target}"
+        );
+    }
+}

@@ -183,6 +183,7 @@ fn build(root: &Path, pins: &Pins, tools: &Toolchain, prefix: &Path, scratch: &P
     process::run(libraries.current_dir(&build).arg("build_libs"))?;
     let compilers = [&tools.cc, &tools.clang].map(|tool| tool.parent().unwrap_or(tool));
     verify_openssl_build_information(&build, &[prefix, scratch, compilers[0], compilers[1]])?;
+    verify_runtime_loading_disabled(&build)?;
     // A static Windows install_dev copies the `ossl_static.pdb` that cl
     // writes for `/Zi /Fd`. clang-cl keeps that debug information in the
     // objects and ignores `/Fd`, so an empty stand-in lets the install run,
@@ -235,11 +236,44 @@ fn openssl_configure(
             "no-apps",
             "no-engine",
             "no-legacy",
+            "no-autoload-config",
+            "no-dso",
             "--libdir=lib",
         ])
         .arg(format!("--prefix={}", paths.prefix))
         .arg(format!("--openssldir={}", paths.openssldir));
     process::run(&mut configure)
+}
+
+fn verify_runtime_loading_disabled(build: &Path) -> Result<()> {
+    check_runtime_loading_disabled(&fs::read_to_string(
+        build.join("include/openssl/configuration.h"),
+    )?)
+}
+
+fn check_runtime_loading_disabled(configuration: &str) -> Result<()> {
+    let defined = defined_macros(configuration);
+    for name in [
+        "OPENSSL_NO_AUTOLOAD_CONFIG",
+        "OPENSSL_NO_DSO",
+        "OPENSSL_NO_ENGINE",
+    ] {
+        if !defined.contains(&name) {
+            return Err(error(format!(
+                "OpenSSL's configuration.h does not define {name}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn defined_macros(text: &str) -> Vec<&str> {
+    text.lines()
+        .filter_map(|line| line.trim_start().strip_prefix('#'))
+        .filter_map(|line| line.trim_start().strip_prefix("define"))
+        .filter(|rest| rest.starts_with([' ', '\t']))
+        .filter_map(|rest| rest.split_whitespace().next())
+        .collect()
 }
 
 /// Install through INSTALL.md's packaging interface, then merge into the prefix.
@@ -279,8 +313,8 @@ fn openssl_install(
 /// Logical, project-owned OpenSSL defaults, never the physical build prefix.
 ///
 /// OpenSSL derives modules and engines from the prefix and its X509 and
-/// configuration paths from openssldir. `SSL_CERT_FILE`, `SSL_CERT_DIR`, and
-/// `OPENSSL_CONF` still override them at run time.
+/// configuration paths from openssldir. `SSL_CERT_FILE` and `SSL_CERT_DIR`
+/// still override them at run time.
 struct OpenSslRuntimePaths {
     prefix: &'static str,
     openssldir: &'static str,
@@ -290,7 +324,7 @@ fn openssl_runtime_paths(configure_target: &str) -> OpenSslRuntimePaths {
     if platform::uses_nmake(configure_target) {
         OpenSslRuntimePaths {
             prefix: "C:\\Program Files\\aws-cli-native",
-            openssldir: "C:\\ProgramData\\aws-cli-native\\ssl",
+            openssldir: "C:\\Program Files\\aws-cli-native\\ssl",
         }
     } else if configure_target.starts_with("darwin") {
         OpenSslRuntimePaths {

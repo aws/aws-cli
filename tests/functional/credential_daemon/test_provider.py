@@ -367,7 +367,8 @@ class TestNoFallback:
             (
                 {'status': NO_SESSION},
                 CredentialDaemonReauthRequiredError,
-                "Session for profile 'dev' has ended. Run 'aws login --profile dev'. "
+                "Session for profile 'dev' has ended. Run aws login --profile "
+                'dev to sign in again. '
                 "The credential daemon said: credential 'dev' requires "
                 're-authentication (complete SSO sign-in in a browser)',
             ),
@@ -375,10 +376,10 @@ class TestNoFallback:
                 None,
                 CredentialDaemonCredentialNotFoundError,
                 'The credential daemon has no credential named '
-                "'dev'. Sign in again with 'aws login --profile dev', or "
-                'remove credential_daemon from the profile and enter its keys '
-                "with 'aws configure --profile dev'. The credential daemon "
-                'said: No credential named dev',
+                "'dev'. Run aws login --profile dev to sign in again, or "
+                'remove credential_daemon from the profile and run aws '
+                'configure --profile dev to enter its keys. The credential '
+                'daemon said: No credential named dev',
             ),
         ],
     )
@@ -877,10 +878,10 @@ class TestErrorAdviceByKind:
             cli_session(profile=profile).get_credentials()
         name = 'ci' if profile == 'ci' else 'acme'
         assert str(e.value) == (
-            f"The credential daemon has no credential named '{name}'. Sign "
-            f"in again with 'aws login --profile {profile}', or remove "
-            'credential_daemon from the profile and enter its keys with '
-            f"'aws configure --profile {profile}'. The credential daemon "
+            f"The credential daemon has no credential named '{name}'. Run "
+            f'aws login --profile {profile} to sign in again, or remove '
+            'credential_daemon from the profile and run aws configure '
+            f'--profile {profile} to enter its keys. The credential daemon '
             f'said: No credential named {name}'
         )
 
@@ -906,10 +907,10 @@ class TestErrorAdviceByKind:
         assert str(e.value) == (
             "The credential daemon has no credential named 'other' (set by "
             f"credential_daemon in {aws_dir / 'credentials'} [ci]). Remove "
-            "it there, or sign in again with 'aws login --profile ci', or "
-            'remove credential_daemon from the profile and enter its keys '
-            "with 'aws configure --profile ci'. The credential daemon said: "
-            'No credential named other'
+            "it there, or run aws login --profile ci to sign in again, or "
+            'remove credential_daemon from the profile and run aws '
+            'configure --profile ci to enter its keys. The credential '
+            'daemon said: No credential named other'
         )
 
     def test_not_found_for_a_name_in_the_config_file_is_unchanged(
@@ -929,8 +930,8 @@ class TestErrorAdviceByKind:
             cli_session(profile='ci').get_credentials()
         assert 'set by' not in str(e.value)
         assert str(e.value).startswith(
-            "The credential daemon has no credential named 'ci'. Sign in "
-            "again with 'aws login --profile ci'"
+            "The credential daemon has no credential named 'ci'. Run aws "
+            'login --profile ci to sign in again'
         )
 
     def test_botocore_not_found_names_the_credentials_file_too(
@@ -975,15 +976,16 @@ class TestErrorAdviceByKind:
         with pytest.raises(CredentialDaemonReauthRequiredError) as keys_error:
             cli_session(profile='ci').get_credentials()
         assert str(login_error.value) == (
-            "Session for profile 'dev' has ended. Run 'aws login --profile dev'."
+            "Session for profile 'dev' has ended. Run aws login --profile "
+            'dev to sign in again.'
             " The credential daemon said: credential 'dev' requires "
             're-authentication (complete SSO sign-in in a browser)'
         )
         assert str(keys_error.value) == (
             "The access keys for profile 'ci' can't be used. To use files "
-            'for it, remove credential_daemon from the profile, then enter '
-            "its keys with 'aws configure --profile ci'. Or store them in a "
-            "new profile with 'aws configure --profile NEW-NAME'."
+            'for it, remove credential_daemon from the profile, then run '
+            'aws configure --profile ci to enter its keys. Or run aws '
+            'configure --profile NEW-NAME to store them in a new profile.'
             " The credential daemon said: credential 'ci' requires "
             're-authentication (complete SSO sign-in in a browser)'
         )
@@ -998,25 +1000,25 @@ class TestErrorAdviceByKind:
         assert str(e.value).startswith(
             "Session for profile 'dev' has ended. Sign in again with the "
             "tool that stored credential 'dev', or remove credential_daemon "
-            "from the profile and run 'aws sso login --profile dev'."
+            "from the profile and run aws sso login --profile dev to sign in."
         )
 
     @pytest.mark.parametrize(
         'source, advice',
         [
-            ('aws_login', "Run 'aws login --profile ci'."),
+            ('aws_login', 'Run aws login --profile ci to sign in again.'),
             (
                 'aws_idc_sso',
                 "Sign in again with the tool that stored credential 'ci', or "
                 'remove credential_daemon from the profile and run '
-                "'aws sso login --profile ci'.",
+                'aws sso login --profile ci to sign in.',
             ),
             (
                 'aws_iam_user',
                 'To use files for it, remove credential_daemon from the '
-                "profile, then enter its keys with 'aws configure --profile "
-                "ci'. Or store them in a new profile with 'aws configure "
-                "--profile NEW-NAME'.",
+                'profile, then run aws configure --profile ci to enter its '
+                'keys. Or run aws configure --profile NEW-NAME to store them '
+                'in a new profile.',
             ),
         ],
     )
@@ -1089,10 +1091,10 @@ class TestErrorAdviceByKind:
             else ''
         )
         assert str(e.value) == (
-            f"The credential for profile '{profile}' can't be used{why}. Sign "
-            f"in again with 'aws login --profile {profile}', or remove "
-            'credential_daemon from the profile and enter its keys with '
-            f"'aws configure --profile {profile}'. The credential daemon "
+            f"The credential for profile '{profile}' can't be used{why}. Run "
+            f"aws login --profile {profile} to sign in again, or remove "
+            'credential_daemon from the profile and run aws configure '
+            f"--profile {profile} to enter its keys. The credential daemon "
             f"said: credential '{name}' requires "
             're-authentication (complete SSO sign-in in a browser)'
         )
@@ -1107,8 +1109,9 @@ class TestErrorAdviceByKind:
         with pytest.raises(CredentialDaemonReauthRequiredError) as e:
             cli_session(profile='admin').get_credentials()
         assert str(e.value) == (
-            "Session for profile 'admin' has ended. Run 'aws login "
-            "--profile admin'. The credential daemon said: credential 'acme' "
+            "Session for profile 'admin' has ended. Run aws login "
+            "--profile admin to sign in again. The credential daemon said: "
+            "credential 'acme' "
             'requires re-authentication (complete SSO sign-in in a browser)'
         )
 
@@ -1125,8 +1128,8 @@ class TestErrorAdviceByKind:
         assert str(e.value) == (
             "Session for profile 'admin' has ended. Sign in again with the "
             "tool that stored credential 'acme', or remove credential_daemon "
-            "from the profile and run 'aws sso login --profile admin'."
-            " The credential daemon said: credential 'acme' requires "
+            "from the profile and run aws sso login --profile admin to sign "
+            "in. The credential daemon said: credential 'acme' requires "
             're-authentication (complete SSO sign-in in a browser)'
         )
 
@@ -1507,7 +1510,7 @@ class TestSso:
         assert (
             "Sign in again with the tool that stored credential 'acme', or "
             'remove credential_daemon from the profile and run '
-            "'aws sso login --profile admin'."
+            'aws sso login --profile admin to sign in.'
         ) in str(e.value)
 
 
@@ -2205,6 +2208,63 @@ class TestResponsesTheFakeDoesNotSend:
         )
 
 
+class TestProfileNamesWithSpacesInCommands:
+    # Every command the advice prints is quoted for the shell, so pasting
+    # one for profile 'my dev' names that profile, not 'my'.
+    COMMANDS = {
+        None: [
+            "aws login --profile 'my dev' to sign in again",
+            "aws configure --profile 'my dev' to enter its keys",
+        ],
+        'aws_login': ["aws login --profile 'my dev' to sign in again"],
+        'aws_idc_sso': ["aws sso login --profile 'my dev' to sign in"],
+        'aws_iam_user': [
+            "aws configure --profile 'my dev' to enter its keys",
+            'aws configure --profile NEW-NAME to store them',
+        ],
+    }
+
+    def explain(self, error, source):
+        client = mock.Mock()
+        client.get_credentials.side_effect = error
+        if source is None:
+            client.list_credentials.return_value = []
+        else:
+            client.list_credentials.return_value = [
+                CredentialRow.from_wire(
+                    {'credential': 'dev', 'source': source}
+                )
+            ]
+        fetcher = CredentialDaemonFetcher(
+            client, 'my dev', 'dev', event_emitter=cli_event_emitter()
+        )
+        with pytest.raises(CredentialDaemonError) as e:
+            fetcher.fetch_credentials()
+        return str(e.value)
+
+    @pytest.mark.parametrize('source', list(COMMANDS))
+    def test_reauth_commands_are_quoted(self, source):
+        error = CredentialDaemonReauthRequiredError(
+            error_msg='ended', code='REAUTH_REQUIRED'
+        )
+        message = self.explain(error, source)
+        for command in self.COMMANDS[source]:
+            assert command in message
+        assert '--profile my ' not in message
+        assert "'aws " not in message
+
+    @pytest.mark.parametrize('source', list(COMMANDS))
+    def test_not_found_commands_are_quoted(self, source):
+        error = CredentialDaemonCredentialNotFoundError(
+            error_msg='gone', code='CREDENTIAL_NOT_FOUND'
+        )
+        message = self.explain(error, source)
+        for command in self.COMMANDS[source]:
+            assert command in message
+        assert '--profile my ' not in message
+        assert "'aws " not in message
+
+
 class TestProfileNamesInMessages:
     # Profile names aren't limited to a safe charset, so every provider
     # message shows the name without control characters.
@@ -2237,22 +2297,22 @@ class TestProfileNamesInMessages:
                 None,
                 "The credential for profile 'dev[2K' can't be used, and the "
                 "CLI couldn't ask the credential daemon how it was stored. "
-                "Sign in again with 'aws login --profile dev[2K', or remove "
-                'credential_daemon from the profile and enter its keys with '
-                "'aws configure --profile dev[2K'.",
+                "Run aws login --profile 'dev[2K' to sign in again, or remove "
+                'credential_daemon from the profile and run aws configure '
+                "--profile 'dev[2K' to enter its keys.",
             ),
             (
                 'aws_login',
-                "Session for profile 'dev[2K' has ended. Run 'aws login "
-                "--profile dev[2K'.",
+                "Session for profile 'dev[2K' has ended. Run aws login "
+                "--profile 'dev[2K' to sign in again.",
             ),
             (
                 'aws_iam_user',
                 "The access keys for profile 'dev[2K' can't be used. To use "
                 'files for it, remove credential_daemon from the profile, '
-                "then enter its keys with 'aws configure --profile dev[2K'. "
-                "Or store them in a new profile with 'aws configure "
-                "--profile NEW-NAME'.",
+                "then run aws configure --profile 'dev[2K' to enter its keys. "
+                'Or run aws configure --profile NEW-NAME to store them in a '
+                'new profile.',
             ),
         ],
     )
@@ -2276,22 +2336,22 @@ class TestProfileNamesInMessages:
         [
             (
                 None,
-                "Sign in again with 'aws login --profile dev[2K', or remove "
-                'credential_daemon from the profile and enter its keys with '
-                "'aws configure --profile dev[2K'.",
+                "Run aws login --profile 'dev[2K' to sign in again, or remove "
+                'credential_daemon from the profile and run aws configure '
+                "--profile 'dev[2K' to enter its keys.",
             ),
             (
                 'aws_idc_sso',
                 "Sign in again with the tool that stored credential 'dev', or "
                 'remove credential_daemon from the profile and run '
-                "'aws sso login --profile dev[2K'.",
+                "aws sso login --profile 'dev[2K' to sign in.",
             ),
             (
                 'aws_iam_user',
                 'To use files for it, remove credential_daemon from the '
-                "profile, then enter its keys with 'aws configure --profile "
-                "dev[2K'. Or store them in a new profile with 'aws configure "
-                "--profile NEW-NAME'.",
+                "profile, then run aws configure --profile 'dev[2K' to enter "
+                'its keys. Or run aws configure --profile NEW-NAME to store '
+                'them in a new profile.',
             ),
         ],
     )
@@ -2338,7 +2398,7 @@ class TestProfileNamesInMessages:
         assert (
             "Sign in again with the tool that stored credential 'acme[2K', or "
             'remove credential_daemon from the profile and run '
-            "'aws sso login --profile dev[2K'."
+            "aws sso login --profile 'dev[2K' to sign in."
         ) in str(e.value)
 
     def test_unusable(self):
@@ -2364,14 +2424,14 @@ class TestErrorFields:
     def test_fields_build_the_message_and_stay_on_the_error(self):
         error = CredentialDaemonCredentialNotFoundError(
             credential_name='dev',
-            advice="Run 'aws login --profile dev'.",
+            advice='Run aws login --profile dev to sign in again.',
             code='CREDENTIAL_NOT_FOUND',
             daemon_message='No credential named dev',
         )
         assert str(error) == (
-            "The credential daemon has no credential named 'dev'. Run 'aws "
-            "login --profile dev'. The credential daemon said: No credential "
-            'named dev'
+            "The credential daemon has no credential named 'dev'. Run aws "
+            "login --profile dev to sign in again. The credential daemon "
+            'said: No credential named dev'
         )
         assert error.kwargs['credential_name'] == 'dev'
         assert 'daemon_said' not in error.kwargs
@@ -2609,7 +2669,8 @@ class TestCommands(BaseAWSCommandParamsTest):
             'sts get-caller-identity --profile dev', expected_rc=255
         )
         self.assertIn(
-            "Session for profile 'dev' has ended. Run 'aws login --profile dev'.",
+            "Session for profile 'dev' has ended. Run aws login --profile "
+            'dev to sign in again.',
             stderr,
         )
 
@@ -2636,7 +2697,7 @@ class TestCommands(BaseAWSCommandParamsTest):
         self.fake.seed('dev', status=NO_SESSION)
         self.assert_export_says_sign_in_again(
             "Session for profile 'dev' has ended. Run "
-            "'aws login --profile dev'."
+            'aws login --profile dev to sign in again.'
         )
 
     def test_export_credentials_after_the_sso_session_ends(self):
@@ -2644,16 +2705,16 @@ class TestCommands(BaseAWSCommandParamsTest):
         self.assert_export_says_sign_in_again(
             "Session for profile 'dev' has ended. Sign in again with the "
             "tool that stored credential 'dev', or remove credential_daemon "
-            "from the profile and run 'aws sso login --profile dev'."
+            "from the profile and run aws sso login --profile dev to sign in."
         )
 
     def test_export_credentials_with_keys_that_cant_be_used(self):
         self.fake.seed('dev', kind=KIND_IAM_USER, status=NO_SESSION)
         self.assert_export_says_sign_in_again(
             "The access keys for profile 'dev' can't be used. To use files "
-            'for it, remove credential_daemon from the profile, then enter '
-            "its keys with 'aws configure --profile dev'. Or store them in a "
-            "new profile with 'aws configure --profile NEW-NAME'."
+            'for it, remove credential_daemon from the profile, then run '
+            'aws configure --profile dev to enter its keys. Or run aws '
+            'configure --profile NEW-NAME to store them in a new profile.'
         )
 
     def test_export_credentials_with_the_daemon_not_running(self):
@@ -2852,6 +2913,6 @@ class TestBotocoreAlone:
         with pytest.raises(CredentialDaemonReauthRequiredError) as e:
             driver.session.get_credentials()
         assert str(e.value).startswith(
-            "Session for profile 'dev' has ended. Run 'aws login --profile "
-            "dev'."
+            "Session for profile 'dev' has ended. Run aws login --profile "
+            'dev to sign in again.'
         )

@@ -3013,8 +3013,8 @@ class TestMovingBack:
         assert str(e.value) == (
             "Profile 'ci' is already configured with Access Key "
             "credentials.\n\nTo use files for it, remove credential_daemon "
-            "from the profile and enter its keys with 'aws configure "
-            "--profile ci'. Or run 'aws login --profile new-profile-name' to "
+            "from the profile and run aws configure --profile ci to enter "
+            "its keys. Or run aws login --profile new-profile-name to "
             "create a new profile.\n"
         )
         rc = construct_cli_error_handlers_chain().handle_exception(

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import base64
 import datetime
+import functools
 from unittest import mock
 
 import pytest
@@ -12,6 +13,8 @@ from awscli.botocore.exceptions import (
     ClientError,
     LoginAuthorizationCodeError,
 )
+from awscli.compat import compat_shell_quote
+from awscli.customizations.credential_daemon import messages
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.login.utils import (
     CrossDeviceLoginTokenFetcher,
@@ -377,13 +380,40 @@ def test_existing_credentials_error():
     )
 
 
-def test_move_back_keys_error_strips_control_characters():
+@pytest.fixture(params=['linux', 'win32'])
+def shell_platform(request, monkeypatch):
+    """Quote names in printed commands the way this platform's shell
+    reads them: single quotes on POSIX, double quotes on Windows."""
+    monkeypatch.setattr(
+        messages,
+        'compat_shell_quote',
+        functools.partial(compat_shell_quote, platform=request.param),
+    )
+    return request.param
+
+
+def test_move_back_keys_error_strips_control_characters(shell_platform):
     error = move_back_keys_error('login', 'ci\x1b[2J')
     assert isinstance(error, ConfigurationError)
+    name = compat_shell_quote('ci[2J', platform=shell_platform)
     assert str(error) == (
         "Profile 'ci[2J' is already configured with Access Key "
         "credentials.\n\nTo use files for it, remove credential_daemon from "
-        "the profile and enter its keys with 'aws configure --profile "
-        "ci[2J'. Or run 'aws login --profile new-profile-name' to create a "
+        f"the profile and run aws configure --profile {name} to enter its "
+        "keys. Or run aws login --profile new-profile-name to create a "
         "new profile.\n"
+    )
+
+
+@pytest.mark.parametrize(
+    'shell_platform, quoted',
+    [('linux', "'my dev'"), ('win32', '"my dev"')],
+    indirect=['shell_platform'],
+)
+def test_move_back_keys_error_quotes_a_profile_name_with_a_space(
+    shell_platform, quoted
+):
+    error = move_back_keys_error('login', 'my dev')
+    assert f'run aws configure --profile {quoted} to enter its keys' in str(
+        error
     )

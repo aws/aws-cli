@@ -174,6 +174,14 @@ class LoginCommand(BasicCommand):
         profile_name = self.resolve_profile_name()
         sign_in_type = self.resolve_sign_in_type(parsed_args)
         redirect_port = parsed_args.redirect_port
+        # Abort if the profile is already configured with a different style
+        # of credentials, since they'd still have precedence over login.
+        # Before the credential daemon checks, so that error wins: for
+        # example, an SSO profile with credential_storage = daemon and the
+        # credential daemon stopped is told it has SSO credentials, not to
+        # start the credential daemon, which wouldn't help. It reads only
+        # the config, and a new profile has none yet.
+        self.ensure_profile_does_not_have_existing_credentials(profile_name)
         decision = self._check_ready_before_prompts(
             profile_name, redirect_port, sign_in_type
         )
@@ -185,10 +193,6 @@ class LoginCommand(BasicCommand):
         is_new_profile = profile_name not in self._session.available_profiles
         if is_new_profile:
             self._session._profile_map[profile_name] = {}
-
-        # Abort if the profile is already configured with a different style
-        # of credentials, since they'd still have precedence over login
-        self.ensure_profile_does_not_have_existing_credentials(profile_name)
 
         choice = self._choose_storage(profile_name, decision)
         request = SignInRequest(

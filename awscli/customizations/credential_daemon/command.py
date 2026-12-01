@@ -43,6 +43,7 @@ from awscli.customizations.credential_daemon.results import (
     SweepResult,
 )
 from awscli.customizations.credential_daemon.sessions import has_session
+from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.presence import (
     credential_daemon_absent,
     credential_daemon_runs_here,
@@ -53,6 +54,21 @@ from awscli.customizations.credential_daemon.storage.values import (
     Storage,
 )
 from awscli.customizations.utils import uni_print
+
+
+def _files_command(decision):
+    """The command that moves ``decision``'s next sign-in to files, when
+    that alone is the way to files, else None."""
+    target = decision.target
+    # Only a saved answer: the command names the section that holds it.
+    # For example, with credential_storage = daemon in profile dev, it's
+    # "aws configure set credential_storage file --profile dev".
+    # AWS_CREDENTIAL_STORAGE=daemon wins over any saved answer, and a
+    # profile with credential_daemon would still name its credential, so
+    # those errors keep their own hints.
+    if decision.source is not Source.SAVED or target.own_key:
+        return None
+    return lines.file_command(target.answer_section)
 
 
 class CredentialDaemonCommandSupport:
@@ -83,17 +99,19 @@ class CredentialDaemonCommandSupport:
         """
         if decision.storage is Storage.DAEMON:
             self.require_daemon(
-                unavailable=lambda: self.unavailable_here(decision)
+                unavailable=lambda: self.unavailable_here(decision),
+                files_command=_files_command(decision),
             )
 
-    def require_daemon(self, unavailable):
+    def require_daemon(self, unavailable, files_command=None):
         """Fail now if the credential daemon isn't there for the command's
-        next call (``check_credential_daemon_ready``). Where it doesn't
-        run, such as Windows, raise ``unavailable()``, the command's own
-        refusal, and dial nothing."""
+        next call (``check_credential_daemon_ready``; its error ends with
+        ``files_command`` when given). Where it doesn't run, such as
+        Windows, raise ``unavailable()``, the command's own refusal, and
+        dial nothing."""
         if not credential_daemon_runs_here():
             raise unavailable()
-        check_credential_daemon_ready(self.client())
+        check_credential_daemon_ready(self.client(), files_command)
 
     def unavailable_here(self, decision):
         """The ``ConfigurationError`` for a command whose ``decision`` uses
@@ -113,7 +131,7 @@ class CredentialDaemonCommandSupport:
                 return unavailable_here_error(subject, USE_FILES_HERE_ENV_HINT)
             return unavailable_here_error(subject, USE_FILES_HERE_HINT)
         return unavailable_here_error(
-            subject, use_files_hint(from_env=from_env)
+            subject, use_files_hint(_files_command(decision))
         )
 
     def refuse_redirect_port(self, decision, port_refused):

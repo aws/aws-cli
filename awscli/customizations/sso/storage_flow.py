@@ -32,10 +32,13 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     sso_group,
 )
 from awscli.customizations.credential_daemon.storage.values import (
+    CREDENTIAL_STORAGE,
+    FILE,
     Kind,
     Mode,
     Section,
     SectionKind,
+    Source,
     Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -61,6 +64,9 @@ class SsoWrites:
     after: list = field(default_factory=list)
     # Whether ``finish`` couldn't write ``sections``.
     failed: bool = False
+    # Lines saying what the write changed that the customer didn't ask
+    # for, printed once it worked.
+    changed: list = field(default_factory=list)
 
     def add(self, section, values):
         """Add ``values`` to ``section``'s, over any a planner added
@@ -145,8 +151,31 @@ def point_profiles(flow, choice, writes):
     return LeftoverCredentialProcess(flow.session, pointed, name)
 
 
+def keep_session_on_files(flow, choice, writes):
+    """For a session that signs in with files whatever its answer says
+    (extra registration scopes, or a profile that reads its access token),
+    a saved daemon answer rewritten to file, so the config says what
+    happens."""
+    # For example, [sso-session acme] with credential_storage = daemon and
+    # sso_registration_scopes = sso:account:access,codewhisperer:
+    # completions signs in with files and gets credential_storage = file,
+    # with a line naming how to opt back in after removing the scopes. So
+    # does one with [profile ci] on it with only sso_session = acme; its
+    # line names the command too, and says it works only once no profile
+    # on acme reads the token.
+    # AWS_CREDENTIAL_STORAGE=daemon saves nothing, as any variable answer.
+    # It recovers by itself: a rewrite that wasn't written is made again.
+    target = choice.target
+    changed_line = lines.FILES_CHANGED_LINES.get(choice.source)
+    if changed_line is None or not lines.saves_daemon(target):
+        return None
+    writes.add(target.answer_section, {CREDENTIAL_STORAGE: FILE})
+    writes.changed.append(changed_line(target))
+    return None
+
+
 # In order: later planners can update the values earlier ones added.
-PLANNERS = (save_answer, point_profiles)
+PLANNERS = (save_answer, keep_session_on_files, point_profiles)
 
 
 class SSOStorageFlow:
@@ -292,6 +321,7 @@ class SSOStorageFlow:
         saved_line = self.storage.saved_line(choice)
         if saved_line is not None:
             out.append(saved_line)
+        out.extend(writes.changed)
         return out, err
 
     def _write(self, section, values):

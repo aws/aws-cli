@@ -238,8 +238,8 @@ SSO_DECISIONS = [
         'credential_daemon = login.dev\n',
         '',
         {},
-        (None, None),
-        id='a profile that names another credential is still asked',
+        (Storage.FILE, Source.NO_PEERS),
+        id='a profile that names another credential is no reader',
     ),
     pytest.param(
         'credential_daemon = sso.acme\n',
@@ -471,7 +471,8 @@ PEERS = [
             'ci': {'sso_session': 'acme'},
         },
         'dev',
-        {'eligible': ('dev',)},
+        # ci, with neither, reads the session's token itself.
+        {'eligible': ('dev',), 'token_readers': ('ci',)},
         id='nor one without both an account and a role',
     ),
     pytest.param(
@@ -604,15 +605,19 @@ def test_another_profile_in_the_daemon_decides_for_the_group(files):
 
 
 def test_a_pointer_to_another_credential_doesnt_decide(files):
-    # dev names login.dev, not the group's credential, so the session is
-    # still asked, and dev keeps its pointer (other_credential).
+    # dev names login.dev, not the group's credential, so prod's eligibility
+    # decides: the session is still asked, and dev keeps its pointer
+    # (other_credential).
     session = session_for(
-        files, config_text(dev='credential_daemon = login.dev\n')
+        files,
+        config_text(dev='credential_daemon = login.dev\n')
+        + '[profile prod]\nsso_session = acme\n'
+        'sso_account_id = 222222222222\nsso_role_name = Admin\n',
     )
     decision = decide_profile(session, 'dev', {}, SSO)
     assert (decision.storage, decision.source) == (None, None)
     assert decision.target.peers.other_credential == ('dev',)
-    assert decision.target.peers.eligible == ()
+    assert decision.target.peers.eligible == ('prod',)
 
 
 class TestSessionTarget:
@@ -642,9 +647,10 @@ class TestSessionTarget:
         session = session_for(files, ACME_SECTION)
         target = read_target(session, None, {}, SSO, sso_session='acme')
         assert target.peers.eligible == ()
-        assert (
-            decide_profile(session, None, {}, SSO, sso_session='acme').storage
-            is None
+        decision = decide_profile(session, None, {}, SSO, sso_session='acme')
+        assert (decision.storage, decision.source) == (
+            Storage.FILE,
+            Source.NO_PEERS,
         )
 
 
@@ -730,3 +736,234 @@ def test_profiles_the_writer_cant_address_are_left_out(names, eligible):
     profiles = {name: dict(ON_ACME) for name in names}
     peers = sso_peers(loaded(profiles), SessionGroup('acme'))
     assert peers.eligible == eligible
+
+
+SCOPES = 'sso_registration_scopes = sso:account:access, codewhisperer:x\n'
+ADMIN_ON_ACME = (
+    '[profile admin]\nsso_session = acme\n'
+    'role_arn = arn:aws:iam::222222222222:role/Admin\nsource_profile = x\n'
+)
+
+CI_ON_ACME = '[profile ci]\nsso_session = acme\n'
+
+# Sessions that stay on files: (config, environment) -> (storage, source).
+FILES_DECISIONS = [
+    pytest.param(
+        config_text(acme=SCOPES),
+        {},
+        (Storage.FILE, Source.SCOPES),
+        id='scopes, no answer: files, not asked',
+    ),
+    pytest.param(
+        config_text(acme=SCOPES + 'credential_storage = daemon\n'),
+        {},
+        (Storage.FILE, Source.SCOPES),
+        id='scopes win over a saved daemon',
+    ),
+    pytest.param(
+        config_text(acme=SCOPES),
+        {'AWS_CREDENTIAL_STORAGE': 'daemon'},
+        (Storage.FILE, Source.SCOPES),
+        id='scopes win over the variable',
+    ),
+    pytest.param(
+        config_text(acme=SCOPES + 'credential_storage = deamon\n'),
+        {},
+        (Storage.FILE, Source.SCOPES),
+        id='an invalid saved answer is not read',
+    ),
+    pytest.param(
+        config_text(
+            dev='credential_daemon = sso.acme\n',
+            acme=SCOPES,
+        ),
+        {},
+        (Storage.FILE, Source.SCOPES),
+        id='scopes win over profiles in the daemon',
+    ),
+    pytest.param(
+        config_text(acme='sso_registration_scopes = sso:account:access\n'),
+        {},
+        (None, None),
+        id='only sso:account:access is no extra scope',
+    ),
+    pytest.param(
+        config_text() + CI_ON_ACME,
+        {},
+        (Storage.FILE, Source.TOKEN_READER),
+        id='a token reader, no answer: files, not asked',
+    ),
+    pytest.param(
+        config_text(acme='credential_storage = daemon\n') + CI_ON_ACME,
+        {},
+        (Storage.FILE, Source.TOKEN_READER),
+        id='a token reader wins over a saved daemon',
+    ),
+    pytest.param(
+        config_text() + CI_ON_ACME,
+        {'AWS_CREDENTIAL_STORAGE': 'daemon'},
+        (Storage.FILE, Source.TOKEN_READER),
+        id='a token reader wins over the variable',
+    ),
+    pytest.param(
+        config_text(dev='credential_daemon = sso.acme\n') + CI_ON_ACME,
+        {},
+        (Storage.FILE, Source.TOKEN_READER),
+        id='a token reader wins over profiles in the daemon',
+    ),
+    pytest.param(
+        config_text(acme=SCOPES) + CI_ON_ACME,
+        {},
+        (Storage.FILE, Source.SCOPES),
+        id='scopes and a token reader: the scopes decide',
+    ),
+    pytest.param(
+        config_text() + ADMIN_ON_ACME,
+        {},
+        (None, None),
+        id='a role_arn profile reads no token',
+    ),
+    pytest.param(
+        config_text() + '[profile half]\nsso_session = acme\n'
+        'sso_account_id = 111111111111\n',
+        {},
+        (None, None),
+        id='a profile with an account and no role reads no token',
+    ),
+    pytest.param(
+        ADMIN_ON_ACME + ACME_SECTION,
+        {},
+        (Storage.FILE, Source.NO_PEERS),
+        id='no profile could use the daemon: files, not asked',
+    ),
+    pytest.param(
+        ADMIN_ON_ACME + ACME_SECTION + 'credential_storage = daemon\n',
+        {},
+        (Storage.DAEMON, Source.SAVED),
+        id='a saved daemon wins with no eligible profile',
+    ),
+    pytest.param(
+        ADMIN_ON_ACME + ACME_SECTION,
+        {'AWS_CREDENTIAL_STORAGE': 'daemon'},
+        (Storage.DAEMON, Source.ENV),
+        id='the variable wins with no eligible profile',
+    ),
+]
+
+
+@pytest.mark.parametrize('config, environ, expected', FILES_DECISIONS)
+def test_sessions_that_stay_on_files(files, config, environ, expected):
+    session = session_for(files, config)
+    profile = 'admin' if config.startswith('[profile admin]') else 'dev'
+    decision = decide_profile(session, profile, environ, SSO)
+    assert decision.refusal is None
+    assert (decision.storage, decision.source) == expected
+
+
+def test_an_invalid_variable_is_still_refused_for_scopes(files):
+    session = session_for(files, config_text(acme=SCOPES))
+    decision = decide_profile(
+        session, 'dev', {'AWS_CREDENTIAL_STORAGE': 'deamon'}, SSO
+    )
+    assert decision.refusal is not None
+
+
+def test_extra_scopes(files):
+    session = session_for(files, config_text(acme=SCOPES))
+    assert read_target(session, 'dev', {}, SSO).extra_scopes == (
+        'codewhisperer:x',
+    )
+    assert read_target(session, 'dev', {}, SESSION).extra_scopes == ()
+
+
+@pytest.mark.parametrize('mode', [SESSION, KEYS])
+def test_other_commands_ignore_scopes_and_peers(files, mode):
+    session = session_for(files, ADMIN_ON_ACME + ACME_SECTION + SCOPES)
+    decision = decide_profile(session, 'admin', {}, mode)
+    assert decision.source not in (Source.SCOPES, Source.NO_PEERS)
+
+
+def test_a_token_only_signer_on_a_scopes_session_keeps_its_own_rules(files):
+    # Rows for a profile with no account and no role come first.
+    session = session_for(
+        files,
+        '[profile ci]\nsso_session = acme\n'
+        + ACME_SECTION
+        + SCOPES
+        + 'credential_storage = daemon\n',
+    )
+    decision = decide_profile(session, 'ci', {}, SSO)
+    assert decision.source is Source.SSO_WITHOUT_ROLE
+    decision = decide_profile(
+        session, 'ci', {'AWS_CREDENTIAL_STORAGE': 'daemon'}, SSO
+    )
+    assert decision.refusal is not None
+
+
+def test_scopes_for_a_session_target(files):
+    session = session_for(files, config_text(acme=SCOPES))
+    decision = decide_profile(session, None, {}, SSO, sso_session='acme')
+    assert decision.target.extra_scopes == ('codewhisperer:x',)
+    assert decision.source is Source.SCOPES
+
+
+def test_token_readers(files):
+    session = session_for(
+        files,
+        config_text()
+        + CI_ON_ACME
+        + ADMIN_ON_ACME
+        + '[profile ci2]\nsso_session = acme\ncredential_daemon = sso.acme\n'
+        + '[profile other]\nsso_session = other\n',
+    )
+    peers = read_target(session, 'dev', {}, SSO).peers
+    # In file order, whatever their pointer says; not admin (role_arn),
+    # not other's.
+    assert peers.token_readers == ('ci', 'ci2')
+    assert peers.eligible == ('dev',)
+
+
+def test_a_token_reader_decides_for_a_session_target(files):
+    session = session_for(files, config_text() + CI_ON_ACME)
+    decision = decide_profile(session, None, {}, SSO, sso_session='acme')
+    assert decision.source is Source.TOKEN_READER
+
+
+def test_the_token_reader_signing_in_keeps_its_own_rules(files):
+    # aws sso login --profile ci: the rows for a profile with no account
+    # and no role come first, so it's files with nothing rewritten.
+    session = session_for(
+        files,
+        config_text(acme='credential_storage = daemon\n') + CI_ON_ACME,
+    )
+    decision = decide_profile(session, 'ci', {}, SSO)
+    assert decision.source is Source.SSO_WITHOUT_ROLE
+
+
+def test_a_token_reader_signer_with_a_broken_pointer_gets_the_note(files):
+    session = session_for(
+        files,
+        config_text() + CI_ON_ACME + 'credential_daemon = my keys\n',
+    )
+    peers = read_target(session, 'ci', {}, SSO).peers
+    assert peers.token_readers == ('ci',)
+    assert peers.broken_signer[0] == 'ci'
+    assert peers.broken_signer[1].text == 'my keys'
+    # Only the signer's.
+    assert read_target(session, 'dev', {}, SSO).peers.broken_signer is None
+
+
+def test_a_profile_with_only_a_role_reads_no_token(files):
+    session = session_for(
+        files,
+        config_text() + '[profile half]\nsso_session = acme\n'
+        'sso_role_name = Dev\n',
+    )
+    assert read_target(session, 'dev', {}, SSO).peers.token_readers == ()
+
+
+@pytest.mark.parametrize('mode', [SESSION, KEYS])
+def test_other_commands_ignore_token_readers(files, mode):
+    session = session_for(files, config_text() + CI_ON_ACME)
+    decision = decide_profile(session, 'dev', {}, mode)
+    assert decision.source is not Source.TOKEN_READER

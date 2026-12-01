@@ -11,6 +11,7 @@ import os
 from botocore.compat import compat_shell_split
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
+    is_sso_profile,
 )
 from botocore.credential_daemon.text import strip_control_characters
 
@@ -124,10 +125,17 @@ def has_session(row):
     return isinstance(row.name, str) and not row.signed_out
 
 
-def profiles_using_credential_daemon(session):
-    """The profiles with ``credential_daemon``, sorted."""
+def profiles_using_credential_daemon(session, sso=False):
+    """The profiles with ``credential_daemon``, sorted: with ``sso``, only
+    SSO profiles (``sso_session`` or ``sso_start_url``)."""
+    # aws sso logout asks with sso: a credential daemon that's down is an
+    # error only when an SSO profile uses it. For example, a stopped
+    # credential daemon with only [profile dev] credential_daemon =
+    # login.dev in the config doesn't fail aws sso logout, which has no SSO
+    # session there to sign out.
     return sorted(
         name
         for name, profile in session.full_config.get('profiles', {}).items()
         if CREDENTIAL_DAEMON_KEY in profile
+        and (not sso or is_sso_profile(profile))
     )

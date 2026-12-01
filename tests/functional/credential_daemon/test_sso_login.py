@@ -1116,3 +1116,251 @@ def _free_port():
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
         return str(probe.getsockname()[1])
+
+
+SCOPES = (
+    'sso_registration_scopes = sso:account:access,codewhisperer:completions\n'
+)
+SCOPES_NOTE = (
+    "Signed in with files: sso-session 'acme' sets sso_registration_scopes, "
+    "which the credential daemon doesn't support.\n"
+)
+SCOPES_CHANGED = (
+    "Changed credential_storage for sso-session 'acme' to file. To use the "
+    'credential daemon after removing sso_registration_scopes: aws configure '
+    'set credential_storage daemon --sso-session acme\n'
+)
+
+
+class TestScopes:
+    def test_a_saved_daemon_signs_in_with_files_and_is_changed(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(
+            aws_dir, DEV, PROD, ACME, SCOPES, 'credential_storage = daemon\n'
+        )
+        ask, rc = sso_login(fake, tty=False)
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert bootstraps(fake) == []
+        config = read_config(aws_dir)
+        assert config.endswith(SCOPES + 'credential_storage = file\n')
+        assert 'credential_daemon' not in config
+        # Both lines, word for word, in this order.
+        assert (SCOPES_NOTE + SCOPES_CHANGED) in capsys.readouterr().out
+
+    def test_a_saved_daemon_is_changed_under_the_variable_too(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(
+            aws_dir, DEV, ACME, SCOPES, 'credential_storage = daemon\n'
+        )
+        _, rc = sso_login(
+            fake, tty=False, environ={'AWS_CREDENTIAL_STORAGE': 'daemon'}
+        )
+        assert rc == 0
+        assert fake.calls == []
+        assert read_config(aws_dir).endswith('credential_storage = file\n')
+        assert (SCOPES_NOTE + SCOPES_CHANGED) in capsys.readouterr().out
+
+    def test_the_variable_saves_nothing(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, ACME, SCOPES)
+        before = read_config(aws_dir)
+        _, rc = sso_login(
+            fake, tty=False, environ={'AWS_CREDENTIAL_STORAGE': 'daemon'}
+        )
+        assert rc == 0
+        file_login.assert_called_once()
+        assert read_config(aws_dir) == before
+        out = capsys.readouterr().out
+        assert SCOPES_NOTE in out
+        assert 'Changed' not in out
+
+    def test_no_answer_isnt_asked(self, fake, aws_dir, file_login, capsys):
+        write_config(aws_dir, DEV, ACME, SCOPES)
+        before = read_config(aws_dir)
+        ask, rc = sso_login(fake, tty=True)
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert read_config(aws_dir) == before
+
+    def test_no_answer_and_no_terminal_says_nothing(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        # As an AWS CLI without credential daemon support.
+        write_config(aws_dir, DEV, ACME, SCOPES)
+        sso_login(fake, tty=False)
+        assert 'credential daemon' not in capsys.readouterr().out
+
+    def test_a_daemon_that_is_down_doesnt_matter(
+        self, aws_dir, file_login, capsys
+    ):
+        write_config(
+            aws_dir, DEV, ACME, SCOPES, 'credential_storage = daemon\n'
+        )
+        with FakeCredentialDaemon() as fake:
+            client = CredentialDaemonClient(
+                socket_path=fake.socket_path, timeout=5
+            )
+        _, rc = sso_login(fake, client=client)
+        assert rc == 0
+        file_login.assert_called_once()
+
+    def test_profiles_already_pointed_keep_their_pointers_for_now(
+        self, fake, aws_dir, file_login
+    ):
+        # The move out of the credential daemon comes with moving sessions
+        # in and out; until then the pointers stay.
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_daemon = sso.acme\n',
+            ACME,
+            SCOPES,
+            'credential_storage = daemon\n',
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        file_login.assert_called_once()
+        assert 'credential_daemon = sso.acme' in read_config(aws_dir)
+
+
+CI = '''
+    [profile ci]
+    sso_session = acme
+'''
+TOKEN_READER_NOTE = (
+    "Signed in with files: profile 'ci' on sso-session 'acme' reads the SSO "
+    "token from ~/.aws/sso/cache, which the credential daemon doesn't "
+    'serve.\n'
+)
+TOKEN_READER_CHANGED = (
+    "Changed credential_storage for sso-session 'acme' to file. To use the "
+    'credential daemon once no profile on it reads the SSO token, run: aws '
+    'configure set credential_storage daemon --sso-session acme\n'
+)
+# With extra scopes too: the scopes' line, which also names the reader.
+SCOPES_READER_CHANGED = (
+    "Changed credential_storage for sso-session 'acme' to file. To use the "
+    'credential daemon after removing sso_registration_scopes and once no '
+    'profile on it reads the SSO token: aws configure set '
+    'credential_storage daemon --sso-session acme\n'
+)
+
+
+class TestTokenReader:
+    def test_a_saved_daemon_signs_in_with_files_and_is_changed(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, CI, ACME, 'credential_storage = daemon\n')
+        ask, rc = sso_login(fake, tty=False)
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert fake.calls == []
+        config = read_config(aws_dir)
+        assert config.endswith('credential_storage = file\n')
+        assert 'credential_daemon' not in config
+        # Both lines, word for word, in this order.
+        out = capsys.readouterr().out
+        assert (TOKEN_READER_NOTE + TOKEN_READER_CHANGED) in out
+
+    def test_the_variable_saves_nothing(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, CI, ACME)
+        before = read_config(aws_dir)
+        _, rc = sso_login(
+            fake, tty=False, environ={'AWS_CREDENTIAL_STORAGE': 'daemon'}
+        )
+        assert rc == 0
+        file_login.assert_called_once()
+        assert fake.calls == []
+        assert read_config(aws_dir) == before
+        out = capsys.readouterr().out
+        assert TOKEN_READER_NOTE in out
+        assert 'Changed' not in out
+
+    def test_the_variable_and_a_saved_daemon(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, CI, ACME, 'credential_storage = daemon\n')
+        _, rc = sso_login(
+            fake, tty=False, environ={'AWS_CREDENTIAL_STORAGE': 'daemon'}
+        )
+        assert rc == 0
+        assert fake.calls == []
+        assert read_config(aws_dir).endswith('credential_storage = file\n')
+        out = capsys.readouterr().out
+        assert (TOKEN_READER_NOTE + TOKEN_READER_CHANGED) in out
+
+    def test_no_answer_isnt_asked(self, fake, aws_dir, file_login, capsys):
+        write_config(aws_dir, DEV, CI, ACME)
+        before = read_config(aws_dir)
+        ask, rc = sso_login(fake, tty=True)
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert fake.calls == []
+        assert read_config(aws_dir) == before
+
+    def test_no_answer_and_no_terminal_says_nothing(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, CI, ACME)
+        sso_login(fake, tty=False)
+        assert 'credential daemon' not in capsys.readouterr().out
+
+    def test_scopes_too_print_only_the_scopes_note(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(
+            aws_dir, DEV, CI, ACME, SCOPES, 'credential_storage = daemon\n'
+        )
+        _, rc = sso_login(fake, tty=False)
+        assert rc == 0
+        out = capsys.readouterr().out
+        # The command to opt back in says both: removing the scopes isn't
+        # enough while ci reads the token.
+        assert (SCOPES_NOTE + SCOPES_READER_CHANGED) in out
+        assert TOKEN_READER_NOTE not in out
+
+    def test_signing_in_through_the_reader_is_unchanged(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        # Its own rules: files, nothing rewritten.
+        write_config(aws_dir, DEV, CI, ACME, 'credential_storage = daemon\n')
+        before = read_config(aws_dir)
+        _, rc = sso_login(fake, args=('--profile', 'ci'), tty=False)
+        assert rc == 0
+        file_login.assert_called_once()
+        assert read_config(aws_dir) == before
+
+
+class TestNoPeers:
+    def test_a_session_no_profile_could_use_isnt_asked(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(aws_dir, ADMIN, ACME)
+        before = read_config(aws_dir)
+        ask, rc = sso_login(fake, args=('--profile', 'admin'))
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert fake.calls == []
+        assert read_config(aws_dir) == before
+        assert 'credential daemon' not in capsys.readouterr().out
+
+    def test_a_saved_daemon_still_wins(
+        self, fake, aws_dir, browser, file_login
+    ):
+        write_config(aws_dir, ADMIN, ACME, 'credential_storage = daemon\n')
+        fake.roles = [fake.roles[0]]
+        _, rc = sso_login(fake, args=('--profile', 'admin'))
+        assert rc == 0
+        file_login.assert_not_called()
+        assert bootstraps(fake)[0]['provider']['allowed_roles'] == []

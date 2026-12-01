@@ -1975,6 +1975,62 @@ class TestSsoProfileWithoutRole:
         assert not browser.called
         assert fake.calls == []
 
+    @pytest.mark.parametrize('tty', [True, False])
+    @pytest.mark.parametrize(
+        'value, message',
+        [
+            (
+                'daemon',
+                "Profile 'ci' has sso_session without an account or role, "
+                "so the credential daemon can't serve its credentials. "
+                'Nothing was changed. To store them in files, run the '
+                'command again with AWS_CREDENTIAL_STORAGE=file.',
+            ),
+            (
+                'bogus',
+                'Invalid value "bogus" for credential_storage in profile '
+                '"ci". Use "daemon" or "file".',
+            ),
+        ],
+    )
+    def test_daemon_or_an_invalid_value_in_the_profile_is_refused(
+        self, fake, aws_dir, browser, value, message, tty
+    ):
+        # As AWS_CREDENTIAL_STORAGE=daemon is: before any prompt, with
+        # nothing written or sent, in a terminal or not.
+        write_config(
+            aws_dir,
+            self.CONFIG.replace(
+                'sso_session = acme\n',
+                f'sso_session = acme\n        credential_storage = {value}\n',
+                1,
+            ),
+        )
+        before = read_config(aws_dir)
+        with pytest.raises(ConfigurationError) as e:
+            login(fake, profile='ci', tty=tty, storage_answer=True)
+        assert str(e.value) == message
+        assert read_config(aws_dir) == before
+        assert not browser.called
+        assert fake.calls == []
+
+    def test_the_variable_saying_file_signs_in_with_files(self, fake, aws_dir):
+        # The refusal's way out.
+        write_config(
+            aws_dir,
+            self.CONFIG.replace(
+                'sso_session = acme\n',
+                'sso_session = acme\n        credential_storage = daemon\n',
+                1,
+            ),
+        )
+        _, _, rc = self.sign_in(
+            fake, environ={'AWS_CREDENTIAL_STORAGE': 'file'}
+        )
+        assert rc == 0
+        assert f'login_session = {DEFAULT_PRINCIPAL}' in read_config(aws_dir)
+        assert fake.calls == []
+
     def test_control_characters_are_stripped(self, fake, aws_dir, capsys):
         write_config(
             aws_dir,

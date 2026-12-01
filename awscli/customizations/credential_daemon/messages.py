@@ -416,8 +416,8 @@ def sso_without_role_reason(profile_name, key):
 def sso_without_role_error(profile_name, key):
     """The ``ConfigurationError`` for a request to store the own
     credentials of an SSO profile with no account and no role (named by
-    ``key``) in the credential daemon, such as
-    ``AWS_CREDENTIAL_STORAGE=daemon``."""
+    ``key``) in the credential daemon: ``AWS_CREDENTIAL_STORAGE=daemon``,
+    or ``credential_storage = daemon`` in the profile."""
     return ConfigurationError(
         f'{sso_without_role_reason(profile_name, key)} Nothing was '
         f'changed. To store them in files, run the command again with '

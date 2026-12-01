@@ -1,6 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import json
 import os
 import shutil
 import socket
@@ -16,11 +17,13 @@ if not hasattr(socket, 'AF_UNIX'):
         'The credential daemon uses Unix sockets', allow_module_level=True
     )
 
+from botocore.credentials import sso_role_credentials_cache_key
 from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonReauthRequiredError,
 )
 from botocore.session import Session
+from botocore.utils import sso_registration_cache_key, sso_token_cache_key
 
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
@@ -66,6 +69,7 @@ GLOBALS = Namespace(
 LOGIN = 'awscli.customizations.sso.login'
 PRESENCE = 'awscli.customizations.credential_daemon.storage.presence'
 SSO_DAEMON = 'awscli.customizations.sso.credential_daemon'
+SSO_UTILS = 'awscli.customizations.sso.utils'
 
 ACME = '''
     [sso-session acme]
@@ -129,6 +133,24 @@ def bootstraps(fake):
         for method, params in fake.calls
         if method == 'credential/bootstrap'
     ]
+
+
+# Every test: a move into the credential daemon deletes files in the SSO
+# token and role credential caches, whose paths the sso commands read when
+# they're imported, so they must never be the real ~/.aws ones.
+@pytest.fixture(autouse=True)
+def caches(tmp_path):
+    # Under a home of their own, so a test can set HOME there to see the
+    # paths with ~.
+    token_dir = tmp_path / 'cache-home' / '.aws' / 'sso' / 'cache'
+    creds_dir = tmp_path / 'cache-home' / '.aws' / 'cli' / 'cache'
+    token_dir.mkdir(parents=True)
+    creds_dir.mkdir(parents=True)
+    with (
+        mock.patch(f'{SSO_UTILS}.SSO_TOKEN_DIR', str(token_dir)),
+        mock.patch(f'{SSO_UTILS}.AWS_CREDS_CACHE_DIR', str(creds_dir)),
+    ):
+        yield token_dir, creds_dir
 
 
 @pytest.fixture
@@ -782,26 +804,6 @@ class TestPeers:
         assert "Pointed profiles 'dev' at the credential daemon." in (
             capsys.readouterr().out
         )
-
-    def test_a_token_only_profile_keeps_signing_in_with_files(
-        self, fake, aws_dir, browser, file_login
-    ):
-        # ci reads the session's access token from the files itself.
-        write_config(
-            aws_dir,
-            DEV,
-            'credential_daemon = sso.acme\n',
-            '[profile ci]\nsso_session = acme\n',
-            ACME,
-            'credential_storage = daemon\n',
-        )
-        before = read_config(aws_dir)
-        ask, rc = sso_login(fake, args=('--profile', 'ci'))
-        assert rc == 0
-        ask.assert_not_called()
-        file_login.assert_called_once()
-        assert bootstraps(fake) == []
-        assert read_config(aws_dir) == before
 
     @skip_if_header_ends_at_first_bracket
     def test_a_profile_whose_section_cant_be_written_is_left_out(
@@ -1471,16 +1473,70 @@ class TestTokenReader:
     ):
         assert_moved_out_for_good(fake, aws_dir, file_login, capsys, None)
 
-    def test_signing_in_through_the_reader_is_unchanged(
+    def test_signing_in_through_the_reader_with_no_answer_isnt_asked(
         self, fake, aws_dir, file_login, capsys
     ):
-        # Its own rules: files, nothing rewritten.
-        write_config(aws_dir, DEV, CI, ACME, 'credential_storage = daemon\n')
+        write_config(aws_dir, DEV, CI, ACME)
         before = read_config(aws_dir)
+        ask, rc = sso_login(fake, args=('--profile', 'ci'), tty=True)
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert fake.calls == []
+        assert read_config(aws_dir) == before
+        assert 'without an account or role' not in capsys.readouterr().err
+
+    def test_signing_in_through_the_reader_under_the_variable(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        # AWS_CREDENTIAL_STORAGE=daemon isn't refused: the session signs
+        # in with files, as through any profile on it, and nothing's saved.
+        write_config(aws_dir, DEV, CI, ACME)
+        before = read_config(aws_dir)
+        _, rc = sso_login(
+            fake,
+            args=('--profile', 'ci'),
+            tty=False,
+            environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+        )
+        assert rc == 0
+        file_login.assert_called_once()
+        assert fake.calls == []
+        assert read_config(aws_dir) == before
+        out = capsys.readouterr().out
+        assert TOKEN_READER_NOTE in out
+        assert 'Changed' not in out
+
+    def test_signing_in_through_a_second_reader_names_it(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(
+            aws_dir,
+            DEV,
+            '[profile cd]\nsso_session = acme\n',
+            CI,
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        _, rc = sso_login(fake, args=('--profile', 'ci'), tty=False)
+        assert rc == 0
+        assert (TOKEN_READER_NOTE + TOKEN_READER_CHANGED) in (
+            capsys.readouterr().out
+        )
+
+    def test_signing_in_through_the_reader_with_scopes(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        write_config(
+            aws_dir, DEV, CI, ACME, SCOPES, 'credential_storage = daemon\n'
+        )
         _, rc = sso_login(fake, args=('--profile', 'ci'), tty=False)
         assert rc == 0
         file_login.assert_called_once()
-        assert read_config(aws_dir) == before
+        assert read_config(aws_dir).endswith('credential_storage = file\n')
+        out = capsys.readouterr().out
+        assert (SCOPES_NOTE + SCOPES_READER_CHANGED) in out
+        assert TOKEN_READER_NOTE not in out
 
 
 class TestMoveOut:
@@ -1520,6 +1576,34 @@ class TestMoveOut:
         assert 'credential_daemon' not in config
         assert 'credential_storage' not in config
         assert MOVED_OUT in capsys.readouterr().out
+
+    def test_signing_in_through_the_reader_moves_the_session_out(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        # The session follows the reader whichever profile signs in, the
+        # reader included: files, the saved daemon changed to file, and
+        # the profiles pointed at sso.acme moved out.
+        fake.seed('sso.acme', kind=KIND_SSO, principal=None)
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_daemon = sso.acme\n',
+            CI,
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        ask, rc = sso_login(fake, args=('--profile', 'ci'))
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert bootstraps(fake) == []
+        config = read_config(aws_dir)
+        assert config.endswith('credential_storage = file\n')
+        assert 'credential_daemon' not in config
+        assert ('credential/logout', {'credential': 'sso.acme'}) in fake.calls
+        out, err = capsys.readouterr()
+        assert (TOKEN_READER_NOTE + TOKEN_READER_CHANGED + MOVED_OUT) in out
+        assert 'without an account or role' not in err
 
     def test_a_credential_another_profile_names_is_kept(
         self, fake, aws_dir, pointed, file_login, capsys
@@ -1726,3 +1810,318 @@ class TestNoPeers:
         assert rc == 0
         file_login.assert_not_called()
         assert bootstraps(fake)[0]['provider']['allowed_roles'] == []
+
+
+def token_file(token_dir):
+    path = token_dir / f'{sso_token_cache_key(None, "acme")}.json'
+    path.write_text(json.dumps({'accessToken': 'tok', 'region': 'us-east-1'}))
+    return path
+
+
+def registration_file(token_dir, scopes=None):
+    key = sso_registration_cache_key(
+        'https://acme.awsapps.com/start', 'us-east-1', scopes, 'acme'
+    )
+    path = token_dir / f'{key}.json'
+    path.write_text(json.dumps({'clientId': 'id', 'clientSecret': 'secret'}))
+    return path
+
+
+def role_file(creds_dir, account_id, role_name, session_name='acme'):
+    key = sso_role_credentials_cache_key(
+        account_id, role_name, session_name=session_name
+    )
+    path = creds_dir / f'{key}.json'
+    path.write_text(json.dumps({'ProviderType': 'sso'}))
+    return path
+
+
+MOVED_IN = (
+    "Moved sso-session 'acme' into the credential daemon and deleted its "
+    'files in ~/.aws/sso/cache and cached role credentials in '
+    '~/.aws/cli/cache.\n'
+)
+
+
+class TestMoveIn:
+    @pytest.fixture
+    def files(self, caches, tmp_path, monkeypatch):
+        token_dir, creds_dir = caches
+        # The paths as the lines show them, with ~.
+        monkeypatch.setenv('HOME', str(tmp_path / 'cache-home'))
+        return {
+            'token': token_file(token_dir),
+            'registration': registration_file(token_dir),
+            'dev': role_file(creds_dir, '111111111111', 'Dev'),
+            'prod': role_file(creds_dir, '222222222222', 'Admin'),
+        }
+
+    def test_a_yes_deletes_the_file_sign_ins_files(
+        self, fake, aws_dir, browser, files, capsys
+    ):
+        write_config(aws_dir, DEV, PROD, ACME)
+        _, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        for path in files.values():
+            assert not path.exists()
+        out = capsys.readouterr().out
+        # The line from the docs, word for word.
+        assert MOVED_IN in out
+        assert out.index(DAEMON_LINE) < out.index(MOVED_IN)
+
+    def test_a_saved_daemon_with_pointers_deletes_them_too(
+        self, fake, aws_dir, browser, files, capsys
+    ):
+        # Such as after an older CLI signed acme in with files.
+        fake.seed('sso.acme', kind=KIND_SSO, principal=None).provider = {
+            'start_url': 'https://acme.awsapps.com/start',
+            'sso_region': 'us-east-1',
+            'account_id': '111111111111',
+            'role_name': 'Dev',
+            'allowed_roles': [ACME_PAIRS[0]],
+        }
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_daemon = sso.acme\n',
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert not files['token'].exists()
+        assert not files['dev'].exists()
+        # prod isn't in the config, so its cached role credentials aren't
+        # the sign-in's to delete.
+        assert files['prod'].exists()
+        assert "Moved sso-session 'acme' into the credential daemon" in (
+            capsys.readouterr().out
+        )
+
+    def test_the_variable_moves_in_too(
+        self, fake, aws_dir, browser, files, capsys
+    ):
+        write_config(aws_dir, DEV, ACME)
+        _, rc = sso_login(
+            fake, tty=False, environ={'AWS_CREDENTIAL_STORAGE': 'daemon'}
+        )
+        assert rc == 0
+        assert not files['token'].exists()
+
+    def test_a_no_deletes_nothing(
+        self, fake, aws_dir, file_login, files, capsys
+    ):
+        write_config(aws_dir, DEV, PROD, ACME)
+        _, rc = sso_login(fake, answer=False)
+        assert rc == 0
+        for path in files.values():
+            assert path.exists()
+        assert 'Moved' not in capsys.readouterr().out
+
+    def test_no_token_file_no_move(self, fake, aws_dir, browser, caches):
+        token_dir, creds_dir = caches
+        role = role_file(creds_dir, '111111111111', 'Dev')
+        write_config(aws_dir, DEV, ACME)
+        _, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        # Nothing triggers a move: the role credentials stay.
+        assert role.exists()
+
+    def test_the_registration_is_named_with_the_sessions_scopes(
+        self, fake, aws_dir, browser, caches
+    ):
+        token_dir, _ = caches
+        token_file(token_dir)
+        named = registration_file(token_dir, ['sso:account:access'])
+        unscoped = registration_file(token_dir)
+        write_config(
+            aws_dir,
+            DEV,
+            ACME,
+            'sso_registration_scopes = sso:account:access\n',
+        )
+        _, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        assert not named.exists()
+        # Another registration's file: not this session's as configured.
+        assert unscoped.exists()
+
+    def test_another_sessions_files_stay(self, fake, aws_dir, browser, caches):
+        token_dir, creds_dir = caches
+        token_file(token_dir)
+        other = token_dir / f'{sso_token_cache_key(None, "other")}.json'
+        other.write_text('{"accessToken": "x"}')
+        other_role = role_file(
+            creds_dir, '111111111111', 'Dev', session_name='other'
+        )
+        write_config(aws_dir, DEV, ACME)
+        _, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        assert other.exists()
+        assert other_role.exists()
+
+    def test_a_symlink_is_removed_not_followed(
+        self, fake, aws_dir, browser, caches, tmp_path
+    ):
+        token_dir, _ = caches
+        target = tmp_path / 'elsewhere.json'
+        target.write_text('keep me')
+        link = token_dir / f'{sso_token_cache_key(None, "acme")}.json'
+        link.symlink_to(target)
+        write_config(aws_dir, DEV, ACME)
+        _, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        assert not os.path.lexists(link)
+        assert target.read_text() == 'keep me'
+
+    def test_a_file_that_cant_be_deleted_exits_1(
+        self, fake, aws_dir, browser, caches, capsys
+    ):
+        token_dir, creds_dir = caches
+        # A cache folder the CLI can't change.
+        stuck = token_file(token_dir)
+        role = role_file(creds_dir, '111111111111', 'Dev')
+        write_config(aws_dir, DEV, ACME)
+        if os.geteuid() == 0:
+            pytest.skip('root can delete in a read-only folder')
+        token_dir.chmod(0o500)
+        try:
+            _, rc = sso_login(fake, answer=True)
+        finally:
+            token_dir.chmod(0o700)
+        assert rc == 1
+        assert stuck.exists()
+        # The rest still goes: the sign-in and its write worked.
+        assert not role.exists()
+        assert 'credential_daemon = sso.acme' in read_config(aws_dir)
+        captured = capsys.readouterr()
+        assert (
+            "Couldn't delete the SSO token file for sso-session 'acme': "
+        ) in captured.err
+        assert (
+            "Couldn't delete the SSO token file for sso-session 'acme': "
+            f"Permission denied. It's still at {stuck}, in plaintext. Delete "
+            'it by hand.\n'
+        ) in captured.err
+        # After the summary, not before it.
+        assert captured.out.endswith(
+            "Moved sso-session 'acme' into the credential daemon and deleted "
+            f'its cached role credentials in {creds_dir}.\n'
+        )
+
+    def test_the_token_stays_when_another_file_couldnt_be_deleted(
+        self, fake, aws_dir, browser, caches, capsys
+    ):
+        # So the next sign-in moves in again and retries the rest.
+        if os.geteuid() == 0:
+            pytest.skip('root can delete in a read-only folder')
+        token_dir, creds_dir = caches
+        token = token_file(token_dir)
+        role = role_file(creds_dir, '111111111111', 'Dev')
+        write_config(aws_dir, DEV, ACME)
+        creds_dir.chmod(0o500)
+        try:
+            _, rc = sso_login(fake, answer=True)
+        finally:
+            creds_dir.chmod(0o700)
+        assert rc == 1
+        assert role.exists()
+        assert token.exists()
+        assert (
+            "Kept the SSO token file for sso-session 'acme', so the next "
+            'sign-in deletes what was left.\n'
+        ) in capsys.readouterr().err
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert not role.exists()
+        assert not token.exists()
+
+    @skip_if_header_ends_at_first_bracket
+    def test_a_profile_left_on_files_keeps_the_token(
+        self, fake, aws_dir, browser, caches, capsys
+    ):
+        # [profile dev]q] can't be pointed, so it still reads acme's token
+        # file and client registration.
+        token_dir, creds_dir = caches
+        token = token_file(token_dir)
+        registration = registration_file(token_dir)
+        prod = role_file(creds_dir, '222222222222', 'Admin')
+        write_config(
+            aws_dir,
+            DEV.replace('[profile dev]', '[profile dev]q]'),
+            PROD,
+            ACME,
+        )
+        _, rc = sso_login(fake, args=('--profile', 'prod'), answer=True)
+        assert rc == 0
+        assert token.exists()
+        assert registration.exists()
+        assert not prod.exists()
+        captured = capsys.readouterr()
+        assert (
+            'Kept the SSO token file and client registration for '
+            f"sso-session 'acme' in {token_dir}, because 'dev]q' still uses "
+            'them.\n'
+        ) in captured.err
+        assert (
+            "Moved sso-session 'acme' into the credential daemon and deleted "
+            f'its cached role credentials in {creds_dir}.\n'
+        ) in captured.out
+
+    @skip_if_header_ends_at_first_bracket
+    def test_each_sign_in_says_the_token_is_kept(
+        self, fake, aws_dir, browser, caches, capsys
+    ):
+        # Nothing left to delete the second time: only the note.
+        token_dir, _ = caches
+        token_file(token_dir)
+        write_config(
+            aws_dir,
+            DEV.replace('[profile dev]', '[profile dev]q]'),
+            PROD,
+            ACME,
+        )
+        sso_login(fake, args=('--profile', 'prod'), answer=True)
+        capsys.readouterr()
+        _, rc = sso_login(fake, args=('--profile', 'prod'))
+        assert rc == 0
+        captured = capsys.readouterr()
+        assert 'Kept the SSO token file' in captured.err
+        assert 'Moved' not in captured.out
+
+    @skip_if_header_ends_at_first_bracket
+    def test_role_credentials_a_kept_profile_shares_stay(
+        self, fake, aws_dir, browser, caches, capsys
+    ):
+        # dev]q has prod's account and role, so it reads the same file.
+        token_dir, creds_dir = caches
+        token_file(token_dir)
+        shared = role_file(creds_dir, '222222222222', 'Admin')
+        write_config(
+            aws_dir,
+            PROD.replace('[profile prod]', '[profile dev]q]'),
+            PROD,
+            ACME,
+        )
+        _, rc = sso_login(fake, args=('--profile', 'prod'), answer=True)
+        assert rc == 0
+        assert shared.exists()
+        assert (
+            f"Kept the cached role credentials in {creds_dir} that 'dev]q' "
+            'uses too.\n'
+        ) in capsys.readouterr().err
+
+    def test_a_failed_write_deletes_nothing(
+        self, fake, aws_dir, browser, files, capsys
+    ):
+        write_config(aws_dir, DEV, ACME)
+        with mock.patch(
+            'awscli.customizations.configure.writer.ConfigFileWriter.'
+            'update_config',
+            side_effect=OSError('disk full'),
+        ):
+            _, rc = sso_login(fake, answer=True)
+        assert rc == 1
+        for path in files.values():
+            assert path.exists()
+        assert 'Moved' not in capsys.readouterr().out

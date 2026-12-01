@@ -1,9 +1,16 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Moving an SSO group out of the credential daemon, after a sign-in's
-config write has worked."""
+"""Moving an SSO group between files and the credential daemon, after a
+sign-in's config write has worked."""
 
-from botocore.credential_daemon.text import strip_control_characters
+import os
+
+from botocore.credential_daemon.text import (
+    end_sentence,
+    strip_control_characters,
+)
+from botocore.credentials import sso_role_credentials_cache_key
+from botocore.utils import sso_registration_cache_key
 
 from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
@@ -11,6 +18,8 @@ from awscli.customizations.credential_daemon.command import (
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     copy_not_cleared_message,
+    display_path,
+    join_names,
     moved_out_message,
     note_copy_left_uninstalled,
     quoted_names,
@@ -21,9 +30,187 @@ from awscli.customizations.credential_daemon.messages import (
 from awscli.customizations.credential_daemon.model import find_credential_row
 from awscli.customizations.credential_daemon.names import is_cli_sso_row
 from awscli.customizations.credential_daemon.results import ClearOutcome
+from awscli.customizations.credential_daemon.storage import sso_cache
 from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_name,
 )
+
+
+class MoveIn:
+    """After a sign-in of ``target``'s group through the credential
+    daemon: delete what a sign-in with files left on disk for it.
+
+    ``release()`` returns 1 when a file is still there, else 0. ``lines``
+    then holds the moved line and ``notes`` what was kept or left, for the
+    summary.
+    """
+
+    def __init__(self, session, target, token_dir, credentials_dir):
+        self._session = session
+        self._target = target
+        self._token_dir = token_dir
+        self._credentials_dir = credentials_dir
+        self.lines = []
+        self.notes = []
+
+    def release(self):
+        target = self._target
+        label = _shown(target.group.label())
+        kept = target.peers.kept_on_files
+        role_files, kept_role_files = self._role_credential_files()
+        if kept:
+            # The CLI deletes only what no other profile uses. For example,
+            # [profile dev]q] on sso_session = acme gets no pointer (the
+            # config writer can't address it), so it still reads acme's
+            # token file and client registration: both stay, each sign-in
+            # says so, and the session moves in once dev]q is renamed.
+            self.notes.append(
+                f'Kept the SSO token file and client registration for '
+                f'{label} in {_dir_shown(self._token_dir)}, because '
+                f'{join_names(kept)} still {_verb(kept)} them.'
+            )
+            sso_cache_files = []
+        else:
+            sso_cache_files = self._sso_cache_files()
+        if kept_role_files:
+            self.notes.append(
+                f'Kept the cached role credentials in '
+                f'{_dir_shown(self._credentials_dir)} that '
+                f'{join_names(kept)} {_verb(kept)} too.'
+            )
+        sso_cache_deleted = False
+        role_deleted = False
+        left = False
+        # The token file last, and only when everything before it was
+        # deleted: while it's there, the next sign-in through the credential
+        # daemon moves in again, so a file that couldn't be deleted is tried
+        # again then.
+        for what, path in role_files + sso_cache_files:
+            if left and what == _TOKEN_FILE:
+                self.notes.append(
+                    f'Kept the SSO token file for {label}, so the next '
+                    'sign-in deletes what was left.'
+                )
+                continue
+            deleted, note = _delete(what, label, path)
+            if note is not None:
+                self.notes.append(note)
+                left = True
+            if deleted and what == _ROLE_CREDENTIALS:
+                role_deleted = True
+            elif deleted:
+                sso_cache_deleted = True
+        deleted = []
+        if sso_cache_deleted:
+            deleted.append(f'files in {_dir_shown(self._token_dir)}')
+        if role_deleted:
+            deleted.append(
+                f'{_ROLE_CREDENTIALS} in {_dir_shown(self._credentials_dir)}'
+            )
+        if deleted or not kept:
+            self.lines.append(moved_in_line(label, deleted))
+        return 1 if left else 0
+
+    def _sso_cache_files(self):
+        # Named by botocore's own functions, as a sign-in with files names
+        # them. The token's name comes from the session's name; the client
+        # registration's from the session's raw start URL, its region and
+        # scopes, which a vanity URL's target doesn't change. The token is
+        # last (release).
+        target = self._target
+        files = []
+        if target.sso_start_url and target.sso_region:
+            scopes = target.registration_scopes
+            key = sso_registration_cache_key(
+                target.sso_start_url,
+                target.sso_region,
+                None if scopes is None else list(scopes),
+                target.group.name,
+            )
+            files.append(
+                (
+                    'SSO client registration',
+                    os.path.join(self._token_dir, f'{key}.json'),
+                )
+            )
+        files.append(
+            (
+                _TOKEN_FILE,
+                sso_cache.token_file(target.group, self._token_dir),
+            )
+        )
+        return files
+
+    def _role_credential_files(self):
+        # The role credentials a sign-in with files cached for each profile
+        # the sign-in pointed, named as botocore's SSOCredentialFetcher
+        # names them, as (what, path) pairs; and whether one that a profile
+        # left on files shares was kept: it still reads that file.
+        target = self._target
+        profiles = self._session.full_config.get('profiles', {})
+        kept = {
+            self._role_key(profiles.get(name, {}))
+            for name in target.peers.kept_on_files
+        }
+        files = []
+        kept_any = False
+        for name in target.peers.eligible:
+            key = self._role_key(profiles.get(name, {}))
+            if key is None:
+                continue
+            if key in kept:
+                kept_any = True
+                continue
+            path = os.path.join(self._credentials_dir, f'{key}.json')
+            if (_ROLE_CREDENTIALS, path) not in files:
+                files.append((_ROLE_CREDENTIALS, path))
+        return files, kept_any
+
+    def _role_key(self, config):
+        account_id = config.get('sso_account_id')
+        role_name = config.get('sso_role_name')
+        if not isinstance(account_id, str) or not isinstance(role_name, str):
+            return None
+        return sso_role_credentials_cache_key(
+            account_id, role_name, session_name=self._target.group.name
+        )
+
+
+_ROLE_CREDENTIALS = 'cached role credentials'
+_TOKEN_FILE = 'SSO token file'
+
+
+def moved_in_line(label, deleted):
+    """The line after ``label``, such as ``sso-session 'acme'``, moved into
+    the credential daemon, naming what was ``deleted``."""
+    files = f' and deleted its {" and ".join(deleted)}' if deleted else ''
+    return f'Moved {_shown(label)} into the {CREDENTIAL_DAEMON}{files}.'
+
+
+def _delete(what, label, path):
+    """Delete ``path``. Returns ``(deleted, note)``: the note says which
+    file is left when it couldn't be deleted, else None."""
+    # os.remove never follows a symlink: a link at the path is removed,
+    # not what it points at. A directory there isn't removed.
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        return False, None
+    except OSError as e:
+        reason = end_sentence(strip_control_characters(e.strerror or str(e)))
+        return False, (
+            f"Couldn't delete the {what} for {label}: {reason} It's still "
+            f'at {_dir_shown(path)}, in plaintext. Delete it by hand.'
+        )
+    return True, None
+
+
+def _verb(names):
+    return 'uses' if len(names) == 1 else 'use'
+
+
+def _dir_shown(path):
+    return strip_control_characters(display_path(path))
 
 
 class MoveOut(CredentialDaemonCommandSupport):

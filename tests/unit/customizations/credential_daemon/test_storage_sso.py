@@ -1,11 +1,15 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import os
 from dataclasses import replace
 
 import botocore.session
 import pytest
+from botocore.credentials import JSONFileCache
+from botocore.utils import SSOTokenLoader
 
+from awscli.customizations.credential_daemon.storage import sso_cache
 from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
@@ -60,6 +64,13 @@ class TestSessionGroup:
         assert group.credential_name() == 'sso.acme'
         assert group.label() == "sso-session 'acme'"
         assert group.answer_section('dev') == ACME
+
+    def test_cache_key_is_upstreams_token_file_name(self):
+        cache = {}
+        SSOTokenLoader(cache=cache).save_token(
+            'https://acme.awsapps.com/start', {}, session_name='acme'
+        )
+        assert list(cache) == [SessionGroup('acme').cache_key()]
 
     def test_a_name_that_isnt_a_credential_name_is_converted(self):
         assert (
@@ -312,12 +323,14 @@ def test_a_token_only_signer_keeps_files(files, value):
         + ACME_SECTION
         + f'credential_storage = {value}\n',
     )
-    for mode in (SSO, SESSION):
+    # aws sso login --profile ci gets the token reader's row, as a sign-in
+    # through dev does; aws login --profile ci its own.
+    for mode, source in (
+        (SSO, Source.TOKEN_READER),
+        (SESSION, Source.SSO_WITHOUT_ROLE),
+    ):
         decision = decide_profile(session, 'ci', {}, mode)
-        assert (decision.storage, decision.source) == (
-            Storage.FILE,
-            Source.SSO_WITHOUT_ROLE,
-        )
+        assert (decision.storage, decision.source) == (Storage.FILE, source)
 
 
 @pytest.mark.parametrize('mode', [SESSION, KEYS])
@@ -692,6 +705,22 @@ class TestRefuseShadowedSections:
             )
 
 
+class TestTokenFile:
+    def test_named_as_upstream_names_it(self, tmp_path):
+        cache = JSONFileCache(str(tmp_path))
+        SSOTokenLoader(cache=cache).save_token(
+            'https://acme.awsapps.com/start', {'a': 'b'}, session_name='acme'
+        )
+        directory = str(tmp_path)
+        assert sso_cache.token_file_exists(SessionGroup('acme'), directory)
+        assert not sso_cache.token_file_exists(
+            SessionGroup('other'), directory
+        )
+        assert os.path.isfile(
+            sso_cache.token_file(SessionGroup('acme'), directory)
+        )
+
+
 @pytest.mark.parametrize(
     'names, eligible',
     [
@@ -852,8 +881,9 @@ def test_other_commands_ignore_scopes_and_peers(files, mode):
     assert decision.source not in (Source.SCOPES, Source.NO_PEERS)
 
 
-def test_a_token_only_signer_on_a_scopes_session_keeps_its_own_rules(files):
-    # Rows for a profile with no account and no role come first.
+def test_a_token_only_signer_on_a_scopes_session_gets_the_scopes_row(files):
+    # The session's rows come first for an SSO sign-in, so the scopes
+    # decide, and the variable's daemon isn't refused.
     session = session_for(
         files,
         '[profile ci]\nsso_session = acme\n'
@@ -862,11 +892,12 @@ def test_a_token_only_signer_on_a_scopes_session_keeps_its_own_rules(files):
         + 'credential_storage = daemon\n',
     )
     decision = decide_profile(session, 'ci', {}, SSO)
-    assert decision.source is Source.SSO_WITHOUT_ROLE
+    assert decision.source is Source.SCOPES
     decision = decide_profile(
         session, 'ci', {'AWS_CREDENTIAL_STORAGE': 'daemon'}, SSO
     )
-    assert decision.refusal is not None
+    assert decision.refusal is None
+    assert (decision.storage, decision.source) == (Storage.FILE, Source.SCOPES)
 
 
 def test_scopes_for_a_session_target(files):
@@ -898,15 +929,21 @@ def test_a_token_reader_decides_for_a_session_target(files):
     assert decision.source is Source.TOKEN_READER
 
 
-def test_the_token_reader_signing_in_keeps_its_own_rules(files):
-    # aws sso login --profile ci: the rows for a profile with no account
-    # and no role come first, so it's files with nothing rewritten.
+def test_the_token_reader_signing_in_gets_the_token_reader_row(files):
+    # aws sso login --profile ci: the session follows its token reader
+    # whichever profile signs in, so it's files, the saved daemon is
+    # rewritten, and the variable's daemon isn't refused.
     session = session_for(
         files,
         config_text(acme='credential_storage = daemon\n') + CI_ON_ACME,
     )
-    decision = decide_profile(session, 'ci', {}, SSO)
-    assert decision.source is Source.SSO_WITHOUT_ROLE
+    for environ in ({}, {'AWS_CREDENTIAL_STORAGE': 'daemon'}):
+        decision = decide_profile(session, 'ci', environ, SSO)
+        assert decision.refusal is None
+        assert (decision.storage, decision.source) == (
+            Storage.FILE,
+            Source.TOKEN_READER,
+        )
 
 
 def test_a_token_reader_signer_with_a_broken_pointer_gets_the_note(files):
@@ -936,3 +973,33 @@ def test_other_commands_ignore_token_readers(files, mode):
     session = session_for(files, config_text() + CI_ON_ACME)
     decision = decide_profile(session, 'dev', {}, mode)
     assert decision.source is not Source.TOKEN_READER
+
+
+def test_the_targets_session_settings(files):
+    session = session_for(
+        files,
+        config_text(acme='sso_registration_scopes = sso:account:access, x\n'),
+    )
+    target = read_target(session, 'dev', {}, SSO)
+    assert target.sso_start_url == 'https://acme.awsapps.com/start'
+    assert target.sso_region == 'us-east-1'
+    assert target.registration_scopes == ('sso:account:access', 'x')
+    # No key: None, as upstream names that registration.
+    session = session_for(files, config_text())
+    assert read_target(session, 'dev', {}, SSO).registration_scopes is None
+    assert read_target(session, 'dev', {}, SESSION).sso_start_url is None
+    target = read_target(session, None, {}, SSO, sso_session='acme')
+    assert target.sso_region == 'us-east-1'
+
+
+def test_profiles_left_on_files(files):
+    profiles = {
+        'dev]q': dict(ON_ACME),
+        'prod]x': dict(ON_ACME, credential_daemon='sso.acme'),
+        'ok': dict(ON_ACME),
+    }
+    peers = sso_peers(loaded(profiles), SessionGroup('acme'))
+    # Only the one still reading the token file; one with a pointer reads
+    # the credential daemon.
+    assert peers.kept_on_files == ('dev]q',)
+    assert peers.eligible == ('ok',)

@@ -7,6 +7,8 @@ for its answer. Nothing here reads files or the environment."""
 from dataclasses import dataclass, field
 from enum import Enum
 
+from botocore.utils import sso_token_cache_key
+
 from awscli.customizations.credential_daemon.names import (
     SSO_TAG,
     tagged_credential_name,
@@ -93,12 +95,22 @@ class SSOGroup:
         """The section that holds the group's credential_storage."""
         raise NotImplementedError
 
+    def cache_key(self):
+        """The key of the group's token in ~/.aws/sso/cache, as upstream
+        names the file."""
+        raise NotImplementedError
+
 
 @dataclass(frozen=True)
 class SessionGroup(SSOGroup):
     """The profiles that sign in through ``[sso-session name]``."""
 
     name: str
+
+    def cache_key(self):
+        """The key of the group's token in ~/.aws/sso/cache, as upstream
+        names the file: from the session's name."""
+        return sso_token_cache_key(None, session_name=self.name)
 
     def credential_name(self):
         """The group's credential name, such as ``sso.acme``."""
@@ -127,6 +139,11 @@ class SSOSessionProfiles:
     # Profiles with no account, role or role_arn, which read the SSO
     # access token from the files themselves.
     token_readers: tuple = ()
+    # Profiles in the group that keep reading the group's SSO token from
+    # the files when it's in the credential daemon, because the sign-in
+    # can't point them there, such as [profile dev]q], whose section the
+    # config writer can't find.
+    kept_on_files: tuple = ()
 
 
 @dataclass(frozen=True)

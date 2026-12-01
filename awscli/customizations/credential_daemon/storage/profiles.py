@@ -140,14 +140,21 @@ def _sso_profile_config(profile_name, config, loaded_config):
         )
 
 
-def sso_session_profiles(loaded_config, group):
-    """The ``SSOSessionProfiles`` of ``group`` in ``loaded_config``."""
-    # A profile that points at the group stores the group's credential
-    # name; any other name is another credential.
+def sso_session_profiles(loaded_config, group, signer=None):
+    """The ``SSOSessionProfiles`` of ``group`` among the profiles of
+    ``loaded_config`` (the full config, as from ``Session.full_config``,
+    profiles in file order), for a sign-in through the profile ``signer``
+    (None for none). The only place that turns the profiles'
+    pointers into those facts."""
+    # The group's name is made from its config, so a profile that points
+    # at the group stores that same name: any other name is another
+    # credential. For example, with [sso-session acme], sso.acme is the
+    # group's and login.dev isn't.
     credential_name = group.credential_name()
     eligible = []
     in_daemon = []
     refused_pointed = []
+    signer_replaces = None
     token_readers = []
     kept_on_files = []
     profiles = loaded_config.get('profiles', {})
@@ -188,11 +195,26 @@ def sso_session_profiles(loaded_config, group):
         elif pointer.name == credential_name:
             eligible.append(name)
             in_daemon.append(name)
-        # Else it names another credential and keeps it.
+        elif name == signer:
+            # The profile signing in names another credential, such as
+            # credential_daemon = login.dev on dev, and aws sso login
+            # --profile dev asks for the group's sign-in: the sign-in
+            # replaces it. Through the credential daemon, dev is pointed at
+            # sso.acme in the same write, and login.dev is signed out once
+            # that write worked, unless another profile still names it.
+            # With files, dev's pointer is removed and login.dev is kept
+            # (storage_flow.replace_credential). A profile that isn't
+            # signing in keeps its own credential.
+            eligible.append(name)
+            signer_replaces = pointer.name
+        # Else it names another credential, such as credential_daemon =
+        # login.dev: it keeps that credential, and the group's sign-in
+        # doesn't change it.
     return SSOSessionProfiles(
         eligible=tuple(eligible),
         in_daemon=tuple(in_daemon),
         refused_pointed=tuple(refused_pointed),
+        signer_replaces=signer_replaces,
         token_readers=tuple(token_readers),
         kept_on_files=tuple(kept_on_files),
     )
@@ -280,7 +302,9 @@ def read_target(
     broken_signer = None
     ignored = None
     if group is not None:
-        session_profiles = sso_session_profiles(session.full_config, group)
+        session_profiles = sso_session_profiles(
+            session.full_config, group, profile_name
+        )
         broken_signer = _broken_signer(profile_name, session.full_config)
     if section.kind is SectionKind.SSO_SESSION:
         # The session's answer wins, so the profile's own is ignored, with

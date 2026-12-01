@@ -1,5 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
+import functools
+
 import pytest
 from botocore.credential_daemon.discovery import (
     NO_SOCKET_REMEDY,
@@ -13,6 +15,7 @@ from botocore.exceptions import (
     CredentialDaemonUnsupportedPlatformError,
 )
 
+from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon import messages
 from awscli.customizations.credential_daemon.messages import (
     LINK_REMOVE_COMMAND,
@@ -36,6 +39,18 @@ from awscli.customizations.credential_daemon.messages import (
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock
+
+
+@pytest.fixture(params=['linux', 'win32'])
+def shell_platform(request, monkeypatch):
+    """Quote names in printed commands the way this platform's shell
+    reads them: single quotes on POSIX, double quotes on Windows."""
+    monkeypatch.setattr(
+        messages,
+        'compat_shell_quote',
+        functools.partial(compat_shell_quote, platform=request.param),
+    )
+    return request.param
 
 
 def test_quoted_names_quotes_and_joins():
@@ -94,13 +109,16 @@ def test_confirm_session_overwrite_without_a_terminal_strips_it_too():
     ]
 
 
-def test_confirm_delete_leftover_strips_the_profile_name(capsys):
+def test_confirm_delete_leftover_strips_the_profile_name(
+    capsys, shell_platform
+):
     assert not confirm_delete_leftover(
         'dev\x1b[2J', '/home/u/.aws/login/cache/x.json', is_tty=lambda: False
     )
+    name = compat_shell_quote('dev[2J', platform=shell_platform)
     assert capsys.readouterr().err == (
-        'Run \'aws login\' in a terminal to delete it, or '
-        '\'aws logout --profile dev[2J\'.\n'
+        'Run aws login in a terminal to delete it, or run aws logout '
+        f'--profile {name} to sign out.\n'
     )
 
 
@@ -365,3 +383,19 @@ class TestPreviewNotice:
             'https://docs.aws.amazon.com/cli/latest/userguide/'
             'cli-authentication-credsd.html'
         )
+
+
+@pytest.mark.parametrize(
+    'shell_platform, quoted',
+    [('linux', "'my dev'"), ('win32', '"my dev"')],
+    indirect=['shell_platform'],
+)
+def test_confirm_delete_leftover_quotes_a_profile_name_with_a_space(
+    capsys, shell_platform, quoted
+):
+    assert not confirm_delete_leftover(
+        'my dev', '/home/u/.aws/login/cache/x.json', is_tty=lambda: False
+    )
+    assert f'aws logout --profile {quoted} to sign out' in (
+        capsys.readouterr().err
+    )

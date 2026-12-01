@@ -1224,9 +1224,9 @@ T3_CASES = [
             refusal=(
                 "Profile 'dev' is already configured with Access Key "
                 'credentials.\n\nTo use files for it, remove '
-                "credential_daemon from the profile and enter its keys with "
-                "'aws configure --profile dev'. Or run 'aws login --profile "
-                "new-profile-name' to create a new profile.\n"
+                "credential_daemon from the profile and run aws configure "
+                "--profile dev to enter its keys. Or run aws login --profile "
+                "new-profile-name to create a new profile.\n"
             ),
             exit_code=CONFIG_ERROR,
             daemon_called=True,

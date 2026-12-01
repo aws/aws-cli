@@ -2,6 +2,21 @@
 CHANGELOG
 =========
 
+2.43.0
+======
+
+* feature:amplifygen3: Add ``amplifygen3`` commands for building and deploying web applications to the Amplify platform.
+* api-change:``wafv2``: AWS WAFv2 added support for associating AWS WAFv2 web ACLs with AWS Amplify Gen 3 apps. You can now use AssociateWebACL, DisassociateWebACL, GetWebACLForResource, and ListResourcesForWebACL to protect your Amplify Gen 3 apps with AWS WAFv2.
+* api-change:``bedrock-agent``: Adds support for identity-enhanced retrieval in Amazon Bedrock Knowledge Bases. CreateKnowledgeBase and UpdateKnowledgeBase now accept userContextModeForRetrieval and trustedIdentitySources to control which end-user identity is used for document access filtering.
+* api-change:``drs``: AWS Elastic Disaster Recovery now supports Amazon EC2 source servers with Amazon EBS Multi-AZ volumes. After the volumes fail over to a standby instance in another Availability Zone, the same source server keeps replicating. DescribeSourceServers returns the new multiAzEnabledType field.
+* api-change:``ec2``: Amazon EBS now supports multi-AZ volumes that synchronously replicate writes across two AZs, with RPO 0 and sub-10-second failover. New Adaptive Volumes (gp3a, io2a) charge only for data stored, not provisioned size, so you can size for growth. Adds TRIM support for all volume types.
+* api-change:``compute-optimizer``: This release adds Amazon EBS gp3a and io2a volume types to Compute Optimizer EBS volume and idle recommendations, and adds the VolumeConsumedBytes utilization metric to EBS recommendation and export APIs.
+* api-change:``lakeformation``: AWS Lake Formation introduces AnalyzeAccess to inspect effective permissions, contributing grants, and restrictions on rows, columns, and cells. PutDataLakeSettings now support identity provider settings to configure trusted external accounts, organizations, and organizational units.
+* api-change:``mgn``: Adds support for the gp3a and io2a EBS volume types in launch configuration templates and launch configuration defaults.
+* api-change:``amplifygen3``: Release of AWS Amplify - reimagined service provides webapp hosting, database, and user sign-in.
+* api-change:``dlm``: Amazon Data Lifecycle Manager now supports MultiAvailabilityZone policies for Amazon EBS Multi-AZ volumes. One policy per Region automatically snapshots every Multi-AZ volume every 15 minutes and keeps the latest snapshot, with optional cross-Region copy for disaster recovery.
+
+
 2.42.7
 ======
 

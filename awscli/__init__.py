@@ -20,7 +20,7 @@ import importlib.abc
 import os
 import sys
 
-__version__ = '2.42.7'
+__version__ = '2.43.0'
 
 #
 # Get our data path to be added to botocore's search path

@@ -1,12 +1,8 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""aws configure's part for the credential daemon: a new profile's access
-keys can go there instead of ~/.aws/credentials.
+"""aws configure's part for the credential daemon."""
 
-Only a profile that is in neither file, with a long-term key pair typed,
-gets the storage question. Every other run of aws configure writes the
-files as before.
-"""
+from dataclasses import dataclass
 
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 from botocore.credential_daemon.text import (
@@ -21,6 +17,7 @@ from botocore.exceptions import (
 from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
 )
+from awscli.customizations.credential_daemon.keys import profile_keys
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     DAEMON_UNAVAILABLE_ERRORS,
@@ -65,22 +62,30 @@ class NewProfileKeys(CredentialDaemonCommandSupport):
         """Decide where the typed keys go, before any file is written.
 
         Returns None when aws configure writes the files as before: the
-        profile exists, or no long-term pair was typed. Else a ``Saved``,
-        whose ``values`` go into the profile's config write. When the
-        keys went to the credential daemon (``Saved.name``), aws configure
-        leaves them out of the files.
+        profile isn't new (``typed_keys_action``), or no long-term pair was
+        typed. Else a ``Saved``, whose ``values`` go into the profile's
+        config write. When the keys went to the credential daemon
+        (``Saved.name``), aws configure leaves them out of the files.
         """
         profile_name = profile_or_default(profile_name)
-        if profile_name in self._session.available_profiles:
+        if not _long_term_pair(new_values):
+            return None
+        action = typed_keys_action(
+            profile_keys.read(self._session, profile_name)
+        )
+        if isinstance(action, KeepFiles):
             # For example, keys typed for a profile with
             #   credential_daemon = keys.dev
             # go to ~/.aws/credentials as before, and aren't used while
             # credential_daemon is set.
             return None
-        if not _long_term_pair(new_values):
-            return None
         decision = self._storage.decision_for(
-            profile_name, Mode(kind=Kind.STATIC_KEYS, may_ask=True)
+            profile_name,
+            Mode(
+                kind=Kind.STATIC_KEYS,
+                may_ask=True,
+                mfa_device=action.mfa_device,
+            ),
         )
         choice = self._storage.choose(decision)
         saved = Saved(choice, self._storage.values_for_write(choice))
@@ -100,18 +105,26 @@ class NewProfileKeys(CredentialDaemonCommandSupport):
                 new_values['aws_access_key_id'],
                 new_values['aws_secret_access_key'],
                 region or DEFAULT_REGION,
+                action.mfa_device,
             )
             saved.name = name
         return saved
 
-    def _store(self, profile_name, name, access_key_id, secret, region):
+    def _store(
+        self, profile_name, name, access_key_id, secret, region, mfa_device
+    ):
         client = self.client()
         try:
             # A name already there, such as one a deleted profile left, is
             # refused rather than replaced: replacing it needs the
             # customer's approval in the credential daemon.
             if find_credential_row(client.list_credentials(), name) is None:
-                client.store_keys(name, access_key_id, secret, region)
+                # The device is sent as the config has it, as aws
+                # configure mfa-login sends mfa_serial to STS: the
+                # credential daemon and STS check it, not the CLI.
+                client.store_keys(
+                    name, access_key_id, secret, region, mfa_serial=mfa_device
+                )
                 mark_created_by_cli(
                     client, name, done='Stored the keys', clears=None
                 )
@@ -129,10 +142,15 @@ class NewProfileKeys(CredentialDaemonCommandSupport):
                 f'{end_sentence(_shown(str(e)))} '
                 f'{self._not_stored(profile_name)}'
             ) from e
+        taken_hint = ''
+        if mfa_device is not None:
+            # The other profile needs the device too, or its keys are
+            # stored without one.
+            taken_hint = ' Set mfa_serial on it first.'
         raise ConfigurationError(
             f"The {CREDENTIAL_DAEMON} already has a credential named "
             f"'{_shown(name)}'. {self._not_stored(profile_name)} Use another "
-            'profile name.'
+            f'profile name.{taken_hint}'
         )
 
     def _not_stored(self, profile_name):
@@ -152,6 +170,72 @@ class NewProfileKeys(CredentialDaemonCommandSupport):
         saved_line = self._storage.saved_line(saved.choice)
         if saved_line is not None:
             uni_print(f'{saved_line}\n')
+
+
+@dataclass(frozen=True)
+class StoreNew:
+    """The profile is new: the typed keys may go to the credential daemon,
+    with ``mfa_device`` (None for none), as the storage question or
+    ``AWS_CREDENTIAL_STORAGE`` decides."""
+
+    mfa_device: str = None
+
+
+@dataclass(frozen=True)
+class KeepFiles:
+    """The profile isn't new: the typed keys go to ~/.aws/credentials, as
+    before."""
+
+
+def typed_keys_action(facts):
+    """What aws configure does with long-term keys typed for the profile
+    whose files say ``facts`` (``profile_keys.KeyFacts``): ``StoreNew`` or
+    ``KeepFiles``.
+
+    The CLI never writes or removes mfa_serial here: it's the customer's,
+    read once when the keys are stored.
+    """
+    if not facts.in_session:
+        # In neither file: a new profile, with no device.
+        return StoreNew()
+    if facts.credentials is not None:
+        # Anything in ~/.aws/credentials, mfa_serial included, means the
+        # profile isn't new. For example, keys typed for [ci] there are
+        # replaced in that file as before.
+        return KeepFiles()
+    if facts.config_headers > 1:
+        # Two sections for one profile, such as [default] with region and
+        # [profile default] with mfa_serial: the session reads only the
+        # last, while aws configure writes to the first, so the stored
+        # keys would have a pointer nothing reads. Files, as before.
+        return KeepFiles()
+    config = facts.config or {}
+    device = facts.mfa_serial
+    if not device or not isinstance(device, str):
+        # Settings with no device, such as a [profile ci] with only
+        # region = us-west-2, or none at all, keep today's behavior: the
+        # profile exists, so its keys go to files. An empty mfa_serial,
+        # or one with an indented block under it, names no device to
+        # store, so it's the same.
+        return KeepFiles()
+    others = set(config) - {profile_keys.MFA_SERIAL_KEY}
+    if not others <= profile_keys.NON_CREDENTIAL_KEYS:
+        # A setting that gets credentials some other way, or one the CLI
+        # doesn't know, means the profile isn't new. For example,
+        #   [profile ci]
+        #   mfa_serial = arn:aws:iam::111122223333:mfa/ci
+        #   role_arn = arn:aws:iam::111122223333:role/admin
+        # is a role profile, and keys typed for it go to files as before.
+        return KeepFiles()
+    # A profile set up for its keys with only mfa_serial (and settings
+    # such as region) is new: its keys may be stored with that device.
+    # For example, after
+    #   aws configure set mfa_serial arn:aws:iam::111122223333:mfa/ci \
+    #       --profile ci
+    # aws configure --profile ci asks the storage question, and a yes
+    # stores the keys with that device. mfa_serial has to come first:
+    # the credential daemon fixes a device when it stores the keys.
+    return StoreNew(mfa_device=device)
 
 
 class Saved:

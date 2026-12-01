@@ -20,7 +20,6 @@ from awscli.customizations.credential_daemon.storage.presence import (
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
-    profile_config,
     read_target,
 )
 from awscli.customizations.credential_daemon.storage.values import (
@@ -185,12 +184,7 @@ class CredentialStorage:
         return lines.saved_line(choice, self._credentials_file())
 
     def _question(self, decision):
-        config = profile_config(self._session, decision.target.profile)
-        return lines.question(
-            decision,
-            self._credentials_file(),
-            mfa_device=bool(config.get('mfa_serial')),
-        )
+        return lines.question(decision, self._credentials_file())
 
     def _credentials_file(self):
         # Not expanded, so ~ shows as the customer wrote it.

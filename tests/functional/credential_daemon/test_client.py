@@ -1296,6 +1296,22 @@ class TestCalls:
         params = dict(fake.calls)['credential/bootstrap']
         assert params['provider']['region'] == 'eu-west-1'
 
+    def test_store_keys_sends_no_device_by_default(self, fake, client):
+        client.store_keys('ci', ACCESS_KEY, SECRET_KEY, REGION)
+        params = dict(fake.calls)['credential/bootstrap']
+        assert 'mfa_serial' not in params['provider']
+
+    def test_store_keys_sends_the_mfa_device(self, fake, client):
+        device = 'arn:aws:iam::111122223333:mfa/ci'
+        client.store_keys(
+            'ci', ACCESS_KEY, SECRET_KEY, REGION, mfa_serial=device
+        )
+        params = dict(fake.calls)['credential/bootstrap']
+        assert params['provider']['mfa_serial'] == device
+        # Keys with a device serve only MFA sessions.
+        with pytest.raises(CredentialDaemonReauthRequiredError):
+            client.get_credentials('ci')
+
     def test_a_test_can_set_another_creator(self, fake):
         client = CredentialDaemonClient(
             socket_path=fake.socket_path, timeout=5, creator='other-tool'

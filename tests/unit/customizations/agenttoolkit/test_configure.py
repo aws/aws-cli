@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 import json
 import os
+import subprocess
 from io import StringIO
 from unittest.mock import MagicMock, patch
 
@@ -173,6 +174,72 @@ def test_mcp_already_configured_not_overwritten(tmp_path):
     data = json.loads(mcp_path.read_text())
     assert data['mcpServers']['aws-mcp']['command'] == 'custom'
     assert 'already configured' in stream.getvalue()
+
+
+def test_mcp_continues_past_unparseable_config(tmp_path):
+    configs = _make_agent_configs(tmp_path, count=2)
+    bad_path = tmp_path / '.agent-0' / 'mcp.json'
+    bad_content = '{ // comment\n  "mcpServers": {}\n}\n'
+    bad_path.write_text(bad_content)
+    _, stream = _run(configs, yes_no_return=True)
+    output = stream.getvalue()
+    assert bad_path.read_text() == bad_content
+    assert '\u2717 Agent 0' in output
+    assert 'could not configure' in output
+    good_path = tmp_path / '.agent-1' / 'mcp.json'
+    assert good_path.exists()
+    assert 'aws-mcp' in json.loads(good_path.read_text())['mcpServers']
+    assert '\u2713 Agent 1' in output
+
+
+def test_mcp_continues_past_non_object_config(tmp_path):
+    configs = _make_agent_configs(tmp_path, count=2)
+    bad_path = tmp_path / '.agent-0' / 'mcp.json'
+    bad_path.write_text('[]\n')
+    _, stream = _run(configs, yes_no_return=True)
+    output = stream.getvalue()
+    assert bad_path.read_text() == '[]\n'
+    assert '\u2717 Agent 0' in output
+    assert 'expected a JSON object' in output
+    good_path = tmp_path / '.agent-1' / 'mcp.json'
+    assert good_path.exists()
+    assert '\u2713 Agent 1' in output
+
+
+def test_mcp_continues_past_shell_error(tmp_path):
+    agent0_dir = tmp_path / '.agent-0'
+    agent1_dir = tmp_path / '.agent-1'
+    agent0_dir.mkdir()
+    agent1_dir.mkdir()
+    configs = [
+        make_config(
+            tmp_path,
+            id='agent-0',
+            display_name='Agent 0',
+            detection_path=str(agent0_dir),
+            mcp_shell_command=('fake-cli', 'mcp', 'add'),
+        ),
+        make_config(
+            tmp_path,
+            id='agent-1',
+            display_name='Agent 1',
+            detection_path=str(agent1_dir),
+            mcp_config_path='mcp.json',
+        ),
+    ]
+    with patch(
+        'awscli.customizations.agenttoolkit.agents.shutil.which',
+        return_value='/usr/bin/fake-cli',
+    ), patch(
+        'awscli.customizations.agenttoolkit.agents.subprocess.run',
+        side_effect=subprocess.CalledProcessError(1, ['fake-cli']),
+    ):
+        _, stream = _run(configs, yes_no_return=True)
+    output = stream.getvalue()
+    assert '\u2717 Agent 0: could not configure' in output
+    good_path = agent1_dir / 'mcp.json'
+    assert good_path.exists()
+    assert '\u2713 Agent 1' in output
 
 
 def test_default_skills_installed(tmp_path):

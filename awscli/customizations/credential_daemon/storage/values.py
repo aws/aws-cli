@@ -6,6 +6,14 @@ for its answer. Nothing here reads files or the environment."""
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import ClassVar
+
+from botocore.utils import sso_token_cache_key
+
+from awscli.customizations.credential_daemon.names import (
+    SSO_TAG,
+    tagged_credential_name,
+)
 
 CREDENTIAL_STORAGE = 'credential_storage'
 CREDENTIAL_STORAGE_ENV_VAR = 'AWS_CREDENTIAL_STORAGE'
@@ -44,6 +52,9 @@ class Kind(Enum):
 
     SESSION = 'session'
     STATIC_KEYS = 'keys'
+    # An SSO sign-in (aws sso login, aws sso logout, aws configure sso),
+    # whose answer is kept for every profile that shares the sign-in.
+    SSO = 'sso'
 
 
 class SectionKind(Enum):
@@ -61,6 +72,42 @@ class Section:
 
     kind: SectionKind
     name: str
+
+
+@dataclass(frozen=True)
+class SessionGroup:
+    """The profiles that sign in through ``[sso-session name]``: one SSO
+    sign-in, one token, and one credential for all of them."""
+
+    name: str
+    # Whether each profile in the group holds its own copy of the answer.
+    # No: [sso-session acme] holds it for every profile on the session.
+    members_hold_answer: ClassVar[bool] = False
+
+    def cache_key(self):
+        """The key of the group's token in ~/.aws/sso/cache, as upstream
+        names the file: from the session's name."""
+        return sso_token_cache_key(None, session_name=self.name)
+
+    def credential_name(self):
+        """The name the CLI gives the group's credential in the credential
+        daemon, such as ``sso.acme``."""
+        return tagged_credential_name(SSO_TAG, self.name)
+
+    def label(self):
+        """The group as lines name it, such as ``sso-session 'acme'``."""
+        return f"sso-session '{self.name}'"
+
+    def answer_section(self, profile_name):
+        """The section that holds the group's credential_storage answer,
+        whichever profile signs in: the session's own."""
+        return Section(SectionKind.SSO_SESSION, self.name)
+
+
+# A group of profiles that share one SSO sign-in. A group class has the
+# attributes SessionGroup has; each kind of SSO profile config gets its own
+# class (profiles.sso_group picks it).
+SsoGroup = SessionGroup
 
 
 @dataclass(frozen=True)
@@ -116,7 +163,9 @@ class WritePlan:
     ``profile_values`` go in the command's own write of ``profile``, such
     as ``{'credential_storage': 'file'}`` after a new no, or ``{}`` when
     nothing new was answered. ``other_sections`` are values for other
-    sections, by ``Section``; none yet.
+    sections, by ``Section``, such as
+    ``{Section(SectionKind.SSO_SESSION, 'acme'): {'credential_storage':
+    'daemon'}}`` for an sso-session's new answer.
     """
 
     profile: str

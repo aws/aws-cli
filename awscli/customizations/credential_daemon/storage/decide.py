@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
+    Kind,
     Mode,
     Refusal,
     RefusalCode,
@@ -26,7 +27,8 @@ class StorageTarget:
 
     # The profile, with 'default' for none.
     profile: str
-    # Where credential_storage is read and saved: the profile.
+    # Where credential_storage is read and saved: the profile, or for an
+    # SSO sign-in the section its group keeps the answer in.
     answer_section: Section
     # AWS_CREDENTIAL_STORAGE, or None when it's unset or blank.
     env_raw: object
@@ -39,6 +41,9 @@ class StorageTarget:
     # 'sso_session' or 'sso_start_url' for an SSO profile with no account
     # and no role, the key the reason names; else None.
     sso_without_role_key: object = None
+    # For an SSO sign-in, the SSO group the profile signs in with
+    # (values.SsoGroup); else None.
+    group: object = None
 
 
 @dataclass(frozen=True)
@@ -58,14 +63,14 @@ def decide(target, mode=Mode()):
     """The ``Decision`` for ``target``. First match wins:
 
     - an invalid ``AWS_CREDENTIAL_STORAGE`` is refused;
-    - without the variable, an invalid ``credential_storage`` in the
-      profile is refused;
     - an SSO profile with no account and no role uses files: the variable
-      or ``credential_storage`` can say file, and ``daemon`` in either is
-      refused;
+      or ``credential_storage`` (not read for an SSO sign-in) can say
+      file, ``daemon`` in either is refused, and so is an invalid
+      ``credential_storage``;
     - a valid ``AWS_CREDENTIAL_STORAGE``;
-    - ``credential_storage`` in the profile;
-    - ``credential_daemon`` in the profile: the credential daemon;
+    - ``credential_storage`` in the profile (an invalid one is refused);
+    - ``credential_daemon`` in the profile: the credential daemon, except
+      for an SSO sign-in;
     - else undecided, for the storage question.
     """
     # The variable is checked first for every profile, so a typo in it is
@@ -80,13 +85,12 @@ def decide(target, mode=Mode()):
             return _refused(target, mode, env)
     elif target.saved_raw is not None:
         # A set variable wins, so the setting is read only without one. An
-        # invalid one is refused on every profile, so a typo of daemon
-        # isn't read as files.
+        # invalid one is refused wherever the decision reads it, so a typo
+        # of daemon isn't read as files. An SSO sign-in of a profile with
+        # no account and no role doesn't read it (below).
         saved = parse_storage(
             target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
         )
-        if isinstance(saved, Refusal):
-            return _refused(target, mode, saved)
     if target.sso_without_role_key is not None:
         # An SSO profile with no account and no role, such as [profile ci]
         # with only sso_session = acme, keeps its own credentials in files.
@@ -99,7 +103,15 @@ def decide(target, mode=Mode()):
         # with files while the profile says daemon. A set variable wins,
         # as for every profile, so the refusal's way out,
         # AWS_CREDENTIAL_STORAGE=file, works for the setting too.
-        if Storage.DAEMON in (env, saved):
+        #
+        # Not credential_storage for an SSO sign-in: there it is the
+        # answer of the profile's whole SSO group, such as daemon in
+        # [sso-session acme] for its profiles with a role, not this
+        # profile's. aws sso login --profile ci signs in with files.
+        own_saved = saved if mode.kind is not Kind.SSO else None
+        if isinstance(own_saved, Refusal):
+            return _refused(target, mode, own_saved)
+        if Storage.DAEMON in (env, own_saved):
             # The refusal names what said daemon, so its way out fits:
             # Source.SAVED for credential_storage = daemon in [profile ci],
             # Source.ENV for AWS_CREDENTIAL_STORAGE=daemon.
@@ -117,6 +129,8 @@ def decide(target, mode=Mode()):
         return Decision(target, mode, Storage.FILE, Source.SSO_WITHOUT_ROLE)
     if env is not None:
         return Decision(target, mode, env, Source.ENV)
+    if isinstance(saved, Refusal):
+        return _refused(target, mode, saved)
     if saved is not None:
         return Decision(target, mode, saved, Source.SAVED)
     # With nothing set, a profile that already names a credential stores
@@ -126,7 +140,12 @@ def decide(target, mode=Mode()):
     # aws login --profile dev signs in to the daemon, with no question.
     # credential_daemon wins over the profile's other settings, so new
     # credentials written to files would never be used.
-    if target.own_key:
+    #
+    # Not for an SSO sign-in: the answer is the session's, and a profile
+    # that names a credential of its own, such as login.dev, is pointed at
+    # the session's credential once the session says daemon. So it doesn't
+    # skip the session's question.
+    if target.own_key and mode.kind is not Kind.SSO:
         return Decision(target, mode, Storage.DAEMON, Source.PROFILE)
     return Decision(target, mode)
 

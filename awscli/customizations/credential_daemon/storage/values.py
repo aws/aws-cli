@@ -90,6 +90,11 @@ class SSOGroup:
     credential for all of them. Each kind of group, such as
     ``SessionGroup``, says how it's named."""
 
+    # Whether each profile in the group holds its own copy of the answer.
+    # No for [sso-session acme], which holds it for every profile on the
+    # session.
+    members_hold_answer = False
+
     def credential_name(self):
         """The name the CLI gives the group's credential in the credential
         daemon, such as ``sso.acme``."""
@@ -168,6 +173,10 @@ class SSOPeers:
     # can't point them there, such as [profile dev]q], whose section the
     # config writer can't find.
     kept_on_files: tuple = ()
+    # Whether the command is about to add a profile to the group, such as
+    # aws configure sso before the new profile has a name: the group then
+    # has a reader even when none of its profiles can get a pointer yet.
+    adds_profile: bool = False
 
 
 @dataclass(frozen=True)

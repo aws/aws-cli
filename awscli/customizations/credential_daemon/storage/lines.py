@@ -130,6 +130,10 @@ def mfa_login_line(subject, them):
     )
 
 
+# The profile aws configure sso adds, as the storage question lists it
+# before it has a name.
+_NEW_PROFILE = 'the new profile'
+
 # How many names a list of profiles shows before "and N more".
 _LISTED_NAMES = 3
 
@@ -152,7 +156,13 @@ def _sso_question(decision, credentials_file, mfa_device):
     # credential daemon instead of in ~/.aws? [Y/n]
     target = decision.target
     eligible = target.peers.eligible if target.peers is not None else ()
-    profiles = f' (profiles: {listed_names(eligible)})' if eligible else ''
+    listed = listed_names(eligible) if eligible else ''
+    if target.peers is not None and target.peers.adds_profile:
+        # aws configure sso asks before the profile it adds has a name:
+        # (profiles: 'dev' and the new profile), or (profiles: the new
+        # profile) for a new session.
+        listed = f'{listed} and {_NEW_PROFILE}' if listed else _NEW_PROFILE
+    profiles = f' (profiles: {listed})' if listed else ''
     return (
         f'Store {_shown(target.group.label())}{profiles} in the '
         f'{CREDENTIAL_DAEMON} instead of in ~/.aws? [Y/n] '

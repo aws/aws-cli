@@ -194,6 +194,7 @@ def decide(target, mode=Mode()):
         mode.kind is Kind.SSO
         and target.peers is not None
         and not target.peers.eligible
+        and not target.peers.adds_profile
     ):
         # With no answer, a group where no profile could read the group's
         # credential from the credential daemon signs in with files, and
@@ -201,6 +202,10 @@ def decide(target, mode=Mode()):
         # example, [sso-session acme] whose only profile, admin, has
         # role_arn. A saved or variable answer wins above: a profile added
         # later is pointed at its next sign-in.
+        #
+        # Not for aws configure sso, which asks before the profile it adds
+        # has a name, account or role: that profile reads the credential
+        # once it's written, so a new session is asked.
         return Decision(target, mode, Storage.FILE, Source.NO_PEERS)
     # With no answer, an SSO group whose profiles already read its
     # credential from the credential daemon signs in there, without

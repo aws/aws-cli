@@ -474,3 +474,45 @@ class TestPreviewNotice:
         ask = configure(fake, **new_keys())
         assert not ask.called
         assert PREVIEW_NOTICE not in capsys.readouterr().err
+
+
+class TestSsoProfileWithoutRole:
+    """aws configure on an SSO profile with no account and no role: keys
+    go to ~/.aws/credentials as before, with nothing asked or sent,
+    whether credential_storage or AWS_CREDENTIAL_STORAGE says daemon.
+    aws configure decides only for a new profile, and this one exists."""
+
+    CONFIG = """
+        [profile ci]
+        sso_session = acme
+        {setting}
+        [sso-session acme]
+        sso_start_url = https://acme.awsapps.com/start
+        sso_region = us-east-1
+        """
+
+    def run(self, fake, home, capsys, setting, environ, tty):
+        write(home, 'config', self.CONFIG.format(setting=setting))
+        before = read(home, 'config')
+        with mock.patch.dict('os.environ', environ):
+            ask = configure(fake, tty=tty, environ=environ, **new_keys())
+        assert not ask.called
+        assert fake.calls == []
+        assert read(home, 'config') == before
+        assert ACCESS_KEY in read(home, 'credentials')
+        return capsys.readouterr()
+
+    @pytest.mark.parametrize('tty', [True, False])
+    @pytest.mark.parametrize('value', ['daemon', 'bogus'])
+    def test_the_setting_writes_the_keys_as_the_variable_does(
+        self, fake, home, capsys, value, tty
+    ):
+        saved = self.run(
+            fake, home, capsys, f'credential_storage = {value}', {}, tty
+        )
+        assert saved.err == ''
+        write(home, 'credentials', '')
+        from_env = self.run(
+            fake, home, capsys, '', {'AWS_CREDENTIAL_STORAGE': 'daemon'}, tty
+        )
+        assert saved == from_env

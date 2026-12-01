@@ -59,7 +59,8 @@ def decide(target, mode=Mode()):
 
     - an invalid ``AWS_CREDENTIAL_STORAGE`` is refused;
     - an SSO profile with no account and no role uses files: the variable
-      can say file, and ``daemon`` there is refused;
+      or ``credential_storage`` can say file, ``daemon`` in either is
+      refused, and so is an invalid ``credential_storage``;
     - a valid ``AWS_CREDENTIAL_STORAGE``;
     - ``credential_storage`` in the profile (an invalid one is refused);
     - ``credential_daemon`` in the profile: the credential daemon;
@@ -80,9 +81,23 @@ def decide(target, mode=Mode()):
         # with only sso_session = acme, keeps its own credentials in files.
         # Tools skip credential_daemon for it and use the keys in the
         # files, so keys stored in the daemon would never be used. So:
-        # files, never a question, credential_storage isn't read, and
-        # AWS_CREDENTIAL_STORAGE=daemon is refused.
-        if env is Storage.DAEMON:
+        # files, never a question, and daemon is refused wherever it's
+        # set. For example, with credential_storage = daemon in
+        # [profile ci], aws login --profile ci is refused as with
+        # AWS_CREDENTIAL_STORAGE=daemon, rather than quietly signing in
+        # with files while the profile says daemon. A set variable wins,
+        # as for every profile, so the refusal's way out,
+        # AWS_CREDENTIAL_STORAGE=file, works for the setting too.
+        storage = env
+        if storage is None and target.saved_raw is not None:
+            storage = parse_storage(
+                target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
+            )
+            if isinstance(storage, Refusal):
+                # An invalid credential_storage is refused as on any
+                # profile, so a typo of daemon isn't read as files.
+                return _refused(target, mode, storage)
+        if storage is Storage.DAEMON:
             return _refused(
                 target,
                 mode,

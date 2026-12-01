@@ -10,6 +10,8 @@ a lookup is passed as a function, called only when the text depends on
 it.
 """
 
+from dataclasses import dataclass
+
 from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
 from botocore.credential_daemon.text import strip_control_characters
 
@@ -49,11 +51,40 @@ _QUESTIONS = {
     ),
 }
 
-# The command that moves a profile's next sign-in to the credential daemon,
-# by the kind of section that holds the answer.
-_SWITCH_COMMANDS = {
-    SectionKind.PROFILE: (
-        f'aws configure set {CREDENTIAL_STORAGE} {DAEMON} --profile {{name}}'
+
+@dataclass(frozen=True)
+class SectionText:
+    """How lines and errors name one kind of config section. Each field
+    is a template over the section's name (``{name}``).
+
+    ``where`` names the section in error messages, such as
+    ``profile "dev"``. ``switch_command`` moves the section's next sign-in
+    to the credential daemon, and ``set_file_hint`` moves it to files.
+    """
+
+    where: str
+    switch_command: str
+    set_file_hint: str
+
+
+def _set_storage_command(value, option):
+    return (
+        f'aws configure set {CREDENTIAL_STORAGE} {value} --{option} {{name}}'
+    )
+
+
+# Every per-section text, by the kind of section that holds the answer, so
+# a new kind of section adds its texts in one place.
+SECTION_TEXTS = {
+    SectionKind.PROFILE: SectionText(
+        where='profile "{name}"',
+        switch_command=_set_storage_command(DAEMON, 'profile'),
+        set_file_hint=_set_storage_command(FILE, 'profile'),
+    ),
+    SectionKind.SSO_SESSION: SectionText(
+        where='sso-session "{name}"',
+        switch_command=_set_storage_command(DAEMON, 'sso-session'),
+        set_file_hint=_set_storage_command(FILE, 'sso-session'),
     ),
 }
 
@@ -195,9 +226,23 @@ def switch_command(target):
     """The command that stores ``target``'s next sign-in in the credential
     daemon, for the section that holds its answer."""
     section = target.answer_section
-    return _SWITCH_COMMANDS[section.kind].format(
+    return SECTION_TEXTS[section.kind].switch_command.format(
         name=command_arg(section.name)
     )
+
+
+def file_command(section):
+    """The command that keeps ``section``'s next sign-in in files, such as
+    ``aws configure set credential_storage file --profile dev``."""
+    return SECTION_TEXTS[section.kind].set_file_hint.format(
+        name=command_arg(section.name)
+    )
+
+
+def section_where(section):
+    """``section`` as error messages name it, such as ``profile "dev"``.
+    The name is as read; messages remove its control characters."""
+    return SECTION_TEXTS[section.kind].where.format(name=section.name)
 
 
 def session_install_hint(cache_dir, only_link_missing=False):

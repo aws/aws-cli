@@ -212,7 +212,7 @@ DAEMON_UNAVAILABLE_ERRORS = (
 )
 
 
-def daemon_down_message(error):
+def daemon_down_message(error, files_command=None):
     """What to say when the credential daemon is unavailable. For
     NOT_RUNNING, a timeout included: the reason, how to start the
     credential daemon, and to try again.
@@ -222,39 +222,59 @@ def daemon_down_message(error):
     provider shows it. For UNTRUSTED_SOCKET it's only the client's
     message, which says which check failed: starting the credential daemon
     wouldn't help.
+
+    ``files_command``, when given, is the command that keeps the next
+    sign-in in files, such as ``aws configure set credential_storage file
+    --profile dev``, and the message ends with it.
     """
     if isinstance(error, CredentialDaemonUntrustedSocketError):
-        return str(error)
+        if files_command is None:
+            return str(error)
+        # Starting the credential daemon wouldn't help, so only files.
+        return (
+            f'{end_sentence(str(error))} To use files instead: '
+            f'{files_command}'
+        )
     if isinstance(error, CredentialDaemonUnsupportedPlatformError):
         # Starting or installing it can't help here.
         return unavailable_here_message()
+    try_again = 'Then try again.'
+    if files_command is not None:
+        # A saved daemon answer refuses rather than falling back to files,
+        # so the error says both ways on. For example, with
+        # credential_storage = daemon in profile dev and the credential
+        # daemon stopped, aws login --profile dev ends with "Then try
+        # again, or to use files: aws configure set credential_storage
+        # file --profile dev".
+        try_again = f'Then try again, or to use files: {files_command}'
     hint = start_hint(error)
     if not hint:
-        return f'{error} Then try again.'
-    return f'{error} {hint} Then try again.'
+        return f'{error} {try_again}'
+    return f'{error} {hint} {try_again}'
 
 
-def check_credential_daemon_ready(client):
+def check_credential_daemon_ready(client, files_command=None):
     """Check that the credential daemon is there for ``client``'s next
     call, before a command asks for input or changes anything. Nothing is
     sent. An unavailable credential daemon is a ``ConfigurationError`` with
-    ``daemon_down_message``, as the command's own call would raise it, so
-    the command fails before its first prompt rather than after it."""
-    with daemon_down_is_configuration_error():
+    ``daemon_down_message`` (with ``files_command``), as the command's own
+    call would raise it, so the command fails before its first prompt
+    rather than after it."""
+    with daemon_down_is_configuration_error(files_command=files_command):
         client.probe()
 
 
 @contextlib.contextmanager
-def daemon_down_is_configuration_error(other_errors=False):
+def daemon_down_is_configuration_error(other_errors=False, files_command=None):
     """Turn an unavailable credential daemon (``DAEMON_UNAVAILABLE_ERRORS``)
-    into a ``ConfigurationError`` with ``daemon_down_message``, caused by
-    the client's error. With ``other_errors``, any other credential daemon
-    error is one too, with the error's own message. Anything else passes
-    through."""
+    into a ``ConfigurationError`` with ``daemon_down_message`` (with
+    ``files_command``), caused by the client's error. With
+    ``other_errors``, any other credential daemon error is one too, with
+    the error's own message. Anything else passes through."""
     try:
         yield
     except DAEMON_UNAVAILABLE_ERRORS as e:
-        raise ConfigurationError(daemon_down_message(e)) from e
+        raise ConfigurationError(daemon_down_message(e, files_command)) from e
     except CredentialDaemonError as e:
         if not other_errors:
             raise
@@ -381,18 +401,20 @@ def copy_not_cleared_message(subject, where, error, name, hint=''):
     )
 
 
-def use_files_hint(from_env=False):
+def use_files_hint(files_command=None):
     """How to use files instead, naming only what works for the command.
 
-    ``AWS_CREDENTIAL_STORAGE=file`` when that variable chose the credential
-    daemon (``from_env``), since it wins over the profile; else
-    ``credential_storage = file`` in the profile.
+    ``files_command``, such as ``aws configure set credential_storage file
+    --profile dev``, when the section's saved answer chose the credential
+    daemon. None when ``AWS_CREDENTIAL_STORAGE=daemon`` did: it wins over
+    the config, so the hint names the variable.
     """
-    if from_env:
-        way = 'run the command again with AWS_CREDENTIAL_STORAGE=file'
-    else:
-        way = 'set credential_storage = file in the profile'
-    return f'To use files for it, {way}.'
+    if files_command is None:
+        return (
+            'To use files for it, run the command again with '
+            'AWS_CREDENTIAL_STORAGE=file.'
+        )
+    return f'To use files for it: {files_command}'
 
 
 def redirect_port_refused_error():

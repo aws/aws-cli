@@ -1784,8 +1784,8 @@ class TestWhereTheCredentialDaemonDoesntRun:
             (
                 '[profile dev]\ncredential_storage = daemon\n',
                 {},
-                'To use files for it, set credential_storage = file in the '
-                'profile.',
+                'To use files for it: aws configure set credential_storage '
+                'file --profile dev',
             ),
             (
                 '[profile dev]\n',
@@ -2748,7 +2748,68 @@ class TestRefusals:
         assert str(e.value) == (
             'The credential daemon isn\'t running: can\'t connect to '
             f'{sock_dir / "gone.sock"}: No such file or directory. '
-            f'{START_HINT_TEXT} Then try again.'
+            f'{START_HINT_TEXT} Then try again, or to use files: '
+            'aws configure set credential_storage file --profile dev'
+        )
+
+    def test_an_sso_profile_is_told_it_has_sso_credentials_first(
+        self, aws_dir, sock_dir
+    ):
+        # Both refuse this profile. Starting the credential daemon wouldn't
+        # help, so the SSO error wins, as for a profile without
+        # credential_storage.
+        write_config(
+            aws_dir,
+            '[profile dev]\ncredential_storage = daemon\n'
+            'sso_session = acme\nsso_account_id = 111111111111\n'
+            'sso_role_name = Dev\n'
+            '[sso-session acme]\nsso_start_url = https://x\n'
+            'sso_region = us-east-1\n',
+        )
+        session = Session(profile='dev')
+        client = CredentialDaemonClient(
+            socket_path=str(sock_dir / 'gone.sock')
+        )
+        command = LoginCommand(
+            session,
+            storage=CredentialStorage(
+                session, credential_daemon_client=client, environ={}
+            ),
+            credential_daemon_client=client,
+        )
+        with pytest.raises(ConfigurationError) as e:
+            command([], GLOBALS)
+        assert str(e.value).startswith(
+            "Profile 'dev' is already configured with SSO credentials."
+        )
+
+    def test_a_profile_with_other_credentials_isnt_asked_for_a_region(
+        self, aws_dir
+    ):
+        # The check runs before the region prompt too, so a profile that's
+        # refused anyway isn't asked for a region first. No credential
+        # daemon setting is involved.
+        write_config(
+            aws_dir,
+            '[profile dev]\nsso_session = acme\n'
+            'sso_account_id = 111111111111\nsso_role_name = Dev\n',
+        )
+        session = Session(profile='dev')
+        command = LoginCommand(
+            session, storage=CredentialStorage(session, environ={})
+        )
+        no_region = Namespace(region=None, endpoint_url=None, verify_ssl=None)
+        with (
+            mock.patch.object(
+                LoginCommand,
+                '_prompt_for_region',
+                side_effect=AssertionError('prompted'),
+            ),
+            pytest.raises(ConfigurationError) as e,
+        ):
+            command([], no_region)
+        assert str(e.value).startswith(
+            "Profile 'dev' is already configured with SSO credentials."
         )
 
     def test_a_stopped_daemon_fails_before_any_prompt(self, aws_dir, sock_dir):
@@ -2782,7 +2843,8 @@ class TestRefusals:
         assert str(e.value) == (
             'The credential daemon isn\'t running: can\'t connect to '
             f'{path}: No such file or directory. '
-            f'{START_HINT_TEXT} Then try again.'
+            f'{START_HINT_TEXT} Then try again, or to use files: '
+            'aws configure set credential_storage file --profile dev'
         )
         assert 'region' not in read_config(aws_dir)
 
@@ -2801,7 +2863,8 @@ class TestRefusals:
         assert str(e.value) == (
             'The credential daemon isn\'t running: can\'t connect to '
             f'{fake.socket_path}: Permission denied. '
-            f'{START_HINT_TEXT} Then try again.'
+            f'{START_HINT_TEXT} Then try again, or to use files: '
+            'aws configure set credential_storage file --profile dev'
         )
         assert 'credential_daemon' not in read_config(aws_dir)
 

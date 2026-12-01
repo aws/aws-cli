@@ -6,6 +6,9 @@ reader of either."""
 
 import os
 
+from awscli.customizations.credential_daemon.storage.lines import (
+    section_where,
+)
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
@@ -30,5 +33,5 @@ def raw_setting(session, section, environ=None):
     files, or None if it isn't there, and the section as error messages
     name it, such as ``profile "dev"``."""
     config = session.full_config.get('profiles', {}).get(section.name, {})
-    where = f'profile "{section.name}"'
+    where = section_where(section)
     return env_raw(environ), config.get(CREDENTIAL_STORAGE), where

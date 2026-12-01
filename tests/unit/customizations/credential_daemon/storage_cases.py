@@ -1104,9 +1104,15 @@ T3_CASES = [
                 "The credential daemon isn't running: there's no socket at "
                 '{home}/.aws/credential-daemon.sock. '
                 f'To use the credential daemon, {NOT_RUNNING_REMEDY} Then '
-                'try again.'
+                'try again, or to use files: aws configure set '
+                'credential_storage file --profile dev'
             ),
             exit_code=CONFIG_ERROR,
+        ),
+        note=(
+            'A saved daemon answer: the error ends with the command that '
+            'moves the profile to files. With credential_daemon or '
+            'AWS_CREDENTIAL_STORAGE it ends as before (the next two cases).'
         ),
     ),
     Case(
@@ -1161,8 +1167,8 @@ T3_CASES = [
         ),
         Expected(
             refusal=UNAVAILABLE_HERE
-            + 'To use files for it, set credential_storage = file in the '
-            'profile.',
+            + 'To use files for it: aws configure set credential_storage '
+            'file --profile dev',
             exit_code=CONFIG_ERROR,
         ),
     ),

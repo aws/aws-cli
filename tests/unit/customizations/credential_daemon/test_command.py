@@ -59,7 +59,7 @@ def test_check_ready_checks_the_client():
         CredentialDaemonCommandSupport(mock.Mock(), client).require_daemon(
             unavailable=mock.Mock()
         )
-    check.assert_called_once_with(client)
+    check.assert_called_once_with(client, None)
 
 
 def test_run_again_hint_runs_the_command():
@@ -196,8 +196,8 @@ class TestWhereTheCredentialDaemonDoesntRun:
         support = self.support({'dev': {'credential_storage': 'daemon'}})
         assert self.refusal(support, 'dev') == (
             "The credential daemon isn't available on this platform, so "
-            "profile 'dev' can't be used here. To use files for it, set "
-            'credential_storage = file in the profile.'
+            "profile 'dev' can't be used here. To use files for it: aws "
+            'configure set credential_storage file --profile dev'
         )
 
     def test_the_storage_variable_says_daemon(self):

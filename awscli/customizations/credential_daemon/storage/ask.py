@@ -114,7 +114,8 @@ class CredentialStorage:
         without asking, with this command's environment, for the command's
         ``Mode``: whether it may ask, and about what. A refusal is raised,
         for the checks a command makes before it asks anything.
-        ``session_facts`` go to ``profiles.read_target``."""
+        ``session_facts`` go to ``profiles.read_target``: aws configure
+        sso's ``adds_profile``, ``session_config`` and ``start_url``."""
         return raise_if_refused(
             decide_profile(
                 self._session,

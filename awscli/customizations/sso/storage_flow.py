@@ -26,9 +26,11 @@ from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
+    config_headers,
     profile_config,
     profile_or_default,
     refuse_shadowed_sections,
+    refuse_unwritable_sections,
     sso_group,
     with_new_profile,
 )
@@ -37,6 +39,7 @@ from awscli.customizations.credential_daemon.storage.sso_cache import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
+    DAEMON,
     FILE,
     Kind,
     Mode,
@@ -44,6 +47,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     Source,
     Storage,
+    normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso import utils as sso_utils
@@ -133,7 +137,9 @@ def save_answer(flow, choice, writes):
     if not choice.new_answer:
         return None
     plan = flow.storage.values_for_write(choice)
-    if plan.profile_values:
+    # aws configure sso's first plan for a legacy group has no profile to
+    # hold the answer yet: the plan made once it's named writes it there.
+    if plan.profile_values and plan.profile is not None:
         writes.add(
             Section(SectionKind.PROFILE, plan.profile), plan.profile_values
         )
@@ -243,6 +249,110 @@ def keep_session_on_files(flow, choice, writes):
     return None
 
 
+def copy_to_group(flow, choice, writes):
+    """For a legacy group, whose profiles each hold the answer: the answer
+    of the profile signing in, on every other profile in the group that
+    says something else."""
+    # For example, old and old2 on sso_start_url =
+    # https://acme.awsapps.com/start, with no credential_storage: a yes
+    # through old saves daemon on old (save_answer) and here on old2, with
+    # "Changed credential_storage for profile 'old2' to daemon.". If they
+    # disagree, the profile signing in wins; an invalid value elsewhere is
+    # overwritten. A variable answer is never saved, so nothing is copied
+    # then. It recovers by itself: members that still differ are changed at
+    # the next sign-in.
+    target = choice.target
+    if not target.group.members_hold_answer:
+        return None
+    if choice.source is Source.PROFILE:
+        # No answer, and a profile in the group was already in the
+        # credential daemon, so the group signs in there. A profile that
+        # says file itself, such as old2 with credential_storage = file
+        # (the one signing in included, when aws configure sso writes it),
+        # is changed to daemon: else the next sign-in through it would move
+        # the whole group back. One that says nothing is left as it is.
+        for profile, raw in target.peers.member_storage:
+            if isinstance(raw, str) and normalize(raw) != DAEMON:
+                writes.add(
+                    Section(SectionKind.PROFILE, profile),
+                    {CREDENTIAL_STORAGE: DAEMON},
+                )
+                writes.changed.append(
+                    lines.member_changed_line(profile, DAEMON)
+                )
+        return None
+    answer = _answer_after_write(choice, writes)
+    if answer is None:
+        if choice.source in lines.FILES_CHANGED_LINES:
+            _change_daemon_members_to_file(choice, writes)
+        return None
+    for profile, raw in target.peers.member_storage:
+        if profile == target.profile:
+            continue
+        if isinstance(raw, str) and normalize(raw) == answer:
+            continue
+        writes.add(
+            Section(SectionKind.PROFILE, profile), {CREDENTIAL_STORAGE: answer}
+        )
+        writes.changed.append(_member_line(choice, profile, raw, answer))
+    return None
+
+
+def _member_line(choice, profile, raw, answer):
+    # A member's saved daemon that a profile reading the token rewrites to
+    # file gets the command that opts it back in, as the session's own
+    # Changed line does. For example, aws sso login --profile old, where
+    # tok reads the group's token and old2 says daemon: "Changed
+    # credential_storage for profile 'old2' to file. To use the credential
+    # daemon once no profile on its start URL reads the SSO token, run: aws
+    # configure set credential_storage daemon --profile old2". Any other
+    # change, such as old2 with no answer copying file, is the plain line:
+    # nothing asked for the credential daemon there.
+    if (
+        choice.source is Source.TOKEN_READER
+        and answer == FILE
+        and isinstance(raw, str)
+        and normalize(raw) == DAEMON
+    ):
+        return lines.token_reader_member_changed_line(profile)
+    return lines.member_changed_line(profile, answer)
+
+
+def _change_daemon_members_to_file(choice, writes):
+    # A group that signs in with files whatever its answer says, through a
+    # profile with no answer of its own: each other member that says daemon
+    # is changed to file, as an sso-session's saved daemon is
+    # (keep_session_on_files). For example, aws sso login --profile tok,
+    # where tok has only sso_start_url and sso_region and reads the
+    # group's token, and old says daemon: old gets credential_storage =
+    # file, with a Changed line that names the command to opt old back in
+    # (_member_line). Else the next sign-in through old would say daemon
+    # and get files again. Members that say nothing, file or an invalid
+    # value are left as they are: nothing asked for the daemon there.
+    target = choice.target
+    for profile, raw in target.peers.member_storage:
+        if profile == target.profile:
+            continue
+        if isinstance(raw, str) and normalize(raw) == DAEMON:
+            writes.add(
+                Section(SectionKind.PROFILE, profile),
+                {CREDENTIAL_STORAGE: FILE},
+            )
+            writes.changed.append(_member_line(choice, profile, raw, FILE))
+
+
+def _answer_after_write(choice, writes):
+    # The signing profile's credential_storage once the write is done, as
+    # the setting's value: what save_answer or keep_session_on_files
+    # writes, else a valid saved one. None when there's none to copy.
+    planned = writes.sections.get(choice.target.answer_section, {})
+    if CREDENTIAL_STORAGE in planned:
+        return planned[CREDENTIAL_STORAGE]
+    if choice.source is Source.SAVED:
+        return DAEMON if choice.storage is Storage.DAEMON else FILE
+    return None
+
+
 def move_in(flow, choice, writes):
     """Through the credential daemon, when a sign-in with files left the
     group's token file: delete it, with the client registration and the
@@ -294,6 +404,7 @@ def move_out(flow, choice, writes):
 PLANNERS = (
     save_answer,
     keep_session_on_files,
+    copy_to_group,
     point_profiles,
     replace_credential,
     move_in,
@@ -352,14 +463,24 @@ class SSOStorageFlow:
         group the credential daemon signs in, so the command signs in with
         files as before. Fails before any prompt, write or browser when
         the sign-in can't go where it's decided. ``session_facts`` go to
-        ``profiles.read_target`` (aws configure sso's ``adds_profile`` and
-        ``session_config``)."""
-        if sso_session is None and not _in_a_group(self.session, profile_name):
-            # Such as a legacy profile, with sso_start_url and no
-            # sso_session: files, as before, and its credential_storage
-            # isn't read, so nothing about it refuses the sign-in.
+        ``profiles.read_target`` (aws configure sso's ``adds_profile``,
+        ``session_config`` and, for a legacy group, ``start_url``)."""
+        named = sso_session is not None or 'start_url' in session_facts
+        group = _group_for(self.session, profile_name, named)
+        if not named and group is None:
+            # Such as a profile with neither sso_session nor sso_start_url:
+            # upstream's own error, and its credential_storage isn't read,
+            # so nothing about it refuses the sign-in.
             return None
-        port_refused = refuses_redirect_port(redirect_port, use_device_code)
+        # A group that signs in with a device code listens on no port, so
+        # --redirect-port is ignored for it, as upstream ignores it for
+        # legacy profiles.
+        port_refused = refuses_redirect_port(
+            redirect_port,
+            use_device_code
+            or getattr(group, 'device_code_only', False)
+            or 'start_url' in session_facts,
+        )
         # A sign-in the credential daemon can't listen for isn't asked
         # about it, as aws login isn't; one that goes there without asking
         # gets the port error.
@@ -481,7 +602,11 @@ class SSOStorageFlow:
         # Not decided again: that could ask a second question after the
         # browser. The answer stands as given before it.
         target = with_new_profile(
-            choice.target, self.session.full_config, name, values
+            choice.target,
+            self.session.full_config,
+            name,
+            values,
+            headers=config_headers(self.session),
         )
         return replace(
             choice, decision=replace(choice.decision, target=target)
@@ -498,6 +623,10 @@ class SSOStorageFlow:
             if step is not None:
                 writes.after.append(step)
         refuse_shadowed_sections(self.session, writes.sections)
+        # And one the config writer can't make to exactly that section, such
+        # as to [profile "a b"], which it would add again as
+        # [profile 'a b'], so the new one replaces the old.
+        refuse_unwritable_sections(self.session, writes.sections)
         return writes
 
     def sign_in(self, choice, start_url, sso_region, **options):
@@ -514,9 +643,10 @@ class SSOStorageFlow:
         sections the command wrote itself before (aws configure sso's)."""
         written = list(written)
         try:
-            # Again at the write: the credentials file may have changed
-            # while the browser was open.
+            # Again at the write: the files may have changed while the
+            # browser was open.
             refuse_shadowed_sections(self.session, writes.sections)
+            refuse_unwritable_sections(self.session, writes.sections)
             for section, values in writes.sections.items():
                 self._write(section, values)
                 written.append(section)
@@ -594,13 +724,13 @@ class SSOStorageFlow:
         )
 
 
-def _in_a_group(session, profile_name):
-    """Whether ``profile_name`` (None is the default profile) signs in with
-    an SSO group (``profiles.sso_group``)."""
-    return (
-        sso_group(profile_config(session, profile_or_default(profile_name)))
-        is not None
-    )
+def _group_for(session, profile_name, named):
+    """The SSO group ``profile_name`` (None is the default profile) signs
+    in with (``profiles.sso_group``), or None; None too for a sign-in that
+    names its group itself (``named``)."""
+    if named:
+        return None
+    return sso_group(profile_config(session, profile_or_default(profile_name)))
 
 
 def _write_failed(written, error):

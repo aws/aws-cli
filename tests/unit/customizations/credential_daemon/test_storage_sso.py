@@ -1,6 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import hashlib
 import os
 from dataclasses import replace
 
@@ -17,10 +18,14 @@ from awscli.customizations.credential_daemon.storage.ask import (
 from awscli.customizations.credential_daemon.storage.decide import decide
 from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
+    UnwritableSectionError,
     answer_section,
+    config_headers,
     decide_profile,
     read_target,
     refuse_shadowed_sections,
+    refuse_unwritable_sections,
+    section_addressable,
     sso_group,
     sso_peers,
     with_new_profile,
@@ -35,6 +40,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SessionGroup,
     Source,
     SsoPeers,
+    StartUrlGroup,
     Storage,
     WritePlan,
 )
@@ -88,8 +94,11 @@ class TestSessionGroup:
     [
         (ON_ACME, SessionGroup('acme')),
         ({'sso_session': 'acme'}, SessionGroup('acme')),
-        # A legacy profile, with sso_start_url and no sso_session.
-        (LEGACY, None),
+        # A legacy profile, with sso_start_url and no sso_session: the
+        # profiles on that start URL, as written.
+        (LEGACY, StartUrlGroup('https://acme.awsapps.com/start')),
+        ({**LEGACY, 'sso_start_url': ' '}, None),
+        ({**LEGACY, 'sso_session': ''}, None),
         ({}, None),
         ({'sso_session': ''}, None),
         ({'sso_session': ' '}, None),
@@ -576,7 +585,8 @@ def test_sso_peers(profiles, signer, fields):
         # The value as read, and the config error tools show for it.
         broken = (broken[0], broken[1].text)
         assert peers.broken_signer[1].message
-    assert replace(peers, broken_signer=broken) == SsoPeers(
+    # member_storage has its own test.
+    assert replace(peers, broken_signer=broken, member_storage=()) == SsoPeers(
         credential_name='sso.acme', **fields
     )
 
@@ -602,7 +612,9 @@ def test_read_target_fills_the_peers(files):
     )
     target = read_target(session, 'dev', {}, SSO)
     assert target.peers == SsoPeers(
-        eligible=('dev', 'prod'), credential_name='sso.acme'
+        eligible=('dev', 'prod'),
+        credential_name='sso.acme',
+        member_storage=(('dev', None), ('prod', None)),
     )
 
 
@@ -1174,3 +1186,210 @@ class TestAddsProfile:
             {'sso_session': 'acme', 'role_arn': 'arn:aws:iam::1:role/R'},
         )
         assert new.peers.eligible == ('dev',)
+
+
+class TestStartUrlGroup:
+    """Legacy profiles: sso_start_url and no sso_session."""
+
+    URL = 'https://acme.awsapps.com/start'
+
+    def test_its_attributes(self):
+        group = StartUrlGroup(self.URL)
+        assert (
+            group.cache_key()
+            == hashlib.sha1(self.URL.encode('utf-8')).hexdigest()
+        )
+        assert group.credential_name() == (
+            'sso.acme.awsapps.com-start-66ae158b'
+        )
+        assert group.label() == f'the SSO sign-in for {self.URL}'
+        assert group.answer_section('old') == Section(
+            SectionKind.PROFILE, 'old'
+        )
+        assert group.members_hold_answer
+        assert group.device_code_only
+        assert group.session_name is None
+
+    @pytest.mark.parametrize(
+        'url, name',
+        [
+            # The scheme and a trailing slash count, as for the token file.
+            ('http://acme.awsapps.com/start', 'sso.acme.awsapps.com-start-'),
+            (
+                'https://acme.awsapps.com/start/',
+                'sso.acme.awsapps.com-start--',
+            ),
+            # Cut to fit, with the hash kept.
+            ('https://' + 'a' * 80 + '.com', 'sso.' + 'a' * 51 + '-'),
+        ],
+    )
+    def test_names(self, url, name):
+        made = StartUrlGroup(url).credential_name()
+        assert made.startswith(name)
+        assert len(made) <= 64
+        assert made != StartUrlGroup(self.URL).credential_name()
+
+    def test_a_session_and_a_legacy_group_on_one_url_are_two(self):
+        assert StartUrlGroup(self.URL) != SessionGroup(self.URL)
+
+    def test_peers_and_what_each_member_says(self):
+        profiles = {
+            'old': {**LEGACY, 'credential_storage': 'daemon'},
+            'old2': {
+                **LEGACY,
+                'sso_account_id': '222222222222',
+                'credential_storage': 'deamon',
+            },
+            'other': {**LEGACY, 'sso_start_url': self.URL + '/'},
+            'tok': {'sso_start_url': self.URL, 'sso_region': 'us-east-1'},
+            'dev': acme_profile(),
+        }
+        peers = sso_peers(loaded(profiles), StartUrlGroup(self.URL), 'old')
+        assert peers.eligible == ('old', 'old2')
+        assert peers.token_readers == ('tok',)
+        assert peers.credential_name == 'sso.acme.awsapps.com-start-66ae158b'
+        assert peers.member_storage == (
+            ('old', 'daemon'),
+            ('old2', 'deamon'),
+            ('tok', None),
+        )
+
+    def test_a_signers_answer_is_its_own(self, files):
+        session = session_for(
+            files,
+            '[profile old]\nsso_start_url = https://acme.awsapps.com/start\n'
+            'sso_region = us-west-2\nsso_account_id = 111111111111\n'
+            'sso_role_name = Dev\ncredential_storage = file\n',
+        )
+        target = read_target(session, 'old', {}, SSO)
+        assert target.group == StartUrlGroup(self.URL)
+        assert target.answer_section == Section(SectionKind.PROFILE, 'old')
+        assert target.saved_raw == 'file'
+        assert target.ignored_profile_raw is None
+        assert target.extra_scopes == ()
+        assert (
+            target.sso_start_url,
+            target.sso_region,
+            target.registration_scopes,
+        ) == (self.URL, 'us-west-2', None)
+        assert decide(target, SSO).source is Source.SAVED
+
+    def test_configures_first_target(self, files):
+        session = session_for(
+            files,
+            '[profile old]\nsso_start_url = https://acme.awsapps.com/start\n'
+            'sso_region = us-east-1\nsso_account_id = 111111111111\n'
+            'sso_role_name = Dev\ncredential_storage = daemon\n',
+        )
+        overlay = {'sso_start_url': self.URL, 'sso_region': 'us-east-1'}
+        # Without --profile, nothing is saved for the profile being added.
+        target = read_target(
+            session,
+            None,
+            {},
+            SSO,
+            start_url=self.URL,
+            adds_profile=True,
+            session_config=overlay,
+        )
+        assert (target.saved_raw, target.peers.eligible) == (None, ('old',))
+        assert target.sso_region == 'us-east-1'
+        # With --profile old, old's answer.
+        target = read_target(
+            session,
+            'old',
+            {},
+            SSO,
+            start_url=self.URL,
+            adds_profile=True,
+            session_config=overlay,
+        )
+        assert target.saved_raw == 'daemon'
+        assert target.profile is None
+        new = with_new_profile(target, session.full_config, 'new', LEGACY)
+        assert new.answer_section == Section(SectionKind.PROFILE, 'new')
+        assert new.peers.eligible == ('old', 'new')
+
+
+def headers_of(files, text):
+    session = session_for(files, text)
+    return session, config_headers(session)
+
+
+@pytest.mark.parametrize(
+    'text, kind, name, expected',
+    [
+        ('[profile dev]\nregion = x\n', SectionKind.PROFILE, 'dev', True),
+        ('[default]\n', SectionKind.PROFILE, 'default', True),
+        # Not in the config file: the writer adds it, and nothing else is
+        # read as it.
+        ('[profile other]\n', SectionKind.PROFILE, 'new', True),
+        ("[profile 'a b']\n", SectionKind.PROFILE, 'a b', True),
+        ('[sso-session acme]\n', SectionKind.SSO_SESSION, 'acme', True),
+        # Read as dev, but the writer would add [profile dev], which then
+        # replaces it.
+        ('[profile dev ]\n', SectionKind.PROFILE, 'dev', False),
+        ('[profile  dev]\n', SectionKind.PROFILE, 'dev', False),
+        ('[profile "a b"]\n', SectionKind.PROFILE, 'a b', False),
+        ('[profile default]\n', SectionKind.PROFILE, 'default', False),
+        (
+            '[sso-session "acme corp"]\n',
+            SectionKind.SSO_SESSION,
+            'acme corp',
+            False,
+        ),
+        # The writer finds [profile dev] in [profile dev]q].
+        (
+            '[profile dev]q]\n[profile dev]\n',
+            SectionKind.PROFILE,
+            'dev',
+            False,
+        ),
+        ('[profile dev]q]\n', SectionKind.PROFILE, 'dev]q', False),
+        # Two headers read as dev.
+        ('[profile dev]\n[profile dev]\n', SectionKind.PROFILE, 'dev', False),
+        (
+            '[default]\n[profile default]\n',
+            SectionKind.PROFILE,
+            'default',
+            False,
+        ),
+        # A comment isn't a header.
+        (
+            '# [profile dev ]\n[profile dev]\n',
+            SectionKind.PROFILE,
+            'dev',
+            True,
+        ),
+    ],
+)
+def test_section_addressable(files, text, kind, name, expected):
+    _, headers = headers_of(files, text)
+    assert section_addressable(kind, name, headers) is expected
+
+
+def test_a_peer_the_writer_cant_address_is_left_out(files):
+    session = session_for(
+        files,
+        DEV_ON_ACME + '[profile prod ]\nsso_session = acme\n'
+        'sso_account_id = 222222222222\nsso_role_name = Admin\n'
+        + ACME_SECTION,
+    )
+    peers = read_target(session, 'dev', {}, SSO).peers
+    assert peers.eligible == ('dev',)
+    assert peers.kept_on_files == ('prod',)
+    assert [name for name, _ in peers.member_storage] == ['dev']
+
+
+def test_an_unwritable_section_is_refused_with_its_fix(files):
+    session, _ = headers_of(files, '[profile "a b"]\n[profile x]q]\n')
+    with pytest.raises(UnwritableSectionError) as e:
+        refuse_unwritable_sections(
+            session, [Section(SectionKind.PROFILE, 'a b')]
+        )
+    assert "Write its section header as [profile 'a b']" in str(e.value)
+    with pytest.raises(UnwritableSectionError) as e:
+        refuse_unwritable_sections(
+            session, [Section(SectionKind.PROFILE, 'x]q')]
+        )
+    assert 'Rename it' in str(e.value)

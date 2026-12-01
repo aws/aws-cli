@@ -1077,45 +1077,491 @@ class TestAfterTheSessionEnds:
         )
 
 
-class TestOutsideAGroup:
-    def test_a_legacy_profile_signs_in_with_files(
-        self, fake, aws_dir, file_login
+OLD = '''
+    [profile old]
+    sso_start_url = https://acme.awsapps.com/start
+    sso_region = us-east-1
+    sso_account_id = 111111111111
+    sso_role_name = Dev
+'''
+OLD2 = '''
+    [profile old2]
+    sso_start_url = https://acme.awsapps.com/start
+    sso_region = us-east-1
+    sso_account_id = 222222222222
+    sso_role_name = Admin
+'''
+# Reads the legacy group's token: no account, no role.
+TOK = '''
+    [profile tok]
+    sso_start_url = https://acme.awsapps.com/start
+    sso_region = us-east-1
+'''
+LEGACY_NAME = 'sso.acme.awsapps.com-start-66ae158b'
+
+
+def legacy_reader_changed(profile):
+    """The line after a sign-in of a legacy group that tok reads the token
+    of changed ``profile``'s saved daemon to file, word for word."""
+    return (
+        f"Changed credential_storage for profile '{profile}' to file. To use "
+        'the credential daemon once no profile on its start URL reads the '
+        'SSO token, run: aws configure set credential_storage daemon '
+        f'--profile {profile}\n'
+    )
+
+
+LEGACY_URL = 'https://acme.awsapps.com/start'
+LEGACY_QUESTION = (
+    'Store the SSO sign-in for https://acme.awsapps.com/start (profiles: '
+    "'old', 'old2') in the credential daemon instead of in ~/.aws? [Y/n] "
+)
+
+
+class TestLegacyGroups:
+    """Profiles with sso_start_url and no sso_session: one group per start
+    URL, as upstream's token file, and the answer on the profiles."""
+
+    def old_login(self, fake, **kwargs):
+        return sso_login(fake, args=('--profile', 'old'), **kwargs)
+
+    def test_yes_stores_the_group_and_changes_the_other_profile(
+        self, fake, aws_dir, browser, file_login, capsys
     ):
-        write_config(
-            aws_dir,
-            '''
+        write_config(aws_dir, OLD, OLD2)
+        ask, rc = self.old_login(fake, answer=True)
+        assert rc == 0
+        assert ask.call_args[0][0] == LEGACY_QUESTION
+        file_login.assert_not_called()
+        assert read_config(aws_dir) == textwrap.dedent(
+            f'''
             [profile old]
             sso_start_url = https://acme.awsapps.com/start
             sso_region = us-east-1
             sso_account_id = 111111111111
             sso_role_name = Dev
             credential_storage = daemon
-            ''',
-        )
-        ask, rc = sso_login(fake, args=('--profile', 'old'))
-        assert rc == 0
-        ask.assert_not_called()
-        file_login.assert_called_once()
-        assert fake.calls == []
+            credential_daemon = {LEGACY_NAME}
 
-    @pytest.mark.parametrize(
-        'environ', [{}, {'AWS_CREDENTIAL_STORAGE': 'deamon'}]
-    )
-    def test_a_legacy_profiles_setting_isnt_read(
-        self, fake, aws_dir, file_login, environ
+            [profile old2]
+            sso_start_url = https://acme.awsapps.com/start
+            sso_region = us-east-1
+            sso_account_id = 222222222222
+            sso_role_name = Admin
+            credential_storage = daemon
+            credential_daemon = {LEGACY_NAME}
+            '''
+        )
+        request = bootstraps(fake)[0]
+        assert request['credential'] == LEGACY_NAME
+        provider = request['provider']
+        # As upstream, a legacy profile signs in with a device code.
+        assert provider['remote'] is True
+        assert provider['start_url'] == LEGACY_URL
+        assert provider['allowed_roles'] == ACME_PAIRS
+        out = capsys.readouterr().out
+        assert (
+            "Changed credential_storage for profile 'old2' to daemon.\n"
+            in (out)
+        )
+        assert "Pointed profiles 'old2' at the credential daemon.\n" in out
+
+    def test_no_saves_file_on_every_profile(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(aws_dir, OLD, OLD2)
+        _, rc = self.old_login(fake, answer=False)
+        assert rc == 0
+        file_login.assert_called_once()
+        assert read_config(aws_dir).count('credential_storage = file') == 2
+        out = capsys.readouterr().out
+        assert (
+            "Saved credential_storage = file for profile 'old'. To use the "
+            'credential daemon from the next sign-in: aws configure set '
+            'credential_storage daemon --profile old\n'
+        ) in out
+        assert (
+            "Changed credential_storage for profile 'old2' to file.\n" in out
+        )
+
+    def test_the_profile_signing_in_wins(
+        self, fake, aws_dir, browser, file_login, capsys
     ):
         write_config(
             aws_dir,
+            OLD,
+            'credential_storage = daemon\n',
+            OLD2,
+            'credential_storage = file\n',
+        )
+        ask, rc = self.old_login(fake)
+        assert rc == 0
+        ask.assert_not_called()
+        config = read_config(aws_dir)
+        assert 'credential_storage = file' not in config
+        assert config.count(f'credential_daemon = {LEGACY_NAME}') == 2
+        assert (
+            "Changed credential_storage for profile 'old2' to daemon.\n"
+            in (capsys.readouterr().out)
+        )
+
+    def test_with_no_answer_a_member_that_says_file_follows_the_group(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # old is in the credential daemon already, so the group signs in
+        # there; old2's file would move the group back at its next
+        # sign-in, so it's changed. old says nothing, and stays so.
+        write_config(
+            aws_dir,
+            OLD,
+            f'credential_daemon = {LEGACY_NAME}\n',
+            OLD2,
+            'credential_storage = file\n',
+        )
+        ask, rc = self.old_login(fake)
+        assert rc == 0
+        ask.assert_not_called()
+        config = read_config(aws_dir)
+        assert config.count('credential_storage = daemon') == 1
+        assert 'credential_storage = file' not in config
+        assert (
+            "Changed credential_storage for profile 'old2' to daemon.\n"
+            in (capsys.readouterr().out)
+        )
+
+    def test_an_invalid_value_on_another_profile_is_overwritten(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(
+            aws_dir,
+            OLD,
+            'credential_storage = daemon\n',
+            OLD2,
+            'credential_storage = deamon\n',
+        )
+        _, rc = self.old_login(fake)
+        assert rc == 0
+        assert 'deamon' not in read_config(aws_dir)
+
+    def test_an_invalid_value_on_the_profile_signing_in_is_refused(
+        self, fake, aws_dir, browser, file_login
+    ):
+        write_config(aws_dir, OLD, 'credential_storage = deamon\n', OLD2)
+        before = read_config(aws_dir)
+        with pytest.raises(ConfigurationError) as e:
+            self.old_login(fake)
+        assert 'credential_storage in profile "old"' in str(e.value)
+        assert read_config(aws_dir) == before
+        assert fake.calls == []
+
+    def test_the_variable_saves_and_copies_nothing(
+        self, fake, aws_dir, browser, file_login
+    ):
+        write_config(aws_dir, OLD, OLD2)
+        _, rc = self.old_login(
+            fake, environ={'AWS_CREDENTIAL_STORAGE': 'daemon'}
+        )
+        assert rc == 0
+        config = read_config(aws_dir)
+        assert 'credential_storage' not in config
+        assert config.count(f'credential_daemon = {LEGACY_NAME}') == 2
+
+    def test_a_profile_that_reads_the_token_keeps_the_group_on_files(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(
+            aws_dir,
+            OLD,
+            'credential_storage = daemon\n',
             '''
-            [profile old]
+            [profile tok]
             sso_start_url = https://acme.awsapps.com/start
             sso_region = us-east-1
-            credential_storage = deamon
             ''',
         )
-        _, rc = sso_login(fake, args=('--profile', 'old'), environ=environ)
+        ask, rc = self.old_login(fake)
         assert rc == 0
+        ask.assert_not_called()
         file_login.assert_called_once()
+        assert bootstraps(fake) == []
+        out = capsys.readouterr().out
+        assert (
+            "Signed in with files: profile 'tok' on the SSO sign-in for "
+            'https://acme.awsapps.com/start reads the SSO token from '
+            "~/.aws/sso/cache, which the credential daemon doesn't serve.\n"
+        ) in out
+        assert legacy_reader_changed('old') in out
+        # The answer is copied to the other profile, as for any answer,
+        # with the plain line: tok said nothing.
+        assert "Changed credential_storage for profile 'tok' to file.\n" in out
+        assert read_config(aws_dir).count('credential_storage = file') == 2
+
+    def test_through_old_each_daemon_member_names_its_opt_in_command(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # old signs in, and old2 also said daemon: both are changed to
+        # file, each with its own command, one line each.
+        write_config(
+            aws_dir,
+            OLD,
+            'credential_storage = daemon\n',
+            OLD2,
+            'credential_storage = daemon\n',
+            TOK,
+        )
+        _, rc = self.old_login(fake)
+        assert rc == 0
+        out = capsys.readouterr().out
+        assert (
+            legacy_reader_changed('old') + legacy_reader_changed('old2')
+        ) in out
+        assert out.count('Changed credential_storage') == 3
+        assert "Changed credential_storage for profile 'tok' to file.\n" in out
+
+    def test_a_members_answer_in_the_credentials_file_is_refused_first(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # A no through old would change old2's daemon to file in
+        # ~/.aws/config, but old2's daemon is in ~/.aws/credentials, which
+        # wins: old2 would still say daemon while the command said it
+        # changed. So nothing is signed in, sent or written, and the error
+        # names old2 and the file that holds its answer.
+        from awscli.customizations.credential_daemon.storage.profiles import (
+            ShadowedWriteError,
+        )
+
+        write_config(aws_dir, OLD, OLD2)
+        (aws_dir / 'credentials').write_text(
+            '[old2]\ncredential_storage = daemon\n'
+        )
+        before = read_config(aws_dir)
+        with pytest.raises(ShadowedWriteError) as e:
+            self.old_login(fake, answer=False)
+        assert str(e.value).startswith(
+            "Profile 'old2' sets credential_storage in "
+        )
+        assert 'credentials' in str(e.value)
+        file_login.assert_not_called()
+        browser.assert_not_called()
+        assert bootstraps(fake) == []
+        assert read_config(aws_dir) == before
+
+    @pytest.mark.parametrize('tty', [True, False])
+    def test_signing_in_through_the_token_reader_moves_the_group_out(
+        self, fake, aws_dir, browser, file_login, capsys, tty
+    ):
+        # tok reads the group's token, so a sign-in through it keeps the
+        # group on files, as one through old does. old and old2 said daemon
+        # and pointed at the group's credential: their pointers go, and
+        # each is changed to file, as an sso-session's answer is, so the
+        # next sign-in through old doesn't ask for the daemon again. The
+        # reason prints with the move, in a terminal or not.
+        fake.seed(LEGACY_NAME, kind=KIND_SSO, principal=None)
+        write_config(
+            aws_dir,
+            OLD,
+            'credential_storage = daemon\n',
+            f'credential_daemon = {LEGACY_NAME}\n',
+            OLD2,
+            'credential_storage = daemon\n',
+            f'credential_daemon = {LEGACY_NAME}\n',
+            TOK,
+        )
+        ask, rc = sso_login(fake, args=('--profile', 'tok'), tty=tty)
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert bootstraps(fake) == []
+        config = read_config(aws_dir)
+        assert 'credential_daemon' not in config
+        assert 'credential_storage = daemon' not in config
+        assert config.count('credential_storage = file') == 2
+        # tok said nothing, and still says nothing.
+        assert config.endswith(textwrap.dedent(TOK))
+        assert ('credential/logout', {'credential': LEGACY_NAME}) in (
+            fake.calls
+        )
+        out = capsys.readouterr().out
+        assert (
+            "Signed in with files: profile 'tok' on the SSO sign-in for "
+            'https://acme.awsapps.com/start reads the SSO token from '
+            "~/.aws/sso/cache, which the credential daemon doesn't serve.\n"
+            + legacy_reader_changed('old')
+            + legacy_reader_changed('old2')
+            + 'Moved the SSO sign-in for https://acme.awsapps.com/start out of '
+            'the credential daemon'
+        ) in out
+
+    @pytest.mark.parametrize(
+        'tok_says, environ',
+        [
+            pytest.param('credential_storage = file\n', {}, id='tok file'),
+            pytest.param('', {'AWS_CREDENTIAL_STORAGE': 'daemon'}, id='env'),
+        ],
+    )
+    def test_through_the_token_reader_a_daemon_member_is_changed_once(
+        self, fake, aws_dir, browser, file_login, capsys, tok_says, environ
+    ):
+        # Whatever tok says, or the variable, old's daemon becomes file,
+        # with one Changed line.
+        write_config(aws_dir, OLD, 'credential_storage = daemon\n', TOK)
+        with open(aws_dir / 'config', 'a') as f:
+            f.write(tok_says)
+        _, rc = sso_login(fake, args=('--profile', 'tok'), environ=environ)
+        assert rc == 0
+        config = read_config(aws_dir)
+        assert 'credential_storage = daemon' not in config
+        out = capsys.readouterr().out
+        assert out.count(legacy_reader_changed('old')) == 1
+        assert out.count('Changed credential_storage') == 1
+
+    def test_signing_in_through_the_token_reader_changes_only_daemon(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # A member that says nothing, or file, is left as it is.
+        write_config(aws_dir, OLD, OLD2, 'credential_storage = file\n', TOK)
+        before = read_config(aws_dir)
+        _, rc = sso_login(fake, args=('--profile', 'tok'))
+        assert rc == 0
+        assert read_config(aws_dir) == before
+        assert 'Changed credential_storage' not in capsys.readouterr().out
+
+    def test_a_session_on_the_same_url_is_another_credential(
+        self, fake, aws_dir, browser, file_login
+    ):
+        write_config(
+            aws_dir,
+            OLD,
+            'credential_storage = daemon\n',
+            DEV,
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        self.old_login(fake)
+        sso_login(fake)
+        assert [b['credential'] for b in bootstraps(fake)] == [
+            LEGACY_NAME,
+            'sso.acme',
+        ]
+        config = read_config(aws_dir)
+        assert f'credential_daemon = {LEGACY_NAME}' in config
+        assert 'credential_daemon = sso.acme' in config
+
+    def test_another_start_url_is_another_group(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # The URL as written, so a trailing slash makes another group.
+        write_config(
+            aws_dir,
+            OLD,
+            'credential_storage = daemon\n',
+            OLD2.replace('/start', '/start/'),
+        )
+        _, rc = self.old_login(fake)
+        assert rc == 0
+        config = read_config(aws_dir)
+        assert config.count('credential_daemon') == 1
+        assert config.count('credential_storage') == 1
+
+    def test_the_token_file_is_moved_in(
+        self, fake, aws_dir, browser, file_login, caches, capsys
+    ):
+        token_dir, creds_dir = caches
+        token = token_dir / f'{sso_token_cache_key(LEGACY_URL)}.json'
+        token.write_text('{}')
+        registration = token_dir / (
+            sso_registration_cache_key(LEGACY_URL, 'us-east-1', None, None)
+            + '.json'
+        )
+        registration.write_text('{}')
+        role = creds_dir / (
+            sso_role_credentials_cache_key(
+                '111111111111', 'Dev', start_url=LEGACY_URL
+            )
+            + '.json'
+        )
+        role.write_text('{}')
+        write_config(aws_dir, OLD, 'credential_storage = daemon\n')
+        _, rc = self.old_login(fake)
+        assert rc == 0
+        assert not token.exists()
+        assert not registration.exists()
+        assert not role.exists()
+        assert (
+            'Moved the SSO sign-in for https://acme.awsapps.com/start into the '
+            'credential daemon and deleted its files in '
+        ) in capsys.readouterr().out
+
+    def test_a_redirect_port_is_ignored_with_the_device_code(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # As upstream ignores it for legacy profiles: no port is listened
+        # on, so none is refused or sent.
+        write_config(aws_dir, OLD, 'credential_storage = daemon\n')
+        _, rc = sso_login(
+            fake, args=('--profile', 'old', '--redirect-port', '80')
+        )
+        assert rc == 0
+        provider = bootstraps(fake)[0]['provider']
+        assert provider['remote'] is True
+        assert 'callback_port' not in provider
+
+    def test_a_signer_the_writer_cant_address_is_refused_first(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # Its answer would go in a section the writer adds again, which
+        # would replace its settings: nothing is sent or written.
+        from awscli.customizations.credential_daemon.storage.profiles import (
+            UnwritableSectionError,
+        )
+
+        write_config(
+            aws_dir, OLD.replace('[profile old]', '[profile old ]'), OLD2
+        )
+        before = read_config(aws_dir)
+        with pytest.raises(UnwritableSectionError):
+            self.old_login(fake, answer=True)
+        assert bootstraps(fake) == []
+        file_login.assert_not_called()
+        assert read_config(aws_dir) == before
+
+    def test_a_member_the_writer_cant_address_is_left_alone(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # [profile old2 ] is read as old2, but a write for old2 would add
+        # [profile old2], which would replace its settings.
+        from botocore.configloader import load_config
+
+        write_config(
+            aws_dir, OLD, OLD2.replace('[profile old2]', '[profile old2 ]')
+        )
+        _, rc = self.old_login(fake, answer=True)
+        assert rc == 0
+        config = load_config(str(aws_dir / 'config'))['profiles']
+        assert config['old2']['sso_account_id'] == '222222222222'
+        assert 'credential_daemon' not in config['old2']
+        assert config['old']['credential_daemon'] == LEGACY_NAME
+
+    def test_another_region_needs_the_daemons_approval(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # One credential per start URL, signed in with the region of the
+        # profile signing in. A region that differs from the stored one is
+        # a change, which the credential daemon asks to approve: exit 253,
+        # nothing written. The CLI doesn't retry.
+        write_config(
+            aws_dir,
+            OLD,
+            'credential_storage = daemon\n',
+            OLD2.replace('us-east-1', 'us-west-2'),
+        )
+        self.old_login(fake)
+        before = read_config(aws_dir)
+        with pytest.raises(ConfigurationError) as e:
+            sso_login(fake, args=('--profile', 'old2'))
+        assert 'No profile was changed.' in str(e.value)
+        assert len(bootstraps(fake)) == 2
+        assert read_config(aws_dir) == before
 
 
 def _free_port():
@@ -2042,6 +2488,30 @@ KEPT_POINTER_WARNING = (
 )
 
 
+class TestUnwritableSections:
+    def test_a_session_header_the_writer_cant_update_is_refused_first(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # The answer would go in [sso-session 'acme corp'], a new section
+        # that replaces the session's settings.
+        from awscli.customizations.credential_daemon.storage.profiles import (
+            UnwritableSectionError,
+        )
+
+        write_config(
+            aws_dir,
+            DEV.replace('sso_session = acme', 'sso_session = acme corp'),
+            ACME.replace('[sso-session acme]', '[sso-session "acme corp"]'),
+        )
+        before = read_config(aws_dir)
+        with pytest.raises(UnwritableSectionError) as e:
+            sso_login(fake, answer=False)
+        assert "[sso-session 'acme corp']" in str(e.value)
+        assert bootstraps(fake) == []
+        file_login.assert_not_called()
+        assert read_config(aws_dir) == before
+
+
 class TestReplaceAnotherCredential:
     """aws sso login --profile dev, where dev names another credential,
     such as login.dev from an aws login before it got its SSO settings: the
@@ -2597,6 +3067,25 @@ class TestReplaceAnotherCredential:
         return flow, rc
 
 
+OLD_ON_LOGIN = textwrap.dedent(OLD) + 'credential_daemon = login.old\n'
+OLD_REMOVE_POINTER_QUESTION = (
+    "\nProfile 'old' gets its credentials from the credential daemon "
+    "(login.old). Remove credential_daemon so 'old' uses this SSO sign-in? "
+    '(y/n): '
+)
+OLD_REMOVED_POINTER = (
+    "Removed credential_daemon from profile 'old'; it now uses the SSO "
+    'sign-in.\n'
+)
+OLD_KEPT_POINTER_WARNING = KEPT_POINTER_WARNING.replace(
+    "'dev'", "'old'"
+).replace('login.dev', 'login.old')
+LEGACY_READER_NOTE = (
+    "Signed in with files: profile 'tok' on the SSO sign-in for "
+    'https://acme.awsapps.com/start reads the SSO token from '
+    "~/.aws/sso/cache, which the credential daemon doesn't serve.\n"
+)
+
 # A session its config keeps on files, with the signer's credential_daemon
 # naming another credential: (configs, signer, old credential, question,
 # removed line, kept warning, files note).
@@ -2618,6 +3107,15 @@ FORCED_FILES = {
         REMOVED_POINTER,
         KEPT_POINTER_WARNING,
         TOKEN_READER_NOTE,
+    ),
+    'legacy token reader': (
+        (OLD_ON_LOGIN, TOK),
+        'old',
+        'login.old',
+        OLD_REMOVE_POINTER_QUESTION,
+        OLD_REMOVED_POINTER,
+        OLD_KEPT_POINTER_WARNING,
+        LEGACY_READER_NOTE,
     ),
 }
 
@@ -2766,6 +3264,12 @@ class TestForcedFilesReplaceAnotherCredential:
                 {'AWS_CREDENTIAL_STORAGE': 'file'},
                 id='scopes env file',
             ),
+            pytest.param(
+                'legacy token reader',
+                '',
+                {'AWS_CREDENTIAL_STORAGE': 'file'},
+                id='legacy env file',
+            ),
         ],
     )
     def test_files_the_customer_chose_remove_it_without_asking(
@@ -2784,6 +3288,19 @@ class TestForcedFilesReplaceAnotherCredential:
         assert 'credential_daemon' not in read_config(aws_dir)
         assert fake.credential(old).status == ACTIVE
         assert capsys.readouterr().out.count(removed) == 1
+
+    def test_a_legacy_saved_file_removes_it_without_asking(
+        self, fake, aws_dir, capsys
+    ):
+        from awscli.customizations.credential_daemon.names import CLI_TAGS
+
+        fake.seed('login.old', kind=KIND_LOGIN, tags=CLI_TAGS)
+        write_config(aws_dir, OLD_ON_LOGIN, 'credential_storage = file\n', TOK)
+        ask, rc, _ = self.sign_in(fake, 'old', capsys)
+        assert rc == 0
+        ask.assert_not_called()
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert capsys.readouterr().out.count(OLD_REMOVED_POINTER) == 1
 
 
 class TestForcedFilesReplaceSavedAnswers:

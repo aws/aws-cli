@@ -45,6 +45,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     session_writable,
     sso_group,
 )
+from awscli.customizations.credential_daemon.storage.sso_cache import (
+    token_file_exists,
+)
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     FILE,
@@ -52,12 +55,12 @@ from awscli.customizations.credential_daemon.storage.values import (
     Mode,
     Section,
     SectionKind,
-    Source,
     Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
+from awscli.customizations.sso import utils as sso_utils
 from awscli.customizations.sso.credential_daemon import SSOSignIn
-from awscli.customizations.sso.file_move import MoveToFiles
+from awscli.customizations.sso.file_move import MoveToDaemon, MoveToFiles
 from awscli.customizations.utils import uni_print
 
 
@@ -150,6 +153,25 @@ def keep_session_on_files(flow, choice, writes):
     return None
 
 
+def move_in(flow, choice, writes):
+    """Through the credential daemon, when a sign-in with files left the
+    group's token file: delete it, with the client registration and the
+    pointed profiles' cached role credentials, once the write worked."""
+    # For example, acme signed in with files before, and now says daemon:
+    # ~/.aws/sso/cache keeps a plaintext token and client secret that no
+    # profile reads once they point at sso.acme. A file that can't be
+    # deleted is named and exits 1. The token file goes last, so while
+    # it's left the next sign-in through the credential daemon tries
+    # again.
+    if choice.storage is not Storage.DAEMON:
+        return None
+    if not token_file_exists(choice.target.group, flow.token_dir()):
+        return None
+    return MoveToDaemon(
+        flow.session, choice.target, flow.token_dir(), flow.credentials_dir()
+    )
+
+
 def move_out(flow, choice, writes):
     """Removes the pointers to the group's credential, then signs it out."""
     # Pointer removals are written last, so a failed write leaves a pointer
@@ -158,9 +180,6 @@ def move_out(flow, choice, writes):
     session_profiles = target.session_profiles
     moving = session_profiles.in_daemon + session_profiles.refused_pointed
     if choice.storage is not Storage.FILE or not moving:
-        return None
-    if choice.source is Source.SSO_WITHOUT_ROLE:
-        # A profile with only sso_session leaves the group as it is.
         return None
     for profile in moving:
         section = Section(SectionKind.PROFILE, profile)
@@ -172,14 +191,26 @@ def move_out(flow, choice, writes):
 
 
 # In order: later planners can update the values earlier ones added.
-PLANNERS = (save_answer, keep_session_on_files, point_profiles, move_out)
+PLANNERS = (
+    save_answer,
+    keep_session_on_files,
+    point_profiles,
+    move_in,
+    move_out,
+)
 
 
 class SSOStorageFlow:
     """Decides where an SSO sign-in's credentials go and writes its config."""
 
     def __init__(
-        self, session, storage=None, sign_in=None, config_writer=None
+        self,
+        session,
+        storage=None,
+        sign_in=None,
+        config_writer=None,
+        token_dir=None,
+        credentials_dir=None,
     ):
         self.session = session
         self.storage = storage or CredentialStorage(session)
@@ -187,6 +218,19 @@ class SSOStorageFlow:
         self._config_writer = config_writer or ConfigFileWriter()
         self._existing = None
         self._signed_out = False
+        self._token_dir = token_dir
+        self._credentials_dir = credentials_dir
+
+    def token_dir(self):
+        """Where a sign-in with files caches the SSO token and client
+        registration."""
+        # Read from the sso commands' setting each time, as they read it.
+        return self._token_dir or sso_utils.SSO_TOKEN_DIR
+
+    def credentials_dir(self):
+        """Where the CLI caches the role credentials a sign-in with files
+        gets."""
+        return self._credentials_dir or sso_utils.AWS_CREDS_CACHE_DIR
 
     def choose(
         self,

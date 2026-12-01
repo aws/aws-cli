@@ -395,8 +395,8 @@ T1_CASES = [
             )
             + SSO_SESSION
         ),
-        Expected(storage=FILE, source=SSO_WITHOUT_ROLE),
-        note='S is not read for this profile.',
+        Expected(refusal=sso_without_role_refusal(), exit_code=CONFIG_ERROR),
+        note='Refused as for AWS_CREDENTIAL_STORAGE=daemon (row 1).',
     ),
     Case(
         'T1-3b',
@@ -417,8 +417,43 @@ T1_CASES = [
             )
             + SSO_SESSION
         ),
+        Expected(refusal=invalid_setting('bogus'), exit_code=CONFIG_ERROR),
+        note='An invalid setting is refused, as on any profile.',
+    ),
+    Case(
+        'T1-3e',
+        Inputs(
+            config=section(
+                'dev', sso_session='acme', credential_storage='file'
+            )
+            + SSO_SESSION
+        ),
         Expected(storage=FILE, source=SSO_WITHOUT_ROLE),
-        note='S is never parsed for this profile, so an invalid one means files.',
+        note='Saying file changes nothing for this profile.',
+    ),
+    Case(
+        'T1-3f',
+        Inputs(
+            config=section(
+                'dev', sso_session='acme', credential_storage='daemon'
+            )
+            + SSO_SESSION,
+            env={'AWS_CREDENTIAL_STORAGE': 'file'},
+        ),
+        Expected(storage=FILE, source=ENV),
+        note="The variable wins, so the refusal's way out works (row 2).",
+    ),
+    Case(
+        'T1-3g',
+        Inputs(
+            config=section(
+                'dev', sso_session='acme', credential_storage='bogus'
+            )
+            + SSO_SESSION,
+            env={'AWS_CREDENTIAL_STORAGE': 'file'},
+        ),
+        Expected(storage=FILE, source=ENV),
+        note='A set variable wins without the setting being read, as T1-5c.',
     ),
     Case(
         'T1-3d',
@@ -915,6 +950,55 @@ T1_COMMAND_CASES = [
             'A profile with only mfa_serial exists, and aws configure asks '
             'only for a new profile, so the keys question with its MFA line '
             "isn't reached: the keys go to the files."
+        ),
+    ),
+    Case(
+        'T1-3p',
+        Inputs(
+            config=section(
+                'dev', sso_session='acme', credential_storage='daemon'
+            )
+            + SSO_SESSION,
+            daemon=RUNNING,
+        ),
+        Expected(
+            refusal=sso_without_role_refusal(),
+            exit_code=CONFIG_ERROR,
+            daemon_called=False,
+        ),
+        note='aws login is refused before any prompt, in a terminal.',
+    ),
+    Case(
+        'T1-3q',
+        Inputs(
+            config=section(
+                'dev', sso_session='acme', credential_storage='daemon'
+            )
+            + SSO_SESSION,
+            daemon=RUNNING,
+            **NO_TERMINAL,
+        ),
+        Expected(
+            refusal=sso_without_role_refusal(),
+            exit_code=CONFIG_ERROR,
+            daemon_called=False,
+        ),
+        note='And without one.',
+    ),
+    Case(
+        'T1-3r',
+        Inputs(
+            config=section(
+                'dev', sso_session='acme', credential_storage='bogus'
+            )
+            + SSO_SESSION,
+            daemon=RUNNING,
+            **NO_TERMINAL,
+        ),
+        Expected(
+            refusal=invalid_setting('bogus'),
+            exit_code=CONFIG_ERROR,
+            daemon_called=False,
         ),
     ),
 ]

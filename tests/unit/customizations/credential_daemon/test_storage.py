@@ -408,7 +408,7 @@ class TestSsoProfileWithoutRole:
         'profile',
         [
             {'sso_session': 'acme'},
-            {'sso_start_url': 'https://x', 'credential_storage': 'daemon'},
+            {'sso_start_url': 'https://x', 'credential_storage': 'file'},
             # From before this rule: still skipped by tools.
             {'sso_session': 'acme', 'credential_daemon': 'keys.ci'},
         ],
@@ -447,6 +447,41 @@ class TestSsoProfileWithoutRole:
             "the credential daemon can't serve its credentials. Nothing was "
             'changed. To store them in files, run the command again with '
             'AWS_CREDENTIAL_STORAGE=file.'
+        )
+
+    @pytest.mark.parametrize('key', ['sso_session', 'sso_start_url'])
+    def test_the_setting_saying_daemon_is_refused_as_the_variable(self, key):
+        session = make_session(
+            {'ci': {key: 'x', 'credential_storage': 'daemon'}}
+        )
+        with pytest.raises(ConfigurationError) as e:
+            stores_in_daemon(session, 'ci', {})
+        assert str(e.value) == (
+            f"Profile 'ci' has {key} without an account or role, so "
+            "the credential daemon can't serve its credentials. Nothing was "
+            'changed. To store them in files, run the command again with '
+            'AWS_CREDENTIAL_STORAGE=file.'
+        )
+
+    def test_an_invalid_setting_is_refused(self):
+        session = make_session(
+            {'ci': {'sso_session': 'acme', 'credential_storage': 'bogus'}}
+        )
+        with pytest.raises(ConfigurationError) as e:
+            stores_in_daemon(session, 'ci', {})
+        assert str(e.value) == (
+            'Invalid value "bogus" for credential_storage in profile "ci". '
+            'Use "daemon" or "file".'
+        )
+
+    def test_the_variable_saying_file_wins_over_the_setting(self):
+        session = make_session(
+            {'ci': {'sso_session': 'acme', 'credential_storage': 'daemon'}}
+        )
+        environ = {'AWS_CREDENTIAL_STORAGE': 'file'}
+        assert pair(known_decision(session, 'ci', environ)) == (
+            Storage.FILE,
+            DecisionSource.ENV,
         )
 
     def test_the_variable_saying_file_decides(self):

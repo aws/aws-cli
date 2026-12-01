@@ -554,7 +554,8 @@ files and the AWS CLI saves nothing.
 A profile with ``sso_session`` or ``sso_start_url`` and neither
 ``sso_account_id`` nor ``sso_role_name`` keeps its own credentials in files.
 The AWS CLI never asks for it, and refuses ``AWS_CREDENTIAL_STORAGE=daemon``
-for it.
+and ``credential_storage = daemon`` for it. An invalid ``credential_storage``
+is refused, as for any profile.
 
 If you haven't installed the credential daemon and ``aws login`` writes a
 session to files, or ``aws configure`` writes access keys to them, the AWS CLI

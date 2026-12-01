@@ -72,6 +72,10 @@ def _files_command(session, decision):
         # An SSO sign-in's answer is its group's, so setting file there
         # moves the whole group to files.
         if decision.source in (Source.SAVED, Source.PROFILE):
+            if target.answer_section.name is None:
+                # aws configure sso for a legacy group, before the profile
+                # it adds has a name: no section to name.
+                return None
             return lines.file_command(target.answer_section)
         return None
     # Only a saved answer: the command names the section that holds it.

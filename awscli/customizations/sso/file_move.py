@@ -126,8 +126,11 @@ class MoveToDaemon:
         return any(os.path.lexists(path) for _, path in files)
 
     def _sso_cache_files(self):
-        # Named by botocore's functions, as a sign-in with files names them.
-        # The token is last.
+        # Named by botocore's own functions, as a sign-in with files names
+        # them. The token's name comes from the session's name (a legacy
+        # group's start URL); the client registration's from the raw start
+        # URL, the region and scopes, and the session's name, which a
+        # vanity URL's target doesn't change. The token is last (release).
         target = self._target
         files = []
         if target.sso_start_url and target.sso_region:
@@ -136,7 +139,7 @@ class MoveToDaemon:
                 target.sso_start_url,
                 target.sso_region,
                 None if scopes is None else list(scopes),
-                target.group.name,
+                target.group.session_name,
             )
             files.append(
                 (
@@ -180,8 +183,12 @@ class MoveToDaemon:
         role_name = config.get('sso_role_name')
         if not isinstance(account_id, str) or not isinstance(role_name, str):
             return None
+        # By the session's name, or a legacy group's start URL.
         return sso_role_credentials_cache_key(
-            account_id, role_name, session_name=self._target.group.name
+            account_id,
+            role_name,
+            session_name=self._target.group.session_name,
+            start_url=self._target.sso_start_url,
         )
 
 

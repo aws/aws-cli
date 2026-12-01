@@ -14,6 +14,8 @@ import json
 import os
 from unittest.mock import patch
 
+import pytest
+
 from awscli.customizations.agenttoolkit.agents import (
     AGENT_CONFIGS,
     DEFAULT_MCP_SERVER_CONFIG,
@@ -446,3 +448,25 @@ def test_devin_configure_mcp_writes_default_entry(tmp_path, monkeypatch):
     )
     data = json.loads((devin_dir / 'mcp_config.json').read_text())
     assert data == {'mcpServers': {'aws-mcp': DEFAULT_MCP_SERVER_CONFIG}}
+
+
+def test_configure_mcp_rejects_non_dict_json(tmp_path):
+    (tmp_path / '.test-agent').mkdir()
+    agent = make_config(tmp_path, mcp_config_path='mcp.json').detect()
+    mcp_path = tmp_path / '.test-agent' / 'mcp.json'
+    mcp_path.write_text('[]\n')
+    with pytest.raises(ValueError, match='expected a JSON object'):
+        agent.configure_mcp_server()
+    assert mcp_path.read_text() == '[]\n'
+
+
+def test_configure_mcp_rejects_non_dict_servers(tmp_path):
+    (tmp_path / '.test-agent').mkdir()
+    agent = make_config(tmp_path, mcp_config_path='mcp.json').detect()
+    mcp_path = tmp_path / '.test-agent' / 'mcp.json'
+    mcp_path.write_text('{"mcpServers": []}\n')
+    with pytest.raises(
+        ValueError, match="expected 'mcpServers' to be a JSON object"
+    ):
+        agent.configure_mcp_server()
+    assert mcp_path.read_text() == '{"mcpServers": []}\n'

@@ -237,7 +237,13 @@ class DetectedAgent:
             return McpConfigureAction.SKIPPED, None
 
         existing_config = self._read_mcp_config(config_path)
+        if not isinstance(existing_config, dict):
+            raise ValueError('expected a JSON object')
         servers = existing_config.setdefault(self.config.mcp_servers_key, {})
+        if not isinstance(servers, dict):
+            raise ValueError(
+                f'expected {self.config.mcp_servers_key!r} to be a JSON object'
+            )
 
         if AWS_MCP_SERVER_KEY in servers:
             return McpConfigureAction.ALREADY_CONFIGURED, config_path

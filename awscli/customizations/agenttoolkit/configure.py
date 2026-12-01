@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 import io
 import os
+import subprocess
 import sys
 
 from awscli.customizations.agenttoolkit.agents import (
@@ -441,7 +442,20 @@ class ConfigureAgentToolkitCommand(BasicCommand):
         uni_print('\nAWS MCP server configured for:\n', self._stream)
         skipped = []
         for agent in agents:
-            action, detail = agent.configure_mcp_server()
+            try:
+                action, detail = agent.configure_mcp_server()
+            except (OSError, ValueError, subprocess.SubprocessError) as e:
+                location = (
+                    f' \u2014 {collapse_home(agent.mcp_config_file)}'
+                    if agent.mcp_config_file
+                    else ''
+                )
+                uni_print(
+                    f'  \u2717 {agent.display_name}{location}: '
+                    f'could not configure ({e})\n',
+                    self._stream,
+                )
+                continue
             if action is McpConfigureAction.SKIPPED:
                 skipped.append((agent, detail))
             elif action is McpConfigureAction.ALREADY_CONFIGURED:

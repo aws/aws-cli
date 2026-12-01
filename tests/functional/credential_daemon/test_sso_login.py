@@ -49,6 +49,8 @@ from tests.functional.credential_daemon.sso_helpers import (
     printed,
 )
 from tests.utils.credential_daemon import (
+    ACTIVE,
+    KIND_IAM_USER,
     KIND_LOGIN,
     KIND_SSO,
     NO_SESSION,
@@ -833,7 +835,9 @@ class TestPeers:
             ACME,
             'credential_storage = daemon\n',
         )
-        sso_login(fake)
+        # Through prod: dev isn't signing in, so it keeps its own
+        # credential (a signer's is replaced, TestReplaceAnotherCredential).
+        sso_login(fake, args=('--profile', 'prod'))
         config = read_config(aws_dir)
         assert 'credential_daemon = login.dev' in config
         assert config.count('credential_daemon = sso.acme') == 1
@@ -841,7 +845,7 @@ class TestPeers:
         assert bootstraps(fake)[0]['provider']['allowed_roles'] == [
             ACME_PAIRS[1]
         ]
-        assert "Pointed profiles 'prod'" in capsys.readouterr().out
+        assert "Signed out" not in capsys.readouterr().out
 
     def test_a_broken_pointer_on_the_signer_gets_a_note(
         self, fake, aws_dir, browser, file_login, capsys
@@ -2013,3 +2017,831 @@ class TestMoveOut:
         assert rc == 0
         assert ('credential/logout', {'credential': 'sso.acme'}) in fake.calls
         assert 'credential_daemon' not in read_config(aws_dir)
+
+
+DEV_ON_LOGIN = textwrap.dedent(DEV) + 'credential_daemon = login.dev\n'
+SIGNED_OUT_BEFORE = (
+    "Signed out of the session that profile 'dev' used before.\n"
+)
+REMOVED_POINTER = (
+    "Removed credential_daemon from profile 'dev'; it now uses the SSO "
+    'sign-in.\n'
+)
+
+
+REMOVE_POINTER_QUESTION = (
+    "\nProfile 'dev' gets its credentials from the credential daemon "
+    "(login.dev). Remove credential_daemon so 'dev' uses this SSO sign-in? "
+    '(y/n): '
+)
+KEPT_POINTER_WARNING = (
+    "warning: Profile 'dev' still gets its credentials from the credential "
+    'daemon (login.dev), not from this SSO sign-in. To use the SSO sign-in, '
+    "remove credential_daemon from profile 'dev', or run this command again "
+    'and choose to remove it.\n'
+)
+
+
+class TestReplaceAnotherCredential:
+    """aws sso login --profile dev, where dev names another credential,
+    such as login.dev from an aws login before it got its SSO settings: the
+    sign-in replaces it."""
+
+    def seed_login_dev(self, fake, kind=KIND_LOGIN, tags=None):
+        from awscli.customizations.credential_daemon.names import CLI_TAGS
+
+        fake.seed(
+            'login.dev',
+            kind=kind,
+            tags=CLI_TAGS if tags is None else tags,
+        )
+
+    def test_the_old_credential_is_signed_out(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        self.seed_login_dev(fake)
+        write_config(
+            aws_dir, DEV_ON_LOGIN, PROD, ACME, 'credential_storage = daemon\n'
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        config = read_config(aws_dir)
+        assert 'login.dev' not in config
+        assert config.count('credential_daemon = sso.acme') == 2
+        # dev's pair is one the credential serves now.
+        assert bootstraps(fake)[0]['provider']['allowed_roles'] == ACME_PAIRS
+        assert fake.credential('login.dev').status == NO_SESSION
+        out = capsys.readouterr().out
+        assert out.endswith(SIGNED_OUT_BEFORE)
+        assert "Pointed profiles 'prod' at the credential daemon.\n" in out
+
+    def test_the_session_is_asked_with_the_signer_listed(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        self.seed_login_dev(fake)
+        write_config(aws_dir, DEV_ON_LOGIN, PROD, ACME)
+        ask, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        assert ask.call_args[0][0] == QUESTION
+        assert 'credential_daemon = login.dev' not in read_config(aws_dir)
+        assert fake.credential('login.dev').status == NO_SESSION
+
+    def test_a_no_removes_the_pointer_and_keeps_the_old_credential(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # With files, dev's pointer is removed, so dev reads the files this
+        # sign-in writes rather than the old aws login session. login.dev
+        # isn't signed out: the customer said no to the credential daemon.
+        self.seed_login_dev(fake)
+        write_config(aws_dir, DEV_ON_LOGIN, PROD, ACME)
+        ask, rc = sso_login(fake, answer=False)
+        assert rc == 0
+        # The no was the customer's choice of files: no second question.
+        ask.assert_called_once()
+        file_login.assert_called_once()
+        config = read_config(aws_dir)
+        assert 'credential_daemon' not in config
+        assert config.startswith(textwrap.dedent(DEV))
+        assert fake.credential('login.dev').status == ACTIVE
+        assert [m for m, _ in fake.calls if m == 'credential/logout'] == []
+        out = capsys.readouterr().out
+        assert out.count(REMOVED_POINTER) == 1
+        assert 'Signed out' not in out
+
+    @pytest.mark.parametrize(
+        'saved, environ',
+        [
+            pytest.param('credential_storage = file\n', {}, id='saved file'),
+            pytest.param('', {'AWS_CREDENTIAL_STORAGE': 'file'}, id='env'),
+        ],
+    )
+    def test_files_without_a_question_also_remove_it(
+        self, fake, aws_dir, browser, file_login, capsys, saved, environ
+    ):
+        self.seed_login_dev(fake)
+        write_config(aws_dir, DEV_ON_LOGIN, ACME, saved)
+        ask, rc = sso_login(fake, environ=environ)
+        assert rc == 0
+        ask.assert_not_called()
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert fake.credential('login.dev').status == ACTIVE
+        assert REMOVED_POINTER in capsys.readouterr().out
+
+    def test_no_terminal_removes_it_too(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # With no terminal and no answer the sign-in uses files, and dev
+        # still gets the sign-in it asked for: the pointer goes, as a move
+        # out's pointers do. Nothing is saved, and login.dev is kept.
+        self.seed_login_dev(fake)
+        write_config(aws_dir, DEV_ON_LOGIN, ACME)
+        ask, rc = sso_login(fake, tty=False)
+        assert rc == 0
+        ask.assert_not_called()
+        config = read_config(aws_dir)
+        assert 'credential_daemon' not in config
+        assert 'credential_storage' not in config
+        assert fake.credential('login.dev').status == ACTIVE
+        assert REMOVED_POINTER in capsys.readouterr().out
+
+    def stopped_client(self):
+        with FakeCredentialDaemon() as fake:
+            client = CredentialDaemonClient(
+                socket_path=fake.socket_path, timeout=5
+            )
+        return client
+
+    def not_asked(self, fake, answer, how, capsys):
+        """aws sso login --profile dev with files and no storage question,
+        in a terminal: the credential daemon stopped, or a --redirect-port
+        it can't listen on. ``answer`` answers the pointer question; what
+        was printed before the browser is in the returned list."""
+        seen = []
+        file_login = mock.patch(
+            f'{LOGIN}.do_sso_login',
+            side_effect=lambda *a, **k: seen.append(capsys.readouterr()),
+        )
+        args = ('--profile', 'dev')
+        client = None
+        if how == 'stopped':
+            client = self.stopped_client()
+        else:
+            args += ('--redirect-port', '80')
+        with file_login as login:
+            ask, rc = sso_login(fake, args=args, answer=answer, client=client)
+        login.assert_called_once()
+        return ask, rc, seen
+
+    @pytest.mark.parametrize('how', ['stopped', 'port'])
+    def test_not_asked_a_yes_removes_the_pointer(
+        self, fake, aws_dir, capsys, how
+    ):
+        self.seed_login_dev(fake)
+        write_config(aws_dir, DEV_ON_LOGIN, ACME)
+        ask, rc, seen = self.not_asked(fake, True, how, capsys)
+        assert rc == 0
+        # Asked once, before the browser, word for word.
+        ask.assert_called_once_with(REMOVE_POINTER_QUESTION)
+        assert len(seen) == 1
+        config = read_config(aws_dir)
+        assert 'credential_daemon' not in config
+        assert 'credential_storage' not in config
+        assert fake.credential('login.dev').status == ACTIVE
+        captured = capsys.readouterr()
+        assert captured.out.count(REMOVED_POINTER) == 1
+        assert 'warning:' not in captured.err
+
+    @pytest.mark.parametrize('how', ['stopped', 'port'])
+    def test_not_asked_a_no_keeps_the_pointer(
+        self, fake, aws_dir, capsys, how
+    ):
+        self.seed_login_dev(fake)
+        write_config(aws_dir, DEV_ON_LOGIN, ACME)
+        before = read_config(aws_dir)
+        ask, rc, _ = self.not_asked(fake, False, how, capsys)
+        # The sign-in itself worked.
+        assert rc == 0
+        ask.assert_called_once_with(REMOVE_POINTER_QUESTION)
+        assert read_config(aws_dir) == before
+        assert fake.credential('login.dev').status == ACTIVE
+        assert [m for m, _ in fake.calls if m == 'credential/logout'] == []
+        captured = capsys.readouterr()
+        assert 'Removed credential_daemon' not in captured.out
+        assert captured.err.endswith(KEPT_POINTER_WARNING)
+
+    def test_ctrl_d_at_the_question_stops_before_anything(
+        self, fake, aws_dir, file_login
+    ):
+        self.seed_login_dev(fake)
+        write_config(aws_dir, DEV_ON_LOGIN, ACME)
+        before = read_config(aws_dir)
+        session = Session(profile='dev')
+        storage = CredentialStorage(
+            session,
+            credential_daemon_client=self.stopped_client(),
+            environ={},
+            is_tty=lambda: True,
+            ask=mock.Mock(side_effect=EOFError),
+        )
+        flow = SSOStorageFlow(session, storage=storage)
+        with pytest.raises(KeyboardInterrupt):
+            LoginCommand(session, storage_flow=flow)([], GLOBALS)
+        file_login.assert_not_called()
+        assert read_config(aws_dir) == before
+
+    def test_the_port_note_comes_before_the_question(
+        self, fake, aws_dir, capsys
+    ):
+        self.seed_login_dev(fake)
+        write_config(aws_dir, DEV_ON_LOGIN, ACME)
+        order = []
+        ask = mock.Mock(
+            side_effect=lambda prompt: order.extend(
+                [capsys.readouterr().err, prompt]
+            )
+            or True
+        )
+        session = Session(profile='dev')
+        client = CredentialDaemonClient(
+            socket_path=fake.socket_path, timeout=5
+        )
+        storage = CredentialStorage(
+            session,
+            credential_daemon_client=client,
+            environ={},
+            is_tty=lambda: True,
+            ask=ask,
+        )
+        flow = SSOStorageFlow(
+            session,
+            storage=storage,
+            sign_in=SSOSignIn(session, client=client),
+        )
+        with mock.patch(f'{LOGIN}.do_sso_login'):
+            rc = LoginCommand(session, storage_flow=flow)(
+                ['--redirect-port', '80'], GLOBALS
+            )
+        assert rc == 0
+        assert order == [PORT_80_NOTE, REMOVE_POINTER_QUESTION]
+
+    def test_no_terminal_is_not_asked_and_removes_it(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        self.seed_login_dev(fake)
+        write_config(aws_dir, DEV_ON_LOGIN, ACME)
+        ask, rc = sso_login(
+            fake,
+            args=('--profile', 'dev', '--redirect-port', '80'),
+            tty=False,
+            client=self.stopped_client(),
+        )
+        assert rc == 0
+        ask.assert_not_called()
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert REMOVED_POINTER in capsys.readouterr().out
+
+    def test_a_pointer_in_the_credentials_file_is_refused_on_a_no(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # The credentials file would keep dev on login.dev while the
+        # command said it removed the pointer, so nothing is signed in or
+        # written.
+        from awscli.customizations.credential_daemon.storage.profiles import (
+            ShadowedWriteError,
+        )
+
+        self.seed_login_dev(fake)
+        write_config(aws_dir, DEV, ACME)
+        (aws_dir / 'credentials').write_text(
+            '[dev]\ncredential_daemon = login.dev\n'
+        )
+        before = read_config(aws_dir)
+        with pytest.raises(ShadowedWriteError):
+            sso_login(fake, answer=False)
+        file_login.assert_not_called()
+        assert read_config(aws_dir) == before
+        assert fake.credential('login.dev').status == ACTIVE
+
+    def test_a_no_keeps_another_profiles_pointer(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # Only the profile signed in through loses its pointer: dev2 still
+        # names login.dev, which stays signed in for it.
+        self.seed_login_dev(fake)
+        write_config(
+            aws_dir,
+            DEV_ON_LOGIN,
+            '[profile dev2]\ncredential_daemon = login.dev\n',
+            ACME,
+        )
+        _, rc = sso_login(fake, answer=False)
+        assert rc == 0
+        config = read_config(aws_dir)
+        assert config.count('credential_daemon = login.dev') == 1
+        assert config.endswith(
+            '[profile dev2]\ncredential_daemon = login.dev\n'
+            + textwrap.dedent(ACME)
+            + 'credential_storage = file\n'
+        )
+        assert fake.credential('login.dev').status == ACTIVE
+        assert capsys.readouterr().out.count(REMOVED_POINTER) == 1
+
+    def test_files_with_the_sessions_own_pointer_move_it_out(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # dev already names the session's credential, so there's no
+        # question (the group is in the credential daemon), and a saved
+        # file is the move out of it, as before: the pointer goes and
+        # sso.acme is signed out, with no line about another credential.
+        fake.seed('sso.acme', kind=KIND_SSO, principal=None)
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_daemon = sso.acme\n',
+            PROD,
+            ACME,
+            'credential_storage = file\n',
+        )
+        ask, rc = sso_login(fake, answer=False)
+        assert rc == 0
+        ask.assert_not_called()
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert ('credential/logout', {'credential': 'sso.acme'}) in (
+            fake.calls
+        )
+        out = capsys.readouterr().out
+        assert 'Removed credential_daemon' not in out
+        assert MOVED_OUT in out
+
+    def test_one_another_profile_names_is_kept(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        self.seed_login_dev(fake)
+        write_config(
+            aws_dir,
+            DEV_ON_LOGIN,
+            '[profile dev2]\ncredential_daemon = login.dev\n',
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert fake.credential('login.dev').status == ACTIVE
+        assert 'credential_daemon = sso.acme' in read_config(aws_dir)
+        captured = capsys.readouterr()
+        assert 'Signed out' not in captured.out
+        assert captured.err.endswith(
+            "Kept credential 'login.dev' in the credential daemon, because "
+            "'dev2' still uses it.\n"
+        )
+
+    def test_access_keys_are_kept(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # The credential daemon has no sign-in to clear for keys, and they
+        # may exist nowhere else.
+        self.seed_login_dev(fake, kind=KIND_IAM_USER)
+        write_config(
+            aws_dir, DEV_ON_LOGIN, ACME, 'credential_storage = daemon\n'
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert fake.credential('login.dev') is not None
+        assert capsys.readouterr().err.endswith(
+            "Kept credential 'login.dev' in the credential daemon: it isn't "
+            "a sign-in, and the CLI doesn't remove it.\n"
+        )
+
+    @pytest.mark.parametrize(
+        'tags, tail',
+        [
+            (None, ' aws sso logout signs it out.'),
+            ({}, ''),
+        ],
+    )
+    def test_another_sso_session_is_kept(
+        self, fake, aws_dir, browser, file_login, capsys, tags, tail
+    ):
+        # Such as credential_daemon = login.dev that holds an SSO session:
+        # it's another group's, which aws sso logout signs out.
+        self.seed_login_dev(fake, kind=KIND_SSO, tags=tags)
+        write_config(
+            aws_dir, DEV_ON_LOGIN, ACME, 'credential_storage = daemon\n'
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert fake.credential('login.dev').status == ACTIVE
+        assert capsys.readouterr().err.endswith(
+            "Kept credential 'login.dev' in the credential daemon: it's "
+            f'another SSO session.{tail}\n'
+        )
+
+    def test_one_already_gone_says_nothing(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(
+            aws_dir, DEV_ON_LOGIN, ACME, 'credential_storage = daemon\n'
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        captured = capsys.readouterr()
+        assert 'Signed out' not in captured.out
+        assert 'login.dev' not in captured.err
+
+    def test_a_failed_sign_out_exits_1_and_names_it(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        self.seed_login_dev(fake)
+        write_config(
+            aws_dir, DEV_ON_LOGIN, ACME, 'credential_storage = daemon\n'
+        )
+        fake.fail_next('credential/logout', 'INTERNAL', 'Storage is locked')
+        _, rc = sso_login(fake)
+        assert rc == 1
+        # The sign-in and the write still count.
+        assert 'credential_daemon = sso.acme' in read_config(aws_dir)
+        assert fake.credential('login.dev').status == ACTIVE
+        assert capsys.readouterr().err.endswith(
+            "Profile 'dev' no longer uses credential 'login.dev', but it "
+            "wasn't signed out: Storage is locked (INTERNAL). Run "
+            "'aws logout --all' to sign it out.\n"
+        )
+
+    def test_the_profile_is_written_last_so_a_failed_write_retries(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # dev's section is the write's last, so a write that fails at it
+        # leaves dev naming login.dev, and the next sign-in replaces it.
+        self.seed_login_dev(fake)
+        write_config(
+            aws_dir, DEV_ON_LOGIN, PROD, ACME, 'credential_storage = daemon\n'
+        )
+        _, rc = self.sign_in_with_failing_writer(fake, fail_at=2)
+        assert rc == 1
+        assert fake.credential('login.dev').status == ACTIVE
+        err = capsys.readouterr().err
+        assert (
+            "Written so far: profile 'prod'. Sign in again to finish." in err
+        )
+        assert 'aws logout --all' not in err
+        assert 'credential_daemon = login.dev' in read_config(aws_dir)
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert fake.credential('login.dev').status == NO_SESSION
+
+    def test_a_pointer_in_the_credentials_file_is_refused_first(
+        self, fake, aws_dir, browser, file_login
+    ):
+        # The credentials file would keep dev on login.dev while the
+        # command said it had moved, so nothing is sent or written.
+        from awscli.customizations.credential_daemon.storage.profiles import (
+            ShadowedWriteError,
+        )
+
+        self.seed_login_dev(fake)
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        (aws_dir / 'credentials').write_text(
+            '[dev]\ncredential_daemon = login.dev\n'
+        )
+        before = read_config(aws_dir)
+        with pytest.raises(ShadowedWriteError):
+            sso_login(fake)
+        assert bootstraps(fake) == []
+        browser.assert_not_called()
+        assert read_config(aws_dir) == before
+        assert fake.credential('login.dev').status == ACTIVE
+
+    def test_an_untagged_credential_left_signed_in_names_no_command(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # aws logout --all signs out only what the CLI tagged.
+        self.seed_login_dev(fake, tags={})
+        write_config(
+            aws_dir, DEV_ON_LOGIN, ACME, 'credential_storage = daemon\n'
+        )
+        fake.fail_next('credential/logout', 'INTERNAL', 'Storage is locked')
+        _, rc = sso_login(fake)
+        assert rc == 1
+        assert capsys.readouterr().err.endswith(
+            "Profile 'dev' no longer uses credential 'login.dev', but it "
+            "wasn't signed out: Storage is locked (INTERNAL).\n"
+        )
+
+    @pytest.mark.parametrize(
+        'kind, tags, note',
+        [
+            (
+                KIND_LOGIN,
+                None,
+                "Credential 'login.dev' is still in the credential daemon "
+                "and no profile uses it. To sign it out, run 'aws logout "
+                "--all'.",
+            ),
+            (
+                KIND_LOGIN,
+                {},
+                "Credential 'login.dev' is still in the credential daemon "
+                'and no profile uses it.',
+            ),
+            (KIND_IAM_USER, None, None),
+            (KIND_SSO, None, None),
+        ],
+    )
+    def test_the_note_after_a_write_that_wrote_the_profile(
+        self, fake, aws_dir, kind, tags, note
+    ):
+        # aws configure sso writes the profile itself, before the rest of
+        # the write: if the rest fails, the step never runs.
+        from awscli.customizations.credential_daemon.storage.values import (
+            Section,
+            SectionKind,
+        )
+        from awscli.customizations.sso.credential_daemon import (
+            SignOutReplaced,
+        )
+
+        self.seed_login_dev(fake, kind=kind, tags=tags)
+        write_config(aws_dir, DEV, ACME)
+        session = Session()
+        client = CredentialDaemonClient(
+            socket_path=fake.socket_path, timeout=5
+        )
+        step = SignOutReplaced(session, 'dev', 'login.dev', client=client)
+        dev = Section(SectionKind.PROFILE, 'dev')
+        assert step.write_failed_note([dev]) == note
+        assert step.write_failed_note([]) is None
+
+    def test_a_write_that_fails_before_the_profile_says_sign_in_again(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        self.seed_login_dev(fake)
+        write_config(
+            aws_dir, DEV_ON_LOGIN, PROD, ACME, 'credential_storage = daemon\n'
+        )
+        _, rc = self.sign_in_with_failing_writer(fake, fail_at=1)
+        assert rc == 1
+        err = capsys.readouterr().err
+        assert 'Nothing was written. Sign in again to finish.' in err
+        assert "aws logout --all" not in err
+
+    def sign_in_with_failing_writer(self, fake, fail_at):
+        from awscli.customizations.configure.writer import ConfigFileWriter
+
+        real = ConfigFileWriter()
+        calls = []
+
+        def update_config(values, path):
+            calls.append(values['__section__'])
+            if len(calls) == fail_at:
+                raise OSError(28, 'No space left on device')
+            real.update_config(values, path)
+
+        writer = mock.Mock(update_config=update_config)
+        session = Session(profile='dev')
+        client = CredentialDaemonClient(
+            socket_path=fake.socket_path, timeout=5
+        )
+        flow = SSOStorageFlow(
+            session,
+            storage=CredentialStorage(
+                session,
+                credential_daemon_client=client,
+                environ={},
+                is_tty=lambda: True,
+                ask=mock.Mock(),
+            ),
+            sign_in=SSOSignIn(session, client=client),
+            config_writer=writer,
+        )
+        rc = LoginCommand(session, storage_flow=flow)([], GLOBALS)
+        return flow, rc
+
+
+# A session its config keeps on files, with the signer's credential_daemon
+# naming another credential: (configs, signer, old credential, question,
+# removed line, kept warning, files note).
+FORCED_FILES = {
+    'scopes': (
+        (DEV_ON_LOGIN, ACME, SCOPES),
+        'dev',
+        'login.dev',
+        REMOVE_POINTER_QUESTION,
+        REMOVED_POINTER,
+        KEPT_POINTER_WARNING,
+        SCOPES_NOTE,
+    ),
+    'token reader': (
+        (DEV_ON_LOGIN, CI, ACME),
+        'dev',
+        'login.dev',
+        REMOVE_POINTER_QUESTION,
+        REMOVED_POINTER,
+        KEPT_POINTER_WARNING,
+        TOKEN_READER_NOTE,
+    ),
+}
+
+
+def signs_in(note):
+    """``note`` as it prints before the question about the signer's
+    pointer: the browser hasn't opened yet, so it says what the sign-in
+    does."""
+    assert note.startswith('Signed in with files: ')
+    return 'Signs in with files: ' + note[len('Signed in with files: ') :]
+
+
+class TestForcedFilesReplaceAnotherCredential:
+    """aws sso login through a profile whose credential_daemon names
+    another credential, for a session its config keeps on files (extra
+    registration scopes, or a profile that reads its token): nobody chose
+    files, so a terminal is asked before the pointer is removed."""
+
+    def seed_case(self, fake, aws_dir, case):
+        from awscli.customizations.credential_daemon.names import CLI_TAGS
+
+        configs, signer, old, *_ = FORCED_FILES[case]
+        fake.seed(old, kind=KIND_LOGIN, tags=CLI_TAGS)
+        write_config(aws_dir, *configs)
+        return signer, old
+
+    def sign_in(self, fake, signer, capsys, answer=None, **kwargs):
+        # What was printed before the browser goes in ``seen``.
+        seen = []
+        login = mock.patch(
+            f'{LOGIN}.do_sso_login',
+            side_effect=lambda *a, **k: seen.append(capsys.readouterr()),
+        )
+        with login as file_login:
+            ask, rc = sso_login(
+                fake, args=('--profile', signer), answer=answer, **kwargs
+            )
+        file_login.assert_called_once()
+        return ask, rc, seen
+
+    @pytest.mark.parametrize('case', list(FORCED_FILES))
+    def test_a_yes_removes_the_pointer(self, fake, aws_dir, capsys, case):
+        signer, old = self.seed_case(fake, aws_dir, case)
+        _, _, question, removed, _, _ = FORCED_FILES[case][1:]
+        ask, rc, seen = self.sign_in(fake, signer, capsys, answer=True)
+        assert rc == 0
+        # Asked once, before the browser, word for word.
+        ask.assert_called_once_with(question)
+        assert len(seen) == 1
+        config = read_config(aws_dir)
+        assert 'credential_daemon' not in config
+        assert 'credential_storage' not in config
+        assert bootstraps(fake) == []
+        assert fake.credential(old).status == ACTIVE
+        captured = capsys.readouterr()
+        assert captured.out.count(removed) == 1
+        assert 'warning:' not in captured.err
+
+    @pytest.mark.parametrize('case', list(FORCED_FILES))
+    def test_a_no_keeps_the_pointer(self, fake, aws_dir, capsys, case):
+        signer, old = self.seed_case(fake, aws_dir, case)
+        _, _, question, _, kept, _ = FORCED_FILES[case][1:]
+        before = read_config(aws_dir)
+        ask, rc, _ = self.sign_in(fake, signer, capsys, answer=False)
+        # The sign-in itself worked.
+        assert rc == 0
+        ask.assert_called_once_with(question)
+        assert read_config(aws_dir) == before
+        assert fake.credential(old).status == ACTIVE
+        assert [m for m, _ in fake.calls if m == 'credential/logout'] == []
+        captured = capsys.readouterr()
+        assert 'Removed credential_daemon' not in captured.out
+        assert captured.err.endswith(kept)
+
+    @pytest.mark.parametrize('case', list(FORCED_FILES))
+    def test_the_files_note_comes_before_the_question(
+        self, fake, aws_dir, capsys, case
+    ):
+        # The note says why the sign-in uses files, so it's printed first,
+        # and not again after the sign-in.
+        signer, _ = self.seed_case(fake, aws_dir, case)
+        question, removed, note = (
+            FORCED_FILES[case][3],
+            FORCED_FILES[case][4],
+            FORCED_FILES[case][6],
+        )
+        order = []
+
+        def ask(prompt):
+            order.extend([capsys.readouterr().out, prompt])
+            return True
+
+        with mock.patch(f'{LOGIN}.do_sso_login'):
+            session = Session(profile=signer)
+            client = CredentialDaemonClient(
+                socket_path=fake.socket_path, timeout=5
+            )
+            storage = CredentialStorage(
+                session,
+                credential_daemon_client=client,
+                environ={},
+                is_tty=lambda: True,
+                ask=ask,
+            )
+            flow = SSOStorageFlow(
+                session,
+                storage=storage,
+                sign_in=SSOSignIn(session, client=client),
+            )
+            rc = LoginCommand(session, storage_flow=flow)([], GLOBALS)
+        assert rc == 0
+        assert order == [signs_in(note), question]
+        out = capsys.readouterr().out
+        assert 'with files' not in out
+        assert removed in out
+
+    @pytest.mark.parametrize('case', list(FORCED_FILES))
+    def test_no_terminal_removes_it(self, fake, aws_dir, capsys, case):
+        signer, old = self.seed_case(fake, aws_dir, case)
+        removed = FORCED_FILES[case][4]
+        ask, rc, _ = self.sign_in(fake, signer, capsys, tty=False)
+        assert rc == 0
+        ask.assert_not_called()
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert fake.credential(old).status == ACTIVE
+        assert capsys.readouterr().out.count(removed) == 1
+
+    @pytest.mark.parametrize(
+        'case, saved, environ',
+        [
+            pytest.param(
+                'scopes',
+                'credential_storage = file\n',
+                {},
+                id='scopes saved file',
+            ),
+            pytest.param(
+                'token reader',
+                'credential_storage = file\n',
+                {},
+                id='token reader saved file',
+            ),
+            pytest.param(
+                'scopes',
+                '',
+                {'AWS_CREDENTIAL_STORAGE': 'file'},
+                id='scopes env file',
+            ),
+        ],
+    )
+    def test_files_the_customer_chose_remove_it_without_asking(
+        self, fake, aws_dir, capsys, case, saved, environ
+    ):
+        signer, old = self.seed_case(fake, aws_dir, case)
+        if saved:
+            # In the section that holds the answer: the session's, the
+            # last one written.
+            with open(aws_dir / 'config', 'a') as f:
+                f.write(saved)
+        removed = FORCED_FILES[case][4]
+        ask, rc, _ = self.sign_in(fake, signer, capsys, environ=environ)
+        assert rc == 0
+        ask.assert_not_called()
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert fake.credential(old).status == ACTIVE
+        assert capsys.readouterr().out.count(removed) == 1
+
+
+class TestForcedFilesReplaceSavedAnswers:
+    """What a saved answer on a session its config keeps on files does to
+    the question about the signer's pointer."""
+
+    def seed(self, fake, aws_dir, *configs):
+        from awscli.customizations.credential_daemon.names import CLI_TAGS
+
+        fake.seed('login.dev', kind=KIND_LOGIN, tags=CLI_TAGS)
+        write_config(aws_dir, DEV_ON_LOGIN, ACME, SCOPES, *configs)
+
+    def test_a_no_with_a_saved_daemon_keeps_the_pointer_and_saves_file(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        # The session uses files whatever dev's answer is, so its daemon is
+        # still changed to file; only dev's pointer stays.
+        self.seed(fake, aws_dir, 'credential_storage = daemon\n')
+        ask, rc = sso_login(fake, answer=False)
+        assert rc == 0
+        ask.assert_called_once_with(REMOVE_POINTER_QUESTION)
+        config = read_config(aws_dir)
+        assert 'credential_daemon = login.dev' in config
+        assert config.endswith(SCOPES + 'credential_storage = file\n')
+        captured = capsys.readouterr()
+        assert captured.out.count(signs_in(SCOPES_NOTE)) == 1
+        assert SCOPES_NOTE not in captured.out
+        assert SCOPES_CHANGED in captured.out
+        assert captured.err.endswith(KEPT_POINTER_WARNING)
+
+    def test_the_variable_saying_daemon_is_asked_and_saves_nothing(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        self.seed(fake, aws_dir)
+        ask, rc = sso_login(
+            fake, answer=True, environ={'AWS_CREDENTIAL_STORAGE': 'daemon'}
+        )
+        assert rc == 0
+        ask.assert_called_once_with(REMOVE_POINTER_QUESTION)
+        config = read_config(aws_dir)
+        assert 'credential_daemon' not in config
+        assert 'credential_storage' not in config
+
+    def test_a_saved_file_under_the_variable_saying_daemon_isnt_asked(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        self.seed(fake, aws_dir, 'credential_storage = file\n')
+        ask, rc = sso_login(fake, environ={'AWS_CREDENTIAL_STORAGE': 'daemon'})
+        assert rc == 0
+        ask.assert_not_called()
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert REMOVED_POINTER in capsys.readouterr().out
+
+    def test_an_invalid_saved_value_is_asked(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        # Not read for such a session, so nobody chose files.
+        self.seed(fake, aws_dir, 'credential_storage = flie\n')
+        ask, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        ask.assert_called_once_with(REMOVE_POINTER_QUESTION)

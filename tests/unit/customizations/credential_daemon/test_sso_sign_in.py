@@ -407,6 +407,21 @@ class TestScopesLines:
         assert lines.storage_line(c, True, lambda: True) is None
 
 
+class TestFilesNoteBeforeTheSignIn:
+    @pytest.mark.parametrize('source', [Source.SCOPES, Source.TOKEN_READER])
+    def test_before_the_sign_in_only_the_tense_changes(self, source):
+        # Printed before the question about the signer's pointer, so before
+        # the browser: "Signs in", and the rest as after the sign-in.
+        t = target(token_readers=('ci',))
+        c = Choice(Decision(t, Mode(Kind.SSO)), Storage.FILE, source)
+        after = lines.storage_line(c, True, lambda: True)
+        before = lines.storage_line(c, True, lambda: True, before_sign_in=True)
+        assert after.startswith('Signed in with files: ')
+        assert before == (
+            'Signs in with files: ' + after[len('Signed in with files: ') :]
+        )
+
+
 class TestTokenReaderLines:
     def test_the_note_and_the_changed_line(self):
         t = target(token_readers=('c\x1bi', 'ci2'))

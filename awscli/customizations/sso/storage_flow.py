@@ -47,6 +47,7 @@ from awscli.customizations.credential_daemon.storage.values import (
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso import utils as sso_utils
 from awscli.customizations.sso.credential_daemon import (
+    SignOutReplaced,
     SSOSignIn,
     refuses_redirect_port,
 )
@@ -63,7 +64,8 @@ class SsoWrites:
     the steps to run after the write, in order: each has ``release()``,
     which returns 1 if it left something behind, else 0. A step may also
     have ``lines`` and ``notes``, what it did and what it kept or left,
-    which the summary prints.
+    which the summary prints, and ``write_failed_note(written)``, what to
+    run when a failed write erased what would have triggered it again.
     """
 
     sections: dict = field(default_factory=dict)
@@ -73,6 +75,9 @@ class SsoWrites:
     # Lines saying what the write changed that the customer didn't ask
     # for, printed once it worked.
     changed: list = field(default_factory=list)
+    # Warnings about what the sign-in left as it was, printed after it
+    # worked, whether or not the write did.
+    warnings: list = field(default_factory=list)
 
     def add(self, section, values):
         """Add ``values`` to ``section``'s, over any a planner added
@@ -141,7 +146,8 @@ def point_profiles(flow, choice, writes):
     name = peers.credential_name
     # Each eligible profile, already pointed or not: one with the name
     # already gets no write. A profile that names another credential, such
-    # as login.dev, isn't eligible and keeps it. For example, with dev and
+    # as login.dev, isn't eligible and keeps it, unless it's the one signing
+    # in, which replace_credential replaces. For example, with dev and
     # prod on sso_session = acme, both get credential_daemon = sso.acme.
     # A profile added later is pointed at the next sign-in, so a write that
     # failed is finished by the next one.
@@ -155,6 +161,57 @@ def point_profiles(flow, choice, writes):
         )
         pointed.append(profile)
     return LeftoverCredentialProcess(flow.session, pointed, name)
+
+
+def replace_credential(flow, choice, writes):
+    """When the profile signing in named another credential: through the
+    credential daemon, sign that one out once the write pointed the
+    profile at the group's; with files, remove the pointer."""
+    # For example, [profile dev] on sso_session = acme with
+    # credential_daemon = login.dev, from an aws login before it got its
+    # SSO settings: aws sso login --profile dev points dev at sso.acme
+    # (point_profiles, so nothing to add here) and signs login.dev out, as
+    # aws logout would, unless another profile still names it. The write
+    # erases the trigger: once dev names sso.acme, the next sign-in has
+    # nothing to replace. So dev's section is written last: a write that
+    # fails at or before it leaves login.dev on dev, and the next sign-in
+    # replaces it. aws configure sso writes the profile itself, first, so a
+    # write of the rest that fails says what's left
+    # (SignOutReplaced.write_failed_note).
+    peers = choice.target.peers
+    if peers.signer_replaces is None:
+        return None
+    signer = Section(SectionKind.PROFILE, choice.profile)
+    if choice.storage is Storage.FILE and flow.keeps_pointer(choice.profile):
+        # A no to remove_pointer_question: nothing is written, and dev
+        # keeps login.dev, with a warning that it doesn't use this sign-in
+        # (confirm_pointer_removal).
+        writes.warnings.append(
+            lines.kept_pointer_warning(choice.profile, peers.signer_replaces)
+        )
+        return None
+    if choice.storage is Storage.FILE:
+        # With files, such as a no to the question: dev's
+        # credential_daemon = login.dev is removed in the write, with one
+        # line, and login.dev isn't signed out. Else dev would keep using
+        # the old aws login session: tools read credential_daemon before
+        # the SSO settings, while upstream reads SSO before login_session,
+        # so there a stale login_session is ignored. Only dev, the profile
+        # the customer signed in through: another profile that names
+        # login.dev keeps it, and so login.dev stays signed in for it. A
+        # write that fails leaves the pointer, and the next sign-in
+        # removes it.
+        writes.add(signer, {CREDENTIAL_DAEMON_KEY: None})
+        writes.changed.append(lines.removed_pointer_line(choice.profile))
+        return None
+    if signer in writes.sections:
+        writes.sections[signer] = writes.sections.pop(signer)
+    return SignOutReplaced(
+        flow.session,
+        choice.profile,
+        peers.signer_replaces,
+        client=flow.sign_in_backend.client(),
+    )
 
 
 def keep_session_on_files(flow, choice, writes):
@@ -232,6 +289,7 @@ PLANNERS = (
     save_answer,
     keep_session_on_files,
     point_profiles,
+    replace_credential,
     move_in,
     move_out,
 )
@@ -257,6 +315,12 @@ class SSOStorageFlow:
         self._existing = False
         self._token_dir = token_dir
         self._credentials_dir = credentials_dir
+        # Profile name: the answer to remove_pointer_question, asked once
+        # per command (confirm_pointer_removal).
+        self._pointer_answers = {}
+        # Whether the note on why a session its config keeps on files
+        # signed in with files was printed before that question.
+        self._files_note_printed = False
 
     def token_dir(self):
         """Where a sign-in with files caches the SSO token and client
@@ -326,7 +390,70 @@ class SSOStorageFlow:
             # one that can't keeps the sign-in on files with a note rather
             # than failing it.
             self._existing = self.sign_in_backend.check_credential(target)
+        # After the note above: it says why there was no question.
+        self.confirm_pointer_removal(
+            choice, choice.profile, target.peers.signer_replaces
+        )
         return choice
+
+    def confirm_pointer_removal(
+        self, choice, profile, replaces, before_sign_in=True
+    ):
+        """Before a sign-in with files that wasn't asked about storage, in a
+        terminal: ask whether to remove ``profile``'s credential_daemon,
+        which names another credential, ``replaces`` (None: nothing to
+        ask). Asked once per profile per command; ``replace_credential``
+        acts on the answer. aws configure sso without --profile asks after
+        the browser, once the profile is named (its ``writes_for``), so
+        with ``before_sign_in`` False."""
+        # For example, [profile dev] on sso_session = acme with
+        # credential_daemon = login.dev, and aws sso login --profile dev
+        # while the credential daemon isn't running, or with --redirect-port
+        # 80. Nobody chose files, so the customer may not expect the sign-in
+        # to take dev off login.dev: they're asked first, before the
+        # browser, so a no wastes no sign-in. The customer chose files with
+        # a no to the storage question, a saved file or
+        # AWS_CREDENTIAL_STORAGE=file, so those remove it without asking.
+        # With no terminal nobody can answer, so it's removed too, as
+        # before, with its line.
+        #
+        # A session its config keeps on files is asked too, since nobody
+        # chose files there either. For example, [sso-session acme] with
+        # sso_registration_scopes = sso:account:access,codewhisperer:
+        # completions, or with [profile ci] on it that has only
+        # sso_session = acme and reads acme's token: aws sso login
+        # --profile dev uses files whatever the answer says, so the
+        # customer may not expect it to take dev off login.dev either.
+        # Unless the customer chose files themselves: a saved file or
+        # AWS_CREDENTIAL_STORAGE=file removes it without asking, as for any
+        # session. The note that says why the sign-in uses files prints
+        # first, so the question makes sense, and not again in the summary.
+        if (
+            replaces is None
+            or profile in self._pointer_answers
+            or choice.storage is not Storage.FILE
+            or not self.storage.in_a_terminal()
+        ):
+            return
+        if choice.source in lines.FILES_CHANGED_LINES:
+            if lines.chose_files(choice.target):
+                return
+            note = self.storage.storage_line(
+                choice, before_sign_in=before_sign_in
+            )
+            if note is not None:
+                uni_print(f'{note}\n')
+                self._files_note_printed = True
+        elif choice.source is not Source.DEFAULT:
+            return
+        self._pointer_answers[profile] = self.storage.confirm(
+            lines.remove_pointer_question(profile, replaces)
+        )
+
+    def keeps_pointer(self, profile):
+        """Whether the customer said no to removing ``profile``'s
+        credential_daemon (``confirm_pointer_removal``)."""
+        return self._pointer_answers.get(profile) is False
 
     def plan(self, choice):
         """The ``SsoWrites`` for ``choice``, before the browser. A write
@@ -363,6 +490,13 @@ class SSOStorageFlow:
             # sign-in itself worked, and signing in again writes what's
             # missing.
             uni_print(f'{_write_failed(written, e)}\n', sys.stderr)
+            # A step whose trigger the written sections erased says how to
+            # finish its part, since signing in again won't.
+            for step in writes.after:
+                note = getattr(step, 'write_failed_note', None)
+                note = note(written) if note is not None else None
+                if note is not None:
+                    uni_print(f'{note}\n', sys.stderr)
             writes.failed = True
             return 1
         exit_code = 0
@@ -376,13 +510,18 @@ class SSOStorageFlow:
         lists. After a write that failed, not the lines that say what the
         write did."""
         out = []
-        storage_line = self.storage.storage_line(choice)
+        storage_line = None
+        if not self._files_note_printed:
+            storage_line = self.storage.storage_line(choice)
         if storage_line is not None:
             out.append(storage_line)
         err = []
         note = lines.broken_signer_note(choice.target.peers.broken_signer)
         if note is not None:
             err.append(note)
+        # True whether or not the write worked: it wouldn't have changed
+        # the profile.
+        err.extend(writes.warnings)
         if writes.failed:
             return out, err
         if choice.storage is Storage.DAEMON:

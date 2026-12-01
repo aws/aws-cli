@@ -1,0 +1,33 @@
+// Auth configuration for your backend.
+//
+// Every setting is optional; one you leave out takes its default.
+// This file is JSONC: JSON with // line and /* */ block comments.
+//
+// Secrets are written as ${env:NAME} references, never inline. Locally they
+// resolve from .secrets/client_secrets.env (gitignored).
+{
+  // Display name for your application, shown to its end users: in the auth emails, and as
+  // the issuer in an authenticator app once two-factor is enabled.
+  // Defaults to "App" when omitted; edit it to your own display name.
+  "appName": "App",
+
+  // Origins allowed for CORS and redirect validation. Defaults to the backend's own
+  // origin when omitted -- do NOT use ["*"], which disables both protections.
+  // Uncomment and set your frontend origin(s). Each "*" matches one or more
+  // characters; everything else, host included, must match as written, so
+  // "http://localhost:5173" does not cover "http://127.0.0.1:5173" (a different
+  // origin). If you open your app at 127.0.0.1, add that origin too. In the client
+  // SDK's default token mode, a sign-in that ends in a redirect (OAuth, magic
+  // links, the hosted page) hands the session only to an exact entry: at a "*"
+  // match the app comes back signed out, or the hosted page shows an error.
+  // "trustedOrigins": [
+  //   "https://app.example.com",
+  //   "http://localhost:5173",
+  //   "http://127.0.0.1:5173"
+  // ],
+
+  "emailAndPassword": {
+    // Enable email and password sign-in/sign-up.
+    "enabled": true
+  }
+}

@@ -702,6 +702,10 @@ PLUGIN_REGISTRY = {
         ('awscli.customizations.devcommands', 'register_dev_commands'),
         ('awscli.customizations.login', 'register_login_cmds'),
         ('awscli.customizations.update', 'register_update_command'),
+        (
+            'awscli.customizations.amplifygen3.amplify_command',
+            'register_amplify_command',
+        ),
     ],
     'building-command-table.polly': [
         ('awscli.customizations.removals', 'register_removals')
@@ -956,5 +960,12 @@ MAIN_COMMAND_TABLE_OPS: list[
         CommandTableOp.RENAME,
         'eventbridgev2',
         'eventsv2',
+    ),
+    (CommandTableOp.RENAME, 'amplifygen3', 'amplifygen3-api'),
+    (
+        CommandTableOp.ADD,
+        'amplifygen3',
+        'awscli.customizations.amplifygen3.amplify_command',
+        'AmplifyCommand',
     ),
 ]

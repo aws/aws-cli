@@ -48,6 +48,61 @@ of a CLI command:
   return code. A return code of 255 should not be relied on to determine a
   specific error case.
 
+``amplifygen3`` commands also return the following codes. Codes 252, 253,
+254 and 255 keep the meanings listed above.
+
+* ``10`` -- The command succeeded, but the resource or change it reports on
+  has not reached its final state yet. For example, ``domain verify`` found a
+  domain that is still being verified, or a command stopped waiting before a
+  change finished. Nothing failed. Wait and check again, or run the command
+  with ``--watch``. In a CI environment, a ``--watch`` without ``--timeout``
+  can stop waiting after 60 seconds and return this code. Pass ``--timeout``
+  to wait longer.
+
+* ``11`` -- The command succeeded, and the resource is being deleted. For
+  example, ``domain verify`` found a domain that is being removed.
+
+* ``243`` -- No response was received from the service, so the outcome is
+  unknown. The request may already have taken effect. Check the state of the
+  resource before you retry a command that makes a change.
+
+* ``244`` -- The service could not be reached, so it did not receive the
+  request. For example, the connection was refused or timed out, or the
+  endpoint could not be resolved. Retrying is safe. If the error says that
+  the service is not available in the Region, use a different Region.
+
+* ``245`` -- The service failed internally. Retrying may succeed.
+
+* ``246`` -- The service throttled the request. Retrying after a delay may
+  succeed.
+
+* ``247`` -- A service quota was reached. Retrying does not help until the
+  quota is increased.
+
+* ``248`` -- The resource already exists, or its current state does not allow
+  the request.
+
+* ``249`` -- A resource named in the command, such as an app, environment or
+  domain, was not found.
+
+* ``250`` -- The service accepted the credentials but denied permission for
+  the operation. Unlike ``253``, the credentials themselves were valid.
+
+* ``251`` -- The service rejected the request, usually because a parameter
+  value failed the service's validation. Unlike ``252``, the request reached
+  the service.
+
+Codes 10 and 11 report a state, not an error, but they are non-zero. A
+command chained with ``&&`` does not run, and a script that uses ``set -e``
+stops. To branch on the state itself, read it from the ``--output json``
+output instead of the return code.
+
+For a service error not listed above, ``amplifygen3`` commands return
+``254``. A command that needs confirmation returns ``252`` when it cannot
+prompt and ``--yes`` was not passed. Commands that run another program exit
+with that program's code: ``local run`` with the dev server's code, and
+``local db connect`` and ``backend db connect`` with the code of ``psql``.
+
 
 To determine the return code of a command, run the following right after
 running a CLI command. Note that this will work only on POSIX systems::

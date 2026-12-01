@@ -50,6 +50,9 @@ class SectionKind(Enum):
     """The kind of config section a storage answer is read from."""
 
     PROFILE = 'profile'
+    # An [sso-session acme] section, which every profile on the session
+    # shares.
+    SSO_SESSION = 'sso-session'
 
 
 @dataclass(frozen=True)

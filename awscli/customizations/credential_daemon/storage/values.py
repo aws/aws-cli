@@ -104,6 +104,32 @@ class SessionGroup:
         return Section(SectionKind.SSO_SESSION, self.name)
 
 
+@dataclass(frozen=True)
+class SsoPeers:
+    """The profiles in an SSO group, as one sign-in through ``signer``
+    sees them (``profiles.sso_peers``). Profile names are in config file
+    order."""
+
+    # The profiles the group's credential is for: each gets
+    # credential_daemon = credential_name when the group is in the
+    # credential daemon.
+    eligible: tuple = ()
+    # The eligible profiles that already name the group's credential.
+    in_daemon: tuple = ()
+    # Profiles that could be eligible but name another credential, such as
+    # login.dev: they get no pointer.
+    other_credential: tuple = ()
+    # The credential the signing profile names and the sign-in replaces,
+    # or None.
+    signer_replaces: object = None
+    # The name the group's credential has in the credential daemon.
+    credential_name: str = None
+    # (profile, profiles.BrokenPointer) when tools refuse the signing
+    # profile's credential_daemon, such as credential_daemon = my keys;
+    # else None.
+    broken_signer: object = None
+
+
 # A group of profiles that share one SSO sign-in. A group class has the
 # attributes SessionGroup has; each kind of SSO profile config gets its own
 # class (profiles.sso_group picks it).

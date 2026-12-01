@@ -26,6 +26,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     Mode,
+    SectionKind,
     Source,
     Storage,
     WritePlan,
@@ -164,13 +165,21 @@ class CredentialStorage:
 
     def values_for_write(self, choice):
         """The ``WritePlan`` for ``choice``: a new answer, as config values
-        for the profile, to write in the same update as the rest of the
-        profile, so a failed write leaves no profile with only the
-        answer."""
-        values = {}
+        for the section that holds it. For the profile, they go in the same
+        update as the rest of the profile, so a failed write leaves no
+        profile with only the answer; for another section, such as an
+        sso-session, in ``other_sections``."""
+        answer = {}
         if choice.new_answer:
-            values[CREDENTIAL_STORAGE] = choice.storage.value
-        return WritePlan(choice.profile, values)
+            answer[CREDENTIAL_STORAGE] = choice.storage.value
+        section = choice.target.answer_section
+        if section.kind is SectionKind.PROFILE:
+            return WritePlan(choice.profile, answer)
+        # The answer goes where it's read: for aws sso login --profile dev
+        # with sso_session = acme, credential_storage goes in
+        # [sso-session acme], not [profile dev].
+        other_sections = {section: answer} if answer else {}
+        return WritePlan(choice.profile, {}, other_sections)
 
     def storage_line(self, choice):
         """The lines for a sign-in's summary that say where the

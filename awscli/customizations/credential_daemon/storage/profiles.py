@@ -30,19 +30,49 @@ from awscli.customizations.credential_daemon.storage.setting import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
+    Kind,
     Mode,
     Section,
     SectionKind,
+    SessionGroup,
     normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
 
 
-def answer_section(profile_name, config):
-    """The section that holds ``profile_name``'s credential_storage answer:
-    the profile itself. ``config`` is the profile's config, for profiles
-    whose answer is kept in another section."""
+def answer_section(profile_name, config, kind=Kind.SESSION):
+    """The section that holds ``profile_name``'s credential_storage answer
+    for a command of ``kind``. ``config`` is the profile's config.
+
+    For aws login and aws configure's keys, the profile itself. For an SSO
+    sign-in, the section its group keeps the answer in, such as
+    ``[sso-session acme]``; for a profile in no SSO group, the profile.
+    """
+    # aws login and aws configure keep the profile's own answer, even on
+    # an SSO profile. For example, aws configure --profile dev writes keys
+    # to [profile dev] with sso_session = acme, and tools then ignore them
+    # for the SSO sign-in; the session's answer would move them and every
+    # other profile on the session.
+    if kind is Kind.SSO:
+        group = sso_group(config)
+        if group is not None:
+            return group.answer_section(profile_name)
     return Section(SectionKind.PROFILE, profile_name)
+
+
+def sso_group(config):
+    """The ``SsoGroup`` the profile with ``config`` signs in with, or None
+    for a profile that isn't in one. The one reader of which kind of SSO
+    profile this is."""
+    name = config.get('sso_session')
+    # [profile dev] with sso_session = acme signs in through
+    # [sso-session acme], even before that section exists: aws configure
+    # sso writes it, and aws sso login refuses a session that isn't there
+    # before anything is decided. An empty value, or a dict (an indented
+    # line after the key), is in no group, as upstream treats it.
+    if isinstance(name, str) and name.strip():
+        return SessionGroup(name)
+    return None
 
 
 @dataclass(frozen=True)
@@ -129,17 +159,20 @@ def _sso_profile_config(profile_name, config, loaded_config):
         )
 
 
-def read_target(session, profile_name, environ=None):
+def read_target(session, profile_name, environ=None, mode=Mode()):
     """The ``StorageTarget`` for ``profile_name`` (None is the default
-    profile): what its storage decision reads, from both files and
-    ``environ`` (default ``os.environ``)."""
+    profile): what its storage decision for a command with ``mode`` reads,
+    from both files and ``environ`` (default ``os.environ``)."""
     profile_name = profile_or_default(profile_name)
     config = profile_config(session, profile_name)
-    section = answer_section(profile_name, config)
+    section = answer_section(profile_name, config, mode.kind)
     env_raw, saved_raw, where = raw_setting(session, section, environ)
     sso_key = None
     if is_sso_profile_without_role(config):
         sso_key = _sso_without_role_key(config)
+    # Only an SSO sign-in reads the group: aws login and aws configure
+    # keys decide on the profile alone.
+    group = sso_group(config) if mode.kind is Kind.SSO else None
     return StorageTarget(
         profile=profile_name,
         answer_section=section,
@@ -148,6 +181,7 @@ def read_target(session, profile_name, environ=None):
         where=where,
         own_key=CREDENTIAL_DAEMON_KEY in config,
         sso_without_role_key=sso_key,
+        group=group,
     )
 
 
@@ -163,7 +197,7 @@ def decide_profile(session, profile_name, environ=None, mode=Mode()):
     """The ``Decision`` for ``profile_name``'s credentials, without asking
     (``decide``). A refusal is in the decision, not raised
     (``messages.raise_if_refused``)."""
-    return decide(read_target(session, profile_name, environ), mode)
+    return decide(read_target(session, profile_name, environ, mode), mode)
 
 
 def expanded_path(session, variable):

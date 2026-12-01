@@ -407,6 +407,49 @@ def note_copy_left_uninstalled(
     )
 
 
+def warn_if_sso_session_live(name, result):
+    """Warn when SSO didn't end the session that ``credential/logout``
+    signed out of credential ``name``, so it may still be live.
+
+    ``result`` is the ``LogoutResult``. The sign-out here still worked, so
+    this changes no exit code. Nothing is printed for any other result.
+    """
+    # For example, the portal can't be reached when aws sso logout signs
+    # sso.acme out: the credential daemon has dropped its tokens, but the
+    # SSO session may still be live in the browser, so say where to end it.
+    if not result.provider_failed:
+        return
+    message = (
+        f"warning: signed out of '{strip_control_characters(name)}' in the "
+        f"{CREDENTIAL_DAEMON}, but SSO didn't end its session, which may "
+        'still be live.'
+    )
+    start_url = _capped(strip_control_characters(result.start_url or ''))
+    if start_url:
+        message += f' To end it, sign out at {start_url}.'
+    expires_at = _capped(
+        strip_control_characters(result.access_token_expires_at or '')
+    )
+    if expires_at:
+        message += (
+            f' The access token stays valid until {expires_at}; the SSO '
+            'session may last longer.'
+        )
+    uni_print(f'{message}\n', sys.stderr)
+
+
+# The most of a value the credential daemon sent that a line shows.
+_SHOWN_MAX = 200
+
+
+def _capped(text):
+    # A value the credential daemon sent can be any length; a line shows
+    # the start of it.
+    if len(text) <= _SHOWN_MAX:
+        return text
+    return f'{text[:_SHOWN_MAX]}...'
+
+
 def moved_out_message(subject, where):
     """What to say when ``subject``, such as ``the keys for 'ci'``, moved
     back to files at ``where`` and its copy in the credential daemon was

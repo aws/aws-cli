@@ -31,6 +31,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     refuse_shadowed_sections,
     sso_group,
 )
+from awscli.customizations.credential_daemon.storage.sso_cache import (
+    token_file_exists,
+)
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     FILE,
@@ -42,10 +45,12 @@ from awscli.customizations.credential_daemon.storage.values import (
     Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
+from awscli.customizations.sso import utils as sso_utils
 from awscli.customizations.sso.credential_daemon import (
     SSOSignIn,
     refuses_redirect_port,
 )
+from awscli.customizations.sso.file_move import MoveIn, MoveOut
 from awscli.customizations.utils import uni_print
 
 
@@ -56,8 +61,9 @@ class SsoWrites:
     ``sections`` maps each ``Section`` to the values written there, in the
     order they're written; a value of None removes the key. ``after`` is
     the steps to run after the write, in order: each has ``release()``,
-    which says what it did and returns 1 if it left something behind,
-    else 0.
+    which returns 1 if it left something behind, else 0. A step may also
+    have ``lines`` and ``notes``, what it did and what it kept or left,
+    which the summary prints.
     """
 
     sections: dict = field(default_factory=dict)
@@ -174,8 +180,61 @@ def keep_session_on_files(flow, choice, writes):
     return None
 
 
+def move_in(flow, choice, writes):
+    """Through the credential daemon, when a sign-in with files left the
+    group's token file: delete it, with the client registration and the
+    pointed profiles' cached role credentials, once the write worked."""
+    # For example, acme signed in with files before, and now says daemon:
+    # ~/.aws/sso/cache keeps a plaintext token and client secret that no
+    # profile reads once they point at sso.acme. A file that can't be
+    # deleted is named and exits 1. The token file goes last, so while
+    # it's left the next sign-in through the credential daemon tries
+    # again.
+    if choice.storage is not Storage.DAEMON:
+        return None
+    if not token_file_exists(choice.target.group, flow.token_dir()):
+        return None
+    return MoveIn(
+        flow.session, choice.target, flow.token_dir(), flow.credentials_dir()
+    )
+
+
+def move_out(flow, choice, writes):
+    """With files, when profiles point at the group's credential: remove
+    the pointers in the write, then sign the credential out of the
+    credential daemon."""
+    # For example, credential_storage = file on acme after it was in the
+    # credential daemon, or a session that gained extra scopes or a profile
+    # that reads its token: dev and prod drop credential_daemon = sso.acme
+    # and read the token file this sign-in writes, and sso.acme is signed
+    # out. Also under AWS_CREDENTIAL_STORAGE=file, which saves no answer:
+    # the move itself is lasting. A sign-in through the profile that reads
+    # the token, such as aws sso login --profile ci with only sso_session =
+    # acme, moves acme out too, as one through dev does.
+    #
+    # The pointer removals are the plan's last sections, so a write that
+    # fails leaves at least one pointer, and the next sign-in moves the
+    # session out again.
+    target = choice.target
+    peers = target.peers
+    if choice.storage is not Storage.FILE or not peers.in_daemon:
+        return None
+    for profile in peers.in_daemon:
+        writes.add(
+            Section(SectionKind.PROFILE, profile),
+            {CREDENTIAL_DAEMON_KEY: None},
+        )
+    return MoveOut(flow.session, target, client=flow.sign_in_backend.client())
+
+
 # In order: later planners can update the values earlier ones added.
-PLANNERS = (save_answer, keep_session_on_files, point_profiles)
+PLANNERS = (
+    save_answer,
+    keep_session_on_files,
+    point_profiles,
+    move_in,
+    move_out,
+)
 
 
 class SSOStorageFlow:
@@ -183,13 +242,32 @@ class SSOStorageFlow:
     writes, signs in through the credential daemon, and writes them."""
 
     def __init__(
-        self, session, storage=None, sign_in=None, config_writer=None
+        self,
+        session,
+        storage=None,
+        sign_in=None,
+        config_writer=None,
+        token_dir=None,
+        credentials_dir=None,
     ):
         self.session = session
         self.storage = storage or CredentialStorage(session)
         self.sign_in_backend = sign_in or SSOSignIn(session)
         self._config_writer = config_writer or ConfigFileWriter()
         self._existing = False
+        self._token_dir = token_dir
+        self._credentials_dir = credentials_dir
+
+    def token_dir(self):
+        """Where a sign-in with files caches the SSO token and client
+        registration."""
+        # Read from the sso commands' setting each time, as they read it.
+        return self._token_dir or sso_utils.SSO_TOKEN_DIR
+
+    def credentials_dir(self):
+        """Where the CLI caches the role credentials a sign-in with files
+        gets."""
+        return self._credentials_dir or sso_utils.AWS_CREDS_CACHE_DIR
 
     def choose(
         self,
@@ -322,6 +400,11 @@ class SSOStorageFlow:
         if saved_line is not None:
             out.append(saved_line)
         out.extend(writes.changed)
+        # The moved lines, after what the write changed, and what a move
+        # kept or left.
+        for step in writes.after:
+            out.extend(getattr(step, 'lines', ()))
+            err.extend(getattr(step, 'notes', ()))
         return out, err
 
     def _write(self, section, values):

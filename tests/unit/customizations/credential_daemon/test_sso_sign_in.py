@@ -40,6 +40,7 @@ from awscli.customizations.sso.credential_daemon import (
     refuses_redirect_port,
     sign_in_failed_message,
 )
+from awscli.customizations.sso.file_move import MoveIn, MoveOut
 from awscli.customizations.sso.storage_flow import (
     SSOStorageFlow,
     SsoWrites,
@@ -496,11 +497,14 @@ def flow(writer=None):
     session = mock.Mock()
     session.full_config = {'profiles': {}}
     session.get_config_variable.return_value = '/tmp/x/config'
+    # Never the real ~/.aws caches: a move in deletes files there.
     return SSOStorageFlow(
         session,
         storage=FakeStorage(),
         sign_in=mock.Mock(),
         config_writer=writer or mock.Mock(),
+        token_dir='/nonexistent/sso-cache',
+        credentials_dir='/nonexistent/cli-cache',
     )
 
 
@@ -581,6 +585,49 @@ class TestPlan:
             assert writes.sections == {}
             assert writes.changed == []
 
+    def test_a_move_out_removes_the_pointers(self):
+        writes = flow().plan(
+            choice(storage=Storage.FILE, new_answer=False, in_daemon=('dev',))
+        )
+        assert writes.sections == {
+            Section(SectionKind.PROFILE, 'dev'): {'credential_daemon': None}
+        }
+        assert [type(step) for step in writes.after] == [MoveOut]
+
+    def test_a_move_out_needs_a_pointed_profile(self):
+        writes = flow().plan(choice(storage=Storage.FILE, new_answer=False))
+        assert writes.after == []
+
+    def test_the_token_reader_signing_in_moves_out(self):
+        # aws sso login --profile ci, where ci reads the session's token:
+        # dev's pointer is removed and sso.acme signed out, as through dev.
+        from dataclasses import replace
+
+        t = replace(
+            target(profile='ci', in_daemon=('dev',)),
+            sso_without_role_key='sso_session',
+        )
+        c = Choice(
+            Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.TOKEN_READER
+        )
+        writes = flow().plan(c)
+        assert writes.sections == {
+            Section(SectionKind.PROFILE, 'dev'): {'credential_daemon': None}
+        }
+        assert [type(step) for step in writes.after] == [MoveOut]
+
+    def test_a_move_in_needs_the_token_file(self, tmp_path):
+        f = flow()
+        f._token_dir = str(tmp_path)
+        assert not any(
+            isinstance(step, MoveIn) for step in f.plan(choice()).after
+        )
+        (tmp_path / f'{ACME.cache_key()}.json').write_text('{}')
+        assert any(isinstance(step, MoveIn) for step in f.plan(choice()).after)
+        # Not with files.
+        writes = f.plan(choice(storage=Storage.FILE))
+        assert not any(isinstance(step, MoveIn) for step in writes.after)
+
     def test_a_refused_write_stops_the_plan(self):
         self.refuse.side_effect = ShadowedWriteError('shadowed')
         with pytest.raises(ShadowedWriteError):
@@ -623,7 +670,7 @@ class TestFinish:
     ):
         writer = mock.Mock()
         writer.update_config.side_effect = [None, OSError('disk full')]
-        step = mock.Mock()
+        step = mock.Mock(spec=['release'])
         writes = SsoWrites(
             sections={
                 ACME_SECTION: {'credential_storage': 'daemon'},
@@ -660,3 +707,18 @@ class TestFinish:
         step = mock.Mock()
         step.release.return_value = 1
         assert flow().finish(choice(), SsoWrites(after=[step])) == 1
+
+
+class TestMovedInLine:
+    def test_names_what_was_deleted(self):
+        from awscli.customizations.sso.file_move import moved_in_line
+
+        assert moved_in_line("sso-session 'acme'", []) == (
+            "Moved sso-session 'acme' into the credential daemon."
+        )
+        assert moved_in_line(
+            "sso-session 'a\x1bcme'", ['files in ~/.aws/sso/cache']
+        ) == (
+            "Moved sso-session 'acme' into the credential daemon and deleted "
+            'its files in ~/.aws/sso/cache.'
+        )

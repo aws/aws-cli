@@ -175,6 +175,18 @@ PLUGIN_REGISTRY = {
             'register_modify_put_configuration_recorder',
         )
     ],
+    'building-argument-table.context.execute-sql': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
+    'building-argument-table.context.get-curation-policy': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
+    'building-argument-table.context.get-ontology': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
+    'building-argument-table.context.search-agent-context': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
     'building-argument-table.controltower.create-landing-zone': [
         ('awscli.customizations.argrename', 'register_arg_renames')
     ],
@@ -603,6 +615,9 @@ PLUGIN_REGISTRY = {
         ('awscli.customizations.wizard.commands', 'register_wizard_commands')
     ],
     'building-command-table.connecthealth': [
+        ('awscli.customizations.removals', 'register_removals')
+    ],
+    'building-command-table.context': [
         ('awscli.customizations.removals', 'register_removals')
     ],
     'building-command-table.datapipeline': [

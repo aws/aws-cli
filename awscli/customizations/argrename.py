@@ -111,6 +111,10 @@ ARGUMENT_RENAMES = {
     'opensearchmemory.search-memories.query': 'search-query',
     'opensearchmemory.search-events.query': 'search-query',
     'rtbfabric.get-available-module-version.version': 'module-version',
+    'context.execute-sql.query': 'sql-query',
+    'context.search-agent-context.query': 'search-query',
+    'context.get-ontology.version': 'ontology-version',
+    'context.get-curation-policy.version': 'curation-policy-version',
 }
 
 # Same format as ARGUMENT_RENAMES, but instead of renaming the arguments,

@@ -50,6 +50,18 @@ Output::
     Credentials will expire at 2023-05-19 18:06:10 UTC
     To use these credentials, specify --profile session-12345 when running AWS CLI commands
 
+**Example 4: To start an MFA session for keys in the credential daemon**
+
+The following ``mfa-login`` example starts an MFA session for a profile whose access keys are stored in the credential daemon with an MFA device. The credential daemon serves the session's credentials to the profile, and nothing is written to disk. ::
+
+    aws configure mfa-login \
+        --profile dev
+
+Output::
+
+    MFA token code: 123456
+    MFA session started for profile 'dev' in the credential daemon. It expires at 2023-05-19 18:06:10 UTC.
+
 **Note:** This command currently supports only hardware or software based one-time password (OTP) authenticators. Passkeys and U2F devices are not currently supported.
 
 For more information, see `AWS Multi-factor authentication in IAM <https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa.html>`__ in the *IAM User Guide*.

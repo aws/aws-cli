@@ -28,7 +28,7 @@
         {"shape":"LimitExceededException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Creates an Amazon Data Lifecycle Manager lifecycle policy. Amazon Data Lifecycle Manager supports the following policy types:</p> <ul> <li> <p>Custom EBS snapshot policy</p> </li> <li> <p>Custom EBS-backed AMI policy</p> </li> <li> <p>Cross-account copy event policy</p> </li> <li> <p>Default policy for EBS snapshots</p> </li> <li> <p>Default policy for EBS-backed AMIs</p> </li> </ul> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/policy-differences.html\"> Default policies vs custom policies</a>.</p> <important> <p>If you create a default policy, you can specify the request parameters either in the request body, or in the PolicyDetails request structure, but not both.</p> </important>"
+      "documentation":"<p>Creates an Amazon Data Lifecycle Manager lifecycle policy. Amazon Data Lifecycle Manager supports the following policy types:</p> <ul> <li> <p>Custom EBS snapshot policy</p> </li> <li> <p>Custom EBS-backed AMI policy</p> </li> <li> <p>Cross-account copy event policy</p> </li> <li> <p>Default policy for EBS snapshots</p> </li> <li> <p>Default policy for EBS-backed AMIs</p> </li> <li> <p>MultiAvailabilityZone policy for EBS snapshots</p> </li> </ul> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/policy-differences.html\"> Default policies vs custom policies</a>.</p> <important> <p>If you create a default policy, you can specify the request parameters either in the request body, or in the PolicyDetails request structure, but not both.</p> <p>If you create a MultiAvailabilityZone policy, specify the request parameters in the request body. You can't use the PolicyDetails request structure.</p> </important>"
     },
     "DeleteLifecyclePolicy":{
       "name":"DeleteLifecyclePolicy",
@@ -87,7 +87,8 @@
       "errors":[
         {"shape":"InternalServerException"},
         {"shape":"InvalidRequestException"},
-        {"shape":"ResourceNotFoundException"}
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"LimitExceededException"}
       ],
       "documentation":"<p>Lists the tags for the specified resource.</p>"
     },
@@ -102,7 +103,8 @@
       "errors":[
         {"shape":"InternalServerException"},
         {"shape":"InvalidRequestException"},
-        {"shape":"ResourceNotFoundException"}
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"LimitExceededException"}
       ],
       "documentation":"<p>Adds the specified tags to the specified resource.</p>"
     },
@@ -117,7 +119,8 @@
       "errors":[
         {"shape":"InternalServerException"},
         {"shape":"InvalidRequestException"},
-        {"shape":"ResourceNotFoundException"}
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"LimitExceededException"}
       ],
       "documentation":"<p>Removes the specified tags from the specified resource.</p>"
     },
@@ -225,7 +228,32 @@
       "type":"string",
       "max":2048,
       "min":0,
-      "pattern":"arn:aws(-[a-z]{1,3}){0,2}:kms:([a-z]+-){2,3}\\d:\\d+:key/.*"
+      "pattern":"arn:aws(-[a-z]{1,4}){0,2}:kms:([a-z]+-){2,3}\\d:\\d+:key/.*"
+    },
+    "CopyInterval":{
+      "type":"structure",
+      "required":[
+        "Interval",
+        "IntervalUnit"
+      ],
+      "members":{
+        "Interval":{
+          "shape":"Interval",
+          "documentation":"<p>The interval between copies, in the unit that you specify for <code>IntervalUnit</code>.</p>"
+        },
+        "IntervalUnit":{
+          "shape":"CopyIntervalUnitValues",
+          "documentation":"<p>The unit of time for the copy interval.</p> <ul> <li> <p> <code>HOURS</code>; The interval is specified in hours.</p> </li> <li> <p> <code>DAYS</code>; The interval is specified in days.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p> <b>[MultiAvailabilityZone policies only]</b> Specifies the interval at which the policy copies snapshots to the destination Regions.</p>"
+    },
+    "CopyIntervalUnitValues":{
+      "type":"string",
+      "enum":[
+        "HOURS",
+        "DAYS"
+      ]
     },
     "CopyTags":{"type":"boolean"},
     "CopyTagsNullable":{"type":"boolean"},
@@ -260,7 +288,7 @@
         },
         "PolicyDetails":{
           "shape":"PolicyDetails",
-          "documentation":"<p>The configuration details of the lifecycle policy.</p> <important> <p>If you create a default policy, you can specify the request parameters either in the request body, or in the PolicyDetails request structure, but not both.</p> </important>"
+          "documentation":"<p>The configuration details of the lifecycle policy.</p> <important> <p>If you create a default policy, you can specify the request parameters either in the request body, or in the PolicyDetails request structure, but not both.</p> <p>If you create a MultiAvailabilityZone policy, specify the request parameters in the request body. You can't use the PolicyDetails request structure.</p> </important>"
         },
         "Tags":{
           "shape":"TagMap",
@@ -269,6 +297,10 @@
         "DefaultPolicy":{
           "shape":"DefaultPolicyTypeValues",
           "documentation":"<p> <b>[Default policies only]</b> Specify the type of default policy to create.</p> <ul> <li> <p>To create a default policy for EBS snapshots, that creates snapshots of all volumes in the Region that do not have recent backups, specify <code>VOLUME</code>.</p> </li> <li> <p>To create a default policy for EBS-backed AMIs, that creates EBS-backed AMIs from all instances in the Region that do not have recent backups, specify <code>INSTANCE</code>.</p> </li> </ul>"
+        },
+        "PolicyClass":{
+          "shape":"PolicyClassValues",
+          "documentation":"<p>Specifies the class of the lifecycle policy. A policy's class defines its overall behavior, including target selection, cadence, and retention. Currently, the only supported class is:</p> <ul> <li> <p> <code>MULTI_AVAILABILITY_ZONE_POLICY</code> - Creates a MultiAvailabilityZone policy that takes a snapshot of each Multi-AZ volume every 15 minutes and retains only the most recent completed snapshot. If a snapshot takes longer than 15 minutes, the policy creates the next snapshot as soon as the previous one completes. MultiAvailabilityZone policies create EBS snapshots only. They do not create EBS-backed AMIs. You can create one MultiAvailabilityZone policy per Region.</p> </li> </ul>"
         },
         "CreateInterval":{
           "shape":"CreateInterval",
@@ -280,7 +312,7 @@
         },
         "CopyTags":{
           "shape":"CopyTagsNullable",
-          "documentation":"<p> <b>[Default policies only]</b> Indicates whether the policy should copy tags from the source resource to the snapshot or AMI. If you do not specify a value, the default is <code>false</code>.</p> <p>Default: false</p>"
+          "documentation":"<p> <b>[Default and MultiAvailabilityZone policies only]</b> Indicates whether the policy should copy tags from the source resource to the snapshot or AMI. If you do not specify a value, the default is <code>false</code>.</p> <p>Default: false</p>"
         },
         "ExtendDeletion":{
           "shape":"ExtendDeletion",
@@ -288,11 +320,15 @@
         },
         "CrossRegionCopyTargets":{
           "shape":"CrossRegionCopyTargetList",
-          "documentation":"<p> <b>[Default policies only]</b> Specifies destination Regions for snapshot or AMI copies. You can specify up to 3 destination Regions. If you do not want to create cross-Region copies, omit this parameter.</p>"
+          "documentation":"<p> <b>[Default policies only]</b> Specifies destination Regions for snapshot or AMI copies. You can specify up to 3 destination Regions. If you do not want to create cross-Region copies, omit this parameter.</p> <p> <b>[MultiAvailabilityZone policies only]</b> Use <code>CrossRegionCopyConfiguration</code> instead.</p>"
+        },
+        "CrossRegionCopyConfiguration":{
+          "shape":"CrossRegionCopyConfiguration",
+          "documentation":"<p> <b>[MultiAvailabilityZone policies only]</b> Specifies cross-Region copy settings for the policy. You can copy each snapshot to up to 3 destination Regions, at a minimum copy interval of 1 hour. If you do not want to create cross-Region copies, omit this parameter.</p>"
         },
         "Exclusions":{
           "shape":"Exclusions",
-          "documentation":"<p> <b>[Default policies only]</b> Specifies exclusion parameters for volumes or instances for which you do not want to create snapshots or AMIs. The policy will not create snapshots or AMIs for target resources that match any of the specified exclusion parameters.</p>"
+          "documentation":"<p> <b>[Default and MultiAvailabilityZone policies only]</b> Specifies exclusion parameters for volumes or instances for which you do not want to create snapshots or AMIs. The policy will not create snapshots or AMIs for target resources that match any of the specified exclusion parameters.</p>"
         }
       }
     },
@@ -326,7 +362,7 @@
         },
         "CronExpression":{
           "shape":"CronExpression",
-          "documentation":"<p>The schedule, as a Cron expression. The schedule interval must be between 1 hour and 1 year. For more information, see the <a href=\"https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cron-expressions.html\">Cron expressions reference</a> in the <i>Amazon EventBridge User Guide</i>.</p>"
+          "documentation":"<p>The schedule, as a Cron expression. The schedule interval must be between 1 hour and 1 year. For more information, see the <a href=\"https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-scheduled-rule-pattern.html\">Cron and rate expressions</a> in the <i>Amazon EventBridge User Guide</i>.</p>"
         },
         "Scripts":{
           "shape":"ScriptsList",
@@ -366,6 +402,20 @@
       "max":3,
       "min":0
     },
+    "CrossRegionCopyConfiguration":{
+      "type":"structure",
+      "members":{
+        "CopyInterval":{
+          "shape":"CopyInterval",
+          "documentation":"<p>Specifies how often the policy copies snapshots to the destination Regions. The first cross-Region copy is created after the first snapshot of the volume completes in-region. After that, the policy copies cross-Region at the specified interval, each time copying the most recent completed snapshot of the volume.</p>"
+        },
+        "Destinations":{
+          "shape":"CrossRegionCopyDestinationList",
+          "documentation":"<p>The destination Regions for the snapshot copies, specified as a list of <code>CrossRegionCopyTarget</code>. You can specify up to 3 destinations. You can specify each Region only once, and you can't specify the Region in which the policy is created.</p>"
+        }
+      },
+      "documentation":"<p> <b>[MultiAvailabilityZone policies only]</b> Specifies the cross-Region copy settings for a MultiAvailabilityZone policy, including the copy interval and destination Regions.</p>"
+    },
     "CrossRegionCopyDeprecateRule":{
       "type":"structure",
       "members":{
@@ -379,6 +429,12 @@
         }
       },
       "documentation":"<p> <b>[Custom AMI policies only]</b> Specifies an AMI deprecation rule for cross-Region AMI copies created by an AMI policy.</p>"
+    },
+    "CrossRegionCopyDestinationList":{
+      "type":"list",
+      "member":{"shape":"CrossRegionCopyTarget"},
+      "max":3,
+      "min":1
     },
     "CrossRegionCopyRetainRule":{
       "type":"structure",
@@ -443,7 +499,7 @@
           "documentation":"<p>The target Region, for example <code>us-east-1</code>.</p>"
         }
       },
-      "documentation":"<p> <b>[Default policies only]</b> Specifies a destination Region for cross-Region copy actions.</p>"
+      "documentation":"<p> <b>[Default and MultiAvailabilityZone policies only]</b> Specifies a destination Region for cross-Region copy actions.</p>"
     },
     "CrossRegionCopyTargetList":{
       "type":"list",
@@ -554,7 +610,7 @@
       "members":{
         "Type":{
           "shape":"EventSourceValues",
-          "documentation":"<p>The source of the event. Currently only managed CloudWatch Events rules are supported.</p>"
+          "documentation":"<p>The source of the event. Currently only managed Amazon EventBridge (formerly known as Amazon CloudWatch) events are supported.</p>"
         },
         "Parameters":{
           "shape":"EventParameters",
@@ -596,18 +652,18 @@
       "members":{
         "ExcludeBootVolumes":{
           "shape":"ExcludeBootVolumes",
-          "documentation":"<p> <b>[Default policies for EBS snapshots only]</b> Indicates whether to exclude volumes that are attached to instances as the boot volume. If you exclude boot volumes, only volumes attached as data (non-boot) volumes will be backed up by the policy. To exclude boot volumes, specify <code>true</code>.</p>"
+          "documentation":"<p> <b>[Default and MultiAvailabilityZone policies for EBS snapshots only]</b> Indicates whether to exclude volumes that are attached to instances as the boot volume. If you exclude boot volumes, only volumes attached as data (non-boot) volumes will be backed up by the policy. To exclude boot volumes, specify <code>true</code>.</p>"
         },
         "ExcludeVolumeTypes":{
           "shape":"ExcludeVolumeTypesList",
-          "documentation":"<p> <b>[Default policies for EBS snapshots only]</b> Specifies the volume types to exclude. Volumes of the specified types will not be targeted by the policy.</p>"
+          "documentation":"<p> <b>[Default and MultiAvailabilityZone policies for EBS snapshots only]</b> Specifies the volume types to exclude. Volumes of the specified types will not be targeted by the policy.</p>"
         },
         "ExcludeTags":{
           "shape":"ExcludeTagsList",
-          "documentation":"<p> <b>[Default policies for EBS-backed AMIs only]</b> Specifies whether to exclude volumes that have specific tags. </p>"
+          "documentation":"<p> <b>[Default and MultiAvailabilityZone policies only]</b> Specifies the tags of the volumes or instances to exclude. Resources that have any of the specified tags are not targeted by the policy.</p>"
         }
       },
-      "documentation":"<p> <b>[Default policies only]</b> Specifies exclusion parameters for volumes or instances for which you do not want to create snapshots or AMIs. The policy will not create snapshots or AMIs for target resources that match any of the specified exclusion parameters.</p>"
+      "documentation":"<p> <b>[Default and MultiAvailabilityZone policies only]</b> Specifies exclusion parameters for volumes or instances for which you do not want to create snapshots or AMIs. The policy will not create snapshots or AMIs for target resources that match any of the specified exclusion parameters.</p>"
     },
     "ExecuteOperationOnScriptFailure":{"type":"boolean"},
     "ExecutionHandler":{
@@ -624,7 +680,7 @@
       "type":"string",
       "max":2048,
       "min":0,
-      "pattern":"arn:aws(-[a-z]{1,3}){0,2}:iam::\\d+:role/.*"
+      "pattern":"arn:aws(-[a-z]{1,4}){0,2}:iam::\\d+:role/.*"
     },
     "ExtendDeletion":{"type":"boolean"},
     "FastRestoreRule":{
@@ -691,6 +747,12 @@
           "documentation":"<p> <b>[Default policies only]</b> Specifies the type of default policy to get. Specify one of the following:</p> <ul> <li> <p> <code>VOLUME</code> - To get only the default policy for EBS snapshots</p> </li> <li> <p> <code>INSTANCE</code> - To get only the default policy for EBS-backed AMIs</p> </li> <li> <p> <code>ALL</code> - To get all default policies</p> </li> </ul>",
           "location":"querystring",
           "locationName":"defaultPolicyType"
+        },
+        "PolicyClass":{
+          "shape":"PolicyClassValues",
+          "documentation":"<p>Specifies the class of policies to get. A policy's class defines its overall behavior, including target selection, cadence, and retention. Currently, the only supported value is:</p> <ul> <li> <p> <code>MULTI_AVAILABILITY_ZONE_POLICY</code> - To get only the MultiAvailabilityZone policy.</p> </li> </ul>",
+          "location":"querystring",
+          "locationName":"policyClass"
         }
       }
     },
@@ -813,7 +875,11 @@
         },
         "DefaultPolicy":{
           "shape":"DefaultPolicy",
-          "documentation":"<p>Indicates whether the policy is a default lifecycle policy or a custom lifecycle policy.</p> <ul> <li> <p> <code>true</code> - the policy is a default policy.</p> </li> <li> <p> <code>false</code> - the policy is a custom policy.</p> </li> </ul>"
+          "documentation":"<p>Indicates whether the policy is a default lifecycle policy or a custom lifecycle policy.</p> <ul> <li> <p> <code>true</code> - the policy is a default policy.</p> </li> <li> <p> <code>false</code> - the policy is a custom policy or a MultiAvailabilityZone policy.</p> </li> </ul>"
+        },
+        "PolicyClass":{
+          "shape":"PolicyClassValues",
+          "documentation":"<p>The class of the lifecycle policy. Returned only for policies that have a class. Currently, the only value returned is <code>MULTI_AVAILABILITY_ZONE_POLICY</code>.</p>"
         }
       },
       "documentation":"<p>Information about a lifecycle policy.</p>"
@@ -844,6 +910,10 @@
         "DefaultPolicy":{
           "shape":"DefaultPolicy",
           "documentation":"<p> <b>[Default policies only]</b> The type of default policy. Values include:</p> <ul> <li> <p> <code>VOLUME</code> - Default policy for EBS snapshots</p> </li> <li> <p> <code>INSTANCE</code> - Default policy for EBS-backed AMIs</p> </li> </ul>"
+        },
+        "PolicyClass":{
+          "shape":"PolicyClassValues",
+          "documentation":"<p>The class of the lifecycle policy. Returned only for policies that have a class. Currently, the only value returned is <code>MULTI_AVAILABILITY_ZONE_POLICY</code>.</p>"
         }
       },
       "documentation":"<p>Summary information about a lifecycle policy.</p>"
@@ -923,7 +993,11 @@
       "type":"string",
       "max":2048,
       "min":0,
-      "pattern":"^arn:aws(-[a-z]{1,3}){0,2}:dlm:[A-Za-z0-9_/.-]{0,63}:\\d+:policy/[0-9A-Za-z_-]{1,128}$"
+      "pattern":"^arn:aws(-[a-z]{1,4}){0,2}:dlm:[A-Za-z0-9_/.-]{0,63}:\\d+:policy/[0-9A-Za-z_-]{1,128}$"
+    },
+    "PolicyClassValues":{
+      "type":"string",
+      "enum":["MULTI_AVAILABILITY_ZONE_POLICY"]
     },
     "PolicyDescription":{
       "type":"string",
@@ -968,11 +1042,11 @@
         },
         "PolicyLanguage":{
           "shape":"PolicyLanguageValues",
-          "documentation":"<p>The type of policy to create. Specify one of the following:</p> <ul> <li> <p> <code>SIMPLIFIED</code> To create a default policy.</p> </li> <li> <p> <code>STANDARD</code> To create a custom policy.</p> </li> </ul>"
+          "documentation":"<p>The type of policy to create. Specify one of the following:</p> <ul> <li> <p> <code>SIMPLIFIED</code> To create a default or MultiAvailabilityZone policy.</p> </li> <li> <p> <code>STANDARD</code> To create a custom policy.</p> </li> </ul>"
         },
         "ResourceType":{
           "shape":"ResourceTypeValues",
-          "documentation":"<p> <b>[Default policies only]</b> Specify the type of default policy to create.</p> <ul> <li> <p>To create a default policy for EBS snapshots, that creates snapshots of all volumes in the Region that do not have recent backups, specify <code>VOLUME</code>.</p> </li> <li> <p>To create a default policy for EBS-backed AMIs, that creates EBS-backed AMIs from all instances in the Region that do not have recent backups, specify <code>INSTANCE</code>.</p> </li> </ul>"
+          "documentation":"<p> <b>[Default policies only]</b> Specify the type of default policy to create.</p> <ul> <li> <p>To create a default policy for EBS snapshots, that creates snapshots of all volumes in the Region that do not have recent backups, specify <code>VOLUME</code>.</p> </li> <li> <p>To create a default policy for EBS-backed AMIs, that creates EBS-backed AMIs from all instances in the Region that do not have recent backups, specify <code>INSTANCE</code>.</p> </li> </ul> <p> <b>[MultiAvailabilityZone policies only]</b> For MultiAvailabilityZone policies, this value is always <code>VOLUME</code>.</p>"
         },
         "CreateInterval":{
           "shape":"CreateInterval",
@@ -984,11 +1058,15 @@
         },
         "CopyTags":{
           "shape":"CopyTagsNullable",
-          "documentation":"<p> <b>[Default policies only]</b> Indicates whether the policy should copy tags from the source resource to the snapshot or AMI. If you do not specify a value, the default is <code>false</code>.</p> <p>Default: false</p>"
+          "documentation":"<p> <b>[Default and MultiAvailabilityZone policies only]</b> Indicates whether the policy should copy tags from the source resource to the snapshot or AMI. If you do not specify a value, the default is <code>false</code>.</p> <p>Default: false</p>"
         },
         "CrossRegionCopyTargets":{
           "shape":"CrossRegionCopyTargetList",
-          "documentation":"<p> <b>[Default policies only]</b> Specifies destination Regions for snapshot or AMI copies. You can specify up to 3 destination Regions. If you do not want to create cross-Region copies, omit this parameter.</p>"
+          "documentation":"<p> <b>[Default policies only]</b> Specifies destination Regions for snapshot or AMI copies. You can specify up to 3 destination Regions. If you do not want to create cross-Region copies, omit this parameter.</p> <p> <b>[MultiAvailabilityZone policies only]</b> Use <code>CrossRegionCopyConfiguration</code> instead.</p>"
+        },
+        "CrossRegionCopyConfiguration":{
+          "shape":"CrossRegionCopyConfiguration",
+          "documentation":"<p> <b>[MultiAvailabilityZone policies only]</b> Specifies the cross-Region copy settings for the policy, including the copy interval and destination Regions.</p>"
         },
         "ExtendDeletion":{
           "shape":"ExtendDeletion",
@@ -996,7 +1074,7 @@
         },
         "Exclusions":{
           "shape":"Exclusions",
-          "documentation":"<p> <b>[Default policies only]</b> Specifies exclusion parameters for volumes or instances for which you do not want to create snapshots or AMIs. The policy will not create snapshots or AMIs for target resources that match any of the specified exclusion parameters.</p>"
+          "documentation":"<p> <b>[Default and MultiAvailabilityZone policies only]</b> Specifies exclusion parameters for volumes or instances for which you do not want to create snapshots or AMIs. The policy will not create snapshots or AMIs for target resources that match any of the specified exclusion parameters.</p>"
         }
       },
       "documentation":"<p>Specifies the configuration of a lifecycle policy.</p>"
@@ -1215,7 +1293,7 @@
     },
     "ScriptExecutionTimeout":{
       "type":"integer",
-      "max":120,
+      "max":300,
       "min":10
     },
     "ScriptMaximumRetryCount":{
@@ -1489,7 +1567,7 @@
         },
         "CopyTags":{
           "shape":"CopyTagsNullable",
-          "documentation":"<p> <b>[Default policies only]</b> Indicates whether the policy should copy tags from the source resource to the snapshot or AMI.</p>"
+          "documentation":"<p> <b>[Default and MultiAvailabilityZone policies only]</b> Indicates whether the policy should copy tags from the source resource to the snapshot or AMI.</p>"
         },
         "ExtendDeletion":{
           "shape":"ExtendDeletion",
@@ -1497,11 +1575,15 @@
         },
         "CrossRegionCopyTargets":{
           "shape":"CrossRegionCopyTargetList",
-          "documentation":"<p> <b>[Default policies only]</b> Specifies destination Regions for snapshot or AMI copies. You can specify up to 3 destination Regions. If you do not want to create cross-Region copies, omit this parameter.</p>"
+          "documentation":"<p> <b>[Default policies only]</b> Specifies destination Regions for snapshot or AMI copies. You can specify up to 3 destination Regions. If you do not want to create cross-Region copies, omit this parameter.</p> <p> <b>[MultiAvailabilityZone policies only]</b> Use <code>CrossRegionCopyConfiguration</code> instead.</p>"
+        },
+        "CrossRegionCopyConfiguration":{
+          "shape":"CrossRegionCopyConfiguration",
+          "documentation":"<p> <b>[MultiAvailabilityZone policies only]</b> Specifies a new <code>CrossRegionCopyConfiguration</code> for the policy. The value you specify replaces the existing <code>CrossRegionCopyConfiguration</code> on the policy. To stop creating cross-Region copies, specify an empty configuration (<code>{}</code>). To leave the existing configuration unchanged, omit this parameter.</p>"
         },
         "Exclusions":{
           "shape":"Exclusions",
-          "documentation":"<p> <b>[Default policies only]</b> Specifies exclusion parameters for volumes or instances for which you do not want to create snapshots or AMIs. The policy will not create snapshots or AMIs for target resources that match any of the specified exclusion parameters.</p>"
+          "documentation":"<p> <b>[Default and MultiAvailabilityZone policies only]</b> Specifies exclusion parameters for volumes or instances for which you do not want to create snapshots or AMIs. The policy will not create snapshots or AMIs for target resources that match any of the specified exclusion parameters.</p>"
         }
       }
     },

@@ -2497,7 +2497,7 @@
       "type": "string",
       "max": 255,
       "min": 0,
-      "pattern": "(us(-gov)?|ap|ca|cn|eu|eusc|sa|af|me|mx|il)-([a-z]{2}-)?(central|north|(north(?:east|west))|south|south(?:east|west)|east|west)-[0-9][a-z]"
+      "pattern": "(us(-gov)?|ap|ca|cn|eu|eusc|sa|af|me|mx|il)-([a-z]{2}-)?(central|north|(north(?:east|west))|south|south(?:east|west)|east|west)-[0-9](-[a-z]{3}-[0-9]+)?[a-z]"
     },
     "AwsRegion": {
       "type": "string",
@@ -3718,8 +3718,8 @@
     },
     "EbsVolumeID": {
       "type": "string",
-      "max": 19,
-      "min": 10,
+      "max": 21,
+      "min": 12,
       "pattern": "vol-([0-9a-fA-F]{8}|[0-9a-fA-F]{17})"
     },
     "ErrorDetail": {
@@ -5028,6 +5028,12 @@
       "box": true,
       "max": 1000,
       "min": 1
+    },
+    "MultiAzEnabledType": {
+      "type": "string",
+      "enum": [
+        "MULTI_AZ_ENABLED_VOLUME"
+      ]
     },
     "NetworkInterface": {
       "type": "structure",
@@ -6436,6 +6442,7 @@
         "GP2",
         "GP3",
         "IO1",
+        "IO2",
         "SC1",
         "ST1",
         "STANDARD"
@@ -6930,6 +6937,10 @@
         "agentVersion": {
           "shape": "AgentVersion",
           "documentation": "<p>The version of the DRS agent installed on the source server</p>"
+        },
+        "multiAzEnabledType": {
+          "shape": "MultiAzEnabledType",
+          "documentation": "<p>Specifies whether Multi-AZ is enabled for the source server.</p>"
         }
       }
     },

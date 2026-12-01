@@ -5941,6 +5941,16 @@
       "output":{"shape":"ExportVerifiedAccessInstanceClientConfigurationResult"},
       "documentation":"<p>Exports the client configuration for a Verified Access instance.</p>"
     },
+    "FailoverVolumes":{
+      "name":"FailoverVolumes",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"FailoverVolumesRequest"},
+      "output":{"shape":"FailoverVolumesResult"},
+      "documentation":"<p>Initiates a failover for a single Multi-Availability Zone (Multi-AZ) EBS volume, or fails over all Multi-AZ volumes that are attached to an instance and have their active replica in the instance's Availability Zone. During a failover, EBS promotes the standby replica to the active replica. After the failover, the volume's active and standby Availability Zones are swapped.</p> <p>Specify either a <code>VolumeId</code> or an <code>InstanceId</code>:</p> <ul> <li> <p> <code>VolumeId</code>: Fails over the specified volume.</p> </li> <li> <p> <code>InstanceId</code>: Fails over all Multi-AZ volumes that are attached to the instance and have their active replica in the instance's Availability Zone. The following attached volumes are not failed over:</p> <ul> <li> <p>Volumes that are not Multi-AZ volumes.</p> </li> <li> <p>Multi-AZ volumes whose standby replica is in the instance's Availability Zone.</p> </li> </ul> <p>When you specify <code>InstanceId</code>, all of the volumes fail over together, and the failover is crash-consistent across all of the volumes. The failover is atomic: either all of the volumes fail over, or none of them do.</p> </li> </ul>"
+    },
     "GetActiveVpnTunnelStatus":{
       "name":"GetActiveVpnTunnelStatus",
       "http":{
@@ -15813,6 +15823,11 @@
         "deleted"
       ]
     },
+    "CatchupProgress":{
+      "type":"integer",
+      "max":100,
+      "min":0
+    },
     "CertificateArn":{"type":"string"},
     "CertificateAuthentication":{
       "type":"structure",
@@ -17438,11 +17453,11 @@
         },
         "Iops":{
           "shape":"Integer",
-          "documentation":"<p>The number of I/O operations per second (IOPS) to provision for the volume copy. Required for <code>io1</code> and <code>io2</code> volumes. Optional for <code>gp3</code> volumes. Omit for all other volume types. Full provisioned IOPS performance can be achieved only once the volume copy is fully initialized. </p> <p>Valid ranges:</p> <ul> <li> <p>gp3: <code>3,000 </code>(<i>default</i>)<code> - 80,000</code> IOPS</p> </li> <li> <p>io1: <code>100 - 64,000</code> IOPS</p> </li> <li> <p>io2: <code>100 - 256,000</code> IOPS</p> </li> </ul> <note> <p> <a href=\"https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html\"> Instances built on the Nitro System</a> can support up to 256,000 IOPS. Other instances can support up to 32,000 IOPS.</p> </note>"
+          "documentation":"<p>The number of I/O operations per second (IOPS) to provision for the volume copy. Required for <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes. Optional for <code>gp3</code> and <code>gp3a</code> volumes. Omit for all other volume types. Full provisioned IOPS performance can be achieved only once the volume copy is fully initialized. </p> <p>Valid ranges:</p> <ul> <li> <p>gp3: <code>3,000 </code>(<i>default</i>)<code> - 80,000</code> IOPS</p> </li> <li> <p>gp3a: <code>1,000 - 80,000</code> IOPS. Default: <code>3,000</code> </p> </li> <li> <p>io1: <code>100 - 64,000</code> IOPS</p> </li> <li> <p>io2: <code>100 - 256,000</code> IOPS</p> </li> <li> <p>io2a: <code>100 - 256,000</code> IOPS</p> </li> </ul> <note> <p> <a href=\"https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html\"> Instances built on the Nitro System</a> can support up to 256,000 IOPS. Other instances can support up to 32,000 IOPS.</p> </note>"
         },
         "Size":{
           "shape":"Integer",
-          "documentation":"<p>The size of the volume copy, in GiBs. The size must be equal to or greater than the size of the source volume. If not specified, the size defaults to the size of the source volume.</p> <p>Maximum supported sizes:</p> <ul> <li> <p>gp2: <code>16,384</code> GiB</p> </li> <li> <p>gp3: <code>65,536</code> GiB</p> </li> <li> <p>io1: <code>16,384</code> GiB</p> </li> <li> <p>io2: <code>65,536</code> GiB</p> </li> <li> <p>st1 and sc1: <code>16,384</code> GiB</p> </li> <li> <p>standard: <code>1024</code> GiB</p> </li> </ul>"
+          "documentation":"<p>The size of the volume copy, in GiBs. The size must be equal to or greater than the size of the source volume. If not specified, the size defaults to the size of the source volume.</p> <p>Maximum supported sizes:</p> <ul> <li> <p>gp2: <code>16,384</code> GiB</p> </li> <li> <p>gp3: <code>65,536</code> GiB</p> </li> <li> <p>gp3a: <code>65,536</code> GiB</p> </li> <li> <p>io1: <code>16,384</code> GiB</p> </li> <li> <p>io2: <code>65,536</code> GiB</p> </li> <li> <p>io2a: <code>65,536</code> GiB</p> </li> <li> <p>st1 and sc1: <code>16,384</code> GiB</p> </li> <li> <p>standard: <code>1024</code> GiB</p> </li> </ul>"
         },
         "VolumeType":{
           "shape":"VolumeType",
@@ -17459,11 +17474,11 @@
         },
         "MultiAttachEnabled":{
           "shape":"Boolean",
-          "documentation":"<p>Indicates whether to enable Amazon EBS Multi-Attach for the volume copy. If you enable Multi-Attach, you can attach the volume to up to 16 Nitro instances in the same Availability Zone simultaneously. Supported with <code>io1</code> and <code>io2</code> volumes only. For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html\"> Amazon EBS Multi-Attach</a>.</p>"
+          "documentation":"<p>Indicates whether to enable Amazon EBS Multi-Attach for the volume copy. If you enable Multi-Attach, you can attach the volume to up to 16 Nitro instances in the same Availability Zone simultaneously. Supported with <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes only. For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html\"> Amazon EBS Multi-Attach</a>.</p>"
         },
         "Throughput":{
           "shape":"Integer",
-          "documentation":"<p>The throughput to provision for the volume copy, in MiB/s. Supported for <code>gp3</code> volumes only. Omit for all other volume types. Full provisioned throughput performance can be achieved only once the volume copy is fully initialized.</p> <p>Valid Range: <code>125 - 2000</code> MiB/s</p> <p/>"
+          "documentation":"<p>The throughput to provision for the volume copy, in MiB/s. Supported for <code>gp3</code> and <code>gp3a</code> volumes only. Omit for all other volume types. Full provisioned throughput performance can be achieved only once the volume copy is fully initialized.</p> <p>Valid Range: <code>125 - 2000</code> MiB/s</p> <p/>"
         },
         "ClientToken":{
           "shape":"String",
@@ -23494,7 +23509,7 @@
       "members":{
         "AvailabilityZone":{
           "shape":"AvailabilityZoneName",
-          "documentation":"<p>The ID of the Availability Zone in which to create the volume. For example, <code>us-east-1a</code>.</p> <p>Either <code>AvailabilityZone</code> or <code>AvailabilityZoneId</code> must be specified, but not both.</p>"
+          "documentation":"<p>The name of the Availability Zone in which to create the volume. For example, <code>us-east-1a</code>.</p> <p>Either <code>AvailabilityZone</code> or <code>AvailabilityZoneId</code> must be specified, but not both.</p>"
         },
         "AvailabilityZoneId":{
           "shape":"AvailabilityZoneId",
@@ -23507,7 +23522,7 @@
         },
         "Iops":{
           "shape":"Integer",
-          "documentation":"<p>The number of I/O operations per second (IOPS) to provision for the volume. Required for <code>io1</code> and <code>io2</code> volumes. Optional for <code>gp3</code> volumes. Omit for all other volume types. </p> <p>Valid ranges:</p> <ul> <li> <p>gp3: <code>3,000 </code>(<i>default</i>)<code> - 80,000</code> IOPS</p> </li> <li> <p>io1: <code>100 - 64,000</code> IOPS</p> </li> <li> <p>io2: <code>100 - 256,000</code> IOPS</p> </li> </ul> <note> <p> <a href=\"https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html\"> Instances built on the Nitro System</a> can support up to 256,000 IOPS. Other instances can support up to 32,000 IOPS.</p> </note>"
+          "documentation":"<p>The number of I/O operations per second (IOPS) to provision for the volume. Required for <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes. Optional for <code>gp3</code> and <code>gp3a</code> volumes. Omit for all other volume types. </p> <p>Valid ranges:</p> <ul> <li> <p>gp3: <code>3,000 </code>(<i>default</i>)<code> - 80,000</code> IOPS</p> </li> <li> <p>gp3a: <code>1,000 - 80,000</code> IOPS. Default: <code>3,000</code> </p> </li> <li> <p>io1: <code>100 - 64,000</code> IOPS</p> </li> <li> <p>io2: <code>100 - 256,000</code> IOPS</p> </li> <li> <p>io2a: <code>100 - 256,000</code> IOPS</p> </li> </ul> <note> <p> <a href=\"https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html\"> Instances built on the Nitro System</a> can support up to 256,000 IOPS. Other instances can support up to 32,000 IOPS.</p> </note>"
         },
         "KmsKeyId":{
           "shape":"KmsKeyId",
@@ -23519,7 +23534,7 @@
         },
         "Size":{
           "shape":"Integer",
-          "documentation":"<p>The size of the volume, in GiBs. You must specify either a snapshot ID or a volume size. If you specify a snapshot, the default is the snapshot size, and you can specify a volume size that is equal to or larger than the snapshot size.</p> <p>Valid sizes:</p> <ul> <li> <p>gp2: <code>1 - 16,384</code> GiB</p> </li> <li> <p>gp3: <code>1 - 65,536</code> GiB</p> </li> <li> <p>io1: <code>4 - 16,384</code> GiB</p> </li> <li> <p>io2: <code>4 - 65,536</code> GiB</p> </li> <li> <p>st1 and sc1: <code>125 - 16,384</code> GiB</p> </li> <li> <p>standard: <code>1 - 1024</code> GiB</p> </li> </ul>"
+          "documentation":"<p>The size of the volume, in GiBs. You must specify either a snapshot ID or a volume size. If you specify a snapshot, the default is the snapshot size, and you can specify a volume size that is equal to or larger than the snapshot size.</p> <p>Valid sizes:</p> <ul> <li> <p>gp2: <code>1 - 16,384</code> GiB</p> </li> <li> <p>gp3: <code>1 - 65,536</code> GiB</p> </li> <li> <p>gp3a: <code>1 - 65,536</code> GiB</p> </li> <li> <p>io1: <code>4 - 16,384</code> GiB</p> </li> <li> <p>io2: <code>4 - 65,536</code> GiB</p> </li> <li> <p>io2a: <code>4 - 65,536</code> GiB</p> </li> <li> <p>st1 and sc1: <code>125 - 16,384</code> GiB</p> </li> <li> <p>standard: <code>1 - 1024</code> GiB</p> </li> </ul>"
         },
         "SnapshotId":{
           "shape":"SnapshotId",
@@ -23527,7 +23542,7 @@
         },
         "VolumeType":{
           "shape":"VolumeType",
-          "documentation":"<p>The volume type. This parameter can be one of the following values:</p> <ul> <li> <p>General Purpose SSD: <code>gp2</code> | <code>gp3</code> </p> </li> <li> <p>Provisioned IOPS SSD: <code>io1</code> | <code>io2</code> </p> </li> <li> <p>Throughput Optimized HDD: <code>st1</code> </p> </li> <li> <p>Cold HDD: <code>sc1</code> </p> </li> <li> <p>Magnetic: <code>standard</code> </p> </li> </ul> <important> <p>Throughput Optimized HDD (<code>st1</code>) and Cold HDD (<code>sc1</code>) volumes can't be used as boot volumes.</p> </important> <p>For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html\">Amazon EBS volume types</a> in the <i>Amazon EBS User Guide</i>.</p> <p>Default: <code>gp2</code> </p>"
+          "documentation":"<p>The volume type. This parameter can be one of the following values:</p> <ul> <li> <p>General Purpose SSD: <code>gp2</code> | <code>gp3</code> </p> </li> <li> <p>General Purpose Adaptive SSD: <code>gp3a</code> </p> </li> <li> <p>Provisioned IOPS SSD: <code>io1</code> | <code>io2</code> </p> </li> <li> <p>Provisioned IOPS Adaptive SSD: <code>io2a</code> </p> </li> <li> <p>Throughput Optimized HDD: <code>st1</code> </p> </li> <li> <p>Cold HDD: <code>sc1</code> </p> </li> <li> <p>Magnetic: <code>standard</code> </p> </li> </ul> <important> <p>Throughput Optimized HDD (<code>st1</code>) and Cold HDD (<code>sc1</code>) volumes can't be used as boot volumes.</p> </important> <p>For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html\">Amazon EBS volume types</a> in the <i>Amazon EBS User Guide</i>.</p> <p>Default: <code>gp2</code> </p>"
         },
         "TagSpecifications":{
           "shape":"TagSpecificationList",
@@ -23536,11 +23551,11 @@
         },
         "MultiAttachEnabled":{
           "shape":"Boolean",
-          "documentation":"<p>Indicates whether to enable Amazon EBS Multi-Attach. If you enable Multi-Attach, you can attach the volume to up to 16 <a href=\"https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html\">Instances built on the Nitro System</a> in the same Availability Zone. This parameter is supported with <code>io1</code> and <code>io2</code> volumes only. For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html\"> Amazon EBS Multi-Attach</a> in the <i>Amazon EBS User Guide</i>.</p>"
+          "documentation":"<p>Indicates whether to enable Amazon EBS Multi-Attach. If you enable Multi-Attach, you can attach the volume to up to 16 <a href=\"https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html\">Instances built on the Nitro System</a> in the same Availability Zone. This parameter is supported with <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes only. For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html\"> Amazon EBS Multi-Attach</a> in the <i>Amazon EBS User Guide</i>.</p>"
         },
         "Throughput":{
           "shape":"Integer",
-          "documentation":"<p>The throughput to provision for the volume, in MiB/s. Supported for <code>gp3</code> volumes only. Omit for all other volume types.</p> <p>Valid Range: <code>125 - 2000</code> MiB/s</p>"
+          "documentation":"<p>The throughput to provision for the volume, in MiB/s. Supported for <code>gp3</code> and <code>gp3a</code> volumes only. Omit for all other volume types.</p> <p>Valid Range: <code>125 - 2000</code> MiB/s</p>"
         },
         "ClientToken":{
           "shape":"String",
@@ -23554,6 +23569,14 @@
         "Operator":{
           "shape":"OperatorRequest",
           "documentation":"<p>Reserved for internal use.</p>"
+        },
+        "MultiAvailabilityZoneConfiguration":{
+          "shape":"MultiAvailabilityZoneVolumeConfigurationRequest",
+          "documentation":"<p>The Multi-Availability Zone configuration for the volume. To create a Multi-Availability Zone volume, specify the configuration type and the standby Availability Zone.</p>"
+        },
+        "TrimOnAttach":{
+          "shape":"TrimOnAttach",
+          "documentation":"<p>Specifies whether the volume reports TRIM support to the operating system when the volume is attached to an EC2 instance. Amazon EBS applies this intent only when the volume attaches to an EC2 instance, and TRIM support on the volume stays the same for the life of the attachment. To check whether an attached volume is reporting TRIM support, use <code>TrimState</code> in the attachments of the volume using <code>DescribeVolumes</code>. Volumes created from a snapshot don't inherit the source volume's setting. For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-trim.html\">Amazon EBS TRIM</a> in the <i>Amazon EBS User Guide</i>.</p> <p>If you omit this parameter, the default is <code>enabled</code> for <code>gp3a</code> and <code>io2a</code> volumes, and <code>disabled</code> for <code>gp2</code>, <code>gp3</code>, <code>io1</code>, <code>io2</code>, <code>sc1</code>, and <code>st1</code> volumes.</p> <p>Valid values:</p> <ul> <li> <p> <code>enabled</code>: The volume reports TRIM support to the operating system.</p> </li> <li> <p> <code>disabled</code>: The volume does not report TRIM support to the operating system.</p> </li> </ul>"
         },
         "DryRun":{
           "shape":"Boolean",
@@ -30571,7 +30594,7 @@
         },
         "Filters":{
           "shape":"FilterList",
-          "documentation":"<p>The filters.</p> <ul> <li> <p> <code>architecture</code> - The image architecture (<code>i386</code> | <code>x86_64</code> | <code>arm64</code> | <code>x86_64_mac</code> | <code>arm64_mac</code>).</p> </li> <li> <p> <code>block-device-mapping.delete-on-termination</code> - A Boolean value that indicates whether the Amazon EBS volume is deleted on instance termination.</p> </li> <li> <p> <code>block-device-mapping.device-name</code> - The device name specified in the block device mapping (for example, <code>/dev/sdh</code> or <code>xvdh</code>).</p> </li> <li> <p> <code>block-device-mapping.snapshot-id</code> - The ID of the snapshot used for the Amazon EBS volume.</p> </li> <li> <p> <code>block-device-mapping.volume-size</code> - The volume size of the Amazon EBS volume, in GiB.</p> </li> <li> <p> <code>block-device-mapping.volume-type</code> - The volume type of the Amazon EBS volume (<code>io1</code> | <code>io2</code> | <code>gp2</code> | <code>gp3</code> | <code>sc1 </code>| <code>st1</code> | <code>standard</code>).</p> </li> <li> <p> <code>block-device-mapping.encrypted</code> - A Boolean that indicates whether the Amazon EBS volume is encrypted.</p> </li> <li> <p> <code>boot-mode</code> – The boot mode of the image (<code>legacy-bios</code> | <code>uefi</code> | <code>uefi-preferred</code>).</p> </li> <li> <p> <code>creation-date</code> - The time when the image was created, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), for example, <code>2021-09-29T11:04:43.305Z</code>. You can use a wildcard (<code>*</code>), for example, <code>2021-09-29T*</code>, which matches an entire day.</p> </li> <li> <p> <code>description</code> - The description of the image (provided during image creation).</p> </li> <li> <p> <code>ena-support</code> - A Boolean that indicates whether enhanced networking with ENA is enabled.</p> </li> <li> <p> <code>free-tier-eligible</code> - A Boolean that indicates whether this image can be used under the Amazon Web Services Free Tier (<code>true</code> | <code>false</code>).</p> </li> <li> <p> <code>hypervisor</code> - The hypervisor type (<code>ovm</code> | <code>xen</code>).</p> </li> <li> <p> <code>image-allowed</code> - A Boolean that indicates whether the image meets the criteria specified for Allowed AMIs.</p> </li> <li> <p> <code>image-id</code> - The ID of the image.</p> </li> <li> <p> <code>image-watermark.source-image-creation-time</code> - The creation date of the source AMI, in the ISO 8601 format in the UTC time zone (<code> <i>YYYY</i>-<i>MM</i>-<i>DD</i>T<i>HH</i>:<i>MM</i>:<i>SS</i>.<i>ssssss</i>+<i>HH</i>:<i>MM</i> </code>). You can use a wildcard (<code>*</code>), for example, <code>2021-09-29T*</code>, which matches an entire day.</p> </li> <li> <p> <code>image-watermark.source-image-id</code> - The ID of the AMI to which the watermark was originally attached.</p> </li> <li> <p> <code>image-watermark.source-image-region</code> - The Region where the watermark was originally attached.</p> </li> <li> <p> <code>image-watermark.watermark-creation-time</code> - The date and time the watermark was attached to the AMI, in the ISO 8601 format in the UTC time zone (<code> <i>YYYY</i>-<i>MM</i>-<i>DD</i>T<i>HH</i>:<i>MM</i>:<i>SS</i>.<i>ssssss</i>+<i>HH</i>:<i>MM</i> </code>). You can use a wildcard (<code>*</code>), for example, <code>2021-09-29T*</code>, which matches an entire day.</p> </li> <li> <p> <code>image-watermark.watermark-key</code> - The watermark identifier, in <code>accountId:watermarkName</code> format (for example, <code>123456789012:approvedAmi</code>).</p> </li> <li> <p> <code>image-type</code> - The image type (<code>machine</code> | <code>kernel</code> | <code>ramdisk</code>).</p> </li> <li> <p> <code>instance-type-specification.supported-instance-type</code> – The instance types that are compatible with the AMI, as specified by the AMI owner. Values can be individual instance types (for example, <code>t3.micro</code>) or wildcard patterns that match multiple instance types (for example, <code>t3.*</code>).</p> </li> <li> <p> <code>instance-type-specification.unsupported-instance-type</code> – The instance types that are not compatible with the AMI, as specified by the AMI owner. Values can be individual instance types (for example, <code>t3.micro</code>) or wildcard patterns that match multiple instance types (for example, <code>t3.*</code>).</p> </li> <li> <p> <code>is-public</code> - A Boolean that indicates whether the image is public.</p> </li> <li> <p> <code>kernel-id</code> - The kernel ID.</p> </li> <li> <p> <code>manifest-location</code> - The location of the image manifest.</p> </li> <li> <p> <code>name</code> - The name of the AMI (provided during image creation).</p> </li> <li> <p> <code>owner-alias</code> - The owner alias (<code>amazon</code> | <code>aws-backup-vault</code> | <code>aws-marketplace</code>). The valid aliases are defined in an Amazon-maintained list. This is not the Amazon Web Services account alias that can be set using the IAM console. We recommend that you use the <b>Owner</b> request parameter instead of this filter.</p> </li> <li> <p> <code>owner-id</code> - The Amazon Web Services account ID of the owner. We recommend that you use the <b>Owner</b> request parameter instead of this filter.</p> </li> <li> <p> <code>platform</code> - The platform. The only supported value is <code>windows</code>.</p> </li> <li> <p> <code>product-code</code> - The product code.</p> </li> <li> <p> <code>product-code.type</code> - The type of the product code (<code>marketplace</code>).</p> </li> <li> <p> <code>public-ssm-parameter-name</code> - The name of a public Systems Manager parameter associated with the AMI. The parameter must be in a trusted Amazon Web Services namespace under <code>aws/service/</code>. Returns all AMIs that have ever been associated with the parameter, including previous versions.</p> </li> <li> <p> <code>ramdisk-id</code> - The RAM disk ID.</p> </li> <li> <p> <code>root-device-name</code> - The device name of the root device volume (for example, <code>/dev/sda1</code>).</p> </li> <li> <p> <code>root-device-type</code> - The type of the root device volume (<code>ebs</code> | <code>instance-store</code>).</p> </li> <li> <p> <code>scan-result.critical-fix-available-since</code> - The earliest date and time, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), at which Amazon Inspector reported a fix as available for a <code>critical</code> severity finding on the AMI.</p> </li> <li> <p> <code>scan-result.finding-scan-date</code> - The date and time, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), of the most recent Amazon Inspector scan of the AMI.</p> </li> <li> <p> <code>scan-result.high-fix-available-since</code> - The earliest date and time, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), at which Amazon Inspector reported a fix as available for a <code>high</code> severity finding on the AMI.</p> </li> <li> <p> <code>scan-result.highest-finding-severity-label</code> - The highest severity among the AMI's Amazon Inspector findings, whether or not a fix is available. The valid values are the following Amazon Inspector severity levels:</p> <ul> <li> <p> <code>informational</code> - CVSS score of 0.</p> </li> <li> <p> <code>low</code> - CVSS score of 0.1 to 3.9.</p> </li> <li> <p> <code>medium</code> - CVSS score of 4.0 to 6.9.</p> </li> <li> <p> <code>high</code> - CVSS score of 7.0 to 8.9.</p> </li> <li> <p> <code>critical</code> - CVSS score of 9.0 to 10.0.</p> </li> </ul> </li> <li> <p> <code>scan-result.informational-fix-available-since</code> - The earliest date and time, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), at which Amazon Inspector reported a fix as available for an <code>informational</code> severity finding on the AMI.</p> </li> <li> <p> <code>scan-result.low-fix-available-since</code> - The earliest date and time, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), at which Amazon Inspector reported a fix as available for a <code>low</code> severity finding on the AMI.</p> </li> <li> <p> <code>scan-result.medium-fix-available-since</code> - The earliest date and time, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), at which Amazon Inspector reported a fix as available for a <code>medium</code> severity finding on the AMI.</p> </li> <li> <p> <code>source-image-id</code> - The ID of the source AMI from which the AMI was created.</p> </li> <li> <p> <code>source-image-region</code> - The Region of the source AMI.</p> </li> <li> <p> <code>source-instance-id</code> - The ID of the instance that the AMI was created from if the AMI was created using CreateImage. This filter is applicable only if the AMI was created using <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateImage.html\">CreateImage</a>.</p> </li> <li> <p> <code>state</code> - The state of the image (<code>available</code> | <code>pending</code> | <code>failed</code>).</p> </li> <li> <p> <code>state-reason-code</code> - The reason code for the state change.</p> </li> <li> <p> <code>state-reason-message</code> - The message for the state change.</p> </li> <li> <p> <code>sriov-net-support</code> - A value of <code>simple</code> indicates that enhanced networking with the Intel 82599 VF interface is enabled.</p> </li> <li> <p> <code>tag:&lt;key&gt;</code> - The key/value combination of a tag assigned to the resource. Use the tag key in the filter name and the tag value as the filter value. For example, to find all resources that have a tag with the key <code>Owner</code> and the value <code>TeamA</code>, specify <code>tag:Owner</code> for the filter name and <code>TeamA</code> for the filter value.</p> </li> <li> <p> <code>tag-key</code> - The key of a tag assigned to the resource. Use this filter to find all resources assigned a tag with a specific key, regardless of the tag value.</p> </li> <li> <p> <code>virtualization-type</code> - The virtualization type (<code>paravirtual</code> | <code>hvm</code>).</p> </li> </ul>",
+          "documentation":"<p>The filters.</p> <ul> <li> <p> <code>architecture</code> - The image architecture (<code>i386</code> | <code>x86_64</code> | <code>arm64</code> | <code>x86_64_mac</code> | <code>arm64_mac</code>).</p> </li> <li> <p> <code>block-device-mapping.delete-on-termination</code> - A Boolean value that indicates whether the Amazon EBS volume is deleted on instance termination.</p> </li> <li> <p> <code>block-device-mapping.device-name</code> - The device name specified in the block device mapping (for example, <code>/dev/sdh</code> or <code>xvdh</code>).</p> </li> <li> <p> <code>block-device-mapping.snapshot-id</code> - The ID of the snapshot used for the Amazon EBS volume.</p> </li> <li> <p> <code>block-device-mapping.volume-size</code> - The volume size of the Amazon EBS volume, in GiB.</p> </li> <li> <p> <code>block-device-mapping.volume-type</code> - The volume type of the Amazon EBS volume (<code>io1</code> | <code>io2</code> | <code>io2a</code> | <code>gp2</code> | <code>gp3</code> | <code>gp3a</code> | <code>sc1 </code>| <code>st1</code> | <code>standard</code>).</p> </li> <li> <p> <code>block-device-mapping.encrypted</code> - A Boolean that indicates whether the Amazon EBS volume is encrypted.</p> </li> <li> <p> <code>boot-mode</code> – The boot mode of the image (<code>legacy-bios</code> | <code>uefi</code> | <code>uefi-preferred</code>).</p> </li> <li> <p> <code>creation-date</code> - The time when the image was created, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), for example, <code>2021-09-29T11:04:43.305Z</code>. You can use a wildcard (<code>*</code>), for example, <code>2021-09-29T*</code>, which matches an entire day.</p> </li> <li> <p> <code>description</code> - The description of the image (provided during image creation).</p> </li> <li> <p> <code>ena-support</code> - A Boolean that indicates whether enhanced networking with ENA is enabled.</p> </li> <li> <p> <code>free-tier-eligible</code> - A Boolean that indicates whether this image can be used under the Amazon Web Services Free Tier (<code>true</code> | <code>false</code>).</p> </li> <li> <p> <code>hypervisor</code> - The hypervisor type (<code>ovm</code> | <code>xen</code>).</p> </li> <li> <p> <code>image-allowed</code> - A Boolean that indicates whether the image meets the criteria specified for Allowed AMIs.</p> </li> <li> <p> <code>image-id</code> - The ID of the image.</p> </li> <li> <p> <code>image-watermark.source-image-creation-time</code> - The creation date of the source AMI, in the ISO 8601 format in the UTC time zone (<code> <i>YYYY</i>-<i>MM</i>-<i>DD</i>T<i>HH</i>:<i>MM</i>:<i>SS</i>.<i>ssssss</i>+<i>HH</i>:<i>MM</i> </code>). You can use a wildcard (<code>*</code>), for example, <code>2021-09-29T*</code>, which matches an entire day.</p> </li> <li> <p> <code>image-watermark.source-image-id</code> - The ID of the AMI to which the watermark was originally attached.</p> </li> <li> <p> <code>image-watermark.source-image-region</code> - The Region where the watermark was originally attached.</p> </li> <li> <p> <code>image-watermark.watermark-creation-time</code> - The date and time the watermark was attached to the AMI, in the ISO 8601 format in the UTC time zone (<code> <i>YYYY</i>-<i>MM</i>-<i>DD</i>T<i>HH</i>:<i>MM</i>:<i>SS</i>.<i>ssssss</i>+<i>HH</i>:<i>MM</i> </code>). You can use a wildcard (<code>*</code>), for example, <code>2021-09-29T*</code>, which matches an entire day.</p> </li> <li> <p> <code>image-watermark.watermark-key</code> - The watermark identifier, in <code>accountId:watermarkName</code> format (for example, <code>123456789012:approvedAmi</code>).</p> </li> <li> <p> <code>image-type</code> - The image type (<code>machine</code> | <code>kernel</code> | <code>ramdisk</code>).</p> </li> <li> <p> <code>instance-type-specification.supported-instance-type</code> – The instance types that are compatible with the AMI, as specified by the AMI owner. Values can be individual instance types (for example, <code>t3.micro</code>) or wildcard patterns that match multiple instance types (for example, <code>t3.*</code>).</p> </li> <li> <p> <code>instance-type-specification.unsupported-instance-type</code> – The instance types that are not compatible with the AMI, as specified by the AMI owner. Values can be individual instance types (for example, <code>t3.micro</code>) or wildcard patterns that match multiple instance types (for example, <code>t3.*</code>).</p> </li> <li> <p> <code>is-public</code> - A Boolean that indicates whether the image is public.</p> </li> <li> <p> <code>kernel-id</code> - The kernel ID.</p> </li> <li> <p> <code>manifest-location</code> - The location of the image manifest.</p> </li> <li> <p> <code>name</code> - The name of the AMI (provided during image creation).</p> </li> <li> <p> <code>owner-alias</code> - The owner alias (<code>amazon</code> | <code>aws-backup-vault</code> | <code>aws-marketplace</code>). The valid aliases are defined in an Amazon-maintained list. This is not the Amazon Web Services account alias that can be set using the IAM console. We recommend that you use the <b>Owner</b> request parameter instead of this filter.</p> </li> <li> <p> <code>owner-id</code> - The Amazon Web Services account ID of the owner. We recommend that you use the <b>Owner</b> request parameter instead of this filter.</p> </li> <li> <p> <code>platform</code> - The platform. The only supported value is <code>windows</code>.</p> </li> <li> <p> <code>product-code</code> - The product code.</p> </li> <li> <p> <code>product-code.type</code> - The type of the product code (<code>marketplace</code>).</p> </li> <li> <p> <code>public-ssm-parameter-name</code> - The name of a public Systems Manager parameter associated with the AMI. The parameter must be in a trusted Amazon Web Services namespace under <code>aws/service/</code>. Returns all AMIs that have ever been associated with the parameter, including previous versions.</p> </li> <li> <p> <code>ramdisk-id</code> - The RAM disk ID.</p> </li> <li> <p> <code>root-device-name</code> - The device name of the root device volume (for example, <code>/dev/sda1</code>).</p> </li> <li> <p> <code>root-device-type</code> - The type of the root device volume (<code>ebs</code> | <code>instance-store</code>).</p> </li> <li> <p> <code>scan-result.critical-fix-available-since</code> - The earliest date and time, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), at which Amazon Inspector reported a fix as available for a <code>critical</code> severity finding on the AMI.</p> </li> <li> <p> <code>scan-result.finding-scan-date</code> - The date and time, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), of the most recent Amazon Inspector scan of the AMI.</p> </li> <li> <p> <code>scan-result.high-fix-available-since</code> - The earliest date and time, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), at which Amazon Inspector reported a fix as available for a <code>high</code> severity finding on the AMI.</p> </li> <li> <p> <code>scan-result.highest-finding-severity-label</code> - The highest severity among the AMI's Amazon Inspector findings, whether or not a fix is available. The valid values are the following Amazon Inspector severity levels:</p> <ul> <li> <p> <code>informational</code> - CVSS score of 0.</p> </li> <li> <p> <code>low</code> - CVSS score of 0.1 to 3.9.</p> </li> <li> <p> <code>medium</code> - CVSS score of 4.0 to 6.9.</p> </li> <li> <p> <code>high</code> - CVSS score of 7.0 to 8.9.</p> </li> <li> <p> <code>critical</code> - CVSS score of 9.0 to 10.0.</p> </li> </ul> </li> <li> <p> <code>scan-result.informational-fix-available-since</code> - The earliest date and time, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), at which Amazon Inspector reported a fix as available for an <code>informational</code> severity finding on the AMI.</p> </li> <li> <p> <code>scan-result.low-fix-available-since</code> - The earliest date and time, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), at which Amazon Inspector reported a fix as available for a <code>low</code> severity finding on the AMI.</p> </li> <li> <p> <code>scan-result.medium-fix-available-since</code> - The earliest date and time, in the ISO 8601 format in the UTC time zone (YYYY-MM-DDThh:mm:ss.sssZ), at which Amazon Inspector reported a fix as available for a <code>medium</code> severity finding on the AMI.</p> </li> <li> <p> <code>source-image-id</code> - The ID of the source AMI from which the AMI was created.</p> </li> <li> <p> <code>source-image-region</code> - The Region of the source AMI.</p> </li> <li> <p> <code>source-instance-id</code> - The ID of the instance that the AMI was created from if the AMI was created using CreateImage. This filter is applicable only if the AMI was created using <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateImage.html\">CreateImage</a>.</p> </li> <li> <p> <code>state</code> - The state of the image (<code>available</code> | <code>pending</code> | <code>failed</code>).</p> </li> <li> <p> <code>state-reason-code</code> - The reason code for the state change.</p> </li> <li> <p> <code>state-reason-message</code> - The message for the state change.</p> </li> <li> <p> <code>sriov-net-support</code> - A value of <code>simple</code> indicates that enhanced networking with the Intel 82599 VF interface is enabled.</p> </li> <li> <p> <code>tag:&lt;key&gt;</code> - The key/value combination of a tag assigned to the resource. Use the tag key in the filter name and the tag value as the filter value. For example, to find all resources that have a tag with the key <code>Owner</code> and the value <code>TeamA</code>, specify <code>tag:Owner</code> for the filter name and <code>TeamA</code> for the filter value.</p> </li> <li> <p> <code>tag-key</code> - The key of a tag assigned to the resource. Use this filter to find all resources assigned a tag with a specific key, regardless of the tag value.</p> </li> <li> <p> <code>virtualization-type</code> - The virtualization type (<code>paravirtual</code> | <code>hvm</code>).</p> </li> </ul>",
           "locationName":"Filter"
         }
       }
@@ -34653,7 +34676,7 @@
         },
         "Filters":{
           "shape":"FilterList",
-          "documentation":"<p>The filters.</p> <ul> <li> <p> <code>availability-zone-group</code> - The Availability Zone group.</p> </li> <li> <p> <code>create-time</code> - The time stamp when the Spot Instance request was created.</p> </li> <li> <p> <code>fault-code</code> - The fault code related to the request.</p> </li> <li> <p> <code>fault-message</code> - The fault message related to the request.</p> </li> <li> <p> <code>instance-id</code> - The ID of the instance that fulfilled the request.</p> </li> <li> <p> <code>launch-group</code> - The Spot Instance launch group.</p> </li> <li> <p> <code>launch.block-device-mapping.delete-on-termination</code> - Indicates whether the EBS volume is deleted on instance termination.</p> </li> <li> <p> <code>launch.block-device-mapping.device-name</code> - The device name for the volume in the block device mapping (for example, <code>/dev/sdh</code> or <code>xvdh</code>).</p> </li> <li> <p> <code>launch.block-device-mapping.snapshot-id</code> - The ID of the snapshot for the EBS volume.</p> </li> <li> <p> <code>launch.block-device-mapping.volume-size</code> - The size of the EBS volume, in GiB.</p> </li> <li> <p> <code>launch.block-device-mapping.volume-type</code> - The type of EBS volume: <code>gp2</code> or <code>gp3</code> for General Purpose SSD, <code>io1</code> or <code>io2</code> for Provisioned IOPS SSD, <code>st1</code> for Throughput Optimized HDD, <code>sc1</code> for Cold HDD, or <code>standard</code> for Magnetic.</p> </li> <li> <p> <code>launch.group-id</code> - The ID of the security group for the instance.</p> </li> <li> <p> <code>launch.group-name</code> - The name of the security group for the instance.</p> </li> <li> <p> <code>launch.image-id</code> - The ID of the AMI.</p> </li> <li> <p> <code>launch.instance-type</code> - The type of instance (for example, <code>m3.medium</code>).</p> </li> <li> <p> <code>launch.kernel-id</code> - The kernel ID.</p> </li> <li> <p> <code>launch.key-name</code> - The name of the key pair the instance launched with.</p> </li> <li> <p> <code>launch.monitoring-enabled</code> - Whether detailed monitoring is enabled for the Spot Instance.</p> </li> <li> <p> <code>launch.ramdisk-id</code> - The RAM disk ID.</p> </li> <li> <p> <code>launched-availability-zone</code> - The Availability Zone in which the request is launched.</p> </li> <li> <p> <code>launched-availability-zone-id</code> - The ID of the Availability Zone in which the request is launched.</p> </li> <li> <p> <code>network-interface.addresses.primary</code> - Indicates whether the IP address is the primary private IP address.</p> </li> <li> <p> <code>network-interface.delete-on-termination</code> - Indicates whether the network interface is deleted when the instance is terminated.</p> </li> <li> <p> <code>network-interface.description</code> - A description of the network interface.</p> </li> <li> <p> <code>network-interface.device-index</code> - The index of the device for the network interface attachment on the instance.</p> </li> <li> <p> <code>network-interface.group-id</code> - The ID of the security group associated with the network interface.</p> </li> <li> <p> <code>network-interface.network-interface-id</code> - The ID of the network interface.</p> </li> <li> <p> <code>network-interface.private-ip-address</code> - The primary private IP address of the network interface.</p> </li> <li> <p> <code>network-interface.subnet-id</code> - The ID of the subnet for the instance.</p> </li> <li> <p> <code>product-description</code> - The product description associated with the instance (<code>Linux/UNIX</code> | <code>Windows</code>).</p> </li> <li> <p> <code>spot-instance-request-id</code> - The Spot Instance request ID.</p> </li> <li> <p> <code>spot-price</code> - The maximum hourly price for any Spot Instance launched to fulfill the request.</p> </li> <li> <p> <code>state</code> - The state of the Spot Instance request (<code>open</code> | <code>active</code> | <code>closed</code> | <code>cancelled</code> | <code>failed</code>). Spot request status information can help you track your Amazon EC2 Spot Instance requests. For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-request-status.html\">Spot request status</a> in the <i>Amazon EC2 User Guide</i>.</p> </li> <li> <p> <code>status-code</code> - The short code describing the most recent evaluation of your Spot Instance request.</p> </li> <li> <p> <code>status-message</code> - The message explaining the status of the Spot Instance request.</p> </li> <li> <p> <code>tag:&lt;key&gt;</code> - The key/value combination of a tag assigned to the resource. Use the tag key in the filter name and the tag value as the filter value. For example, to find all resources that have a tag with the key <code>Owner</code> and the value <code>TeamA</code>, specify <code>tag:Owner</code> for the filter name and <code>TeamA</code> for the filter value.</p> </li> <li> <p> <code>tag-key</code> - The key of a tag assigned to the resource. Use this filter to find all resources assigned a tag with a specific key, regardless of the tag value.</p> </li> <li> <p> <code>type</code> - The type of Spot Instance request (<code>one-time</code> | <code>persistent</code>).</p> </li> <li> <p> <code>valid-from</code> - The start date of the request.</p> </li> <li> <p> <code>valid-until</code> - The end date of the request.</p> </li> </ul>",
+          "documentation":"<p>The filters.</p> <ul> <li> <p> <code>availability-zone-group</code> - The Availability Zone group.</p> </li> <li> <p> <code>create-time</code> - The time stamp when the Spot Instance request was created.</p> </li> <li> <p> <code>fault-code</code> - The fault code related to the request.</p> </li> <li> <p> <code>fault-message</code> - The fault message related to the request.</p> </li> <li> <p> <code>instance-id</code> - The ID of the instance that fulfilled the request.</p> </li> <li> <p> <code>launch-group</code> - The Spot Instance launch group.</p> </li> <li> <p> <code>launch.block-device-mapping.delete-on-termination</code> - Indicates whether the EBS volume is deleted on instance termination.</p> </li> <li> <p> <code>launch.block-device-mapping.device-name</code> - The device name for the volume in the block device mapping (for example, <code>/dev/sdh</code> or <code>xvdh</code>).</p> </li> <li> <p> <code>launch.block-device-mapping.snapshot-id</code> - The ID of the snapshot for the EBS volume.</p> </li> <li> <p> <code>launch.block-device-mapping.volume-size</code> - The size of the EBS volume, in GiB.</p> </li> <li> <p> <code>launch.block-device-mapping.volume-type</code> - The type of EBS volume: <code>gp2</code> or <code>gp3</code> for General Purpose SSD, <code>gp3a</code> for General Purpose Adaptive SSD, <code>io1</code> or <code>io2</code> for Provisioned IOPS SSD, <code>io2a</code> for Provisioned IOPS Adaptive SSD, <code>st1</code> for Throughput Optimized HDD, <code>sc1</code> for Cold HDD, or <code>standard</code> for Magnetic.</p> </li> <li> <p> <code>launch.group-id</code> - The ID of the security group for the instance.</p> </li> <li> <p> <code>launch.group-name</code> - The name of the security group for the instance.</p> </li> <li> <p> <code>launch.image-id</code> - The ID of the AMI.</p> </li> <li> <p> <code>launch.instance-type</code> - The type of instance (for example, <code>m3.medium</code>).</p> </li> <li> <p> <code>launch.kernel-id</code> - The kernel ID.</p> </li> <li> <p> <code>launch.key-name</code> - The name of the key pair the instance launched with.</p> </li> <li> <p> <code>launch.monitoring-enabled</code> - Whether detailed monitoring is enabled for the Spot Instance.</p> </li> <li> <p> <code>launch.ramdisk-id</code> - The RAM disk ID.</p> </li> <li> <p> <code>launched-availability-zone</code> - The Availability Zone in which the request is launched.</p> </li> <li> <p> <code>launched-availability-zone-id</code> - The ID of the Availability Zone in which the request is launched.</p> </li> <li> <p> <code>network-interface.addresses.primary</code> - Indicates whether the IP address is the primary private IP address.</p> </li> <li> <p> <code>network-interface.delete-on-termination</code> - Indicates whether the network interface is deleted when the instance is terminated.</p> </li> <li> <p> <code>network-interface.description</code> - A description of the network interface.</p> </li> <li> <p> <code>network-interface.device-index</code> - The index of the device for the network interface attachment on the instance.</p> </li> <li> <p> <code>network-interface.group-id</code> - The ID of the security group associated with the network interface.</p> </li> <li> <p> <code>network-interface.network-interface-id</code> - The ID of the network interface.</p> </li> <li> <p> <code>network-interface.private-ip-address</code> - The primary private IP address of the network interface.</p> </li> <li> <p> <code>network-interface.subnet-id</code> - The ID of the subnet for the instance.</p> </li> <li> <p> <code>product-description</code> - The product description associated with the instance (<code>Linux/UNIX</code> | <code>Windows</code>).</p> </li> <li> <p> <code>spot-instance-request-id</code> - The Spot Instance request ID.</p> </li> <li> <p> <code>spot-price</code> - The maximum hourly price for any Spot Instance launched to fulfill the request.</p> </li> <li> <p> <code>state</code> - The state of the Spot Instance request (<code>open</code> | <code>active</code> | <code>closed</code> | <code>cancelled</code> | <code>failed</code>). Spot request status information can help you track your Amazon EC2 Spot Instance requests. For more information, see <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-request-status.html\">Spot request status</a> in the <i>Amazon EC2 User Guide</i>.</p> </li> <li> <p> <code>status-code</code> - The short code describing the most recent evaluation of your Spot Instance request.</p> </li> <li> <p> <code>status-message</code> - The message explaining the status of the Spot Instance request.</p> </li> <li> <p> <code>tag:&lt;key&gt;</code> - The key/value combination of a tag assigned to the resource. Use the tag key in the filter name and the tag value as the filter value. For example, to find all resources that have a tag with the key <code>Owner</code> and the value <code>TeamA</code>, specify <code>tag:Owner</code> for the filter name and <code>TeamA</code> for the filter value.</p> </li> <li> <p> <code>tag-key</code> - The key of a tag assigned to the resource. Use this filter to find all resources assigned a tag with a specific key, regardless of the tag value.</p> </li> <li> <p> <code>type</code> - The type of Spot Instance request (<code>one-time</code> | <code>persistent</code>).</p> </li> <li> <p> <code>valid-from</code> - The start date of the request.</p> </li> <li> <p> <code>valid-until</code> - The end date of the request.</p> </li> </ul>",
           "locationName":"Filter"
         }
       },
@@ -36356,7 +36379,7 @@
         },
         "Filters":{
           "shape":"FilterList",
-          "documentation":"<p>The filters.</p> <ul> <li> <p> <code>modification-state</code> - The current modification state (modifying | optimizing | completed | failed).</p> </li> <li> <p> <code>original-iops</code> - The original IOPS rate of the volume.</p> </li> <li> <p> <code>original-size</code> - The original size of the volume, in GiB.</p> </li> <li> <p> <code>original-volume-type</code> - The original volume type of the volume (standard | io1 | io2 | gp2 | sc1 | st1).</p> </li> <li> <p> <code>originalMultiAttachEnabled</code> - Indicates whether Multi-Attach support was enabled (true | false).</p> </li> <li> <p> <code>start-time</code> - The modification start time.</p> </li> <li> <p> <code>target-iops</code> - The target IOPS rate of the volume.</p> </li> <li> <p> <code>target-size</code> - The target size of the volume, in GiB.</p> </li> <li> <p> <code>target-volume-type</code> - The target volume type of the volume (standard | io1 | io2 | gp2 | sc1 | st1).</p> </li> <li> <p> <code>targetMultiAttachEnabled</code> - Indicates whether Multi-Attach support is to be enabled (true | false).</p> </li> <li> <p> <code>volume-id</code> - The ID of the volume.</p> </li> </ul>",
+          "documentation":"<p>The filters.</p> <ul> <li> <p> <code>modification-state</code> - The current modification state (modifying | optimizing | completed | failed).</p> </li> <li> <p> <code>original-iops</code> - The original IOPS rate of the volume.</p> </li> <li> <p> <code>original-size</code> - The original size of the volume, in GiB.</p> </li> <li> <p> <code>original-volume-type</code> - The original volume type of the volume (standard | io1 | io2 | io2a | gp2 | gp3 | gp3a | sc1 | st1).</p> </li> <li> <p> <code>originalMultiAttachEnabled</code> - Indicates whether Multi-Attach support was enabled (true | false).</p> </li> <li> <p> <code>start-time</code> - The modification start time.</p> </li> <li> <p> <code>target-iops</code> - The target IOPS rate of the volume.</p> </li> <li> <p> <code>target-size</code> - The target size of the volume, in GiB.</p> </li> <li> <p> <code>target-volume-type</code> - The target volume type of the volume (standard | io1 | io2 | io2a | gp2 | gp3 | gp3a | sc1 | st1).</p> </li> <li> <p> <code>targetMultiAttachEnabled</code> - Indicates whether Multi-Attach support is to be enabled (true | false).</p> </li> <li> <p> <code>volume-id</code> - The ID of the volume.</p> </li> </ul>",
           "locationName":"Filter"
         },
         "NextToken":{
@@ -36407,7 +36430,7 @@
         },
         "Filters":{
           "shape":"FilterList",
-          "documentation":"<p>The filters.</p> <ul> <li> <p> <code>attachment.attach-time</code> - The time stamp when the attachment initiated.</p> </li> <li> <p> <code>attachment.delete-on-termination</code> - Whether the volume is deleted on instance termination.</p> </li> <li> <p> <code>attachment.device</code> - The device name specified in the block device mapping (for example, <code>/dev/sda1</code>).</p> </li> <li> <p> <code>attachment.instance-id</code> - The ID of the instance the volume is attached to.</p> </li> <li> <p> <code>attachment.status</code> - The attachment state (<code>attaching</code> | <code>attached</code> | <code>detaching</code>).</p> </li> <li> <p> <code>availability-zone</code> - The Availability Zone in which the volume was created.</p> </li> <li> <p> <code>availability-zone-id</code> - The ID of the Availability Zone in which the volume was created.</p> </li> <li> <p> <code>create-time</code> - The time stamp when the volume was created.</p> </li> <li> <p> <code>encrypted</code> - Indicates whether the volume is encrypted (<code>true</code> | <code>false</code>)</p> </li> <li> <p> <code>fast-restored</code> - Indicates whether the volume was created from a snapshot that is enabled for fast snapshot restore (<code>true</code> | <code>false</code>).</p> </li> <li> <p> <code>multi-attach-enabled</code> - Indicates whether the volume is enabled for Multi-Attach (<code>true</code> | <code>false</code>)</p> </li> <li> <p> <code>operator.managed</code> - A Boolean that indicates whether this is a managed volume.</p> </li> <li> <p> <code>operator.principal</code> - The principal that manages the volume. Only valid for managed volumes, where <code>managed</code> is <code>true</code>.</p> </li> <li> <p> <code>size</code> - The size of the volume, in GiB.</p> </li> <li> <p> <code>snapshot-id</code> - The snapshot from which the volume was created.</p> </li> <li> <p> <code>status</code> - The state of the volume (<code>creating</code> | <code>available</code> | <code>in-use</code> | <code>deleting</code> | <code>deleted</code> | <code>error</code>).</p> </li> <li> <p> <code>tag</code>:&lt;key&gt; - The key/value combination of a tag assigned to the resource. Use the tag key in the filter name and the tag value as the filter value. For example, to find all resources that have a tag with the key <code>Owner</code> and the value <code>TeamA</code>, specify <code>tag:Owner</code> for the filter name and <code>TeamA</code> for the filter value.</p> </li> <li> <p> <code>tag-key</code> - The key of a tag assigned to the resource. Use this filter to find all resources assigned a tag with a specific key, regardless of the tag value.</p> </li> <li> <p> <code>volume-id</code> - The volume ID.</p> </li> <li> <p> <code>volume-type</code> - The Amazon EBS volume type (<code>gp2</code> | <code>gp3</code> | <code>io1</code> | <code>io2</code> | <code>st1</code> | <code>sc1</code>| <code>standard</code>)</p> </li> </ul>",
+          "documentation":"<p>The filters.</p> <ul> <li> <p> <code>attachment.attach-time</code> - The time stamp when the attachment initiated.</p> </li> <li> <p> <code>attachment.delete-on-termination</code> - Whether the volume is deleted on instance termination.</p> </li> <li> <p> <code>attachment.device</code> - The device name specified in the block device mapping (for example, <code>/dev/sda1</code>).</p> </li> <li> <p> <code>attachment.instance-id</code> - The ID of the instance the volume is attached to.</p> </li> <li> <p> <code>attachment.status</code> - The attachment state (<code>attaching</code> | <code>attached</code> | <code>detaching</code>).</p> </li> <li> <p> <code>availability-zone</code> - The Availability Zone in which the volume was created.</p> </li> <li> <p> <code>availability-zone-id</code> - The ID of the Availability Zone in which the volume was created.</p> </li> <li> <p> <code>create-time</code> - The time stamp when the volume was created.</p> </li> <li> <p> <code>encrypted</code> - Indicates whether the volume is encrypted (<code>true</code> | <code>false</code>)</p> </li> <li> <p> <code>fast-restored</code> - Indicates whether the volume was created from a snapshot that is enabled for fast snapshot restore (<code>true</code> | <code>false</code>).</p> </li> <li> <p> <code>multi-attach-enabled</code> - Indicates whether the volume is enabled for Multi-Attach (<code>true</code> | <code>false</code>)</p> </li> <li> <p> <code>operator.managed</code> - A Boolean that indicates whether this is a managed volume.</p> </li> <li> <p> <code>operator.principal</code> - The principal that manages the volume. Only valid for managed volumes, where <code>managed</code> is <code>true</code>.</p> </li> <li> <p> <code>size</code> - The size of the volume, in GiB.</p> </li> <li> <p> <code>snapshot-id</code> - The snapshot from which the volume was created.</p> </li> <li> <p> <code>status</code> - The state of the volume (<code>creating</code> | <code>available</code> | <code>in-use</code> | <code>deleting</code> | <code>deleted</code> | <code>error</code>).</p> </li> <li> <p> <code>tag</code>:&lt;key&gt; - The key/value combination of a tag assigned to the resource. Use the tag key in the filter name and the tag value as the filter value. For example, to find all resources that have a tag with the key <code>Owner</code> and the value <code>TeamA</code>, specify <code>tag:Owner</code> for the filter name and <code>TeamA</code> for the filter value.</p> </li> <li> <p> <code>tag-key</code> - The key of a tag assigned to the resource. Use this filter to find all resources assigned a tag with a specific key, regardless of the tag value.</p> </li> <li> <p> <code>volume-id</code> - The volume ID.</p> </li> <li> <p> <code>volume-type</code> - The Amazon EBS volume type (<code>gp2</code> | <code>gp3</code> | <code>gp3a</code> | <code>io1</code> | <code>io2</code> | <code>io2a</code> | <code>st1</code> | <code>sc1</code>| <code>standard</code>)</p> </li> </ul>",
           "locationName":"Filter"
         },
         "NextToken":{
@@ -39255,7 +39278,7 @@
         },
         "Iops":{
           "shape":"Integer",
-          "documentation":"<p>The number of I/O operations per second (IOPS). For <code>gp3</code>, <code>io1</code>, and <code>io2</code> volumes, this represents the number of IOPS that are provisioned for the volume. For <code>gp2</code> volumes, this represents the baseline performance of the volume and the rate at which the volume accumulates I/O credits for bursting.</p> <p>The following are the supported values for each volume type:</p> <ul> <li> <p> <code>gp3</code>: 3,000 - 80,000 IOPS</p> </li> <li> <p> <code>io1</code>: 100 - 64,000 IOPS</p> </li> <li> <p> <code>io2</code>: 100 - 256,000 IOPS</p> </li> </ul> <p>For <code>io2</code> volumes, you can achieve up to 256,000 IOPS on <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-types.html#ec2-nitro-instances\">instances built on the Nitro System</a>. On other instances, you can achieve performance up to 32,000 IOPS.</p> <p>This parameter is required for <code>io1</code> and <code>io2</code> volumes. The default for <code>gp3</code> volumes is 3,000 IOPS.</p>",
+          "documentation":"<p>The number of I/O operations per second (IOPS). For <code>gp3</code>, <code>gp3a</code>, <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes, this represents the number of IOPS that are provisioned for the volume. For <code>gp2</code> volumes, this represents the baseline performance of the volume and the rate at which the volume accumulates I/O credits for bursting.</p> <p>The following are the supported values for each volume type:</p> <ul> <li> <p> <code>gp3</code>: 3,000 - 80,000 IOPS</p> </li> <li> <p> <code>gp3a</code>: 1,000 - 80,000 IOPS</p> </li> <li> <p> <code>io1</code>: 100 - 64,000 IOPS</p> </li> <li> <p> <code>io2</code>: 100 - 256,000 IOPS</p> </li> <li> <p> <code>io2a</code>: 100 - 256,000 IOPS</p> </li> </ul> <p>For <code>io2</code> and <code>io2a</code> volumes, you can achieve up to 256,000 IOPS on <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-types.html#ec2-nitro-instances\">instances built on the Nitro System</a>. On other instances, you can achieve performance up to 32,000 IOPS.</p> <p>This parameter is required for <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes. The default for <code>gp3</code> and <code>gp3a</code> volumes is 3,000 IOPS.</p>",
           "locationName":"iops"
         },
         "SnapshotId":{
@@ -39265,7 +39288,7 @@
         },
         "VolumeSize":{
           "shape":"Integer",
-          "documentation":"<p>The size of the volume, in GiBs. You must specify either a snapshot ID or a volume size. If you specify a snapshot, the default is the snapshot size. You can specify a volume size that is equal to or larger than the snapshot size.</p> <p>The following are the supported sizes for each volume type:</p> <ul> <li> <p> <code>gp2</code>: 1 - 16,384 GiB</p> </li> <li> <p> <code>gp3</code>: 1 - 65,536 GiB</p> </li> <li> <p> <code>io1</code>: 4 - 16,384 GiB</p> </li> <li> <p> <code>io2</code>: 4 - 65,536 GiB</p> </li> <li> <p> <code>st1</code> and <code>sc1</code>: 125 - 16,384 GiB</p> </li> <li> <p> <code>standard</code>: 1 - 1024 GiB</p> </li> </ul>",
+          "documentation":"<p>The size of the volume, in GiBs. You must specify either a snapshot ID or a volume size. If you specify a snapshot, the default is the snapshot size. You can specify a volume size that is equal to or larger than the snapshot size.</p> <p>The following are the supported sizes for each volume type:</p> <ul> <li> <p> <code>gp2</code>: 1 - 16,384 GiB</p> </li> <li> <p> <code>gp3</code>: 1 - 65,536 GiB</p> </li> <li> <p> <code>gp3a</code>: 1 - 65,536 GiB</p> </li> <li> <p> <code>io1</code>: 4 - 16,384 GiB</p> </li> <li> <p> <code>io2</code>: 4 - 65,536 GiB</p> </li> <li> <p> <code>io2a</code>: 4 - 65,536 GiB</p> </li> <li> <p> <code>st1</code> and <code>sc1</code>: 125 - 16,384 GiB</p> </li> <li> <p> <code>standard</code>: 1 - 1024 GiB</p> </li> </ul>",
           "locationName":"volumeSize"
         },
         "VolumeType":{
@@ -39280,7 +39303,7 @@
         },
         "Throughput":{
           "shape":"Integer",
-          "documentation":"<p>The throughput that the volume supports, in MiB/s.</p> <p>This parameter is valid only for <code>gp3</code> volumes.</p> <p>Valid Range: Minimum value of 125. Maximum value of 2,000.</p>",
+          "documentation":"<p>The throughput that the volume supports, in MiB/s.</p> <p>This parameter is valid only for <code>gp3</code> and <code>gp3a</code> volumes.</p> <p>Valid Range: Minimum value of 125. Maximum value of 2,000.</p>",
           "locationName":"throughput"
         },
         "OutpostArn":{
@@ -39292,6 +39315,11 @@
           "shape":"String",
           "documentation":"<p>The Availability Zone where the EBS volume will be created (for example, <code>us-east-1a</code>).</p> <p>Either <code>AvailabilityZone</code> or <code>AvailabilityZoneId</code> can be specified, but not both. If neither is specified, Amazon EC2 automatically selects an Availability Zone within the Region.</p> <p>This parameter is not supported when using <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateFleet.html\">CreateFleet</a>, <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateImage.html\">CreateImage</a>, <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeImages.html\">DescribeImages</a>, <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_RequestSpotFleet.html\">RequestSpotFleet</a>, <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_RequestSpotInstances.html\">RequestSpotInstances</a>, and <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_RunInstances.html\">RunInstances</a>.</p>",
           "locationName":"availabilityZone"
+        },
+        "MultiAvailabilityZoneConfiguration":{
+          "shape":"MultiAvailabilityZoneVolumeConfiguration",
+          "documentation":"<p>The Multi-Availability Zone configuration for the volume. To create a Multi-Availability Zone volume, specify the configuration type and the standby Availability Zone.</p>",
+          "locationName":"multiAvailabilityZoneConfiguration"
         },
         "Encrypted":{
           "shape":"Boolean",
@@ -39328,7 +39356,7 @@
         },
         "Iops":{
           "shape":"Integer",
-          "documentation":"<p>The number of I/O operations per second (IOPS). For <code>gp3</code>, <code>io1</code>, and <code>io2</code> volumes, this represents the number of IOPS that are provisioned for the volume. For <code>gp2</code> volumes, this represents the baseline performance of the volume and the rate at which the volume accumulates I/O credits for bursting.</p>",
+          "documentation":"<p>The number of I/O operations per second (IOPS). For <code>gp3</code>, <code>gp3a</code>, <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes, this represents the number of IOPS that are provisioned for the volume. For <code>gp2</code> volumes, this represents the baseline performance of the volume and the rate at which the volume accumulates I/O credits for bursting.</p>",
           "locationName":"iops"
         },
         "Throughput":{
@@ -39355,6 +39383,11 @@
           "shape":"VolumeType",
           "documentation":"<p>The volume type. For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html\">Amazon EBS volume types</a> in the <i>Amazon EBS User Guide</i>.</p>",
           "locationName":"volumeType"
+        },
+        "MultiAvailabilityZoneConfiguration":{
+          "shape":"MultiAvailabilityZoneVolumeConfiguration",
+          "documentation":"<p>The Multi-Availability Zone configuration of the volume. Returned only for Multi-Availability Zone volumes.</p>",
+          "locationName":"multiAvailabilityZoneConfiguration"
         }
       },
       "documentation":"<p>Describes a block device for an EBS volume.</p>"
@@ -39503,6 +39536,16 @@
           "shape":"Integer",
           "documentation":"<p>The index of the EBS card. Some instance types support multiple EBS cards. The default EBS card index is 0.</p>",
           "locationName":"ebsCardIndex"
+        },
+        "MultiAvailabilityZoneConfiguration":{
+          "shape":"MultiAvailabilityZoneVolumeConfiguration",
+          "documentation":"<p>The Multi-Availability Zone configuration of the volume. Returned only for Multi-Availability Zone volumes.</p>",
+          "locationName":"multiAvailabilityZoneConfiguration"
+        },
+        "TrimState":{
+          "shape":"TrimState",
+          "documentation":"<p>A read-only value that indicates whether the volume is reporting TRIM support to the operating system for this attachment. Amazon EBS sets this value from the volume's <code>TrimOnAttach</code> setting when the volume attaches, and the value doesn't change for the life of the attachment. You can't set <code>TrimState</code> directly. To change it, modify <code>TrimOnAttach</code>, then detach and reattach the volume. For volumes with Multi-Attach enabled, each attachment has its own <code>TrimState</code>. This value isn't returned for unattached volumes.</p> <p>Valid values:</p> <ul> <li> <p> <code>enabled</code>: The volume reports TRIM support to the operating system.</p> </li> <li> <p> <code>disabled</code>: The volume does not report TRIM support to the operating system.</p> </li> </ul>",
+          "locationName":"trimState"
         }
       },
       "documentation":"<p>Describes a parameter used to set up an EBS volume in a block device mapping.</p>"
@@ -41934,6 +41977,72 @@
         "locationName":"item"
       }
     },
+    "FailoverAvailabilityZone":{
+      "type":"structure",
+      "members":{
+        "AvailabilityZone":{
+          "shape":"SupplementaryAvailabilityZoneName",
+          "documentation":"<p>The name of the Availability Zone.</p>",
+          "locationName":"availabilityZone"
+        },
+        "AvailabilityZoneId":{
+          "shape":"SupplementaryAvailabilityZoneId",
+          "documentation":"<p>The ID of the Availability Zone.</p>",
+          "locationName":"availabilityZoneId"
+        }
+      },
+      "documentation":"<p>Describes an Availability Zone by both its name and ID.</p>"
+    },
+    "FailoverAvailabilityZoneList":{
+      "type":"list",
+      "member":{
+        "shape":"FailoverAvailabilityZone",
+        "locationName":"item"
+      }
+    },
+    "FailoverReadiness":{
+      "type":"string",
+      "enum":[
+        "ready",
+        "not-ready",
+        "insufficient-data"
+      ]
+    },
+    "FailoverVolumesRequest":{
+      "type":"structure",
+      "members":{
+        "VolumeId":{
+          "shape":"VolumeId",
+          "documentation":"<p>The ID of the Multi-AZ volume to fail over. The Multi-AZ volume's active replica must be in the Availability Zone specified by <code>SourceActiveAvailabilityZone</code> or <code>SourceActiveAvailabilityZoneId</code>.</p> <p>Either <code>VolumeId</code> or <code>InstanceId</code> must be specified, but not both.</p>"
+        },
+        "InstanceId":{
+          "shape":"InstanceIdWithVolumeResolver",
+          "documentation":"<p>The ID of the instance. The instance must be in the Availability Zone specified by <code>SourceActiveAvailabilityZone</code> or <code>SourceActiveAvailabilityZoneId</code>. EBS fails over all Multi-AZ volumes that are attached to the instance and have their active replica in the specified Availability Zone.</p> <p>Either <code>VolumeId</code> or <code>InstanceId</code> must be specified, but not both.</p>"
+        },
+        "SourceActiveAvailabilityZone":{
+          "shape":"SupplementaryAvailabilityZoneName",
+          "documentation":"<p>The name of the Availability Zone that the volume's active replica is in, or that the instance is in. For example, <code>us-east-1a</code>.</p> <p>Either <code>SourceActiveAvailabilityZone</code> or <code>SourceActiveAvailabilityZoneId</code> must be specified, but not both.</p>"
+        },
+        "SourceActiveAvailabilityZoneId":{
+          "shape":"SupplementaryAvailabilityZoneId",
+          "documentation":"<p>The ID of the Availability Zone that the volume's active replica is in, or that the instance is in. For example, <code>use1-az1</code>.</p> <p>Either <code>SourceActiveAvailabilityZone</code> or <code>SourceActiveAvailabilityZoneId</code> must be specified, but not both.</p>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>UnauthorizedOperation</code>.</p>"
+        }
+      }
+    },
+    "FailoverVolumesResult":{
+      "type":"structure",
+      "members":{
+        "VolumeFailovers":{
+          "shape":"VolumeFailoverInfoList",
+          "documentation":"<p>The failover details for each volume that was failed over, including its volume ID and the Availability Zones that it failed over from and to.</p>",
+          "locationName":"volumeFailoverSet"
+        }
+      }
+    },
     "FastLaunchImageIdList":{
       "type":"list",
       "member":{
@@ -42495,11 +42604,11 @@
         },
         "Iops":{
           "shape":"Integer",
-          "documentation":"<p>The number of I/O operations per second (IOPS). For <code>gp3</code>, <code>io1</code>, and <code>io2</code> volumes, this represents the number of IOPS that are provisioned for the volume. For <code>gp2</code> volumes, this represents the baseline performance of the volume and the rate at which the volume accumulates I/O credits for bursting.</p> <p>The following are the supported values for each volume type:</p> <ul> <li> <p> <code>gp3</code>: 3,000 - 80,000 IOPS</p> </li> <li> <p> <code>io1</code>: 100 - 64,000 IOPS</p> </li> <li> <p> <code>io2</code>: 100 - 256,000 IOPS</p> </li> </ul> <p>For <code>io2</code> volumes, you can achieve up to 256,000 IOPS on <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-types.html#ec2-nitro-instances\">instances built on the Nitro System</a>. On other instances, you can achieve performance up to 32,000 IOPS.</p> <p>This parameter is required for <code>io1</code> and <code>io2</code> volumes. The default for <code>gp3</code> volumes is 3,000 IOPS.</p>"
+          "documentation":"<p>The number of I/O operations per second (IOPS). For <code>gp3</code>, <code>gp3a</code>, <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes, this represents the number of IOPS that are provisioned for the volume. For <code>gp2</code> volumes, this represents the baseline performance of the volume and the rate at which the volume accumulates I/O credits for bursting.</p> <p>The following are the supported values for each volume type:</p> <ul> <li> <p> <code>gp3</code>: 3,000 - 80,000 IOPS</p> </li> <li> <p> <code>gp3a</code>: 1,000 - 80,000 IOPS</p> </li> <li> <p> <code>io1</code>: 100 - 64,000 IOPS</p> </li> <li> <p> <code>io2</code>: 100 - 256,000 IOPS</p> </li> <li> <p> <code>io2a</code>: 100 - 256,000 IOPS</p> </li> </ul> <p>For <code>io2</code> and <code>io2a</code> volumes, you can achieve up to 256,000 IOPS on <a href=\"https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-types.html#ec2-nitro-instances\">instances built on the Nitro System</a>. On other instances, you can achieve performance up to 32,000 IOPS.</p> <p>This parameter is required for <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes. The default for <code>gp3</code> and <code>gp3a</code> volumes is 3,000 IOPS.</p>"
         },
         "Throughput":{
           "shape":"Integer",
-          "documentation":"<p>The throughput that the volume supports, in MiB/s.</p> <p>This parameter is valid only for <code>gp3</code> volumes.</p> <p>Valid Range: Minimum value of 125. Maximum value of 2,000.</p>"
+          "documentation":"<p>The throughput that the volume supports, in MiB/s.</p> <p>This parameter is valid only for <code>gp3</code> and <code>gp3a</code> volumes.</p> <p>Valid Range: Minimum value of 125. Maximum value of 2,000.</p>"
         },
         "KmsKeyId":{
           "shape":"KmsKeyId",
@@ -42511,11 +42620,15 @@
         },
         "VolumeSize":{
           "shape":"Integer",
-          "documentation":"<p>The size of the volume, in GiBs. You must specify either a snapshot ID or a volume size. If you specify a snapshot, the default is the snapshot size. You can specify a volume size that is equal to or larger than the snapshot size.</p> <p>The following are the supported sizes for each volume type:</p> <ul> <li> <p> <code>gp2</code>: 1 - 16,384 GiB</p> </li> <li> <p> <code>gp3</code>: 1 - 65,536 GiB</p> </li> <li> <p> <code>io1</code>: 4 - 16,384 GiB</p> </li> <li> <p> <code>io2</code>: 4 - 65,536 GiB</p> </li> <li> <p> <code>st1</code> and <code>sc1</code>: 125 - 16,384 GiB</p> </li> <li> <p> <code>standard</code>: 1 - 1024 GiB</p> </li> </ul>"
+          "documentation":"<p>The size of the volume, in GiBs. You must specify either a snapshot ID or a volume size. If you specify a snapshot, the default is the snapshot size. You can specify a volume size that is equal to or larger than the snapshot size.</p> <p>The following are the supported sizes for each volume type:</p> <ul> <li> <p> <code>gp2</code>: 1 - 16,384 GiB</p> </li> <li> <p> <code>gp3</code>: 1 - 65,536 GiB</p> </li> <li> <p> <code>gp3a</code>: 1 - 65,536 GiB</p> </li> <li> <p> <code>io1</code>: 4 - 16,384 GiB</p> </li> <li> <p> <code>io2</code>: 4 - 65,536 GiB</p> </li> <li> <p> <code>io2a</code>: 4 - 65,536 GiB</p> </li> <li> <p> <code>st1</code> and <code>sc1</code>: 125 - 16,384 GiB</p> </li> <li> <p> <code>standard</code>: 1 - 1024 GiB</p> </li> </ul>"
         },
         "VolumeType":{
           "shape":"VolumeType",
           "documentation":"<p>The volume type. For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html\">Amazon EBS volume types</a> in the <i>Amazon EBS User Guide</i>.</p>"
+        },
+        "MultiAvailabilityZoneConfiguration":{
+          "shape":"MultiAvailabilityZoneVolumeConfigurationRequest",
+          "documentation":"<p>The Multi-Availability Zone configuration for the volume. To create a Multi-Availability Zone volume, specify the configuration type and the standby Availability Zone.</p>"
         }
       },
       "documentation":"<p>Describes a block device for an EBS volume.</p>"
@@ -58218,6 +58331,11 @@
           "shape":"Integer",
           "documentation":"<p>The index of the EBS card. Some instance types support multiple EBS cards. The default EBS card index is 0.</p>",
           "locationName":"ebsCardIndex"
+        },
+        "MultiAvailabilityZoneConfiguration":{
+          "shape":"MultiAvailabilityZoneVolumeConfiguration",
+          "documentation":"<p>The Multi-Availability Zone configuration of the volume. Returned only for Multi-Availability Zone volumes.</p>",
+          "locationName":"multiAvailabilityZoneConfiguration"
         }
       },
       "documentation":"<p>Describes a block device for an EBS volume.</p>"
@@ -58235,7 +58353,7 @@
         },
         "Iops":{
           "shape":"Integer",
-          "documentation":"<p>The number of I/O operations per second (IOPS). For <code>gp3</code>, <code>io1</code>, and <code>io2</code> volumes, this represents the number of IOPS that are provisioned for the volume. For <code>gp2</code> volumes, this represents the baseline performance of the volume and the rate at which the volume accumulates I/O credits for bursting.</p> <p>The following are the supported values for each volume type:</p> <ul> <li> <p> <code>gp3</code>: 3,000 - 80,000 IOPS</p> </li> <li> <p> <code>io1</code>: 100 - 64,000 IOPS</p> </li> <li> <p> <code>io2</code>: 100 - 256,000 IOPS</p> </li> </ul> <p>For <code>io2</code> volumes, you can achieve up to 256,000 IOPS on <a href=\"https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html\">instances built on the Nitro System</a>. On other instances, you can achieve performance up to 32,000 IOPS.</p> <p>This parameter is supported for <code>io1</code>, <code>io2</code>, and <code>gp3</code> volumes only.</p>"
+          "documentation":"<p>The number of I/O operations per second (IOPS). For <code>gp3</code>, <code>gp3a</code>, <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes, this represents the number of IOPS that are provisioned for the volume. For <code>gp2</code> volumes, this represents the baseline performance of the volume and the rate at which the volume accumulates I/O credits for bursting.</p> <p>The following are the supported values for each volume type:</p> <ul> <li> <p> <code>gp3</code>: 3,000 - 80,000 IOPS</p> </li> <li> <p> <code>gp3a</code>: 1,000 - 80,000 IOPS</p> </li> <li> <p> <code>io1</code>: 100 - 64,000 IOPS</p> </li> <li> <p> <code>io2</code>: 100 - 256,000 IOPS</p> </li> <li> <p> <code>io2a</code>: 100 - 256,000 IOPS</p> </li> </ul> <p>For <code>io2</code> and <code>io2a</code> volumes, you can achieve up to 256,000 IOPS on <a href=\"https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html\">instances built on the Nitro System</a>. On other instances, you can achieve performance up to 32,000 IOPS.</p> <p>This parameter is supported for <code>io1</code>, <code>io2</code>, <code>io2a</code>, <code>gp3</code>, and <code>gp3a</code> volumes only.</p>"
         },
         "KmsKeyId":{
           "shape":"KmsKeyId",
@@ -58247,7 +58365,7 @@
         },
         "VolumeSize":{
           "shape":"Integer",
-          "documentation":"<p>The size of the volume, in GiBs. You must specify either a snapshot ID or a volume size. The following are the supported volumes sizes for each volume type:</p> <ul> <li> <p> <code>gp2</code>: 1 - 16,384 GiB</p> </li> <li> <p> <code>gp3</code>: 1 - 65,536 GiB</p> </li> <li> <p> <code>io1</code>: 4 - 16,384 GiB</p> </li> <li> <p> <code>io2</code>: 4 - 65,536 GiB</p> </li> <li> <p> <code>st1</code> and <code>sc1</code>: 125 - 16,384 GiB</p> </li> <li> <p> <code>standard</code>: 1 - 1024 GiB</p> </li> </ul>"
+          "documentation":"<p>The size of the volume, in GiBs. You must specify either a snapshot ID or a volume size. The following are the supported volumes sizes for each volume type:</p> <ul> <li> <p> <code>gp2</code>: 1 - 16,384 GiB</p> </li> <li> <p> <code>gp3</code>: 1 - 65,536 GiB</p> </li> <li> <p> <code>gp3a</code>: 1 - 65,536 GiB</p> </li> <li> <p> <code>io1</code>: 4 - 16,384 GiB</p> </li> <li> <p> <code>io2</code>: 4 - 65,536 GiB</p> </li> <li> <p> <code>io2a</code>: 4 - 65,536 GiB</p> </li> <li> <p> <code>st1</code> and <code>sc1</code>: 125 - 16,384 GiB</p> </li> <li> <p> <code>standard</code>: 1 - 1024 GiB</p> </li> </ul>"
         },
         "VolumeType":{
           "shape":"VolumeType",
@@ -58255,7 +58373,7 @@
         },
         "Throughput":{
           "shape":"Integer",
-          "documentation":"<p>The throughput to provision for a <code>gp3</code> volume, with a maximum of 2,000 MiB/s.</p> <p>Valid Range: Minimum value of 125. Maximum value of 2,000.</p>"
+          "documentation":"<p>The throughput to provision for a <code>gp3</code> or <code>gp3a</code> volume, with a maximum of 2,000 MiB/s.</p> <p>Valid Range: Minimum value of 125. Maximum value of 2,000.</p>"
         },
         "VolumeInitializationRate":{
           "shape":"Integer",
@@ -58264,6 +58382,10 @@
         "EbsCardIndex":{
           "shape":"Integer",
           "documentation":"<p>The index of the EBS card. Some instance types support multiple EBS cards. The default EBS card index is 0.</p>"
+        },
+        "MultiAvailabilityZoneConfiguration":{
+          "shape":"MultiAvailabilityZoneVolumeConfigurationRequest",
+          "documentation":"<p>The Multi-Availability Zone configuration for the volume. To create a Multi-Availability Zone volume, specify the configuration type and the standby Availability Zone.</p>"
         }
       },
       "documentation":"<p>The parameters for a block device for an EBS volume.</p>"
@@ -64677,7 +64799,7 @@
         },
         "Size":{
           "shape":"Integer",
-          "documentation":"<p>The target size of the volume, in GiB. The target volume size must be greater than or equal to the existing size of the volume.</p> <p>The following are the supported volumes sizes for each volume type:</p> <ul> <li> <p> <code>gp2</code>: 1 - 16,384 GiB</p> </li> <li> <p> <code>gp3</code>: 1 - 65,536 GiB</p> </li> <li> <p> <code>io1</code>: 4 - 16,384 GiB</p> </li> <li> <p> <code>io2</code>: 4 - 65,536 GiB</p> </li> <li> <p> <code>st1</code> and <code>sc1</code>: 125 - 16,384 GiB</p> </li> <li> <p> <code>standard</code>: 1 - 1024 GiB</p> </li> </ul> <p>Default: The existing size is retained.</p>"
+          "documentation":"<p>The target size of the volume, in GiB. The target volume size must be greater than or equal to the existing size of the volume.</p> <p>The following are the supported volumes sizes for each volume type:</p> <ul> <li> <p> <code>gp2</code>: 1 - 16,384 GiB</p> </li> <li> <p> <code>gp3</code>: 1 - 65,536 GiB</p> </li> <li> <p> <code>gp3a</code>: 1 - 65,536 GiB</p> </li> <li> <p> <code>io1</code>: 4 - 16,384 GiB</p> </li> <li> <p> <code>io2</code>: 4 - 65,536 GiB</p> </li> <li> <p> <code>io2a</code>: 4 - 65,536 GiB</p> </li> <li> <p> <code>st1</code> and <code>sc1</code>: 125 - 16,384 GiB</p> </li> <li> <p> <code>standard</code>: 1 - 1024 GiB</p> </li> </ul> <p>Default: The existing size is retained.</p>"
         },
         "VolumeType":{
           "shape":"VolumeType",
@@ -64685,15 +64807,23 @@
         },
         "Iops":{
           "shape":"Integer",
-          "documentation":"<p>The target IOPS rate of the volume. This parameter is valid only for <code>gp3</code>, <code>io1</code>, and <code>io2</code> volumes.</p> <p>The following are the supported values for each volume type:</p> <ul> <li> <p> <code>gp3</code>: 3,000 - 80,000 IOPS</p> </li> <li> <p> <code>io1</code>: 100 - 64,000 IOPS</p> </li> <li> <p> <code>io2</code>: 100 - 256,000 IOPS</p> </li> </ul> <note> <p> <a href=\"https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html\"> Instances built on the Nitro System</a> can support up to 256,000 IOPS. Other instances can support up to 32,000 IOPS.</p> </note> <p>Default: The existing value is retained if you keep the same volume type. If you change the volume type to <code>io1</code>, <code>io2</code>, or <code>gp3</code>, the default is 3,000.</p>"
+          "documentation":"<p>The target IOPS rate of the volume. This parameter is valid only for <code>gp3</code>, <code>gp3a</code>, <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes.</p> <p>The following are the supported values for each volume type:</p> <ul> <li> <p> <code>gp3</code>: 3,000 - 80,000 IOPS</p> </li> <li> <p> <code>gp3a</code>: 1,000 - 80,000 IOPS</p> </li> <li> <p> <code>io1</code>: 100 - 64,000 IOPS</p> </li> <li> <p> <code>io2</code>: 100 - 256,000 IOPS</p> </li> <li> <p> <code>io2a</code>: 100 - 256,000 IOPS</p> </li> </ul> <note> <p> <a href=\"https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html\"> Instances built on the Nitro System</a> can support up to 256,000 IOPS. Other instances can support up to 32,000 IOPS.</p> </note> <p>Default: The existing value is retained if you keep the same volume type. If you change the volume type to <code>io1</code>, <code>io2</code>, <code>io2a</code>, <code>gp3</code>, or <code>gp3a</code>, the default is 3,000.</p>"
         },
         "Throughput":{
           "shape":"Integer",
-          "documentation":"<p>The target throughput of the volume, in MiB/s. This parameter is valid only for <code>gp3</code> volumes. The maximum value is 2,000.</p> <p>Default: The existing value is retained if the source and target volume type is <code>gp3</code>. Otherwise, the default value is 125.</p> <p>Valid Range: Minimum value of 125. Maximum value of 2,000.</p>"
+          "documentation":"<p>The target throughput of the volume, in MiB/s. This parameter is valid only for <code>gp3</code> and <code>gp3a</code> volumes. The maximum value is 2,000.</p> <p>Default: The existing value is retained if the source and target volume type is <code>gp3</code> or <code>gp3a</code>. Otherwise, the default value is 125.</p> <p>Valid Range: Minimum value of 125. Maximum value of 2,000.</p>"
         },
         "MultiAttachEnabled":{
           "shape":"Boolean",
-          "documentation":"<p>Specifies whether to enable Amazon EBS Multi-Attach. If you enable Multi-Attach, you can attach the volume to up to 16 <a href=\"https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html\"> Nitro-based instances</a> in the same Availability Zone. This parameter is supported with <code>io1</code> and <code>io2</code> volumes only. For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html\"> Amazon EBS Multi-Attach</a> in the <i>Amazon EBS User Guide</i>.</p>"
+          "documentation":"<p>Specifies whether to enable Amazon EBS Multi-Attach. If you enable Multi-Attach, you can attach the volume to up to 16 <a href=\"https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-nitro-instances.html\"> Nitro-based instances</a> in the same Availability Zone. This parameter is supported with <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes only. For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html\"> Amazon EBS Multi-Attach</a> in the <i>Amazon EBS User Guide</i>.</p>"
+        },
+        "MultiAvailabilityZoneConfiguration":{
+          "shape":"MultiAvailabilityZoneVolumeConfigurationModifyRequest",
+          "documentation":"<p>The Multi-Availability Zone configuration for the volume. To move the standby replica to a different Availability Zone, specify the new standby Availability Zone in <code>StandbyAvailabilityZones</code>.</p>"
+        },
+        "TrimOnAttach":{
+          "shape":"TrimOnAttach",
+          "documentation":"<p>Specifies whether the volume reports TRIM support to the operating system when the volume is attached to an EC2 instance. Amazon EBS applies this intent only when the volume attaches to an EC2 instance, and TRIM support on the volume stays the same for the life of the attachment. To check whether an attached volume is reporting TRIM support, use <code>TrimState</code> in the attachments of the volume using <code>DescribeVolumes</code>. Volumes created from a snapshot don't inherit the source volume's setting. For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-trim.html\">Amazon EBS TRIM</a> in the <i>Amazon EBS User Guide</i>.</p> <p>If you use <code>ModifyVolume</code> to change this setting, you must detach and reattach the volume to the EC2 instance.</p> <p>Valid values:</p> <ul> <li> <p> <code>enabled</code>: The volume reports TRIM support to the operating system.</p> </li> <li> <p> <code>disabled</code>: The volume does not report TRIM support to the operating system.</p> </li> </ul>"
         }
       }
     },
@@ -65688,6 +65818,87 @@
         "locationName":"item"
       }
     },
+    "MultiAvailabilityZoneStatusDetails":{
+      "type":"structure",
+      "members":{
+        "ReplicationDataState":{
+          "shape":"ReplicationDataState",
+          "documentation":"<p>The state of data replication between the active and standby replicas of the volume.</p> <p>Valid values:</p> <ul> <li> <p> <code>in-sync</code>: The standby replica maintains the same data as the active replica.</p> </li> <li> <p> <code>catching-up</code>: Replication has resumed and is catching up on data that was written to the active replica while the volume was out-of-sync.</p> </li> <li> <p> <code>out-of-sync</code>: Replication has stopped and the volume was out-of-sync.</p> </li> <li> <p> <code>insufficient-data</code>: There is not enough data to determine the replication data state.</p> </li> </ul>",
+          "locationName":"replicationDataState"
+        },
+        "FailoverReadiness":{
+          "shape":"FailoverReadiness",
+          "documentation":"<p>The readiness of the volume to fail over to its standby Availability Zone. Failover readiness reflects both the health of the standby Availability Zone infrastructure and the data replication state. This value is based on the most recent metric view and might not reflect the real-time state. If you need to fail over, call <code>FailoverVolumes</code>, which performs a real-time readiness check.</p> <p>Valid values:</p> <ul> <li> <p> <code>ready</code>: The volume can fail over to its standby Availability Zone.</p> </li> <li> <p> <code>not-ready</code>: The volume cannot fail over at this time.</p> </li> <li> <p> <code>insufficient-data</code>: There is not enough data to determine failover readiness.</p> </li> </ul>",
+          "locationName":"failoverReadiness"
+        },
+        "CatchupProgress":{
+          "shape":"CatchupProgress",
+          "documentation":"<p>When <code>replicationDataState</code> is <code>catching-up</code>, the data that was written to the active replica while the volume was out-of-sync is being replicated to the standby replica. This value is the percentage of that data that has been replicated, from 0 to 100.</p>",
+          "locationName":"catchupProgress"
+        },
+        "CatchupTotalBytes":{
+          "shape":"Long",
+          "documentation":"<p>When <code>replicationDataState</code> is <code>catching-up</code>, the total number of bytes that were written to the active replica while the volume was out-of-sync and must be replicated to the standby replica. This value does not change during the catch-up. Use <code>catchupProgress</code> to monitor how much has been replicated.</p>",
+          "locationName":"catchupTotalBytes"
+        }
+      },
+      "documentation":"<p>The status information related to a Multi-Availability Zone volume.</p>"
+    },
+    "MultiAvailabilityZoneVolumeConfiguration":{
+      "type":"structure",
+      "members":{
+        "ConfigurationType":{
+          "shape":"MultiAzConfigurationType",
+          "documentation":"<p>The type of Multi-Availability Zone configuration for the volume.</p> <p>Valid values: <code>multi-az-1</code>. For this configuration, the volume is synchronously replicated to a standby replica in a second Availability Zone.</p>",
+          "locationName":"configurationType"
+        },
+        "StandbyAvailabilityZones":{
+          "shape":"StandbyVolumeAvailabilityZoneList",
+          "documentation":"<p>The standby Availability Zone of the Multi-Availability Zone volume.</p>",
+          "locationName":"standbyAvailabilityZoneSet",
+          "queryName":"StandbyAvailabilityZone"
+        }
+      },
+      "documentation":"<p>The Multi-Availability Zone configuration of a volume.</p>"
+    },
+    "MultiAvailabilityZoneVolumeConfigurationModifyRequest":{
+      "type":"structure",
+      "members":{
+        "ConfigurationType":{
+          "shape":"MultiAzConfigurationType",
+          "documentation":"<p>The type of Multi-Availability Zone configuration for the volume. To change the standby Availability Zone, you do not need to specify this parameter, only <code>StandbyAvailabilityZones</code>.</p> <p>Valid values: <code>multi-az-1</code> </p>"
+        },
+        "ForceDetachStandby":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to force-detach the volume from any instance in the current standby Availability Zone as part of relocating the standby replica. Before EBS can relocate the standby replica, the volume must be detached from the current standby Availability Zone. Set this parameter to <code>true</code> to have EBS detach it for you instead of detaching it yourself first. If the volume is attached and you do not set this parameter, the request fails. Setting it to <code>true</code> is highly recommended when the standby Availability Zone is unavailable, because a normal detach might not complete.</p>"
+        },
+        "StandbyAvailabilityZones":{
+          "shape":"StandbyVolumeAvailabilityZonesRequestList",
+          "documentation":"<p>The Availability Zone to move the standby replica to. You must specify exactly one.</p>",
+          "locationName":"StandbyAvailabilityZone"
+        }
+      },
+      "documentation":"<p>The Multi-Availability Zone configuration to apply when modifying a volume.</p>"
+    },
+    "MultiAvailabilityZoneVolumeConfigurationRequest":{
+      "type":"structure",
+      "members":{
+        "ConfigurationType":{
+          "shape":"MultiAzConfigurationType",
+          "documentation":"<p>The type of Multi-Availability Zone configuration for the volume.</p> <p>Valid values: <code>multi-az-1</code>. For this configuration, the volume is synchronously replicated to a standby replica in a second Availability Zone.</p>"
+        },
+        "StandbyAvailabilityZones":{
+          "shape":"StandbyVolumeAvailabilityZonesRequestList",
+          "documentation":"<p>The standby Availability Zone for the Multi-Availability Zone volume. You must specify exactly one.</p>",
+          "locationName":"StandbyAvailabilityZone"
+        }
+      },
+      "documentation":"<p>The Multi-Availability Zone configuration to apply to a volume.</p>"
+    },
+    "MultiAzConfigurationType":{
+      "type":"string",
+      "enum":["multi-az-1"]
+    },
     "MulticastSupportValue":{
       "type":"string",
       "enum":[
@@ -66297,7 +66508,7 @@
         },
         "FirewallOnboardingStatus":{
           "shape":"FirewallOnboardingStatus",
-          "documentation":"<p>The status of the firewall for the VPC. Possible values:</p> <ul> <li> <p> <code>active</code>: The firewall inspects traffic for the VPC.</p> </li> <li> <p> <code>disabling</code>: Amazon Web Services is removing the firewall from the VPC.</p> </li> <li> <p> <code>pending</code>: Amazon Web Services is setting up the firewall for the VPC. The firewall might not inspect traffic yet.</p> </li> </ul>",
+          "documentation":"<p>The status of the firewall for the VPC. Possible values:</p> <ul> <li> <p> <code>active</code>: The firewall inspects traffic for the VPC.</p> </li> <li> <p> <code>disabling</code>: AWS is removing the firewall from the VPC.</p> </li> <li> <p> <code>pending</code>: AWS is setting up the firewall for the VPC. The firewall might not inspect traffic yet.</p> </li> </ul>",
           "locationName":"firewallOnboardingStatus"
         },
         "FirewallMode":{
@@ -71240,6 +71451,15 @@
       "enum":[
         "launch",
         "launch-before-terminate"
+      ]
+    },
+    "ReplicationDataState":{
+      "type":"string",
+      "enum":[
+        "in-sync",
+        "out-of-sync",
+        "catching-up",
+        "insufficient-data"
       ]
     },
     "ReportInstanceReasonCodes":{
@@ -78747,6 +78967,50 @@
         "locationName":"item"
       }
     },
+    "StandbyVolumeAvailabilityZone":{
+      "type":"structure",
+      "members":{
+        "AvailabilityZone":{
+          "shape":"SupplementaryAvailabilityZoneName",
+          "documentation":"<p>The name of the standby Availability Zone.</p>",
+          "locationName":"availabilityZone"
+        },
+        "AvailabilityZoneId":{
+          "shape":"SupplementaryAvailabilityZoneId",
+          "documentation":"<p>The ID of the standby Availability Zone.</p>",
+          "locationName":"availabilityZoneId"
+        }
+      },
+      "documentation":"<p>A standby Availability Zone of a Multi-Availability Zone volume.</p>"
+    },
+    "StandbyVolumeAvailabilityZoneList":{
+      "type":"list",
+      "member":{
+        "shape":"StandbyVolumeAvailabilityZone",
+        "locationName":"item"
+      }
+    },
+    "StandbyVolumeAvailabilityZoneRequest":{
+      "type":"structure",
+      "members":{
+        "AvailabilityZone":{
+          "shape":"SupplementaryAvailabilityZoneName",
+          "documentation":"<p>The name of the standby Availability Zone. For example, <code>us-east-1a</code>.</p> <p>Either <code>AvailabilityZone</code> or <code>AvailabilityZoneId</code> must be specified, but not both.</p>"
+        },
+        "AvailabilityZoneId":{
+          "shape":"SupplementaryAvailabilityZoneId",
+          "documentation":"<p>The ID of the standby Availability Zone. For example, <code>use1-az1</code>.</p> <p>Either <code>AvailabilityZone</code> or <code>AvailabilityZoneId</code> must be specified, but not both.</p>"
+        }
+      },
+      "documentation":"<p>A standby Availability Zone for a Multi-Availability Zone volume.</p>"
+    },
+    "StandbyVolumeAvailabilityZonesRequestList":{
+      "type":"list",
+      "member":{
+        "shape":"StandbyVolumeAvailabilityZoneRequest",
+        "locationName":"StandbyAvailabilityZone"
+      }
+    },
     "StartDeclarativePoliciesReportRequest":{
       "type":"structure",
       "required":[
@@ -79610,6 +79874,8 @@
         "initializing"
       ]
     },
+    "SupplementaryAvailabilityZoneId":{"type":"string"},
+    "SupplementaryAvailabilityZoneName":{"type":"string"},
     "SupportabilityInstanceTypeList":{
       "type":"list",
       "member":{
@@ -82933,6 +83199,20 @@
         "udp"
       ]
     },
+    "TrimOnAttach":{
+      "type":"string",
+      "enum":[
+        "enabled",
+        "disabled"
+      ]
+    },
+    "TrimState":{
+      "type":"string",
+      "enum":[
+        "enabled",
+        "disabled"
+      ]
+    },
     "TrunkInterfaceAssociation":{
       "type":"structure",
       "members":{
@@ -85993,7 +86273,7 @@
         },
         "Iops":{
           "shape":"Integer",
-          "documentation":"<p>The number of I/O operations per second (IOPS). For <code>gp3</code>, <code>io1</code>, and <code>io2</code> volumes, this represents the number of IOPS that are provisioned for the volume. For <code>gp2</code> volumes, this represents the baseline performance of the volume and the rate at which the volume accumulates I/O credits for bursting.</p>",
+          "documentation":"<p>The number of I/O operations per second (IOPS). For <code>gp3</code>, <code>gp3a</code>, <code>io1</code>, <code>io2</code>, and <code>io2a</code> volumes, this represents the number of IOPS that are provisioned for the volume. For <code>gp2</code> volumes, this represents the baseline performance of the volume and the rate at which the volume accumulates I/O credits for bursting.</p>",
           "locationName":"iops"
         },
         "Tags":{
@@ -86045,6 +86325,16 @@
           "shape":"String",
           "documentation":"<p>The ID of the Amazon Web Services account that owns the volume.</p>",
           "locationName":"ownerId"
+        },
+        "MultiAvailabilityZoneConfiguration":{
+          "shape":"MultiAvailabilityZoneVolumeConfiguration",
+          "documentation":"<p>The Multi-Availability Zone configuration of the volume. Returned only for Multi-Availability Zone volumes.</p>",
+          "locationName":"multiAvailabilityZoneConfiguration"
+        },
+        "TrimOnAttach":{
+          "shape":"TrimOnAttach",
+          "documentation":"<p>Specifies whether the volume reports TRIM support to the operating system when the volume is attached to an EC2 instance. Amazon EBS applies this intent only when the volume attaches to an EC2 instance, and TRIM support on the volume stays the same for the life of the attachment. To check whether an attached volume is reporting TRIM support, use <code>TrimState</code> in the attachments of the volume. Volumes created from a snapshot don't inherit the source volume's setting. For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/ebs-trim.html\">Amazon EBS TRIM</a> in the <i>Amazon EBS User Guide</i>.</p> <p>Valid values:</p> <ul> <li> <p> <code>enabled</code>: The volume reports TRIM support to the operating system.</p> </li> <li> <p> <code>disabled</code>: The volume does not report TRIM support to the operating system.</p> </li> </ul>",
+          "locationName":"trimOnAttach"
         },
         "VolumeId":{
           "shape":"String",
@@ -86117,6 +86407,21 @@
           "documentation":"<p>The index of the EBS card. Some instance types support multiple EBS cards. The default EBS card index is 0.</p>",
           "locationName":"ebsCardIndex"
         },
+        "AvailabilityZone":{
+          "shape":"String",
+          "documentation":"<p>The name of the Availability Zone of the attachment. For a Multi-Availability Zone volume, compare this value with the volume's <code>AvailabilityZone</code> (the active Availability Zone) and the standby Availability Zone in its <code>MultiAvailabilityZoneConfiguration</code> to determine whether the instance is in the active or the standby Availability Zone.</p>",
+          "locationName":"availabilityZone"
+        },
+        "AvailabilityZoneId":{
+          "shape":"String",
+          "documentation":"<p>The ID of the Availability Zone of the attachment. For a Multi-Availability Zone volume, compare this value with the volume's <code>AvailabilityZoneId</code> (the active Availability Zone) and the standby Availability Zone ID in its <code>MultiAvailabilityZoneConfiguration</code> to determine whether the instance is in the active or the standby Availability Zone.</p>",
+          "locationName":"availabilityZoneId"
+        },
+        "TrimState":{
+          "shape":"TrimState",
+          "documentation":"<p>A read-only value that indicates whether the volume is reporting TRIM support to the operating system for this attachment. Amazon EBS sets this value from the volume's <code>TrimOnAttach</code> setting when the volume attaches, and the value doesn't change for the life of the attachment. You can't set <code>TrimState</code> directly. To change it, modify <code>TrimOnAttach</code>, then detach and reattach the volume. For volumes with Multi-Attach enabled, each attachment has its own <code>TrimState</code>. This value isn't returned for unattached volumes.</p> <p>Valid values:</p> <ul> <li> <p> <code>enabled</code>: The volume reports TRIM support to the operating system.</p> </li> <li> <p> <code>disabled</code>: The volume does not report TRIM support to the operating system.</p> </li> </ul>",
+          "locationName":"trimState"
+        },
         "VolumeId":{
           "shape":"String",
           "documentation":"<p>The ID of the volume.</p>",
@@ -86180,6 +86485,56 @@
         }
       },
       "documentation":"<p>Describes an EBS volume.</p>"
+    },
+    "VolumeFailoverInfo":{
+      "type":"structure",
+      "members":{
+        "VolumeId":{
+          "shape":"VolumeId",
+          "documentation":"<p>The ID of the volume.</p>",
+          "locationName":"volumeId"
+        },
+        "SourceActiveAvailabilityZone":{
+          "shape":"SupplementaryAvailabilityZoneName",
+          "documentation":"<p>The name of the Availability Zone that was active before the failover.</p>",
+          "locationName":"sourceActiveAvailabilityZone"
+        },
+        "SourceActiveAvailabilityZoneId":{
+          "shape":"SupplementaryAvailabilityZoneId",
+          "documentation":"<p>The ID of the Availability Zone that was active before the failover.</p>",
+          "locationName":"sourceActiveAvailabilityZoneId"
+        },
+        "SourceStandbyAvailabilityZones":{
+          "shape":"FailoverAvailabilityZoneList",
+          "documentation":"<p>The Availability Zone that was standby before the failover. Each entry includes the Availability Zone name and ID.</p>",
+          "locationName":"sourceStandbyAvailabilityZoneSet"
+        },
+        "TargetActiveAvailabilityZone":{
+          "shape":"SupplementaryAvailabilityZoneName",
+          "documentation":"<p>The name of the Availability Zone that will become active after the failover.</p>",
+          "locationName":"targetActiveAvailabilityZone"
+        },
+        "TargetActiveAvailabilityZoneId":{
+          "shape":"SupplementaryAvailabilityZoneId",
+          "documentation":"<p>The ID of the Availability Zone that will become active after the failover.</p>",
+          "locationName":"targetActiveAvailabilityZoneId"
+        },
+        "TargetStandbyAvailabilityZones":{
+          "shape":"FailoverAvailabilityZoneList",
+          "documentation":"<p>The Availability Zone that will become standby after the failover. Each entry includes the Availability Zone name and ID.</p>",
+          "locationName":"targetStandbyAvailabilityZoneSet"
+        }
+      },
+      "documentation":"<p>Describes a single volume that was failed over, including its active and standby Availability Zones before and after the failover.</p>"
+    },
+    "VolumeFailoverInfoList":{
+      "type":"list",
+      "member":{
+        "shape":"VolumeFailoverInfo",
+        "locationName":"item"
+      },
+      "max":64,
+      "min":0
     },
     "VolumeId":{"type":"string"},
     "VolumeIdStringList":{
@@ -86284,6 +86639,26 @@
           "shape":"OperatorResponse",
           "documentation":"<p>The service provider that manages the resource.</p>",
           "locationName":"operator"
+        },
+        "OriginalMultiAvailabilityZoneConfiguration":{
+          "shape":"MultiAvailabilityZoneVolumeConfiguration",
+          "documentation":"<p>The Multi-Availability Zone configuration of the volume before the modification.</p>",
+          "locationName":"originalMultiAvailabilityZoneConfiguration"
+        },
+        "TargetMultiAvailabilityZoneConfiguration":{
+          "shape":"MultiAvailabilityZoneVolumeConfiguration",
+          "documentation":"<p>The Multi-Availability Zone configuration that the volume is being modified to.</p>",
+          "locationName":"targetMultiAvailabilityZoneConfiguration"
+        },
+        "TargetTrimOnAttach":{
+          "shape":"TrimOnAttach",
+          "documentation":"<p>The <code>TrimOnAttach</code> setting that the volume is being modified to.</p>",
+          "locationName":"targetTrimOnAttach"
+        },
+        "OriginalTrimOnAttach":{
+          "shape":"TrimOnAttach",
+          "documentation":"<p>The <code>TrimOnAttach</code> setting of the volume before the modification.</p>",
+          "locationName":"originalTrimOnAttach"
         }
       },
       "documentation":"<p>Describes the modification status of an EBS volume.</p>"
@@ -86381,6 +86756,11 @@
           "shape":"MillisecondDateTime",
           "documentation":"<p>The date and time when the volume is to be permanently deleted from the Recycle Bin.</p>",
           "locationName":"recycleBinExitTime"
+        },
+        "MultiAvailabilityZoneConfiguration":{
+          "shape":"MultiAvailabilityZoneVolumeConfiguration",
+          "documentation":"<p>The Multi-Availability Zone configuration of the volume when it was sent to the Recycle Bin. Returned only for Multi-Availability Zone volumes.</p>",
+          "locationName":"multiAvailabilityZoneConfiguration"
         }
       },
       "documentation":"<p>Information about a volume that is currently in the Recycle Bin.</p>"
@@ -86602,6 +86982,11 @@
           "shape":"OperatorResponse",
           "documentation":"<p>The service provider that manages the resource.</p>",
           "locationName":"operator"
+        },
+        "MultiAvailabilityZoneStatusDetails":{
+          "shape":"MultiAvailabilityZoneStatusDetails",
+          "documentation":"<p>The status information related to the Multi-Availability Zone volume. Returned only for Multi-Availability Zone volumes.</p>",
+          "locationName":"multiAvailabilityZoneStatusDetails"
         }
       },
       "documentation":"<p>Describes the volume status.</p>"
@@ -86630,7 +87015,9 @@
         "gp2",
         "sc1",
         "st1",
-        "gp3"
+        "gp3",
+        "gp3a",
+        "io2a"
       ]
     },
     "Vpc":{

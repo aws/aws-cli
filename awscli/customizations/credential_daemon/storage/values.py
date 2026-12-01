@@ -6,11 +6,13 @@ for its answer. Nothing here reads files or the environment."""
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import ClassVar
 
 from botocore.utils import sso_token_cache_key
 
 from awscli.customizations.credential_daemon.names import (
     SSO_TAG,
+    start_url_credential_name,
     tagged_credential_name,
 )
 
@@ -59,7 +61,8 @@ class Kind(Enum):
 
     SESSION = 'session'
     STATIC_KEYS = 'keys'
-    # An SSO sign-in; its answer is kept for every profile that shares it.
+    # An SSO sign-in (aws sso login, aws configure sso), whose answer is
+    # kept for every profile that shares the sign-in.
     SSO = 'sso'
 
 
@@ -81,12 +84,18 @@ class Section:
 
 
 class SSOGroup:
-    """The profiles that sign in to SSO together."""
+    """The profiles that sign in to SSO together: one sign-in and one
+    credential for all of them. Each kind of group, such as
+    ``SessionGroup`` or ``StartUrlGroup``, says how it's named."""
 
     # Whether each profile in the group holds its own copy of the answer.
     # No for [sso-session acme], which holds it for every profile on the
     # session.
     members_hold_answer = False
+    # Whether the group signs in only with the device code flow. No for
+    # [sso-session acme], which has a client registration of its own, as
+    # the authorization code flow needs.
+    device_code_only = False
 
     def credential_name(self):
         """The group's credential name, such as ``sso.acme``."""
@@ -110,6 +119,11 @@ class SessionGroup(SSOGroup):
     """The profiles that sign in through ``[sso-session name]``."""
 
     name: str
+
+    @property
+    def session_name(self):
+        """The sso-session's name, which upstream's cache keys use."""
+        return self.name
 
     def cache_key(self):
         """The key of the group's token file: from the session's name."""
@@ -147,10 +161,52 @@ class SSOSessionProfiles:
     # Profiles the sign-in can't point at the credential daemon, such as
     # [profile dev]q], whose section the config writer can't find.
     kept_on_files: tuple = ()
+    # (profile, credential_storage as read, or None) for each profile in
+    # the group the config writer can address, in order: for a group whose
+    # profiles each hold the answer (members_hold_answer).
+    member_storage: tuple = ()
     # Whether the command is about to add a profile to the group, such as
     # aws configure sso before the new profile has a name: the group then
     # has a reader even when none of its profiles can get a pointer yet.
     adds_profile: bool = False
+
+
+@dataclass(frozen=True)
+class StartUrlGroup(SSOGroup):
+    """The legacy profiles that sign in at ``url``: each with that exact
+    ``sso_start_url`` and no ``sso_session``. Like upstream's token file,
+    one sign-in, one token, and one credential for all of them."""
+
+    url: str
+    # Whether each profile in the group holds its own copy of the answer.
+    # Yes: there's no section for the group, so the profile signing in
+    # holds it, and the sign-in copies it to the others.
+    members_hold_answer = True
+    # Whether the group signs in only with the device code flow. Yes: as
+    # upstream, which signs legacy profiles in with a device code.
+    device_code_only = True
+    # No sso-session: upstream's cache keys use the start URL.
+    session_name: ClassVar[object] = None
+
+    def cache_key(self):
+        """The key of the group's token in ~/.aws/sso/cache, as upstream
+        names the file: from the start URL as written."""
+        return sso_token_cache_key(self.url)
+
+    def credential_name(self):
+        """The name the CLI gives the group's credential in the credential
+        daemon, such as ``sso.acme.awsapps.com-start-66ae158b``."""
+        return start_url_credential_name(self.url)
+
+    def label(self):
+        """The group as lines name it, such as ``the SSO sign-in for
+        https://acme.awsapps.com/start``."""
+        return f'the SSO sign-in for {self.url}'
+
+    def answer_section(self, profile_name):
+        """The section that holds the group's credential_storage answer:
+        the profile signing in."""
+        return Section(SectionKind.PROFILE, profile_name)
 
 
 @dataclass(frozen=True)

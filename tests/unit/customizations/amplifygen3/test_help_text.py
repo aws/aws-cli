@@ -223,5 +223,94 @@ class TestLocalGroupHelpPage(BaseAWSHelpOutputTest):
         self.assert_contains('reset - Drop all local data and replay')
 
 
+class TestHtmlReferenceLinksNestedGroups(BaseAWSHelpOutputTest):
+    """The HTML reference links a nested group at its index page.
+
+    ``doc/source/htmlgen`` writes a group to ``<name>/index.rst`` and a
+    single command to ``<name>.rst``. A group's toctree entry has to name
+    ``<name>/index`` or Sphinx finds no document and drops the group from
+    the page.
+    """
+
+    def _render_html(self, *path):
+        cmd = self.driver.create_help_command().command_table['amplifygen3']
+        for name in path:
+            cmd = cmd.subcommand_table[name]
+        help_command = cmd.create_help_command()
+        help_command.doc.target = 'html'
+        help_command.renderer = self.renderer
+        help_command(None, None)
+
+    def test_top_level_groups_link_to_their_index(self):
+        self._render_html()
+        for group in ('app', 'deployment', 'env', 'integration', 'local'):
+            with self.subTest(group=group):
+                self.assert_contains(f'\n  {group}/index\n')
+                self.assert_not_contains(f'\n  {group}\n')
+
+    def test_single_commands_link_to_their_page(self):
+        self._render_html()
+        for command in ('create', 'deploy', 'rollback'):
+            with self.subTest(command=command):
+                self.assert_contains(f'\n  {command}\n')
+                self.assert_not_contains(f'\n  {command}/index\n')
+
+    def test_a_group_inside_a_group_links_to_its_index(self):
+        self._render_html('local')
+        self.assert_contains('\n  backend/index\n')
+        self.assert_contains('\n  run\n')
+
+    def test_terminal_help_still_shows_summaries(self):
+        self.driver.main(['amplifygen3', 'help'])
+        self.assert_contains(
+            'app - Manage the cloud app itself (get, list, edit, delete).'
+        )
+        self.assert_not_contains('app/index')
+
+
+class TestAliasesGetNoReferencePages(BaseAWSHelpOutputTest):
+    """An alias dispatches like its command but gets no pages of its own.
+
+    ``doc/source/htmlgen`` writes pages for every entry of a group's help
+    table, so an alias left in it duplicates every page of its group.
+    """
+
+    _ALIASES = {
+        'ac': 'access-control',
+        'integ': 'integration',
+        'net': 'network',
+    }
+
+    def _amplify(self):
+        return self.driver.create_help_command().command_table['amplifygen3']
+
+    def test_aliases_are_not_in_the_help_table(self):
+        table = self._amplify().create_help_command().command_table
+        for alias, command in self._ALIASES.items():
+            with self.subTest(alias=alias):
+                self.assertNotIn(alias, table)
+                self.assertIn(command, table)
+
+    def test_html_reference_lists_each_command_once(self):
+        help_command = self._amplify().create_help_command()
+        help_command.doc.target = 'html'
+        help_command.renderer = self.renderer
+        help_command(None, None)
+        for alias, command in self._ALIASES.items():
+            with self.subTest(alias=alias):
+                self.assert_not_contains(f'\n  {alias}/index\n')
+                self.assert_contains_with_count(f'\n  {command}/index\n', 1)
+
+    def test_aliases_still_dispatch(self):
+        table = self._amplify().subcommand_table
+        for alias, command in self._ALIASES.items():
+            with self.subTest(alias=alias):
+                self.assertIs(type(table[alias]), type(table[command]))
+
+    def test_alias_help_shows_the_command_it_stands_for(self):
+        self.driver.main(['amplifygen3', 'ac', 'help'])
+        self.assert_contains('access-control')
+
+
 if __name__ == '__main__':
     unittest.main()

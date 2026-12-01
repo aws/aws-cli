@@ -107,16 +107,17 @@ class _SummaryDocHandler(_AmplifyDocHandler):
             return
         doc = help_command.doc
         obj = help_command.obj
-        # Hide the redundant short aliases from the terminal listing only.
-        # The command table still carries them, so the HTML reference keeps
-        # their toctree entries and cross-links unchanged.
-        if doc.target == 'man' and command_name in getattr(
-            obj, 'subcommand_aliases', ()
-        ):
-            return
         summary = getattr(obj, 'subcommand_summaries', {}).get(command_name)
         if summary and doc.target == 'man':
             doc.style.li(f'{command_name} - {summary}')
+            return
+        # A nested group is written to ``<name>/index.rst``, not
+        # ``<name>.rst``, so point the toctree entry at its index the way
+        # ``ServiceDocumentEventHandler`` does. A bare name would leave
+        # Sphinx with no document to link and drop the entry.
+        subcommand = help_command.command_table[command_name]
+        if getattr(subcommand, 'subcommand_table', {}):
+            doc.style.tocitem(command_name, file_name=f'{command_name}/index')
         else:
             doc.style.tocitem(command_name)
 
@@ -130,9 +131,10 @@ class AmplifyGroupCommand(BasicCommand):
     A ``SUBCOMMANDS`` entry may carry two optional keys the base reads
     for help rendering: ``summary`` (a one-line description shown in the
     ``Available Commands`` list) and ``alias`` (``True`` to keep the
-    entry dispatchable but hide it from the list, so redundant short
-    forms do not clutter discovery). Both are ignored by dispatch, which
-    reads only ``name`` and ``command_class``.
+    entry dispatchable but leave it out of the help table, so redundant
+    short forms do not clutter discovery or get their own reference
+    pages). Both are ignored by dispatch, which reads only ``name`` and
+    ``command_class``.
     """
 
     def _run_main(self, parsed_args, parsed_globals):
@@ -224,17 +226,28 @@ class AmplifyGroupCommand(BasicCommand):
 
     @property
     def subcommand_aliases(self):
-        """Names kept dispatchable but hidden from the terminal listing."""
+        """Names kept dispatchable but left out of help and the reference."""
         return {
             entry['name'] for entry in self.SUBCOMMANDS if entry.get('alias')
         }
 
     def create_help_command(self):
         # Reuse the standard BasicHelp, but swap in the handler that renders
-        # per-command summaries and hides alias duplicates in the terminal.
+        # per-command summaries.
         help_command = super().create_help_command()
         help_command.EventHandlerClass = _SummaryDocHandler
         return help_command
+
+    def create_help_command_table(self):
+        # Leave the aliases out of the help table. Dispatch reads
+        # ``subcommand_table``, so ``aws amplifygen3 ac ...`` still works,
+        # but the help listing and the HTML reference generator
+        # (doc/source/htmlgen) walk this table. With an alias in it, the
+        # reference gets a second copy of every page of the aliased group.
+        table = super().create_help_command_table()
+        for name in self.subcommand_aliases:
+            table.pop(name, None)
+        return table
 
 
 def _shell_word(value):

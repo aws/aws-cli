@@ -86,6 +86,7 @@ class Deployer:
         notification_arns,
         s3_uploader,
         tags,
+        import_existing_resources=False,
     ):
         """
         Call Cloudformation to create a changeset and wait for it to complete
@@ -162,6 +163,8 @@ class Deployer:
             kwargs['RoleARN'] = role_arn
         if notification_arns is not None:
             kwargs['NotificationARNs'] = notification_arns
+        if import_existing_resources:
+            kwargs['ImportExistingResources'] = True
         try:
             resp = self._client.create_change_set(**kwargs)
             return ChangeSetResult(resp["Id"], changeset_type)
@@ -263,6 +266,7 @@ class Deployer:
         notification_arns,
         s3_uploader,
         tags,
+        import_existing_resources=False,
     ):
         result = self.create_changeset(
             stack_name,
@@ -273,6 +277,7 @@ class Deployer:
             notification_arns,
             s3_uploader,
             tags,
+            import_existing_resources,
         )
         self.wait_for_changeset(result.changeset_id, stack_name)
 

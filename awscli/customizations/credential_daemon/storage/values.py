@@ -132,11 +132,12 @@ class SsoPeers:
     eligible: tuple = ()
     # The eligible profiles that already name the group's credential.
     in_daemon: tuple = ()
-    # Profiles that could be eligible but name another credential, such as
-    # login.dev: they get no pointer.
+    # Profiles other than the signing one that could be eligible but name
+    # another credential, such as login.dev: they get no pointer.
     other_credential: tuple = ()
-    # The credential the signing profile names and the sign-in replaces,
-    # or None.
+    # The credential the signing profile names, such as login.dev, which
+    # the sign-in replaces with the group's (the profile is then eligible),
+    # or with files removes from the profile, or None.
     signer_replaces: object = None
     # The name the group's credential has in the credential daemon.
     credential_name: str = None

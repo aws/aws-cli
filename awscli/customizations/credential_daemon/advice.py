@@ -27,6 +27,7 @@ from awscli.customizations.credential_daemon.client import (
 from awscli.customizations.credential_daemon.messages import (
     USE_FILES_HERE_ENV_HINT,
     USE_FILES_HERE_HINT,
+    command_arg,
     start_hint,
     unavailable_here_message,
     with_cli_advice,
@@ -158,7 +159,8 @@ class _Advice:
         if command is not None:
             return (
                 f"Session for profile '{profile}' has ended. Run "
-                f"'{command} --profile {profile}'."
+                f'{command} --profile {command_arg(self._profile_name)} '
+                'to sign in again.'
             )
         # Nothing says what it holds, so it isn't called a session.
         message = f"The credential for profile '{profile}' can't be used"
@@ -184,7 +186,6 @@ class _Advice:
         return f'Remove it there, or {advice[0].lower()}{advice[1:]}'
 
     def _sign_in_advice(self):
-        profile = self._shown_profile
         source = self._listed_source()[1]
         if source == Source.IAM_USER:
             return self._keys_advice()
@@ -192,7 +193,10 @@ class _Advice:
             return self._sso_advice()
         command = _SIGN_IN_COMMANDS.get(source)
         if command is not None:
-            return f"Run '{command} --profile {profile}'."
+            return (
+                f'Run {command} --profile {command_arg(self._profile_name)} '
+                'to sign in again.'
+            )
         return self._sign_in_again()
 
     def _listed_source(self):
@@ -229,12 +233,18 @@ class _Advice:
         ~/.aws/credentials, credential_daemon still wins, and the same error
         comes back. So the advice names only the two ways that work: files
         once credential_daemon is gone, or a new profile."""
-        profile = self._shown_profile
+        # Each command is quoted for the shell and has no quotes of its
+        # own around it. For example, profile 'my dev' gets "run aws
+        # configure --profile 'my dev' to enter its keys": inside the
+        # sentence's quotes such a name couldn't be pasted. Words follow
+        # each command, not a period, which would be pasted as part of the
+        # name.
+        profile = command_arg(self._profile_name)
         return (
             'To use files for it, remove credential_daemon from the profile, '
-            f"then enter its keys with 'aws configure --profile {profile}'. "
-            "Or store them in a new profile with 'aws configure --profile "
-            "NEW-NAME'."
+            f'then run aws configure --profile {profile} to enter its keys. '
+            'Or run aws configure --profile NEW-NAME to store them in a new '
+            'profile.'
         )
 
     def _sso_advice(self):
@@ -245,12 +255,12 @@ class _Advice:
         credential daemon, so another tool made it, such as sso.acme behind
         a hand-written profile. aws sso login writes files only, so it helps
         only once credential_daemon is gone from the profile."""
-        profile = self._shown_profile
+        profile = command_arg(self._profile_name)
         name = strip_control_characters(self._credential_name)
         return (
             'Sign in again with the tool that stored credential '
             f"'{name}', or remove credential_daemon from the profile and "
-            f"run 'aws sso login --profile {profile}'."
+            f'run aws sso login --profile {profile} to sign in.'
         )
 
     def _sign_in_again(self):
@@ -263,11 +273,11 @@ class _Advice:
         have: 'aws configure --profile gone' alone writes
         ~/.aws/credentials and credential_daemon still wins, and aws sso
         login writes files only."""
-        profile = self._shown_profile
+        profile = command_arg(self._profile_name)
         return (
-            f"Sign in again with 'aws login --profile {profile}', or remove "
-            'credential_daemon from the profile and enter its keys with '
-            f"'aws configure --profile {profile}'."
+            f'Run aws login --profile {profile} to sign in again, or remove '
+            'credential_daemon from the profile and run aws configure '
+            f'--profile {profile} to enter its keys.'
         )
 
 

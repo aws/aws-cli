@@ -34,6 +34,7 @@ from awscli.botocore.utils import (
     percent_encode_sequence,
 )
 from awscli.compat import compat_input
+from awscli.customizations.credential_daemon.messages import command_arg
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 
@@ -403,14 +404,14 @@ def move_back_keys_error(command_name, profile_name):
     credential_storage file --profile dev', 'aws configure --profile dev'
     alone leaves credential_daemon = keys.dev in use. So the advice says to
     remove credential_daemon first."""
-    profile_name = strip_control_characters(profile_name)
+    shown = strip_control_characters(profile_name)
     return ConfigurationError(
-        f'Profile \'{profile_name}\' is already configured '
+        f'Profile \'{shown}\' is already configured '
         f'with Access Key credentials.\n\n'
-        f'To use files for it, remove credential_daemon from the profile and '
-        f'enter its keys with \'aws configure --profile {profile_name}\'. '
-        f'Or run \'aws {command_name} --profile new-profile-name\' to '
-        f'create a new profile.\n'
+        f'To use files for it, remove credential_daemon from the profile '
+        f'and run aws configure --profile {command_arg(profile_name)} to '
+        f'enter its keys. Or run aws {command_name} --profile '
+        f'new-profile-name to create a new profile.\n'
     )
 
 

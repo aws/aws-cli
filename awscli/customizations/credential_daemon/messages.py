@@ -34,6 +34,7 @@ from botocore.exceptions import (
     CredentialDaemonUntrustedSocketError,
 )
 
+from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE_ENV_VAR,
     DAEMON,
@@ -629,15 +630,22 @@ def confirm_delete_leftover(profile_name, path, is_tty=None, ask=None):
 
     With no terminal the answer is no, so a script never deletes it.
     """
-    profile_name = strip_control_characters(profile_name)
     if (is_tty or is_stdin_a_tty)():
         return (ask or yes_no_choice)(
             'Delete it? Older AWS CLIs then can\'t use this profile. [y/N] ',
             default=False,
         )
     uni_print(
-        f'Run \'aws login\' in a terminal to delete it, or '
-        f'\'aws logout --profile {profile_name}\'.\n',
+        f'Run aws login in a terminal to delete it, or run aws logout '
+        f'--profile {command_arg(profile_name)} to sign out.\n',
         sys.stderr,
     )
     return False
+
+
+def command_arg(name):
+    """A name from a config file in a command to paste: control
+    characters removed, then quoted for the shell."""
+    if not isinstance(name, str):
+        return name
+    return compat_shell_quote(strip_control_characters(name))

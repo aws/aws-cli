@@ -97,8 +97,8 @@ def test_confirm_delete_leftover_strips_the_profile_name(capsys):
         'dev\x1b[2J', '/home/u/.aws/login/cache/x.json', is_tty=lambda: False
     )
     assert capsys.readouterr().err == (
-        'Run \'aws login\' in a terminal to delete it, or '
-        '\'aws logout --profile dev[2J\'.\n'
+        'Run aws login in a terminal to delete it, or run aws logout '
+        "--profile 'dev[2J' to sign out.\n"
     )
 
 
@@ -350,3 +350,12 @@ class TestPreviewNotice:
             'https://docs.aws.amazon.com/cli/latest/userguide/'
             'cli-authentication-credsd.html'
         )
+
+
+def test_confirm_delete_leftover_quotes_a_profile_name_with_a_space(capsys):
+    assert not confirm_delete_leftover(
+        'my dev', '/home/u/.aws/login/cache/x.json', is_tty=lambda: False
+    )
+    assert "aws logout --profile 'my dev' to sign out" in (
+        capsys.readouterr().err
+    )

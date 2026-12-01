@@ -13,10 +13,10 @@ it.
 from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
 from botocore.credential_daemon.text import strip_control_characters
 
-from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     INSTALL_COMMAND,
+    command_arg,
     quoted_names,
     sso_without_role_reason,
 )
@@ -195,7 +195,7 @@ def switch_command(target):
     daemon, for the section that holds its answer."""
     section = target.answer_section
     return _SWITCH_COMMANDS[section.kind].format(
-        name=_command_arg(section.name)
+        name=command_arg(section.name)
     )
 
 
@@ -235,11 +235,3 @@ def _shown(name):
     """A name from a config file as messages show it, with its control
     characters removed."""
     return strip_control_characters(name)
-
-
-def _command_arg(name):
-    """A name from a config file in a command to paste: control
-    characters removed, then quoted for the shell."""
-    if not isinstance(name, str):
-        return name
-    return compat_shell_quote(strip_control_characters(name))

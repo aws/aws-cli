@@ -44,6 +44,8 @@ class StorageTarget:
     # For an SSO sign-in, the SSO group the profile signs in with
     # (values.SsoGroup); else None.
     group: object = None
+    # The profiles in that group (values.SsoPeers), or None.
+    peers: object = None
 
 
 @dataclass(frozen=True)

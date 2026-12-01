@@ -221,6 +221,26 @@ def pointed_line(names):
     )
 
 
+def member_changed_line(profile, value):
+    """The line after a sign-in of a legacy SSO group changed another
+    profile's credential_storage to ``value``, to match the profile that
+    signed in."""
+    return (
+        f"Changed {CREDENTIAL_STORAGE} for profile '{_shown(profile)}' to "
+        f'{value}.'
+    )
+
+
+def answer_label(target):
+    """The section that holds ``target``'s answer, as lines name it:
+    ``sso-session 'acme'``, or for a legacy SSO group, whose profiles hold
+    it, ``profile 'old'``."""
+    section = target.answer_section
+    if section.kind is SectionKind.PROFILE:
+        return f"profile '{_shown(section.name)}'"
+    return _shown(target.group.label())
+
+
 def redirect_port_files_note(port):
     """The note that a sign-in uses files because the credential daemon
     can't listen on ``port``."""
@@ -260,6 +280,20 @@ def remove_pointer_question(profile, credential):
 def chose_files(target):
     """Whether the saved answer or AWS_CREDENTIAL_STORAGE says file."""
     raws = [target.saved_raw, target.env_raw]
+    group, session_profiles = target.group, target.session_profiles
+    if (
+        group is not None
+        and session_profiles is not None
+        and group.members_hold_answer
+    ):
+        # A legacy profile named only after the browser, such as old typed
+        # at aws configure sso's profile name prompt, holds its own answer,
+        # which the target read before it was named doesn't have.
+        raws.extend(
+            raw
+            for name, raw in session_profiles.member_storage
+            if name == target.profile
+        )
     return any(isinstance(raw, str) and normalize(raw) == FILE for raw in raws)
 
 
@@ -466,15 +500,23 @@ def scopes_changed_line(target):
         # Removing the scopes isn't enough while a profile reads the token.
         condition = f'{condition} and {_token_reader_condition(target)}'
     return (
-        f'Changed {CREDENTIAL_STORAGE} for {_shown(target.group.label())} to '
+        f'Changed {CREDENTIAL_STORAGE} for {answer_label(target)} to '
         f'{FILE}. To use the {CREDENTIAL_DAEMON} {condition}: '
         f'{switch_command(target)}'
     )
 
 
 def token_reader_note(target, before_sign_in=False):
-    """Why a session whose token a profile reads uses files."""
-    # The profile signing in if it is a reader, else the first.
+    """Why an SSO session that a profile reads the access token of
+    signed in with files: it names the profile signing in when it's such
+    a profile, else the first, or None when there's none left to name."""
+    if not target.session_profiles.token_readers:
+        # aws configure sso decided on files because the profile it was
+        # adding read the token, and that profile now has an account and a
+        # role: it no longer does.
+        return None
+    # The profile signing in when it's one, such as aws sso login --profile
+    # ci, else the first in the file.
     readers = target.session_profiles.token_readers
     reader = target.profile if target.profile in readers else readers[0]
     return (
@@ -487,7 +529,7 @@ def token_reader_note(target, before_sign_in=False):
 def token_reader_changed_line(target):
     """The line after a token-reader session's saved daemon became file."""
     return (
-        f'Changed {CREDENTIAL_STORAGE} for {_shown(target.group.label())} to '
+        f'Changed {CREDENTIAL_STORAGE} for {answer_label(target)} to '
         f'{FILE}.'
     )
 
@@ -519,8 +561,27 @@ def saves_daemon(target):
 
 def _says_daemon(target):
     env = target.env_raw
-    return saves_daemon(target) or (
-        isinstance(env, str) and normalize(env) == DAEMON
+    return (
+        saves_daemon(target)
+        or _member_saves_daemon(target)
+        or (isinstance(env, str) and normalize(env) == DAEMON)
+    )
+
+
+def _member_saves_daemon(target):
+    # For a legacy SSO group, whose profiles each hold the answer, any
+    # member's saved daemon: a sign-in through tok, which says nothing,
+    # says why the group stays on files when old says daemon.
+    group, session_profiles = target.group, target.session_profiles
+    if (
+        group is None
+        or session_profiles is None
+        or not group.members_hold_answer
+    ):
+        return False
+    return any(
+        isinstance(raw, str) and normalize(raw) == DAEMON
+        for _, raw in session_profiles.member_storage
     )
 
 
@@ -536,9 +597,10 @@ def saved_line(choice, credentials_file):
 
 
 def _saved_for(choice):
-    group = choice.target.group
-    if group is not None:
-        return _shown(group.label())
+    # An SSO sign-in's answer is the group's: "for sso-session 'acme'", or
+    # for a legacy group, "for profile 'old'", which holds it.
+    if choice.target.group is not None:
+        return answer_label(choice.target)
     return f"'{_shown(choice.profile)}'"
 
 

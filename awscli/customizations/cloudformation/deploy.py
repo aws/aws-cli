@@ -228,6 +228,15 @@ class DeployCommand(BasicCommand):
             ),
         },
         {
+            'name': 'import-existing-resources',
+            'action': 'store_true',
+            'required': False,
+            'default': False,
+            'help_text': (
+                'Indicates whether to import existing resources into the stack.'
+            ),
+        },
+        {
             'name': 'disable-rollback',
             'required': False,
             'action': 'store_true',
@@ -372,6 +381,7 @@ class DeployCommand(BasicCommand):
             tags,
             parsed_args.fail_on_empty_changeset,
             parsed_args.disable_rollback,
+            getattr(parsed_args, 'import_existing_resources', False),
         )
 
     def load_template_file(self, template_file):
@@ -400,6 +410,7 @@ class DeployCommand(BasicCommand):
         tags,
         fail_on_empty_changeset=False,
         disable_rollback=False,
+        import_existing_resources=False,
     ):
         try:
             result = deployer.create_and_wait_for_changeset(
@@ -411,6 +422,7 @@ class DeployCommand(BasicCommand):
                 notification_arns=notification_arns,
                 s3_uploader=s3_uploader,
                 tags=tags,
+                import_existing_resources=import_existing_resources,
             )
         except exceptions.ChangeEmptyError as ex:
             if fail_on_empty_changeset:

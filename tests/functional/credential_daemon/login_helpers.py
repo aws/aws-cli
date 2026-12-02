@@ -13,8 +13,8 @@ from botocore.session import Session
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CredentialStorageChooser,
+from awscli.customizations.credential_daemon.storage.ask import (
+    CredentialStorage,
 )
 from awscli.customizations.login.login import LoginCommand
 from awscli.testutils import CapturedRenderer, create_clidriver
@@ -150,7 +150,7 @@ def login(
             socket_path=fake.socket_path, timeout=5
         )
     ask_storage = mock.Mock(return_value=storage_answer)
-    chooser = CredentialStorageChooser(
+    storage = CredentialStorage(
         session,
         credential_daemon_client=client,
         environ=environ if environ is not None else {},
@@ -158,7 +158,7 @@ def login(
         ask=ask_storage,
     )
     command = command_class(
-        session, chooser=chooser, credential_daemon_client=client
+        session, storage=storage, credential_daemon_client=client
     )
     ask_replace = mock.Mock(return_value=replace)
     with (

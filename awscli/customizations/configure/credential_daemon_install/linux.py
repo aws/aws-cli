@@ -17,7 +17,6 @@ import tempfile
 from botocore.credential_daemon.text import strip_control_characters
 
 from awscli.customizations.configure.credential_daemon_install.host import (
-    LINUX_ARCHITECTURES,
     LINUX_TEMP_ROOTS,
     error_detail,
     root_only_problem,
@@ -32,6 +31,9 @@ from awscli.customizations.configure.credential_daemon_install.release import (
     format_version,
     linux_asset_name,
     printable_lines,
+)
+from awscli.customizations.credential_daemon.platform import (
+    LINUX_ARCHITECTURES,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print

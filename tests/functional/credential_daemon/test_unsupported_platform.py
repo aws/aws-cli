@@ -39,7 +39,7 @@ CHILD = textwrap.dedent(
         ),
         # install has no release there either.
         mock.patch(
-            'awscli.customizations.configure.credentialdaemon.'
+            'awscli.customizations.credential_daemon.hint.'
             'install_supported',
             return_value=False,
         ),

@@ -218,9 +218,9 @@ def test_db_inspect_runs_and_the_pg_stat_statements_ones_fail(stack):
 
 def test_db_report_writes_one_csv_per_diagnostic(stack):
     out = stack.dir / 'report'
-    data = stack.cli_ok('db', 'report', '--output-dir', str(out)).last_json()[
-        'data'
-    ]
+    data = stack.cli_ok(
+        'db', 'report', '--output-dir', str(out), '--output', 'json'
+    ).last_json()['data']
     assert data['skipped'] == ['calls', 'outliers'], data
     written = sorted(p.name for p in out.glob('*.csv'))
     assert written == sorted(os.path.basename(f) for f in data['files'])
@@ -239,7 +239,14 @@ def test_db_dump_keeps_a_tables_policy_and_restores(stack, connection):
 
     one = stack.dir / 'notes.sql'
     dumped = stack.cli_ok(
-        'db', 'dump', '--table', TABLE, '--output-file', str(one)
+        'db',
+        'dump',
+        '--table',
+        TABLE,
+        '--output-file',
+        str(one),
+        '--output',
+        'json',
     ).last_json()
     assert dumped['data']['path'] == str(one), dumped
     # Read from the dump, not the restored table: the stack turns row level

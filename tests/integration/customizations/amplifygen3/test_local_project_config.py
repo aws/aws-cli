@@ -78,6 +78,8 @@ def stack():
             port, db_port, gui_port = project.ports
             result = project.cli(
                 'run',
+                '--output',
+                'json',
                 '--port',
                 str(port),
                 '--db-port',
@@ -121,7 +123,7 @@ def test_an_unnamed_backend_auth_boots_with_a_warning(stack):
 
 def test_an_invalid_backend_auth_is_refused_and_the_stack_keeps_running(stack):
     write_backend_auth(stack, INVALID_AUTH)
-    result = stack.cli('run', timeout=STACK_TIMEOUT_SECS)
+    result = stack.cli('run', '--output', 'json', timeout=STACK_TIMEOUT_SECS)
     assert result.rc != 0, result.describe()
     error = result.last_json()['error']
     assert error['kind'] == 'invalid_auth_config', result.describe()
@@ -147,7 +149,12 @@ def test_a_pinned_port_in_use_is_refused_not_moved(stack):
         other.init_backend()
         other.write('index.html', '<!doctype html><title>test</title>\n')
         result = other.cli(
-            'run', '--port', str(stack.ports[0]), timeout=STACK_TIMEOUT_SECS
+            'run',
+            '--output',
+            'json',
+            '--port',
+            str(stack.ports[0]),
+            timeout=STACK_TIMEOUT_SECS,
         )
         assert result.rc != 0, result.describe()
         assert result.last_json()['error']['kind'] == 'port_in_use'

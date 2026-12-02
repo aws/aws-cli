@@ -126,7 +126,7 @@ def titles(stack):
 
 
 def status_data(stack):
-    return stack.cli_ok('status').last_json()['data']
+    return stack.cli_ok('status', '--output', 'json').last_json()['data']
 
 
 def test_run_records_the_endpoint_it_serves_on(stack):
@@ -188,7 +188,7 @@ def test_migration_apply_warns_with_the_security_lint(stack):
     stack.write(
         'migrations/20260101000001_lint_probe.sql', LINT_PROBE_MIGRATION
     )
-    result = stack.cli_ok('migration', 'apply').last_json()
+    result = stack.cli_ok('migration', 'apply', '--output', 'json').last_json()
     assert result['data']['applied'] == 1, result
     warnings = result.get('warnings', [])
     for prefix in (
@@ -237,7 +237,7 @@ def test_db_query_reads_and_writes_the_local_database(stack):
 
 
 def test_reset_without_yes_refuses_and_keeps_the_data(stack):
-    result = stack.cli('reset')
+    result = stack.cli('reset', '--output', 'json')
     # Off a terminal there is nobody to ask: a parameter error, exit 252.
     assert result.rc == 252, result.describe()
     body = result.last_json()
@@ -249,7 +249,12 @@ def test_reset_without_yes_refuses_and_keeps_the_data(stack):
 
 def test_reset_seed_replays_migrations_and_seed_only(stack):
     result = stack.cli_ok(
-        'reset', '--yes', '--seed', timeout=STACK_TIMEOUT_SECS
+        'reset',
+        '--yes',
+        '--seed',
+        '--output',
+        'json',
+        timeout=STACK_TIMEOUT_SECS,
     )
     assert result.last_json()['data']['seeded'] is True
     # The runtime row is gone and the migration's row was inserted once.
@@ -285,7 +290,7 @@ def test_stop_keeps_the_data_and_run_brings_it_back(stack):
 
 
 def test_destroy_without_yes_lists_and_removes_nothing(stack):
-    result = stack.cli('destroy')
+    result = stack.cli('destroy', '--output', 'json')
     assert result.rc == 252, result.describe()
     body = result.last_json()
     assert body['ok'] is False

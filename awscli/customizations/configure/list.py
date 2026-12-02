@@ -12,9 +12,25 @@
 # language governing permissions and limitations under the License.
 import sys
 
+from botocore.credentials import CredentialDaemonProvider
+
 from awscli.customizations.commands import BasicCommand
 
 from . import NOT_SET, ConfigValue
+
+# The TYPE column's width. A profile that gets its credentials from the
+# credential daemon gets a column as wide as that type, 'credential-daemon'
+# (17 characters), so its rows line up. Every other profile prints as
+# before, upstream's own longer types, such as shared-credentials-file,
+# included.
+TYPE_WIDTH = 16
+
+
+def _type_width(rows):
+    for _, config_value in rows:
+        if config_value.config_type == CredentialDaemonProvider.METHOD:
+            return len(CredentialDaemonProvider.METHOD)
+    return TYPE_WIDTH
 
 
 class ConfigureListCommand(BasicCommand):
@@ -56,29 +72,42 @@ class ConfigureListCommand(BasicCommand):
         self._stream = stream
 
     def _run_main(self, args, parsed_globals):
-        self._display_config_value(
-            ConfigValue('VALUE', 'TYPE', 'LOCATION'), 'NAME'
-        )
+        # The rows are printed once all are looked up, so the column's width
+        # is known. A lookup that fails still prints the rows before it, as
+        # each row was printed once looked up: for example, a profile that
+        # doesn't exist prints the header and the profile row, then the
+        # error.
+        rows = [('NAME', ConfigValue('VALUE', 'TYPE', 'LOCATION'))]
+        try:
+            if parsed_globals and parsed_globals.profile is not None:
+                profile = ConfigValue(
+                    self._session.profile, 'manual', '--profile'
+                )
+            else:
+                profile = self._lookup_config('profile')
+            rows.append(('profile', profile))
 
-        if parsed_globals and parsed_globals.profile is not None:
-            profile = ConfigValue(self._session.profile, 'manual', '--profile')
-        else:
-            profile = self._lookup_config('profile')
-        self._display_config_value(profile, 'profile')
+            access_key, secret_key = self._lookup_credentials()
+            rows.append(('access_key', access_key))
+            rows.append(('secret_key', secret_key))
 
-        access_key, secret_key = self._lookup_credentials()
-        self._display_config_value(access_key, 'access_key')
-        self._display_config_value(secret_key, 'secret_key')
-
-        region = self._lookup_region()
-        self._display_config_value(region, 'region')
+            region = self._lookup_region()
+            rows.append(('region', region))
+        finally:
+            type_width = _type_width(rows)
+            for config_name, config_value in rows:
+                self._display_config_value(
+                    config_value, config_name, type_width
+                )
         return 0
 
-    def _display_config_value(self, config_value, config_name):
+    def _display_config_value(
+        self, config_value, config_name, type_width=TYPE_WIDTH
+    ):
         self._stream.write(
             f'{config_name:<10} : '
             f'{config_value.value:<24} : '
-            f'{str(config_value.config_type):<16} : '
+            f'{str(config_value.config_type):<{type_width}} : '
             f'{str(config_value.config_variable)}\n'
         )
 

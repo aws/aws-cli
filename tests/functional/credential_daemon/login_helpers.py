@@ -1,7 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Helpers for running aws login against the fake credential daemon."""
-
 import os
 import socket
 import textwrap

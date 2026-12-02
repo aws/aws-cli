@@ -1,14 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Run the fake credential daemon by hand.
-
-    scripts/credential-daemon-mock serve
-    export AWS_CREDENTIAL_DAEMON_SOCKET=<the path serve prints>
-    scripts/credential-daemon-mock call credential/list
-    scripts/credential-daemon-mock call mock/set_principal \\
-        '{"principal": "arn:aws:sts::123456789012:assumed-role/Admin/bob"}'
-"""
-
 import argparse
 import json
 import logging

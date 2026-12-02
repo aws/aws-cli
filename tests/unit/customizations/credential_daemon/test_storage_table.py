@@ -1,13 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Table tests that pin where credentials go: one test per case in
-``storage_cases``, run through ``storage_adapter``.
-
-Nothing here imports the storage code. A refactor that changes no
-behavior replaces ``storage_adapter`` only, and these tests pass
-unchanged.
-"""
-
 import contextlib
 import os
 import re

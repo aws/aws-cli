@@ -1,14 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The CLI must still start on Windows, where the credential daemon doesn't
-run: no credential daemon module may import a POSIX-only module (``pwd``,
-``grp``, ``fcntl``, ``termios``...) at import time.
-
-Each test runs in a fresh interpreter that hides those modules and reports
-Windows as the platform, so a module the CLI already imported can't hide
-the failure.
-"""
-
 import os
 import subprocess
 import sys

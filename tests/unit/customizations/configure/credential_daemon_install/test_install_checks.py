@@ -1,8 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""What install checks about the release and the machine before it says
-Installed, and what uninstall recognises as this install's."""
-
 import os
 import plistlib
 

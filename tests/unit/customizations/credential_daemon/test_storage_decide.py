@@ -1,9 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The pure parts of the storage decision: parsing a value, the decision's
-refusals and their texts, and the command checks that read a decision.
-Which row wins is pinned by ``test_storage_table.py``."""
-
 import pytest
 from botocore.exceptions import CredentialDaemonNotRunningError
 

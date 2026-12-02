@@ -1,15 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Moving a profile between files and the credential daemon must ask before it
-changes who the profile signs in as.
-
-aws login credentials are named after the account and role that sign in, so
-another identity gets its own credential and the CLI asks the question it
-asks for session files. A name the profile has that aws login didn't make
-(``work`` here, as creds would make) is signed in to in place, so a different
-account or role there needs the credential daemon's approval.
-"""
-
 import json
 import socket
 import textwrap

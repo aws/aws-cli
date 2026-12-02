@@ -1,8 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for the hint to install the credential daemon, shown when aws login
-writes a session to a file and the credential daemon isn't installed."""
-
 import os
 import socket
 import textwrap

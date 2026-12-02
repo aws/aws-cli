@@ -1,8 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for the CLI's credential daemon client, run against the fake
-credential daemon."""
-
 import contextlib
 import errno
 import json

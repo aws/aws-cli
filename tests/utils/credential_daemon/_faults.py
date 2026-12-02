@@ -1,12 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Fault injection: failures, approvals on demand, and what the fake reports,
-for tests.
-
-A mixin of ``FakeCredentialDaemon`` (server.py), which holds the state
-it reads and the rest of the fake.
-"""
-
 import datetime
 
 from tests.utils.credential_daemon._protocol import (

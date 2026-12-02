@@ -1,12 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Where ``aws login``, ``aws signup`` and ``aws logout`` keep sessions.
-
-A backend owns one place a session can be kept. The commands do the steps
-every backend shares: they resolve the profile and region before the
-browser opens, make the one write to the config file, and report the
-result. A backend does the rest.
-"""
+"""Where ``aws login``, ``aws signup`` and ``aws logout`` keep sessions."""
 
 from collections import namedtuple
 

@@ -1,8 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""scripts/credential-daemon-check-peer: runs the checks commands make
-before they send secrets, prints each result, and sends nothing."""
-
 import importlib.machinery
 import importlib.util
 import os

@@ -1,19 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Runs a ``storage_cases`` case against the storage API: ``decide``
-through ``profiles.decide_profile``, and the ``CredentialStorage``,
-command and hint modules.
-
-This is the only file the storage table tests share with the code they
-pin. A refactor of the storage code replaces this file and nothing else, so
-the cases and ``test_storage_table.py`` keep passing unchanged.
-
-Every function reads the environment and the config files the test set
-up (``os.environ``, ``AWS_CONFIG_FILE``, ``AWS_SHARED_CREDENTIALS_FILE``,
-HOME), so nothing here takes an ``environ`` or a client: the credential
-daemon is found as for a customer.
-"""
-
 import contextlib
 import io
 from argparse import Namespace

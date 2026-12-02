@@ -1,8 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for aws configure storing a new profile's access keys in the
-credential daemon, run against the fake credential daemon."""
-
 import socket
 import textwrap
 from argparse import Namespace

@@ -1,13 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""``aws configure credential-daemon``: ``install``, ``uninstall`` and ``link``.
-
-The commands and what they share live in ``credential_daemon_install/``:
-``release`` (the GitHub release and its signatures), ``host`` (the platform
-and its test seams), ``linux`` and ``macos`` (what each platform installs and
-removes), ``links`` (the ``~/.aws/credential-daemon.sock`` link) and
-``commands``. This module keeps the names ``configure`` registers.
-"""
+"""The names ``aws configure`` registers for ``credential-daemon``."""
 
 from awscli.customizations.configure.credential_daemon_install.commands import (  # noqa: F401
     ConfigureCredentialDaemonCommand,

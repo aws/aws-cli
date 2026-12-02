@@ -1,26 +1,6 @@
 # ruff: noqa: F811 (pytest fixtures imported from test_identity_change_on_move)
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Every combination of the identity check when aws login signs a
-profile in as someone else.
-
-prod starts on files as Admin (``login_session = PROD_ADMIN``), or in the
-credential daemon on Admin's credential, whose row may not say who it holds.
-The credential daemon names aws login credentials after who signs in, so the
-sign-in lands on the credential named for the new identity. The matrix varies
-that credential's row before the sign-in, whether alias names it, who signs
-in, the customer's answer, and whether the clear after a "no" works. Each
-case checks that a no or a failure changes nothing, that anything left behind
-is reported, at most one question (the one asked for session files), that the
-"Kept" line names prod's identity (with no terminal, that aws login fails
-instead, as it does for session files), that alias never changes, and that Admin's
-credential is never touched by a sign-in as someone else. Only a credential
-signed in as the new identity before is in use, so a no never signs a
-signed-out one back in for alias. Admin signing in again to an Admin
-credential with no record of who signed in needs the credential daemon's
-approval, so it fails and nothing changes.
-"""
-
 import contextlib
 import itertools
 

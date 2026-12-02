@@ -127,6 +127,20 @@ def sso_without_role_note(target):
     return f'Note: {reason} They\'re stored in ~/.aws.'
 
 
+# One text for every sign-in command that a --redirect-port keeps on files.
+REDIRECT_PORT_FILES_NOTE = (
+    "note: The {daemon} can't listen on port {port}, so this sign-in uses "
+    'files. To store it in the {daemon}, use a port from 1024 to 65535.'
+)
+
+
+def redirect_port_files_note(port):
+    """The note before a sign-in that would have been asked about the
+    credential daemon, but uses files because the credential daemon can't
+    listen on ``port`` (its --redirect-port)."""
+    return REDIRECT_PORT_FILES_NOTE.format(daemon=CREDENTIAL_DAEMON, port=port)
+
+
 def storage_line(choice, in_terminal, socket_present):
     """The lines for a sign-in's or store's summary that say where the
     credentials are stored, or None.

@@ -150,6 +150,22 @@ class CredentialStorage:
         storage = Storage.DAEMON if answer else Storage.FILE
         return Choice(decision, storage, Source.NEW_ANSWER)
 
+    def would_ask(self, decision):
+        """Whether ``choose`` would ask the storage question for
+        ``decision`` if its command could use the credential daemon:
+        nothing decides it, in a terminal, with the credential daemon there
+        to answer. Prints nothing; calls the credential daemon only when
+        the rest holds."""
+        # For a sign-in that can't use the credential daemon, such as aws
+        # login --redirect-port 80, so it can say why it uses files. An
+        # unusable credential daemon gets no note here: the question
+        # wouldn't have been asked either, and the sign-in works as before.
+        return (
+            decision.storage is None
+            and self._is_tty()
+            and self._availability.available()
+        )
+
     def files_choice(self, profile_name):
         """Files for ``profile_name``, without reading the setting or
         asking: for aws signup."""

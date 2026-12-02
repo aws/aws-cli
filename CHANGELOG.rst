@@ -2,6 +2,16 @@
 CHANGELOG
 =========
 
+2.43.2
+======
+
+* api-change:``rds``: Adding support for AuroraPostgreSQL Integrations with S3Tables, Aurora Branching, Aurora DB Cluster Groups, and Aurora Data groups.
+* enhancement:agent-toolkit: ``aws configure agent-toolkit`` now configures the AWS MCP server in the configured region when it is one of the regions the AWS MCP server is available in (``us-east-1``, ``us-west-2``, ``ap-northeast-1``, ``ap-southeast-1``, ``ap-southeast-2``, ``eu-central-1``, ``eu-west-1``, ``eu-west-2``), and falls back to ``us-east-1`` otherwise.
+* bugfix:TLS: Refresh the vendored CA bundle to remove expired root certificates and add roots from the current certifi release that were missing.
+* api-change:``networkmanager``: Add new API operations for AWS Ops Agent for Networking, a networking specialist that runs inside AWS DevOps Agent to help you investigate and troubleshoot AWS networking issues. The new operations surface network security findings, look into network resources, manage network scope, and more.
+* api-change:``devops-agent``: AWS DevOps Agent adds Agent Space constellations, letting you link Agent Spaces as lead, member, dependency, or consumer so their agents can coordinate investigations across teams.
+
+
 2.43.1
 ======
 

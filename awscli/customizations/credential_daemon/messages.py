@@ -34,11 +34,14 @@ from botocore.exceptions import (
     CredentialDaemonUntrustedSocketError,
 )
 
+from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon.storage.values import (
+    CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
     DAEMON,
     FILE,
     RefusalCode,
+    Source,
 )
 from awscli.customizations.exceptions import (
     ConfigurationError,
@@ -413,15 +416,33 @@ def sso_without_role_reason(profile_name, key):
     )
 
 
-def sso_without_role_error(profile_name, key):
+def sso_without_role_error(profile_name, key, source):
     """The ``ConfigurationError`` for a request to store the own
     credentials of an SSO profile with no account and no role (named by
-    ``key``) in the credential daemon: ``AWS_CREDENTIAL_STORAGE=daemon``,
-    or ``credential_storage = daemon`` in the profile."""
+    ``key``) in the credential daemon: ``AWS_CREDENTIAL_STORAGE=daemon``
+    (``source`` is ``Source.ENV``), or ``credential_storage = daemon`` in
+    the profile (``Source.SAVED``)."""
+    reason = sso_without_role_reason(profile_name, key)
+    use_files = (
+        f'run the command again with {CREDENTIAL_STORAGE_ENV_VAR}={FILE}'
+    )
+    # The message names what said daemon and the fix that matches it. For
+    # example, with credential_storage = daemon in [profile ci], the
+    # variable would have to be set on every run, so the command that
+    # changes the setting comes first. With AWS_CREDENTIAL_STORAGE=daemon,
+    # only the variable is named: it wins over the setting, so changing
+    # the setting alone wouldn't help.
+    if source is Source.SAVED:
+        return ConfigurationError(
+            f"{reason} The profile's {CREDENTIAL_STORAGE} = {DAEMON} can't "
+            f'be used, so nothing was changed. To store them in files, run '
+            f'aws configure set {CREDENTIAL_STORAGE} {FILE} --profile '
+            f'{compat_shell_quote(strip_control_characters(profile_name))} '
+            f'to change the setting, or {use_files}.'
+        )
     return ConfigurationError(
-        f'{sso_without_role_reason(profile_name, key)} Nothing was '
-        f'changed. To store them in files, run the command again with '
-        f'{CREDENTIAL_STORAGE_ENV_VAR}={FILE}.'
+        f"{reason} {CREDENTIAL_STORAGE_ENV_VAR}={DAEMON} can't be used for "
+        f'it, so nothing was changed. To store them in files, {use_files}.'
     )
 
 

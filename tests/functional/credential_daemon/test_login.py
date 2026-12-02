@@ -1969,8 +1969,9 @@ class TestSsoProfileWithoutRole:
             login(fake, profile='ci', environ=environ)
         assert str(e.value) == (
             "Profile 'ci' has sso_session without an account or role, so the "
-            "credential daemon can't serve its credentials. Nothing was "
-            'changed. To store them in files, run the command again with '
+            "credential daemon can't serve its credentials. "
+            "AWS_CREDENTIAL_STORAGE=daemon can't be used for it, so nothing "
+            'was changed. To store them in files, run the command again with '
             'AWS_CREDENTIAL_STORAGE=file.'
         )
         assert read_config(aws_dir) == before
@@ -1984,9 +1985,12 @@ class TestSsoProfileWithoutRole:
             (
                 'daemon',
                 "Profile 'ci' has sso_session without an account or role, "
-                "so the credential daemon can't serve its credentials. "
-                'Nothing was changed. To store them in files, run the '
-                'command again with AWS_CREDENTIAL_STORAGE=file.',
+                "so the credential daemon can't serve its credentials. The "
+                "profile's credential_storage = daemon can't be used, so "
+                'nothing was changed. To store them in files, run aws '
+                'configure set credential_storage file --profile ci to '
+                'change the setting, or run the command again with '
+                'AWS_CREDENTIAL_STORAGE=file.',
             ),
             (
                 'bogus',

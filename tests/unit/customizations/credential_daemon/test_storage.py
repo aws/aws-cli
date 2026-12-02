@@ -444,8 +444,9 @@ class TestSsoProfileWithoutRole:
             stores_in_daemon(session, 'ci', environ)
         assert str(e.value) == (
             "Profile 'ci' has sso_session without an account or role, so "
-            "the credential daemon can't serve its credentials. Nothing was "
-            'changed. To store them in files, run the command again with '
+            "the credential daemon can't serve its credentials. "
+            "AWS_CREDENTIAL_STORAGE=daemon can't be used for it, so nothing "
+            'was changed. To store them in files, run the command again with '
             'AWS_CREDENTIAL_STORAGE=file.'
         )
 
@@ -458,9 +459,11 @@ class TestSsoProfileWithoutRole:
             stores_in_daemon(session, 'ci', {})
         assert str(e.value) == (
             f"Profile 'ci' has {key} without an account or role, so "
-            "the credential daemon can't serve its credentials. Nothing was "
-            'changed. To store them in files, run the command again with '
-            'AWS_CREDENTIAL_STORAGE=file.'
+            "the credential daemon can't serve its credentials. The "
+            "profile's credential_storage = daemon can't be used, so nothing "
+            'was changed. To store them in files, run aws configure set '
+            'credential_storage file --profile ci to change the setting, or '
+            'run the command again with AWS_CREDENTIAL_STORAGE=file.'
         )
 
     def test_an_invalid_setting_is_refused(self):

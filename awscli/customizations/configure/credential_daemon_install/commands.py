@@ -48,15 +48,13 @@ from awscli.customizations.configure.credential_daemon_install.release import (
     check_release_version,
 )
 from awscli.customizations.credential_daemon.messages import (
+    CREDENTIAL_DAEMON,
     LINK_COMMAND,
     LINK_REMOVE_COMMAND,
     NO_SOCKET_TO_LINK_HINT,
     print_preview_notice,
 )
 from awscli.customizations.credential_daemon.sockets import own_socket_path
-from awscli.customizations.credential_daemon.storage.chooser import (
-    CREDENTIAL_DAEMON,
-)
 from awscli.customizations.exceptions import (
     ConfigurationError,
     ParamValidationError,

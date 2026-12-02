@@ -37,7 +37,6 @@ from awscli.customizations.login.backends import (
 from awscli.customizations.login.credential_daemon import (
     DaemonSignIn,
     SessionMove,
-    redirect_port_refused_error,
     refuses_redirect_port,
 )
 from awscli.customizations.login.utils import (
@@ -249,23 +248,21 @@ class LoginCommand(BasicCommand):
         """Fail before any prompt if the profile's credential daemon
         isn't ready, or if its credential there holds access keys."""
         # A refused port gets its own error first.
-        daemon_path = not refuses_redirect_port(redirect_port, sign_in_type)
-        if not daemon_path and self._chooser.stores_in_credential_daemon(
-            profile_name
-        ):
-            # The sign-in goes to the credential daemon without asking, so
-            # the port is refused before the region prompt too.
-            raise redirect_port_refused_error()
-        if daemon_path:
+        port_refused = refuses_redirect_port(redirect_port, sign_in_type)
+        decision = self._chooser.decision_for(profile_name)
+        # A sign-in that goes to the credential daemon without asking gets
+        # the port error before the region prompt too.
+        self._credential_daemon.refuse_redirect_port(decision, port_refused)
+        if not port_refused:
             # Before the region prompt and the browser, so a credential
             # daemon that isn't there fails the command before it asks
             # anything.
-            self._credential_daemon.check_ready_if_stored(profile_name)
+            self._credential_daemon.check_ready(decision)
         # Before the region prompt too: access keys in the credential
         # daemon are refused, whether the sign-in goes there or back to
         # files.
         self._credential_daemon.refuse_access_keys(
-            profile_name, self.NAME, daemon_path=daemon_path
+            profile_name, self.NAME, decision, daemon_path=not port_refused
         )
 
     def _choose_storage(self, profile_name, redirect_port, sign_in_type):

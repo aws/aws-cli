@@ -299,6 +299,13 @@ SAVED_STORAGE_LINES = (
     '(credential_storage = file).\n'
     f'To use the credential daemon from the next sign-in: {SWITCH}\n'
 )
+# The note before aws login --redirect-port 80 with files, when the port
+# is the only reason the storage question isn't asked.
+PORT_NOTE_LINE = (
+    "note: The credential daemon can't listen on port 80, so this sign-in "
+    'uses files. To store it in the credential daemon, use a port from 1024 '
+    'to 65535.\n'
+)
 # What aws configure prints first for a profile with nothing set.
 CONFIGURE_TIP = (
     '\nTip: You can deliver temporary credentials to the AWS CLI using your '
@@ -694,7 +701,25 @@ T2_CASES = [
     Case(
         'T2-9',
         Inputs(command=LOGIN_PORT_REFUSED, daemon=RUNNING),
+        Expected(
+            storage=FILE,
+            source=DEFAULT,
+            stderr=PORT_NOTE_LINE,
+            daemon_called=True,
+        ),
+        note='The port is why nothing is asked, so a note says so.',
+    ),
+    Case(
+        'T2-9b',
+        Inputs(command=LOGIN_PORT_REFUSED, daemon=RUNNING, **NO_TERMINAL),
         Expected(storage=FILE, source=DEFAULT, daemon_called=False),
+        note='Nothing would be asked, so no note.',
+    ),
+    Case(
+        'T2-9c',
+        Inputs(command=LOGIN_PORT_REFUSED, daemon=STOPPED),
+        Expected(storage=FILE, source=DEFAULT),
+        note='Nothing would be asked, so no note.',
     ),
     Case(
         'T2-9a',

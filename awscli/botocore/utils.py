@@ -348,6 +348,18 @@ class _RetriesExceededError(Exception):
     pass
 
 
+class _IMDSCredentialsUnavailable(dict):
+    """The result when IMDS returns no credentials, with the reason why.
+
+    It behaves like an empty dict, so existing checks for missing credentials
+    still work. A failed refresh uses the reason in the warning it logs.
+    """
+
+    def __init__(self, reason):
+        super().__init__()
+        self.reason = reason
+
+
 class BadIMDSRequestError(Exception):
     def __init__(self, request):
         self.request = request
@@ -485,6 +497,7 @@ class IMDSFetcher:
         if token is not None:
             headers['x-aws-ec2-metadata-token'] = token
         self._add_user_agent(headers)
+        last_failure = None
         for i in range(self._num_attempts):
             try:
                 request = botocore.awsrequest.AWSRequest(
@@ -493,6 +506,9 @@ class IMDSFetcher:
                 response = self._session.send(request.prepare())
                 if not retry_func(response):
                     return response
+                last_failure = f'HTTP {response.status_code}'
+                if response.status_code == 200:
+                    last_failure += ' with an empty or invalid body'
             except RETRYABLE_HTTP_ERRORS as e:
                 logger.debug(
                     "Caught retryable HTTP exception while making metadata "
@@ -501,7 +517,11 @@ class IMDSFetcher:
                     e,
                     exc_info=True,
                 )
-        raise self._RETRIES_EXCEEDED_ERROR_CLS()
+                last_failure = str(e)
+        error = self._RETRIES_EXCEEDED_ERROR_CLS()
+        # Attach the last failure so callers can report why the request failed.
+        error.last_failure = last_failure
+        raise error
 
     def _add_user_agent(self, headers):
         if self._user_agent is not None:
@@ -555,6 +575,17 @@ class InstanceMetadataFetcher(IMDSFetcher):
     ]
 
     def retrieve_iam_role_credentials(self):
+        # Extends expiry so callers using this fetcher directly keep static
+        # stability during IMDS outages. InstanceMetadataProvider calls
+        # _retrieve_iam_role_credentials instead, since its credentials
+        # already provide static stability.
+        credentials = self._retrieve_iam_role_credentials()
+        if not credentials:
+            return {}
+        self._evaluate_expiration(credentials)
+        return credentials
+
+    def _retrieve_iam_role_credentials(self):
         try:
             token = self._fetch_metadata_token()
             role_name = self._get_iam_role(token)
@@ -583,16 +614,32 @@ class InstanceMetadataFetcher(IMDSFetcher):
                         'credentials: %s.',
                         credentials,
                     )
-                return {}
-        except self._RETRIES_EXCEEDED_ERROR_CLS:
+                    return _IMDSCredentialsUnavailable(
+                        f"IMDS returned {credentials['Code']}: "
+                        f"{credentials['Message']}"
+                    )
+                missing = [
+                    field
+                    for field in self._REQUIRED_CREDENTIAL_FIELDS
+                    if field not in credentials
+                ]
+                return _IMDSCredentialsUnavailable(
+                    f"IMDS response did not contain: {', '.join(missing)}"
+                )
+        except self._RETRIES_EXCEEDED_ERROR_CLS as e:
             logger.debug(
                 "Max number of attempts exceeded (%s) when "
                 "attempting to retrieve data from metadata service.",
                 self._num_attempts,
             )
+            reason = f'IMDS request failed after {self._num_attempts} attempts'
+            last_failure = getattr(e, 'last_failure', None)
+            if last_failure:
+                reason += f', last failure: {last_failure}'
+            return _IMDSCredentialsUnavailable(reason)
         except BadIMDSRequestError as e:
             logger.debug("Bad IMDS request: %s", e.request)
-        return {}
+            return _IMDSCredentialsUnavailable('IMDS rejected the request')
 
     def _get_iam_role(self, token=None):
         return self._get_request(
@@ -636,6 +683,41 @@ class InstanceMetadataFetcher(IMDSFetcher):
                 )
                 return False
         return True
+
+    def _evaluate_expiration(self, credentials):
+        expiration = credentials.get("expiry_time")
+        if expiration is None:
+            return
+        try:
+            expiration = datetime.datetime.strptime(
+                expiration, "%Y-%m-%dT%H:%M:%SZ"
+            )
+            refresh_interval = self._config.get(
+                "ec2_credential_refresh_window", 60 * 10
+            )
+            refresh_interval_with_jitter = refresh_interval + random.randint(
+                120, 600
+            )
+            current_time = datetime.datetime.utcnow()
+            refresh_offset = datetime.timedelta(
+                seconds=refresh_interval_with_jitter
+            )
+            extension_time = expiration - refresh_offset
+            if current_time >= extension_time:
+                new_time = current_time + refresh_offset
+                credentials["expiry_time"] = new_time.strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"
+                )
+                logger.info(
+                    f"Attempting credential expiration extension due to a "
+                    f"credential service availability issue. A refresh of "
+                    f"these credentials will be attempted again within "
+                    f"the next {refresh_interval_with_jitter/60:.0f} minutes."
+                )
+        except ValueError:
+            logger.debug(
+                f"Unable to parse expiry_time in {credentials['expiry_time']}"
+            )
 
 
 def merge_dicts(dict1, dict2, append_lists=False):
@@ -3815,8 +3897,17 @@ class SSOTokenLoader:
             error_msg = f'Token for {name} does not exist'
             raise SSOTokenLoadError(error_msg=error_msg)
 
-        token = self._cache[cache_key]
-        if 'accessToken' not in token or 'expiresAt' not in token:
+        try:
+            # The cache raises KeyError when the file isn't valid JSON. Reading
+            # and parsing the expiration fails on a malformed token.
+            token = self._cache[cache_key]
+            expires_at = token['expiresAt']
+            if not isinstance(expires_at, datetime.datetime):
+                dateutil.parser.parse(expires_at)
+            valid = 'accessToken' in token
+        except (KeyError, TypeError, ValueError, OverflowError):
+            valid = False
+        if not valid:
             error_msg = f'Token for {start_url} is invalid'
             raise SSOTokenLoadError(error_msg=error_msg)
         return token

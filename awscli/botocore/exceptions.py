@@ -53,7 +53,15 @@ class RefreshNonRecoverableError:
     is not raised directly.
     """
 
-    pass
+
+class RefreshNonRecoverableWhenCredentialsExpiredError:
+    """Marker for refresh failures that are non-recoverable only once the
+    cached credentials have expired.
+
+    While the cached credentials are still valid, the refresh backs off and
+    they continue to be used. This class is intended to be mixed into
+    provider-specific exceptions and is not raised directly.
+    """
 
 
 class DataNotFoundError(BotoCoreError):
@@ -173,7 +181,9 @@ class NoAuthTokenError(BotoCoreError):
     fmt = 'Unable to locate authorization token'
 
 
-class TokenRetrievalError(BotoCoreError, RefreshNonRecoverableError):
+class TokenRetrievalError(
+    BotoCoreError, RefreshNonRecoverableWhenCredentialsExpiredError
+):
     """
     Error attempting to retrieve a token from a remote source.
 

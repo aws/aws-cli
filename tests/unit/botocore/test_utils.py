@@ -16,6 +16,9 @@ import datetime
 import hashlib
 import io
 import operator
+import os
+import shutil
+import tempfile
 from contextlib import contextmanager
 from sys import getrefcount
 from unittest.mock import Mock
@@ -64,6 +67,7 @@ from botocore.utils import (
     InstanceMetadataFetcher,
     InvalidArnException,
     InvalidRegionError,
+    JSONFileCache,
     S3ArnParamHandler,
     S3EndpointSetter,
     S3RegionRedirectorv2,
@@ -3117,6 +3121,54 @@ class TestInstanceMetadataFetcher(unittest.TestCase):
         ).retrieve_iam_role_credentials()
         self.assertEqual(result, self._expected_creds)
 
+    def test_failed_credentials_request_keeps_last_failure(self):
+        self.add_get_token_imds_response(token='token')
+        self.add_get_role_name_imds_response()
+        self.add_imds_response(status_code=500, body=b'IMDS unavailable')
+        self.add_imds_response(status_code=500, body=b'IMDS unavailable')
+        fetcher = InstanceMetadataFetcher(num_attempts=2)
+
+        result = fetcher._retrieve_iam_role_credentials()
+
+        self.assertEqual(result, {})
+        self.assertIn('last failure: HTTP 500', result.reason)
+        self.assertNotIn('IMDS unavailable', result.reason)
+
+    def test_error_response_keeps_code_and_message(self):
+        self.add_get_token_imds_response(token='token')
+        self.add_get_role_name_imds_response()
+        self.add_get_credentials_imds_response(
+            {'Code': 'AssumeRoleUnauthorizedAccess', 'Message': 'Denied'}
+        )
+
+        result = InstanceMetadataFetcher()._retrieve_iam_role_credentials()
+
+        self.assertEqual(
+            result.reason, 'IMDS returned AssumeRoleUnauthorizedAccess: Denied'
+        )
+
+    def test_incomplete_response_names_fields_without_values(self):
+        self.add_get_token_imds_response(token='token')
+        self.add_get_role_name_imds_response()
+        creds = dict(self._creds)
+        del creds['Token']
+        self.add_get_credentials_imds_response(creds)
+
+        result = InstanceMetadataFetcher()._retrieve_iam_role_credentials()
+
+        self.assertEqual(result.reason, 'IMDS response did not contain: Token')
+        self.assertNotIn(creds['SecretAccessKey'], result.reason)
+
+    def test_public_retrieve_returns_plain_dict_when_empty(self):
+        self.add_get_token_imds_response(token='token')
+        self.add_get_role_name_imds_response()
+        self.add_get_credentials_imds_response({'Code': 'X', 'Message': 'Y'})
+
+        result = InstanceMetadataFetcher().retrieve_iam_role_credentials()
+
+        self.assertIs(type(result), dict)
+        self.assertEqual(result, {})
+
     def test_empty_response_for_role_name_is_retried(self):
         # Response for role name that have a non 200 status code should
         # be retried.
@@ -3344,8 +3396,104 @@ class TestInstanceMetadataFetcher(unittest.TestCase):
             status_code=200, body=json.dumps(creds).encode('utf-8')
         )
 
+    def mock_randint(self, int_val=600):
+        randint_mock = mock.Mock()
+        randint_mock.return_value = int_val
+        return randint_mock
+
     @FreezeTime(module=botocore.utils.datetime, date=DATE)
-    def test_near_expiry_credentials_are_not_extended(self):
+    def test_expiry_time_extension(self):
+        current_time = self._get_datetime()
+        expiration_time = self._get_datetime(
+            dt=current_time, offset=datetime.timedelta(seconds=14 * 60)
+        )
+        new_expiration = self._get_datetime(
+            dt=current_time, offset=datetime.timedelta(seconds=20 * 60)
+        )
+
+        creds = self._get_default_creds(
+            {"Expiration": expiration_time.strftime(DT_FORMAT)}
+        )
+        expected_data = self._convert_creds_to_imds_fetcher(creds)
+        expected_data["expiry_time"] = new_expiration.strftime(DT_FORMAT)
+
+        self._add_default_imds_response(200, creds)
+
+        with mock.patch("random.randint", self.mock_randint()):
+            fetcher = InstanceMetadataFetcher()
+            result = fetcher.retrieve_iam_role_credentials()
+            assert result == expected_data
+
+    @FreezeTime(module=botocore.utils.datetime, date=DATE)
+    def test_expired_expiry_extension(self):
+        current_time = self._get_datetime()
+        expiration_time = self._get_datetime(
+            dt=current_time,
+            offset=datetime.timedelta(seconds=14 * 60),
+            offset_func=operator.sub,
+        )
+        new_expiration = self._get_datetime(
+            dt=current_time, offset=datetime.timedelta(seconds=20 * 60)
+        )
+        assert current_time > expiration_time
+        assert new_expiration > current_time
+
+        creds = self._get_default_creds(
+            {"Expiration": expiration_time.strftime(DT_FORMAT)}
+        )
+        expected_data = self._convert_creds_to_imds_fetcher(creds)
+        expected_data["expiry_time"] = new_expiration.strftime(DT_FORMAT)
+
+        self._add_default_imds_response(200, creds)
+
+        with mock.patch("random.randint", self.mock_randint()):
+            fetcher = InstanceMetadataFetcher()
+            result = fetcher.retrieve_iam_role_credentials()
+            assert result == expected_data
+
+    @FreezeTime(module=botocore.utils.datetime, date=DATE)
+    def test_expiry_extension_with_config(self):
+        current_time = self._get_datetime()
+        expiration_time = self._get_datetime(
+            dt=current_time,
+            offset=datetime.timedelta(seconds=14 * 60),
+            offset_func=operator.sub,
+        )
+        new_expiration = self._get_datetime(
+            dt=current_time, offset=datetime.timedelta(seconds=25 * 60)
+        )
+        assert current_time > expiration_time
+        assert new_expiration > current_time
+
+        creds = self._get_default_creds(
+            {"Expiration": expiration_time.strftime(DT_FORMAT)}
+        )
+        expected_data = self._convert_creds_to_imds_fetcher(creds)
+        expected_data["expiry_time"] = new_expiration.strftime(DT_FORMAT)
+
+        self._add_default_imds_response(200, creds)
+
+        with mock.patch("random.randint", self.mock_randint()):
+            fetcher = InstanceMetadataFetcher(
+                config={"ec2_credential_refresh_window": 15 * 60}
+            )
+            result = fetcher.retrieve_iam_role_credentials()
+            assert result == expected_data
+
+    @FreezeTime(module=botocore.utils.datetime, date=DATE)
+    def test_expiry_extension_with_bad_datetime(self):
+        bad_datetime = "May 20th, 2020 19:00:00"
+        creds = self._get_default_creds({"Expiration": bad_datetime})
+        self._add_default_imds_response(200, creds)
+
+        fetcher = InstanceMetadataFetcher(
+            config={"ec2_credential_refresh_window": 15 * 60}
+        )
+        results = fetcher.retrieve_iam_role_credentials()
+        assert results['expiry_time'] == bad_datetime
+
+    @FreezeTime(module=botocore.utils.datetime, date=DATE)
+    def test_retrieve_without_extension_returns_near_expiry_credentials(self):
         current_time = self._get_datetime()
         expiration_time = self._get_datetime(
             dt=current_time, offset=datetime.timedelta(seconds=14 * 60)
@@ -3359,11 +3507,11 @@ class TestInstanceMetadataFetcher(unittest.TestCase):
         self._add_default_imds_response(200, creds)
 
         fetcher = InstanceMetadataFetcher()
-        result = fetcher.retrieve_iam_role_credentials()
+        result = fetcher._retrieve_iam_role_credentials()
         assert result == expected_data
 
     @FreezeTime(module=botocore.utils.datetime, date=DATE)
-    def test_already_expired_credentials_are_not_extended(self):
+    def test_retrieve_without_extension_returns_expired_credentials(self):
         current_time = self._get_datetime()
         expiration_time = self._get_datetime(
             dt=current_time,
@@ -3380,18 +3528,8 @@ class TestInstanceMetadataFetcher(unittest.TestCase):
         self._add_default_imds_response(200, creds)
 
         fetcher = InstanceMetadataFetcher()
-        result = fetcher.retrieve_iam_role_credentials()
+        result = fetcher._retrieve_iam_role_credentials()
         assert result == expected_data
-
-    @FreezeTime(module=botocore.utils.datetime, date=DATE)
-    def test_malformed_expiry_time_is_returned_unchanged(self):
-        bad_datetime = "May 20th, 2020 19:00:00"
-        creds = self._get_default_creds({"Expiration": bad_datetime})
-        self._add_default_imds_response(200, creds)
-
-        fetcher = InstanceMetadataFetcher()
-        results = fetcher.retrieve_iam_role_credentials()
-        assert results['expiry_time'] == bad_datetime
 
 
 class TestSSOTokenFetcher(unittest.TestCase):
@@ -3745,6 +3883,40 @@ class TestSSOTokenLoader(unittest.TestCase):
         self.cache[self.cache_key] = {}
         with self.assertRaises(SSOTokenLoadError):
             self.loader(self.start_url)
+
+    def test_malformed_cached_token_raises_load_error(self):
+        malformed = {
+            'not a dict': ['accessToken'],
+            'expiration not a string': {
+                'accessToken': self.access_token,
+                'expiresAt': 123,
+            },
+            'expiration not a timestamp': {
+                'accessToken': self.access_token,
+                'expiresAt': 'soon',
+            },
+        }
+        for case, token in malformed.items():
+            with self.subTest(case=case):
+                self.cache[self.cache_key] = token
+                with self.assertRaises(SSOTokenLoadError):
+                    self.loader(self.start_url)
+
+    def test_cached_token_that_is_not_valid_json_raises_load_error(self):
+        tempdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tempdir)
+        cache = JSONFileCache(tempdir)
+        with open(os.path.join(tempdir, f'{self.cache_key}.json'), 'w') as f:
+            f.write('{not json')
+        with self.assertRaises(SSOTokenLoadError):
+            SSOTokenLoader(cache=cache)(self.start_url)
+
+    def test_can_load_token_with_datetime_expiration(self):
+        self.cached_token['expiresAt'] = datetime.datetime(
+            2002, 10, 18, tzinfo=tzutc()
+        )
+        self.cache[self.cache_key] = self.cached_token
+        self.assertEqual(self.loader(self.start_url), self.cached_token)
 
     def test_can_save_token(self):
         self.loader.save_token(self.start_url, self.cached_token)

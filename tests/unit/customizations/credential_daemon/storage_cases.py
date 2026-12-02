@@ -1062,10 +1062,7 @@ T3_CASES = [
             'AWS_CREDENTIAL_STORAGE=file.',
             exit_code=CONFIG_ERROR,
         ),
-        note=(
-            'Four live hint texts today (X3-X3c). '
-            'A fifth, for a --credential-storage option, is never reached.'
-        ),
+        note='Four live hint texts today (X3-X3c).',
     ),
     Case(
         'T3-X3d',

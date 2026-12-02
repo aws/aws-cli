@@ -226,7 +226,9 @@ def keys_install_hint(profile_name, path, only_link_missing=False):
     )
 
 
-def _install_hint(what, for_new_profiles=False, only_link_missing=False):
+def _install_hint(
+    stored_unencrypted, for_new_profiles=False, only_link_missing=False
+):
     # Says it's a developer preview and not for production use, like the
     # notice install prints, but leaves out the docs link to stay one line.
     if only_link_missing:
@@ -244,8 +246,8 @@ def _install_hint(what, for_new_profiles=False, only_link_missing=False):
         )
         offer = f'is {available} (not for production use): {INSTALL_COMMAND}'
     return (
-        f'Note: {what}. A developer preview of the AWS credential daemon '
-        f'{offer}'
+        f'Note: {stored_unencrypted}. A developer preview of the AWS '
+        f'credential daemon {offer}'
     )
 
 

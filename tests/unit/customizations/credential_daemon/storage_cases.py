@@ -195,12 +195,23 @@ NOT_ONE_VALUE = (
 )
 
 
-def sso_without_role_refusal(key='sso_session', profile='dev'):
-    return (
+def sso_without_role_refusal(key='sso_session', profile='dev', saved=False):
+    reason = (
         f"Profile '{profile}' has {key} without an account or role, so the "
-        "credential daemon can't serve its credentials. Nothing was "
-        'changed. To store them in files, run the command again with '
-        'AWS_CREDENTIAL_STORAGE=file.'
+        "credential daemon can't serve its credentials. "
+    )
+    if saved:
+        return (
+            f"{reason}The profile's credential_storage = daemon can't be "
+            'used, so nothing was changed. To store them in files, run aws '
+            f'configure set credential_storage file --profile {profile} to '
+            'change the setting, or run the command again with '
+            'AWS_CREDENTIAL_STORAGE=file.'
+        )
+    return (
+        f"{reason}AWS_CREDENTIAL_STORAGE=daemon can't be used for it, so "
+        'nothing was changed. To store them in files, run the command again '
+        'with AWS_CREDENTIAL_STORAGE=file.'
     )
 
 
@@ -395,8 +406,26 @@ T1_CASES = [
             )
             + SSO_SESSION
         ),
+        Expected(
+            refusal=sso_without_role_refusal(saved=True),
+            exit_code=CONFIG_ERROR,
+        ),
+        note='Refused, naming the setting and how to change it.',
+    ),
+    Case(
+        'T1-3h',
+        Inputs(
+            config=section(
+                'dev', sso_session='acme', credential_storage='daemon'
+            )
+            + SSO_SESSION,
+            env={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+        ),
         Expected(refusal=sso_without_role_refusal(), exit_code=CONFIG_ERROR),
-        note='Refused as for AWS_CREDENTIAL_STORAGE=daemon (row 1).',
+        note=(
+            'The variable wins over the setting, so the refusal names the '
+            'variable: setting credential_storage = file alone would not help.'
+        ),
     ),
     Case(
         'T1-3b',
@@ -962,7 +991,7 @@ T1_COMMAND_CASES = [
             daemon=RUNNING,
         ),
         Expected(
-            refusal=sso_without_role_refusal(),
+            refusal=sso_without_role_refusal(saved=True),
             exit_code=CONFIG_ERROR,
             daemon_called=False,
         ),
@@ -979,7 +1008,7 @@ T1_COMMAND_CASES = [
             **NO_TERMINAL,
         ),
         Expected(
-            refusal=sso_without_role_refusal(),
+            refusal=sso_without_role_refusal(saved=True),
             exit_code=CONFIG_ERROR,
             daemon_called=False,
         ),

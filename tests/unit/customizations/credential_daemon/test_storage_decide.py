@@ -7,6 +7,7 @@ Which row wins is pinned by ``test_storage_table.py``."""
 import pytest
 from botocore.exceptions import CredentialDaemonNotRunningError
 
+from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
 )
@@ -126,7 +127,34 @@ class TestDecide:
             target(env_raw='daemon', sso_without_role_key='sso_start_url')
         )
         assert decision.refusal == Refusal(
-            RefusalCode.SSO_WITHOUT_ROLE_DAEMON, ('dev', 'sso_start_url')
+            RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+            ('dev', 'sso_start_url', Source.ENV),
+        )
+
+    @pytest.mark.parametrize(
+        'env_raw, saved_raw, source',
+        [
+            ('daemon', None, Source.ENV),
+            (None, 'daemon', Source.SAVED),
+            # The variable wins, so it's what the refusal names.
+            ('daemon', 'daemon', Source.ENV),
+            ('daemon', 'file', Source.ENV),
+            # With the variable set, the setting isn't read, even invalid.
+            ('daemon', 'bogus', Source.ENV),
+        ],
+    )
+    def test_sso_without_role_names_what_said_daemon(
+        self, env_raw, saved_raw, source
+    ):
+        decision = decide(
+            target(
+                env_raw=env_raw,
+                saved_raw=saved_raw,
+                sso_without_role_key='sso_session',
+            )
+        )
+        assert decision.refusal == Refusal(
+            RefusalCode.SSO_WITHOUT_ROLE_DAEMON, ('dev', 'sso_session', source)
         )
 
 
@@ -145,12 +173,43 @@ class TestRefusalError:
             ),
             (
                 Refusal(
-                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON, ('ci', 'sso_session')
+                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+                    ('ci', 'sso_session', Source.ENV),
                 ),
                 "Profile 'ci' has sso_session without an account or role, "
                 "so the credential daemon can't serve its credentials. "
-                'Nothing was changed. To store them in files, run the '
+                "AWS_CREDENTIAL_STORAGE=daemon can't be used for it, so "
+                'nothing was changed. To store them in files, run the '
                 'command again with AWS_CREDENTIAL_STORAGE=file.',
+            ),
+            (
+                Refusal(
+                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+                    ('ci', 'sso_session', Source.SAVED),
+                ),
+                "Profile 'ci' has sso_session without an account or role, "
+                "so the credential daemon can't serve its credentials. The "
+                "profile's credential_storage = daemon can't be used, so "
+                'nothing was changed. To store them in files, run aws '
+                'configure set credential_storage file --profile ci to '
+                'change the setting, or run the command again with '
+                'AWS_CREDENTIAL_STORAGE=file.',
+            ),
+            (
+                # The profile name is quoted for the shell in the command,
+                # with control characters removed everywhere.
+                Refusal(
+                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+                    ('my c\x1bi', 'sso_session', Source.SAVED),
+                ),
+                "Profile 'my ci' has sso_session without an account or "
+                "role, so the credential daemon can't serve its "
+                "credentials. The profile's credential_storage = daemon "
+                "can't be used, so nothing was changed. To store them in "
+                'files, run aws configure set credential_storage file '
+                f'--profile {compat_shell_quote("my ci")} to change the '
+                'setting, or run the command again with '
+                'AWS_CREDENTIAL_STORAGE=file.',
             ),
         ],
     )

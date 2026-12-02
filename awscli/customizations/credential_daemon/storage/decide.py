@@ -100,12 +100,16 @@ def decide(target, mode=Mode()):
         # as for every profile, so the refusal's way out,
         # AWS_CREDENTIAL_STORAGE=file, works for the setting too.
         if Storage.DAEMON in (env, saved):
+            # The refusal names what said daemon, so its way out fits:
+            # Source.SAVED for credential_storage = daemon in [profile ci],
+            # Source.ENV for AWS_CREDENTIAL_STORAGE=daemon.
+            source = Source.ENV if env is Storage.DAEMON else Source.SAVED
             return _refused(
                 target,
                 mode,
                 Refusal(
                     RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-                    (target.profile, target.sso_without_role_key),
+                    (target.profile, target.sso_without_role_key, source),
                 ),
             )
         if env is Storage.FILE:

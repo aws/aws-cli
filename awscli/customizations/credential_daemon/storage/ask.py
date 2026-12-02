@@ -31,7 +31,7 @@ from awscli.customizations.credential_daemon.storage.values import (
 )
 from awscli.customizations.prompts import yes_no_choice
 from awscli.customizations.utils import uni_print
-from awscli.utils import is_a_tty, is_stdin_a_tty
+from awscli.utils import is_stdin_a_tty
 
 
 @dataclass(frozen=True)
@@ -61,8 +61,15 @@ class Choice:
 
 
 def _in_a_terminal():
-    """Whether the question is written to a terminal and read from one."""
-    return is_stdin_a_tty() and is_a_tty()
+    """Whether a person can answer the question: stdin is a terminal, as
+    for aws login's other yes/no questions (``yes_no_choice``)."""
+    # stdout isn't checked, so a sign-in whose output is piped still asks.
+    # For example, for a profile with nothing set,
+    #   aws login --profile dev | tee login.log
+    # asks where to store the credentials, and the question goes to stdout
+    # as aws login's region question does. With stdin not a terminal, such
+    # as in cron, nothing is asked and the credentials go to files.
+    return is_stdin_a_tty()
 
 
 class CredentialStorage:

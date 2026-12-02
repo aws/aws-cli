@@ -553,6 +553,47 @@ class TestFirstSignIn:
         assert 'name' not in params
 
 
+class TestOutputPiped:
+    """The storage question needs only stdin to be a terminal, as aws
+    login's other questions do: aws login --profile dev | tee login.log
+    still asks."""
+
+    ASK = 'awscli.customizations.credential_daemon.storage.ask'
+
+    def test_stdout_piped_still_asks(self, fake, aws_dir, browser):
+        with contextlib.ExitStack() as stack:
+            # A sign-in that wrongly went to files ends at once.
+            for patch in files_sign_in():
+                stack.enter_context(patch)
+            stack.enter_context(
+                mock.patch(f'{self.ASK}.is_stdin_a_tty', return_value=True)
+            )
+            stack.enter_context(
+                mock.patch('os.isatty', return_value=False)
+            )
+            ask, _ = login(fake, storage_answer=True, own_terminal_check=True)
+        ask.assert_called_once()
+        assert read_config(aws_dir) == (
+            '[profile dev]\n'
+            'credential_storage = daemon\n'
+            f'credential_daemon = {ALICE}\n'
+        )
+
+    def test_stdin_not_a_terminal_asks_nothing(self, fake, aws_dir):
+        # Such as cron: files, as before, and nothing saved.
+        with contextlib.ExitStack() as stack:
+            for patch in files_sign_in():
+                stack.enter_context(patch)
+            stack.enter_context(
+                mock.patch(f'{self.ASK}.is_stdin_a_tty', return_value=False)
+            )
+            ask, _ = login(fake, tty=False, own_terminal_check=True)
+        assert not ask.called
+        assert 'credential_storage' not in read_config(aws_dir)
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert fake.credential(ALICE) is None
+
+
 class TestCancelledFirstSignIn:
     """A new profile is written only after the sign-in succeeds. The
     storage answer must not create it earlier."""

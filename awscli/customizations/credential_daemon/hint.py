@@ -6,6 +6,7 @@ import logging
 import os
 import sys
 
+from botocore.credential_daemon.codesign import checks_code_signature
 from botocore.credential_daemon.discovery import (
     NoSocketPath,
     default_socket_path,
@@ -44,23 +45,22 @@ def _in_terminal():
 
 def print_session_install_hint(choice, cache_dir):
     """Once a sign-in has saved its session in ``cache_dir``, say how to
-    install the credential daemon, if it isn't installed.
+    install or link the credential daemon, if it isn't installed.
 
     ``choice`` is the sign-in's storage ``Choice``. Only files used because
     nothing chose otherwise count: a customer or admin who chose files gets
     nothing.
     """
     try:
-        if (
-            choice.source is not Source.DEFAULT
-            or not _in_terminal()
-            or not _install_hint_applies()
-        ):
+        if choice.source is not Source.DEFAULT or not _in_terminal():
+            return
+        step = _missing_step()
+        if step is None:
             return
         _print(
             lines.session_install_hint(
                 display_path(cache_dir),
-                only_link_missing=_only_the_link_is_missing(),
+                only_link_missing=step is _LINK,
             )
         )
     except Exception as e:
@@ -70,8 +70,8 @@ def print_session_install_hint(choice, cache_dir):
 
 def print_keys_install_hint(session, profile_name, path, choice=None):
     """Once aws configure has written long-term IAM access keys for
-    ``profile_name`` to ``path``, say how to install the credential daemon,
-    if it isn't installed.
+    ``profile_name`` to ``path``, say how to install or link the credential
+    daemon, if it isn't installed.
 
     ``choice`` is the storage question's ``Choice`` for a new
     profile; other profiles use what they have. As for a session, only
@@ -88,17 +88,16 @@ def print_keys_install_hint(session, profile_name, path, choice=None):
                     session, profile_name, mode=Mode(kind=Kind.STATIC_KEYS)
                 )
             )
-        if (
-            storage.source not in (None, Source.DEFAULT)
-            or not _in_terminal()
-            or not _install_hint_applies()
-        ):
+        if storage.source not in (None, Source.DEFAULT) or not _in_terminal():
+            return
+        step = _missing_step()
+        if step is None:
             return
         _print(
             lines.keys_install_hint(
                 profile_name,
                 display_path(path),
-                only_link_missing=_only_the_link_is_missing(),
+                only_link_missing=step is _LINK,
             )
         )
     except Exception as e:
@@ -106,8 +105,30 @@ def print_keys_install_hint(session, profile_name, path, choice=None):
         LOG.debug('Install hint failed: %s', e, exc_info=True)
 
 
-def _install_hint_applies():
-    return install_supported() and not _credential_daemon_is_installed()
+_LINK = 'link'
+_INSTALL = 'install'
+
+
+def _missing_step():
+    """The command this user still needs to use the credential daemon:
+    ``_LINK``, ``_INSTALL``, or None when it's installed or neither command
+    would help."""
+    if _credential_daemon_is_installed():
+        return None
+    # On Linux, link is named even where install has no release: its
+    # checks there don't need the signed release. For example, on Linux
+    # armv7l, a credential daemon built from source and running at
+    # /run/credsd/credsd.sock, with no ~/.aws/credential-daemon.sock, is
+    # told to run link. On macOS, link checks the code signature, and the
+    # signed release runs only where install has a release, so an Intel
+    # Mac gets no note.
+    if _only_the_link_is_missing() and (
+        not checks_code_signature() or install_supported()
+    ):
+        return _LINK
+    if install_supported():
+        return _INSTALL
+    return None
 
 
 def _print(hint):

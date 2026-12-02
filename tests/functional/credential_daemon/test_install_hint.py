@@ -19,6 +19,12 @@ from botocore.session import Session
 
 import awscli
 from awscli.customizations.configure.configure import ConfigureCommand
+from awscli.customizations.configure.credential_daemon_install.commands import (
+    LinkCredentialDaemonCommand,
+)
+from awscli.customizations.configure.credential_daemon_install.host import (
+    InstallHost,
+)
 from awscli.customizations.configure.importer import ConfigureImportCommand
 from awscli.customizations.configure.set import ConfigureSetCommand
 from awscli.customizations.credential_daemon import hint
@@ -225,6 +231,68 @@ class TestInstalledButNotLinked:
         (home / '.aws' / 'credential-daemon.sock').symlink_to(home / 'nothing')
         file_login(fake)
         assert capsys.readouterr().err == LINK_LOGIN_NOTE
+
+    def test_own_socket_only_on_linux_where_install_has_no_release(
+        self, fake, home, installed, terminal, supported, capsys
+    ):
+        # link's checks on Linux don't need the signed release, so a
+        # machine install has no release for still gets it.
+        supported.return_value = False
+        with mock.patch.object(
+            hint, 'checks_code_signature', return_value=False
+        ):
+            file_login(fake)
+        assert capsys.readouterr().err == LINK_LOGIN_NOTE
+
+    def test_access_keys_on_linux_where_install_has_no_release(
+        self, home, installed, terminal, supported, capsys
+    ):
+        supported.return_value = False
+        with mock.patch.object(
+            hint, 'checks_code_signature', return_value=False
+        ):
+            configure(
+                aws_access_key_id=ACCESS_KEY, aws_secret_access_key=SECRET_KEY
+            )
+        assert capsys.readouterr().err == LINK_KEYS_NOTE
+
+    def test_own_socket_only_on_an_intel_mac(
+        self, fake, home, installed, terminal, supported, capsys
+    ):
+        # link on macOS checks the code signature, and the signed release
+        # doesn't run where install has no release, so link can't succeed.
+        supported.return_value = False
+        with mock.patch.object(
+            hint, 'checks_code_signature', return_value=True
+        ):
+            file_login(fake)
+        assert capsys.readouterr().err == ''
+
+    def test_link_replaces_a_link_to_nothing(
+        self, fake, home, own_socket, terminal, supported, capsys
+    ):
+        # End to end: the note, then the link command it names, which
+        # replaces the stale link, then the credential daemon counts as
+        # installed.
+        link = home / '.aws' / 'credential-daemon.sock'
+        link.symlink_to(home / 'nothing')
+        with mock.patch.object(
+            hint, 'own_socket_path', return_value=fake.socket_path
+        ):
+            file_login(fake)
+            assert capsys.readouterr().err == LINK_LOGIN_NOTE
+            command = LinkCredentialDaemonCommand(
+                Session(),
+                InstallHost(
+                    system='linux',
+                    environ={'HOME': str(home)},
+                    is_root=False,
+                    own_socket=fake.socket_path,
+                ),
+            )
+            assert command._run_main(Namespace(remove=False), GLOBALS) == 0
+            assert os.readlink(link) == fake.socket_path
+            assert hint._credential_daemon_is_installed()
 
     def test_linked(self, fake, home, installed, terminal, supported, capsys):
         (home / '.aws' / 'credential-daemon.sock').symlink_to(installed)

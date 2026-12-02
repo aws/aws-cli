@@ -241,7 +241,11 @@ def watch_budget(
             state['deadline'] = _now() + timeout_seconds
             remaining = timeout_seconds
         else:
-            remaining = state['deadline'] - _now()
+            # Clamped because (t0 + cap) - t0 is not always exactly cap in
+            # floating point: on a coarse clock that has not ticked since the
+            # first wait (Windows before Python 3.13), the subtraction can
+            # land a few ULPs above the cap and hand out more than the budget.
+            remaining = min(timeout_seconds, state['deadline'] - _now())
         if remaining <= 0:
             # Budget already spent by an earlier environment. Polling with
             # a non-positive timeout would still make one wasted call.

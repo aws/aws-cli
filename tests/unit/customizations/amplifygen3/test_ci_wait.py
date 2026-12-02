@@ -462,6 +462,26 @@ class TestWatchBudget(unittest.TestCase):
         watch(wait)
         self.assertEqual(seen, [60, 35, 10])
 
+    def test_remaining_never_exceeds_the_cap_on_a_coarse_clock(self):
+        # On a clock that has not ticked between the first and second
+        # call (Windows' time.monotonic() before Python 3.13 has ~15.6ms
+        # resolution), remaining is (t0 + cap) - t0, which float rounding
+        # can push past the cap: t0 = 452.007 gives 60.00000000000006.
+        self._force(60, True)
+        watch = self._budget(_CI)
+        self.clock.t = 452.007
+        seen = []
+
+        def wait(t):
+            seen.append(t)
+            return {'Status': 'ENABLED'}
+
+        watch(wait)
+        watch(wait)
+        for t in seen:
+            self.assertLessEqual(t, 60)
+        self.assertEqual(seen, sorted(seen, reverse=True))
+
 
 class TestBoundedWatch(unittest.TestCase):
     def setUp(self):

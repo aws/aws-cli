@@ -108,6 +108,28 @@
       ],
       "documentation":"<p>Associates a link to a device. A device can be associated to multiple links and a link can be associated to multiple devices. The device and link must be in the same global network and the same site.</p>"
     },
+    "AssociateNetworkScopePrincipal":{
+      "name":"AssociateNetworkScopePrincipal",
+      "http":{
+        "method":"POST",
+        "requestUri":"/network-scopes/{networkScopeId}/principals"
+      },
+      "input":{"shape":"AssociateNetworkScopePrincipalRequest"},
+      "output":{"shape":"AssociateNetworkScopePrincipalResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Associates an AWS account with a network scope as a principal. The network scope must be in the <code>AVAILABLE</code> state, and the account can't already be a principal of the network scope in any state. To associate a principal again, disassociate it and wait until <code>ListNetworkScopePrincipals</code> no longer returns it. The principal is returned in a transitional state. To track it, call <code>ListNetworkScopePrincipals</code>. An association becomes <code>ASSOCIATED</code> or <code>FAILED</code>. A disassociated principal is removed and is no longer returned.</p>",
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
+    },
     "AssociateTransitGatewayConnectPeer":{
       "name":"AssociateTransitGatewayConnectPeer",
       "http":{
@@ -311,6 +333,27 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Creates a new link for a specified site.</p>"
+    },
+    "CreateNetworkScope":{
+      "name":"CreateNetworkScope",
+      "http":{
+        "method":"POST",
+        "requestUri":"/network-scopes"
+      },
+      "input":{"shape":"CreateNetworkScopeRequest"},
+      "output":{"shape":"CreateNetworkScopeResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Creates a network scope for AWS Ops Agent for networking. A network scope defines the AWS accounts and Regions that AWS Ops Agent for networking analyzes.</p> <p>The network scope starts in the <code>PENDING</code> state and moves to <code>AVAILABLE</code> when it's ready, or to <code>FAILED</code> if a prerequisite is missing. To associate accounts with it, call <code>AssociateNetworkScopePrincipal</code>.</p>",
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
     },
     "CreateSite":{
       "name":"CreateSite",
@@ -641,6 +684,28 @@
       ],
       "documentation":"<p>Deletes an existing link. You must first disassociate the link from any devices and customer gateways.</p>"
     },
+    "DeleteNetworkScope":{
+      "name":"DeleteNetworkScope",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/network-scopes/{networkScopeId}"
+      },
+      "input":{"shape":"DeleteNetworkScopeRequest"},
+      "output":{"shape":"DeleteNetworkScopeResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Deletes a network scope. You can delete a network scope that is in the <code>AVAILABLE</code>, <code>UPDATING</code>, or <code>FAILED</code> state. The response returns the network scope in the <code>DELETING</code> state. <code>GetNetworkScope</code> and <code>ListNetworkScopes</code> return the network scope while it's being deleted and for 2 hours after it's deleted. This operation is idempotent: if the network scope is already <code>DELETING</code>, or it became <code>DELETED</code> less than 2 hours ago, the operation returns it unchanged. After that, the operation returns <code>ResourceNotFoundException</code>.</p>",
+      "idempotent":true,
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
+    },
     "DeletePeering":{
       "name":"DeletePeering",
       "http":{
@@ -838,6 +903,28 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Disassociates an existing device from a link. You must first disassociate any customer gateways that are associated with the link.</p>"
+    },
+    "DisassociateNetworkScopePrincipal":{
+      "name":"DisassociateNetworkScopePrincipal",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/network-scopes/{networkScopeId}/principals/{principal}"
+      },
+      "input":{"shape":"DisassociateNetworkScopePrincipalRequest"},
+      "output":{"shape":"DisassociateNetworkScopePrincipalResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Disassociates a principal from a network scope. The network scope must be in the <code>AVAILABLE</code> state. This operation is idempotent: if the principal is already <code>DISASSOCIATING</code>, the operation returns it unchanged. When the removal is complete, the principal is deleted, and later requests return <code>ResourceNotFoundException</code>. The principal is returned in a transitional state. To track it, call <code>ListNetworkScopePrincipals</code>. An association becomes <code>ASSOCIATED</code> or <code>FAILED</code>. A disassociated principal is removed and is no longer returned.</p>",
+      "idempotent":true,
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
     },
     "DisassociateTransitGatewayConnectPeer":{
       "name":"DisassociateTransitGatewayConnectPeer",
@@ -1216,6 +1303,27 @@
       ],
       "documentation":"<p>Gets the network routes of the specified global network.</p>"
     },
+    "GetNetworkScope":{
+      "name":"GetNetworkScope",
+      "http":{
+        "method":"GET",
+        "requestUri":"/network-scopes/{networkScopeId}"
+      },
+      "input":{"shape":"GetNetworkScopeRequest"},
+      "output":{"shape":"GetNetworkScopeResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns information about a network scope.</p>",
+      "readonly":true,
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
+    },
     "GetNetworkTelemetry":{
       "name":"GetNetworkTelemetry",
       "http":{
@@ -1588,6 +1696,24 @@
       ],
       "documentation":"<p>Returns the context entries of a context store, and the version of the context entries. To get the context entries that were added or removed after this version, specify the returned <code>VersionId</code> in a <code>ListContextChanges</code> request. The context store must be in the <code>AVAILABLE</code> state.</p>"
     },
+    "ListCoreNetworkDryRunRoutes":{
+      "name":"ListCoreNetworkDryRunRoutes",
+      "http":{
+        "method":"POST",
+        "requestUri":"/core-networks/{coreNetworkId}/core-network-dry-run-routes"
+      },
+      "input":{"shape":"ListCoreNetworkDryRunRoutesRequest"},
+      "output":{"shape":"ListCoreNetworkDryRunRoutesResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the routes that a core network policy version produces in a segment or network function group at an edge location. Each route shows how it changes compared to the current routes of the core network.</p> <p>Before you call this operation, use <code>StartCoreNetworkPolicyDryRun</code> to start a dry run of the policy version, and wait for the dry run to reach the <code>AVAILABLE</code> state.</p>",
+      "readonly":true
+    },
     "ListCoreNetworkPolicyVersions":{
       "name":"ListCoreNetworkPolicyVersions",
       "http":{
@@ -1654,6 +1780,47 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Returns a list of owned and shared core networks.</p>"
+    },
+    "ListNetworkScopePrincipals":{
+      "name":"ListNetworkScopePrincipals",
+      "http":{
+        "method":"GET",
+        "requestUri":"/network-scopes/{networkScopeId}/principals"
+      },
+      "input":{"shape":"ListNetworkScopePrincipalsRequest"},
+      "output":{"shape":"ListNetworkScopePrincipalsResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the principals associated with a network scope. Results are paginated. To get the next page of results, use <code>NextToken</code>.</p>",
+      "readonly":true,
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
+    },
+    "ListNetworkScopes":{
+      "name":"ListNetworkScopes",
+      "http":{
+        "method":"GET",
+        "requestUri":"/network-scopes"
+      },
+      "input":{"shape":"ListNetworkScopesRequest"},
+      "output":{"shape":"ListNetworkScopesResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the network scopes owned by your AWS account in the current Region. Results are paginated. To get the next page of results, use <code>NextToken</code>.</p>",
+      "readonly":true,
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
     },
     "ListOrganizationServiceAccessStatus":{
       "name":"ListOrganizationServiceAccessStatus",
@@ -1745,7 +1912,10 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Lists the tags for a specified resource.</p>"
+      "documentation":"<p>Lists the tags for a specified resource.</p>",
+      "staticContextParams":{
+        "OperationType":{"value":"TAGGING"}
+      }
     },
     "PutAttachmentRoutingPolicyLabel":{
       "name":"PutAttachmentRoutingPolicyLabel",
@@ -1876,6 +2046,24 @@
       ],
       "documentation":"<p>Restores a previous policy version as a new, immutable version of a core network policy. A subsequent change set is created showing the differences between the LIVE policy and restored policy.</p>"
     },
+    "StartCoreNetworkPolicyDryRun":{
+      "name":"StartCoreNetworkPolicyDryRun",
+      "http":{
+        "method":"POST",
+        "requestUri":"/core-networks/{coreNetworkId}/core-network-policy-versions/{policyVersionId}/dry-run"
+      },
+      "input":{"shape":"StartCoreNetworkPolicyDryRunRequest"},
+      "output":{"shape":"StartCoreNetworkPolicyDryRunResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Starts a dry run of a core network policy version. A dry run calculates the routes that the policy version produces, without applying the policy version to your core network. Use <code>ListCoreNetworkDryRunRoutes</code> to compare these routes to the current routes of your core network.</p> <p>The dry run is in the <code>PENDING</code> state when it starts, and changes to <code>AVAILABLE</code> when its results are ready. To check the state of a dry run, call <code>GetCoreNetworkPolicy</code> and check the <code>DryRunState</code> of the policy version.</p>"
+    },
     "StartOrganizationServiceAccessUpdate":{
       "name":"StartOrganizationServiceAccessUpdate",
       "http":{
@@ -1929,7 +2117,10 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Tags a specified resource.</p>"
+      "documentation":"<p>Tags a specified resource.</p>",
+      "staticContextParams":{
+        "OperationType":{"value":"TAGGING"}
+      }
     },
     "UntagResource":{
       "name":"UntagResource",
@@ -1947,7 +2138,10 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Removes tags from a specified resource.</p>"
+      "documentation":"<p>Removes tags from a specified resource.</p>",
+      "staticContextParams":{
+        "OperationType":{"value":"TAGGING"}
+      }
     },
     "UpdateAttachmentNatConfiguration":{
       "name":"UpdateAttachmentNatConfiguration",
@@ -2113,6 +2307,27 @@
       ],
       "documentation":"<p>Updates the resource metadata for the specified global network.</p>"
     },
+    "UpdateNetworkScope":{
+      "name":"UpdateNetworkScope",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/network-scopes/{networkScopeId}"
+      },
+      "input":{"shape":"UpdateNetworkScopeRequest"},
+      "output":{"shape":"UpdateNetworkScopeResponse"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates the name or the Regions of a network scope. You must specify at least one of <code>Name</code> or <code>NetworkScopeRegions</code>. The network scope must be in the <code>AVAILABLE</code> state. You can't change the access mode of a network scope.</p> <p>A change to the Regions takes effect asynchronously, and the network scope is in the <code>UPDATING</code> state until the change is complete. A change to the name only takes effect immediately.</p>",
+      "staticContextParams":{
+        "NetworkAgentRegional":{"value":true}
+      }
+    },
     "UpdateSite":{
       "name":"UpdateSite",
       "http":{
@@ -2215,7 +2430,11 @@
       "type":"structure",
       "required":["Message"],
       "members":{
-        "Message":{"shape":"ServerSideString"}
+        "Message":{"shape":"ServerSideString"},
+        "ReasonCode":{
+          "shape":"ErrorReasonCode",
+          "documentation":"<p>A prerequisite that you must complete before you retry the request. Only the network scope operations return this value. Branch on this value rather than on <code>Message</code>. These are the same codes that a network scope and a network scope principal carry in <code>StateReason</code>, so a prerequisite that is missing when you make the request and one that is found to be missing later are reported the same way.</p>"
+        }
       },
       "documentation":"<p>You do not have sufficient access to perform this action.</p>",
       "error":{"httpStatusCode":403},
@@ -2378,6 +2597,56 @@
         "LinkAssociation":{
           "shape":"LinkAssociation",
           "documentation":"<p>The link association.</p>"
+        }
+      }
+    },
+    "AssociateNetworkScopePrincipalRequest":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "Principal"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope to associate the principal with.</p>",
+          "location":"uri",
+          "locationName":"networkScopeId"
+        },
+        "Principal":{
+          "shape":"Principal",
+          "documentation":"<p>The 12-digit ID of the AWS account to associate with the network scope.</p>"
+        }
+      }
+    },
+    "AssociateNetworkScopePrincipalResponse":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "Principal",
+        "PrincipalRegions",
+        "State"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope.</p>"
+        },
+        "Principal":{
+          "shape":"Principal",
+          "documentation":"<p>The principal.</p>"
+        },
+        "PrincipalRegions":{
+          "shape":"NetworkScopeRegionList",
+          "documentation":"<p>The AWS Regions of the network scope. A principal always has all of the Regions of the network scope. To see whether the account is covered in each Region, call <code>ListNetworkScopePrincipals</code>.</p>"
+        },
+        "State":{
+          "shape":"NetworkScopePrincipalState",
+          "documentation":"<p>The state of the principal, which is <code>ASSOCIATING</code> while the association is being applied.</p>"
+        },
+        "StateReason":{
+          "shape":"NetworkScopePrincipalStateReason",
+          "documentation":"<p>The reason for the current state of the principal, if a reason applies.</p>"
         }
       }
     },
@@ -3639,6 +3908,18 @@
           "shape":"CoreNetworkPolicyDocument",
           "documentation":"<p>Describes a core network policy.</p>",
           "jsonvalue":true
+        },
+        "DryRunState":{
+          "shape":"DryRunState",
+          "documentation":"<p>The state of the dry run for the policy version.</p> <p>Possible values:</p> <p> <code>PENDING</code> - The dry run is in progress.</p> <p> <code>AVAILABLE</code> - The dry run results are ready.</p> <p> <code>STALE</code> - The dry run no longer reflects the current state of the core network. To get current results, start a new dry run.</p> <p> <code>FAILED</code> - The dry run failed. For the reason, see <code>DryRunFailureReason</code>.</p>"
+        },
+        "DryRunUpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The timestamp when the dry run state of the policy version was last updated.</p>"
+        },
+        "DryRunFailureReason":{
+          "shape":"ServerSideString",
+          "documentation":"<p>The reason that the dry run failed. The service returns this value only when <code>DryRunState</code> is <code>FAILED</code>.</p>"
         }
       },
       "documentation":"<p>Describes a core network policy. You can have only one LIVE Core Policy.</p>"
@@ -4306,6 +4587,47 @@
         }
       }
     },
+    "CreateNetworkScopeRequest":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "AccessMode",
+        "NetworkScopeRegions"
+      ],
+      "members":{
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the network scope. The name can be up to 128 characters long and can contain letters, numbers, and spaces, as well as the following characters: . _ : / + = @ -</p>"
+        },
+        "AccessMode":{
+          "shape":"NetworkScopeAccessMode",
+          "documentation":"<p>How the network scope admits principals. Each principal must be the ID of an AWS account that has the AWS Network Manager service-linked role. With <code>ACCOUNTS</code>, the account can be any AWS account. With <code>ORGANIZATIONS</code>, the account that owns the network scope must be the management account or a delegated administrator for AWS Network Manager in its organization, and each principal must be an active member account of that organization. A delegated administrator can't add the management account. You choose the access mode when you create the network scope, and you can't change it.</p>"
+        },
+        "NetworkScopeRegions":{
+          "shape":"NetworkScopeRegionList",
+          "documentation":"<p>The AWS Regions that the network scope covers. Each Region must be one where AWS Ops Agent for networking is available and can appear only once.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags to apply to the resource during creation.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If you retry within 8 hours with the same client token and the same parameters, the operation returns the network scope that the first request created. If that network scope no longer exists, the operation returns <code>ConflictException</code>, and you need a new client token. If you reuse a client token with different parameters, the operation returns <code>ValidationException</code>. If you don't specify a client token, the AWS SDK generates one.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateNetworkScopeResponse":{
+      "type":"structure",
+      "required":["NetworkScope"],
+      "members":{
+        "NetworkScope":{
+          "shape":"NetworkScope",
+          "documentation":"<p>Information about the network scope.</p>"
+        }
+      }
+    },
     "CreateSiteRequest":{
       "type":"structure",
       "required":["GlobalNetworkId"],
@@ -4952,6 +5274,28 @@
         }
       }
     },
+    "DeleteNetworkScopeRequest":{
+      "type":"structure",
+      "required":["NetworkScopeId"],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope to delete.</p>",
+          "location":"uri",
+          "locationName":"networkScopeId"
+        }
+      }
+    },
+    "DeleteNetworkScopeResponse":{
+      "type":"structure",
+      "required":["NetworkScope"],
+      "members":{
+        "NetworkScope":{
+          "shape":"NetworkScope",
+          "documentation":"<p>Information about the network scope.</p>"
+        }
+      }
+    },
     "DeletePeeringRequest":{
       "type":"structure",
       "required":["PeeringId"],
@@ -5376,6 +5720,53 @@
         }
       }
     },
+    "DisassociateNetworkScopePrincipalRequest":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "Principal"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope to disassociate the principal from.</p>",
+          "location":"uri",
+          "locationName":"networkScopeId"
+        },
+        "Principal":{
+          "shape":"Principal",
+          "documentation":"<p>The principal to disassociate.</p>",
+          "location":"uri",
+          "locationName":"principal"
+        }
+      }
+    },
+    "DisassociateNetworkScopePrincipalResponse":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "Principal",
+        "State"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope.</p>"
+        },
+        "Principal":{
+          "shape":"Principal",
+          "documentation":"<p>The principal.</p>"
+        },
+        "State":{
+          "shape":"NetworkScopePrincipalState",
+          "documentation":"<p>The state of the principal, which is <code>DISASSOCIATING</code> while the principal is being removed.</p>"
+        },
+        "StateReason":{
+          "shape":"NetworkScopePrincipalStateReason",
+          "documentation":"<p>The reason for the current state of the principal, if a reason applies. A reason is included only when the removal has already started and is blocked by a prerequisite that you must complete.</p>"
+        }
+      }
+    },
     "DisassociateTransitGatewayConnectPeerRequest":{
       "type":"structure",
       "required":[
@@ -5406,6 +5797,28 @@
         }
       }
     },
+    "DryRunChangeState":{
+      "type":"string",
+      "enum":[
+        "ADDED",
+        "REMOVED",
+        "UPDATED",
+        "NO_CHANGES"
+      ]
+    },
+    "DryRunFilterMap":{
+      "type":"map",
+      "key":{"shape":"FilterName"},
+      "value":{"shape":"DryRunFilterValues"},
+      "max":20,
+      "min":0
+    },
+    "DryRunFilterValues":{
+      "type":"list",
+      "member":{"shape":"FilterValue"},
+      "max":20,
+      "min":0
+    },
     "DryRunOperation":{
       "type":"structure",
       "required":["Message"],
@@ -5415,6 +5828,39 @@
       "documentation":"<p>You have the required permissions. You specified the <code>DryRun</code> parameter, so the request didn't run.</p>",
       "error":{"httpStatusCode":412},
       "exception":true
+    },
+    "DryRunRouteChangeStateList":{
+      "type":"list",
+      "member":{"shape":"DryRunChangeState"},
+      "max":4,
+      "min":0
+    },
+    "DryRunRouteFilterList":{
+      "type":"list",
+      "member":{"shape":"ConstrainedString"},
+      "max":10,
+      "min":0
+    },
+    "DryRunRouteStateList":{
+      "type":"list",
+      "member":{"shape":"RouteState"},
+      "max":10,
+      "min":0
+    },
+    "DryRunRouteTypeList":{
+      "type":"list",
+      "member":{"shape":"RouteType"},
+      "max":10,
+      "min":0
+    },
+    "DryRunState":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "AVAILABLE",
+        "STALE",
+        "FAILED"
+      ]
     },
     "EdgeOverride":{
       "type":"structure",
@@ -5437,6 +5883,19 @@
     "EdgeSetList":{
       "type":"list",
       "member":{"shape":"EdgeSet"}
+    },
+    "ErrorReasonCode":{
+      "type":"string",
+      "enum":[
+        "SCOPE_OWNER_NOT_ORGANIZATION_MEMBER",
+        "SCOPE_OWNER_NOT_NETWORK_MANAGER_DELEGATED_ADMINISTRATOR",
+        "NETWORK_MANAGER_SERVICE_ACCESS_NOT_ENABLED",
+        "NETWORK_SECURITY_ANALYSIS_SERVICE_ACCESS_NOT_ENABLED",
+        "NETWORK_SECURITY_ANALYSIS_POLICY_TYPE_NOT_ENABLED",
+        "NETWORK_SECURITY_ANALYSIS_POLICY_MANAGEMENT_NOT_DELEGATED",
+        "NOT_IN_OWNER_ORGANIZATION",
+        "NETWORK_MANAGER_SERVICE_LINKED_ROLE_NOT_ASSUMABLE"
+      ]
     },
     "ExceptionContextKey":{"type":"string"},
     "ExceptionContextMap":{
@@ -6343,7 +6802,7 @@
         },
         "RouteTableTimestamp":{
           "shape":"DateTime",
-          "documentation":"<p>The route table creation time.</p>"
+          "documentation":"<p>The time when Network Manager last collected the routes in the route table.</p>"
         },
         "NetworkRoutes":{
           "shape":"NetworkRouteList",
@@ -6352,6 +6811,28 @@
         "NextToken":{
           "shape":"NextToken",
           "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "GetNetworkScopeRequest":{
+      "type":"structure",
+      "required":["NetworkScopeId"],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope to describe.</p>",
+          "location":"uri",
+          "locationName":"networkScopeId"
+        }
+      }
+    },
+    "GetNetworkScopeResponse":{
+      "type":"structure",
+      "required":["NetworkScope"],
+      "members":{
+        "NetworkScope":{
+          "shape":"NetworkScope",
+          "documentation":"<p>Information about the network scope.</p>"
         }
       }
     },
@@ -7348,6 +7829,103 @@
         }
       }
     },
+    "ListCoreNetworkDryRunRoutesRequest":{
+      "type":"structure",
+      "required":[
+        "CoreNetworkId",
+        "EdgeLocation",
+        "PolicyVersionId"
+      ],
+      "members":{
+        "CoreNetworkId":{
+          "shape":"CoreNetworkId",
+          "documentation":"<p>The ID of the core network.</p>",
+          "location":"uri",
+          "locationName":"coreNetworkId"
+        },
+        "EdgeLocation":{
+          "shape":"ExternalRegionCode",
+          "documentation":"<p>The edge location to return routes for.</p>"
+        },
+        "SegmentName":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The name of the segment to return routes for. You must specify either <code>SegmentName</code> or <code>NetworkFunctionGroupName</code>, but not both.</p>"
+        },
+        "NetworkFunctionGroupName":{
+          "shape":"ConstrainedString",
+          "documentation":"<p>The name of the network function group to return routes for. You must specify either <code>SegmentName</code> or <code>NetworkFunctionGroupName</code>, but not both.</p>"
+        },
+        "PolicyVersionId":{
+          "shape":"Integer",
+          "documentation":"<p>The ID of the policy version that the dry run was started for.</p>"
+        },
+        "ExactCidrMatches":{
+          "shape":"DryRunRouteFilterList",
+          "documentation":"<p>The Classless Inter-Domain Routing (CIDR) blocks that the routes must exactly match. You can specify up to 10 values.</p>"
+        },
+        "LongestPrefixMatches":{
+          "shape":"DryRunRouteFilterList",
+          "documentation":"<p>The CIDR blocks for which to return the most specific route (longest prefix match). You can specify up to 10 values.</p>"
+        },
+        "SubnetOfMatches":{
+          "shape":"DryRunRouteFilterList",
+          "documentation":"<p>The CIDR blocks that the CIDR blocks of the routes must be subnets of. You can specify up to 10 values.</p>"
+        },
+        "SupernetOfMatches":{
+          "shape":"DryRunRouteFilterList",
+          "documentation":"<p>The CIDR blocks that the CIDR blocks of the routes must encompass. For example, if you specify 10.24.34.0/23, the results include 10.24.34.0/22. You can specify up to 10 values.</p>"
+        },
+        "PrefixListIds":{
+          "shape":"DryRunRouteFilterList",
+          "documentation":"<p>The IDs of the prefix lists that the routes must belong to. You can specify up to 10 values.</p>"
+        },
+        "States":{
+          "shape":"DryRunRouteStateList",
+          "documentation":"<p>The states of the routes to return. You can specify up to 10 values.</p>"
+        },
+        "Types":{
+          "shape":"DryRunRouteTypeList",
+          "documentation":"<p>The types of the routes to return. You can specify up to 10 values.</p>"
+        },
+        "DestinationFilters":{
+          "shape":"DryRunFilterMap",
+          "documentation":"<p>Filters the routes by destination. Possible values: <code>TRANSIT_GATEWAY_ATTACHMENT_ID</code>, <code>RESOURCE_ID</code>, or <code>RESOURCE_TYPE</code>. You can specify up to 20 filters, with up to 20 values for each filter.</p>"
+        },
+        "DryRunChangeStates":{
+          "shape":"DryRunRouteChangeStateList",
+          "documentation":"<p>The change states that the routes must have. For a description of each change state, see <code>NetworkRoute$DryRunChangeState</code>.</p>"
+        },
+        "IsOverlappingRoute":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to return only overlapping routes.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListCoreNetworkDryRunRoutesResponse":{
+      "type":"structure",
+      "members":{
+        "NetworkRoutes":{
+          "shape":"NetworkRouteList",
+          "documentation":"<p>The routes that the policy version produces.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
     "ListCoreNetworkPolicyVersionsRequest":{
       "type":"structure",
       "required":["CoreNetworkId"],
@@ -7536,6 +8114,81 @@
         "CoreNetworks":{
           "shape":"CoreNetworkSummaryList",
           "documentation":"<p>Describes the list of core networks.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListNetworkScopePrincipalsRequest":{
+      "type":"structure",
+      "required":["NetworkScopeId"],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope.</p>",
+          "location":"uri",
+          "locationName":"networkScopeId"
+        },
+        "Principals":{
+          "shape":"PrincipalList",
+          "documentation":"<p>The principals to return. Only principals that are associated with the network scope are returned, so a page can contain fewer than <code>MaxResults</code> principals and still include a <code>NextToken</code>. You can specify from 1 to 100 principals.</p>",
+          "location":"querystring",
+          "locationName":"principals"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return. Valid values are from 1 to 500.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListNetworkScopePrincipalsResponse":{
+      "type":"structure",
+      "required":["NetworkScopePrincipals"],
+      "members":{
+        "NetworkScopePrincipals":{
+          "shape":"NetworkScopePrincipalList",
+          "documentation":"<p>Information about the principals.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
+    "ListNetworkScopesRequest":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return. Valid values are from 1 to 500.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListNetworkScopesResponse":{
+      "type":"structure",
+      "required":["NetworkScopes"],
+      "members":{
+        "NetworkScopes":{
+          "shape":"NetworkScopeSummaryList",
+          "documentation":"<p>Information about the network scopes.</p>"
         },
         "NextToken":{
           "shape":"NextToken",
@@ -7740,6 +8393,7 @@
         "ResourceArn":{
           "shape":"ResourceArn",
           "documentation":"<p>The Amazon Resource Name (ARN) of the resource.</p>",
+          "contextParam":{"name":"ResourceARN"},
           "location":"uri",
           "locationName":"resourceArn"
         }
@@ -8036,11 +8690,19 @@
         },
         "State":{
           "shape":"RouteState",
-          "documentation":"<p>The route state. The possible values are <code>active</code> and <code>blackhole</code>.</p>"
+          "documentation":"<p>The route state. The possible values are <code>ACTIVE</code>, <code>BLACKHOLE</code>, and <code>PENDING_DEPLOYMENT</code>.</p> <p> <code>PENDING_DEPLOYMENT</code> - The route might not be installed, because routing policies or service insertion act on an overlapping CIDR block. The route is resolved only after the policy version is deployed. Only <code>ListCoreNetworkDryRunRoutes</code> returns this value.</p>"
         },
         "Type":{
           "shape":"RouteType",
           "documentation":"<p>The route type. The possible values are <code>PROPAGATED</code>, <code>STATIC</code>, and <code>SYSTEM</code>. A <code>SYSTEM</code> route is installed by the core network for the NAT CIDR block of an attachment's NAT rule.</p>"
+        },
+        "IsOverlappingRoute":{
+          "shape":"Boolean",
+          "documentation":"<p>Indicates whether the route overlaps with another route, so that the route used to forward traffic can't be determined. Only <code>ListCoreNetworkDryRunRoutes</code> returns this value.</p>"
+        },
+        "DryRunChangeState":{
+          "shape":"DryRunChangeState",
+          "documentation":"<p>How the route changes when the policy version is applied, compared to the current routes of the core network. Only <code>ListCoreNetworkDryRunRoutes</code> returns this value.</p> <p>Possible values:</p> <p> <code>ADDED</code> - The policy version adds the route.</p> <p> <code>REMOVED</code> - The policy version removes the route.</p> <p> <code>UPDATED</code> - The policy version changes the route.</p> <p> <code>NO_CHANGES</code> - The policy version doesn't change the route.</p>"
         }
       },
       "documentation":"<p>Describes a network route.</p>"
@@ -8086,6 +8748,237 @@
     "NetworkRouteList":{
       "type":"list",
       "member":{"shape":"NetworkRoute"}
+    },
+    "NetworkScope":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "NetworkScopeArn",
+        "Name",
+        "AccessMode",
+        "NetworkScopeRegions",
+        "State",
+        "CreatedAt"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope.</p>"
+        },
+        "NetworkScopeArn":{
+          "shape":"NetworkScopeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the network scope.</p>"
+        },
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the network scope.</p>"
+        },
+        "AccessMode":{
+          "shape":"NetworkScopeAccessMode",
+          "documentation":"<p>How the network scope admits principals. Each principal must be the ID of an AWS account that has the AWS Network Manager service-linked role. With <code>ACCOUNTS</code>, the account can be any AWS account. With <code>ORGANIZATIONS</code>, the account that owns the network scope must be the management account or a delegated administrator for AWS Network Manager in its organization, and each principal must be an active member account of that organization. A delegated administrator can't add the management account. You choose the access mode when you create the network scope, and you can't change it.</p>"
+        },
+        "NetworkScopeRegions":{
+          "shape":"NetworkScopeRegionList",
+          "documentation":"<p>The AWS Regions that the network scope covers.</p>"
+        },
+        "State":{
+          "shape":"NetworkScopeState",
+          "documentation":"<p>The state of the network scope. The possible values are the following:</p> <ul> <li> <p> <code>PENDING</code>: The network scope is being created.</p> </li> <li> <p> <code>AVAILABLE</code>: The network scope is ready to use.</p> </li> <li> <p> <code>UPDATING</code>: A change to the Regions of the network scope is being applied.</p> </li> <li> <p> <code>DELETING</code>: The network scope is being deleted.</p> </li> <li> <p> <code>DELETED</code>: The network scope is deleted. <code>GetNetworkScope</code> and <code>ListNetworkScopes</code> return it for 2 hours.</p> </li> <li> <p> <code>FAILED</code>: A prerequisite that you must complete blocked the creation or the deletion of the network scope. The network scope isn't in use, <code>StateReason</code> describes what to complete, and deleting the network scope is the only way to leave this state. A change that's blocked by a prerequisite that you must complete leaves the network scope <code>AVAILABLE</code> with a <code>StateReason</code>. If a change fails for another reason, the network scope stays <code>UPDATING</code> while the change is retried.</p> </li> </ul>"
+        },
+        "StateReason":{
+          "shape":"NetworkScopeStateReason",
+          "documentation":"<p>The reason for the current state of the network scope. A <code>FAILED</code> network scope always has a reason. An <code>AVAILABLE</code> network scope has a reason when there's a prerequisite that you must complete. For an <code>AVAILABLE</code> network scope, the reason clears after you resolve the cause and the network scope is next checked. A <code>FAILED</code> network scope keeps its reason until you delete it.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time that the network scope was created.</p>"
+        }
+      },
+      "documentation":"<p>Describes a network scope.</p>"
+    },
+    "NetworkScopeAccessMode":{
+      "type":"string",
+      "enum":[
+        "ACCOUNTS",
+        "ORGANIZATIONS"
+      ]
+    },
+    "NetworkScopeArn":{
+      "type":"string",
+      "max":500,
+      "min":0,
+      "pattern":"[\\s\\S]*"
+    },
+    "NetworkScopeId":{
+      "type":"string",
+      "max":50,
+      "min":1,
+      "pattern":"[\\s\\S]*"
+    },
+    "NetworkScopePrincipal":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "Principal",
+        "PrincipalRegions",
+        "State"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope.</p>"
+        },
+        "Principal":{
+          "shape":"Principal",
+          "documentation":"<p>The principal.</p>"
+        },
+        "PrincipalRegions":{
+          "shape":"NetworkScopeRegionList",
+          "documentation":"<p>The AWS Regions of the network scope. A principal always has all of the Regions of the network scope. If the account isn't covered in a Region for a reason that you must fix, <code>StateReason</code> says so.</p>"
+        },
+        "State":{
+          "shape":"NetworkScopePrincipalState",
+          "documentation":"<p>The state of the principal. The possible values are the following:</p> <ul> <li> <p> <code>ASSOCIATING</code>: The principal is being associated with the network scope.</p> </li> <li> <p> <code>ASSOCIATED</code>: The principal is associated with the network scope.</p> </li> <li> <p> <code>FAILED</code>: The principal isn't covered in any Region of the network scope. If you must fix the cause, <code>StateReason</code> describes it. The association is retried, and the principal becomes <code>ASSOCIATED</code> when it's covered in at least one Region.</p> </li> <li> <p> <code>DISASSOCIATING</code>: The principal is being disassociated from the network scope.</p> </li> <li> <p> <code>DISASSOCIATED</code>: The principal is disassociated from the network scope. The network scope then removes the principal, so <code>ListNetworkScopePrincipals</code> no longer returns it.</p> </li> <li> <p> <code>INACTIVE</code>: The principal no longer qualifies for the network scope, because the account left the organization or the network scope's owner lost its standing in the organization. The network scope keeps the principal but doesn't cover it, and <code>StateReason</code> describes the cause. The principal returns to <code>ASSOCIATING</code> when the cause is resolved. This state applies only to network scopes with the <code>ORGANIZATIONS</code> access mode.</p> </li> </ul>"
+        },
+        "StateReason":{
+          "shape":"NetworkScopePrincipalStateReason",
+          "documentation":"<p>The reason for the current state of the principal. A reason is always returned for a principal in the <code>INACTIVE</code> state. For a principal in the <code>FAILED</code> state, or in the <code>ASSOCIATED</code> state when it covers only some of the Regions of the network scope, a reason is returned when the cause is one that you must fix. A reason is also returned for a principal in the <code>DISASSOCIATING</code> state when you must complete a prerequisite to finish removing it.</p>"
+        }
+      },
+      "documentation":"<p>Describes a principal associated with a network scope.</p>"
+    },
+    "NetworkScopePrincipalList":{
+      "type":"list",
+      "member":{"shape":"NetworkScopePrincipal"}
+    },
+    "NetworkScopePrincipalState":{
+      "type":"string",
+      "enum":[
+        "ASSOCIATING",
+        "ASSOCIATED",
+        "FAILED",
+        "DISASSOCIATING",
+        "DISASSOCIATED",
+        "INACTIVE"
+      ]
+    },
+    "NetworkScopePrincipalStateReason":{
+      "type":"structure",
+      "members":{
+        "Code":{
+          "shape":"NetworkScopePrincipalStateReasonCode",
+          "documentation":"<p>A stable code that identifies why the resource is in its current state. Branch on this value rather than on <code>Message</code>.</p>"
+        },
+        "Message":{
+          "shape":"ServerSideString",
+          "documentation":"<p>A human-readable description of the reason, including details such as the action that was denied, the account, or the Region. Don't parse this value to determine state.</p>"
+        }
+      },
+      "documentation":"<p>Contains a code and a message that describe why a network scope principal is in its current state, for example why the account isn't covered in a Region of the network scope.</p>"
+    },
+    "NetworkScopePrincipalStateReasonCode":{
+      "type":"string",
+      "enum":[
+        "ORGANIZATION_ACCESS_LOST",
+        "SCOPE_OWNER_NOT_ORGANIZATION_MEMBER",
+        "NETWORK_MANAGER_SERVICE_ACCESS_NOT_ENABLED",
+        "SCOPE_OWNER_NOT_NETWORK_MANAGER_DELEGATED_ADMINISTRATOR",
+        "NOT_IN_OWNER_ORGANIZATION",
+        "ORGANIZATIONAL_UNIT_DELETED",
+        "NETWORK_MANAGER_SERVICE_LINKED_ROLE_NOT_ASSUMABLE",
+        "REGION_NOT_ENABLED",
+        "NETWORK_SECURITY_ANALYSIS_POLICY_MANAGEMENT_NOT_DELEGATED",
+        "NETWORK_SECURITY_ANALYSIS_POLICY_ATTACHMENT_LIMIT_EXCEEDED"
+      ]
+    },
+    "NetworkScopeRegionList":{
+      "type":"list",
+      "member":{"shape":"ExternalRegionCode"},
+      "max":50,
+      "min":1
+    },
+    "NetworkScopeState":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "AVAILABLE",
+        "UPDATING",
+        "DELETING",
+        "DELETED",
+        "FAILED"
+      ]
+    },
+    "NetworkScopeStateReason":{
+      "type":"structure",
+      "members":{
+        "Code":{
+          "shape":"NetworkScopeStateReasonCode",
+          "documentation":"<p>A stable code that identifies why the resource is in its current state. Branch on this value rather than on <code>Message</code>.</p>"
+        },
+        "Message":{
+          "shape":"ServerSideString",
+          "documentation":"<p>A human-readable description of the reason, including details such as the action that was denied, the account, or the Region. Don't parse this value to determine state.</p>"
+        }
+      },
+      "documentation":"<p>Contains a code and a message that describe why a network scope is in its current state.</p>"
+    },
+    "NetworkScopeStateReasonCode":{
+      "type":"string",
+      "enum":[
+        "SCOPE_OWNER_NOT_ORGANIZATION_MEMBER",
+        "NETWORK_MANAGER_SERVICE_ACCESS_NOT_ENABLED",
+        "SCOPE_OWNER_NOT_NETWORK_MANAGER_DELEGATED_ADMINISTRATOR",
+        "NETWORK_SECURITY_ANALYSIS_SERVICE_ACCESS_NOT_ENABLED",
+        "NETWORK_SECURITY_ANALYSIS_POLICY_TYPE_NOT_ENABLED",
+        "NETWORK_SECURITY_ANALYSIS_POLICY_MANAGEMENT_NOT_DELEGATED",
+        "PRINCIPALS_NOT_FULLY_COVERED"
+      ]
+    },
+    "NetworkScopeSummary":{
+      "type":"structure",
+      "required":[
+        "NetworkScopeId",
+        "NetworkScopeArn",
+        "Name",
+        "AccessMode",
+        "State",
+        "CreatedAt"
+      ],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope.</p>"
+        },
+        "NetworkScopeArn":{
+          "shape":"NetworkScopeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the network scope.</p>"
+        },
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the network scope.</p>"
+        },
+        "AccessMode":{
+          "shape":"NetworkScopeAccessMode",
+          "documentation":"<p>How the network scope admits principals. Each principal must be the ID of an AWS account that has the AWS Network Manager service-linked role. With <code>ACCOUNTS</code>, the account can be any AWS account. With <code>ORGANIZATIONS</code>, the account that owns the network scope must be the management account or a delegated administrator for AWS Network Manager in its organization, and each principal must be an active member account of that organization. A delegated administrator can't add the management account. You choose the access mode when you create the network scope, and you can't change it.</p>"
+        },
+        "State":{
+          "shape":"NetworkScopeState",
+          "documentation":"<p>The state of the network scope. To see the Regions of the network scope, call <code>GetNetworkScope</code>.</p>"
+        },
+        "StateReason":{
+          "shape":"NetworkScopeStateReason",
+          "documentation":"<p>The reason for the current state of the network scope, if a reason applies.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time that the network scope was created.</p>"
+        }
+      },
+      "documentation":"<p>Describes a network scope returned by <code>ListNetworkScopes</code>.</p>"
+    },
+    "NetworkScopeSummaryList":{
+      "type":"list",
+      "member":{"shape":"NetworkScopeSummary"}
     },
     "NetworkTelemetry":{
       "type":"structure",
@@ -8350,6 +9243,18 @@
     "PrefixListAssociationList":{
       "type":"list",
       "member":{"shape":"PrefixListAssociation"}
+    },
+    "Principal":{
+      "type":"string",
+      "max":68,
+      "min":1,
+      "pattern":"[\\s\\S]*"
+    },
+    "PrincipalList":{
+      "type":"list",
+      "member":{"shape":"Principal"},
+      "max":100,
+      "min":1
     },
     "ProposedNetworkFunctionGroupChange":{
       "type":"structure",
@@ -8625,6 +9530,12 @@
       "min":0,
       "pattern":"[\\s\\S]*"
     },
+    "ResourceName":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"[\\s\\S]*"
+    },
     "ResourceNotFoundException":{
       "type":"structure",
       "required":[
@@ -8837,7 +9748,8 @@
       "type":"string",
       "enum":[
         "ACTIVE",
-        "BLACKHOLE"
+        "BLACKHOLE",
+        "PENDING_DEPLOYMENT"
       ]
     },
     "RouteStateList":{
@@ -9489,6 +10401,49 @@
       "max":64,
       "min":1
     },
+    "StartCoreNetworkPolicyDryRunRequest":{
+      "type":"structure",
+      "required":[
+        "CoreNetworkId",
+        "PolicyVersionId"
+      ],
+      "members":{
+        "CoreNetworkId":{
+          "shape":"CoreNetworkId",
+          "documentation":"<p>The ID of the core network.</p>",
+          "location":"uri",
+          "locationName":"coreNetworkId"
+        },
+        "PolicyVersionId":{
+          "shape":"Integer",
+          "documentation":"<p>The ID of the policy version for which to start the dry run.</p>",
+          "location":"uri",
+          "locationName":"policyVersionId"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If a dry run is already in the <code>PENDING</code> state for the policy version, the service returns the current <code>DryRunState</code> of that dry run and doesn't start another dry run.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "StartCoreNetworkPolicyDryRunResponse":{
+      "type":"structure",
+      "members":{
+        "CoreNetworkId":{
+          "shape":"CoreNetworkId",
+          "documentation":"<p>The ID of the core network.</p>"
+        },
+        "PolicyVersionId":{
+          "shape":"Integer",
+          "documentation":"<p>The ID of the policy version.</p>"
+        },
+        "DryRunState":{
+          "shape":"DryRunState",
+          "documentation":"<p>The state of the dry run.</p>"
+        }
+      }
+    },
     "StartOrganizationServiceAccessUpdateRequest":{
       "type":"structure",
       "required":["Action"],
@@ -9597,6 +10552,7 @@
         "ResourceArn":{
           "shape":"ResourceArn",
           "documentation":"<p>The Amazon Resource Name (ARN) of the resource.</p>",
+          "contextParam":{"name":"ResourceARN"},
           "location":"uri",
           "locationName":"resourceArn"
         },
@@ -9811,6 +10767,7 @@
         "ResourceArn":{
           "shape":"ResourceArn",
           "documentation":"<p>The Amazon Resource Name (ARN) of the resource.</p>",
+          "contextParam":{"name":"ResourceARN"},
           "location":"uri",
           "locationName":"resourceArn"
         },
@@ -10162,6 +11119,36 @@
         }
       }
     },
+    "UpdateNetworkScopeRequest":{
+      "type":"structure",
+      "required":["NetworkScopeId"],
+      "members":{
+        "NetworkScopeId":{
+          "shape":"NetworkScopeId",
+          "documentation":"<p>The ID of the network scope to update.</p>",
+          "location":"uri",
+          "locationName":"networkScopeId"
+        },
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The new name of the network scope. The name can be up to 128 characters long and can contain letters, numbers, and spaces, as well as the following characters: . _ : / + = @ -. If you omit this parameter, the name is unchanged.</p>"
+        },
+        "NetworkScopeRegions":{
+          "shape":"NetworkScopeRegionList",
+          "documentation":"<p>The complete set of AWS Regions for the network scope. The Regions that you specify replace the existing Regions of the network scope. Each Region must be one where AWS Ops Agent for networking is available. If you omit this parameter, the Regions are unchanged.</p>"
+        }
+      }
+    },
+    "UpdateNetworkScopeResponse":{
+      "type":"structure",
+      "required":["NetworkScope"],
+      "members":{
+        "NetworkScope":{
+          "shape":"NetworkScope",
+          "documentation":"<p>Information about the network scope.</p>"
+        }
+      }
+    },
     "UpdateSiteRequest":{
       "type":"structure",
       "required":[
@@ -10279,6 +11266,10 @@
         "Fields":{
           "shape":"ValidationExceptionFieldList",
           "documentation":"<p>The fields that caused the error, if applicable.</p>"
+        },
+        "ReasonCode":{
+          "shape":"ErrorReasonCode",
+          "documentation":"<p>A prerequisite that you must complete before you retry the request. Only the network scope operations return this value. Branch on this value rather than on <code>Message</code>. These are the same codes that a network scope and a network scope principal carry in <code>StateReason</code>, so a prerequisite that is missing when you make the request and one that is found to be missing later are reported the same way.</p>"
         }
       },
       "documentation":"<p>The input fails to satisfy the constraints.</p>",

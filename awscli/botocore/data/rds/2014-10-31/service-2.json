@@ -15,6 +15,22 @@
     "xmlNamespace":"http://rds.amazonaws.com/doc/2014-10-31/"
   },
   "operations":{
+    "AddDBClusterToDBClusterGroup":{
+      "name":"AddDBClusterToDBClusterGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"AddDBClusterToDBClusterGroupMessage"},
+      "errors":[
+        {"shape":"DBClusterGroupMemberQuotaExceededFault"},
+        {"shape":"InvalidDBClusterStateFault"},
+        {"shape":"InvalidDBClusterGroupStateFault"},
+        {"shape":"DBClusterGroupNotFoundFault"},
+        {"shape":"DBClusterNotFoundFault"}
+      ],
+      "documentation":"<p>Adds an Aurora DB cluster to a DB cluster group.</p> <p>The DB cluster must use the same database engine as the DB cluster group. The DB cluster's maintenance window can't overlap the backup window of the DB cluster group, and its backup retention period must be at least the backup retention period of the DB cluster group.</p>"
+    },
     "AddRoleToDBCluster":{
       "name":"AddRoleToDBCluster",
       "http":{
@@ -79,12 +95,17 @@
         {"shape":"DBProxyEndpointNotFoundFault"},
         {"shape":"InvalidDBClusterEndpointStateFault"},
         {"shape":"InvalidDBInstanceStateFault"},
+        {"shape":"DBClusterGroupNotFoundFault"},
         {"shape":"DBShardGroupNotFoundFault"},
         {"shape":"DBClusterNotFoundFault"},
+        {"shape":"DBClusterGroupAutomatedBackupNotFoundFault"},
         {"shape":"DBInstanceNotFoundFault"},
         {"shape":"DBProxyTargetGroupNotFoundFault"},
         {"shape":"InvalidDBClusterStateFault"},
-        {"shape":"DBCapacityReservationNotFoundFault"}
+        {"shape":"DBCapacityReservationNotFoundFault"},
+        {"shape":"DBClusterGroupSnapshotNotFoundFault"},
+        {"shape":"DataGroupNotFoundFault"},
+        {"shape":"BranchNotFoundFault"}
       ],
       "documentation":"<p>Adds metadata tags to an Amazon RDS resource. These tags can also be used with cost allocation reporting to track cost associated with Amazon RDS resources, or used in a Condition statement in an IAM policy for Amazon RDS.</p> <p>For an overview on tagging your relational database resources, see <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Tagging.html\">Tagging Amazon RDS Resources</a> or <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_Tagging.html\">Tagging Amazon Aurora and Amazon RDS Resources</a>. </p>"
     },
@@ -102,6 +123,7 @@
       "errors":[
         {"shape":"ResourceNotFoundFault"},
         {"shape":"InvalidDBClusterStateFault"},
+        {"shape":"InvalidDBClusterGroupStateFault"},
         {"shape":"InvalidDBInstanceStateFault"}
       ],
       "documentation":"<p>Applies a pending maintenance action to a resource (for example, to a DB instance).</p>"
@@ -299,6 +321,30 @@
       ],
       "documentation":"<p>Creates a blue/green deployment.</p> <p>A blue/green deployment creates a staging environment that copies the production environment. In a blue/green deployment, the blue environment is the current production environment. The green environment is the staging environment, and it stays in sync with the current production environment.</p> <p>You can make changes to the databases in the green environment without affecting production workloads. For example, you can upgrade the major or minor DB engine version, change database parameters, or make schema changes in the staging environment. You can thoroughly test changes in the green environment. When ready, you can switch over the environments to promote the green environment to be the new production environment. The switchover typically takes under a minute.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments.html\">Using Amazon RDS Blue/Green Deployments for database updates</a> in the <i>Amazon RDS User Guide</i> and <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/blue-green-deployments.html\"> Using Amazon RDS Blue/Green Deployments for database updates</a> in the <i>Amazon Aurora User Guide</i>.</p>"
     },
+    "CreateBranch":{
+      "name":"CreateBranch",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateBranchMessage"},
+      "output":{
+        "shape":"CreateBranchResult",
+        "resultWrapper":"CreateBranchResult"
+      },
+      "errors":[
+        {"shape":"BranchQuotaExceededFault"},
+        {"shape":"InvalidBranchSourceFault"},
+        {"shape":"InvalidVPCNetworkStateFault"},
+        {"shape":"InvalidBranchStateFault"},
+        {"shape":"InvalidDBClusterStateFault"},
+        {"shape":"BranchAlreadyExistsFault"},
+        {"shape":"InsufficientCapacityFault"},
+        {"shape":"BranchNotFoundFault"},
+        {"shape":"DBClusterNotFoundFault"}
+      ],
+      "documentation":"<p>Creates a branch of an Amazon Aurora PostgreSQL DB cluster, called the root DB cluster of the branch. Amazon Relational Database Service (Amazon RDS) creates the branch as an isolated, writable copy of the DB cluster with its own endpoint, for development and testing.</p> <p>Every branch has a time to live (TTL). When the TTL ends, Amazon RDS deletes the branch.</p> <p>A DB cluster can have up to 50 branches, or up to 10 branches for a free plan account. Branches that are being deleted count toward this quota. For the quota on branches per account, see <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_Limits.html\">Quotas for Amazon Aurora</a> in the <i>Amazon Aurora User Guide</i>.</p> <p>CreateBranch returns the branch with the status <code>creating</code>.</p>"
+    },
     "CreateCustomDBEngineVersion":{
       "name":"CreateCustomDBEngineVersion",
       "http":{
@@ -400,6 +446,44 @@
         {"shape":"DBClusterNotFoundFault"}
       ],
       "documentation":"<p>Creates a new custom endpoint and associates it with an Amazon Aurora DB cluster.</p> <note> <p>This action applies only to Aurora DB clusters.</p> </note>"
+    },
+    "CreateDBClusterGroup":{
+      "name":"CreateDBClusterGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateDBClusterGroupMessage"},
+      "output":{
+        "shape":"CreateDBClusterGroupResult",
+        "resultWrapper":"CreateDBClusterGroupResult"
+      },
+      "errors":[
+        {"shape":"InsufficientAvailableIPsInSubnetFault"},
+        {"shape":"DBClusterGroupQuotaExceededFault"},
+        {"shape":"DBClusterGroupAlreadyExistsFault"},
+        {"shape":"InvalidSubnet"}
+      ],
+      "documentation":"<p>Creates a DB cluster group. A DB cluster group is a set of Aurora DB clusters that Amazon RDS backs up, restores, and upgrades together. After you create a DB cluster group, use <code>AddDBClusterToDBClusterGroup</code> to add DB clusters to it.</p>"
+    },
+    "CreateDBClusterGroupSnapshot":{
+      "name":"CreateDBClusterGroupSnapshot",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateDBClusterGroupSnapshotMessage"},
+      "output":{
+        "shape":"CreateDBClusterGroupSnapshotResult",
+        "resultWrapper":"CreateDBClusterGroupSnapshotResult"
+      },
+      "errors":[
+        {"shape":"DBClusterGroupSnapshotQuotaExceededFault"},
+        {"shape":"DBClusterGroupSnapshotAlreadyExistsFault"},
+        {"shape":"InvalidDBClusterGroupStateFault"},
+        {"shape":"DBClusterGroupNotFoundFault"}
+      ],
+      "documentation":"<p>Creates a snapshot of a DB cluster group. The snapshot contains a consistent snapshot of each member DB cluster.</p>"
     },
     "CreateDBClusterParameterGroup":{
       "name":"CreateDBClusterParameterGroup",
@@ -654,6 +738,29 @@
       ],
       "documentation":"<p>Creates a new DB subnet group. DB subnet groups must contain at least one subnet in at least two AZs in the Amazon Web Services Region.</p>"
     },
+    "CreateDataGroup":{
+      "name":"CreateDataGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateDataGroupMessage"},
+      "output":{
+        "shape":"CreateDataGroupResult",
+        "resultWrapper":"CreateDataGroupResult"
+      },
+      "errors":[
+        {"shape":"DataGroupNameInUseFault"},
+        {"shape":"InvalidDBClusterStateFault"},
+        {"shape":"DataGroupEndpointNameRequiredFault"},
+        {"shape":"DataGroupEndpointQuotaExceededFault"},
+        {"shape":"DataGroupQuotaExceededFault"},
+        {"shape":"KMSKeyNotAccessibleFault"},
+        {"shape":"DataGroupEndpointAlreadyExistsFault"},
+        {"shape":"DBClusterNotFoundFault"}
+      ],
+      "documentation":"<p>Creates a data group in an Aurora DB cluster. A data group is a container for one or more databases in an Aurora DB cluster that you manage as a single unit.</p> <p>Creating a data group is asynchronous. The data group has the status <code>creating</code> until it becomes <code>active</code>.</p>"
+    },
     "CreateEventSubscription":{
       "name":"CreateEventSubscription",
       "http":{
@@ -772,6 +879,24 @@
       ],
       "documentation":"<p>Deletes a blue/green deployment.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments.html\">Using Amazon RDS Blue/Green Deployments for database updates</a> in the <i>Amazon RDS User Guide</i> and <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/blue-green-deployments.html\">Using Amazon RDS Blue/Green Deployments for database updates</a> in the <i>Amazon Aurora User Guide</i>.</p>"
     },
+    "DeleteBranch":{
+      "name":"DeleteBranch",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteBranchMessage"},
+      "output":{
+        "shape":"DeleteBranchResult",
+        "resultWrapper":"DeleteBranchResult"
+      },
+      "errors":[
+        {"shape":"InvalidBranchStateFault"},
+        {"shape":"BranchNotFoundFault"},
+        {"shape":"DBClusterNotFoundFault"}
+      ],
+      "documentation":"<p>Deletes a branch. Amazon RDS sets the status of the branch to <code>deleting</code> and deletes it asynchronously.</p> <p>You can't delete a branch that other branches were created from. Delete those branches first.</p>"
+    },
     "DeleteCustomDBEngineVersion":{
       "name":"DeleteCustomDBEngineVersion",
       "http":{
@@ -846,6 +971,57 @@
         {"shape":"InvalidDBClusterEndpointStateFault"}
       ],
       "documentation":"<p>Deletes a custom endpoint and removes it from an Amazon Aurora DB cluster.</p> <note> <p>This action only applies to Aurora DB clusters.</p> </note>"
+    },
+    "DeleteDBClusterGroup":{
+      "name":"DeleteDBClusterGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteDBClusterGroupMessage"},
+      "output":{
+        "shape":"DeleteDBClusterGroupResult",
+        "resultWrapper":"DeleteDBClusterGroupResult"
+      },
+      "errors":[
+        {"shape":"InvalidDBClusterGroupStateFault"},
+        {"shape":"DBClusterGroupNotFoundFault"}
+      ],
+      "documentation":"<p>Deletes a DB cluster group. You can't delete a DB cluster group that has deletion protection enabled.</p> <p>Remove all DB clusters from the DB cluster group with <code>RemoveDBClusterFromDBClusterGroup</code> before you delete it.</p>"
+    },
+    "DeleteDBClusterGroupAutomatedBackup":{
+      "name":"DeleteDBClusterGroupAutomatedBackup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteDBClusterGroupAutomatedBackupMessage"},
+      "output":{
+        "shape":"DeleteDBClusterGroupAutomatedBackupResult",
+        "resultWrapper":"DeleteDBClusterGroupAutomatedBackupResult"
+      },
+      "errors":[
+        {"shape":"DBClusterGroupAutomatedBackupNotFoundFault"},
+        {"shape":"InvalidDBClusterGroupAutomatedBackupStateFault"}
+      ],
+      "documentation":"<p>Deletes the automated backups of a DB cluster group.</p>"
+    },
+    "DeleteDBClusterGroupSnapshot":{
+      "name":"DeleteDBClusterGroupSnapshot",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteDBClusterGroupSnapshotMessage"},
+      "output":{
+        "shape":"DeleteDBClusterGroupSnapshotResult",
+        "resultWrapper":"DeleteDBClusterGroupSnapshotResult"
+      },
+      "errors":[
+        {"shape":"DBClusterGroupSnapshotNotFoundFault"},
+        {"shape":"InvalidDBClusterGroupSnapshotStateFault"}
+      ],
+      "documentation":"<p>Deletes a DB cluster group snapshot.</p>"
     },
     "DeleteDBClusterParameterGroup":{
       "name":"DeleteDBClusterParameterGroup",
@@ -1025,6 +1201,24 @@
       ],
       "documentation":"<p>Deletes a DB subnet group.</p> <note> <p>The specified database subnet group must not be associated with any DB instances.</p> </note>"
     },
+    "DeleteDataGroup":{
+      "name":"DeleteDataGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteDataGroupMessage"},
+      "output":{
+        "shape":"DeleteDataGroupResult",
+        "resultWrapper":"DeleteDataGroupResult"
+      },
+      "errors":[
+        {"shape":"InvalidDataGroupStateFault"},
+        {"shape":"InvalidDBClusterStateFault"},
+        {"shape":"DataGroupNotFoundFault"}
+      ],
+      "documentation":"<p>Deletes a data group. Before you delete a data group, drop the databases in it.</p> <p>You can delete a data group only when its status is <code>active</code>, <code>create-failed</code>, or <code>inaccessible-encryption-credentials</code>.</p>"
+    },
     "DeleteEventSubscription":{
       "name":"DeleteEventSubscription",
       "http":{
@@ -1158,6 +1352,24 @@
       ],
       "documentation":"<p>Describes one or more blue/green deployments.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments.html\">Using Amazon RDS Blue/Green Deployments for database updates</a> in the <i>Amazon RDS User Guide</i> and <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/blue-green-deployments.html\"> Using Amazon RDS Blue/Green Deployments for database updates</a> in the <i>Amazon Aurora User Guide</i>.</p>"
     },
+    "DescribeBranches":{
+      "name":"DescribeBranches",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeBranchesMessage"},
+      "output":{
+        "shape":"DescribeBranchesResponse",
+        "resultWrapper":"DescribeBranchesResult"
+      },
+      "errors":[
+        {"shape":"BranchNotFoundFault"},
+        {"shape":"DBClusterNotFoundFault"}
+      ],
+      "documentation":"<p>Describes branches. You can describe one branch, the branches of a DB cluster, or all of your branches in the Amazon Web Services Region.</p> <p>Results are paginated. If more results are available, the response includes a <code>Marker</code>. To get the next page, call <code>DescribeBranches</code> again with that <code>Marker</code>.</p>",
+      "readonly":true
+    },
     "DescribeCertificates":{
       "name":"DescribeCertificates",
       "http":{
@@ -1239,6 +1451,74 @@
       ],
       "documentation":"<p>Returns information about endpoints for an Amazon Aurora DB cluster.</p> <note> <p>This action only applies to Aurora DB clusters.</p> </note>"
     },
+    "DescribeDBClusterGroupAutomatedBackupMembers":{
+      "name":"DescribeDBClusterGroupAutomatedBackupMembers",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeDBClusterGroupAutomatedBackupMembersMessage"},
+      "output":{
+        "shape":"DescribeDBClusterGroupAutomatedBackupMembersResponse",
+        "resultWrapper":"DescribeDBClusterGroupAutomatedBackupMembersResult"
+      },
+      "errors":[
+        {"shape":"DBClusterGroupAutomatedBackupNotFoundFault"}
+      ],
+      "documentation":"<p>Returns the DB clusters that were members of a DB cluster group at a specified point in time, from the automated backups of the DB cluster group, and the time interval during which each DB cluster was a member. Use this operation to find the DB clusters that you can restore to that point in time.</p> <p>You must specify <code>RestoreToTime</code>, and either <code>DBClusterGroupIdentifier</code> or <code>DBClusterGroupResourceId</code>.</p>",
+      "readonly":true
+    },
+    "DescribeDBClusterGroupAutomatedBackups":{
+      "name":"DescribeDBClusterGroupAutomatedBackups",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeDBClusterGroupAutomatedBackupsMessage"},
+      "output":{
+        "shape":"DescribeDBClusterGroupAutomatedBackupsResponse",
+        "resultWrapper":"DescribeDBClusterGroupAutomatedBackupsResult"
+      },
+      "errors":[
+        {"shape":"DBClusterGroupAutomatedBackupNotFoundFault"}
+      ],
+      "documentation":"<p>Returns the automated backups of DB cluster groups, including retained automated backups of deleted DB cluster groups.</p>",
+      "readonly":true
+    },
+    "DescribeDBClusterGroupSnapshots":{
+      "name":"DescribeDBClusterGroupSnapshots",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeDBClusterGroupSnapshotsMessage"},
+      "output":{
+        "shape":"DescribeDBClusterGroupSnapshotsResponse",
+        "resultWrapper":"DescribeDBClusterGroupSnapshotsResult"
+      },
+      "errors":[
+        {"shape":"DBClusterGroupSnapshotNotFoundFault"}
+      ],
+      "documentation":"<p>Returns information about DB cluster group snapshots.</p>",
+      "readonly":true
+    },
+    "DescribeDBClusterGroups":{
+      "name":"DescribeDBClusterGroups",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeDBClusterGroupsMessage"},
+      "output":{
+        "shape":"DescribeDBClusterGroupsResponse",
+        "resultWrapper":"DescribeDBClusterGroupsResult"
+      },
+      "errors":[
+        {"shape":"DBClusterGroupNotFoundFault"}
+      ],
+      "documentation":"<p>Returns information about DB cluster groups.</p>",
+      "readonly":true
+    },
     "DescribeDBClusterParameterGroups":{
       "name":"DescribeDBClusterParameterGroups",
       "http":{
@@ -1286,6 +1566,24 @@
         {"shape":"DBClusterSnapshotNotFoundFault"}
       ],
       "documentation":"<p>Returns a list of DB cluster snapshot attribute names and values for a manual DB cluster snapshot.</p> <p>When sharing snapshots with other Amazon Web Services accounts, <code>DescribeDBClusterSnapshotAttributes</code> returns the <code>restore</code> attribute and a list of IDs for the Amazon Web Services accounts that are authorized to copy or restore the manual DB cluster snapshot. If <code>all</code> is included in the list of values for the <code>restore</code> attribute, then the manual DB cluster snapshot is public and can be copied or restored by all Amazon Web Services accounts.</p> <p>To add or remove access for an Amazon Web Services account to copy or restore a manual DB cluster snapshot, or to make the manual DB cluster snapshot public or private, use the <code>ModifyDBClusterSnapshotAttribute</code> API action.</p>"
+    },
+    "DescribeDBClusterSnapshotDataGroups":{
+      "name":"DescribeDBClusterSnapshotDataGroups",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeDBClusterSnapshotDataGroupsMessage"},
+      "output":{
+        "shape":"DescribeDBClusterSnapshotDataGroupsResponse",
+        "resultWrapper":"DescribeDBClusterSnapshotDataGroupsResult"
+      },
+      "errors":[
+        {"shape":"DBClusterSnapshotNotFoundFault"},
+        {"shape":"DBClusterSnapshotDataGroupNotFoundFault"}
+      ],
+      "documentation":"<p>Returns information about the data groups in DB cluster snapshots.</p>",
+      "readonly":true
     },
     "DescribeDBClusterSnapshots":{
       "name":"DescribeDBClusterSnapshots",
@@ -1608,6 +1906,42 @@
         {"shape":"DBSubnetGroupNotFoundFault"}
       ],
       "documentation":"<p>Returns a list of DBSubnetGroup descriptions. If a DBSubnetGroupName is specified, the list will contain only the descriptions of the specified DBSubnetGroup.</p> <p>For an overview of CIDR ranges, go to the <a href=\"http://en.wikipedia.org/wiki/Classless_Inter-Domain_Routing\">Wikipedia Tutorial</a>.</p>"
+    },
+    "DescribeDataGroupRestoreWindows":{
+      "name":"DescribeDataGroupRestoreWindows",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeDataGroupRestoreWindowsMessage"},
+      "output":{
+        "shape":"DescribeDataGroupRestoreWindowsResponse",
+        "resultWrapper":"DescribeDataGroupRestoreWindowsResult"
+      },
+      "errors":[
+        {"shape":"DBClusterAutomatedBackupNotFoundFault"},
+        {"shape":"DataGroupRestoreWindowNotFoundFault"}
+      ],
+      "documentation":"<p>Returns the times to which you can restore a data group.</p> <p>Specify <code>DataGroupIdentifier</code> to return the restore windows of a data group. To return only the restore window that contains a specific time, also specify <code>RestoreToTime</code>. Or specify <code>DBClusterAutomatedBackupsArn</code> and <code>RestoreToTime</code> to return the data groups that an automated backup contains at that time.</p>",
+      "readonly":true
+    },
+    "DescribeDataGroups":{
+      "name":"DescribeDataGroups",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DescribeDataGroupsMessage"},
+      "output":{
+        "shape":"DescribeDataGroupsResponse",
+        "resultWrapper":"DescribeDataGroupsResult"
+      },
+      "errors":[
+        {"shape":"DataGroupNotFoundFault"},
+        {"shape":"DBClusterNotFoundFault"}
+      ],
+      "documentation":"<p>Returns information about data groups.</p>",
+      "readonly":true
     },
     "DescribeEngineDefaultClusterParameters":{
       "name":"DescribeEngineDefaultClusterParameters",
@@ -1990,11 +2324,16 @@
         {"shape":"BlueGreenDeploymentNotFoundFault"},
         {"shape":"DBSnapshotNotFoundFault"},
         {"shape":"DBProxyEndpointNotFoundFault"},
+        {"shape":"DBClusterGroupNotFoundFault"},
         {"shape":"DBShardGroupNotFoundFault"},
         {"shape":"DBClusterNotFoundFault"},
+        {"shape":"DBClusterGroupAutomatedBackupNotFoundFault"},
         {"shape":"DBInstanceNotFoundFault"},
         {"shape":"DBProxyTargetGroupNotFoundFault"},
-        {"shape":"DBCapacityReservationNotFoundFault"}
+        {"shape":"DBCapacityReservationNotFoundFault"},
+        {"shape":"DBClusterGroupSnapshotNotFoundFault"},
+        {"shape":"DataGroupNotFoundFault"},
+        {"shape":"BranchNotFoundFault"}
       ],
       "documentation":"<p>Lists all tags on an Amazon RDS resource.</p> <p>For an overview on tagging an Amazon RDS resource, see <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Tagging.html\">Tagging Amazon RDS Resources</a> in the <i>Amazon RDS User Guide</i> or <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_Tagging.html\">Tagging Amazon Aurora and Amazon RDS Resources</a> in the <i>Amazon Aurora User Guide</i>.</p>"
     },
@@ -2141,6 +2480,26 @@
         {"shape":"InvalidDBInstanceStateFault"}
       ],
       "documentation":"<p>Modifies the properties of an endpoint in an Amazon Aurora DB cluster.</p> <note> <p>This operation only applies to Aurora DB clusters.</p> </note>"
+    },
+    "ModifyDBClusterGroup":{
+      "name":"ModifyDBClusterGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ModifyDBClusterGroupMessage"},
+      "output":{
+        "shape":"ModifyDBClusterGroupResult",
+        "resultWrapper":"ModifyDBClusterGroupResult"
+      },
+      "errors":[
+        {"shape":"InsufficientAvailableIPsInSubnetFault"},
+        {"shape":"InvalidDBClusterGroupStateFault"},
+        {"shape":"DBClusterGroupAlreadyExistsFault"},
+        {"shape":"DBClusterGroupNotFoundFault"},
+        {"shape":"InvalidSubnet"}
+      ],
+      "documentation":"<p>Modifies the settings of a DB cluster group.</p>"
     },
     "ModifyDBClusterParameterGroup":{
       "name":"ModifyDBClusterParameterGroup",
@@ -2377,6 +2736,28 @@
       ],
       "documentation":"<p>Modifies an existing DB subnet group. DB subnet groups must contain at least one subnet in at least two AZs in the Amazon Web Services Region.</p>"
     },
+    "ModifyDataGroup":{
+      "name":"ModifyDataGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ModifyDataGroupMessage"},
+      "output":{
+        "shape":"ModifyDataGroupResult",
+        "resultWrapper":"ModifyDataGroupResult"
+      },
+      "errors":[
+        {"shape":"InvalidDataGroupStateFault"},
+        {"shape":"InvalidDBClusterStateFault"},
+        {"shape":"DataGroupEndpointNameRequiredFault"},
+        {"shape":"DataGroupEndpointQuotaExceededFault"},
+        {"shape":"DataGroupNotFoundFault"},
+        {"shape":"DataGroupEndpointAlreadyExistsFault"},
+        {"shape":"DBClusterNotFoundFault"}
+      ],
+      "documentation":"<p>Modifies the settings of a data group. You can enable the data group endpoint, rename it, or disable it.</p> <p>You can modify a data group only when its status is <code>active</code>. To move a data group to another DB cluster, use <code>MoveDataGroup</code>.</p>"
+    },
     "ModifyEventSubscription":{
       "name":"ModifyEventSubscription",
       "http":{
@@ -2472,6 +2853,29 @@
         {"shape":"KMSKeyNotAccessibleFault"}
       ],
       "documentation":"<p>Modifies an existing tenant database in a DB instance. You can change the tenant database name or the master user password. This operation is supported only for RDS for Oracle CDB instances using the multi-tenant configuration.</p>"
+    },
+    "MoveDataGroup":{
+      "name":"MoveDataGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"MoveDataGroupMessage"},
+      "output":{
+        "shape":"MoveDataGroupResult",
+        "resultWrapper":"MoveDataGroupResult"
+      },
+      "errors":[
+        {"shape":"InvalidDataGroupStateFault"},
+        {"shape":"DataGroupNameInUseFault"},
+        {"shape":"InvalidDBClusterStateFault"},
+        {"shape":"DataGroupEndpointQuotaExceededFault"},
+        {"shape":"DataGroupQuotaExceededFault"},
+        {"shape":"KMSKeyNotAccessibleFault"},
+        {"shape":"DataGroupNotFoundFault"},
+        {"shape":"DBClusterNotFoundFault"}
+      ],
+      "documentation":"<p>Runs one step of moving a data group from its DB cluster to another Aurora DB cluster in the same Amazon Web Services account and Amazon Web Services Region.</p> <p>A move has two steps. First, run <code>prepare-move</code>. When the data group status is <code>ready-to-move</code>, run <code>execute-move</code> with the same target DB cluster to complete the move. To cancel a move before you execute it, run <code>cancel-move</code>.</p>"
     },
     "PromoteReadReplica":{
       "name":"PromoteReadReplica",
@@ -2602,6 +3006,21 @@
       ],
       "documentation":"<p>Associate one or more <code>DBProxyTarget</code> data structures with a <code>DBProxyTargetGroup</code>.</p>"
     },
+    "RemoveDBClusterFromDBClusterGroup":{
+      "name":"RemoveDBClusterFromDBClusterGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RemoveDBClusterFromDBClusterGroupMessage"},
+      "errors":[
+        {"shape":"InvalidDBClusterStateFault"},
+        {"shape":"InvalidDBClusterGroupStateFault"},
+        {"shape":"DBClusterGroupNotFoundFault"},
+        {"shape":"DBClusterNotFoundFault"}
+      ],
+      "documentation":"<p>Removes a DB cluster from a DB cluster group. The DB cluster continues to run as a standalone DB cluster.</p>"
+    },
     "RemoveFromGlobalCluster":{
       "name":"RemoveFromGlobalCluster",
       "http":{
@@ -2683,12 +3102,17 @@
         {"shape":"DBProxyEndpointNotFoundFault"},
         {"shape":"InvalidDBClusterEndpointStateFault"},
         {"shape":"InvalidDBInstanceStateFault"},
+        {"shape":"DBClusterGroupNotFoundFault"},
         {"shape":"DBShardGroupNotFoundFault"},
         {"shape":"DBClusterNotFoundFault"},
+        {"shape":"DBClusterGroupAutomatedBackupNotFoundFault"},
         {"shape":"DBInstanceNotFoundFault"},
         {"shape":"DBProxyTargetGroupNotFoundFault"},
         {"shape":"InvalidDBClusterStateFault"},
-        {"shape":"DBCapacityReservationNotFoundFault"}
+        {"shape":"DBCapacityReservationNotFoundFault"},
+        {"shape":"DBClusterGroupSnapshotNotFoundFault"},
+        {"shape":"DataGroupNotFoundFault"},
+        {"shape":"BranchNotFoundFault"}
       ],
       "documentation":"<p>Removes metadata tags from an Amazon RDS resource.</p> <p>For an overview on tagging an Amazon RDS resource, see <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Tagging.html\">Tagging Amazon RDS Resources</a> in the <i>Amazon RDS User Guide</i> or <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_Tagging.html\">Tagging Amazon Aurora and Amazon RDS Resources</a> in the <i>Amazon Aurora User Guide</i>.</p>"
     },
@@ -2796,6 +3220,59 @@
         {"shape":"DBClusterQuotaExceededFault"}
       ],
       "documentation":"<p>Creates a new DB cluster from a DB snapshot or DB cluster snapshot.</p> <p>The target DB cluster is created from the source snapshot with a default configuration. If you don't specify a security group, the new DB cluster is associated with the default security group.</p> <p>You can use the <code>EnableVPCNetworking</code> and <code>EnableInternetAccessGateway</code> parameters together to restore an Aurora PostgreSQL cluster without VPC networking and with internet-based connectivity. These two parameters must always be specified together. Set <code>EnableVPCNetworking</code> to <code>false</code> to disable the VPC network interface (ENI) for the cluster. <code>EnableInternetAccessGateway</code> enables internet-based connectivity through an internet access gateway. IAM database authentication is required and must be enabled using <code>EnableIAMDatabaseAuthentication</code>. Once the cluster is restored, you need to modify the DB cluster to update <code>MasterUserAuthenticationType</code> to <code>iam-db-auth</code>. </p> <p>You can use the <code>AssociatedRoles</code> parameter to associate one or more Amazon Web Services Identity and Access Management (IAM) roles with an Aurora DB cluster when you restore it from a snapshot.</p> <note> <p>This operation only restores the DB cluster, not the DB instances for that DB cluster. You must invoke the <code>CreateDBInstance</code> operation to create DB instances for the restored DB cluster, specifying the identifier of the restored DB cluster in <code>DBClusterIdentifier</code>. You can create DB instances only after the <code>RestoreDBClusterFromSnapshot</code> operation has completed and the DB cluster is available.</p> </note> <p>For more information on Amazon Aurora DB clusters, see <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html\"> What is Amazon Aurora?</a> in the <i>Amazon Aurora User Guide</i>.</p> <p>For more information on Multi-AZ DB clusters, see <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html\"> Multi-AZ DB cluster deployments</a> in the <i>Amazon RDS User Guide.</i> </p>"
+    },
+    "RestoreDBClusterGroupFromSnapshot":{
+      "name":"RestoreDBClusterGroupFromSnapshot",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RestoreDBClusterGroupFromSnapshotMessage"},
+      "output":{
+        "shape":"RestoreDBClusterGroupFromSnapshotResult",
+        "resultWrapper":"RestoreDBClusterGroupFromSnapshotResult"
+      },
+      "errors":[
+        {"shape":"InsufficientAvailableIPsInSubnetFault"},
+        {"shape":"DBClusterGroupQuotaExceededFault"},
+        {"shape":"InvalidVPCNetworkStateFault"},
+        {"shape":"DBClusterAlreadyExistsFault"},
+        {"shape":"DBClusterGroupAlreadyExistsFault"},
+        {"shape":"DBSubnetGroupNotFoundFault"},
+        {"shape":"KMSKeyNotAccessibleFault"},
+        {"shape":"DBClusterGroupSnapshotNotFoundFault"},
+        {"shape":"DBClusterQuotaExceededFault"},
+        {"shape":"InvalidSubnet"},
+        {"shape":"InvalidDBClusterGroupSnapshotStateFault"}
+      ],
+      "documentation":"<p>Creates a new DB cluster group from a DB cluster group snapshot. Amazon RDS creates a DB cluster for each member DB cluster in the snapshot. The restored DB clusters have no DB instances. Add DB instances to them with <code>CreateDBInstance</code>.</p>"
+    },
+    "RestoreDBClusterGroupToPointInTime":{
+      "name":"RestoreDBClusterGroupToPointInTime",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RestoreDBClusterGroupToPointInTimeMessage"},
+      "output":{
+        "shape":"RestoreDBClusterGroupToPointInTimeResult",
+        "resultWrapper":"RestoreDBClusterGroupToPointInTimeResult"
+      },
+      "errors":[
+        {"shape":"InsufficientAvailableIPsInSubnetFault"},
+        {"shape":"DBClusterGroupAlreadyExistsFault"},
+        {"shape":"KMSKeyNotAccessibleFault"},
+        {"shape":"DBClusterGroupNotFoundFault"},
+        {"shape":"InvalidSubnet"},
+        {"shape":"DBClusterGroupQuotaExceededFault"},
+        {"shape":"DBClusterGroupAutomatedBackupNotFoundFault"},
+        {"shape":"InvalidVPCNetworkStateFault"},
+        {"shape":"DBClusterAlreadyExistsFault"},
+        {"shape":"InvalidDBClusterGroupStateFault"},
+        {"shape":"DBSubnetGroupNotFoundFault"},
+        {"shape":"DBClusterQuotaExceededFault"}
+      ],
+      "documentation":"<p>Restores a DB cluster group to a specified point in time. Amazon RDS creates a new DB cluster group and a new DB cluster for each DB cluster that was a member of the source DB cluster group at that time. The source DB cluster group is not affected. The restored DB clusters have no DB instances. Add DB instances to them with <code>CreateDBInstance</code>.</p>"
     },
     "RestoreDBClusterToPointInTime":{
       "name":"RestoreDBClusterToPointInTime",
@@ -2957,6 +3434,24 @@
         {"shape":"InvalidRestoreFault"}
       ],
       "documentation":"<p>Restores a DB instance to an arbitrary point in time. You can restore to any point in time before the time identified by the <code>LatestRestorableTime</code> property. You can restore to a point up to the number of days specified by the <code>BackupRetentionPeriod</code> property.</p> <p>The target database is created with most of the original configuration, but in a system-selected Availability Zone, with the default security group, the default subnet group, and the default DB parameter group. By default, the new DB instance is created as a single-AZ deployment except when the instance is a SQL Server instance that has an option group that is associated with mirroring; in this case, the instance becomes a mirrored deployment and not a single-AZ deployment.</p> <note> <p>This operation doesn't apply to Aurora MySQL and Aurora PostgreSQL. For Aurora, use <code>RestoreDBClusterToPointInTime</code>.</p> </note>"
+    },
+    "ResyncIntegration":{
+      "name":"ResyncIntegration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ResyncIntegrationMessage"},
+      "output":{
+        "shape":"Integration",
+        "resultWrapper":"ResyncIntegrationResult"
+      },
+      "errors":[
+        {"shape":"InvalidIntegrationStateFault"},
+        {"shape":"IntegrationNotFoundFault"},
+        {"shape":"IntegrationConflictOperationFault"}
+      ],
+      "documentation":"<p>Resynchronizes the data in an integration with an Amazon S3 Tables target. You can resynchronize all tables in the integration, or specify individual tables to resynchronize.</p>"
     },
     "RevokeDBSecurityGroupIngress":{
       "name":"RevokeDBSecurityGroupIngress",
@@ -3289,6 +3784,33 @@
         "started",
         "stopping"
       ]
+    },
+    "AddDBClusterToDBClusterGroupMessage":{
+      "type":"structure",
+      "required":[
+        "DBClusterGroupIdentifier",
+        "DBClusterIdentifier"
+      ],
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group to add the DB cluster to.</p>"
+        },
+        "DBClusterIdentifier":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the DB cluster to add to the DB cluster group.</p>"
+        },
+        "DBClusterGroupUpgradeWave":{
+          "shape":"AddDBClusterToDBClusterGroupMessageDBClusterGroupUpgradeWaveInteger",
+          "documentation":"<p>The upgrade wave to assign to the DB cluster in the DB cluster group. When the DB cluster group is upgraded, Amazon RDS upgrades its member DB clusters in waves, in ascending order of wave number. To change the wave later, use <code>ModifyDBCluster</code>.</p> <p>Default: <code>1</code> </p> <p>Constraints: Must be a value from 1 to 10.</p>"
+        }
+      }
+    },
+    "AddDBClusterToDBClusterGroupMessageDBClusterGroupUpgradeWaveInteger":{
+      "type":"integer",
+      "box":true,
+      "max":10,
+      "min":1
     },
     "AddRoleToDBClusterMessage":{
       "type":"structure",
@@ -3770,6 +4292,12 @@
       },
       "exception":true
     },
+    "BackupWindow":{
+      "type":"string",
+      "max":32,
+      "min":1,
+      "pattern":"[0-9:\\-]+"
+    },
     "BlueGreenDeployment":{
       "type":"structure",
       "members":{
@@ -3881,6 +4409,172 @@
     "BooleanOptional":{
       "type":"boolean",
       "box":true
+    },
+    "Branch":{
+      "type":"structure",
+      "members":{
+        "BranchArn":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the branch.</p>"
+        },
+        "BranchCreateTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The time when the branch was created, in Universal Coordinated Time (UTC).</p>"
+        },
+        "BranchExpiryTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The time when the branch expires, in Universal Coordinated Time (UTC). Amazon RDS deletes the branch at this time.</p>"
+        },
+        "BranchName":{
+          "shape":"BranchName",
+          "documentation":"<p>The name of the branch.</p>"
+        },
+        "BranchResourceId":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Web Services Region-unique, immutable identifier of the branch.</p>"
+        },
+        "DBClusterParameterGroup":{
+          "shape":"String",
+          "documentation":"<p>The name of the DB cluster parameter group of the branch.</p>"
+        },
+        "DBSubnetGroup":{
+          "shape":"String",
+          "documentation":"<p>The name of the DB subnet group of the branch.</p>"
+        },
+        "Endpoint":{
+          "shape":"String",
+          "documentation":"<p>The DNS address of the branch. Connect to the branch at this address.</p>"
+        },
+        "Engine":{
+          "shape":"String",
+          "documentation":"<p>The database engine of the branch.</p>"
+        },
+        "EngineVersion":{
+          "shape":"String",
+          "documentation":"<p>The version of the database engine of the branch.</p>"
+        },
+        "HttpEndpointEnabled":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Indicates whether you can use the RDS Data API through the HTTP endpoint of the branch.</p>"
+        },
+        "IAMDatabaseAuthenticationEnabled":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Indicates whether mapping of Amazon Web Services Identity and Access Management (IAM) accounts to database accounts is enabled for the branch.</p>"
+        },
+        "InternetAccessGatewayEnabled":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Indicates whether the branch has internet-based connectivity enabled through an internet access gateway. With an internet access gateway, you connect to the branch over the internet without a VPC.</p>"
+        },
+        "Port":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The port that the branch listens on.</p>"
+        },
+        "RootArn":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the root DB cluster of the branch.</p>"
+        },
+        "ScalingConfiguration":{
+          "shape":"BranchScalingConfiguration",
+          "documentation":"<p>The capacity settings of the branch.</p>"
+        },
+        "SourceArn":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the source of the branch: the root DB cluster, or the branch that the branch was created from.</p>"
+        },
+        "Status":{
+          "shape":"BranchStatus",
+          "documentation":"<p>The status of the branch.</p> <p>The branch status can be one of the following values:</p> <dl> <dt>creating</dt> <dd> <p>The branch is being created.</p> </dd> <dt>available</dt> <dd> <p>The branch is ready for use.</p> </dd> <dt>deleting</dt> <dd> <p>The branch is being deleted.</p> </dd> <dt>failed</dt> <dd> <p>The branch couldn't be created.</p> </dd> <dt>insufficient-capacity</dt> <dd> <p>The branch couldn't be created because there wasn't enough capacity. Delete the branch and try again later.</p> </dd> <dt>incompatible-network</dt> <dd> <p>The branch couldn't be created because of the network configuration of the source DB cluster.</p> </dd> </dl>"
+        },
+        "TagList":{
+          "shape":"TagList",
+          "documentation":"<p>The tags assigned to the branch.</p>"
+        },
+        "TtlSeconds":{
+          "shape":"LongOptional",
+          "documentation":"<p>The time to live (TTL) of the branch, in seconds after the branch was created.</p>"
+        },
+        "VpcSecurityGroups":{
+          "shape":"VpcSecurityGroupMembershipList",
+          "documentation":"<p>The VPC security groups of the branch.</p>"
+        }
+      },
+      "documentation":"<p>Contains the details of a branch of an Aurora PostgreSQL DB cluster.</p> <p>This data type is used as a response element in the <code>CreateBranch</code>, <code>DeleteBranch</code>, and <code>DescribeBranches</code> actions.</p>",
+      "wrapper":true
+    },
+    "BranchAlreadyExistsFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The DB cluster already has a branch with the specified name.</p>",
+      "error":{
+        "code":"BranchAlreadyExists",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "BranchList":{
+      "type":"list",
+      "member":{
+        "shape":"Branch",
+        "locationName":"Branch"
+      }
+    },
+    "BranchName":{
+      "type":"string",
+      "max":63,
+      "min":1
+    },
+    "BranchNotFoundFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The specified branch doesn't exist.</p>",
+      "error":{
+        "code":"BranchNotFound",
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "BranchQuotaExceededFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>You can't create the branch because the quota for branches of the DB cluster, or for branches of the account, has been reached.</p>",
+      "error":{
+        "code":"BranchQuotaExceeded",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "BranchScalingConfiguration":{
+      "type":"structure",
+      "members":{
+        "MaxCapacity":{
+          "shape":"DoubleOptional",
+          "documentation":"<p>The maximum capacity of the branch, in Aurora capacity units (ACUs).</p> <p>Default: 16</p> <p>The following constraints apply to this parameter:</p> <ul> <li> <p>Must be a value from 1 to 64, in steps of 0.5.</p> </li> <li> <p>For a free plan account, must be a value from 1 to 4. The default is 4.</p> </li> </ul>"
+        },
+        "SecondsUntilAutoPause":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The number of seconds the branch can be idle before it pauses.</p> <p>Default: 300 (5 minutes)</p> <p>Constraints: Must be a value from 300 (5 minutes) to 86400 (24 hours).</p>"
+        }
+      },
+      "documentation":"<p>Specifies the capacity settings of a branch: its maximum capacity in Aurora capacity units (ACUs), and how long it can be idle before it pauses. The minimum capacity of a branch is always 0 ACUs.</p>"
+    },
+    "BranchSourceIdentifier":{
+      "type":"string",
+      "max":255,
+      "min":1
+    },
+    "BranchStatus":{
+      "type":"string",
+      "enum":[
+        "creating",
+        "available",
+        "deleting",
+        "failed",
+        "insufficient-capacity",
+        "incompatible-network"
+      ]
     },
     "BucketName":{
       "type":"string",
@@ -4431,6 +5125,45 @@
         "BlueGreenDeployment":{"shape":"BlueGreenDeployment"}
       }
     },
+    "CreateBranchMessage":{
+      "type":"structure",
+      "required":[
+        "BranchName",
+        "SourceDBClusterIdentifier"
+      ],
+      "members":{
+        "BranchName":{
+          "shape":"BranchName",
+          "documentation":"<p>The name of the branch. The name must be unique among the branches of the root DB cluster.</p> <p>Branch names aren't case-sensitive. Amazon RDS keeps the name in the case that you specify, but a DB cluster can't have two branches whose names differ only in case.</p> <p>The following constraints apply to this parameter:</p> <ul> <li> <p>Must contain from 1 to 63 alphanumeric characters or hyphens.</p> </li> <li> <p>First character must be a letter.</p> </li> </ul> <p>Example: <code>my-feature-branch</code> </p>"
+        },
+        "ScalingConfiguration":{
+          "shape":"BranchScalingConfiguration",
+          "documentation":"<p>The capacity settings of the branch.</p>"
+        },
+        "SourceBranchName":{
+          "shape":"BranchSourceIdentifier",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the branch to create the branch from. The source branch must belong to the DB cluster that you specify in <code>SourceDBClusterIdentifier</code>.</p> <p>If you don't specify this parameter, Amazon RDS creates the branch from the DB cluster.</p> <p>The following constraints apply to this parameter:</p> <ul> <li> <p>A branch name must contain from 1 to 63 alphanumeric characters or hyphens, and start with a letter.</p> </li> <li> <p>A branch ARN must be the ARN of a branch in your Amazon Web Services account and Amazon Web Services Region.</p> </li> <li> <p>The source branch must be available.</p> </li> <li> <p>The source branch can't itself have been created from a branch.</p> </li> <li> <p>The source branch must expire in at least 3600 seconds (1 hour).</p> </li> <li> <p>Can't be specified with <code>TtlSeconds</code>.</p> </li> </ul>"
+        },
+        "SourceDBClusterIdentifier":{
+          "shape":"BranchSourceIdentifier",
+          "documentation":"<p>The identifier of the DB cluster to create the branch from. If you specify <code>SourceBranchName</code>, this is the root DB cluster of the source branch.</p> <p>You can specify either of the following:</p> <ul> <li> <p>The name of the DB cluster.</p> </li> <li> <p>The Amazon Resource Name (ARN) of the DB cluster.</p> </li> </ul> <p>You can't specify the DB cluster of a branch.</p> <p>The following constraints apply to this parameter:</p> <ul> <li> <p>Must match the identifier of an existing DB cluster.</p> </li> <li> <p>The DB cluster and its writer DB instance must be available.</p> </li> <li> <p>A DB cluster ARN must be the ARN of a DB cluster in your Amazon Web Services account and Amazon Web Services Region.</p> </li> </ul>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>Tags to assign to the branch.</p>"
+        },
+        "TtlSeconds":{
+          "shape":"LongOptional",
+          "documentation":"<p>The number of seconds after the branch is created that Amazon RDS deletes it.</p> <p>Default: 86400 (24 hours)</p> <p>The following constraints apply to this parameter:</p> <ul> <li> <p>Must be a value from 3600 (1 hour) to 7776000 (90 days).</p> </li> <li> <p>Can't be specified with <code>SourceBranchName</code>. A branch created from a branch expires when its source branch expires.</p> </li> </ul>"
+        }
+      }
+    },
+    "CreateBranchResult":{
+      "type":"structure",
+      "members":{
+        "Branch":{"shape":"Branch"}
+      }
+    },
     "CreateCustomDBEngineVersionFault":{
       "type":"structure",
       "members":{},
@@ -4588,6 +5321,103 @@
         "Tags":{
           "shape":"TagList",
           "documentation":"<p>The tags to be assigned to the Amazon RDS resource.</p>"
+        }
+      }
+    },
+    "CreateDBClusterGroupMessage":{
+      "type":"structure",
+      "required":[
+        "DBClusterGroupIdentifier",
+        "Engine"
+      ],
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier for the new DB cluster group. This parameter is stored as a lowercase string.</p> <p>Constraints:</p> <ul> <li> <p>Must contain from 1 to 63 letters, numbers, or hyphens.</p> </li> <li> <p>First character must be a letter.</p> </li> <li> <p>Can't end with a hyphen or contain two consecutive hyphens.</p> </li> <li> <p>Must be unique for all DB cluster groups owned by your Amazon Web Services account in the current Amazon Web Services Region.</p> </li> </ul>"
+        },
+        "Engine":{
+          "shape":"String",
+          "documentation":"<p>The database engine to use for the DB cluster group. All member DB clusters must use this engine.</p> <p>Valid Values:</p> <ul> <li> <p> <code>aurora-mysql</code> - Aurora MySQL-Compatible Edition</p> </li> <li> <p> <code>aurora-postgresql</code> - Aurora PostgreSQL-Compatible Edition</p> </li> </ul>"
+        },
+        "PreferredMaintenanceWindow":{
+          "shape":"String",
+          "documentation":"<p>The weekly time range during which system maintenance can occur for the DB cluster group, in Universal Coordinated Time (UTC).</p> <p>Format: <code>ddd:hh24:mi-ddd:hh24:mi</code> </p> <p>Valid Days: Mon, Tue, Wed, Thu, Fri, Sat, Sun.</p> <p>Default: A 30-minute window selected at random from an 8-hour block of time for each Amazon Web Services Region, occurring on a random day of the week, which doesn't overlap the preferred backup window.</p> <p>Constraints: Must be at least 30 minutes. Must not overlap the preferred backup window.</p> <p>The maintenance window of the DB cluster group can overlap the maintenance windows of its member DB clusters.</p>"
+        },
+        "CopyTagsToSnapshot":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to copy all tags from the DB cluster group to snapshots of the DB cluster group. The default is not to copy them.</p>"
+        },
+        "PreferredBackupWindow":{
+          "shape":"String",
+          "documentation":"<p>The daily time range during which automated backups are created for the DB cluster group, in Universal Coordinated Time (UTC).</p> <p>Format: <code>hh24:mi-hh24:mi</code> </p> <p>Default: A 30-minute window selected at random from an 8-hour block of time for each Amazon Web Services Region, which doesn't overlap the preferred maintenance window.</p> <p>Constraints: Must be at least 30 minutes. Must not overlap the preferred maintenance window of the DB cluster group.</p>"
+        },
+        "BackupRetentionPeriod":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The number of days for which automated backups of the DB cluster group are retained.</p> <p>Default: 1</p> <p>Constraints: Must be a value from 1 to 35.</p>"
+        },
+        "DeletionProtection":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether the DB cluster group has deletion protection enabled. You can't delete the DB cluster group when deletion protection is enabled. By default, deletion protection isn't enabled.</p>"
+        },
+        "EnableRouting":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to enable routing for the DB cluster group. When routing is enabled, Amazon RDS creates a routing endpoint that applications connect to instead of connecting to each member DB cluster.</p> <p>When you enable routing, you must specify <code>VpcSubnetIds</code> in <code>RoutingEndpointConfiguration</code>, and you must specify <code>AdminUsername</code> and <code>AdminUserPassword</code>.</p> <p>Default: <code>false</code> </p>"
+        },
+        "RoutingEndpointConfiguration":{
+          "shape":"RoutingEndpointConfiguration",
+          "documentation":"<p>The settings of the routing endpoint. Specify this parameter only when <code>EnableRouting</code> is <code>true</code>, and include <code>VpcSubnetIds</code>.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>Tags to assign to the DB cluster group.</p>"
+        },
+        "TagSpecifications":{
+          "shape":"TagSpecificationList",
+          "documentation":"<p>Tags to assign to resources associated with the DB cluster group.</p>"
+        },
+        "AdminUsername":{
+          "shape":"String",
+          "documentation":"<p>The name of the admin user that the routing endpoint uses to connect to the member DB clusters.</p> <p>If you specify <code>AdminUsername</code>, you must also specify <code>AdminUserPassword</code>.</p> <p>Default: None. An admin user is required when you enable routing.</p>"
+        },
+        "AdminUserPassword":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The password for the admin user that the routing endpoint uses to connect to the member DB clusters.</p> <p>If you specify <code>AdminUserPassword</code>, you must also specify <code>AdminUsername</code>.</p> <p>Default: None. An admin user is required when you enable routing.</p>"
+        }
+      }
+    },
+    "CreateDBClusterGroupResult":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroup":{"shape":"DBClusterGroup"}
+      }
+    },
+    "CreateDBClusterGroupSnapshotMessage":{
+      "type":"structure",
+      "required":[
+        "DBClusterGroupIdentifier",
+        "DBClusterGroupSnapshotIdentifier"
+      ],
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group to create a snapshot of.</p>"
+        },
+        "DBClusterGroupSnapshotIdentifier":{
+          "shape":"DBClusterGroupSnapshotIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group snapshot. This parameter is stored as a lowercase string.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>Tags to assign to the DB cluster group snapshot.</p>"
+        }
+      }
+    },
+    "CreateDBClusterGroupSnapshotResult":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroupSnapshot":{
+          "shape":"DBClusterGroupSnapshot",
+          "documentation":"<p>The DB cluster group snapshot.</p>"
         }
       }
     },
@@ -5682,6 +6512,49 @@
         "DBSubnetGroup":{"shape":"DBSubnetGroup"}
       }
     },
+    "CreateDataGroupMessage":{
+      "type":"structure",
+      "required":[
+        "DBClusterIdentifier",
+        "DataGroupName"
+      ],
+      "members":{
+        "DBClusterIdentifier":{
+          "shape":"DBClusterIdentifier",
+          "documentation":"<p>The identifier of the DB cluster to create the data group in.</p>"
+        },
+        "DataGroupName":{
+          "shape":"DataGroupName",
+          "documentation":"<p>The name of the data group. The name must be unique within the DB cluster.</p> <p>Constraints:</p> <ul> <li> <p>For Aurora PostgreSQL, must contain from 1 to 36 letters or numbers.</p> </li> <li> <p>First character must be a letter.</p> </li> <li> <p>The name isn't case-sensitive. Amazon RDS stores it in lowercase.</p> </li> </ul>"
+        },
+        "KmsKeyId":{
+          "shape":"KmsKeyIdOrArn",
+          "documentation":"<p>The Amazon Web Services KMS key identifier for the key to use to encrypt the data group. The Amazon Web Services KMS key identifier is the key ARN, key ID, alias ARN, or alias name for the KMS key.</p> <p>If you don't specify a KMS key, the data group uses the same encryption as the DB cluster.</p>"
+        },
+        "AdditionalEncryptionContext":{
+          "shape":"EncryptionContextMap",
+          "documentation":"<p>An optional set of non-secret key-value pairs that contains additional contextual information about the data. For more information, see <a href=\"https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html#encrypt_context\">Encryption context</a> in the <i>Amazon Web Services Key Management Service Developer Guide</i>.</p> <p>You can only include this parameter if you specify the <code>KmsKeyId</code> parameter.</p>"
+        },
+        "EnableEndpoint":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to create an endpoint for the data group. The data group endpoint stays the same when the data group moves to another DB cluster.</p> <p>If you enable the endpoint, you must also specify <code>DataGroupEndpointName</code>.</p>"
+        },
+        "DataGroupEndpointName":{
+          "shape":"DataGroupEndpointName",
+          "documentation":"<p>The name of the data group endpoint. The name must be unique in your Amazon Web Services account in the current Amazon Web Services Region.</p> <p>Specify this parameter only when <code>EnableEndpoint</code> is <code>true</code>.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>Tags to assign to the data group.</p>"
+        }
+      }
+    },
+    "CreateDataGroupResult":{
+      "type":"structure",
+      "members":{
+        "DataGroup":{"shape":"DataGroup"}
+      }
+    },
     "CreateEventSubscriptionMessage":{
       "type":"structure",
       "required":[
@@ -5807,6 +6680,10 @@
         "Description":{
           "shape":"IntegrationDescription",
           "documentation":"<p>A description of the integration.</p>"
+        },
+        "DataRules":{
+          "shape":"DataRules",
+          "documentation":"<p>Data rules for the integration, provided as a JSON string. Data rules define how data is processed for the integration.</p>"
         }
       }
     },
@@ -6468,6 +7345,22 @@
         "InternetAccessGatewayEnabled":{
           "shape":"BooleanOptional",
           "documentation":"<p>Indicates whether the DB cluster has internet-based connectivity enabled through an internet access gateway.</p> <p>Valid for Cluster Type: Aurora PostgreSQL DB clusters only</p>"
+        },
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group that the DB cluster belongs to.</p> <p>This value is returned only for a DB cluster that belongs to a DB cluster group.</p>"
+        },
+        "DBClusterGroupUpgradeWave":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The upgrade wave of the DB cluster in its DB cluster group. When the DB cluster group is upgraded, Amazon RDS upgrades its member DB clusters in waves, in ascending order of wave number.</p> <p>This value is returned only for a DB cluster that belongs to a DB cluster group.</p>"
+        },
+        "CustomDataGroupPresent":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether the DB cluster contains data groups that you created.</p>"
+        },
+        "DataGroupDomainIdentifier":{
+          "shape":"DataGroupDomainIdentifier",
+          "documentation":"<p>The identifier of the data group domain of the DB cluster. You can move data groups only between DB clusters in the same data group domain.</p>"
         }
       },
       "documentation":"<p>Contains the details of an Amazon Aurora DB cluster or Multi-AZ DB cluster. </p> <p>For an Amazon Aurora DB cluster, this data type is used as a response element in the operations <code>CreateDBCluster</code>, <code>DeleteDBCluster</code>, <code>DescribeDBClusters</code>, <code>FailoverDBCluster</code>, <code>ModifyDBCluster</code>, <code>PromoteReadReplicaDBCluster</code>, <code>RestoreDBClusterFromS3</code>, <code>RestoreDBClusterFromSnapshot</code>, <code>RestoreDBClusterToPointInTime</code>, <code>StartDBCluster</code>, and <code>StopDBCluster</code>.</p> <p>For a Multi-AZ DB cluster, this data type is used as a response element in the operations <code>CreateDBCluster</code>, <code>DeleteDBCluster</code>, <code>DescribeDBClusters</code>, <code>FailoverDBCluster</code>, <code>ModifyDBCluster</code>, <code>RebootDBCluster</code>, <code>RestoreDBClusterFromSnapshot</code>, and <code>RestoreDBClusterToPointInTime</code>.</p> <p>For more information on Amazon Aurora DB clusters, see <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_AuroraOverview.html\"> What is Amazon Aurora?</a> in the <i>Amazon Aurora User Guide.</i> </p> <p>For more information on Multi-AZ DB clusters, see <a href=\"https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html\"> Multi-AZ deployments with two readable standby DB instances</a> in the <i>Amazon RDS User Guide.</i> </p>",
@@ -6616,7 +7509,11 @@
           "shape":"String",
           "documentation":"<p>The Amazon Resource Name (ARN) of the recovery point in Amazon Web Services Backup.</p>"
         },
-        "TagList":{"shape":"TagList"}
+        "TagList":{"shape":"TagList"},
+        "CustomDataGroupPresent":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether the automated backup contains data groups that you created.</p>"
+        }
       },
       "documentation":"<p>An automated backup of a DB cluster. It consists of system backups, transaction logs, and the database cluster properties that existed at the time you deleted the source cluster.</p>",
       "wrapper":true
@@ -6662,6 +7559,12 @@
         "senderFault":true
       },
       "exception":true
+    },
+    "DBClusterAutomatedBackupsArn":{
+      "type":"string",
+      "max":2048,
+      "min":1,
+      "pattern":"arn:aws[a-z-]*:rds(-[a-z]+)?:[a-z0-9-]*:[0-9]*:cluster-auto-backup:.*"
     },
     "DBClusterBacktrack":{
       "type":"structure",
@@ -6849,6 +7752,519 @@
       },
       "exception":true
     },
+    "DBClusterGroup":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group.</p>"
+        },
+        "DBClusterGroupResourceId":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Web Services Region-unique, immutable identifier for the DB cluster group.</p>"
+        },
+        "DBClusterGroupArn":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Resource Name (ARN) for the DB cluster group.</p>"
+        },
+        "Status":{
+          "shape":"DBClusterGroupStatus",
+          "documentation":"<p>The status of the DB cluster group.</p> <p>Valid Values:</p> <ul> <li> <p> <code>creating</code> - Amazon RDS is creating the DB cluster group.</p> </li> <li> <p> <code>available</code> - The DB cluster group is ready to use.</p> </li> <li> <p> <code>modifying</code> - Amazon RDS is applying a change to the DB cluster group.</p> </li> <li> <p> <code>deleting</code> - Amazon RDS is deleting the DB cluster group.</p> </li> <li> <p> <code>incompatible-restore</code> - Amazon RDS couldn't restore the DB cluster group.</p> </li> </ul>"
+        },
+        "Engine":{
+          "shape":"String",
+          "documentation":"<p>The database engine used by the DB cluster group.</p>"
+        },
+        "MinEngineVersion":{
+          "shape":"String",
+          "documentation":"<p>The lowest engine version among the member DB clusters of the DB cluster group.</p>"
+        },
+        "MaxEngineVersion":{
+          "shape":"String",
+          "documentation":"<p>The highest engine version among the member DB clusters of the DB cluster group.</p>"
+        },
+        "PendingModifiedValues":{
+          "shape":"DBClusterGroupPendingModifiedValues",
+          "documentation":"<p>Changes to the DB cluster group that are pending.</p>"
+        },
+        "PreferredMaintenanceWindow":{
+          "shape":"String",
+          "documentation":"<p>The weekly time range during which system maintenance can occur, in Universal Coordinated Time (UTC).</p>"
+        },
+        "CopyTagsToSnapshot":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether tags are copied from the DB cluster group to snapshots of the DB cluster group.</p>"
+        },
+        "PreferredBackupWindow":{
+          "shape":"String",
+          "documentation":"<p>The daily time range during which automated backups are created, in Universal Coordinated Time (UTC).</p>"
+        },
+        "BackupRetentionPeriod":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The number of days for which automated backups of the DB cluster group are retained.</p>"
+        },
+        "EarliestRestorableTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The earliest time to which the DB cluster group can be restored with point-in-time restore.</p>"
+        },
+        "LatestRestorableTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The latest time to which the DB cluster group can be restored with point-in-time restore.</p>"
+        },
+        "DBClusterGroupCreateTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The time when the DB cluster group was created, in Universal Coordinated Time (UTC).</p>"
+        },
+        "DeletionProtection":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether the DB cluster group has deletion protection enabled. You can't delete the DB cluster group when deletion protection is enabled.</p>"
+        },
+        "RoutingEnabled":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether routing is enabled for the DB cluster group.</p>"
+        },
+        "RoutingEndpointConfigurationInfo":{
+          "shape":"RoutingEndpointConfigurationInfo",
+          "documentation":"<p>The details of the routing endpoint of the DB cluster group. This element is returned only when routing is enabled.</p>"
+        },
+        "TagList":{
+          "shape":"TagList",
+          "documentation":"<p>The tags assigned to the DB cluster group.</p>"
+        },
+        "DBClusterGroupMembers":{
+          "shape":"DBClusterGroupMemberList",
+          "documentation":"<p>The DB clusters that are members of the DB cluster group.</p>"
+        },
+        "AdminUsername":{
+          "shape":"String",
+          "documentation":"<p>The name of the admin user that the routing endpoint uses to connect to the member DB clusters.</p>"
+        }
+      },
+      "documentation":"<p>Describes a DB cluster group, including its settings, status, member DB clusters, and routing endpoint.</p> <p>This data type is used as a response element in the <code>CreateDBClusterGroup</code>, <code>DeleteDBClusterGroup</code>, <code>DescribeDBClusterGroups</code>, <code>ModifyDBClusterGroup</code>, <code>RestoreDBClusterGroupFromSnapshot</code>, and <code>RestoreDBClusterGroupToPointInTime</code> actions.</p>",
+      "wrapper":true
+    },
+    "DBClusterGroupAlreadyExistsFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The specified DB cluster group identifier is already in use in your Amazon Web Services account in the current Amazon Web Services Region. Specify a different identifier.</p>",
+      "error":{
+        "code":"DBClusterGroupAlreadyExists",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DBClusterGroupArn":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"arn:aws[a-z\\-]*:rds:[a-z0-9\\-]*:[0-9]*:cluster-group:clustergroup-[a-f0-9]+"
+    },
+    "DBClusterGroupAutomatedBackup":{
+      "type":"structure",
+      "members":{
+        "Engine":{
+          "shape":"DBClusterGroupEngine",
+          "documentation":"<p>The database engine used by the DB cluster group.</p>"
+        },
+        "DBClusterGroupAutomatedBackupArn":{
+          "shape":"DBClusterGroupAutomatedBackupArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) for the automated backups of the DB cluster group.</p>"
+        },
+        "DBClusterGroupArn":{
+          "shape":"DBClusterGroupArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) for the DB cluster group.</p>"
+        },
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group.</p>"
+        },
+        "DBClusterGroupResourceId":{
+          "shape":"DBClusterGroupResourceId",
+          "documentation":"<p>The resource ID of the DB cluster group.</p>"
+        },
+        "RestoreWindow":{
+          "shape":"RestoreWindow",
+          "documentation":"<p>The earliest and latest times to which you can restore the DB cluster group from these automated backups.</p>"
+        },
+        "Region":{
+          "shape":"DBClusterGroupRegion",
+          "documentation":"<p>The Amazon Web Services Region of the automated backups.</p>"
+        },
+        "Status":{
+          "shape":"DBClusterGroupAutomatedBackupStatus",
+          "documentation":"<p>The status of the automated backups.</p> <p>Valid Values:</p> <ul> <li> <p> <code>creating</code> - Amazon RDS is creating the automated backups.</p> </li> <li> <p> <code>active</code> - Amazon RDS is backing up the DB cluster group.</p> </li> <li> <p> <code>retained</code> - The DB cluster group was deleted and Amazon RDS kept its automated backups.</p> </li> <li> <p> <code>deleting</code> - Amazon RDS is deleting the automated backups.</p> </li> </ul> <p>The status is <code>retained</code> for the automated backups of a deleted DB cluster group.</p>"
+        },
+        "BackupRetentionPeriod":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The number of days for which the automated backups are retained.</p>"
+        },
+        "PreferredBackupWindow":{
+          "shape":"BackupWindow",
+          "documentation":"<p>The daily time range during which automated backups are created, in Universal Coordinated Time (UTC).</p>"
+        },
+        "DBClusterGroupCreateTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The time when the DB cluster group was created, in Universal Coordinated Time (UTC).</p>"
+        },
+        "TagList":{
+          "shape":"TagList",
+          "documentation":"<p>The tags assigned to the automated backups of the DB cluster group.</p>"
+        }
+      },
+      "documentation":"<p>Contains the details of the automated backups of a DB cluster group, including the restore window, retention period, and status.</p>"
+    },
+    "DBClusterGroupAutomatedBackupArn":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"arn:aws[a-z\\-]*:rds:[a-z0-9\\-]*:[0-9]*:cluster-group-auto-backup:cgab-[a-f0-9]+"
+    },
+    "DBClusterGroupAutomatedBackupList":{
+      "type":"list",
+      "member":{
+        "shape":"DBClusterGroupAutomatedBackup",
+        "locationName":"DBClusterGroupAutomatedBackup"
+      }
+    },
+    "DBClusterGroupAutomatedBackupMember":{
+      "type":"structure",
+      "members":{
+        "DBClusterIdentifier":{
+          "shape":"DBClusterIdentifier",
+          "documentation":"<p>The identifier of the DB cluster.</p>"
+        },
+        "DBClusterResourceId":{
+          "shape":"DBClusterResourceId",
+          "documentation":"<p>The resource ID of the DB cluster.</p>"
+        },
+        "KmsKeyId":{
+          "shape":"KmsKeyIdOrArn",
+          "documentation":"<p>The Amazon Web Services Key Management Service (Amazon Web Services KMS) key identifier for the encrypted DB cluster.</p>"
+        },
+        "StorageEncryptionType":{
+          "shape":"StorageEncryptionType",
+          "documentation":"<p>The type of encryption used to protect the storage of the DB cluster.</p>"
+        },
+        "EnableIAMDatabaseAuthentication":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether mapping of Identity and Access Management (IAM) accounts to database accounts is enabled for the DB cluster.</p>"
+        },
+        "EngineVersion":{
+          "shape":"EngineVersion",
+          "documentation":"<p>The engine version of the DB cluster.</p>"
+        },
+        "MembershipInterval":{
+          "shape":"MembershipInterval",
+          "documentation":"<p>The time interval during which the DB cluster was a member of the DB cluster group.</p>"
+        }
+      },
+      "documentation":"<p>Contains the details of a DB cluster that is covered by the automated backups of a DB cluster group.</p>"
+    },
+    "DBClusterGroupAutomatedBackupMemberList":{
+      "type":"list",
+      "member":{
+        "shape":"DBClusterGroupAutomatedBackupMember",
+        "locationName":"DBClusterGroupAutomatedBackupMember"
+      }
+    },
+    "DBClusterGroupAutomatedBackupNotFoundFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The specified automated backup of the DB cluster group wasn't found. Verify that the DB cluster group identifier or resource ID is correct.</p>",
+      "error":{
+        "code":"DBClusterGroupAutomatedBackupNotFound",
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DBClusterGroupAutomatedBackupStatus":{
+      "type":"string",
+      "enum":[
+        "active",
+        "retained",
+        "deleting",
+        "creating"
+      ]
+    },
+    "DBClusterGroupEngine":{
+      "type":"string",
+      "enum":[
+        "aurora-postgresql",
+        "aurora-mysql"
+      ]
+    },
+    "DBClusterGroupIdentifier":{
+      "type":"string",
+      "max":63,
+      "min":1,
+      "pattern":"[a-zA-Z](?:-?[a-zA-Z0-9]+)*"
+    },
+    "DBClusterGroupList":{
+      "type":"list",
+      "member":{
+        "shape":"DBClusterGroup",
+        "locationName":"DBClusterGroup"
+      }
+    },
+    "DBClusterGroupMarker":{
+      "type":"string",
+      "max":340,
+      "min":1
+    },
+    "DBClusterGroupMaxRecords":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":20
+    },
+    "DBClusterGroupMember":{
+      "type":"structure",
+      "members":{
+        "DBClusterArn":{
+          "shape":"String",
+          "documentation":"<p>The Amazon Resource Name (ARN) for the DB cluster.</p>"
+        }
+      },
+      "documentation":"<p>Contains the details of a DB cluster that is a member of a DB cluster group.</p>"
+    },
+    "DBClusterGroupMemberList":{
+      "type":"list",
+      "member":{
+        "shape":"DBClusterGroupMember",
+        "locationName":"DBClusterGroupMember"
+      }
+    },
+    "DBClusterGroupMemberQuotaExceededFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The DB cluster group already has the maximum number of member DB clusters.</p>",
+      "error":{
+        "code":"DBClusterGroupMemberQuotaExceeded",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DBClusterGroupMemberSnapshot":{
+      "type":"structure",
+      "members":{
+        "DBClusterIdentifier":{
+          "shape":"DBClusterIdentifier",
+          "documentation":"<p>The identifier of the DB cluster.</p>"
+        },
+        "DBClusterResourceId":{
+          "shape":"DBClusterResourceId",
+          "documentation":"<p>The resource ID of the DB cluster.</p>"
+        },
+        "KmsKeyId":{
+          "shape":"KmsKeyIdOrArn",
+          "documentation":"<p>The Amazon Web Services KMS key identifier for the encrypted DB cluster snapshot.</p>"
+        },
+        "EngineVersion":{
+          "shape":"EngineVersion",
+          "documentation":"<p>The engine version of the DB cluster.</p>"
+        },
+        "StorageEncryptionType":{
+          "shape":"StorageEncryptionType",
+          "documentation":"<p>The type of encryption used to protect the storage of the DB cluster snapshot.</p>"
+        }
+      },
+      "documentation":"<p>Contains the details of the snapshot of a member DB cluster in a DB cluster group snapshot.</p>"
+    },
+    "DBClusterGroupMemberSnapshotList":{
+      "type":"list",
+      "member":{
+        "shape":"DBClusterGroupMemberSnapshot",
+        "locationName":"DBClusterGroupMemberSnapshot"
+      }
+    },
+    "DBClusterGroupNotFoundFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The specified DB cluster group wasn't found. Verify that the DB cluster group identifier is correct.</p>",
+      "error":{
+        "code":"DBClusterGroupNotFound",
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DBClusterGroupPendingModifiedValues":{
+      "type":"structure",
+      "members":{
+        "EngineVersion":{
+          "shape":"String",
+          "documentation":"<p>The engine version that the member DB clusters of the DB cluster group will be upgraded to.</p>"
+        }
+      },
+      "documentation":"<p>Contains changes to a DB cluster group that are pending.</p>"
+    },
+    "DBClusterGroupQuotaExceededFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The request would result in you exceeding the allowed number of DB cluster groups. Delete DB cluster groups that you no longer need, or request a quota increase.</p>",
+      "error":{
+        "code":"DBClusterGroupQuotaExceeded",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DBClusterGroupRegion":{
+      "type":"string",
+      "max":32,
+      "min":1,
+      "pattern":"[a-z]{2,4}(-[a-z]+)*-\\d+"
+    },
+    "DBClusterGroupResourceId":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"clustergroup-[a-f0-9]+"
+    },
+    "DBClusterGroupSnapshot":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroupSnapshotIdentifier":{
+          "shape":"DBClusterGroupSnapshotIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group snapshot.</p>"
+        },
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group that the snapshot was created from.</p>"
+        },
+        "DBClusterGroupResourceId":{
+          "shape":"DBClusterGroupResourceId",
+          "documentation":"<p>The resource ID of the DB cluster group that the snapshot was created from.</p>"
+        },
+        "DBClusterGroupSnapshotArn":{
+          "shape":"DBClusterGroupSnapshotArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) for the DB cluster group snapshot.</p>"
+        },
+        "SnapshotType":{
+          "shape":"DBClusterGroupSnapshotType",
+          "documentation":"<p>The type of the DB cluster group snapshot.</p> <p>Valid Values:</p> <ul> <li> <p> <code>manual</code> - You created the snapshot.</p> </li> <li> <p> <code>automated</code> - Amazon RDS created the snapshot as an automated backup.</p> </li> <li> <p> <code>awsbackup</code> - Amazon Web Services Backup created the snapshot.</p> </li> </ul>"
+        },
+        "SnapshotCreateTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The time when the snapshot was taken, in Universal Coordinated Time (UTC).</p>"
+        },
+        "Engine":{
+          "shape":"DBClusterGroupEngine",
+          "documentation":"<p>The database engine of the DB cluster group that the snapshot was created from.</p>"
+        },
+        "Status":{
+          "shape":"DBClusterGroupSnapshotStatus",
+          "documentation":"<p>The status of the DB cluster group snapshot.</p> <p>Valid Values:</p> <ul> <li> <p> <code>creating</code> - Amazon RDS is creating the snapshot.</p> </li> <li> <p> <code>available</code> - The snapshot is ready to use.</p> </li> <li> <p> <code>deleting</code> - Amazon RDS is deleting the snapshot.</p> </li> <li> <p> <code>failed</code> - Amazon RDS couldn't create the snapshot.</p> </li> </ul>"
+        },
+        "SnapshotDatabaseTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The point in time that the data in the snapshot reflects, in Universal Coordinated Time (UTC).</p>"
+        },
+        "DBClusterGroupMemberSnapshots":{
+          "shape":"DBClusterGroupMemberSnapshotList",
+          "documentation":"<p>The snapshots of the member DB clusters.</p>"
+        },
+        "BackupRetentionPeriod":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The backup retention period of the DB cluster group when the snapshot was taken.</p>"
+        },
+        "PreferredBackupWindow":{
+          "shape":"BackupWindow",
+          "documentation":"<p>The preferred backup window of the DB cluster group when the snapshot was taken.</p>"
+        },
+        "AdminUsername":{
+          "shape":"String",
+          "documentation":"<p>The name of the admin user of the DB cluster group when the snapshot was taken.</p>"
+        },
+        "TagList":{
+          "shape":"TagList",
+          "documentation":"<p>The tags assigned to the DB cluster group snapshot.</p>"
+        }
+      },
+      "documentation":"<p>Contains the details of a DB cluster group snapshot, including its type, status, and the snapshots of its member DB clusters.</p>"
+    },
+    "DBClusterGroupSnapshotAlreadyExistsFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>A DB cluster group snapshot with the specified identifier already exists.</p>",
+      "error":{
+        "code":"DBClusterGroupSnapshotAlreadyExists",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DBClusterGroupSnapshotArn":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"arn:aws[a-z\\-]*:rds:[a-z0-9\\-]*:[0-9]*:cluster-group-snapshot:[a-zA-Z0-9:\\-]+"
+    },
+    "DBClusterGroupSnapshotIdentifier":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"[a-zA-Z0-9:][a-zA-Z0-9:\\-]*"
+    },
+    "DBClusterGroupSnapshotList":{
+      "type":"list",
+      "member":{
+        "shape":"DBClusterGroupSnapshot",
+        "locationName":"DBClusterGroupSnapshot"
+      }
+    },
+    "DBClusterGroupSnapshotNotFoundFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The specified DB cluster group snapshot wasn't found. Verify that the DB cluster group snapshot identifier is correct.</p>",
+      "error":{
+        "code":"DBClusterGroupSnapshotNotFound",
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DBClusterGroupSnapshotQuotaExceededFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The request would result in you exceeding the allowed number of DB cluster group snapshots. Delete DB cluster group snapshots that you no longer need, or request a quota increase.</p>",
+      "error":{
+        "code":"DBClusterGroupSnapshotQuotaExceeded",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DBClusterGroupSnapshotStatus":{
+      "type":"string",
+      "enum":[
+        "available",
+        "creating",
+        "deleting",
+        "failed"
+      ]
+    },
+    "DBClusterGroupSnapshotType":{
+      "type":"string",
+      "enum":[
+        "manual",
+        "automated",
+        "awsbackup"
+      ]
+    },
+    "DBClusterGroupStatus":{
+      "type":"string",
+      "enum":[
+        "creating",
+        "available",
+        "deleting",
+        "modifying",
+        "incompatible-restore"
+      ]
+    },
     "DBClusterIdentifier":{
       "type":"string",
       "max":255,
@@ -7028,6 +8444,12 @@
       },
       "exception":true
     },
+    "DBClusterResourceId":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"cluster-[A-Z0-9]+"
+    },
     "DBClusterRole":{
       "type":"structure",
       "members":{
@@ -7119,7 +8541,7 @@
         },
         "Status":{
           "shape":"String",
-          "documentation":"<p>The status of this DB cluster snapshot. Valid statuses are the following:</p> <ul> <li> <p> <code>available</code> </p> </li> <li> <p> <code>copying</code> </p> </li> <li> <p> <code>creating</code> </p> </li> </ul>"
+          "documentation":"<p>The status of this DB cluster snapshot. Valid statuses are the following:</p> <ul> <li> <p> <code>available</code> </p> </li> <li> <p> <code>copying</code> </p> </li> <li> <p> <code>creating</code> </p> </li> <li> <p> <code>deleted</code> </p> </li> <li> <p> <code>failed</code> </p> </li> </ul>"
         },
         "Port":{
           "shape":"Integer",
@@ -7201,6 +8623,10 @@
         "DBSystemId":{
           "shape":"String",
           "documentation":"<p>Reserved for future use.</p>"
+        },
+        "CustomDataGroupPresent":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether the DB cluster snapshot contains data groups that you created.</p>"
         }
       },
       "documentation":"<p>Contains the details for an Amazon RDS DB cluster snapshot</p> <p>This data type is used as a response element in the <code>DescribeDBClusterSnapshots</code> action.</p>",
@@ -7252,6 +8678,62 @@
       },
       "documentation":"<p>Contains the results of a successful call to the <code>DescribeDBClusterSnapshotAttributes</code> API action.</p> <p>Manual DB cluster snapshot attributes are used to authorize other Amazon Web Services accounts to copy or restore a manual DB cluster snapshot. For more information, see the <code>ModifyDBClusterSnapshotAttribute</code> API action.</p>",
       "wrapper":true
+    },
+    "DBClusterSnapshotDataGroup":{
+      "type":"structure",
+      "members":{
+        "DBClusterSnapshotIdentifier":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the DB cluster snapshot.</p>"
+        },
+        "DBClusterIdentifier":{
+          "shape":"DBClusterIdentifier",
+          "documentation":"<p>The identifier of the DB cluster that the snapshot was created from.</p>"
+        },
+        "DataGroupName":{
+          "shape":"DataGroupName",
+          "documentation":"<p>The name of the data group.</p>"
+        },
+        "DataGroupIdentifier":{
+          "shape":"DataGroupIdentifier",
+          "documentation":"<p>The identifier of the data group.</p>"
+        },
+        "DBClusterSnapshotCreateTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The time when the DB cluster snapshot was created, in Universal Coordinated Time (UTC).</p>"
+        },
+        "KmsKeyId":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The Amazon Web Services KMS key ARN for the key used to encrypt the data group.</p>"
+        },
+        "AdditionalEncryptionContext":{
+          "shape":"EncryptionContextMap",
+          "documentation":"<p>The encryption context for the data group.</p>"
+        },
+        "StorageEncryptionType":{
+          "shape":"StorageEncryptionType",
+          "documentation":"<p>The type of encryption used to protect data at rest in the data group. Possible values:</p> <ul> <li> <p> <code>none</code> – The data group isn't encrypted.</p> </li> <li> <p> <code>sse-rds</code> – The data group is encrypted using an Amazon Web Services owned KMS key.</p> </li> <li> <p> <code>sse-kms</code> – The data group is encrypted using a customer managed KMS key or Amazon Web Services managed KMS key.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Describes a data group in a DB cluster snapshot.</p> <p>This data type is used as a response element in the <code>DescribeDBClusterSnapshotDataGroups</code> action.</p>"
+    },
+    "DBClusterSnapshotDataGroupNotFoundFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Amazon RDS couldn't find the specified data group in the DB cluster snapshot.</p>",
+      "error":{
+        "code":"DBClusterSnapshotDataGroupNotFoundFault",
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DBClusterSnapshotDataGroupsList":{
+      "type":"list",
+      "member":{
+        "shape":"DBClusterSnapshotDataGroup",
+        "locationName":"DBClusterSnapshotDataGroup"
+      }
     },
     "DBClusterSnapshotList":{
       "type":"list",
@@ -7458,9 +8940,17 @@
           "shape":"Boolean",
           "documentation":"<p>Indicates whether the DB engine version supports zero-ETL integrations with Amazon Redshift.</p>"
         },
+        "SupportsDataGroups":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether the DB engine version supports data groups.</p>"
+        },
         "ServerlessV2FeaturesSupport":{
           "shape":"ServerlessV2FeaturesSupport",
           "documentation":"<p>Specifies any Aurora Serverless v2 properties or limits that differ between Aurora engine versions. You can test the values of this attribute when deciding which Aurora version to use in a new or upgraded DB cluster. You can also retrieve the version of an existing DB cluster and check whether that version supports certain Aurora Serverless v2 features before you attempt to use those features. </p>"
+        },
+        "SupportsDBClusterGroup":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Indicates whether you can add DB clusters that run this DB engine version to a DB cluster group.</p>"
         }
       },
       "documentation":"<p>This data type is used as a response element in the action <code>DescribeDBEngineVersions</code>.</p>"
@@ -9092,7 +10582,7 @@
         },
         "Status":{
           "shape":"String",
-          "documentation":"<p>Specifies the status of this DB snapshot.</p>"
+          "documentation":"<p>The status of this DB snapshot. Valid statuses are the following:</p> <ul> <li> <p> <code>available</code> - The DB snapshot is complete. You can restore from it, copy it, or share it.</p> </li> <li> <p> <code>creating</code> - Amazon RDS is creating the DB snapshot or copying data into it.</p> </li> <li> <p> <code>pending</code> - A cross-Region copy of the DB snapshot is scheduled but hasn't started yet.</p> </li> <li> <p> <code>upgrading</code> - Amazon RDS is upgrading the engine version of the DB snapshot.</p> </li> <li> <p> <code>sharing</code> - Amazon RDS is modifying the accounts that the RDS Custom DB snapshot is shared with.</p> </li> <li> <p> <code>deleted</code> - Amazon RDS is deleting the DB snapshot. The <code>DeleteDBSnapshot</code> operation returns this status.</p> </li> <li> <p> <code>failed</code> - The DB snapshot couldn't be created, copied, or upgraded. You can delete the DB snapshot.</p> </li> <li> <p> <code>unavailable</code> - The DB snapshot can't be used, for example because the snapshot is corrupted. You can't recover the DB snapshot from this state.</p> </li> </ul>"
         },
         "Port":{
           "shape":"Integer",
@@ -9545,6 +11035,269 @@
       "min":1,
       "pattern":"[a-zA-Z0-9_ \"\\\\\\-$,*.:?+\\/]*"
     },
+    "DataGroup":{
+      "type":"structure",
+      "members":{
+        "DBClusterIdentifier":{
+          "shape":"DBClusterIdentifier",
+          "documentation":"<p>The identifier of the DB cluster that contains the data group.</p>"
+        },
+        "TargetDBClusterIdentifier":{
+          "shape":"DBClusterIdentifier",
+          "documentation":"<p>The identifier of the DB cluster that the data group is moving to. This value is returned only while a move is pending.</p>"
+        },
+        "DataGroupName":{
+          "shape":"DataGroupName",
+          "documentation":"<p>The name of the data group.</p>"
+        },
+        "DataGroupIdentifier":{
+          "shape":"DataGroupIdentifier",
+          "documentation":"<p>The identifier of the data group.</p>"
+        },
+        "DataGroupArn":{
+          "shape":"DataGroupArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) for the data group.</p>"
+        },
+        "KmsKeyId":{
+          "shape":"KmsKeyIdOrArn",
+          "documentation":"<p>The Amazon Web Services KMS key identifier for the key used to encrypt the data group.</p>"
+        },
+        "AdditionalEncryptionContext":{
+          "shape":"EncryptionContextMap",
+          "documentation":"<p>The encryption context for the data group. For more information, see <a href=\"https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html#encrypt_context\">Encryption context</a> in the <i>Amazon Web Services Key Management Service Developer Guide</i>.</p>"
+        },
+        "Status":{
+          "shape":"DataGroupStatus",
+          "documentation":"<p>The status of the data group.</p> <p>Valid Values:</p> <ul> <li> <p> <code>creating</code> – Amazon RDS is creating the data group.</p> </li> <li> <p> <code>create-failed</code> – Amazon RDS couldn't create the data group. This status is final. Delete the data group and create it again.</p> </li> <li> <p> <code>active</code> – The data group is ready to use.</p> </li> <li> <p> <code>modifying</code> – Amazon RDS is modifying the data group.</p> </li> <li> <p> <code>preparing-for-move</code> – Amazon RDS is preparing to move the data group to the target DB cluster. Schema changes (DDL) are refused until the move ends or is canceled. You can run <code>cancel-move</code>.</p> </li> <li> <p> <code>ready-to-move</code> – The data group is ready to move. You can run <code>execute-move</code> or <code>cancel-move</code>.</p> </li> <li> <p> <code>move-in-progress</code> – Amazon RDS is moving the data group to the target DB cluster. Writes to the data group are refused. You can't cancel the move.</p> </li> <li> <p> <code>cancelling-move</code> – Amazon RDS is canceling the move.</p> </li> <li> <p> <code>restoring</code> – Amazon RDS is restoring the data group in a restored DB cluster. The data group becomes <code>active</code> after the DB cluster has an available writer DB instance.</p> </li> <li> <p> <code>inaccessible-encryption-credentials</code> – Amazon RDS can't access the KMS key for the data group. This status is final. Enabling the KMS key again doesn't recover the data group. You can delete the data group, or restore the DB cluster from a backup.</p> </li> <li> <p> <code>deleting</code> – Amazon RDS is deleting the data group.</p> </li> </ul>"
+        },
+        "Endpoint":{
+          "shape":"String",
+          "documentation":"<p>The writer endpoint of the data group. This value is returned only when the data group endpoint is enabled.</p>"
+        },
+        "ReaderEndpoint":{
+          "shape":"String",
+          "documentation":"<p>The reader endpoint of the data group. This value is returned only when the data group endpoint is enabled.</p>"
+        },
+        "HostedZoneId":{
+          "shape":"String",
+          "documentation":"<p>The ID of the Amazon Route 53 hosted zone of the data group endpoint.</p>"
+        },
+        "TagList":{
+          "shape":"TagList",
+          "documentation":"<p>The tags assigned to the data group.</p>"
+        },
+        "DataGroupCreateTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The time when the data group was created, in Universal Coordinated Time (UTC).</p>"
+        },
+        "StorageEncryptionType":{
+          "shape":"StorageEncryptionType",
+          "documentation":"<p>The type of encryption used to protect data at rest in the data group. Possible values:</p> <ul> <li> <p> <code>none</code> – The data group isn't encrypted.</p> </li> <li> <p> <code>sse-rds</code> – The data group is encrypted using an Amazon Web Services owned KMS key.</p> </li> <li> <p> <code>sse-kms</code> – The data group is encrypted using a customer managed KMS key or Amazon Web Services managed KMS key.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Describes a data group. A data group is a container for one or more databases in an Aurora DB cluster that you manage as a single unit.</p> <p>This data type is used as a response element in the <code>CreateDataGroup</code>, <code>DeleteDataGroup</code>, <code>DescribeDataGroups</code>, <code>ModifyDataGroup</code>, and <code>MoveDataGroup</code> actions.</p>",
+      "wrapper":true
+    },
+    "DataGroupArn":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"arn:aws[a-z\\-]*:rds(-[a-z]*)?:[a-z0-9\\-]*:[0-9]*:data-group:dg-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    },
+    "DataGroupDomainIdentifier":{
+      "type":"string",
+      "max":26,
+      "min":26,
+      "pattern":"dg-domain-[a-f0-9]{16}"
+    },
+    "DataGroupEndpointAlreadyExistsFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The specified data group endpoint name is already in use in your Amazon Web Services account in the current Amazon Web Services Region. Specify a different name.</p>",
+      "error":{
+        "code":"DataGroupEndpointAlreadyExistsFault",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DataGroupEndpointName":{
+      "type":"string",
+      "max":63,
+      "min":1,
+      "pattern":"[a-zA-Z][a-zA-Z0-9]*([-][a-zA-Z0-9]+)*"
+    },
+    "DataGroupEndpointNameRequiredFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>You must specify <code>DataGroupEndpointName</code> when you enable the data group endpoint.</p>",
+      "error":{
+        "code":"DataGroupEndpointNameRequiredFault",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DataGroupEndpointQuotaExceededFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The request would result in you exceeding the allowed number of data group endpoints.</p>",
+      "error":{
+        "code":"DataGroupEndpointQuotaExceededFault",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DataGroupIdentifier":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"(arn:aws[a-z\\-]*:rds(-[a-z]*)?:[a-z0-9\\-]*:[0-9]*:data-group:)?dg-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    },
+    "DataGroupList":{
+      "type":"list",
+      "member":{
+        "shape":"DataGroup",
+        "locationName":"DataGroup"
+      }
+    },
+    "DataGroupName":{
+      "type":"string",
+      "max":63,
+      "min":1,
+      "pattern":"[a-zA-Z][a-zA-Z0-9]*([-][a-zA-Z0-9]+)*"
+    },
+    "DataGroupNameInUseFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The specified data group name is already in use on the DB cluster. For a move, the name is in use on the target DB cluster.</p>",
+      "error":{
+        "code":"DataGroupNameInUseFault",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DataGroupNotFoundFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Amazon RDS couldn't find the specified data group. Verify that the data group identifier is correct.</p>",
+      "error":{
+        "code":"DataGroupNotFoundFault",
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DataGroupQuotaExceededFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The DB cluster already has the maximum number of data groups. For a move, the target DB cluster already has the maximum number of data groups.</p>",
+      "error":{
+        "code":"DataGroupQuotaExceededFault",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DataGroupRestoreConfiguration":{
+      "type":"structure",
+      "required":["DataGroupIdentifier"],
+      "members":{
+        "DataGroupIdentifier":{
+          "shape":"DataGroupIdentifier",
+          "documentation":"<p>The identifier of the data group in the source DB cluster snapshot or automated backup.</p>"
+        },
+        "AdditionalEncryptionContext":{
+          "shape":"EncryptionContextMap",
+          "documentation":"<p>An optional set of non-secret key-value pairs that contains additional contextual information about the data. For more information, see <a href=\"https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html#encrypt_context\">Encryption context</a> in the <i>Amazon Web Services Key Management Service Developer Guide</i>.</p>"
+        },
+        "KmsKeyId":{
+          "shape":"KmsKeyIdOrArn",
+          "documentation":"<p>The Amazon Web Services KMS key identifier for the key to use to encrypt the restored data group. The Amazon Web Services KMS key identifier is the key ARN, key ID, alias ARN, or alias name for the KMS key.</p> <p>If you don't specify a KMS key, a data group that has its own KMS key keeps that key, and a data group that uses the KMS key of the DB cluster uses the KMS key of the restored DB cluster.</p>"
+        }
+      },
+      "documentation":"<p>Specifies a data group to restore with a DB cluster, and its encryption settings.</p> <p>This data type is used as a request parameter in the <code>RestoreDBClusterFromSnapshot</code> and <code>RestoreDBClusterToPointInTime</code> actions.</p>"
+    },
+    "DataGroupRestoreConfigurationList":{
+      "type":"list",
+      "member":{
+        "shape":"DataGroupRestoreConfiguration",
+        "locationName":"DataGroupRestoreConfiguration"
+      },
+      "max":100,
+      "min":0
+    },
+    "DataGroupRestoreWindow":{
+      "type":"structure",
+      "members":{
+        "DataGroupIdentifier":{
+          "shape":"DataGroupIdentifier",
+          "documentation":"<p>The identifier of the data group.</p>"
+        },
+        "DBClusterAutomatedBackupsArn":{
+          "shape":"DBClusterAutomatedBackupsArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the automated backup that contains the data group.</p>"
+        },
+        "KmsKeyId":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The Amazon Web Services KMS key ARN for the key used to encrypt the data group.</p>"
+        },
+        "StorageEncryptionType":{
+          "shape":"StorageEncryptionType",
+          "documentation":"<p>The type of encryption used to protect data at rest in the data group. Possible values:</p> <ul> <li> <p> <code>none</code> – The data group isn't encrypted.</p> </li> <li> <p> <code>sse-rds</code> – The data group is encrypted using an Amazon Web Services owned KMS key.</p> </li> <li> <p> <code>sse-kms</code> – The data group is encrypted using a customer managed KMS key or Amazon Web Services managed KMS key.</p> </li> </ul>"
+        },
+        "AdditionalEncryptionContext":{
+          "shape":"EncryptionContextMap",
+          "documentation":"<p>The encryption context for the data group.</p>"
+        },
+        "RestoreWindow":{
+          "shape":"RestoreWindow",
+          "documentation":"<p>The earliest and latest times to which you can restore the data group from the automated backup.</p>"
+        }
+      },
+      "documentation":"<p>Describes a time range to which you can restore a data group from an automated backup of a DB cluster.</p> <p>This data type is used as a response element in the <code>DescribeDataGroupRestoreWindows</code> action.</p>"
+    },
+    "DataGroupRestoreWindowList":{
+      "type":"list",
+      "member":{
+        "shape":"DataGroupRestoreWindow",
+        "locationName":"DataGroupRestoreWindow"
+      }
+    },
+    "DataGroupRestoreWindowNotFoundFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Amazon RDS didn't find a restore window for the specified data group or automated backup. If you specified <code>RestoreToTime</code>, no restore window contains that time.</p>",
+      "error":{
+        "code":"DataGroupRestoreWindowNotFoundFault",
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "DataGroupStatus":{
+      "type":"string",
+      "enum":[
+        "creating",
+        "create-failed",
+        "active",
+        "inaccessible-encryption-credentials",
+        "preparing-for-move",
+        "cancelling-move",
+        "ready-to-move",
+        "move-in-progress",
+        "deleting",
+        "restoring",
+        "modifying"
+      ]
+    },
+    "DataRules":{
+      "type":"string",
+      "max":2097152,
+      "min":1
+    },
     "DatabaseArn":{
       "type":"string",
       "max":2048,
@@ -9583,6 +11336,29 @@
       "type":"structure",
       "members":{
         "BlueGreenDeployment":{"shape":"BlueGreenDeployment"}
+      }
+    },
+    "DeleteBranchMessage":{
+      "type":"structure",
+      "required":[
+        "BranchName",
+        "DBClusterIdentifier"
+      ],
+      "members":{
+        "BranchName":{
+          "shape":"BranchSourceIdentifier",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the branch to delete. The branch must belong to the DB cluster that you specify in <code>DBClusterIdentifier</code>.</p> <p>The following constraints apply to this parameter:</p> <ul> <li> <p>A branch name must contain from 1 to 63 alphanumeric characters or hyphens, and start with a letter.</p> </li> <li> <p>A branch ARN must be the ARN of a branch in your Amazon Web Services account and Amazon Web Services Region.</p> </li> </ul>"
+        },
+        "DBClusterIdentifier":{
+          "shape":"BranchSourceIdentifier",
+          "documentation":"<p>The name of the root DB cluster of the branch.</p> <p>Constraints: Must match the name of an existing DB cluster.</p>"
+        }
+      }
+    },
+    "DeleteBranchResult":{
+      "type":"structure",
+      "members":{
+        "Branch":{"shape":"Branch"}
       }
     },
     "DeleteCustomDBEngineVersionMessage":{
@@ -9625,6 +11401,64 @@
         "DBClusterEndpointIdentifier":{
           "shape":"String",
           "documentation":"<p>The identifier associated with the custom endpoint. This parameter is stored as a lowercase string.</p>"
+        }
+      }
+    },
+    "DeleteDBClusterGroupAutomatedBackupMessage":{
+      "type":"structure",
+      "required":["DBClusterGroupResourceId"],
+      "members":{
+        "DBClusterGroupResourceId":{
+          "shape":"DBClusterGroupResourceId",
+          "documentation":"<p>The resource ID of the DB cluster group whose automated backups you want to delete. The resource ID identifies the backups even after the DB cluster group is deleted.</p>"
+        }
+      }
+    },
+    "DeleteDBClusterGroupAutomatedBackupResult":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroupAutomatedBackup":{
+          "shape":"DBClusterGroupAutomatedBackup",
+          "documentation":"<p>The automated backup of the DB cluster group.</p>"
+        }
+      }
+    },
+    "DeleteDBClusterGroupMessage":{
+      "type":"structure",
+      "required":["DBClusterGroupIdentifier"],
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group to delete.</p>"
+        },
+        "DeleteAutomatedBackups":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to remove the automated backups of the DB cluster group immediately after you delete the DB cluster group. If you keep them, Amazon RDS retains them and you can restore from them with <code>RestoreDBClusterGroupToPointInTime</code>.</p> <p>The default is to remove the automated backups immediately after the DB cluster group is deleted.</p>"
+        }
+      }
+    },
+    "DeleteDBClusterGroupResult":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroup":{"shape":"DBClusterGroup"}
+      }
+    },
+    "DeleteDBClusterGroupSnapshotMessage":{
+      "type":"structure",
+      "required":["DBClusterGroupSnapshotIdentifier"],
+      "members":{
+        "DBClusterGroupSnapshotIdentifier":{
+          "shape":"DBClusterGroupSnapshotIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group snapshot to delete.</p>"
+        }
+      }
+    },
+    "DeleteDBClusterGroupSnapshotResult":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroupSnapshot":{
+          "shape":"DBClusterGroupSnapshot",
+          "documentation":"<p>The DB cluster group snapshot.</p>"
         }
       }
     },
@@ -9836,6 +11670,22 @@
       },
       "documentation":"<p/>"
     },
+    "DeleteDataGroupMessage":{
+      "type":"structure",
+      "required":["DataGroupIdentifier"],
+      "members":{
+        "DataGroupIdentifier":{
+          "shape":"DataGroupIdentifier",
+          "documentation":"<p>The data group to delete. You can specify:</p> <ul> <li> <p>The data group identifier.</p> </li> <li> <p>The data group ARN.</p> </li> </ul>"
+        }
+      }
+    },
+    "DeleteDataGroupResult":{
+      "type":"structure",
+      "members":{
+        "DataGroup":{"shape":"DataGroup"}
+      }
+    },
     "DeleteEventSubscriptionMessage":{
       "type":"structure",
       "required":["SubscriptionName"],
@@ -9986,6 +11836,44 @@
         }
       }
     },
+    "DescribeBranchesMessage":{
+      "type":"structure",
+      "members":{
+        "BranchName":{
+          "shape":"BranchSourceIdentifier",
+          "documentation":"<p>The branch to describe. If you specify it, the response includes only that branch.</p> <p>Specify either the Amazon Resource Name (ARN) of the branch, or the name of the branch together with <code>DBClusterIdentifier</code>.</p> <p>The following constraints apply to this parameter:</p> <ul> <li> <p>A branch name must contain from 1 to 63 alphanumeric characters or hyphens, and start with a letter.</p> </li> <li> <p>A branch ARN must be the ARN of a branch in your Amazon Web Services account and Amazon Web Services Region.</p> </li> </ul>"
+        },
+        "DBClusterIdentifier":{
+          "shape":"BranchSourceIdentifier",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of a root DB cluster. If you specify it, the response includes only branches of that DB cluster.</p> <p>Constraints: A DB cluster ARN must be the ARN of a DB cluster in your Amazon Web Services account and Amazon Web Services Region.</p>"
+        },
+        "Filters":{
+          "shape":"FilterList",
+          "documentation":"<p>A filter that specifies one or more branches to describe.</p> <p>Supported Filters:</p> <ul> <li> <p> <code>root-db-cluster-identifier</code> – Accepts DB cluster names and DB cluster Amazon Resource Names (ARNs). The results list only includes branches of these DB clusters.</p> </li> <li> <p> <code>source-branch</code> – Accepts branch names and branch ARNs. The results list only includes branches created from these branches.</p> </li> <li> <p> <code>status</code> – Accepts branch statuses. The results list only includes branches with these statuses. For the valid values, see <code>Status</code> in <code>Branch</code>.</p> </li> </ul> <p>Each filter accepts up to 100 values.</p>"
+        },
+        "Marker":{
+          "shape":"Marker",
+          "documentation":"<p>An optional pagination token from a previous <code>DescribeBranches</code> response. If you specify it, the response includes only records beyond the marker, up to the value that you specify in <code>MaxRecords</code>.</p>"
+        },
+        "MaxRecords":{
+          "shape":"MaxRecords",
+          "documentation":"<p>The maximum number of records to include in the response. If more records exist than the <code>MaxRecords</code> value that you specify, the response includes a pagination token called a marker that you can use to retrieve the remaining results.</p> <p>Default: 100</p> <p>Constraints: Minimum 20, maximum 100</p>"
+        }
+      }
+    },
+    "DescribeBranchesResponse":{
+      "type":"structure",
+      "members":{
+        "Branches":{
+          "shape":"BranchList",
+          "documentation":"<p>A list of branches.</p>"
+        },
+        "Marker":{
+          "shape":"Marker",
+          "documentation":"<p>A pagination token. To get the next page of results, specify it as <code>Marker</code> in your next <code>DescribeBranches</code> request.</p>"
+        }
+      }
+    },
     "DescribeCertificatesMessage":{
       "type":"structure",
       "members":{
@@ -10119,6 +12007,162 @@
         }
       }
     },
+    "DescribeDBClusterGroupAutomatedBackupMembersMessage":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group.</p>"
+        },
+        "DBClusterGroupResourceId":{
+          "shape":"DBClusterGroupResourceId",
+          "documentation":"<p>The resource ID of the DB cluster group. Use the resource ID for a DB cluster group that was deleted.</p>"
+        },
+        "DBClusterResourceId":{
+          "shape":"DBClusterResourceId",
+          "documentation":"<p>The resource ID of a DB cluster. If you specify it, Amazon RDS returns only the backup members for that DB cluster.</p>"
+        },
+        "RestoreToTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The point in time for which to list the member DB clusters, in Universal Coordinated Time (UTC). Amazon RDS returns the DB clusters that were members of the DB cluster group at that time.</p> <p>This parameter is required.</p> <p>Constraints: Must be within the restore window of the automated backups of the DB cluster group.</p>"
+        },
+        "MaxRecords":{
+          "shape":"DBClusterGroupMaxRecords",
+          "documentation":"<p>The maximum number of records to include in the response. If more records exist than the specified <code>MaxRecords</code> value, the response includes a pagination token called a marker that you can use to retrieve the remaining results.</p> <p>Default: If you don't specify this parameter, the response includes up to 100 records.</p> <p>Constraints: Minimum 20, maximum 100.</p>"
+        },
+        "Marker":{
+          "shape":"DBClusterGroupMarker",
+          "documentation":"<p>An optional pagination token provided by a previous <code>DescribeDBClusterGroupAutomatedBackupMembers</code> request. If this parameter is specified, the response includes only records beyond the marker, up to the value specified by <code>MaxRecords</code>.</p>"
+        }
+      }
+    },
+    "DescribeDBClusterGroupAutomatedBackupMembersResponse":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroupAutomatedBackupMembers":{
+          "shape":"DBClusterGroupAutomatedBackupMemberList",
+          "documentation":"<p>A list of the DB clusters that are covered by the automated backups of the DB cluster group.</p>"
+        },
+        "Marker":{
+          "shape":"DBClusterGroupMarker",
+          "documentation":"<p>A pagination token that can be used in a later <code>DescribeDBClusterGroupAutomatedBackupMembers</code> request.</p>"
+        }
+      }
+    },
+    "DescribeDBClusterGroupAutomatedBackupsMessage":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The user-supplied identifier of the DB cluster group. If you specify it, Amazon RDS returns the automated backups of DB cluster groups with this identifier, including retained automated backups of deleted DB cluster groups.</p> <p>You can't specify both <code>DBClusterGroupIdentifier</code> and <code>DBClusterGroupResourceId</code>.</p>"
+        },
+        "DBClusterGroupResourceId":{
+          "shape":"DBClusterGroupResourceId",
+          "documentation":"<p>The resource ID of the DB cluster group. Use the resource ID for a DB cluster group that was deleted.</p>"
+        },
+        "Filters":{
+          "shape":"FilterList",
+          "documentation":"<p>A filter that specifies one or more automated backups to describe.</p>"
+        },
+        "MaxRecords":{
+          "shape":"DBClusterGroupMaxRecords",
+          "documentation":"<p>The maximum number of records to include in the response. If more records exist than the specified <code>MaxRecords</code> value, the response includes a pagination token called a marker that you can use to retrieve the remaining results.</p> <p>Default: If you don't specify this parameter, the response includes up to 100 records.</p> <p>Constraints: Minimum 20, maximum 100.</p>"
+        },
+        "Marker":{
+          "shape":"DBClusterGroupMarker",
+          "documentation":"<p>An optional pagination token provided by a previous <code>DescribeDBClusterGroupAutomatedBackups</code> request. If this parameter is specified, the response includes only records beyond the marker, up to the value specified by <code>MaxRecords</code>.</p>"
+        }
+      }
+    },
+    "DescribeDBClusterGroupAutomatedBackupsResponse":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroupAutomatedBackups":{
+          "shape":"DBClusterGroupAutomatedBackupList",
+          "documentation":"<p>A list of automated backups of DB cluster groups.</p>"
+        },
+        "Marker":{
+          "shape":"DBClusterGroupMarker",
+          "documentation":"<p>A pagination token that can be used in a later <code>DescribeDBClusterGroupAutomatedBackups</code> request.</p>"
+        }
+      }
+    },
+    "DescribeDBClusterGroupSnapshotsMessage":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of a DB cluster group. If you specify it, Amazon RDS returns only snapshots of that DB cluster group.</p>"
+        },
+        "DBClusterGroupSnapshotIdentifier":{
+          "shape":"DBClusterGroupSnapshotIdentifier",
+          "documentation":"<p>The identifier of a DB cluster group snapshot. If you specify it, Amazon RDS returns only information about that snapshot.</p>"
+        },
+        "SnapshotType":{
+          "shape":"DBClusterGroupSnapshotType",
+          "documentation":"<p>The type of DB cluster group snapshots to return.</p> <p>Valid Values:</p> <ul> <li> <p> <code>manual</code> - Snapshots that you created.</p> </li> <li> <p> <code>automated</code> - Snapshots that Amazon RDS created as automated backups.</p> </li> <li> <p> <code>awsbackup</code> - Snapshots that Amazon Web Services Backup created.</p> </li> </ul>"
+        },
+        "MaxRecords":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The maximum number of records to include in the response. If more records exist than the specified <code>MaxRecords</code> value, the response includes a pagination token called a marker that you can use to retrieve the remaining results.</p> <p>Default: If you don't specify this parameter, the response includes up to 100 records.</p> <p>Constraints: Minimum 20, maximum 100.</p>"
+        },
+        "Marker":{
+          "shape":"String",
+          "documentation":"<p>An optional pagination token provided by a previous <code>DescribeDBClusterGroupSnapshots</code> request. If this parameter is specified, the response includes only records beyond the marker, up to the value specified by <code>MaxRecords</code>.</p>"
+        },
+        "Filters":{
+          "shape":"FilterList",
+          "documentation":"<p>A filter that specifies one or more DB cluster group snapshots to describe.</p>"
+        }
+      }
+    },
+    "DescribeDBClusterGroupSnapshotsResponse":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroupSnapshots":{
+          "shape":"DBClusterGroupSnapshotList",
+          "documentation":"<p>A list of DB cluster group snapshots.</p>"
+        },
+        "Marker":{
+          "shape":"String",
+          "documentation":"<p>A pagination token that can be used in a later <code>DescribeDBClusterGroupSnapshots</code> request.</p>"
+        }
+      }
+    },
+    "DescribeDBClusterGroupsMessage":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of a DB cluster group. If you specify it, Amazon RDS returns only information about that DB cluster group.</p>"
+        },
+        "Filters":{
+          "shape":"FilterList",
+          "documentation":"<p>A filter that specifies one or more DB cluster groups to describe.</p>"
+        },
+        "MaxRecords":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The maximum number of records to include in the response. If more records exist than the specified <code>MaxRecords</code> value, the response includes a pagination token called a marker that you can use to retrieve the remaining results.</p> <p>Default: If you don't specify this parameter, the response includes up to 100 records.</p> <p>Constraints: Minimum 20, maximum 100.</p>"
+        },
+        "Marker":{
+          "shape":"String",
+          "documentation":"<p>An optional pagination token provided by a previous <code>DescribeDBClusterGroups</code> request. If this parameter is specified, the response includes only records beyond the marker, up to the value specified by <code>MaxRecords</code>.</p>"
+        }
+      }
+    },
+    "DescribeDBClusterGroupsResponse":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroups":{
+          "shape":"DBClusterGroupList",
+          "documentation":"<p>A list of DB cluster groups.</p>"
+        },
+        "Marker":{
+          "shape":"String",
+          "documentation":"<p>A pagination token that can be used in a later <code>DescribeDBClusterGroups</code> request.</p>"
+        }
+      }
+    },
     "DescribeDBClusterParameterGroupsMessage":{
       "type":"structure",
       "members":{
@@ -10183,6 +12227,40 @@
       "type":"structure",
       "members":{
         "DBClusterSnapshotAttributesResult":{"shape":"DBClusterSnapshotAttributesResult"}
+      }
+    },
+    "DescribeDBClusterSnapshotDataGroupsMessage":{
+      "type":"structure",
+      "members":{
+        "DBClusterSnapshotIdentifier":{
+          "shape":"String",
+          "documentation":"<p>The identifier of a DB cluster snapshot. If you specify this parameter, Amazon RDS returns only the data groups in that DB cluster snapshot.</p>"
+        },
+        "DataGroupIdentifier":{
+          "shape":"DataGroupIdentifier",
+          "documentation":"<p>The identifier of a data group. If you specify this parameter, Amazon RDS returns only the DB cluster snapshots that contain that data group.</p>"
+        },
+        "MaxRecords":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The maximum number of records to include in the response. If more records exist than the specified <code>MaxRecords</code> value, the response includes a pagination token called a marker that you can use to retrieve the remaining results.</p> <p>Default: 100</p> <p>Constraints: Minimum 20, maximum 100.</p>"
+        },
+        "Marker":{
+          "shape":"Marker",
+          "documentation":"<p>An optional pagination token provided by a previous <code>DescribeDBClusterSnapshotDataGroups</code> request. If this parameter is specified, the response includes only records beyond the marker, up to the value specified by <code>MaxRecords</code>.</p>"
+        }
+      }
+    },
+    "DescribeDBClusterSnapshotDataGroupsResponse":{
+      "type":"structure",
+      "members":{
+        "DBClusterSnapshotDataGroups":{
+          "shape":"DBClusterSnapshotDataGroupsList",
+          "documentation":"<p>A list of the data groups in DB cluster snapshots.</p>"
+        },
+        "Marker":{
+          "shape":"Marker",
+          "documentation":"<p>A pagination token that can be used in a later <code>DescribeDBClusterSnapshotDataGroups</code> request.</p>"
+        }
       }
     },
     "DescribeDBClusterSnapshotsMessage":{
@@ -10856,6 +12934,82 @@
         }
       },
       "documentation":"<p/>"
+    },
+    "DescribeDataGroupRestoreWindowsMessage":{
+      "type":"structure",
+      "members":{
+        "DataGroupIdentifier":{
+          "shape":"DataGroupIdentifier",
+          "documentation":"<p>The data group to return restore windows for. You can specify:</p> <ul> <li> <p>The data group identifier.</p> </li> <li> <p>The data group ARN.</p> </li> </ul>"
+        },
+        "DBClusterAutomatedBackupsArn":{
+          "shape":"DBClusterAutomatedBackupsArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the automated backup of the DB cluster to return data group restore windows for.</p> <p>If you specify this parameter, you must also specify <code>RestoreToTime</code>.</p>"
+        },
+        "RestoreToTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The time to return restore windows for, in Universal Coordinated Time (UTC).</p> <p>If you specify <code>DataGroupIdentifier</code>, Amazon RDS returns the restore window of the data group that contains this time. If you specify <code>DBClusterAutomatedBackupsArn</code>, Amazon RDS returns the data groups that the automated backup contains at this time.</p> <p>Required if you specify <code>DBClusterAutomatedBackupsArn</code>.</p>"
+        },
+        "MaxRecords":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The maximum number of records to include in the response. If more records exist than the specified <code>MaxRecords</code> value, the response includes a pagination token called a marker that you can use to retrieve the remaining results.</p> <p>Default: 100</p> <p>Constraints: Minimum 20, maximum 100.</p>"
+        },
+        "Marker":{
+          "shape":"Marker",
+          "documentation":"<p>An optional pagination token provided by a previous <code>DescribeDataGroupRestoreWindows</code> request. If this parameter is specified, the response includes only records beyond the marker, up to the value specified by <code>MaxRecords</code>.</p>"
+        }
+      }
+    },
+    "DescribeDataGroupRestoreWindowsResponse":{
+      "type":"structure",
+      "members":{
+        "DataGroupRestoreWindows":{
+          "shape":"DataGroupRestoreWindowList",
+          "documentation":"<p>A list of data group restore windows.</p>"
+        },
+        "Marker":{
+          "shape":"Marker",
+          "documentation":"<p>A pagination token that can be used in a later <code>DescribeDataGroupRestoreWindows</code> request.</p>"
+        }
+      }
+    },
+    "DescribeDataGroupsMessage":{
+      "type":"structure",
+      "members":{
+        "DataGroupIdentifier":{
+          "shape":"DataGroupIdentifier",
+          "documentation":"<p>The data group to describe. If you specify this parameter, Amazon RDS returns only information about that data group. You can specify:</p> <ul> <li> <p>The data group identifier.</p> </li> <li> <p>The data group ARN.</p> </li> </ul>"
+        },
+        "DBClusterIdentifier":{
+          "shape":"DBClusterIdentifier",
+          "documentation":"<p>The identifier of a DB cluster. If you specify this parameter, Amazon RDS returns only the data groups in that DB cluster.</p>"
+        },
+        "Filters":{
+          "shape":"FilterList",
+          "documentation":"<p>A filter that specifies one or more data groups to describe.</p> <p>Supported Filters:</p> <ul> <li> <p> <code>datagroup-id</code> – Accepts data group identifiers. The results list only includes information about the data groups identified by these identifiers.</p> </li> <li> <p> <code>datagroup-name</code> – Accepts data group names. The results list only includes information about the data groups with these names.</p> </li> <li> <p> <code>db-cluster-id</code> – Accepts DB cluster identifiers and DB cluster Amazon Resource Names (ARNs). The results list only includes information about the data groups in the DB clusters identified by these ARNs or identifiers.</p> </li> <li> <p> <code>target-db-cluster-id</code> – Accepts DB cluster identifiers and DB cluster ARNs. The results list only includes information about the data groups that are being moved to the DB clusters identified by these ARNs or identifiers.</p> </li> <li> <p> <code>datagroup-status</code> – Accepts data group statuses. The results list only includes information about the data groups with these statuses.</p> </li> </ul>"
+        },
+        "MaxRecords":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The maximum number of records to include in the response. If more records exist than the specified <code>MaxRecords</code> value, the response includes a pagination token called a marker that you can use to retrieve the remaining results.</p> <p>Default: 100</p> <p>Constraints: Minimum 20, maximum 100.</p>"
+        },
+        "Marker":{
+          "shape":"Marker",
+          "documentation":"<p>An optional pagination token provided by a previous <code>DescribeDataGroups</code> request. If this parameter is specified, the response includes only records beyond the marker, up to the value specified by <code>MaxRecords</code>.</p>"
+        }
+      }
+    },
+    "DescribeDataGroupsResponse":{
+      "type":"structure",
+      "members":{
+        "DataGroups":{
+          "shape":"DataGroupList",
+          "documentation":"<p>A list of data groups.</p>"
+        },
+        "Marker":{
+          "shape":"Marker",
+          "documentation":"<p>A pagination token that can be used in a later <code>DescribeDataGroups</code> request.</p>"
+        }
+      }
     },
     "DescribeEngineDefaultClusterParametersMessage":{
       "type":"structure",
@@ -11695,6 +13849,12 @@
       "type":"list",
       "member":{"shape":"String"}
     },
+    "EngineVersion":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z0-9_.-]+"
+    },
     "Event":{
       "type":"structure",
       "members":{
@@ -12345,6 +14505,17 @@
       },
       "exception":true
     },
+    "InsufficientCapacityFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>There isn't enough capacity to create the branch. Try again later.</p>",
+      "error":{
+        "code":"InsufficientCapacity",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
     "InsufficientDBClusterCapacityFault":{
       "type":"structure",
       "members":{},
@@ -12415,6 +14586,14 @@
           "documentation":"<p>The current status of the integration.</p>"
         },
         "Tags":{"shape":"TagList"},
+        "ErrorMessage":{
+          "shape":"String",
+          "documentation":"<p>A message describing any error that occurred for the integration.</p>"
+        },
+        "IntegrationCreateTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The time when the integration was created, in Universal Coordinated Time (UTC).</p>"
+        },
         "DataFilter":{
           "shape":"DataFilter",
           "documentation":"<p>Data filters for the integration. These filters determine which tables from the source database are sent to the target Amazon Redshift data warehouse. </p>"
@@ -12423,6 +14602,10 @@
           "shape":"IntegrationDescription",
           "documentation":"<p>A description of the integration.</p>"
         },
+        "DataRules":{
+          "shape":"DataRules",
+          "documentation":"<p>Data rules for the integration, provided as a JSON string.</p>"
+        },
         "CreateTime":{
           "shape":"TStamp",
           "documentation":"<p>The time when the integration was created, in Universal Coordinated Time (UTC).</p>"
@@ -12430,6 +14613,10 @@
         "Errors":{
           "shape":"IntegrationErrorList",
           "documentation":"<p>Any errors associated with the integration.</p>"
+        },
+        "Statistics":{
+          "shape":"IntegrationStatistics",
+          "documentation":"<p>Replication statistics for the integration. The service returns this field only for integrations with an Amazon S3 Tables target, and only when you describe a single integration.</p>"
         }
       },
       "documentation":"<p>A zero-ETL integration with Amazon Redshift.</p>"
@@ -12531,6 +14718,28 @@
       },
       "exception":true
     },
+    "IntegrationStatistics":{
+      "type":"structure",
+      "members":{
+        "ReplicationLagMilliseconds":{
+          "shape":"LongOptional",
+          "documentation":"<p>The replication lag, in milliseconds, between the source and the Amazon S3 Tables target.</p>"
+        },
+        "TablesReplicating":{
+          "shape":"LongOptional",
+          "documentation":"<p>The number of tables that the integration is currently replicating.</p>"
+        },
+        "TablesErrored":{
+          "shape":"LongOptional",
+          "documentation":"<p>The number of tables that are in an error state.</p>"
+        },
+        "TablesDropped":{
+          "shape":"LongOptional",
+          "documentation":"<p>The number of tables that the integration has dropped from replication.</p>"
+        }
+      },
+      "documentation":"<p>Statistics for an integration with an Amazon S3 Tables target, such as replication lag and table counts. The service returns them only when you describe a single integration.</p>"
+    },
     "IntegrationStatus":{
       "type":"string",
       "enum":[
@@ -12549,6 +14758,28 @@
       "documentation":"<p>The blue/green deployment can't be switched over or deleted because there is an invalid configuration in the green environment.</p>",
       "error":{
         "code":"InvalidBlueGreenDeploymentStateFault",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "InvalidBranchSourceFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>You can't create a branch from the specified source because its configuration doesn't support branches.</p>",
+      "error":{
+        "code":"InvalidBranchSource",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "InvalidBranchStateFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The branch isn't in a valid state for the operation.</p>",
+      "error":{
+        "code":"InvalidBranchState",
         "httpStatusCode":400,
         "senderFault":true
       },
@@ -12604,6 +14835,39 @@
       "documentation":"<p>The requested operation can't be performed on the endpoint while the endpoint is in this state.</p>",
       "error":{
         "code":"InvalidDBClusterEndpointStateFault",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "InvalidDBClusterGroupAutomatedBackupStateFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The automated backup of the DB cluster group isn't in a valid state.</p>",
+      "error":{
+        "code":"InvalidDBClusterGroupAutomatedBackupState",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "InvalidDBClusterGroupSnapshotStateFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The DB cluster group snapshot isn't in a valid state.</p>",
+      "error":{
+        "code":"InvalidDBClusterGroupSnapshotState",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "InvalidDBClusterGroupStateFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The DB cluster group isn't in a valid state.</p>",
+      "error":{
+        "code":"InvalidDBClusterGroupState",
         "httpStatusCode":400,
         "senderFault":true
       },
@@ -12747,6 +15011,17 @@
       "documentation":"<p>The DB subnet isn't in the <i>available</i> state.</p>",
       "error":{
         "code":"InvalidDBSubnetStateFault",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "InvalidDataGroupStateFault":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The data group isn't in a valid state for the requested operation. Wait until the data group is in a valid state and try again.</p>",
+      "error":{
+        "code":"InvalidDataGroupStateFault",
         "httpStatusCode":400,
         "senderFault":true
       },
@@ -12909,6 +15184,12 @@
       "type":"list",
       "member":{"shape":"String"}
     },
+    "KmsKeyArn":{
+      "type":"string",
+      "max":2048,
+      "min":1,
+      "pattern":"arn:aws[a-z-]*:kms:[a-z0-9-]*:[0-9]*:key/.*"
+    },
     "KmsKeyIdOrArn":{
       "type":"string",
       "max":2048,
@@ -12983,6 +15264,12 @@
       "type":"long",
       "box":true
     },
+    "MaintenanceWindow":{
+      "type":"string",
+      "max":32,
+      "min":1,
+      "pattern":"[a-zA-Z0-9:\\-]+"
+    },
     "MajorEngineVersion":{
       "type":"string",
       "max":50,
@@ -13034,6 +15321,80 @@
       "box":true,
       "max":100,
       "min":20
+    },
+    "MemberClusterOverride":{
+      "type":"structure",
+      "required":["SourceDBClusterResourceId"],
+      "members":{
+        "SourceDBClusterResourceId":{
+          "shape":"DBClusterResourceId",
+          "documentation":"<p>The resource ID of the source DB cluster that these settings apply to.</p>"
+        },
+        "DBClusterIdentifier":{
+          "shape":"DBClusterIdentifier",
+          "documentation":"<p>The identifier of the DB cluster that is created from the source DB cluster.</p> <p>Default: The identifier of the source DB cluster, followed by a hyphen and the last five characters of the identifier of the restored DB cluster group, in lowercase. If that identifier is already in use, Amazon RDS appends <code>-1</code>, <code>-2</code>, and so on.</p>"
+        },
+        "ProvisioningConfiguration":{
+          "shape":"MemberClusterProvisioningConfiguration",
+          "documentation":"<p>The settings to use for this DB cluster instead of <code>MemberClusterProvisioningConfiguration</code>.</p>"
+        }
+      },
+      "documentation":"<p>Settings for a specific DB cluster that is created when you restore a DB cluster group.</p>"
+    },
+    "MemberClusterOverrideList":{
+      "type":"list",
+      "member":{
+        "shape":"MemberClusterOverride",
+        "locationName":"MemberClusterOverride"
+      }
+    },
+    "MemberClusterProvisioningConfiguration":{
+      "type":"structure",
+      "members":{
+        "CopyTagsToSnapshot":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to copy all tags from the DB cluster to snapshots of the DB cluster.</p> <p>Default: <code>false</code> </p>"
+        },
+        "DBSubnetGroupName":{
+          "shape":"SubnetGroupName",
+          "documentation":"<p>The name of the DB subnet group to use for the DB cluster.</p> <p>Constraints: If supplied, must match the name of an existing DB subnet group.</p> <p>Example: <code>mydbsubnetgroup</code> </p>"
+        },
+        "DeletionProtection":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether the DB cluster has deletion protection enabled. The DB cluster can't be deleted when deletion protection is enabled.</p> <p>Default: <code>false</code> </p>"
+        },
+        "EngineLifecycleSupport":{
+          "shape":"String",
+          "documentation":"<p>The life cycle type for the DB cluster.</p> <p>Valid Values:</p> <ul> <li> <p> <code>open-source-rds-extended-support</code> - The DB cluster is enrolled in Amazon RDS Extended Support.</p> </li> <li> <p> <code>open-source-rds-extended-support-disabled</code> - The DB cluster isn't enrolled in Amazon RDS Extended Support.</p> </li> </ul> <p>Default: <code>open-source-rds-extended-support</code> </p>"
+        },
+        "KmsKeyId":{
+          "shape":"KmsKeyIdOrArn",
+          "documentation":"<p>The Amazon Web Services KMS key identifier to use to encrypt the DB cluster.</p> <p>Default: The KMS key that encrypts the source. For <code>RestoreDBClusterGroupFromSnapshot</code>, that's the key of the member DB cluster snapshot. For <code>RestoreDBClusterGroupToPointInTime</code>, it's the key of the source DB cluster.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>Tags to assign to the DB cluster.</p>"
+        },
+        "TagSpecifications":{
+          "shape":"TagSpecificationList",
+          "documentation":"<p>Tags to assign to resources associated with the DB cluster.</p>"
+        }
+      },
+      "documentation":"<p>Settings for the DB clusters that are created when you restore a DB cluster group.</p> <p>A setting in <code>MemberClusterOverride</code> takes precedence over the same setting in <code>MemberClusterProvisioningConfiguration</code>. A setting that you specify in neither has the default that Amazon RDS uses when it restores a single DB cluster from the source.</p>"
+    },
+    "MembershipInterval":{
+      "type":"structure",
+      "members":{
+        "Start":{
+          "shape":"TStamp",
+          "documentation":"<p>The time when the DB cluster joined the DB cluster group.</p>"
+        },
+        "End":{
+          "shape":"TStamp",
+          "documentation":"<p>The time when the DB cluster left the DB cluster group. This element is absent if the DB cluster is still a member.</p>"
+        }
+      },
+      "documentation":"<p>The time interval during which a DB cluster was a member of a DB cluster group.</p>"
     },
     "Metric":{
       "type":"structure",
@@ -13310,6 +15671,66 @@
         }
       }
     },
+    "ModifyDBClusterGroupMessage":{
+      "type":"structure",
+      "required":["DBClusterGroupIdentifier"],
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group to modify.</p>"
+        },
+        "PreferredMaintenanceWindow":{
+          "shape":"String",
+          "documentation":"<p>The weekly time range during which system maintenance can occur for the DB cluster group, in Universal Coordinated Time (UTC).</p> <p>Format: <code>ddd:hh24:mi-ddd:hh24:mi</code> </p> <p>Valid Days: Mon, Tue, Wed, Thu, Fri, Sat, Sun.</p> <p>Constraints: Must be at least 30 minutes. Must not overlap the preferred backup window.</p> <p>The maintenance window of the DB cluster group can overlap the maintenance windows of its member DB clusters.</p>"
+        },
+        "PreferredBackupWindow":{
+          "shape":"String",
+          "documentation":"<p>The daily time range during which automated backups are created for the DB cluster group, in Universal Coordinated Time (UTC).</p> <p>Format: <code>hh24:mi-hh24:mi</code> </p> <p>Constraints: Must be at least 30 minutes. Must not overlap the preferred maintenance window of the DB cluster group or the preferred maintenance window of any member DB cluster.</p>"
+        },
+        "BackupRetentionPeriod":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The number of days for which automated backups of the DB cluster group are retained.</p> <p>Constraints: Must be a value from 1 to 35. Can't be greater than the backup retention period of any member DB cluster.</p>"
+        },
+        "CopyTagsToSnapshot":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to copy all tags from the DB cluster group to snapshots of the DB cluster group. The default is not to copy them.</p>"
+        },
+        "DeletionProtection":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether the DB cluster group has deletion protection enabled. You can't delete the DB cluster group when deletion protection is enabled. By default, deletion protection isn't enabled.</p>"
+        },
+        "EnableRouting":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to enable or disable routing for the DB cluster group.</p> <p>When you enable routing, you must specify <code>VpcSubnetIds</code> in <code>RoutingEndpointConfiguration</code>.</p>"
+        },
+        "RoutingEndpointConfiguration":{
+          "shape":"RoutingEndpointConfiguration",
+          "documentation":"<p>The settings of the routing endpoint. Specify this parameter with <code>EnableRouting</code> set to <code>true</code>, including <code>VpcSubnetIds</code>, or to change <code>Parameters</code> while routing is enabled.</p>"
+        },
+        "EngineVersion":{
+          "shape":"String",
+          "documentation":"<p>The engine version to upgrade the member DB clusters of the DB cluster group to. Until the upgrade is applied, the version is shown in the <code>PendingModifiedValues</code> of the DB cluster group.</p>"
+        },
+        "ApplyImmediately":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to apply the engine version upgrade as soon as possible, regardless of the <code>PreferredMaintenanceWindow</code> setting for the DB cluster group. If this parameter is disabled, the upgrade is applied during the next maintenance window.</p> <p>Default: <code>false</code> </p>"
+        },
+        "AdminUsername":{
+          "shape":"String",
+          "documentation":"<p>The name of the admin user that the routing endpoint uses to connect to the member DB clusters.</p> <p>If you specify <code>AdminUsername</code>, you must also specify <code>AdminUserPassword</code>.</p> <p>Default: None. An admin user is required when you enable routing.</p>"
+        },
+        "AdminUserPassword":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The password for the admin user that the routing endpoint uses to connect to the member DB clusters.</p> <p>If you specify <code>AdminUserPassword</code>, you must also specify <code>AdminUsername</code>.</p> <p>Default: None. An admin user is required when you enable routing.</p>"
+        }
+      }
+    },
+    "ModifyDBClusterGroupResult":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroup":{"shape":"DBClusterGroup"}
+      }
+    },
     "ModifyDBClusterMessage":{
       "type":"structure",
       "required":["DBClusterIdentifier"],
@@ -13514,9 +15935,19 @@
         "DBSubnetGroupName":{
           "shape":"String",
           "documentation":"<p>The DB subnet group for the DB cluster.</p> <p>Specify this parameter for one of these purposes:</p> <ul> <li> <p>To move an Aurora MySQL or Aurora PostgreSQL DB cluster that uses VPC networking to a different DB subnet group. The new DB subnet group can be in the same VPC or in a different VPC.</p> </li> <li> <p>To enable VPC networking for an Aurora PostgreSQL DB cluster that uses an internet access gateway. Set <code>EnableVPCNetworking</code> to <code>true</code> and <code>EnableInternetAccessGateway</code> to <code>false</code>.</p> </li> </ul> <p>When you move a DB cluster to a different DB subnet group, you don't need to set <code>EnableVPCNetworking</code>. If you set it to <code>false</code>, Aurora rejects the request. Security groups in <code>VpcSecurityGroupIds</code> must belong to the VPC of the new DB subnet group. If you don't specify <code>VpcSecurityGroupIds</code>, the DB cluster uses the default security group of that VPC. If you don't specify <code>NetworkType</code>, the DB cluster uses <code>IPV4</code>. Both defaults apply even if the DB cluster stays in the same VPC.</p> <p>An outage occurs during the move. The DB cluster uses VPC networking before, during, and after the move, and the move doesn't turn on an internet access gateway. If you specify the DB subnet group that the DB cluster already uses, the DB cluster isn't moved. The change is applied during the next maintenance window unless <code>ApplyImmediately</code> is enabled.</p> <p>Aurora rejects the move if the DB cluster:</p> <ul> <li> <p>Is a member of an Aurora global database.</p> </li> <li> <p>Uses Aurora Limitless Database.</p> </li> <li> <p>Is a cross-Region or in-Region read replica, or is the source of one. Aurora Replicas in the DB cluster don't block the move.</p> </li> <li> <p>Has enhanced binlog (Aurora MySQL), enhanced logical replication (Aurora PostgreSQL), or Babelfish turned on.</p> </li> <li> <p>Is a target of an RDS Proxy.</p> </li> <li> <p>Is part of a blue/green deployment.</p> </li> <li> <p>Is the source of a zero-ETL integration.</p> </li> <li> <p>Has a database activity stream that isn't stopped.</p> </li> </ul> <p>The move also fails if the DB cluster is switching to a different DB cluster parameter group, or if a change to enhanced binlog, enhanced logical replication, or Babelfish is pending in its DB cluster parameter group. Apply the change, and reboot if required, before you move the DB cluster.</p> <p>If the move fails, Aurora returns the DB cluster to its original DB subnet group and cancels the change. To try again, call <code>ModifyDBCluster</code> again.</p> <p>Aurora can't always return the DB cluster. If the move fails after Aurora starts to update the DB cluster endpoints, or if the rollback fails, the change doesn't complete. If Aurora can't restore the original network configuration, the DB instances in the DB cluster enter the <code>incompatible-network</code> state. In these cases, contact Amazon Web Services Support.</p> <p>Valid for Cluster Type: Aurora DB clusters only</p> <p>Default: If you don't specify this parameter when you enable VPC networking, the DB cluster uses the default DB subnet group for your Amazon Web Services account.</p> <p>Constraints: The DB subnet group must contain a subnet in each Availability Zone that the DB instances in the DB cluster are located in.</p> <p>Example: <code>mydbsubnetgroup</code> </p>"
+        },
+        "DBClusterGroupUpgradeWave":{
+          "shape":"ModifyDBClusterMessageDBClusterGroupUpgradeWaveInteger",
+          "documentation":"<p>The upgrade wave of the DB cluster in its DB cluster group. When the DB cluster group is upgraded, Amazon RDS upgrades its member DB clusters in waves, in ascending order of wave number.</p> <p>You can set this only for a DB cluster that belongs to a DB cluster group.</p> <p>Constraints: Must be a value from 1 to 10.</p>"
         }
       },
       "documentation":"<p/>"
+    },
+    "ModifyDBClusterMessageDBClusterGroupUpgradeWaveInteger":{
+      "type":"integer",
+      "box":true,
+      "max":10,
+      "min":1
     },
     "ModifyDBClusterParameterGroupMessage":{
       "type":"structure",
@@ -14109,6 +16540,30 @@
         "DBSubnetGroup":{"shape":"DBSubnetGroup"}
       }
     },
+    "ModifyDataGroupMessage":{
+      "type":"structure",
+      "required":["DataGroupIdentifier"],
+      "members":{
+        "DataGroupIdentifier":{
+          "shape":"DataGroupIdentifier",
+          "documentation":"<p>The data group to modify. You can specify:</p> <ul> <li> <p>The data group identifier.</p> </li> <li> <p>The data group ARN.</p> </li> </ul>"
+        },
+        "EnableEndpoint":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to enable the data group endpoint. To enable the endpoint, specify <code>true</code> and <code>DataGroupEndpointName</code>. To disable it, specify <code>false</code>.</p>"
+        },
+        "DataGroupEndpointName":{
+          "shape":"DataGroupEndpointName",
+          "documentation":"<p>The name of the data group endpoint. The name must be unique in your Amazon Web Services account in the current Amazon Web Services Region.</p> <p>To rename an existing endpoint, specify the new name without <code>EnableEndpoint</code>.</p>"
+        }
+      }
+    },
+    "ModifyDataGroupResult":{
+      "type":"structure",
+      "members":{
+        "DataGroup":{"shape":"DataGroup"}
+      }
+    },
     "ModifyEventSubscriptionMessage":{
       "type":"structure",
       "required":["SubscriptionName"],
@@ -14193,6 +16648,10 @@
         "Description":{
           "shape":"IntegrationDescription",
           "documentation":"<p>A new description for the integration.</p>"
+        },
+        "DataRules":{
+          "shape":"DataRules",
+          "documentation":"<p>New data rules for the integration, provided as a JSON string. Data rules define how data is processed for the integration.</p>"
         }
       }
     },
@@ -14266,6 +16725,41 @@
       "type":"structure",
       "members":{
         "TenantDatabase":{"shape":"TenantDatabase"}
+      }
+    },
+    "MoveDataGroupMessage":{
+      "type":"structure",
+      "required":[
+        "DataGroupIdentifier",
+        "MoveOperation"
+      ],
+      "members":{
+        "DataGroupIdentifier":{
+          "shape":"DataGroupIdentifier",
+          "documentation":"<p>The data group to move. You can specify:</p> <ul> <li> <p>The data group identifier.</p> </li> <li> <p>The data group ARN.</p> </li> </ul>"
+        },
+        "MoveOperation":{
+          "shape":"MoveDataGroupOperation",
+          "documentation":"<p>The move step to run.</p> <p>Valid Values:</p> <ul> <li> <p> <code>prepare-move</code> – Prepares the target DB cluster for the data group. The data group status changes to <code>preparing-for-move</code>, and then to <code>ready-to-move</code>.</p> </li> <li> <p> <code>execute-move</code> – Moves the data group to the target DB cluster. Specify the same <code>TargetDBClusterIdentifier</code> that you specified for <code>prepare-move</code>.</p> </li> <li> <p> <code>cancel-move</code> – Cancels a move before you execute it, when the data group status is <code>preparing-for-move</code> or <code>ready-to-move</code>. The data group returns to <code>active</code> on its current DB cluster. You can't cancel a move after the status is <code>move-in-progress</code>.</p> </li> </ul>"
+        },
+        "TargetDBClusterIdentifier":{
+          "shape":"DBClusterIdentifier",
+          "documentation":"<p>The identifier of the DB cluster to move the data group to.</p> <p>Required for <code>prepare-move</code> and <code>execute-move</code>. For <code>execute-move</code>, specify the same DB cluster that you specified for <code>prepare-move</code>.</p>"
+        }
+      }
+    },
+    "MoveDataGroupOperation":{
+      "type":"string",
+      "enum":[
+        "prepare-move",
+        "execute-move",
+        "cancel-move"
+      ]
+    },
+    "MoveDataGroupResult":{
+      "type":"structure",
+      "members":{
+        "DataGroup":{"shape":"DataGroup"}
       }
     },
     "NetworkTypeNotSupported":{
@@ -14895,6 +17389,10 @@
         "AvailableAdditionalStorageVolumesOptions":{
           "shape":"AvailableAdditionalStorageVolumesOptionList",
           "documentation":"<p>The available options for additional storage volumes for the DB instance class.</p>"
+        },
+        "SupportsDBClusterGroup":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Indicates whether you can use this DB instance class with this DB engine version in a DB cluster that belongs to a DB cluster group.</p>"
         }
       },
       "documentation":"<p>Contains a list of available options for a DB instance.</p> <p>This data type is used as a response element in the <code>DescribeOrderableDBInstanceOptions</code> action.</p>",
@@ -15608,6 +18106,23 @@
         "DBProxyTargets":{
           "shape":"TargetList",
           "documentation":"<p>One or more <code>DBProxyTarget</code> objects that are created when you register targets with a target group.</p>"
+        }
+      }
+    },
+    "RemoveDBClusterFromDBClusterGroupMessage":{
+      "type":"structure",
+      "required":[
+        "DBClusterGroupIdentifier",
+        "DBClusterIdentifier"
+      ],
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group to remove the DB cluster from.</p>"
+        },
+        "DBClusterIdentifier":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the DB cluster to remove from the DB cluster group.</p>"
         }
       }
     },
@@ -16332,6 +18847,10 @@
         "AssociatedRoles":{
           "shape":"DBClusterAssociatedRoles",
           "documentation":"<p>A list of Amazon Web Services Identity and Access Management (IAM) roles to associate with the DB cluster when it's restored from a snapshot. Each role grants the DB cluster permission to access other Amazon Web Services on your behalf. For each role, specify a role ARN and, optionally, the feature name (such as <code>s3Import</code>, <code>s3Export</code>, or <code>Lambda</code>).</p> <p>Valid for Cluster Type: Aurora DB clusters only</p>"
+        },
+        "DataGroupRestoreConfigurations":{
+          "shape":"DataGroupRestoreConfigurationList",
+          "documentation":"<p>A list of the data groups to restore, with optional encryption settings for each one.</p> <p>If you don't specify this parameter, Amazon RDS restores all of the data groups. If you specify it, Amazon RDS restores only the data groups in the list. Restored data groups get new identifiers.</p>"
         }
       },
       "documentation":"<p/>"
@@ -16340,6 +18859,165 @@
       "type":"structure",
       "members":{
         "DBCluster":{"shape":"DBCluster"}
+      }
+    },
+    "RestoreDBClusterGroupFromSnapshotMessage":{
+      "type":"structure",
+      "required":[
+        "DBClusterGroupIdentifier",
+        "DBClusterGroupSnapshotIdentifier"
+      ],
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier for the new DB cluster group. This parameter is stored as a lowercase string.</p> <p>Constraints:</p> <ul> <li> <p>Must contain from 1 to 63 letters, numbers, or hyphens.</p> </li> <li> <p>First character must be a letter.</p> </li> <li> <p>Can't end with a hyphen or contain two consecutive hyphens.</p> </li> <li> <p>Must be unique for all DB cluster groups owned by your Amazon Web Services account in the current Amazon Web Services Region.</p> </li> </ul>"
+        },
+        "MemberClusterProvisioningConfiguration":{
+          "shape":"MemberClusterProvisioningConfiguration",
+          "documentation":"<p>The settings to use for every DB cluster that Amazon RDS creates in the restored DB cluster group. To use different settings for specific DB clusters, use <code>MemberClusterOverrides</code>.</p>"
+        },
+        "MemberClusterOverrides":{
+          "shape":"MemberClusterOverrideList",
+          "documentation":"<p>A list of per-DB cluster settings that override <code>MemberClusterProvisioningConfiguration</code> for specific source DB clusters.</p>"
+        },
+        "PreferredMaintenanceWindow":{
+          "shape":"MaintenanceWindow",
+          "documentation":"<p>The weekly time range during which system maintenance can occur for the DB cluster group, in Universal Coordinated Time (UTC).</p> <p>Format: <code>ddd:hh24:mi-ddd:hh24:mi</code> </p> <p>Valid Days: Mon, Tue, Wed, Thu, Fri, Sat, Sun.</p> <p>Default: A 30-minute window selected at random from an 8-hour block of time for each Amazon Web Services Region, occurring on a random day of the week, which doesn't overlap the preferred backup window.</p> <p>Constraints: Must be at least 30 minutes. Must not overlap the preferred backup window.</p> <p>The maintenance window of the DB cluster group can overlap the maintenance windows of its member DB clusters.</p>"
+        },
+        "CopyTagsToSnapshot":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to copy all tags from the DB cluster group to snapshots of the DB cluster group. The default is not to copy them.</p>"
+        },
+        "PreferredBackupWindow":{
+          "shape":"BackupWindow",
+          "documentation":"<p>The daily time range during which automated backups are created for the DB cluster group, in Universal Coordinated Time (UTC).</p> <p>Format: <code>hh24:mi-hh24:mi</code> </p> <p>Default: The preferred backup window stored in the DB cluster group snapshot.</p> <p>Constraints: Must be at least 30 minutes. Must not overlap the preferred maintenance window of the DB cluster group.</p>"
+        },
+        "BackupRetentionPeriod":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The number of days for which automated backups of the restored DB cluster group are retained.</p> <p>Default: The backup retention period stored in the DB cluster group snapshot.</p> <p>Constraints: Must be a value from 1 to 35. Can't be greater than the backup retention period of any member DB cluster.</p>"
+        },
+        "DeletionProtection":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether the DB cluster group has deletion protection enabled. You can't delete the DB cluster group when deletion protection is enabled. By default, deletion protection isn't enabled.</p>"
+        },
+        "EnableRouting":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to enable routing for the DB cluster group. When routing is enabled, Amazon RDS creates a routing endpoint that applications connect to instead of connecting to each member DB cluster.</p> <p>When you enable routing, you must specify <code>VpcSubnetIds</code> in <code>RoutingEndpointConfiguration</code>, and you must specify <code>AdminUsername</code> and <code>AdminUserPassword</code>.</p> <p>Default: <code>false</code>, even when routing is enabled on the source DB cluster group.</p>"
+        },
+        "RoutingEndpointConfiguration":{
+          "shape":"RoutingEndpointConfiguration",
+          "documentation":"<p>The settings of the routing endpoint. Specify this parameter only when <code>EnableRouting</code> is <code>true</code>, and include <code>VpcSubnetIds</code>.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>Tags to assign to the restored DB cluster group.</p>"
+        },
+        "TagSpecifications":{
+          "shape":"TagSpecificationList",
+          "documentation":"<p>Tags to assign to resources associated with the DB cluster group.</p>"
+        },
+        "AdminUsername":{
+          "shape":"String",
+          "documentation":"<p>The name of the admin user that the routing endpoint uses to connect to the member DB clusters.</p> <p>You can specify this parameter only when the source has no admin user. Otherwise, the restored DB cluster group uses the admin user of the source.</p>"
+        },
+        "AdminUserPassword":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The password for the admin user. If you specify this parameter without <code>AdminUsername</code>, it changes the password of the admin user that the restored DB cluster group inherits from the source.</p>"
+        },
+        "DBClusterGroupSnapshotIdentifier":{
+          "shape":"DBClusterGroupSnapshotIdentifier",
+          "documentation":"<p>The identifier of the DB cluster group snapshot to restore from.</p>"
+        }
+      }
+    },
+    "RestoreDBClusterGroupFromSnapshotResult":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroup":{"shape":"DBClusterGroup"}
+      }
+    },
+    "RestoreDBClusterGroupToPointInTimeMessage":{
+      "type":"structure",
+      "required":["DBClusterGroupIdentifier"],
+      "members":{
+        "DBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier for the new DB cluster group. This parameter is stored as a lowercase string.</p> <p>Constraints:</p> <ul> <li> <p>Must contain from 1 to 63 letters, numbers, or hyphens.</p> </li> <li> <p>First character must be a letter.</p> </li> <li> <p>Can't end with a hyphen or contain two consecutive hyphens.</p> </li> <li> <p>Must be unique for all DB cluster groups owned by your Amazon Web Services account in the current Amazon Web Services Region.</p> </li> </ul>"
+        },
+        "MemberClusterProvisioningConfiguration":{
+          "shape":"MemberClusterProvisioningConfiguration",
+          "documentation":"<p>The settings to use for every DB cluster that Amazon RDS creates in the restored DB cluster group. To use different settings for specific DB clusters, use <code>MemberClusterOverrides</code>.</p>"
+        },
+        "MemberClusterOverrides":{
+          "shape":"MemberClusterOverrideList",
+          "documentation":"<p>A list of per-DB cluster settings that override <code>MemberClusterProvisioningConfiguration</code> for specific source DB clusters.</p>"
+        },
+        "PreferredMaintenanceWindow":{
+          "shape":"MaintenanceWindow",
+          "documentation":"<p>The weekly time range during which system maintenance can occur for the DB cluster group, in Universal Coordinated Time (UTC).</p> <p>Format: <code>ddd:hh24:mi-ddd:hh24:mi</code> </p> <p>Valid Days: Mon, Tue, Wed, Thu, Fri, Sat, Sun.</p> <p>Default: The preferred maintenance window of the source DB cluster group.</p> <p>Constraints: Must be at least 30 minutes. Must not overlap the preferred backup window.</p> <p>The maintenance window of the DB cluster group can overlap the maintenance windows of its member DB clusters.</p>"
+        },
+        "CopyTagsToSnapshot":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to copy all tags from the DB cluster group to snapshots of the DB cluster group. The default is not to copy them.</p>"
+        },
+        "PreferredBackupWindow":{
+          "shape":"BackupWindow",
+          "documentation":"<p>The daily time range during which automated backups are created for the DB cluster group, in Universal Coordinated Time (UTC).</p> <p>Format: <code>hh24:mi-hh24:mi</code> </p> <p>Default: The preferred backup window of the source DB cluster group.</p> <p>Constraints: Must be at least 30 minutes. Must not overlap the preferred maintenance window of the DB cluster group.</p>"
+        },
+        "BackupRetentionPeriod":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The number of days for which automated backups of the restored DB cluster group are retained.</p> <p>Default: The backup retention period of the source DB cluster group.</p> <p>Constraints: Must be a value from 1 to 35. Can't be greater than the backup retention period of any member DB cluster.</p>"
+        },
+        "DeletionProtection":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether the DB cluster group has deletion protection enabled. You can't delete the DB cluster group when deletion protection is enabled. By default, deletion protection isn't enabled.</p>"
+        },
+        "EnableRouting":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to enable routing for the DB cluster group. When routing is enabled, Amazon RDS creates a routing endpoint that applications connect to instead of connecting to each member DB cluster.</p> <p>When you enable routing, you must specify <code>VpcSubnetIds</code> in <code>RoutingEndpointConfiguration</code>, and you must specify <code>AdminUsername</code> and <code>AdminUserPassword</code>.</p> <p>Default: <code>false</code>, even when routing is enabled on the source DB cluster group.</p>"
+        },
+        "RoutingEndpointConfiguration":{
+          "shape":"RoutingEndpointConfiguration",
+          "documentation":"<p>The settings of the routing endpoint. Specify this parameter only when <code>EnableRouting</code> is <code>true</code>, and include <code>VpcSubnetIds</code>.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>Tags to assign to the restored DB cluster group.</p>"
+        },
+        "TagSpecifications":{
+          "shape":"TagSpecificationList",
+          "documentation":"<p>Tags to assign to resources associated with the DB cluster group.</p>"
+        },
+        "AdminUsername":{
+          "shape":"String",
+          "documentation":"<p>The name of the admin user that the routing endpoint uses to connect to the member DB clusters.</p> <p>You can specify this parameter only when the source has no admin user. Otherwise, the restored DB cluster group uses the admin user of the source.</p>"
+        },
+        "AdminUserPassword":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The password for the admin user. If you specify this parameter without <code>AdminUsername</code>, it changes the password of the admin user that the restored DB cluster group inherits from the source.</p>"
+        },
+        "SourceDBClusterGroupIdentifier":{
+          "shape":"DBClusterGroupIdentifier",
+          "documentation":"<p>The identifier of the source DB cluster group. Specify either <code>SourceDBClusterGroupIdentifier</code> or <code>SourceDBClusterGroupResourceId</code>.</p>"
+        },
+        "SourceDBClusterGroupResourceId":{
+          "shape":"DBClusterGroupResourceId",
+          "documentation":"<p>The resource ID of the source DB cluster group. Use the resource ID to restore from the retained automated backups of a deleted DB cluster group. Specify either <code>SourceDBClusterGroupIdentifier</code> or <code>SourceDBClusterGroupResourceId</code>.</p>"
+        },
+        "RestoreToTime":{
+          "shape":"TStamp",
+          "documentation":"<p>The date and time to restore the DB cluster group to, in Universal Coordinated Time (UTC).</p> <p>Constraints: Must be within the restore window of the source DB cluster group. Can't be specified if <code>UseLatestRestorableTime</code> is enabled.</p>"
+        },
+        "UseLatestRestorableTime":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to restore the DB cluster group to the latest restorable backup time. Can't be specified if <code>RestoreToTime</code> is specified.</p>"
+        }
+      }
+    },
+    "RestoreDBClusterGroupToPointInTimeResult":{
+      "type":"structure",
+      "members":{
+        "DBClusterGroup":{"shape":"DBClusterGroup"}
       }
     },
     "RestoreDBClusterToPointInTimeMessage":{
@@ -16503,6 +19181,10 @@
         "AssociatedRoles":{
           "shape":"DBClusterAssociatedRoles",
           "documentation":"<p>A list of Amazon Web Services Identity and Access Management (IAM) roles to associate with the DB cluster when it's restored to a point in time. Each role grants the DB cluster permission to access other Amazon Web Services on your behalf. For each role, specify a role ARN and, optionally, the feature name (such as <code>s3Import</code>, <code>s3Export</code>, or <code>Lambda</code>).</p> <p>Valid for Cluster Type: Aurora DB clusters only</p>"
+        },
+        "DataGroupRestoreConfigurations":{
+          "shape":"DataGroupRestoreConfigurationList",
+          "documentation":"<p>A list of the data groups to restore, with optional encryption settings for each one.</p> <p>If you don't specify this parameter, Amazon RDS restores all of the data groups. If you specify it, Amazon RDS restores only the data groups in the list. Restored data groups get new identifiers.</p>"
         }
       },
       "documentation":"<p/>"
@@ -17195,6 +19877,24 @@
       },
       "documentation":"<p>Earliest and latest time an instance can be restored to:</p>"
     },
+    "ResyncIntegrationMessage":{
+      "type":"structure",
+      "required":["IntegrationIdentifier"],
+      "members":{
+        "IntegrationIdentifier":{
+          "shape":"IntegrationIdentifier",
+          "documentation":"<p>The unique identifier of the integration to resynchronize.</p>"
+        },
+        "Tables":{
+          "shape":"TableIdentifierList",
+          "documentation":"<p>The tables to resynchronize. Each entry is <code>database.schema.table</code>, <code>database.schema.*</code>, or <code>database.*.*</code>. You can specify up to 99 entries. Specify either <code>Tables</code> or <code>FullResync</code>, but not both.</p>"
+        },
+        "FullResync":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether to resynchronize all tables in the integration. Specify either <code>FullResync</code> or <code>Tables</code>, but not both.</p>"
+        }
+      }
+    },
     "RevokeDBSecurityGroupIngressMessage":{
       "type":"structure",
       "required":["DBSecurityGroupName"],
@@ -17227,6 +19927,88 @@
       "members":{
         "DBSecurityGroup":{"shape":"DBSecurityGroup"}
       }
+    },
+    "RoutingEndpointConfiguration":{
+      "type":"structure",
+      "members":{
+        "VpcSubnetIds":{
+          "shape":"SubnetIdentifierList",
+          "documentation":"<p>The IDs of the subnets in which to create the routing endpoint. Specify subnets in at least two Availability Zones of the same VPC.</p>"
+        },
+        "VpcSecurityGroupIds":{
+          "shape":"VpcSecurityGroupIdList",
+          "documentation":"<p>The IDs of the VPC security groups to associate with the routing endpoint. The default is the default security group for the VPC.</p>"
+        },
+        "NetworkType":{
+          "shape":"EndpointNetworkType",
+          "documentation":"<p>The network type of the routing endpoint.</p> <p>Default: <code>IPV4</code> </p>"
+        },
+        "Parameters":{
+          "shape":"RoutingEndpointConfigurationParameterMap",
+          "documentation":"<p>The routing parameters to set, as name-value pairs. The valid names depend on the database engine of the DB cluster group. For any parameter that you don't specify, Amazon RDS uses the default value for the engine.</p>"
+        }
+      },
+      "documentation":"<p>The settings of the routing endpoint of a DB cluster group.</p>"
+    },
+    "RoutingEndpointConfigurationInfo":{
+      "type":"structure",
+      "members":{
+        "VpcSubnetIds":{
+          "shape":"SubnetIdentifierList",
+          "documentation":"<p>The IDs of the subnets in which the routing endpoint is created.</p>"
+        },
+        "VpcSecurityGroupIds":{
+          "shape":"VpcSecurityGroupIdList",
+          "documentation":"<p>The IDs of the VPC security groups that are associated with the routing endpoint.</p>"
+        },
+        "NetworkType":{
+          "shape":"EndpointNetworkType",
+          "documentation":"<p>The network type of the routing endpoint.</p>"
+        },
+        "Status":{
+          "shape":"RoutingEndpointStatus",
+          "documentation":"<p>The status of the routing endpoint.</p> <p>Valid Values:</p> <ul> <li> <p> <code>creating</code> - Amazon RDS is creating the routing endpoint.</p> </li> <li> <p> <code>available</code> - The routing endpoint is ready to use.</p> </li> <li> <p> <code>modifying</code> - Amazon RDS is applying a change to the routing endpoint.</p> </li> <li> <p> <code>deleting</code> - Amazon RDS is deleting the routing endpoint.</p> </li> <li> <p> <code>incompatible-network</code> - Amazon RDS can't use the network settings of the routing endpoint, for example because a subnet or security group no longer exists.</p> </li> <li> <p> <code>insufficient-resource-limits</code> - Amazon RDS can't create or update the routing endpoint because an Amazon Web Services account quota was reached.</p> </li> </ul>"
+        },
+        "Endpoint":{
+          "shape":"String",
+          "documentation":"<p>The DNS address of the router endpoint.</p>"
+        },
+        "ReaderEndpoint":{
+          "shape":"String",
+          "documentation":"<p>The DNS address of the reader router endpoint.</p>"
+        },
+        "Port":{
+          "shape":"IntegerOptional",
+          "documentation":"<p>The port on which the routing endpoint accepts connections.</p>"
+        },
+        "VpcId":{
+          "shape":"String",
+          "documentation":"<p>The ID of the VPC of the routing endpoint.</p>"
+        },
+        "Parameters":{
+          "shape":"RoutingEndpointConfigurationParameterMap",
+          "documentation":"<p>The routing parameters of the routing endpoint, as name-value pairs. Includes parameters set to their default values.</p>"
+        }
+      },
+      "documentation":"<p>Contains the details of the routing endpoint of a DB cluster group.</p>"
+    },
+    "RoutingEndpointConfigurationParameterMap":{
+      "type":"map",
+      "key":{"shape":"String"},
+      "value":{"shape":"String"},
+      "max":100,
+      "min":0
+    },
+    "RoutingEndpointStatus":{
+      "type":"string",
+      "enum":[
+        "available",
+        "modifying",
+        "incompatible-network",
+        "insufficient-resource-limits",
+        "creating",
+        "deleting"
+      ]
     },
     "SNSInvalidTopicFault":{
       "type":"structure",
@@ -17557,7 +20339,11 @@
         "db-proxy",
         "blue-green-deployment",
         "db-shard-group",
-        "zero-etl"
+        "zero-etl",
+        "db-cluster-group",
+        "integration-s3tables",
+        "db-cluster-group-snapshot",
+        "data-group"
       ]
     },
     "StartActivityStreamRequest":{
@@ -17896,6 +20682,12 @@
       },
       "exception":true
     },
+    "SubnetGroupName":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"[A-Za-z][0-9A-Za-z-:._ ]*"
+    },
     "SubnetIdentifierList":{
       "type":"list",
       "member":{
@@ -18075,6 +20867,20 @@
       "min":30
     },
     "TStamp":{"type":"timestamp"},
+    "TableIdentifier":{
+      "type":"string",
+      "documentation":"<p>A table to resynchronize, in the form <code>database.schema.table</code>, <code>database.schema.*</code>, or <code>database.*.*</code>. Each name can contain ASCII letters, digits, underscores, and hyphens.</p>",
+      "max":256,
+      "min":1,
+      "pattern":"([a-zA-Z0-9_-]+|[*])([.]([a-zA-Z0-9_-]+|[*]))*"
+    },
+    "TableIdentifierList":{
+      "type":"list",
+      "member":{"shape":"TableIdentifier"},
+      "documentation":"<p>A list of table identifiers.</p>",
+      "max":100,
+      "min":1
+    },
     "Tag":{
       "type":"structure",
       "members":{
@@ -18446,6 +21252,10 @@
         "SupportsIntegrations":{
           "shape":"BooleanOptional",
           "documentation":"<p>Indicates whether the DB engine version supports zero-ETL integrations with Amazon Redshift.</p>"
+        },
+        "SupportsDataGroups":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Specifies whether the target engine version supports data groups.</p>"
         }
       },
       "documentation":"<p>The version of the database engine that a DB instance can be upgraded to.</p>"

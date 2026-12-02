@@ -10,9 +10,11 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import argparse
 import os
 
-from awscli.customizations.configure.set import ConfigureSetCommand
+from awscli.customizations.configure.set import ConfigureSetCommand, SetTarget
+from awscli.customizations.exceptions import ParamValidationError
 from awscli.testutils import mock, unittest
 
 from . import FakeSession
@@ -269,3 +271,128 @@ class TestConfigureSetCommand(unittest.TestCase):
             'myconfigfile',
         )
 
+
+class TestResolveTarget(unittest.TestCase):
+    def setUp(self):
+        self.session = FakeSession({'config_file': 'myconfigfile'})
+        self.session.profile = None
+        self.command = ConfigureSetCommand(self.session, mock.Mock())
+
+    def resolve(self, varname, value, sso_session=None, services=None):
+        args = argparse.Namespace(
+            varname=varname,
+            value=value,
+            sso_session=sso_session,
+            services=services,
+        )
+        return self.command._resolve_target(args)
+
+    def test_unqualified_name_uses_the_default_profile(self):
+        self.assertEqual(
+            self.resolve('region', 'us-west-2'),
+            SetTarget(
+                'default', 'region', 'us-west-2', 'config_file', 'default'
+            ),
+        )
+
+    def test_unqualified_name_uses_the_session_profile(self):
+        self.session.profile = 'dev'
+        self.assertEqual(
+            self.resolve('credential_storage', 'daemon'),
+            SetTarget(
+                'profile dev',
+                'credential_storage',
+                'daemon',
+                'config_file',
+                'dev',
+            ),
+        )
+
+    def test_profile_qualified_name(self):
+        self.assertEqual(
+            self.resolve('profile.dev.s3.addressing_style', 'path'),
+            SetTarget(
+                'profile dev',
+                's3',
+                {'addressing_style': 'path'},
+                'config_file',
+                'dev',
+            ),
+        )
+
+    def test_key_goes_to_the_credentials_file(self):
+        self.session.profile = 'dev'
+        self.assertEqual(
+            self.resolve('aws_access_key_id', 'AKID'),
+            SetTarget('dev', 'aws_access_key_id', 'AKID', 'credentials_file'),
+        )
+
+    def test_plugins_section_is_not_a_profile(self):
+        self.assertEqual(
+            self.resolve('plugins.foo', 'true'),
+            SetTarget('plugins', 'foo', 'true', 'config_file'),
+        )
+
+    def test_sso_session(self):
+        self.assertEqual(
+            self.resolve('sso_region', 'us-east-1', sso_session='acme'),
+            SetTarget(
+                'sso-session acme',
+                'sso_region',
+                'us-east-1',
+                'config_file',
+                subsection=('sso-session', 'acme'),
+            ),
+        )
+
+    def test_services_nested(self):
+        self.assertEqual(
+            self.resolve(
+                's3.endpoint_url', 'http://localhost', services='local'
+            ),
+            SetTarget(
+                'services local',
+                's3',
+                {'endpoint_url': 'http://localhost'},
+                'config_file',
+                subsection=('services', 'local'),
+            ),
+        )
+
+
+class TestSetCredentialStorage(unittest.TestCase):
+    def setUp(self):
+        self.session = FakeSession(
+            {
+                'config_file': 'myconfigfile',
+                'credentials_file': 'does-not-exist-credentials',
+            }
+        )
+        self.session.profile = 'dev'
+        self.config_writer = mock.Mock()
+        self.command = ConfigureSetCommand(self.session, self.config_writer)
+
+    def test_invalid_value_writes_nothing(self):
+        with self.assertRaises(ParamValidationError):
+            self.command(
+                args=['credential_storage', 'daemn'], parsed_globals=None
+            )
+        self.config_writer.update_config.assert_not_called()
+
+    def test_valid_value_is_written_as_typed(self):
+        self.command(
+            args=['credential_storage', 'Daemon'], parsed_globals=None
+        )
+        self.config_writer.update_config.assert_called_with(
+            {'__section__': 'profile dev', 'credential_storage': 'Daemon'},
+            'myconfigfile',
+            check_permissions=False,
+        )
+
+    def test_sso_session_invalid_value_writes_nothing(self):
+        with self.assertRaises(ParamValidationError):
+            self.command(
+                args=['credential_storage', 'daemn', '--sso-session', 'acme'],
+                parsed_globals=None,
+            )
+        self.config_writer.update_config.assert_not_called()

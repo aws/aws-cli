@@ -12,9 +12,13 @@
 # language governing permissions and limitations under the License.
 import os
 import re
+from collections import namedtuple
 
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.credential_daemon.storage.set_value import (
+    check_set_value,
+)
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.utils import validate_mutually_exclusive
 
@@ -23,6 +27,18 @@ from . import (
     SUBSECTION_TYPE_ALLOWLIST,
     get_section_header,
     profile_to_section,
+)
+
+# Where aws configure set writes one value. ``section`` is the header the
+# writer gets, such as "profile dev"; ``file`` is the session variable that
+# names the file ("config_file" or "credentials_file"); ``profile`` is the
+# profile's name when the section is a profile in the config file; and
+# ``subsection`` is the (type, name) of an --sso-session or --services
+# section.
+SetTarget = namedtuple(
+    'SetTarget',
+    ['section', 'varname', 'value', 'file', 'profile', 'subsection'],
+    defaults=(None, None),
 )
 
 
@@ -113,42 +129,31 @@ class ConfigureSetCommand(BasicCommand):
 
         return (subsection_type, subsection_name)
 
-    def _set_subsection_property(
-        self, section_type, section_name, varname, value
-    ):
-        if '.' in varname:
-            parts = varname.split('.')
-            # Check if there are more than two parts to the property name to set (e.g., aaa.bbb.ccc)
-            # This would result in a deeply nested property, which is not supported.
-            if len(parts) > 2:
-                raise ParamValidationError(
-                    "Found more than two parts in the property to set. "
-                    "Deep nesting of properties is not supported."
-                )
-            varname = parts[0]
-            value = {parts[1]: value}
-
-        # Build update dict
-        updated_config = {
-            '__section__': get_section_header(section_type, section_name),
-            varname: value,
-        }
-
-        # Write to config file
-        config_filename = self._get_config_file('config_file')
-        self._config_writer.update_config(updated_config, config_filename)
-
-        return 0
-
-    def _run_main(self, args, parsed_globals):
+    def _resolve_target(self, args):
+        """Where ``args`` would be written, as a ``SetTarget``."""
         varname = args.varname
         value = args.value
         profile = 'default'
 
         section_type, section_name = self._get_subsection_from_args(args)
         if section_type is not None:
-            return self._set_subsection_property(
-                section_type, section_name, varname, value
+            if '.' in varname:
+                parts = varname.split('.')
+                # Check if there are more than two parts to the property name to set (e.g., aaa.bbb.ccc)
+                # This would result in a deeply nested property, which is not supported.
+                if len(parts) > 2:
+                    raise ParamValidationError(
+                        "Found more than two parts in the property to set. "
+                        "Deep nesting of properties is not supported."
+                    )
+                varname = parts[0]
+                value = {parts[1]: value}
+            return SetTarget(
+                section=get_section_header(section_type, section_name),
+                varname=varname,
+                value=value,
+                file='config_file',
+                subsection=(section_type, section_name),
             )
 
         # Not in a sub-section, continue with previous profile logic.
@@ -191,19 +196,41 @@ class ConfigureSetCommand(BasicCommand):
             elif len(parts) == 2:
                 # Otherwise it's something in the [plugin] section
                 profile, varname = parts
-        config_filename = self._get_config_file('config_file')
-        check_permissions = False
         if varname in self._WRITE_TO_CREDS_FILE:
             # When writing to the creds file, the section is just the profile
-            section = profile
-            config_filename = self._get_config_file('credentials_file')
-            check_permissions = True
-        elif profile in PREDEFINED_SECTION_NAMES or profile == 'default':
+            return SetTarget(profile, varname, value, 'credentials_file')
+        elif profile in PREDEFINED_SECTION_NAMES:
+            return SetTarget(profile, varname, value, 'config_file')
+        elif profile == 'default':
             section = profile
         else:
             section = profile_to_section(profile)
-        updated_config = {'__section__': section, varname: value}
+        return SetTarget(
+            section, varname, value, 'config_file', profile=profile
+        )
+
+    def _run_main(self, args, parsed_globals):
+        target = self._resolve_target(args)
+        check_set_value(
+            self._session,
+            target.varname,
+            target.value,
+            profile=target.profile,
+            subsection=target.subsection,
+        )
+        updated_config = {
+            '__section__': target.section,
+            target.varname: target.value,
+        }
+        config_filename = self._get_config_file(target.file)
+        if target.subsection is not None:
+            # Sub-section writes have never passed check_permissions, and
+            # the existing unit tests pin that call.
+            self._config_writer.update_config(updated_config, config_filename)
+            return 0
         self._config_writer.update_config(
-            updated_config, config_filename, check_permissions=check_permissions
+            updated_config,
+            config_filename,
+            check_permissions=target.file == 'credentials_file',
         )
         return 0

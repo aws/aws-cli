@@ -467,6 +467,10 @@ class URLLib3Session:
                 conn.proxy_headers['host'] = host
 
             request_target = self._get_request_target(request.url, proxy_url)
+            # Streaming bodies are length-checked by StreamingBody as they are
+            # read. Other bodies are read in full below, so urllib3 has to
+            # check them, or a truncated body is returned as if complete and
+            # the request is never retried.
             urllib_response = conn.urlopen(
                 method=request.method,
                 url=request_target,
@@ -477,7 +481,7 @@ class URLLib3Session:
                 preload_content=False,
                 decode_content=False,
                 chunked=self._chunked(request.headers),
-                enforce_content_length=False,
+                enforce_content_length=not request.stream_output,
             )
 
             http_response = botocore.awsrequest.AWSResponse(

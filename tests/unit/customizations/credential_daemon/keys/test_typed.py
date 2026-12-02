@@ -1,0 +1,118 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+import pytest
+
+from awscli.customizations.credential_daemon.keys.profile_keys import (
+    KeySection,
+)
+from awscli.customizations.credential_daemon.keys.typed import (
+    CONFIGURE,
+    Typed,
+    TypedKind,
+    typed_from,
+)
+
+KEY_ID = 'AKIAIOSFODNN7EXAMPLE'
+TEMP_KEY_ID = 'ASIAIOSFODNN7EXAMPLE'
+SECRET = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
+NOTHING = KeySection()
+
+
+def typed(new_values, section=NOTHING):
+    return typed_from(CONFIGURE, new_values, section)
+
+
+class TestTypedFrom:
+    @pytest.mark.parametrize(
+        'new_values', [{}, {'region': 'us-west-2', 'output': 'json'}]
+    )
+    def test_no_key_name_is_none(self, new_values):
+        assert typed(new_values) == Typed(TypedKind.NONE)
+
+    def test_a_long_term_id_and_secret_are_a_pair(self):
+        result = typed(
+            {
+                'aws_access_key_id': KEY_ID,
+                'aws_secret_access_key': SECRET,
+                'region': 'us-west-2',
+            }
+        )
+        assert result == Typed(
+            TypedKind.PAIR, KEY_ID, SECRET, files_complete=True
+        )
+
+    def test_a_removed_token_still_leaves_a_pair(self):
+        # aws configure sets the old token to None for a long-term ID.
+        result = typed(
+            {
+                'aws_access_key_id': KEY_ID,
+                'aws_secret_access_key': SECRET,
+                'aws_session_token': None,
+            },
+            KeySection(TEMP_KEY_ID, 'old-token'),
+        )
+        assert result.kind is TypedKind.PAIR
+        assert not result.temporary
+
+    @pytest.mark.parametrize(
+        'new_values,section',
+        [
+            (
+                {
+                    'aws_access_key_id': TEMP_KEY_ID,
+                    'aws_secret_access_key': SECRET,
+                },
+                NOTHING,
+            ),
+            (
+                {
+                    'aws_access_key_id': KEY_ID,
+                    'aws_secret_access_key': SECRET,
+                    'aws_session_token': 'token',
+                },
+                NOTHING,
+            ),
+            ({'aws_secret_access_key': SECRET}, KeySection(TEMP_KEY_ID)),
+            ({'aws_secret_access_key': SECRET}, KeySection(KEY_ID, 'token')),
+            ({'aws_session_token': 'token'}, NOTHING),
+        ],
+    )
+    def test_temporary_keys_once_written_are_temp(self, new_values, section):
+        result = typed(new_values, section)
+        assert result.kind is TypedKind.TEMP
+        assert result.temporary
+        assert result.files_complete
+
+    @pytest.mark.parametrize(
+        'new_values,section',
+        [
+            ({'aws_access_key_id': KEY_ID}, NOTHING),
+            ({'aws_secret_access_key': SECRET}, NOTHING),
+            ({'aws_secret_access_key': SECRET}, KeySection(KEY_ID)),
+            (
+                {'aws_access_key_id': '', 'aws_secret_access_key': SECRET},
+                NOTHING,
+            ),
+        ],
+    )
+    def test_one_long_term_key_is_one_key(self, new_values, section):
+        result = typed(new_values, section)
+        assert result.kind is TypedKind.ONE_KEY
+        assert not result.temporary
+        assert not result.files_complete
+
+    def test_a_typed_id_wins_over_the_profiles(self):
+        result = typed({'aws_access_key_id': KEY_ID}, KeySection(TEMP_KEY_ID))
+        assert not result.temporary
+
+    def test_no_key_typed_still_says_if_the_profiles_keys_are_temporary(
+        self,
+    ):
+        assert typed({'region': 'us-west-2'}, KeySection(TEMP_KEY_ID)) == (
+            Typed(TypedKind.NONE, temporary=True)
+        )
+
+    def test_another_command_is_refused(self):
+        with pytest.raises(ValueError):
+            typed_from('import', {}, NOTHING)

@@ -1,8 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""What the CLI says when the credential daemon isn't running or doesn't
-answer, or holds a request for the customer's approval, and the questions it
-asks before a move changes what a profile signs in as."""
+"""The CLI's messages and questions about the credential daemon."""
 
 import contextlib
 import os

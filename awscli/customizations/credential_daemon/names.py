@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The credential names and tags the CLI gives the credentials it creates
-in the credential daemon."""
+"""The names and tags the CLI gives credentials it creates."""
 
 import hashlib
 import re

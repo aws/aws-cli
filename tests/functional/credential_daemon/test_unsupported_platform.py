@@ -1,14 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Where the credential daemon doesn't run, such as Windows, the commands
-behave as an AWS CLI without credential daemon support: same output, same
-exit code. A profile that uses the credential daemon only adds a warning
-to aws logout --all.
-
-Each command runs in a subprocess with stdin and stderr on a pty, as in a
-terminal, and stdout on a pipe. The platform is patched in the child.
-"""
-
 import json
 import os
 import select

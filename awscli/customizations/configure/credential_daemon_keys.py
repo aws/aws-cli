@@ -1,12 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""aws configure's part for the credential daemon: a new profile's access
-keys can go there instead of ~/.aws/credentials.
-
-Only a profile that is in neither file, with a long-term key pair typed,
-gets the storage question. Every other run of aws configure writes the
-files as before.
-"""
+"""aws configure's part for the credential daemon."""
 
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 from botocore.credential_daemon.text import (

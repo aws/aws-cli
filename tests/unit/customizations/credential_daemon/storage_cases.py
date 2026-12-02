@@ -1,36 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Where a profile's credentials go, as data: one case per row of five
-decision tables.
-
-- T1 (``T1_CASES``): where credentials go without asking.
-- T2 (``T2_CASES``): undecided, so ask or use files.
-- T3 (``T3_CASES``): refusals before any prompt.
-- T4 (``T4_CASES``): what's printed after the decision.
-- T5 (``T5_CASES``): the install hint.
-
-Each case gives the inputs a customer controls (the environment, both
-config files, a terminal or not, the credential daemon's state, the
-command) and what they see (storage and source, a refusal and its exit
-code, the lines printed, what's written). Nothing here imports the storage
-code: ``storage_adapter`` runs a case against today's API, and a
-refactor of the storage code replaces only the adapter, so these cases
-prove it changes no behavior.
-
-Case IDs are the tables' row numbers (``T1-4``, ``T2-13``, ``T3-X1``);
-a letter adds a variant of the same row (``T1-7b``). Letters from ``n``
-on (``T1-3n``) run a T1 row through a command, for what it prints there.
-T1's ``U`` is "undecided". T5's rows have no numbers of their own, so its
-numbers name its conditions: 1 prints, 2 a source other than DEFAULT, 3
-no terminal, 4 no release to install, 5 already installed, 6 a refused
-decision, 7 aws signup. IDs are stable: don't renumber, add. SSO rows get
-IDs of their own (``T1-D1``, ``T1-MO``, ``T1-MI``, ``T1-PD``, ``T1-FS``,
-``T1-RC``), so none of these collide with them.
-
-Placeholders in expected text: ``{home}`` is the test's HOME, and
-``{socket}`` is the socket ``AWS_CREDENTIAL_DAEMON_SOCKET`` names.
-"""
-
 from dataclasses import dataclass, field
 
 # The credential daemon's state (input D).

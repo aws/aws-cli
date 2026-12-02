@@ -1,8 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Skip decorators for credential daemon tests, in the style of
-``awscli.testutils.skip_if_windows``."""
-
 import os
 import platform
 import unittest

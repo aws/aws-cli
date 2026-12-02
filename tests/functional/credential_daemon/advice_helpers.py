@@ -1,13 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""botocore sessions and event emitters with the CLI's advice on the
-credential provider's errors, as the CLI's own session has it.
-
-botocore's provider names no CLI command in its errors. The CLI adds the
-commands through the ``explain-credential-daemon-error`` event, which a
-plain ``botocore.session.Session`` doesn't handle.
-"""
-
 import botocore.session
 from botocore.hooks import HierarchicalEmitter
 

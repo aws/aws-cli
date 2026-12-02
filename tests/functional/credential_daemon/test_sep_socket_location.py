@@ -1,20 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The SEP's Socket location test cases, run against the CLI's credential
-provider.
-
-``socket-location-cases.json`` holds the SEP's cases that set up where the
-socket is (``$HOME/.aws/credential-daemon.sock``,
-``AWS_CREDENTIAL_DAEMON_SOCKET`` and ``HOME``), copied unchanged from
-the SEP's ``credential-daemon-provider-test-cases.json``. The SEP's
-other cases are covered by ``test_provider.py``.
-
-Each case gets its own short temporary root (sun_path is short): ``HOME``,
-the link's targets, and an ``env`` socket. Every socket is a scripted
-daemon that records whether it was dialed and answers the case's one
-exchange.
-"""
-
 import contextlib
 import json
 import os

@@ -471,3 +471,24 @@ def test_signup_identity_change_without_a_terminal_saves_nothing(
 
     mock_token_loader.save_token.assert_not_called()
     mock_config_file_writer.update_config.assert_not_called()
+
+
+def test_signup_below_1024_signs_in_with_files_and_no_note(
+    signup_command, capsys
+):
+    with (
+        mock.patch(
+            'awscli.customizations.login.login.SameDeviceLoginTokenFetcher'
+        ) as fetcher_cls,
+        mock.patch('awscli.customizations.login.login.AuthCodeFetcher'),
+    ):
+        fetcher_cls.return_value.fetch_token.return_value = (
+            _token(_id_token(aws_home_region='us-east-2')),
+            LOGIN_SESSION,
+        )
+        signup_command._run_main(
+            Namespace(remote=False, redirect_port=80), DEFAULT_GLOBAL_ARGS
+        )
+
+    assert fetcher_cls.call_args.kwargs['prompt'] == 'create'
+    assert "can't listen on port" not in capsys.readouterr().err

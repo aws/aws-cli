@@ -1,6 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 import os
+import sys
 
 import botocore
 from awscrt.crypto import EC, ECType
@@ -26,6 +27,7 @@ from awscli.customizations.credential_daemon.command import (
 from awscli.customizations.credential_daemon.hint import (
     print_session_install_hint,
 )
+from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
@@ -196,6 +198,7 @@ class LoginCommand(BasicCommand):
         if is_new_profile:
             self._session._profile_map[profile_name] = {}
 
+        self._print_port_note(decision, redirect_port, sign_in_type)
         choice = self._choose_storage(profile_name, decision)
         request = SignInRequest(
             profile_name=profile_name,
@@ -286,6 +289,26 @@ class LoginCommand(BasicCommand):
             profile_name, self.NAME, decision, daemon_path=not port_refused
         )
         return decision
+
+    def _print_port_note(self, decision, redirect_port, sign_in_type):
+        """Say why the sign-in uses files when its --redirect-port is the
+        only reason the storage question isn't asked."""
+        # Where the question would be asked: after every check that can
+        # still fail the command, and before the browser. For example, aws
+        # login --profile dev --redirect-port 80, with nothing saved and
+        # the credential daemon running. Not when files were chosen (a
+        # saved file or AWS_CREDENTIAL_STORAGE=file), when the credential
+        # daemon can't be used, with no terminal, or for --remote, which
+        # listens on no port. A profile already in the credential daemon
+        # got the port error before this.
+        port_refused = refuses_redirect_port(
+            redirect_port, sign_in_type is not LoginType.CROSS_DEVICE
+        )
+        if port_refused and self._storage.would_ask(decision):
+            uni_print(
+                f'{lines.redirect_port_files_note(redirect_port)}\n',
+                sys.stderr,
+            )
 
     def _choose_storage(self, profile_name, decision):
         """Where the sign-in goes: the credential daemon or files, for

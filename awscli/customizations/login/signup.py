@@ -41,6 +41,10 @@ class SignupCommand(LoginCommand):
         # decision either: _choose_storage doesn't read one.
         return None
 
+    def _print_port_note(self, decision, redirect_port, sign_in_type):
+        # Signup always uses files, so no port keeps it from asking.
+        return None
+
     def ensure_profile_does_not_have_existing_credentials(self, profile_name):
         # Signup always signs in with files and refuses only what aws login
         # refuses on any profile, such as access keys in it. It never

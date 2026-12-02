@@ -111,7 +111,7 @@ class Inputs:
     # The environment, such as AWS_CREDENTIAL_STORAGE.
     env: dict = field(default_factory=dict)
     # Which streams are terminals. The question and the storage lines need
-    # stdin and stdout; the install hint needs stdin and stderr.
+    # stdin only; the install hint needs stdin and stderr.
     stdin: bool = True
     stdout: bool = True
     stderr: bool = True
@@ -713,9 +713,29 @@ T2_CASES = [
     ),
     Case(
         'T2-10b',
-        Inputs(stdout=False, daemon=RUNNING),
-        Expected(storage=FILE, source=DEFAULT, daemon_called=False),
-        note='Output redirected, such as aws login > out.txt: no question.',
+        Inputs(stdout=False, daemon=RUNNING, answer=True),
+        Expected(
+            storage=DAEMON,
+            source=NEW_ANSWER,
+            question=SESSION_QUESTION,
+            stderr=PREVIEW_LINE,
+            daemon_called=True,
+        ),
+        note='Output piped, such as aws login | tee login.log: asked.',
+    ),
+    Case(
+        'T2-10d',
+        Inputs(
+            stdout=False, daemon=RUNNING, answer=True, command=CONFIGURE_NEW
+        ),
+        Expected(
+            storage=DAEMON,
+            source=NEW_ANSWER,
+            question=KEYS_QUESTION,
+            stderr=PREVIEW_LINE,
+            daemon_called=True,
+        ),
+        note='aws configure with output piped asks too.',
     ),
     Case(
         'T2-10c',
@@ -747,6 +767,12 @@ T2_CASES = [
         'T2-13',
         Inputs(daemon=STOPPED),
         Expected(storage=FILE, source=DEFAULT, stderr=CANT_BE_USED_NOTE),
+    ),
+    Case(
+        'T2-13e',
+        Inputs(stdout=False, daemon=STOPPED),
+        Expected(storage=FILE, source=DEFAULT, stderr=CANT_BE_USED_NOTE),
+        note='Output piped: the note still says why it uses files.',
     ),
     Case(
         'T2-13a',
@@ -824,7 +850,7 @@ T2_CASES = [
             stderr=PREVIEW_LINE,
             daemon_called=True,
         ),
-        note='The question needs stdin and stdout only.',
+        note='The question needs stdin only.',
     ),
     Case(
         'T2-14g',
@@ -1425,8 +1451,13 @@ T4_CASES = [
     Case(
         'T4-3c',
         Inputs(storage=FILE, source=SAVED, daemon=STOPPED, stdout=False),
+        Expected(stdout=UPDATED_LINE + SAVED_STORAGE_LINES),
+        note='Storage lines need stdin only.',
+    ),
+    Case(
+        'T4-3d',
+        Inputs(storage=FILE, source=SAVED, daemon=STOPPED, stdin=False),
         Expected(stdout=UPDATED_LINE),
-        note='Storage lines need stdin and stdout.',
     ),
     Case(
         'T4-4',

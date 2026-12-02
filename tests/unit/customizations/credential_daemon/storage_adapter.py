@@ -297,13 +297,10 @@ def _streams(inputs):
             'awscli.customizations.login.credential_daemon',
         ):
             stack.enter_context(mock.patch(f'{module}.is_stdin_a_tty', stdin))
-        stack.enter_context(
-            mock.patch(
-                'awscli.customizations.credential_daemon.storage.ask.'
-                'is_a_tty',
-                return_value=inputs.stdout,
-            )
-        )
+        # Only the checks patched here see a terminal: stdout is never
+        # one, even under pytest -s. Nothing checks stdout, so
+        # ``inputs.stdout`` only says which rows pipe it.
+        stack.enter_context(mock.patch('os.isatty', return_value=False))
         stack.enter_context(
             mock.patch.object(
                 hint, 'is_stderr_a_tty', return_value=inputs.stderr

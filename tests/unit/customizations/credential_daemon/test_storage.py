@@ -953,7 +953,7 @@ class TestQuestionAndShownNames:
     """The question's gate, Ctrl-D, the default profile, and names in what
     the storage question prints."""
 
-    def test_asks_only_when_stdin_and_stdout_are_terminals(self, config_file):
+    def test_asks_when_stdin_is_a_terminal(self, config_file):
         session = make_session({'dev': {}})
         session.get_config_variable.return_value = str(config_file)
         ask = mock.Mock(return_value=True)
@@ -963,11 +963,8 @@ class TestQuestionAndShownNames:
             environ={},
             ask=ask,
         )
-        # The question goes to stdout: redirected, nobody sees it.
-        with (
-            mock.patch(f'{ASK}.is_stdin_a_tty', return_value=True),
-            mock.patch(f'{ASK}.is_a_tty', return_value=False),
-        ):
+        # stdin not a terminal, such as cron: nobody can answer.
+        with mock.patch(f'{ASK}.is_stdin_a_tty', return_value=False):
             choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
             Storage.FILE,
@@ -975,11 +972,14 @@ class TestQuestionAndShownNames:
         )
         ask.assert_not_called()
         assert config_file.read_text() == ''
+        # stdout piped, such as aws login | tee login.log: asked, as aws
+        # login's other questions are.
         with (
             mock.patch(f'{ASK}.is_stdin_a_tty', return_value=True),
-            mock.patch(f'{ASK}.is_a_tty', return_value=True),
+            mock.patch('os.isatty', return_value=False),
         ):
             assert choose(storage, 'dev').source is DecisionSource.NEW_ANSWER
+        ask.assert_called_once()
 
     def test_ctrl_d_stops_like_ctrl_c(self, config_file):
         storage, _, ask = make_storage(config_file, {'dev': {}})

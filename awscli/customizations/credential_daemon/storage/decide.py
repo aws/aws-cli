@@ -58,11 +58,13 @@ def decide(target, mode=Mode()):
     """The ``Decision`` for ``target``. First match wins:
 
     - an invalid ``AWS_CREDENTIAL_STORAGE`` is refused;
+    - without the variable, an invalid ``credential_storage`` in the
+      profile is refused;
     - an SSO profile with no account and no role uses files: the variable
-      or ``credential_storage`` can say file, ``daemon`` in either is
-      refused, and so is an invalid ``credential_storage``;
+      or ``credential_storage`` can say file, and ``daemon`` in either is
+      refused;
     - a valid ``AWS_CREDENTIAL_STORAGE``;
-    - ``credential_storage`` in the profile (an invalid one is refused);
+    - ``credential_storage`` in the profile;
     - ``credential_daemon`` in the profile: the credential daemon;
     - else undecided, for the storage question.
     """
@@ -71,11 +73,20 @@ def decide(target, mode=Mode()):
     # AWS_CREDENTIAL_STORAGE=deamon, aws login --profile ci is refused for
     # the typo, even when ci is an SSO profile with only sso_session = acme,
     # which uses files whatever the variable says.
-    env = None
+    env = saved = None
     if target.env_raw is not None:
         env = parse_storage(target.env_raw, CREDENTIAL_STORAGE_ENV_VAR)
         if isinstance(env, Refusal):
             return _refused(target, mode, env)
+    elif target.saved_raw is not None:
+        # A set variable wins, so the setting is read only without one. An
+        # invalid one is refused on every profile, so a typo of daemon
+        # isn't read as files.
+        saved = parse_storage(
+            target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
+        )
+        if isinstance(saved, Refusal):
+            return _refused(target, mode, saved)
     if target.sso_without_role_key is not None:
         # An SSO profile with no account and no role, such as [profile ci]
         # with only sso_session = acme, keeps its own credentials in files.
@@ -88,16 +99,7 @@ def decide(target, mode=Mode()):
         # with files while the profile says daemon. A set variable wins,
         # as for every profile, so the refusal's way out,
         # AWS_CREDENTIAL_STORAGE=file, works for the setting too.
-        storage = env
-        if storage is None and target.saved_raw is not None:
-            storage = parse_storage(
-                target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
-            )
-            if isinstance(storage, Refusal):
-                # An invalid credential_storage is refused as on any
-                # profile, so a typo of daemon isn't read as files.
-                return _refused(target, mode, storage)
-        if storage is Storage.DAEMON:
+        if Storage.DAEMON in (env, saved):
             return _refused(
                 target,
                 mode,
@@ -111,12 +113,7 @@ def decide(target, mode=Mode()):
         return Decision(target, mode, Storage.FILE, Source.SSO_WITHOUT_ROLE)
     if env is not None:
         return Decision(target, mode, env, Source.ENV)
-    if target.saved_raw is not None:
-        saved = parse_storage(
-            target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
-        )
-        if isinstance(saved, Refusal):
-            return _refused(target, mode, saved)
+    if saved is not None:
         return Decision(target, mode, saved, Source.SAVED)
     # With nothing set, a profile that already names a credential stores
     # new credentials in the credential daemon without asking:

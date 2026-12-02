@@ -99,13 +99,15 @@ class TestAmplifyBaseCommandTelemetry(unittest.TestCase):
 
     def test_successful_execution_records_zero_exit_code(self):
         cmd = _StubCommand(execute_fn=lambda a, g: 0)
-        exit_code = cmd._run_main(MagicMock(), MagicMock())
+        parsed_globals = MagicMock()
+        exit_code = cmd._run_main(MagicMock(), parsed_globals)
 
         self.assertEqual(exit_code, 0)
         # The session goes with the command name: the recorder reads the
         # partition from it to decide whether this invocation is measured.
+        # The globals carry --ca-bundle.
         self._recorder.start.assert_called_once_with(
-            'aws amplifygen3 stub', cmd._session
+            'aws amplifygen3 stub', cmd._session, parsed_globals
         )
         self._recorder.record.assert_called_once_with(
             0,

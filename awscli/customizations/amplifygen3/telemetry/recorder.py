@@ -48,14 +48,33 @@ def _resolve_endpoint() -> str:
     return os.environ.get(_ENDPOINT_ENV_VAR) or TELEMETRY_ENDPOINT
 
 
+def _resolve_ca_bundle(session, parsed_globals):
+    """Pick the CA bundle the way the CLI does for AWS calls.
+
+    ``--ca-bundle`` wins (it lands in ``verify_ssl`` as a path; ``False``
+    for --no-verify-ssl is ignored, telemetry always verifies), then the
+    session's ``ca_bundle`` (AWS_CA_BUNDLE, the profile).
+    """
+    verify = getattr(parsed_globals, 'verify_ssl', None)
+    if isinstance(verify, str):
+        return verify
+    try:
+        return session.get_config_variable('ca_bundle')
+    except Exception:
+        return None
+
+
 class TelemetryRecorder:
     def __init__(self):
         self._enabled = False
         self._command_name = None
         self._start_time = None
         self._session_id = str(uuid.uuid4())
+        self._ca_bundle = None
 
-    def start(self, command_name: str, session) -> None:
+    def start(
+        self, command_name: str, session, parsed_globals=None
+    ) -> None:
         """Begin measuring a command, unless this invocation is exempt.
 
         Both gates must pass to emit, so their order does not change the
@@ -79,6 +98,7 @@ class TelemetryRecorder:
                 print_first_run_notice(config.config_path)
             self._enabled = True
             self._command_name = command_name
+            self._ca_bundle = _resolve_ca_bundle(session, parsed_globals)
             self._start_time = time.monotonic()
         except Exception:
             pass
@@ -128,7 +148,9 @@ class TelemetryRecorder:
                 error_location=location,
             )
 
-            transport = TelemetryTransport(endpoint_url=_resolve_endpoint())
+            transport = TelemetryTransport(
+                endpoint_url=_resolve_endpoint(), ca_bundle=self._ca_bundle
+            )
             transport.emit(metric)
         except Exception:
             pass

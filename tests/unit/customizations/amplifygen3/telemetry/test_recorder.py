@@ -204,14 +204,43 @@ class TestTelemetryRecorder(unittest.TestCase):
         'os.environ',
         {'AWS_AMPLIFY_TELEMETRY_ENDPOINT': 'https://ep.example.com'},
     )
-    def test_transport_receives_endpoint_from_env_var(self):
+    def test_transport_receives_endpoint_and_ca_bundle(self):
+        self._session.get_config_variable.return_value = '/path/ca.pem'
         recorder = TelemetryRecorder()
         recorder.start('amplifygen3 deploy', self._session)
         recorder.record(exit_code=0)
 
+        self._session.get_config_variable.assert_called_once_with('ca_bundle')
         self._mock_transport_cls.assert_called_once_with(
-            endpoint_url='https://ep.example.com'
+            endpoint_url='https://ep.example.com', ca_bundle='/path/ca.pem'
         )
+
+    @patch.dict(
+        'os.environ',
+        {'AWS_AMPLIFY_TELEMETRY_ENDPOINT': 'https://ep.example.com'},
+    )
+    def test_ca_bundle_precedence(self):
+        # --ca-bundle (verify_ssl path) beats the session; --no-verify-ssl
+        # (False) and an unset flag (None) fall back to the session.
+        self._session.get_config_variable.return_value = '/session/ca.pem'
+        for verify_ssl, expected in [
+            ('/flag/ca.pem', '/flag/ca.pem'),
+            (False, '/session/ca.pem'),
+            (None, '/session/ca.pem'),
+        ]:
+            self._mock_transport_cls.reset_mock()
+            self._mock_monotonic.side_effect = [1.0, 2.5]
+            recorder = TelemetryRecorder()
+            recorder.start(
+                'amplifygen3 deploy',
+                self._session,
+                MagicMock(verify_ssl=verify_ssl),
+            )
+            recorder.record(exit_code=0)
+            self.assertEqual(
+                self._mock_transport_cls.call_args.kwargs['ca_bundle'],
+                expected,
+            )
 
     def test_aws_region_defaults_to_empty_string_when_none(self):
         recorder = TelemetryRecorder()

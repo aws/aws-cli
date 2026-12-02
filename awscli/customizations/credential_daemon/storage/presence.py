@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Whether the credential daemon runs here and can be used now, and why
-it can't be used. Whether it can be installed is in ``platform``."""
+"""Whether the credential daemon runs here and can be used now."""
 
 import logging
 import os

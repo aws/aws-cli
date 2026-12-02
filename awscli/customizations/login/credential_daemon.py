@@ -1,13 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Signing in with ``aws login`` through the credential daemon.
-
-The credential daemon runs the whole sign-in in one ``credential/bootstrap``
-call. The CLI only handles what the customer sees: it opens or prints the
-sign-in URL and reads the code for ``--remote``. Replacing a credential with
-a different identity is the credential daemon's to approve: it asks for
-approval before it saves one over another.
-"""
+"""Signing in with ``aws login`` through the credential daemon."""
 
 import logging
 import os

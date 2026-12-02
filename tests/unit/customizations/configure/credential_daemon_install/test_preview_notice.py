@@ -1,8 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""install says that credential daemon support is a developer preview once
-the install starts, and not for a refusal or for uninstall."""
-
 import shutil
 
 import pytest

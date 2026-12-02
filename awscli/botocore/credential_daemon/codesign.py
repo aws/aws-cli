@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The macOS check that the credential daemon's process is the signed
-credential daemon."""
+"""The macOS check that the credential daemon's process is signed."""
 
 import logging
 import sys

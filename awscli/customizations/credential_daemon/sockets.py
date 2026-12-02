@@ -1,8 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The AWS credential daemon's own socket, which the CLI links
-~/.aws/credential-daemon.sock to, and notes on socket discovery for the
-CLI's commands to show."""
+"""The AWS credential daemon's own socket and notes on socket discovery."""
 
 import os
 

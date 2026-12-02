@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The credential daemon's part of ``aws logout``: signing sessions out of
-the credential daemon."""
+"""The credential daemon's part of ``aws logout``."""
 
 import logging
 import os

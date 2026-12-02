@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""What ``install``, ``uninstall`` and ``link`` share: the host they run on,
-and its test seams."""
+"""The host the install commands run on, and its test seams."""
 
 import math
 import os

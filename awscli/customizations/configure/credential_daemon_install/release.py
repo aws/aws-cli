@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The latest aws-credential-daemon release: where it comes from, how it is
-downloaded and how its signature is checked."""
+"""The latest aws-credential-daemon release and its signature check."""
 
 import ipaddress
 import os

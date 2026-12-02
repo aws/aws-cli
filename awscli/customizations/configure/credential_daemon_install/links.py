@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The ``~/.aws/credential-daemon.sock`` link: creating, checking and
-removing it."""
+"""The ``~/.aws/credential-daemon.sock`` link."""
 
 import errno
 import json

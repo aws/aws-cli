@@ -1,11 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""What ``aws configure credential-daemon install`` knows about this
-machine: the architectures it has a release for, the machine to pick one
-for, and the environment of a program the CLI runs as the user.
-
-Only standard-library and botocore imports, so the install hint can ask
-whether there's a release without importing the install modules."""
+"""What the credential daemon install knows about this machine."""
 
 import os
 import platform

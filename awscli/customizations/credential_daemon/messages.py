@@ -5,6 +5,7 @@ answer, or holds a request for the customer's approval, and the questions it
 asks before a move changes what a profile signs in as."""
 
 import contextlib
+import enum
 import os
 import sys
 
@@ -699,3 +700,60 @@ def command_arg(name):
     # on Windows; the other commands come after a call to the credential
     # daemon, which doesn't run there. So names aren't escaped further.
     return compat_shell_quote(strip_control_characters(name))
+
+
+class KeysErrorCode(enum.Enum):
+    """Why a store of access keys didn't work, for ``keys_error``."""
+
+    DAEMON_DOWN = 'daemon_down'
+    NAME_TAKEN = 'name_taken'
+    APPROVAL_NEEDED = 'approval_needed'
+    STORE_FAILED = 'store_failed'
+
+
+def keys_error(error, profile_name):
+    """The message for ``error``, a ``keys.store.KeysStoreError`` from a
+    store of ``profile_name``'s keys, which ends saying nothing was saved
+    to ~/.aws."""
+    return _KEYS_ERROR_TEXTS[error.code](error, _keys_not_stored(profile_name))
+
+
+def _keys_not_stored(profile_name):
+    return (
+        f"The keys for profile '{strip_control_characters(profile_name)}' "
+        f'may not have been stored in the {CREDENTIAL_DAEMON}, and nothing '
+        'was saved to ~/.aws.'
+    )
+
+
+def _keys_daemon_down(error, not_stored):
+    return f'{daemon_down_message(error.error)} {not_stored}'
+
+
+def _keys_store_failed(error, not_stored):
+    # The message may quote the daemon.
+    shown = strip_control_characters(str(error.error))
+    return f'{end_sentence(shown)} {not_stored}'
+
+
+def _keys_name_taken(error, not_stored):
+    taken_hint = ''
+    if error.device is not None:
+        # The other profile needs the device too, or its keys are
+        # stored without one.
+        taken_hint = ' Set mfa_serial on it first.'
+    return (
+        f"The {CREDENTIAL_DAEMON} already has a credential named "
+        f"'{strip_control_characters(error.name)}'. {not_stored} Use "
+        f'another profile name.{taken_hint}'
+    )
+
+
+_KEYS_ERROR_TEXTS = {
+    KeysErrorCode.DAEMON_DOWN: _keys_daemon_down,
+    KeysErrorCode.NAME_TAKEN: _keys_name_taken,
+    # A store held for approval means something else stored the name
+    # since the list, so it's said as a name taken.
+    KeysErrorCode.APPROVAL_NEEDED: _keys_name_taken,
+    KeysErrorCode.STORE_FAILED: _keys_store_failed,
+}

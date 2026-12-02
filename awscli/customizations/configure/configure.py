@@ -26,7 +26,7 @@ from awscli.customizations.agenttoolkit.hint import (
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.configure.addmodel import AddModelCommand
 from awscli.customizations.configure.credential_daemon_keys import (
-    NewProfileKeys,
+    TypedKeys,
 )
 from awscli.customizations.configure.credentialdaemon import (
     ConfigureCredentialDaemonCommand,
@@ -47,6 +47,13 @@ from awscli.customizations.configure.sso_commands import (
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.hint import (
     print_keys_install_hint,
+)
+from awscli.customizations.credential_daemon.keys.profile_keys import (
+    KeySection,
+)
+from awscli.customizations.credential_daemon.keys.typed import (
+    CONFIGURE,
+    typed_from,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     profile_or_default,
@@ -168,7 +175,7 @@ class ConfigureCommand(BasicCommand):
             config_writer = ConfigFileWriter()
         self._config_writer = config_writer
         if keys is None:
-            keys = NewProfileKeys(session)
+            keys = TypedKeys(session)
         self._keys = keys
 
     def _needs_session_token(self, new_values):
@@ -237,7 +244,9 @@ class ConfigureCommand(BasicCommand):
         if new_values:
             region = self._resolve_configured_region(new_values)
             profile = self._session.profile
-            temporary = self._has_temporary_keys(new_values, config)
+            # Whether the profile's keys are temporary once written: the
+            # typed values over the profile's current ones.
+            typed = typed_from(CONFIGURE, new_values, KeySection.of(config))
             saved = self._keys.save(profile, new_values, region)
             if saved is not None and saved.name is not None:
                 # The keys are in the credential daemon now, so nothing
@@ -252,7 +261,7 @@ class ConfigureCommand(BasicCommand):
                 new_values['__section__'] = section
             self._config_writer.update_config(new_values, config_filename)
             self._keys.after_write(saved)
-            if keys_file is not None and not temporary:
+            if keys_file is not None and not typed.temporary:
                 print_keys_install_hint(
                     self._session,
                     profile_or_default(profile),
@@ -273,17 +282,6 @@ class ConfigureCommand(BasicCommand):
             return self._session.get_config_variable('region')
         except ProfileNotFound:
             return None
-
-    def _has_temporary_keys(self, new_values, config):
-        # The profile's keys once written: a session token, or an ASIA key
-        # ID, is temporary.
-        key_id = new_values.get(
-            'aws_access_key_id', config.get('aws_access_key_id')
-        )
-        token = new_values.get(
-            'aws_session_token', config.get('aws_session_token')
-        )
-        return bool(token) or bool(key_id and key_id.startswith('ASIA'))
 
     def _write_out_creds_file_values(self, new_values, profile_name):
         # The access_key/secret_key are now *always* written to the shared

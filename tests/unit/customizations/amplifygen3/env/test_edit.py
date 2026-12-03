@@ -3687,6 +3687,20 @@ class TestBackendSettingsFlags(unittest.TestCase):
         self.assertIn('--auth-config', stderr)
         mock_api_cls.return_value.update_environment.assert_not_called()
 
+    def test_auth_config_the_service_refuses_fails_before_any_call(self):
+        # A rule beyond the schema that the service refuses a deployment for.
+        with open(self.auth_path, 'w') as f:
+            f.write('{"trustedOrigins": ["https://*.amplify.app"]}')
+        rc, _, stderr, mock_api_cls, _ = _run(
+            _make_command(),
+            parsed_args=_make_parsed_args(auth_config=self.auth_path),
+        )
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertIn(
+            'trustedOrigins[0] "https://*.amplify.app" is refused', stderr
+        )
+        mock_api_cls.return_value.update_environment.assert_not_called()
+
     def test_picker_reads_current_values_from_backend(self):
         from awscli.customizations.amplifygen3.env.utils import (
             _SETTING_DISPLAY_KEYS,

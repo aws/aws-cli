@@ -573,6 +573,18 @@ class TestDefaultKeysInProfileDefault:
         )
         assert action == Upstream()
 
+    def test_keys_in_the_credentials_file_are_upstream(self):
+        # A store would add [default] after [profile default]
+        # (section_keeps_files).
+        decision_of = DecisionOf(Storage.DAEMON)
+        action = decide(
+            default_facts('profile default', {'region': 'x'}, OLD_PAIR),
+            PAIR,
+            decision_of,
+        )
+        assert action == Upstream()
+        assert decision_of.modes == []
+
     def test_temporary_keys_stay_in_files(self):
         action = decide(
             default_facts('profile default', OLD_PAIR),
@@ -586,13 +598,7 @@ class TestDefaultKeysInProfileDefault:
         [
             # [default] gets the write, so the session still reads it.
             ('default', OLD_PAIR, None, (CONFIG_FILE, 'default')),
-            # The keys botocore uses are in ~/.aws/credentials [default].
-            (
-                'profile default',
-                {'region': 'us-west-2'},
-                OLD_PAIR,
-                (CREDENTIALS_FILE, 'default'),
-            ),
+            ('default', {}, OLD_PAIR, (CREDENTIALS_FILE, 'default')),
         ],
     )
     def test_other_layouts_are_stored(
@@ -707,13 +713,29 @@ class TestSectionAwsConfigureWouldNotEdit:
             ('my dev', 'profile "my dev"'),
         ],
     )
-    def test_a_profile_with_no_keys_is_upstream_with_nothing_asked(
-        self, profile, section
+    @pytest.mark.parametrize('credentials', [None, OLD_PAIR])
+    def test_a_pair_is_upstream_with_nothing_asked(
+        self, profile, section, credentials
     ):
         decision_of = DecisionOf(Storage.DAEMON)
-        action = decide(section_facts(profile, section), PAIR, decision_of)
+        action = decide(
+            section_facts(profile, section, credentials), PAIR, decision_of
+        )
         assert action == Upstream()
         assert decision_of.modes == []
+
+    @pytest.mark.parametrize(
+        'profile, section',
+        [('ci', 'profile  ci'), ('my dev', 'profile "my dev"')],
+    )
+    @pytest.mark.parametrize('credentials', [None, OLD_PAIR])
+    def test_one_key_is_upstream(self, profile, section, credentials):
+        action = decide(
+            section_facts(profile, section, credentials),
+            ONE_KEY,
+            DecisionOf(Storage.DAEMON),
+        )
+        assert action == Upstream()
 
     @pytest.mark.parametrize(
         'profile, section',
@@ -733,13 +755,3 @@ class TestSectionAwsConfigureWouldNotEdit:
         )
         assert isinstance(action, Store)
         assert action.device == DEVICE
-
-    def test_a_profile_with_keys_is_still_stored(self):
-        # Only a profile with no keys yet keeps files: with keys in
-        # ~/.aws/credentials [ci], the typed keys are stored as before.
-        action = decide(
-            section_facts('ci', 'profile  ci', OLD_PAIR),
-            PAIR,
-            DecisionOf(Storage.DAEMON),
-        )
-        assert isinstance(action, Store)

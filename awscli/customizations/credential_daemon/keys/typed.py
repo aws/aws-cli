@@ -13,6 +13,7 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
 )
 
 CONFIGURE = 'configure'
+IMPORT = 'import'
 
 _KEY_NAMES = (ACCESS_KEY_ID_KEY, SECRET_ACCESS_KEY_KEY, SESSION_TOKEN_KEY)
 
@@ -54,10 +55,16 @@ class Typed:
 
 
 def typed_from(command, new_values, section):
-    """The ``Typed`` for ``new_values``, the values ``command`` (only
-    ``CONFIGURE``) is about to write for a profile whose keys before the
-    write are ``section`` (``profile_keys.KeySection``)."""
-    if command != CONFIGURE:
+    """The ``Typed`` for ``new_values``, the values ``command``
+    (``CONFIGURE``, or ``IMPORT`` for one row of the CSV) is about to write
+    for a profile whose keys before the write are ``section``
+    (``profile_keys.KeySection``)."""
+    # aws configure import writes a row's key ID and secret over the
+    # profile's, as aws configure does when both are typed, so the same
+    # kinds apply. It leaves a session token in the section: a pair with
+    # no token is still PAIR, which stores it and removes that token with
+    # the old keys.
+    if command not in (CONFIGURE, IMPORT):
         raise ValueError(f'No typed keys for command {command!r}')
     key_id = new_values.get(ACCESS_KEY_ID_KEY)
     secret = new_values.get(SECRET_ACCESS_KEY_KEY)

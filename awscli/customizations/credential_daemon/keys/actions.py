@@ -178,18 +178,8 @@ def files_as_before(facts):
 
 
 def _pair(facts):
-    if facts.used_pair is None and facts.config_section not in (
-        None,
-        profile_to_section(facts.profile),
-    ):
-        # A profile with no keys yet whose one section the session reads
-        # isn't the one aws configure writes to, such as [profile default]
-        # for the default profile, [profile  ci] (two spaces) or
-        # [profiles ci] for ci, or [profile "my dev"] for 'my dev' (aws
-        # configure writes [profile 'my dev']). A store would add that
-        # section after it with credential_daemon, and the session,
-        # reading only the last, would lose mfa_serial and region. Files,
-        # as before, with nothing asked.
+    if section_keeps_files(facts):
+        # Files, as before, with nothing asked, whatever the storage says.
         return Upstream()
     removals = deletion.plan(facts)
     device = _device(facts)
@@ -247,6 +237,12 @@ def _one_key(facts, typed):
             return Upstream()
         if _default_section_hidden(facts):
             return _refuse_hidden(facts)
+        if section_keeps_files(facts):
+            # Files, as for a pair: such as a new
+            # secret for [profile  ci], which would pair with the key ID in
+            # use and be stored. A refusal asking for both keys would
+            # promise a store that a pair doesn't get either.
+            return Upstream()
         key_id = _current_key_id(facts, typed)
         if key_id is None:
             # One key that can't make a pair, for a profile whose storage
@@ -326,6 +322,19 @@ def _pointer(facts, typed):
             # would leave a lone plaintext key with nothing said. Both are
             # needed.
             return Refuse(KeysErrorCode.MOVE_BOTH_KEYS, (facts.profile,))
+        if _other_section(facts):
+            # credential_daemon in a section aws configure doesn't write to,
+            # such as a hand-written
+            #   [profile  ci]
+            #   credential_daemon = keys.ci
+            # aws configure's config write would add [profile ci] after it,
+            # and the session, reading only the last, would lose the
+            # pointer and fall through to other credentials. So it's
+            # refused before anything is sent, with the section to rename
+            # it to, as for the default profile's keys in [profile
+            # default]; and by import, so a CSV doesn't replace keys the
+            # next aws configure couldn't keep pointed at.
+            return _refuse_other_section(facts)
         kind = facts.pointer_kind
         if kind is PointerKind.SIGN_IN:
             # Such as credential_daemon = login.dev: keys never replace a
@@ -385,6 +394,43 @@ def _storage_set_in(facts, choice):
     return None
 
 
+def section_keeps_files(facts):
+    """Whether aws configure, its import and aws configure set keep the
+    keys of the profile whose files say ``facts`` in the files, whatever
+    its storage, because of its config section. Keys of the default
+    profile in ~/.aws/config [profile default] itself are refused instead
+    (_default_section_hidden), as the refusal says to rename the
+    section."""
+    # The profile's one config section, the one the session reads, isn't
+    # the one aws configure and aws configure import write to, such
+    # as [profile default] for the default profile, [profile  ci] (two
+    # spaces) or [profiles ci] for ci, or [profile "my dev"] for 'my dev'
+    # (aws configure writes [profile 'my dev']). A store would then add
+    # that section after it, with credential_daemon. The session reads
+    # only the last, so mfa_serial and region would be lost, and every
+    # later run would find two sections and keep the profile on files
+    # (files_as_before), whatever its storage: a rotation would write new
+    # plaintext keys nothing uses, and a move back would leave
+    # credential_daemon. For example, with
+    #   [profile default]
+    #   region = us-west-2
+    # and keys in ~/.aws/credentials [default], AWS_CREDENTIAL_STORAGE=
+    # daemon aws configure writes the new keys to ~/.aws/credentials
+    # [default], as before, rather than storing them. A pointer written to
+    # the section as written wouldn't last either: aws configure's next
+    # write for the profile adds its own section.
+    return _other_section(facts) and not _default_section_hidden(facts)
+
+
+def _other_section(facts):
+    # The profile's one config section isn't the one aws configure writes
+    # to (section_keeps_files).
+    return facts.config_section not in (
+        None,
+        profile_to_section(facts.profile),
+    )
+
+
 def _default_section_hidden(facts):
     # The default profile with its keys only in ~/.aws/config [profile
     # default]. aws configure writes the default profile to [default], so
@@ -398,11 +444,7 @@ def _default_section_hidden(facts):
     #   region = us-west-2
     #   aws_access_key_id = AKIAOLD
     #   aws_secret_access_key = oldsecret
-    # [default] itself gets the write, so it isn't refused. Nor are keys
-    # in ~/.aws/credentials [default]: the new [default] still hides
-    # [profile default], but so does aws configure's write for the
-    # default profile today, which adds an empty [default] even when only
-    # keys are typed, and no keys are left behind there.
+    # [default] itself gets the write, so it isn't refused.
     pair = facts.used_pair
     return (
         facts.profile == 'default'
@@ -416,6 +458,18 @@ def _refuse_hidden(facts):
     return Refuse(
         KeysErrorCode.DEFAULT_SECTION_HIDDEN,
         (facts.files[CONFIG_FILE], facts.config_section),
+    )
+
+
+def _refuse_other_section(facts):
+    return Refuse(
+        KeysErrorCode.POINTER_SECTION_HIDDEN,
+        (
+            facts.profile,
+            facts.files[CONFIG_FILE],
+            facts.config_section,
+            profile_to_section(facts.profile),
+        ),
     )
 
 

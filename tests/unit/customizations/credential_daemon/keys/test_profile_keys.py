@@ -217,6 +217,20 @@ class TestPaths:
         assert facts.credentials == {'aws_access_key_id': 'A'}
 
 
+class TestRegion:
+    def test_the_credentials_file_wins(self):
+        facts = KeyFacts(
+            'ci',
+            config={'region': 'us-west-2'},
+            credentials={'region': 'eu-west-1'},
+        )
+        assert facts.region == 'eu-west-1'
+
+    @pytest.mark.parametrize('config', [{}, {'region': ''}, {'region': {}}])
+    def test_none_without_one_value(self, config):
+        assert KeyFacts('ci', config=config).region is None
+
+
 class TestPointer:
     def test_no_credential_daemon(self):
         facts = KeyFacts('ci', config={'region': 'x'})

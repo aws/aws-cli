@@ -98,6 +98,72 @@ def set_storage_file():
     assert rc == 0
 
 
+POINTER_SECTIONS = [
+    # The section as written, the profile, and the section aws configure
+    # writes to.
+    ('profile  ci', 'ci', 'profile ci'),
+    ('profiles ci', 'ci', 'profile ci'),
+    ('profile "my dev"', 'my dev', "profile 'my dev'"),
+    ('profile default', 'default', 'default'),
+]
+
+
+def section_refused(header, profile, target):
+    return (
+        f"Profile '{profile}' is in ~/.aws/config [{header}], but aws "
+        f'configure writes it to [{target}], which would then be the only '
+        f'section used. Rename [{header}] to [{target}], then run the '
+        'command again.'
+    )
+
+
+class TestPointerInASectionAwsConfigureDoesNotWrite:
+    """credential_daemon in a section aws configure doesn't write to: a
+    replace is refused before anything is sent, as the config write would
+    add aws configure's section after it and hide the pointer."""
+
+    @pytest.mark.parametrize('header, profile, target', POINTER_SECTIONS)
+    def test_a_replace_is_refused(
+        self, fake, home, capsys, header, profile, target
+    ):
+        fake.seed(
+            'keys.ci',
+            kind=KIND_IAM_USER,
+            tags=CLI_TAGS,
+            principal=DEFAULT_IAM_USER_PRINCIPAL,
+        )
+        before = stored_keys(fake, 'keys.ci')
+        config = (
+            f'[{header}]\nregion = us-west-2\ncredential_daemon = keys.ci\n'
+        )
+        write(home, 'config', config)
+        run = configure(fake, capsys, profile=profile, **new_pair())
+        assert run.rc == 253
+        assert run.out == ''
+        assert run.err == error(section_refused(header, profile, target))
+        assert stored_keys(fake, 'keys.ci') == before
+        assert calls(fake, 'credential/bootstrap') == []
+        assert read(home, 'config') == config
+        assert read(home, 'credentials') == ''
+
+    @pytest.mark.parametrize('header, profile, target', POINTER_SECTIONS)
+    def test_a_move_back_to_files_is_not_refused(
+        self, fake, home, capsys, header, profile, target
+    ):
+        fake.seed('keys.ci', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        write(
+            home,
+            'config',
+            f'[{header}]\ncredential_daemon = keys.ci\n'
+            'credential_storage = file\n',
+        )
+        run = configure(fake, capsys, profile=profile, **new_pair())
+        assert run.rc == 0
+        assert 'credential_daemon' not in read(home, 'config')
+        assert NEW_SECRET in read(home, 'credentials')
+        assert fake.credential('keys.ci') is None
+
+
 class TestReplace:
     """A profile with credential_daemon = keys.dev, the CLI's keys, and
     daemon storage: aws configure replaces the keys there."""

@@ -2,9 +2,9 @@
 
 The following ``rollback`` example moves the environment URL from the
 deployment it serves now to the newest successful deployment created before
-it. Newer deployments, such as a cancelled canary, are skipped. Traffic
-switches right away and nothing is rebuilt. Each deployment's own URL is
-unaffected. ::
+it. Newer deployments, such as a cancelled canary, are skipped. Nothing is
+rebuilt, and the change reaches all viewers in about 5 to 10 seconds. Each
+deployment's own URL is unaffected. ::
 
     aws amplifygen3 rollback \
         --app my-app \

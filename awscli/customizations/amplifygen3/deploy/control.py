@@ -48,6 +48,7 @@ from awscli.customizations.amplifygen3.deploy._timestamps import (
 )
 from awscli.customizations.amplifygen3.deploy.deployer import (
     deployment_watch_hint,
+    note_traffic_propagation,
 )
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
@@ -212,12 +213,13 @@ class DeploymentAbortCommand(_DeploymentControlCommand):
                 },
                 parsed_globals,
             )
-            return 0
-        sys.stdout.write(
-            f"{CHECK_MARK} Stopped rollout for environment "
-            f"'{parsed_args.env}'; traffic reverted to the previous "
-            f"stable deployment.\n"
-        )
+        else:
+            sys.stdout.write(
+                f"{CHECK_MARK} Stopped rollout for environment "
+                f"'{parsed_args.env}'; traffic reverted to the previous "
+                f"stable deployment.\n"
+            )
+        note_traffic_propagation()
         return 0
 
 
@@ -375,7 +377,7 @@ def rollout_wait(alias, deployment, now=None):
         rollout_source_id(state),
     ):
         return None
-    # Promoted since: a promote routes all traffic at once.
+    # Promoted since: a promote routes all traffic in one step.
     if routed_deployment_id(alias.get('RoutingConfig')) == deployment_id:
         return None
     started = _utc(state.get('StartedAt'))

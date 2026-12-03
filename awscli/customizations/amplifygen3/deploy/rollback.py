@@ -56,6 +56,9 @@ from awscli.customizations.amplifygen3.deploy.control import (
     rollout_in_progress_error,
     update_routing_outside_a_rollout,
 )
+from awscli.customizations.amplifygen3.deploy.deployer import (
+    note_traffic_propagation,
+)
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyResourceNotFoundError,
     UnexpectedResponseError,
@@ -104,9 +107,9 @@ class DeploymentRollbackCommand(AmplifyBaseCommand):
         'deployment. The environment URL moves from the active '
         'deployment to the newest successful deployment created before '
         'it. Newer deployments are skipped, such as a cancelled canary, '
-        'so a rollback never moves forward. Traffic switches right away '
-        "and nothing is rebuilt. Each deployment's own URL is not "
-        'affected.\n'
+        'so a rollback never moves forward. Nothing is rebuilt, and the '
+        'change reaches all viewers in about 5 to 10 seconds. Each '
+        "deployment's own URL is not affected.\n"
         '\n'
         'Pass --id to roll back only if that deployment is still the '
         'active one, which is useful in scripts. If the environment has '
@@ -488,4 +491,5 @@ class DeploymentRollbackCommand(AmplifyBaseCommand):
             )
             if alias_url:
                 sys.stdout.write(f'  Visit:  {alias_url}\n')
+        note_traffic_propagation()
         return 0

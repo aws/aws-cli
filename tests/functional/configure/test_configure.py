@@ -10,6 +10,8 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import os
+
 from awscli.clidriver import AWSCLIEntryPoint
 from awscli.customizations.configure.configure import ConfigureCommand
 from awscli.testutils import (
@@ -17,6 +19,7 @@ from awscli.testutils import (
     FileCreator,
     create_clidriver,
     mock,
+    skip_if_windows,
     unittest,
 )
 
@@ -491,6 +494,102 @@ class TestConfigureCommand(BaseAWSCommandParamsTest):
             "configure get region", expected_rc=1
         )
         self.assertEqual(stdout.strip(), "")
+
+
+class TestConfigureWithVariablesInFilePaths(BaseAWSCommandParamsTest):
+    def setUp(self):
+        super().setUp()
+        self.files = FileCreator()
+        self.environ["AWS_TEST_CONFIG_DIR"] = self.files.rootdir
+        self.environ["AWS_CONFIG_FILE"] = "$AWS_TEST_CONFIG_DIR/config"
+        self.environ["AWS_SHARED_CREDENTIALS_FILE"] = (
+            "$AWS_TEST_CONFIG_DIR/credentials"
+        )
+        self.config_filename = self.files.full_path("config")
+        self.credentials_filename = self.files.full_path("credentials")
+        # Run from an empty directory so a write to the literal,
+        # unexpanded path would land there instead of in the repo.
+        self.cwd = self.files.full_path("cwd")
+        os.makedirs(self.cwd)
+        self.original_cwd = os.getcwd()
+        os.chdir(self.cwd)
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+
+    def tearDown(self):
+        super().tearDown()
+        # Change back before removing the files, since Windows can't
+        # remove the current directory.
+        os.chdir(self.original_cwd)
+        self.files.remove_all()
+
+    def get_file_contents(self, filename):
+        with open(filename) as f:
+            return f.read()
+
+    def assert_nothing_written_to_cwd(self):
+        self.assertEqual(os.listdir(self.cwd), [])
+
+    def test_set_writes_to_expanded_config_file(self):
+        self.files.create_file(self.config_filename, "[default]\n")
+        self.run_cmd("configure set region us-west-1")
+        self.assertEqual(
+            "[default]\nregion = us-west-1\n",
+            self.get_file_contents(self.config_filename),
+        )
+        self.assert_nothing_written_to_cwd()
+
+    def test_set_value_can_be_read_back(self):
+        self.run_cmd("configure set region us-west-1")
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        stdout, _, _ = self.run_cmd("configure get region")
+        self.assertEqual(stdout.strip(), "us-west-1")
+        self.assert_nothing_written_to_cwd()
+
+    def test_set_writes_to_expanded_credentials_file(self):
+        self.run_cmd("configure set aws_access_key_id foo")
+        self.assertEqual(
+            "[default]\naws_access_key_id = foo\n",
+            self.get_file_contents(self.credentials_filename),
+        )
+        self.assert_nothing_written_to_cwd()
+
+    @mock.patch("awscli.customizations.configure.configure.compat_input")
+    def test_configure_writes_to_expanded_files(self, mock_input):
+        mock_input.side_effect = ["foo", "bar", "us-west-1", "json"]
+        self.run_cmd("configure")
+        self.assertEqual(
+            "[default]\nregion = us-west-1\noutput = json\n",
+            self.get_file_contents(self.config_filename),
+        )
+        self.assertEqual(
+            "[default]\n"
+            "aws_access_key_id = foo\n"
+            "aws_secret_access_key = bar\n",
+            self.get_file_contents(self.credentials_filename),
+        )
+        self.assert_nothing_written_to_cwd()
+
+    @skip_if_windows("File permission checks are not done on Windows.")
+    def test_import_warns_about_expanded_credentials_file(self):
+        self.files.create_file(self.credentials_filename, "")
+        os.chmod(self.credentials_filename, 0o644)
+        content = (
+            "User name,Password,Access key ID,Secret access key,"
+            "Console login link\n"
+            "PROF1,PW,AKID1,SAK1,https://console.link\n"
+        )
+        _, stderr, _ = self.run_cmd(["configure", "import", "--csv", content])
+        self.assertIn(
+            f"The file '{self.credentials_filename}' is accessible by other",
+            stderr,
+        )
+        self.assertIn(
+            "[PROF1]\naws_access_key_id = AKID1\n",
+            self.get_file_contents(self.credentials_filename),
+        )
+        self.assert_nothing_written_to_cwd()
 
 
 class TestConfigureHasArgTable(unittest.TestCase):

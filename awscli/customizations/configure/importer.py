@@ -86,7 +86,7 @@ class ConfigureImportCommand(BasicCommand):
 
     def _get_config_path(self):
         config_file = self._session.get_config_variable('credentials_file')
-        return os.path.expanduser(config_file)
+        return os.path.expanduser(os.path.expandvars(config_file))
 
     def _import_csv(self, contents):
         self._check_possible_filepath(contents)

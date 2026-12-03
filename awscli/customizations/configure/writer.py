@@ -61,13 +61,18 @@ class ConfigFileWriter:
 
         :type config_filename: str
         :param config_filename: The config filename where values will be
-            written.
+            written.  ``~`` and environment variables are expanded.
 
         :type check_permissions: bool
         :param check_permissions: If True, warn if the file has
             permissions more permissive than 0o600.
 
         """
+        # Expand as botocore does when it reads, so $HOME/.aws/config is
+        # written to the file the CLI reads.
+        config_filename = os.path.expanduser(
+            os.path.expandvars(config_filename)
+        )
         section_name = new_values.pop('__section__', 'default')
         self._validate_no_newlines_or_carriage_returns(
             section_name,

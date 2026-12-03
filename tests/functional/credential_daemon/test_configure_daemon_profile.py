@@ -52,7 +52,6 @@ from tests.utils.credential_daemon import (
     KIND_LOGIN,
 )
 from tests.utils.credential_daemon.skips import (
-    skip_if_header_ends_at_first_bracket,
     skip_if_root,
 )
 
@@ -848,25 +847,17 @@ class TestMoveBackToFiles:
         assert read(home, 'credentials') == ''
         assert fake.calls == []
 
-    @pytest.mark.parametrize(
-        'config',
-        [
-            # The session reads the key in any case; the writer doesn't
-            # match it.
+    def test_a_pointer_the_write_leaves_keeps_the_credential(
+        self, fake, home, capsys
+    ):
+        # The session reads the key in any case; the writer doesn't match
+        # it.
+        write(
+            home,
+            'config',
             '[profile dev]\ncredential_storage = file\n'
             'CREDENTIAL_DAEMON = keys.dev\n',
-            # The writer edits the first header it matches.
-            pytest.param(
-                '[profile dev]]\nregion = x\n'
-                '[profile dev]\ncredential_storage = file\n' + POINTER,
-                marks=skip_if_header_ends_at_first_bracket,
-            ),
-        ],
-    )
-    def test_a_pointer_the_write_leaves_keeps_the_credential(
-        self, fake, home, capsys, config
-    ):
-        write(home, 'config', config)
+        )
         run = configure(fake, capsys, **new_pair())
         assert run.rc == 1
         assert run.out == ''

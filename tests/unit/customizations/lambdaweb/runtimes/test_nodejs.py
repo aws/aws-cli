@@ -15,6 +15,7 @@ import os
 
 import pytest
 
+from awscli.customizations.lambdaweb import bundle
 from awscli.customizations.lambdaweb.constants import ENTRY_POINT_CANDIDATES
 from awscli.customizations.lambdaweb.exceptions import (
     EntryPointNotFoundError,
@@ -259,3 +260,32 @@ def test_verify_entrypoint_warns_for_uncertain_path(tmp_path, capsys):
     nodejs.verify_entrypoint_in_tree(str(tmp_path), '../server.js')
 
     assert 'Warning:' in capsys.readouterr().err
+
+
+def _package(names):
+    return bundle.PrebuiltPackage('app.zip', 0, names)
+
+
+def test_package_entry_defaults_to_index_js_without_env():
+    selection = nodejs.RUNTIME.resolve_package_entry(_package(['index.js']))
+    assert selection.display == 'index.js'
+    assert selection.env is None
+    assert selection.wrapper is None
+
+
+def test_package_entry_point_is_applied_through_env_var():
+    selection = nodejs.RUNTIME.resolve_package_entry(
+        _package(['dist/server.js']), 'dist/server.js'
+    )
+    assert selection.wrapper is None
+    assert selection.env == {nodejs.RUNTIME.entry_env_var: 'dist/server.js'}
+
+
+def test_package_entry_point_must_stay_inside_package():
+    with pytest.raises(InvalidSourceError):
+        nodejs.RUNTIME.resolve_package_entry(_package(['a.js']), '../a.js')
+
+
+def test_detect_package_uses_marker_files():
+    assert nodejs.RUNTIME.detect_package(_package(['package.json']))
+    assert not nodejs.RUNTIME.detect_package(_package(['main.py']))

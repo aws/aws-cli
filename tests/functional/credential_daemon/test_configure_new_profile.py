@@ -357,14 +357,17 @@ class TestStoreFails:
         assert 'credential/clear' not in methods
         assert_nothing_written(home)
         assert capsys.readouterr().err == PREVIEW_LINE
-        # Trying again with the same profile name names the way out.
+        # Trying again with the same profile name replaces the keys the
+        # first run left, once the credential daemon's approval is given.
         with pytest.raises(ConfigurationError) as e:
             configure(fake, answer=True, **new_keys())
-        assert str(e.value) == (
-            "The credential daemon already has a credential named "
-            f"'keys.ci'. {NOT_STORED} Use another profile name."
+        assert str(e.value).endswith(
+            'After you approve, run this command again with the same keys.'
         )
         assert_nothing_written(home)
+        fake.approve()
+        configure(fake, answer=True, **new_keys())
+        assert 'credential_daemon = keys.ci' in read(home, 'config')
 
 
 def store_then_fail(error):
@@ -412,28 +415,6 @@ class TestStoreInterrupted:
 
 
 class TestExistingProfile:
-    @pytest.mark.parametrize(
-        'name, kind', [('keys.ci', KIND_IAM_USER), ('login.ci', KIND_LOGIN)]
-    )
-    def test_a_daemon_profile_gets_the_keys_in_files_as_before(
-        self, fake, home, name, kind
-    ):
-        # The keys aren't used while credential_daemon is set.
-        fake.seed(name, kind=kind)
-        profile = f"""\
-            [profile ci]
-            credential_daemon = {name}
-            credential_storage = daemon
-            """
-        write(home, 'config', profile)
-        ask = configure(fake, **new_keys(region='us-west-2'))
-        ask.assert_not_called()
-        assert fake.calls == []
-        assert SECRET_KEY in read(home, 'credentials')
-        assert read(home, 'config') == (
-            textwrap.dedent(profile) + 'region = us-west-2\n'
-        )
-
     def test_keys_in_files_are_replaced_as_before_without_a_terminal(
         self, fake, home
     ):
@@ -448,13 +429,13 @@ class TestExistingProfile:
         self, fake, home
     ):
         # credential_daemon there names the credential too, and the
-        # profile exists, so the keys go to files as before.
+        # profile exists, so the keys replace it, with no question.
         write(home, 'credentials', '[ci]\ncredential_daemon = keys.ci\n')
-        fake.seed('keys.ci', kind=KIND_IAM_USER)
-        ask = configure(fake, **new_keys())
-        ask.assert_not_called()
-        assert fake.calls == []
-        assert SECRET_KEY in read(home, 'credentials')
+        fake.seed('keys.ci', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        with pytest.raises(ConfigurationError) as e:
+            configure(fake, **new_keys())
+        assert 'run this command again with the same keys' in str(e.value)
+        assert SECRET_KEY not in read(home, 'credentials')
 
 
 class TestPreviewNotice:
@@ -776,7 +757,7 @@ class TestMFADevice:
 
 class TestMFADeviceExistingProfile:
     """Profiles that get their credentials another way, or have two
-    config sections, or a credential_daemon, keep today's behavior: the
+    config sections, keep today's behavior: the
     keys go to ~/.aws/credentials, and mfa_serial isn't sent anywhere.
     Existing profiles with keys in files are in
     test_configure_existing_profile.py."""
@@ -791,15 +772,6 @@ class TestMFADeviceExistingProfile:
                 mfa_serial = {DEVICE}
                 role_arn = arn:aws:iam::111122223333:role/admin
                 source_profile = base
-                """,
-                '',
-            ),
-            # A daemon profile.
-            (
-                f"""\
-                [profile ci]
-                mfa_serial = {DEVICE}
-                credential_daemon = keys.ci
                 """,
                 '',
             ),

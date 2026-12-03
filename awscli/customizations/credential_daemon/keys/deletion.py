@@ -91,6 +91,27 @@ def plan(facts):
     return Removals(delete, tuple(keeps))
 
 
+def plan_replace_missing(facts):
+    """The ``Removals`` after the typed pair was stored under the name the
+    profile's credential_daemon already had, which the credential daemon
+    didn't have, for the profile whose files say ``facts``. Pure: reads
+    and writes nothing."""
+    # The profile already had credential_daemon, so it used none of the
+    # keys in the files, and nothing says which of them the new keys
+    # replace: each stays, with a note. For example, credential_daemon =
+    # keys.dev, which the credential daemon doesn't have, next to an old
+    # pair in ~/.aws/credentials [dev]: the pair stays.
+    pieces = facts.unused_pieces
+    if facts.used_pair is not None:
+        pieces = (facts.used_pair, *pieces)
+    return Removals(
+        keeps=tuple(
+            Keep((KeysNote.UNUSED_LEFT, (_where(facts, at), at.names)))
+            for at in pieces
+        )
+    )
+
+
 def removed_section(facts, removals):
     """Where the ``Delete`` of ``removals`` (``Removals``) removes keys,
     as the storage question names it (``~/.aws/credentials [dev]``), or

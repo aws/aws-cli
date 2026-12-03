@@ -4,7 +4,10 @@
 import pytest
 
 from awscli.customizations.credential_daemon.model import CredentialRow
-from awscli.customizations.credential_daemon.names import created_by_cli
+from awscli.customizations.credential_daemon.names import (
+    created_by_cli,
+    is_cli_keys_row,
+)
 
 
 def row(tags):
@@ -28,3 +31,31 @@ class TestCreatedByCli:
 
     def test_a_row_that_isnt_an_object_is_not(self):
         assert not created_by_cli(CredentialRow.from_wire('keys.ci'))
+
+
+class TestIsCliKeysRow:
+    def test_tagged_access_keys_are(self):
+        assert is_cli_keys_row(
+            CredentialRow.from_wire(
+                {
+                    'credential': 'keys.ci',
+                    'source': 'aws_iam_user',
+                    'tags': {'created-by': 'aws-cli'},
+                }
+            )
+        )
+
+    @pytest.mark.parametrize(
+        'source, tags',
+        [
+            ('aws_iam_user', {}),
+            ('aws_login', {'created-by': 'aws-cli'}),
+            (None, {'created-by': 'aws-cli'}),
+        ],
+    )
+    def test_anything_else_is_not(self, source, tags):
+        assert not is_cli_keys_row(
+            CredentialRow.from_wire(
+                {'credential': 'keys.ci', 'source': source, 'tags': tags}
+            )
+        )

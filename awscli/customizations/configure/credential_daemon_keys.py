@@ -2,11 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """aws configure's part for the credential daemon."""
 
+import os
 import sys
 
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
-from botocore.exceptions import ConfigParseError
+from botocore.exceptions import (
+    ConfigParseError,
+    CredentialDaemonApprovalRequiredError,
+    CredentialDaemonUnsupportedPlatformError,
+)
 
+from awscli.customizations.configure import profile_to_section
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
@@ -18,13 +24,22 @@ from awscli.customizations.credential_daemon.keys import (
 from awscli.customizations.credential_daemon.keys.actions import (
     KeepFiles,
     Refuse,
+    Replace,
     Store,
+    ToFiles,
     keys_action,
     keys_mode,
+)
+from awscli.customizations.credential_daemon.keys.profile_keys import (
+    ACCESS_KEY_ID_KEY,
+    SECRET_ACCESS_KEY_KEY,
+    SESSION_TOKEN_KEY,
 )
 from awscli.customizations.credential_daemon.keys.store import (
     KeysStore,
     KeysStoreError,
+    Removal,
+    remove_cli_keys,
 )
 from awscli.customizations.credential_daemon.keys.typed import TypedKind
 from awscli.customizations.credential_daemon.messages import (
@@ -32,22 +47,36 @@ from awscli.customizations.credential_daemon.messages import (
     UNEDITABLE_SECTION_REASON,
     keys_error,
     keys_kept_error,
+    keys_move_kept,
     keys_not_removed_error,
+    keys_not_removed_from_daemon,
+    keys_not_written_reason,
+    keys_pointer_left_error,
+    keys_removal_approval,
+    keys_token_left_reason,
+    note_copy_left_uninstalled,
     other_case_reason,
     pointer_not_read_reason,
+    profile_subject,
     reread_failed_reason,
     still_there_reason,
     two_sections_reason,
+    warn_copy_left_on_unsupported_platform,
 )
+from awscli.customizations.credential_daemon.results import ClearOutcome
+from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.lines import (
+    KeysNote,
     keys_note,
+    keys_replaced_line,
     keys_where,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     profile_or_default,
+    refuse_shadowed_write,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
@@ -78,9 +107,28 @@ class TypedKeys(CredentialDaemonCommandSupport):
         profile_name = profile_or_default(profile_name)
         if typed.kind is TypedKind.NONE:
             return None
-        facts = profile_keys.read(self._session, profile_name)
-        choice = self._choice(profile_name, keys_mode(facts, typed))
-        action = keys_action(facts, typed, choice)
+        store = KeysStore(self.client())
+        names = profile_keys.CredentialNames(
+            store.rows,
+            lambda name: profiles_naming(self._session, name, profile_name),
+        )
+        facts = profile_keys.read(self._session, profile_name, names)
+        choice = None
+        try:
+            choice = self._choice(profile_name, keys_mode(facts, typed))
+            action = keys_action(facts, typed, choice)
+        except KeysStoreError as e:
+            # The credential daemon's list, for a profile in it or a store,
+            # didn't work: nothing is written.
+            if facts.pointer.name is not None and isinstance(
+                e.error, CredentialDaemonUnsupportedPlatformError
+            ):
+                # Such as Windows, for a profile with credential_daemon:
+                # the refusal names the profile and how to use files, as
+                # other commands' do. The list is only read after the
+                # decision for such a profile, so choice is set.
+                raise self.unavailable_here(choice.decision) from e
+            raise ConfigurationError(keys_error(e, profile_name)) from e
         if isinstance(action, Refuse):
             # Before anything is sent or written.
             raise ConfigurationError(keys_error(action, profile_name))
@@ -91,35 +139,28 @@ class TypedKeys(CredentialDaemonCommandSupport):
             self._storage.values_for_write(choice),
             facts=facts,
             action=action,
+            typed=typed,
         )
-        if isinstance(action, Store):
+        if isinstance(action, ToFiles):
+            # Before anything is written: with credential_daemon = keys.dev
+            # in ~/.aws/credentials [dev], removing it from the config file
+            # wouldn't move the profile.
+            refuse_shadowed_write(
+                self._session, profile_name, {CREDENTIAL_DAEMON_KEY: None}
+            )
+        if isinstance(action, (Store, Replace)):
             # The keys are stored before the config write, and stay stored
             # if the store is interrupted or that write fails. For example,
             # Ctrl-C while the keys are sent, or a full disk after the
             # store, can leave keys.dev in the credential daemon with no
-            # profile naming it; if aws configure --profile dev stores in
-            # the credential daemon again, it says the name is taken and
-            # to use another profile name. Not undone: only the normal
-            # path is handled in this release. The old keys in the files
-            # are removed only after the config write (after_write), so a
+            # profile naming it. If aws configure --profile dev stores in
+            # the credential daemon again, it replaces keys.dev once it's
+            # tagged as the CLI's, and says the name is taken if the store
+            # stopped before the tag. Not undone: only the normal path is
+            # handled in this release. The old keys in the files are
+            # removed only after the config write (after_write), so a
             # failure before then leaves them as they were.
-            store = KeysStore(self.client())
-            key_id = typed.key_id
-            if action.key_id is not None:
-                # Only a new secret was typed: it goes with the profile's
-                # current key ID (actions._one_key).
-                key_id = action.key_id
-            try:
-                store.ready()
-                store.store_new(
-                    action.name,
-                    key_id,
-                    typed.secret,
-                    region,
-                    action.device,
-                )
-            except KeysStoreError as e:
-                raise ConfigurationError(keys_error(e, profile_name)) from e
+            self._store(store, action, typed, region, profile_name)
             saved.name = action.name
         return saved
 
@@ -132,21 +173,164 @@ class TypedKeys(CredentialDaemonCommandSupport):
         decision = self._storage.decision_for(profile_name, mode)
         return self._storage.choose(decision)
 
+    def _store(self, store, action, typed, region, profile_name):
+        key_id = typed.key_id
+        if isinstance(action, Store) and action.key_id is not None:
+            # Only a new secret was typed: it goes with the profile's
+            # current key ID (actions._one_key).
+            key_id = action.key_id
+        new = isinstance(action, Store) and not action.replaces
+        if isinstance(action, Replace) and action.missing:
+            new = True
+        try:
+            store.ready()
+            if new:
+                store.store_new(
+                    action.name, key_id, typed.secret, region, action.device
+                )
+            else:
+                store.replace(
+                    action.name, key_id, typed.secret, region, action.device
+                )
+        except KeysStoreError as e:
+            raise ConfigurationError(keys_error(e, profile_name)) from e
+
     def after_write(self, saved):
         """After the config write: the old keys' removal, and what the
         customer is told. Returns the command's exit code."""
         if saved is None:
             return 0
         rc = 0
-        if isinstance(saved.action, Store):
+        action = saved.action
+        if isinstance(action, Store) and action.replaces:
+            line = keys_replaced_line(saved.facts.profile, action.device)
+            uni_print(f'{line}\n')
+            rc = self._remove_old_keys(saved)
+        elif isinstance(action, Store):
             uni_print(f'{self._storage.storage_line(saved.choice)}\n')
             rc = self._remove_old_keys(saved)
+        elif isinstance(action, Replace):
+            if action.missing:
+                line = self._storage.storage_line(saved.choice)
+            else:
+                line = keys_replaced_line(saved.facts.profile, action.device)
+            uni_print(f'{line}\n')
+            if action.users:
+                _print_note(
+                    (KeysNote.SHARED_WITH, (action.name, action.users))
+                )
+            for keep in action.removals.keeps:
+                _print_note(keep.note)
+        elif isinstance(action, ToFiles):
+            rc = self._move_back(saved.facts, action.name, saved.typed)
         elif isinstance(saved.action, KeepFiles):
             _print_note(saved.action.note)
         saved_line = self._storage.saved_line(saved.choice)
         if saved_line is not None:
             uni_print(f'{saved_line}\n')
         return rc
+
+    def _move_back(self, facts, name, typed):
+        # The keys are written to the files: the profile stops naming the
+        # credential, then the old copy goes. Only once the credentials
+        # file the session reads has them, so the profile isn't left with
+        # no keys anywhere. For example, with
+        # AWS_SHARED_CREDENTIALS_FILE='$HOME/.aws/credentials' the write
+        # expands only ~, so the keys go to a literal $HOME folder under
+        # the current one while the session reads the real file:
+        # credential_daemon = keys.dev and keys.dev stay, the error says
+        # where the keys went, and the command exits 1.
+        why = _not_in_files(facts, typed)
+        if why is None:
+            values = {
+                '__section__': _config_section(facts),
+                CREDENTIAL_DAEMON_KEY: None,
+            }
+            try:
+                self._writer.update_config(
+                    values, facts.paths[profile_keys.CONFIG_FILE]
+                )
+            except OSError as e:
+                # Such as a read-only ~/.aws/config: the profile still uses
+                # the credential daemon, so its copy stays.
+                why = e
+        if why is not None:
+            _print_error(keys_move_kept(facts.profile, name, why))
+            return 1
+        return self._move_to_files(facts, name)
+
+    def _move_to_files(self, facts, name):
+        # The keys are in the files and credential_daemon is gone, so the
+        # move stands whatever happens to the old copy. It's removed only
+        # if it's the CLI's keys and no other profile names it; anything
+        # left says so, and a copy that should have gone but didn't exits
+        # 1.
+        credentials_file = facts.files[profile_keys.CREDENTIALS_FILE]
+        if self._pointer_left(facts):
+            # The write didn't remove credential_daemon where the session
+            # reads it, such as CREDENTIAL_DAEMON = keys.dev in capitals,
+            # which the writer doesn't match: the profile still uses the
+            # credential daemon, so keys.dev stays, and nothing says it
+            # moved.
+            _print_error(
+                keys_pointer_left_error(
+                    facts.files[profile_keys.CONFIG_FILE], name, facts.profile
+                )
+            )
+            return 1
+        uni_print(
+            f'{keys_note(KeysNote.MOVED_TO_FILES, (facts.profile, credentials_file))}\n'
+        )
+        users = facts.pointer_users
+        if users:
+            # For example, [profile ci] with credential_daemon = keys.dev
+            # too: removing it would leave ci with no credentials.
+            _print_note((KeysNote.STAYS_FOR_USERS, (name, users)))
+            return 0
+        cleared = self.clear_old_copy(
+            lambda client: remove_cli_keys(client, name)
+        )
+        subject = profile_subject(facts.profile)
+        # With no credential daemon here, the move still counts (exit 0),
+        # as for aws login moving to files: running the command again can't
+        # clear the copy, and failing would leave no way off an uninstalled
+        # credential daemon. For example, after an uninstall, aws configure
+        # --profile dev with credential_storage = file moves dev to
+        # ~/.aws/credentials and notes that keys.dev wasn't cleared.
+        if cleared.outcome is ClearOutcome.UNSUPPORTED_PLATFORM:
+            warn_copy_left_on_unsupported_platform(
+                subject, credentials_file, name
+            )
+            return 0
+        if cleared.outcome is ClearOutcome.ABSENT:
+            note_copy_left_uninstalled(
+                cleared.socket_path, name, f'the keys for {subject}'
+            )
+            return 0
+        if cleared.outcome is ClearOutcome.FAILED:
+            e = cleared.error
+            if isinstance(e, CredentialDaemonApprovalRequiredError):
+                _print_error(keys_removal_approval(e, name))
+            else:
+                _print_error(keys_not_removed_from_daemon(name, e))
+            return 1
+        if cleared.result is Removal.REMOVED:
+            uni_print(f'{keys_note(KeysNote.REMOVED_FROM_DAEMON, (name,))}\n')
+        elif cleared.result is Removal.KEPT:
+            _print_note((KeysNote.STAYS_NOT_CLI_KEYS, (name,)))
+        return 0
+
+    def _pointer_left(self, facts):
+        # The config read again after the write, as _why_keep does: a file
+        # that can't be parsed now can't show the pointer is gone.
+        try:
+            pointer = profile_keys.reread(facts).pointer
+        except ConfigParseError:
+            return True
+        # A credential_daemon tools refuse counts as left too. For example,
+        # credential_daemon = keys.dev next to a role_arn written since the
+        # question: the profile still names the credential, so it's kept.
+        return pointer.name is not None or pointer.error is not None
 
     def _remove_old_keys(self, saved):
         # The pointer is written, so the profile gets its credentials from
@@ -225,6 +409,70 @@ class TypedKeys(CredentialDaemonCommandSupport):
         return None
 
 
+def _config_section(facts):
+    # The profile's section as the config file has it, so a pointer
+    # change lands where the session reads it. For example, the default
+    # profile in [profile default] only: a write to [default] would add a
+    # second section that hides it.
+    return facts.config_section or profile_to_section(facts.profile)
+
+
+def _not_in_files(facts, typed, keys='the new keys'):
+    # Why the credentials file the session reads doesn't have the keys
+    # just written for the profile (``typed``), or None. ``keys`` names
+    # them in the reason.
+    try:
+        now = profile_keys.reread(facts)
+    except (ConfigParseError, UnicodeDecodeError) as e:
+        return reread_failed_reason(e)
+    pair = now.used_pair
+    if (
+        pair is None
+        or pair.file != profile_keys.CREDENTIALS_FILE
+        or (
+            pair.values.get(ACCESS_KEY_ID_KEY),
+            pair.values.get(SECRET_ACCESS_KEY_KEY),
+        )
+        != (typed.key_id, typed.secret)
+        or (
+            typed.token is not None
+            and pair.values.get(SESSION_TOKEN_KEY) != typed.token
+        )
+    ):
+        return keys_not_written_reason(
+            *_credentials_files(facts), facts.profile, keys
+        )
+    if typed.kind is TypedKind.PAIR and any(
+        name in pair.values for name in profile_keys.TOKEN_KEYS
+    ):
+        # An old session token next to a new long-term pair, which the
+        # write didn't remove, such as aws_security_token, which aws
+        # configure leaves: the profile would send it with the new keys,
+        # and STS refuses them.
+        return keys_token_left_reason(
+            keys_where(
+                facts.files[profile_keys.CREDENTIALS_FILE], pair.section
+            )
+        )
+    return None
+
+
+def _credentials_files(facts):
+    # The credentials file the session reads, as the setting shows it, and
+    # where the write went when that's another file, else None. The
+    # session expands environment variables in the setting and the writer
+    # doesn't: with '$HOME/.aws/credentials', the session reads
+    # /home/me/.aws/credentials and the write goes to ./$HOME/.aws/
+    # credentials. Both are shown in full then, as the setting is the
+    # same text for both.
+    shown = facts.files[profile_keys.CREDENTIALS_FILE]
+    read = os.path.abspath(facts.paths[profile_keys.CREDENTIALS_FILE])
+    written = os.path.abspath(os.path.expanduser(shown))
+    if read == written:
+        return shown, None
+    return read, written
+
+
 def _not_removed(error):
     # The reason for a deletion.NotRemoved, or the file error itself.
     if not isinstance(error, deletion.NotRemoved):
@@ -247,15 +495,19 @@ def _print_note(note):
 class Saved:
     """Where a profile's typed keys went: the storage ``choice``, its
     ``plan`` (``WritePlan``), the profile's ``facts`` and the ``action``
-    (``actions.keys_action``), and the credential's ``name`` in the
-    credential daemon, or None for files."""
+    (``actions.keys_action``), the credential's ``name`` in the
+    credential daemon, or None for files, and what the run ``typed``
+    (``typed.Typed``)."""
 
-    def __init__(self, choice, plan, name=None, facts=None, action=None):
+    def __init__(
+        self, choice, plan, name=None, facts=None, action=None, typed=None
+    ):
         self.choice = choice
         self.plan = plan
         self.name = name
         self.facts = facts
         self.action = action
+        self.typed = typed
 
     @property
     def values(self):
@@ -263,6 +515,8 @@ class Saved:
         ``credential_daemon`` when the keys went to the credential
         daemon."""
         values = dict(self.plan.profile_values)
-        if self.name is not None:
+        if isinstance(self.action, Store):
             values[CREDENTIAL_DAEMON_KEY] = self.name
+        # A move to files keeps credential_daemon here: it's removed after
+        # the write, once the files have the keys (TypedKeys._move_back).
         return values

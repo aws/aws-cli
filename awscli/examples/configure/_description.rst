@@ -22,11 +22,13 @@ files. A profile that names this one as its ``source_profile``, with a
 ``role_arn``, keeps working: the AWS CLI gets its source credentials from the
 credential daemon too. Keys the AWS CLI doesn't read for the profile, such as
 a second pair in the other file or a key split across the files, and
-temporary keys stay in the files, with a note. To store the keys with an MFA
-device, set ``mfa_serial`` on the profile before you run ``aws configure``.
-The device is fixed once the keys are stored; to use another device, use a
-new profile. For more information, see
-``aws help config-vars``.
+temporary keys stay in the files, with a note. For a profile already in the
+credential daemon, the keys you enter replace the stored ones, or move the
+profile back to files when ``credential_storage`` is ``file``. To store the
+keys with an MFA device, set ``mfa_serial`` on the profile before you run
+``aws configure``. The device is fixed once the keys are stored; to use
+another device, set ``mfa_serial`` and enter the keys again. For more
+information, see ``aws help config-vars``.
 
 
 =======================

@@ -129,7 +129,7 @@ class TestStart:
             start(client, **{flag: True})
         assert client.mock_calls == []
 
-    def test_the_files_command_quotes_the_name_for_the_shell(self):
+    def test_the_not_found_advice_quotes_the_name_for_the_shell(self):
         # The credential daemon doesn't have the profile's credential.
         client = StubClient()
         client.list_credentials = lambda: []
@@ -141,9 +141,8 @@ class TestStart:
                 mfa.start(None, False, False, lambda: '123456')
         name = compat_shell_quote('my dev')
         assert (
-            f'run aws configure set credential_storage file --profile '
-            f'{name} and then aws configure --profile {name} to enter its '
-            'keys.'
+            'run aws configure set mfa_serial DEVICE-ARN --profile '
+            f'{name}, then aws configure --profile {name} to enter its keys.'
         ) in str(e.value)
         assert client.answers == []
 
@@ -170,11 +169,9 @@ class TestStart:
             start(client)
         assert str(e.value) == (
             'mfa-login starts MFA sessions only for access keys in the '
-            'credential daemon. To use files for it, remove '
-            'credential_daemon from the profile and run aws configure set '
-            'credential_storage file --profile dev and then aws configure '
-            '--profile dev to enter its keys. Or run aws configure '
-            '--profile NEW-NAME to store them in a new profile.'
+            'credential daemon. Run aws configure --profile dev to enter '
+            'its keys again. To use an MFA device with them, set mfa_serial '
+            'first.'
         )
         assert client.answers == []
         # The daemon's step, kept as the cause for --debug, has no control

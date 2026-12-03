@@ -56,16 +56,11 @@ STS_RESPONSE = {
         ),
     }
 }
-NEW_PROFILE_WITH_DEVICE = (
-    'Set its MFA device first, then store its keys and start a session:\n'
-    '  aws configure set mfa_serial DEVICE-ARN --profile NEW-NAME\n'
-    '  aws configure --profile NEW-NAME\n'
-    '  aws configure mfa-login --profile NEW-NAME'
-)
 NO_DEVICE = (
     "The access keys for profile 'dev' were stored without an MFA device, "
-    "so there's no MFA session to start. To use MFA, use a new profile. "
-    + NEW_PROFILE_WITH_DEVICE
+    "so there's no MFA session to start. To use MFA, run aws configure set "
+    'mfa_serial DEVICE-ARN --profile dev, then aws configure --profile dev '
+    'to enter its keys again.'
 )
 ENDED = (
     "The MFA session for profile 'dev' has ended or hasn't started. Run "
@@ -243,42 +238,12 @@ class TestRefusals:
         assert rc == 253
         typed.assert_not_called()
         assert error(capsys) == (
-            "The credential daemon has no credential named "
-            "'keys.dev' for profile 'dev'. To use files for it, remove "
-            'credential_daemon from the profile and run aws configure set '
-            'credential_storage file --profile dev and then aws configure '
-            '--profile dev to enter its keys. Or, for MFA sessions in the '
-            'credential daemon, use a new '
-            'profile. ' + NEW_PROFILE_WITH_DEVICE
+            "The credential daemon has no credential named 'keys.dev' for "
+            "profile 'dev'. To store its keys there with an MFA device, run "
+            'aws configure set mfa_serial DEVICE-ARN --profile dev, then aws '
+            'configure --profile dev to enter its keys.'
         )
         assert 'credential/login' not in methods(fake)
-
-    def test_a_missing_name_with_the_variable_says_to_use_it(
-        self, fake, aws_dir, daemon_env, capsys, monkeypatch
-    ):
-        # AWS_CREDENTIAL_STORAGE=daemon wins over credential_storage in the
-        # config file, so the advice uses the variable instead.
-        write(aws_dir, DEV)
-        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'daemon')
-        rc, _ = mfa_login('--profile', 'dev')
-        assert rc == 253
-        assert (
-            'remove credential_daemon from the profile and run aws configure '
-            '--profile dev with AWS_CREDENTIAL_STORAGE=file to enter its '
-            'keys. Or,'
-        ) in error(capsys)
-
-    def test_a_missing_name_with_storage_in_the_credentials_file(
-        self, fake, aws_dir, daemon_env, capsys
-    ):
-        write(aws_dir, DEV, credentials='[dev]\ncredential_storage = daemon\n')
-        rc, _ = mfa_login('--profile', 'dev')
-        assert rc == 253
-        assert (
-            'remove credential_daemon from the profile, set '
-            f"credential_storage = file in {aws_dir / 'credentials'} [dev], "
-            'and then run aws configure --profile dev to enter its keys. Or,'
-        ) in error(capsys)
 
     @pytest.mark.parametrize(
         'kind, advice',

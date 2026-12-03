@@ -193,17 +193,22 @@ class ConfigureSetCommand(BasicCommand):
                 profile, varname = parts
         config_filename = self._get_config_file('config_file')
         check_permissions = False
+        typed_sections = True
         if varname in self._WRITE_TO_CREDS_FILE:
             # When writing to the creds file, the section is just the profile
             section = profile
             config_filename = self._get_config_file('credentials_file')
             check_permissions = True
+            typed_sections = False
         elif profile in PREDEFINED_SECTION_NAMES or profile == 'default':
             section = profile
         else:
             section = profile_to_section(profile)
         updated_config = {'__section__': section, varname: value}
         self._config_writer.update_config(
-            updated_config, config_filename, check_permissions=check_permissions
+            updated_config,
+            config_filename,
+            check_permissions=check_permissions,
+            typed_sections=typed_sections,
         )
         return 0

@@ -271,7 +271,10 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
         }
 
         self.config_writer.update_config.assert_called_with(
-            expected_values, '/tmp/credentials', check_permissions=True
+            expected_values,
+            '/tmp/credentials',
+            check_permissions=True,
+            typed_sections=False,
         )
 
     def test_serial_number_from_parameter(self):
@@ -600,5 +603,8 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
 
         self.assertEqual(rc, 0)
         self.config_writer.update_config.assert_called_once_with(
-            mock.ANY, '/tmp/credentials', check_permissions=True
+            mock.ANY,
+            '/tmp/credentials',
+            check_permissions=True,
+            typed_sections=False,
         )

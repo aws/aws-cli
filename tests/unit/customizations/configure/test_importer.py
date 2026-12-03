@@ -279,7 +279,9 @@ class TestCredentialImporter(unittest.TestCase):
             'aws_access_key_id': 'AKID',
             'aws_secret_access_key': 'SAK',
         }
-        self.mock_writer.update_config.assert_called_with(profile, file)
+        self.mock_writer.update_config.assert_called_with(
+            profile, file, typed_sections=False
+        )
 
     def test_import_profile_with_prefix(self):
         file = 'credentials_file'
@@ -290,4 +292,6 @@ class TestCredentialImporter(unittest.TestCase):
             'aws_access_key_id': 'AKID',
             'aws_secret_access_key': 'SAK',
         }
-        self.mock_writer.update_config.assert_called_with(profile, file)
+        self.mock_writer.update_config.assert_called_with(
+            profile, file, typed_sections=False
+        )

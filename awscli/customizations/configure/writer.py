@@ -10,14 +10,17 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import configparser
 import os
 import re
+import shlex
 
 from . import SectionNotFoundError, warn_if_permissive
 
 
 class ConfigFileWriter:
     SECTION_REGEX = re.compile(r'^\s*\[(?P<header>[^]]+)\]')
+    _TYPED_SECTIONS = ('profile', 'sso-session', 'services')
     OPTION_REGEX = re.compile(
         r'(?P<option>[^:=][^:=]*)'
         r'\s*(?P<vi>[:=])\s*'
@@ -37,7 +40,13 @@ class ConfigFileWriter:
             )
             raise ValueError(err_msg)
 
-    def update_config(self, new_values, config_filename, check_permissions=False):
+    def update_config(
+        self,
+        new_values,
+        config_filename,
+        check_permissions=False,
+        typed_sections=True,
+    ):
         """Update config file with new values.
 
         This method will update a section in a config file with
@@ -66,6 +75,10 @@ class ConfigFileWriter:
         :type check_permissions: bool
         :param check_permissions: If True, warn if the file has
             permissions more permissive than 0o600.
+
+        :type typed_sections: bool
+        :param typed_sections: Pass False for the credentials file, where
+            botocore reads each header as written.
 
         """
         section_name = new_values.pop('__section__', 'default')
@@ -110,7 +123,9 @@ class ConfigFileWriter:
         # We can only update a single section at a time so we first need
         # to find the section in question
         try:
-            self._update_section_contents(contents, section_name, new_values)
+            self._update_section_contents(
+                contents, section_name, new_values, typed_sections
+            )
             with open(config_filename, 'w') as f:
                 f.write(''.join(contents))
         except SectionNotFoundError:
@@ -151,26 +166,39 @@ class ConfigFileWriter:
             )
             f.write(''.join(contents))
 
-    def _find_section_start(self, contents, section_name):
+    def _find_section_start(self, contents, section_name, typed_sections):
+        typed_section = None
+        if typed_sections:
+            typed_section = self._split_typed_section(section_name)
+        section_start = None
         for i in range(len(contents)):
             line = contents[i]
             if line.strip().startswith(('#', ';')):
                 # This is a comment, so we can safely ignore this line.
                 continue
             match = self.SECTION_REGEX.search(line)
-            if match is not None and self._matches_section(
-                match, section_name
-            ):
-                return i
-        raise SectionNotFoundError(section_name)
+            if match is None:
+                continue
+            if typed_section is None:
+                if self._matches_section(match, section_name):
+                    return i
+            elif self._split_header(match, typed_section[0]) == typed_section:
+                # botocore uses the last of several headers for one
+                # section, so update that one.
+                section_start = i
+        if section_start is None:
+            raise SectionNotFoundError(section_name)
+        return section_start
 
-    def _update_section_contents(self, contents, section_name, new_values):
+    def _update_section_contents(
+        self, contents, section_name, new_values, typed_sections
+    ):
         # First, find the line where the section_name is defined.
         # This will be the value of i.
         new_values = new_values.copy()
         # ``contents`` is a list of file line contents.
         section_start_line_num = self._find_section_start(
-            contents, section_name
+            contents, section_name, typed_sections
         )
         # If we get here, then we've found the section.  We now need
         # to figure out if we're updating a value or adding a new value.
@@ -279,3 +307,39 @@ class ConfigFileWriter:
             )
             return unquoted_match or quoted_match
         return unquoted_match
+
+    def _split_typed_section(self, section_name):
+        # botocore shlex-splits typed headers, so compare split parts
+        # rather than header text.
+        try:
+            parts = shlex.split(section_name)
+        except ValueError:
+            return None
+        if len(parts) != 2 or parts[0] not in self._TYPED_SECTIONS:
+            return None
+        # Names that splitting changes, such as "profile a\b", keep the
+        # old matching.
+        section_type, name = parts
+        if section_name not in (
+            f'{section_type} {name}',
+            f'{section_type} {shlex.quote(name)}',
+        ):
+            return None
+        return parts
+
+    def _split_header(self, match, section_type):
+        # Match only unindented headers, as before, and end the header
+        # where this Python's configparser does (first "]" on 3.9).
+        if not match.group(0).startswith('['):
+            return None
+        header = configparser.RawConfigParser.SECTCRE.match(
+            match.string.strip()
+        ).group('header')
+        # botocore only reads a header as a typed section if it starts
+        # with the section type.
+        if not header.startswith(section_type):
+            return None
+        try:
+            return shlex.split(header)
+        except ValueError:
+            return None

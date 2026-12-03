@@ -16,8 +16,6 @@ from botocore.exceptions import (
 from dateutil.parser import parse
 
 from awscli.customizations.credential_daemon.advice import (
-    files_storage_override,
-    files_way,
     sign_in_advice,
 )
 from awscli.customizations.credential_daemon.command import (
@@ -114,18 +112,14 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
             rows = self.client().list_credentials()
         row = find_credential_row(rows, name)
         if row is None:
-            raise ConfigurationError(
-                _not_found_message(profile, name, self._override(profile))
-            )
+            raise ConfigurationError(_not_found_message(profile, name))
         if row.source != Source.IAM_USER:
             # For example, credential_daemon = login.dev, an aws login
             # session: the credential daemon's login would start that
             # sign-in, which this command doesn't show. The advice names
             # the command for the source the row says.
             raise ConfigurationError(
-                _not_keys_message(
-                    profile, row.source, name, self._override(profile)
-                )
+                _not_keys_message(profile, row.source, name)
             )
         answer = _CodeAnswer(profile, serial_number, get_mfa_token)
         try:
@@ -137,15 +131,11 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
             # The row says access keys, so the advice is the one for keys,
             # whatever sign-in the credential daemon started.
             raise ConfigurationError(
-                _not_keys_message(
-                    profile, row.source, name, self._override(profile)
-                )
+                _not_keys_message(profile, row.source, name)
             ) from e
         except CredentialDaemonCredentialNotFoundError as e:
             # Removed since the listing.
-            raise ConfigurationError(
-                _not_found_message(profile, name, self._override(profile))
-            ) from e
+            raise ConfigurationError(_not_found_message(profile, name)) from e
         except CredentialDaemonError as e:
             if e.code is None or e.code == AUTH_TIMEOUT:
                 # Nothing started: the connection was lost, the reply
@@ -164,13 +154,6 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
             raise ConfigurationError(_no_device_message(profile))
         self._report_session(profile, name)
         return 0
-
-    def _override(self, profile):
-        # Read only for the advice, after the credential daemon's answer.
-        # The path as set, unstripped, so the file read is the real one.
-        return files_storage_override(
-            self._session.get_config_variable('credentials_file'), profile
-        )
 
     def refuse_shadowed_target(self, target):
         """Refuse to write the files flow's temporary keys to profile
@@ -347,39 +330,24 @@ def _option_refused_message(option, profile):
     )
 
 
-# How to get keys with an MFA device into the credential daemon: aws
-# configure stores keys there only for a profile without credential_daemon,
-# and the device is the profile's mfa_serial when the keys are stored. So
-# mfa_serial comes first. For example, 'aws configure --profile ci' and
-# then 'aws configure set mfa_serial ... --profile ci' stores the keys
-# without a device, and mfa-login has nothing to start. Each command is on
-# a line of its own so it can be pasted.
-_NEW_PROFILE_WITH_DEVICE = (
-    'Set its MFA device first, then store its keys and start a session:\n'
-    '  aws configure set mfa_serial DEVICE-ARN --profile NEW-NAME\n'
-    '  aws configure --profile NEW-NAME\n'
-    '  aws configure mfa-login --profile NEW-NAME'
-)
-
-
-def _not_found_message(profile, name, override=None):
-    # Not the keys advice that other commands give for a missing
-    # credential: that advice's new-profile route, 'aws configure --profile
-    # NEW-NAME' alone, stores the keys without a device, so mfa-login
-    # would refuse the new profile too.
+def _not_found_message(profile, name):
+    # aws configure --profile dev stores the keys under the name the
+    # profile has, and the device is fixed when they're stored, so it's
+    # set first. For example, after keys.dev was removed from the
+    # credential daemon by another tool.
     shown = strip_control_characters(profile)
     return (
         f'The {CREDENTIAL_DAEMON} has no credential named '
-        f"'{strip_control_characters(name)}' for profile '{shown}'. To use "
-        'files for it, remove credential_daemon from the profile'
-        f'{files_way(profile, override)}. Or, for MFA sessions in the '
-        f'{CREDENTIAL_DAEMON}, use a new '
-        f'profile. {_NEW_PROFILE_WITH_DEVICE}'
+        f"'{strip_control_characters(name)}' for profile '{shown}'. To "
+        'store its keys there with an MFA device, run aws configure set '
+        'mfa_serial DEVICE-ARN --profile '
+        f'{command_arg(profile)}, then aws configure --profile '
+        f'{command_arg(profile)} to enter its keys.'
     )
 
 
-def _not_keys_message(profile, source, name, override=None):
-    advice = sign_in_advice(profile, source, name, override)
+def _not_keys_message(profile, source, name):
+    advice = sign_in_advice(profile, source, name)
     return (
         'mfa-login starts MFA sessions only for access keys in the '
         f'{CREDENTIAL_DAEMON}. {advice}'
@@ -387,11 +355,15 @@ def _not_keys_message(profile, source, name, override=None):
 
 
 def _no_device_message(profile):
+    # The device is fixed when the keys are stored, so it's set first, then
+    # aws configure replaces the keys with it.
     shown = strip_control_characters(profile)
     return (
         f"The access keys for profile '{shown}' were stored without an MFA "
-        "device, so there's no MFA session to start. To use MFA, use a new "
-        f'profile. {_NEW_PROFILE_WITH_DEVICE}'
+        "device, so there's no MFA session to start. To use MFA, run aws "
+        'configure set mfa_serial DEVICE-ARN --profile '
+        f'{command_arg(profile)}, then aws configure --profile '
+        f'{command_arg(profile)} to enter its keys again.'
     )
 
 

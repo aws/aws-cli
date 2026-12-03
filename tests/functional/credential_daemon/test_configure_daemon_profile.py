@@ -1,0 +1,729 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+import dataclasses
+import socket
+
+import pytest
+
+if not hasattr(socket, 'AF_UNIX'):
+    pytest.skip(
+        'The credential daemon uses Unix sockets', allow_module_level=True
+    )
+
+from botocore.exceptions import (
+    ConfigParseError,
+    CredentialDaemonUnsupportedPlatformError,
+)
+from botocore.session import Session
+
+from awscli.customizations.configure.set import ConfigureSetCommand
+from awscli.customizations.credential_daemon.advice import (
+    keys_advice,
+    sign_in_again_advice,
+)
+from awscli.customizations.credential_daemon.client import (
+    CredentialDaemonClient,
+)
+from awscli.customizations.credential_daemon.keys import profile_keys
+from awscli.customizations.credential_daemon.names import CLI_TAGS
+from tests import mock
+from tests.functional.credential_daemon.test_configure_existing_profile import (  # noqa: E501
+    DEVICE,
+    GLOBALS,
+    NEW_ID,
+    NEW_SECRET,
+    NOT_STORED,
+    OLD_PAIR,
+    POINTER,
+    STORED,
+    bootstraps,
+    configure,
+    error,
+    new_pair,
+    no_metadata,  # noqa: F401
+    read,
+    write,
+)
+from tests.utils.credential_daemon import KIND_IAM_USER, KIND_LOGIN
+from tests.utils.credential_daemon.skips import (
+    skip_if_header_ends_at_first_bracket,
+)
+
+pytestmark = pytest.mark.usefixtures('no_metadata')
+
+
+@pytest.fixture
+def home(home_aws_dir):
+    # Not readable by others, so there's no permissions warning.
+    (home_aws_dir / 'credentials').chmod(0o600)
+    return home_aws_dir
+
+
+REPLACED = "Replaced the keys for profile 'dev' in the credential daemon.\n"
+AGAIN = 'After you approve, run this command again with the same keys.'
+MOVED = "Moved profile 'dev' to files: its keys are in ~/.aws/credentials.\n"
+REMOVED_FROM_DAEMON = 'Removed keys.dev from the credential daemon.\n'
+NEW_KEYS_IN_FILES = (
+    f'[dev]\naws_access_key_id = {NEW_ID}\n'
+    f'aws_secret_access_key = {NEW_SECRET}\n'
+)
+
+
+def stored_keys(fake, name='keys.dev'):
+    credential = fake.credential(name)
+    return (
+        credential.secrets['access_key_id'],
+        credential.secrets['secret_access_key'],
+    )
+
+
+def calls(fake, method):
+    return [p for m, p in fake.calls if m == method]
+
+
+def set_storage_file():
+    rc = ConfigureSetCommand(Session(profile='dev'))(
+        ['credential_storage', 'file'], GLOBALS
+    )
+    assert rc == 0
+
+
+class TestReplace:
+    """A profile with credential_daemon = keys.dev, the CLI's keys, and
+    daemon storage: aws configure replaces the keys there."""
+
+    CONFIG = '[profile dev]\nregion = us-west-2\n' + POINTER
+
+    @pytest.fixture(autouse=True)
+    def given(self, fake, home):
+        fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        write(home, 'config', self.CONFIG)
+
+    def test_the_replace_waits_for_approval_and_writes_nothing(
+        self, fake, home, capsys
+    ):
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 253
+        assert run.question is None
+        assert run.err.startswith(
+            error('Replacing keys.dev needs approval.\n  ')[:-1]
+        )
+        assert run.err.endswith(f'\n{AGAIN}\n')
+        assert stored_keys(fake) != (NEW_ID, NEW_SECRET)
+        assert read(home, 'config') == self.CONFIG
+        assert read(home, 'credentials') == ''
+
+    def test_the_same_keys_after_approval_replace_them(
+        self, fake, home, capsys
+    ):
+        configure(fake, capsys, **new_pair())
+        fake.approve()
+        run = configure(fake, capsys, **new_pair())
+        assert (run.rc, run.out) == (0, REPLACED)
+        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert fake.credential('keys.dev').tags == CLI_TAGS
+        assert read(home, 'config') == self.CONFIG
+        assert read(home, 'credentials') == ''
+
+    def test_with_no_approval_needed_the_keys_are_replaced(
+        self, fake, home, capsys
+    ):
+        # As once the credential daemon replaces keys without asking.
+        with mock.patch.object(
+            CredentialDaemonClient, 'store_keys', return_value={}
+        ) as store_keys:
+            run = configure(fake, capsys, **new_pair())
+        assert (run.rc, run.out) == (0, REPLACED)
+        store_keys.assert_called_once_with(
+            'keys.dev', NEW_ID, NEW_SECRET, 'us-west-2', mfa_serial=None
+        )
+
+    def test_the_keys_advice_names_this_command(self, fake, home, capsys):
+        assert keys_advice('dev') == (
+            'Run aws configure --profile dev to enter its keys again. To use '
+            'an MFA device with them, set mfa_serial first.'
+        )
+
+    def test_temporary_keys_are_refused(self, fake, home, capsys):
+        run = configure(
+            fake,
+            capsys,
+            aws_access_key_id='ASIAEXAMPLE',
+            aws_secret_access_key=NEW_SECRET,
+            aws_session_token='token',
+        )
+        assert run.rc == 253
+        assert run.err == error(
+            "Profile 'dev' uses keys in the credential daemon "
+            "(credential_daemon = keys.dev), which doesn't take temporary "
+            'keys. To keep them in files, run aws configure set '
+            'credential_storage file --profile dev and then run this '
+            'command again.'
+        )
+        assert bootstraps(fake) == []
+        assert read(home, 'credentials') == ''
+
+    def test_temporary_keys_name_storage_in_the_credentials_file(
+        self, fake, home, capsys
+    ):
+        # aws configure set would write ~/.aws/config, which this section
+        # overrides.
+        write(home, 'credentials', '[dev]\ncredential_storage = daemon\n')
+        run = configure(
+            fake,
+            capsys,
+            aws_access_key_id='ASIAEXAMPLE',
+            aws_secret_access_key=NEW_SECRET,
+            aws_session_token='token',
+        )
+        assert run.rc == 253
+        assert run.err.endswith(
+            'To keep them in files, set credential_storage = file in '
+            '~/.aws/credentials [dev], then run this command again.\n'
+        )
+
+    def test_another_profile_that_names_it_gets_the_new_keys(
+        self, fake, home, capsys
+    ):
+        write(home, 'config', self.CONFIG + '[profile ci]\n' + POINTER)
+        configure(fake, capsys, **new_pair())
+        fake.approve()
+        run = configure(fake, capsys, **new_pair())
+        assert (run.rc, run.out) == (0, REPLACED)
+        assert run.err == (
+            "Note: profile 'ci' uses keys.dev too, so it gets these keys.\n"
+        )
+
+    def test_temporary_keys_under_the_variable_name_it(
+        self, fake, home, capsys
+    ):
+        run = configure(
+            fake,
+            capsys,
+            environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+            aws_access_key_id='ASIAEXAMPLE',
+            aws_secret_access_key=NEW_SECRET,
+            aws_session_token='token',
+        )
+        assert run.rc == 253
+        assert run.err.endswith(
+            'To keep them in files, run this command again with '
+            'AWS_CREDENTIAL_STORAGE=file.\n'
+        )
+
+    @pytest.mark.parametrize(
+        'values',
+        [
+            {'aws_secret_access_key': NEW_SECRET},
+            {'aws_access_key_id': NEW_ID},
+        ],
+    )
+    def test_one_key_is_refused(self, fake, home, capsys, values):
+        run = configure(fake, capsys, **values)
+        assert run.rc == 253
+        assert run.err == error(
+            "To store keys for profile 'dev' in the credential daemon, "
+            'enter both the access key ID and the secret access key.'
+        )
+        assert read(home, 'credentials') == ''
+
+    def test_daemon_down_writes_nothing(self, fake, home, capsys):
+        fake.stop()
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 253
+        assert run.err.endswith(f' Then try again. {NOT_STORED}\n')
+        assert read(home, 'config') == self.CONFIG
+        assert read(home, 'credentials') == ''
+
+    def test_where_it_doesnt_run_writes_nothing(self, fake, home, capsys):
+        unsupported = CredentialDaemonUnsupportedPlatformError(
+            error_msg='Not here.'
+        )
+        with mock.patch.object(
+            CredentialDaemonClient,
+            'list_credentials',
+            side_effect=unsupported,
+        ):
+            run = configure(fake, capsys, **new_pair())
+        assert run.rc == 253
+        # The text other commands give there: it names the profile and
+        # how to use files.
+        assert run.err.startswith(
+            error(
+                "The credential daemon isn't available on this platform, so "
+                "profile 'dev'"
+            )[:-1]
+        )
+        assert NOT_STORED not in run.err
+        assert read(home, 'credentials') == ''
+
+
+class TestReplaceWithDevice:
+    def test_a_device_set_after_the_store_is_stored_with_new_keys(
+        self, fake, home, capsys
+    ):
+        fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        write(
+            home, 'config', f'[profile dev]\nmfa_serial = {DEVICE}\n{POINTER}'
+        )
+        configure(fake, capsys, **new_pair())
+        fake.approve()
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 0
+        assert run.out == (
+            "Replaced the keys for profile 'dev' in the credential daemon "
+            f'with MFA device {DEVICE}.\n'
+            'To start an MFA session: aws configure mfa-login --profile dev\n'
+        )
+        assert fake.credential('keys.dev').mfa_serial == DEVICE
+
+
+class TestPointerToAMissingName:
+    def test_the_keys_are_stored_under_that_name(self, fake, home, capsys):
+        write(home, 'config', '[profile dev]\n' + POINTER)
+        run = configure(fake, capsys, **new_pair())
+        assert (run.rc, run.out) == (0, STORED)
+        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert fake.credential('keys.dev').tags == CLI_TAGS
+        assert read(home, 'config') == '[profile dev]\n' + POINTER
+        assert read(home, 'credentials') == ''
+
+    def test_old_keys_in_the_files_stay_with_a_note(self, fake, home, capsys):
+        write(home, 'config', '[profile dev]\n' + POINTER)
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        run = configure(fake, capsys, **new_pair())
+        assert (run.rc, run.out) == (0, STORED)
+        assert run.err == (
+            'Note: ~/.aws/credentials [dev] still has aws_access_key_id and '
+            "aws_secret_access_key, which the CLI doesn't use. Remove them if "
+            'nothing else uses them.\n'
+        )
+        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+
+    def test_the_sign_in_again_advice_names_this_command(self):
+        assert sign_in_again_advice('dev') == (
+            'Run aws login --profile dev to sign in again, or run aws '
+            'configure --profile dev to enter its keys again.'
+        )
+
+
+class TestNotTheCLIsKeys:
+    def test_a_sign_in_is_refused(self, fake, home, capsys):
+        fake.seed('login.dev', kind=KIND_LOGIN, tags=CLI_TAGS)
+        write(home, 'config', '[profile dev]\ncredential_daemon = login.dev\n')
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 253
+        assert run.err == error(
+            "Profile 'dev' signs in through the credential daemon "
+            "(credential_daemon = login.dev), and access keys can't replace "
+            'a sign-in. To use keys for it, remove credential_daemon from '
+            'the profile, then run this command again.'
+        )
+        assert bootstraps(fake) == []
+        assert read(home, 'credentials') == ''
+
+    def test_another_tools_keys_are_refused(self, fake, home, capsys):
+        fake.seed('keys.dev', kind=KIND_IAM_USER)
+        write(home, 'config', '[profile dev]\n' + POINTER)
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 253
+        assert run.err == error(
+            "Profile 'dev' uses access keys that another tool stored in the "
+            'credential daemon (credential_daemon = keys.dev), so the AWS '
+            "CLI doesn't replace them. Replace them with that tool, or run "
+            'aws configure --profile NEW-NAME to store the keys in a new '
+            'profile.'
+        )
+        assert bootstraps(fake) == []
+
+
+class TestMoveBackToFiles:
+    """credential_storage = file on a profile with credential_daemon:
+    aws configure moves it back to files."""
+
+    @pytest.fixture(autouse=True)
+    def given(self, fake, home):
+        fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        write(home, 'config', '[profile dev]\n' + POINTER)
+        set_storage_file()
+
+    def test_the_keys_go_to_files_and_the_old_copy_is_removed(
+        self, fake, home, capsys
+    ):
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 0
+        assert run.out == MOVED + REMOVED_FROM_DAEMON
+        assert fake.credential('keys.dev') is None
+        assert bootstraps(fake) == []
+        assert read(home, 'credentials') == NEW_KEYS_IN_FILES
+        assert read(home, 'config') == (
+            '[profile dev]\ncredential_storage = file\n'
+        )
+
+    def test_temporary_keys_move_back_too(self, fake, home, capsys):
+        run = configure(
+            fake,
+            capsys,
+            aws_access_key_id='ASIAEXAMPLE',
+            aws_secret_access_key=NEW_SECRET,
+            aws_session_token='token',
+        )
+        assert run.rc == 0
+        assert run.out == MOVED + REMOVED_FROM_DAEMON
+        assert 'aws_session_token = token' in read(home, 'credentials')
+        assert POINTER not in read(home, 'config')
+
+    def test_the_removal_waits_for_approval_and_exits_1(
+        self, fake, home, capsys
+    ):
+        fake.fail_next(
+            'credential/remove',
+            'APPROVAL_REQUIRED',
+            'Removing keys.dev needs approval',
+            challenge={'id': 'req-1'},
+            remediation='Approve request req-1.',
+        )
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 1
+        assert run.out == MOVED
+        assert run.err == (
+            'To remove keys.dev from the credential daemon, approve it:\n'
+            '  Approve request req-1.\n'
+            'keys.dev stays in the credential daemon until you approve. No '
+            'profile uses it.\n'
+        )
+        assert fake.credential('keys.dev') is not None
+        assert read(home, 'credentials') == NEW_KEYS_IN_FILES
+        assert POINTER not in read(home, 'config')
+
+    def test_a_failed_removal_exits_1(self, fake, home, capsys):
+        fake.fail_next('credential/remove', 'INTERNAL', 'busy')
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 1
+        assert run.out == MOVED
+        assert run.err == (
+            "Couldn't remove keys.dev from the credential daemon: busy "
+            "(INTERNAL). It's "
+            'still there, and no profile uses it.\n'
+        )
+
+    def test_another_profile_that_names_it_keeps_it(self, fake, home, capsys):
+        write(
+            home,
+            'config',
+            '[profile dev]\ncredential_storage = file\n'
+            + POINTER
+            + '[profile ci]\n'
+            + POINTER,
+        )
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 0
+        assert run.out == MOVED
+        assert run.err == (
+            "Note: keys.dev stays in the credential daemon: profile 'ci' "
+            'still uses it.\n'
+        )
+        assert fake.credential('keys.dev') is not None
+        assert calls(fake, 'credential/list') == []
+
+    def test_an_uninstalled_credential_daemon_keeps_it_and_exits_0(
+        self, fake, home, capsys
+    ):
+        fake.stop()
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 0
+        assert run.out == MOVED
+        assert run.err.startswith('Note: no credential daemon is running at ')
+        assert (
+            "so its old copy of the keys for profile 'dev' wasn't cleared"
+        ) in run.err
+        assert read(home, 'credentials') == NEW_KEYS_IN_FILES
+        assert POINTER not in read(home, 'config')
+        assert fake.credential('keys.dev') is not None
+
+    def test_where_it_doesnt_run_the_move_stands_and_exits_0(
+        self, fake, home, capsys
+    ):
+        with mock.patch(
+            'awscli.customizations.credential_daemon.command.'
+            'credential_daemon_runs_here',
+            return_value=False,
+        ):
+            run = configure(fake, capsys, **new_pair())
+        assert run.rc == 0
+        assert run.out == MOVED
+        assert run.err.startswith(
+            "warning: profile 'dev' moved to ~/.aws/credentials."
+        )
+        assert fake.credential('keys.dev') is not None
+
+    def test_keys_written_where_the_session_doesnt_read_keep_the_copy(
+        self, fake, home, capsys, monkeypatch, tmp_path
+    ):
+        # The write expands ~ only, so a literal $HOME folder under the
+        # current one gets the keys while the session reads the real file.
+        cwd = tmp_path / 'cwd'
+        cwd.mkdir()
+        monkeypatch.chdir(cwd)
+        monkeypatch.setenv(
+            'AWS_SHARED_CREDENTIALS_FILE', '$HOME/.aws/credentials'
+        )
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 1
+        assert run.out == ''
+        assert run.err == (
+            "Profile 'dev' still uses keys.dev in the credential daemon, "
+            f'which keeps it: {home}/credentials [dev] doesn\'t have the new '
+            f'keys, which went to {cwd}/$HOME/.aws/credentials. Remove them '
+            'from that file, and set AWS_SHARED_CREDENTIALS_FILE to a path '
+            'with no environment variables. To move it to files, run aws '
+            'configure --profile dev.\n'
+        )
+        assert (cwd / '$HOME' / '.aws' / 'credentials').read_text() == (
+            NEW_KEYS_IN_FILES
+        )
+        assert read(home, 'config') == (
+            '[profile dev]\n' + POINTER + 'credential_storage = file\n'
+        )
+        assert fake.credential('keys.dev') is not None
+        assert calls(fake, 'credential/remove') == []
+
+    def test_an_old_token_next_to_the_new_keys_keeps_the_copy(
+        self, fake, home, capsys
+    ):
+        # aws configure removes an old aws_session_token, not the older
+        # aws_security_token name, which the session would still send.
+        write(home, 'credentials', '[dev]\naws_security_token = old\n')
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 1
+        assert (
+            "Profile 'dev' still uses keys.dev in the credential daemon, "
+            'which keeps it: ~/.aws/credentials [dev] also has an old '
+            'session token, which would be sent with the new keys. Remove it '
+            'from there. To move it to files, run aws configure --profile '
+            'dev.'
+        ) in run.err
+        assert POINTER in read(home, 'config')
+        assert fake.credential('keys.dev') is not None
+
+    def test_files_that_cant_be_read_again_keep_the_copy(
+        self, fake, home, capsys
+    ):
+        # Such as a file edited into something the session can't parse
+        # just after the write.
+        with mock.patch.object(
+            profile_keys, 'reread', side_effect=ConfigParseError(path='x')
+        ):
+            run = configure(fake, capsys, **new_pair())
+        assert run.rc == 1
+        assert run.err.startswith(
+            "Profile 'dev' still uses keys.dev in the credential daemon, "
+            "which keeps it: the AWS CLI couldn't read the files again"
+        )
+        assert POINTER in read(home, 'config')
+        assert fake.credential('keys.dev') is not None
+
+    def test_the_default_profile_in_profile_default_moves(
+        self, fake, home, capsys
+    ):
+        fake.seed('keys.default', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        write(
+            home,
+            'config',
+            '[profile default]\ncredential_storage = file\n'
+            'credential_daemon = keys.default\n',
+        )
+        run = configure(fake, capsys, profile='default', **new_pair())
+        assert run.rc == 0
+        assert 'credential_daemon' not in read(home, 'config')
+        assert fake.credential('keys.default') is None
+
+    def test_a_credentials_file_pointer_is_refused_first(
+        self, fake, home, capsys
+    ):
+        write(home, 'config', '[profile dev]\ncredential_storage = file\n')
+        write(home, 'credentials', '[dev]\n' + POINTER)
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 253
+        assert 'sets credential_daemon in ~/.aws/credentials' in run.err
+        assert read(home, 'credentials') == '[dev]\n' + POINTER
+        assert fake.calls == []
+
+    @pytest.mark.parametrize(
+        'values',
+        [
+            {'aws_secret_access_key': NEW_SECRET},
+            # Temporary, but no secret: no usable pair in the files.
+            {'aws_access_key_id': 'ASIAEXAMPLE', 'aws_session_token': 't'},
+        ],
+    )
+    def test_one_key_is_refused(self, fake, home, capsys, values):
+        run = configure(fake, capsys, **values)
+        assert run.rc == 253
+        assert run.err == error(
+            "To move profile 'dev' to files, enter both the access key ID "
+            'and the secret access key.'
+        )
+        assert read(home, 'credentials') == ''
+        assert fake.calls == []
+
+    @pytest.mark.parametrize(
+        'config',
+        [
+            # The session reads the key in any case; the writer doesn't
+            # match it.
+            '[profile dev]\ncredential_storage = file\n'
+            'CREDENTIAL_DAEMON = keys.dev\n',
+            # The writer edits the first header it matches.
+            pytest.param(
+                '[profile dev]]\nregion = x\n'
+                '[profile dev]\ncredential_storage = file\n' + POINTER,
+                marks=skip_if_header_ends_at_first_bracket,
+            ),
+        ],
+    )
+    def test_a_pointer_the_write_leaves_keeps_the_credential(
+        self, fake, home, capsys, config
+    ):
+        write(home, 'config', config)
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 1
+        assert run.out == ''
+        assert run.err == (
+            "Profile 'dev' still uses the credential daemon: the AWS CLI "
+            "couldn't remove credential_daemon = keys.dev from "
+            '~/.aws/config. Remove that line yourself; keys.dev stays in the '
+            'credential daemon, and the new keys are in the files.\n'
+        )
+        assert fake.credential('keys.dev') is not None
+        assert calls(fake, 'credential/remove') == []
+
+    def test_a_refused_pointer_the_write_leaves_keeps_the_credential(
+        self, fake, home, capsys
+    ):
+        # Such as credential_daemon = keys.dev next to a role_arn written by
+        # something else between the question and the check.
+        write(
+            home,
+            'config',
+            '[profile dev]\ncredential_storage = file\n' + POINTER,
+        )
+        reread = profile_keys.reread
+
+        def with_role_arn(facts):
+            now = reread(facts)
+            config = {
+                **(now.config or {}),
+                'credential_daemon': 'keys.dev',
+                'role_arn': 'arn:aws:iam::111122223333:role/Admin',
+            }
+            return dataclasses.replace(now, config=config)
+
+        with mock.patch.object(profile_keys, 'reread', with_role_arn):
+            run = configure(fake, capsys, **new_pair())
+        assert run.rc == 1
+        assert "Profile 'dev' still uses the credential daemon" in run.err
+        assert fake.credential('keys.dev') is not None
+        assert calls(fake, 'credential/remove') == []
+
+
+class TestMoveBackKeepsWhatIsntTheCLIs:
+    @pytest.mark.parametrize(
+        'name, kind, tags',
+        [
+            ('login.dev', KIND_LOGIN, CLI_TAGS),
+            # Another tool's keys, or a store stopped before its tag.
+            ('keys.dev', KIND_IAM_USER, None),
+        ],
+    )
+    def test_it_stays_with_a_note(self, fake, home, capsys, name, kind, tags):
+        fake.seed(name, kind=kind, tags=tags)
+        write(
+            home,
+            'config',
+            f'[profile dev]\ncredential_storage = file\ncredential_daemon = {name}\n',
+        )
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 0
+        assert run.out == (
+            "Moved profile 'dev' to files: its keys are in "
+            '~/.aws/credentials.\n'
+        )
+        assert run.err == f'Note: {name} stays in the credential daemon.\n'
+        assert fake.credential(name) is not None
+        assert read(home, 'credentials') == NEW_KEYS_IN_FILES
+
+
+class TestTakenName:
+    """A profile with no credential_daemon whose keys go to the credential
+    daemon, while keys.dev is already there."""
+
+    def test_the_clis_keys_left_after_a_move_are_replaced(
+        self, fake, home, capsys
+    ):
+        # keys.dev stayed when its removal waited for an approval, and no
+        # profile names it.
+        fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        write(home, 'config', '[profile dev]\ncredential_storage = daemon\n')
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 253
+        assert run.err.endswith(f'\n{AGAIN}\n')
+        assert POINTER not in read(home, 'config')
+        fake.approve()
+        run = configure(fake, capsys, **new_pair())
+        assert (run.rc, run.out) == (0, REPLACED)
+        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert read(home, 'config') == (
+            '[profile dev]\ncredential_storage = daemon\n' + POINTER
+        )
+
+    @pytest.mark.parametrize('stored', [True, False])
+    def test_a_name_another_profile_uses_is_refused(
+        self, fake, home, capsys, stored
+    ):
+        # Whether or not the credential daemon has it yet, storing it would
+        # switch ci to dev's keys.
+        if stored:
+            fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        write(home, 'config', '[profile ci]\n' + POINTER)
+        run = configure(
+            fake,
+            capsys,
+            environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+            **new_pair(),
+        )
+        assert run.rc == 253
+        if stored:
+            taken = (
+                "The credential daemon already has a credential named "
+                "'keys.dev' (used by profile 'ci')."
+            )
+        else:
+            taken = (
+                "Profile 'ci' already uses the name 'keys.dev' in the "
+                'credential daemon.'
+            )
+        assert run.err == error(
+            f'{taken} {NOT_STORED} Use another profile name.'
+        )
+        assert bootstraps(fake) == []
+
+    @pytest.mark.parametrize(
+        'kind, tags',
+        [(KIND_IAM_USER, None), (KIND_LOGIN, CLI_TAGS)],
+    )
+    def test_anything_else_is_refused(self, fake, home, capsys, kind, tags):
+        fake.seed('keys.dev', kind=kind, tags=tags)
+        run = configure(
+            fake,
+            capsys,
+            environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+            **new_pair(),
+        )
+        assert run.rc == 253
+        assert run.err == error(
+            "The credential daemon already has a credential named "
+            f"'keys.dev'. {NOT_STORED} Use another profile name."
+        )
+        assert bootstraps(fake) == []

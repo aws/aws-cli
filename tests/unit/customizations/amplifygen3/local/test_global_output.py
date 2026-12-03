@@ -23,7 +23,9 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
+import colorama
 import jmespath
+import pytest
 
 from awscli.customizations.amplifygen3.local import _output
 from awscli.customizations.amplifygen3.local import status as status_mod
@@ -46,8 +48,8 @@ class _Terminal(io.StringIO):
         return True
 
 
-def _globals(output=None, query=None):
-    return argparse.Namespace(output=output, query=query, color="auto")
+def _globals(output=None, query=None, color="auto"):
+    return argparse.Namespace(output=output, query=query, color=color)
 
 
 def _session(config_output=None):
@@ -56,7 +58,9 @@ def _session(config_output=None):
     return session
 
 
-def _run(steps, *, output=None, query=None, terminal=True, **kwargs):
+def _run(
+    steps, *, output=None, query=None, color="auto", terminal=True, **kwargs
+):
     """Run ``steps(out)`` on an Output built from the globals; return
     (stdout, stderr, exit code)."""
     stdout = _Terminal() if terminal else io.StringIO()
@@ -64,7 +68,7 @@ def _run(steps, *, output=None, query=None, terminal=True, **kwargs):
     code = 0
     with patch("sys.stdout", stdout), patch("sys.stderr", stderr):
         out = Output(
-            parsed_globals=_globals(output, query),
+            parsed_globals=_globals(output, query, color),
             session=_session(),
             **kwargs,
         )
@@ -95,7 +99,7 @@ _RESULT = {
 class TestJsonMode(unittest.TestCase):
     def test_without_output_a_terminal_gets_the_human_view(self):
         stdout, _, _ = _run(_progress_then_success)
-        self.assertIn("✓ Done", stdout)
+        self.assertIn("Done\n", stdout)
 
     def test_without_output_a_pipe_gets_json(self):
         stdout, _, _ = _run(_progress_then_success, terminal=False)
@@ -109,7 +113,9 @@ class TestJsonMode(unittest.TestCase):
 
     def test_output_json_on_a_terminal_prints_what_a_pipe_gets(self):
         piped, piped_err, _ = _run(_progress_then_success, terminal=False)
-        stdout, stderr, _ = _run(_progress_then_success, output="json")
+        stdout, stderr, _ = _run(
+            _progress_then_success, output="json", color="on", colorize=True
+        )
         self.assertEqual(stdout, piped)
         self.assertEqual(stderr, piped_err)
         lines = [json.loads(line) for line in stdout.splitlines()]
@@ -122,6 +128,60 @@ class TestJsonMode(unittest.TestCase):
     def test_an_explicit_json_mode_wins(self):
         out = Output(json_mode=False, parsed_globals=_globals("json"))
         self.assertFalse(out.json_mode)
+
+
+@pytest.mark.parametrize(
+    ("color", "terminal", "colorize", "colorized"),
+    [
+        ("auto", True, True, True),
+        ("auto", False, True, False),
+        ("off", True, True, False),
+        ("on", False, True, True),
+        ("on", True, False, False),
+    ],
+)
+def test_human_status_color(color, terminal, colorize, colorized):
+    def steps(out):
+        out.info("Starting the local backend...", style="group")
+        out.info("Pulling the local backend image...")
+        out.warn("Check your configuration")
+        out.info("Local backend is running", style="done")
+        out.success("Ready")
+
+    # Capture ANSI bytes even where Colorama uses Windows console calls.
+    with (
+        patch("colorama.ansitowin32.winapi_test", return_value=False),
+        patch(
+            "awscli.customizations.amplifygen3.display.is_a_tty",
+            return_value=terminal,
+        ),
+    ):
+        stdout, _, _ = _run(
+            steps,
+            color=color,
+            terminal=terminal,
+            json_mode=False,
+            colorize=colorize,
+        )
+
+    heading = "Starting the local backend..."
+    warning = "Warning:"
+    check = "✓"
+    if colorized:
+        reset = colorama.Style.RESET_ALL
+        heading = (
+            f"{colorama.Style.BRIGHT}{colorama.Fore.CYAN}{heading}{reset}"
+        )
+        warning = f"{colorama.Fore.YELLOW}{warning}{reset}"
+        check = f"{colorama.Style.BRIGHT}{colorama.Fore.GREEN}{check}{reset}"
+    assert stdout.splitlines() == [
+        "",
+        f"  {heading}",
+        "    · Pulling the local backend image...",
+        f"    {warning} Check your configuration",
+        f"    {check} Local backend is running",
+        f"{check} Ready",
+    ]
 
 
 class TestFormattedResult(unittest.TestCase):

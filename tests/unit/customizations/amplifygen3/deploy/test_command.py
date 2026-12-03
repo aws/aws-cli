@@ -22,6 +22,9 @@ import urllib.request
 from io import StringIO
 from unittest.mock import ANY, MagicMock, call, patch
 
+import colorama
+import pytest
+
 from awscli.argparser import ArgParseException
 from awscli.customizations.amplifygen3.app.utils import (
     APP_NAME_FROM_ARG,
@@ -2962,6 +2965,64 @@ class TestAliasUrlOnSuccessPath(unittest.TestCase):
                 )
         self.assertEqual(result, 0)
         ctx.mock_api.get_environment_alias.assert_called_once_with(_APP, _ENV)
+
+
+@pytest.mark.parametrize(
+    ('color', 'terminal', 'output', 'colorized'),
+    [
+        ('auto', True, None, True),
+        ('auto', False, None, False),
+        ('off', True, None, False),
+        ('on', False, 'json', True),
+    ],
+)
+def test_deploy_status_color(color, terminal, output, colorized):
+    cmd, _ = _make_command()
+    parsed_globals = _make_parsed_globals(output=output)
+    parsed_globals.color = color
+    stdout, stderr = StringIO(), StringIO()
+    progress = stderr if output else stdout
+    url = 'https://preview.my-app.example.com'
+    with (
+        _PatchContext(mock_deployer=False) as ctx,
+        patch('sys.stdout', stdout),
+        patch('sys.stderr', stderr),
+        patch('colorama.ansitowin32.winapi_test', return_value=False),
+        patch(
+            'awscli.customizations.amplifygen3.display.is_a_tty',
+            return_value=terminal,
+        ),
+        patch(
+            'awscli.customizations.amplifygen3.deploy.readiness.probe_status',
+            return_value=200,
+        ),
+    ):
+        ctx.mock_api.get_deployment.return_value = {
+            'DeploymentId': _DEPLOYMENT_ID,
+            'Status': 'SUCCEEDED',
+            'Steps': {'Build': {'Status': 'SUCCEEDED'}},
+        }
+        ctx.mock_api.get_environment_alias.return_value = {'Url': url}
+        assert cmd._execute(_make_parsed_args(), parsed_globals) == 0
+
+    check = '✓'
+    heading = f'DeploymentID {_DEPLOYMENT_ID} created in Environment {_ENV}!'
+    if colorized:
+        bright = colorama.Style.BRIGHT
+        reset = colorama.Style.RESET_ALL
+        check = f'{bright}{colorama.Fore.GREEN}{check}{reset}'
+        heading = f'{bright}{colorama.Fore.CYAN}{heading}{reset}'
+    text = progress.getvalue()
+    assert heading in text.splitlines()
+    assert f'{check} Files uploaded in ' in text
+    assert f'  {check} Built' in text.splitlines()
+    assert f'  {check} Deployment succeeded!' in text
+    assert f'{check} {url} answers 200' in text
+    assert f'  Visit:    {url}' in text.splitlines()
+    if not colorized:
+        assert '\x1b' not in text
+    if output:
+        assert json.loads(stdout.getvalue())['Status'] == 'SUCCEEDED'
 
 
 class TestLeaderUrlPrintedFirst(unittest.TestCase):

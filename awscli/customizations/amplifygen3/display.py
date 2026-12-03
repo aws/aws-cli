@@ -40,6 +40,13 @@ import contextlib
 import functools
 import sys
 
+import colorama
+
+from awscli.utils import is_a_tty
+
+SUCCESS_STYLE = colorama.Style.BRIGHT + colorama.Fore.GREEN
+HEADING_STYLE = colorama.Style.BRIGHT + colorama.Fore.CYAN
+
 #: The characters amplifygen3 writes in its own messages, and the plain
 #: ASCII each is written as where the stream's encoding cannot show it.
 ASCII_FALLBACKS = {
@@ -53,6 +60,33 @@ ASCII_FALLBACKS = {
     '\u2014': '-',  # em dash
     '\u2013': '-',  # en dash
 }
+
+
+class StatusStyler:
+    """Apply the CLI's --color modes to human-readable status output."""
+
+    def __init__(self, color='off'):
+        self._color_stream = None
+        if color == 'on' or (color == 'auto' and is_a_tty()):
+            self._color_stream = colorama.AnsiToWin32(
+                sys.stdout, strip=False
+            ).stream
+
+    @property
+    def stream(self):
+        if self._color_stream is None:
+            return sys.stdout
+        return self._color_stream
+
+    def style(self, text, color):
+        if self._color_stream is None:
+            return text
+        return color + text + colorama.Style.RESET_ALL
+
+    def write(self, text):
+        stream = self.stream
+        stream.write(text)
+        stream.flush()
 
 
 def _can_encode(text, encoding):

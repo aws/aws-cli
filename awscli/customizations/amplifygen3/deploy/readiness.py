@@ -39,6 +39,7 @@ import time
 import urllib.error
 import urllib.request
 
+import colorama
 from botocore.exceptions import BotoCoreError
 
 from awscli.botocore.httpsession import get_cert_path
@@ -47,6 +48,10 @@ from awscli.customizations.amplifygen3.app.utils import stored_backend_status
 from awscli.customizations.amplifygen3.constants import BACKEND_URL_ENV
 from awscli.customizations.amplifygen3.deploy._migration_step import (
     migration_step,
+)
+from awscli.customizations.amplifygen3.display import (
+    SUCCESS_STYLE,
+    StatusStyler,
 )
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.multi_env import (
@@ -233,11 +238,12 @@ def _answer(result, label=None):
     return f'{label} answers {code}{after}'
 
 
-def _site_line(result, app_name, environment):
+def _site_line(result, app_name, environment, status_style):
     text = _answer(result)
     if result['Status'] == NOT_SERVING:
+        mark = status_style.style(PENDING_MARK, colorama.Fore.YELLOW)
         return (
-            f'{PENDING_MARK} {text}. The deployment succeeded; check the URL '
+            f'{mark} {text}. The deployment succeeded; check the URL '
             "before you share it. The app's own errors: 'aws amplifygen3 logs "
             f"get --app {shlex.quote(app_name)} "
             f"--env {shlex.quote(environment)}'"
@@ -246,7 +252,8 @@ def _site_line(result, app_name, environment):
         text += ' (refused: access control or a firewall rule)'
     elif 300 <= result['HttpStatus'] < 400:
         text += ' (redirect)'
-    return f'{CHECK_MARK} {text}'
+    mark = status_style.style(CHECK_MARK, SUCCESS_STYLE)
+    return f'{mark} {text}'
 
 
 def deployment_branch(deployment):
@@ -261,15 +268,16 @@ def deployment_branch(deployment):
     return branch.get('BranchName') or None
 
 
-def _backend_line(status, error, execution, health, branch=None):
+def _backend_line(status, error, execution, health, branch, status_style):
     if status is None and error is None:
         # ``GetApp`` answered, and reported no backend. This line is only
         # reached when a backend was asked for, so the service did not make
         # one -- where cloud backends are off, for instance. Say that:
         # "status unknown" is for a read that failed, and it sends the
         # reader hunting for a backend that was never created.
+        mark = status_style.style(PENDING_MARK, colorama.Fore.YELLOW)
         return (
-            f'{PENDING_MARK} This app has no backend, though amplify.jsonc '
+            f'{mark} This app has no backend, though amplify.jsonc '
             'declares one: the deployment is frontend only.'
         )
     if status is None:
@@ -283,7 +291,10 @@ def _backend_line(status, error, execution, health, branch=None):
     if health is not None:
         text += f'; {_answer(health, "/health")}'
     healthy = health is None or health['Status'] == SERVING
-    mark = CHECK_MARK if status == 'READY' and healthy else PENDING_MARK
+    if status == 'READY' and healthy:
+        mark = status_style.style(CHECK_MARK, SUCCESS_STYLE)
+    else:
+        mark = status_style.style(PENDING_MARK, colorama.Fore.YELLOW)
     return f'{mark} {text}'
 
 
@@ -296,6 +307,7 @@ def report_readiness(
     visit_url,
     has_backend,
     ca_bundle=None,
+    status_style=None,
     _probe=None,
     _sleep=time.sleep,
     _now=time.monotonic,
@@ -308,6 +320,7 @@ def report_readiness(
     command: the deployment already succeeded, so the block is then
     ``None`` and the reason is printed.
     """
+    status_style = status_style or StatusStyler()
     if _probe is None:
         opener = opener_for(ca_bundle)
 
@@ -322,6 +335,7 @@ def report_readiness(
             deployment,
             visit_url,
             has_backend,
+            status_style,
             _probe,
             _sleep,
             _now,
@@ -330,10 +344,8 @@ def report_readiness(
         stopped = 'Readiness check stopped'
     except Exception as e:
         stopped = f'Readiness check failed ({e})'
-    sys.stdout.write(
-        f'\n{PENDING_MARK} {stopped}. The deployment succeeded.\n'
-    )
-    sys.stdout.flush()
+    mark = status_style.style(PENDING_MARK, colorama.Fore.YELLOW)
+    status_style.write(f'\n{mark} {stopped}. The deployment succeeded.\n')
     return None
 
 
@@ -344,6 +356,7 @@ def _report(
     deployment,
     visit_url,
     has_backend,
+    status_style,
     _probe,
     _sleep,
     _now,
@@ -392,12 +405,12 @@ def _report(
                 execution,
                 health,
                 deployment_branch(deployment),
+                status_style,
             )
         )
     if site is not None:
-        lines.append(_site_line(site, app_name, environment))
-    sys.stdout.write(''.join(f'{line}\n' for line in lines))
-    sys.stdout.flush()
+        lines.append(_site_line(site, app_name, environment, status_style))
+    status_style.write(''.join(f'{line}\n' for line in lines))
     return {
         'Backend': (
             {'Status': status, 'Health': health} if has_backend else None

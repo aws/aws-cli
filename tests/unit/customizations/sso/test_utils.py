@@ -10,6 +10,8 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import datetime
+import hashlib
 import itertools
 import os
 import select
@@ -20,8 +22,9 @@ import webbrowser
 
 import pytest
 import urllib3
-from botocore.exceptions import PendingAuthorizationExpiredError
+from botocore.exceptions import ClientError, PendingAuthorizationExpiredError
 from botocore.session import Session
+from dateutil.tz import tzutc
 
 from awscli.compat import BytesIO, StringIO
 from awscli.customizations.exceptions import ParamValidationError
@@ -34,6 +37,7 @@ from awscli.customizations.sso.utils import (
     do_sso_login,
     open_browser_with_original_ld_path,
     parse_sso_registration_scopes,
+    try_reuse_cached_sso_token,
     validate_redirect_port,
 )
 from awscli.testutils import mock, unittest
@@ -934,3 +938,224 @@ def test_auth_code_fetcher_overall_timeout():
             assert fetcher.overall_timeout == 5
     finally:
         fetcher.http_server.server_close()
+
+
+class TestTryReuseCachedSSOToken:
+    START_URL = 'https://mysigin.com'
+    SESSION_NAME = 'my-session'
+    REGION = 'us-west-2'
+    NOW = datetime.datetime(2024, 1, 1, 12, 0, 0, tzinfo=tzutc())
+
+    @pytest.fixture
+    def cache(self):
+        return {}
+
+    @pytest.fixture
+    def session(self):
+        session = mock.Mock()
+        session.create_client.return_value.create_token.return_value = {
+            'accessToken': 'new-access-token',
+            'refreshToken': 'new-refresh-token',
+            'expiresIn': 3600,
+        }
+        return session
+
+    @pytest.fixture
+    def parsed_globals(self):
+        return mock.Mock(verify_ssl=True)
+
+    def cache_key(self, name):
+        return hashlib.sha1(name.encode('utf-8')).hexdigest()
+
+    def make_token(self, expires_in=3600, **overrides):
+        expires_at = self.NOW + datetime.timedelta(seconds=expires_in)
+        token = {
+            'startUrl': self.START_URL,
+            'region': self.REGION,
+            'accessToken': 'old-access-token',
+            'expiresAt': expires_at.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'clientId': 'client-id',
+            'clientSecret': 'client-secret',
+            'registrationExpiresAt': '2024-02-01T00:00:00Z',
+            'refreshToken': 'old-refresh-token',
+        }
+        token.update(overrides)
+        return token
+
+    def reuse(self, session, parsed_globals, cache, session_name='my-session'):
+        return try_reuse_cached_sso_token(
+            session=session,
+            sso_region=self.REGION,
+            start_url=self.START_URL,
+            parsed_globals=parsed_globals,
+            session_name=session_name,
+            token_cache=cache,
+            time_fetcher=lambda: self.NOW,
+        )
+
+    def test_no_cached_token(self, session, parsed_globals, cache):
+        assert self.reuse(session, parsed_globals, cache) is None
+        session.create_client.assert_not_called()
+
+    def test_valid_token_returned_without_refresh(
+        self, session, parsed_globals, cache
+    ):
+        token = self.make_token(expires_in=3600)
+        cache[self.cache_key(self.SESSION_NAME)] = token
+        assert self.reuse(session, parsed_globals, cache) == token
+        session.create_client.assert_not_called()
+
+    def test_just_over_expiry_window_is_valid(
+        self, session, parsed_globals, cache
+    ):
+        token = self.make_token(expires_in=15 * 60 + 1)
+        cache[self.cache_key(self.SESSION_NAME)] = token
+        assert self.reuse(session, parsed_globals, cache) == token
+        session.create_client.assert_not_called()
+
+    @pytest.mark.parametrize('expires_in', [15 * 60, 15 * 60 - 1, -100])
+    def test_within_expiry_window_triggers_refresh(
+        self, session, parsed_globals, cache, expires_in
+    ):
+        key = self.cache_key(self.SESSION_NAME)
+        cache[key] = self.make_token(expires_in=expires_in)
+        result = self.reuse(session, parsed_globals, cache)
+        assert result['accessToken'] == 'new-access-token'
+        session.create_client.return_value.create_token.assert_called_once()
+
+    def test_refresh_creates_client_and_calls_create_token(
+        self, session, parsed_globals, cache
+    ):
+        cache[self.cache_key(self.SESSION_NAME)] = self.make_token(-1)
+        self.reuse(session, parsed_globals, cache)
+        args, kwargs = session.create_client.call_args
+        assert args == ('sso-oidc',)
+        assert kwargs['verify'] is True
+        assert kwargs['config'].region_name == self.REGION
+        session.create_client.return_value.create_token.assert_called_once_with(
+            grantType='refresh_token',
+            clientId='client-id',
+            clientSecret='client-secret',
+            refreshToken='old-refresh-token',
+        )
+
+    def test_refreshed_token_contents_and_cache(
+        self, session, parsed_globals, cache
+    ):
+        cache[self.cache_key(self.SESSION_NAME)] = self.make_token(-1)
+        result = self.reuse(session, parsed_globals, cache)
+        expected = {
+            'startUrl': self.START_URL,
+            'region': self.REGION,
+            'accessToken': 'new-access-token',
+            'expiresAt': self.NOW + datetime.timedelta(seconds=3600),
+            'clientId': 'client-id',
+            'clientSecret': 'client-secret',
+            'registrationExpiresAt': '2024-02-01T00:00:00Z',
+            'refreshToken': 'new-refresh-token',
+        }
+        assert result == expected
+        assert cache[self.cache_key(self.SESSION_NAME)] == expected
+        assert self.cache_key(self.START_URL) not in cache
+
+    def test_refreshed_token_without_new_refresh_token(
+        self, session, parsed_globals, cache
+    ):
+        # Matches SSOTokenProvider: only cache a refresh token if returned.
+        del session.create_client.return_value.create_token.return_value[
+            'refreshToken'
+        ]
+        cache[self.cache_key(self.SESSION_NAME)] = self.make_token(-1)
+        result = self.reuse(session, parsed_globals, cache)
+        assert 'refreshToken' not in result
+
+    @pytest.mark.parametrize(
+        'missing_key',
+        ['refreshToken', 'clientId', 'clientSecret', 'registrationExpiresAt'],
+    )
+    def test_missing_refresh_keys(
+        self, session, parsed_globals, cache, missing_key
+    ):
+        token = self.make_token(-1)
+        del token[missing_key]
+        cache[self.cache_key(self.SESSION_NAME)] = token
+        assert self.reuse(session, parsed_globals, cache) is None
+        session.create_client.assert_not_called()
+        assert cache[self.cache_key(self.SESSION_NAME)] == token
+
+    def test_registration_expired(self, session, parsed_globals, cache):
+        cache[self.cache_key(self.SESSION_NAME)] = self.make_token(
+            -1, registrationExpiresAt='2023-12-31T00:00:00Z'
+        )
+        assert self.reuse(session, parsed_globals, cache) is None
+        session.create_client.assert_not_called()
+
+    def test_unparseable_registration_expiry(
+        self, session, parsed_globals, cache
+    ):
+        cache[self.cache_key(self.SESSION_NAME)] = self.make_token(
+            -1, registrationExpiresAt='not-a-date'
+        )
+        assert self.reuse(session, parsed_globals, cache) is None
+        session.create_client.assert_not_called()
+
+    def test_client_error_on_refresh(self, session, parsed_globals, cache):
+        token = self.make_token(-1)
+        key = self.cache_key(self.SESSION_NAME)
+        cache[key] = token
+        create_token = session.create_client.return_value.create_token
+        create_token.side_effect = ClientError(
+            {'Error': {'Code': 'InvalidGrantException', 'Message': 'bad'}},
+            'CreateToken',
+        )
+        assert self.reuse(session, parsed_globals, cache) is None
+        assert cache[key] == token
+
+    @pytest.mark.parametrize('missing_key', ['accessToken', 'expiresAt'])
+    def test_malformed_cache_entry(
+        self, session, parsed_globals, cache, missing_key
+    ):
+        token = self.make_token()
+        del token[missing_key]
+        cache[self.cache_key(self.SESSION_NAME)] = token
+        assert self.reuse(session, parsed_globals, cache) is None
+        session.create_client.assert_not_called()
+
+    @pytest.mark.parametrize('expires_at', ['not-a-date', '', None, 12345])
+    def test_unparseable_expires_at(
+        self, session, parsed_globals, cache, expires_at
+    ):
+        cache[self.cache_key(self.SESSION_NAME)] = self.make_token(
+            expiresAt=expires_at
+        )
+        assert self.reuse(session, parsed_globals, cache) is None
+        session.create_client.assert_not_called()
+
+    def test_legacy_token_valid_uses_start_url_key(
+        self, session, parsed_globals, cache
+    ):
+        token = self.make_token()
+        cache[self.cache_key(self.START_URL)] = token
+        result = self.reuse(session, parsed_globals, cache, session_name=None)
+        assert result == token
+
+    def test_legacy_token_ignores_session_key(
+        self, session, parsed_globals, cache
+    ):
+        cache[self.cache_key(self.SESSION_NAME)] = self.make_token()
+        assert (
+            self.reuse(session, parsed_globals, cache, session_name=None)
+            is None
+        )
+
+    def test_legacy_expired_token_has_no_refresh(
+        self, session, parsed_globals, cache
+    ):
+        token = self.make_token(-1)
+        del token['refreshToken']
+        cache[self.cache_key(self.START_URL)] = token
+        assert (
+            self.reuse(session, parsed_globals, cache, session_name=None)
+            is None
+        )
+        session.create_client.assert_not_called()

@@ -21,6 +21,7 @@ from awscli.customizations.sso.utils import (
     BaseSSOCommand,
     PrintOnlyHandler,
     do_sso_login,
+    try_reuse_cached_sso_token,
     validate_redirect_port,
 )
 from awscli.customizations.utils import uni_print
@@ -33,9 +34,10 @@ class LoginCommand(BaseSSOCommand):
         'exchange for AWS credentials. To login, the requested profile must '
         'have first been setup using ``aws configure sso``. Each time the '
         '``login`` command is called, a new SSO access token will be '
-        'retrieved. Please note that only one login session can be active for '
-        'a given SSO Session and creating multiple profiles does not allow for'
-        ' multiple users to be authenticated against the same SSO Session.'
+        'retrieved unless ``--skip-if-valid`` is specified. Please note that '
+        'only one login session can be active for a given SSO Session and '
+        'creating multiple profiles does not allow for multiple users to be '
+        'authenticated against the same SSO Session.'
     )
     ARG_TABLE = LOGIN_ARGS + [
         {
@@ -45,6 +47,17 @@ class LoginCommand(BaseSSOCommand):
                 'command will login using the SSO session configured as part '
                 'of the requested profile and generally does not require this '
                 'argument to be set.'
+            ),
+        },
+        {
+            'name': 'skip-if-valid',
+            'action': 'store_true',
+            'default': False,
+            'help_text': (
+                'Skips the login if the cached access token for the SSO '
+                'session is still valid, or can be refreshed using the '
+                'cached refresh token. Without this option, a new login is '
+                'always performed.'
             ),
         },
     ]
@@ -68,6 +81,19 @@ class LoginCommand(BaseSSOCommand):
 
         if resolved_url != start_url:
             register_feature_id('SSO_LOGIN_VANITY_URL')
+
+        if parsed_args.skip_if_valid and try_reuse_cached_sso_token(
+            session=self._session,
+            sso_region=region,
+            start_url=start_url,
+            parsed_globals=parsed_globals,
+            session_name=sso_config.get('session_name'),
+        ):
+            uni_print(
+                f'Existing SSO session for Start URL: {start_url} is still '
+                f'valid. Skipping login.\n'
+            )
+            return 0
 
         on_pending_authorization = None
         if parsed_args.no_browser:

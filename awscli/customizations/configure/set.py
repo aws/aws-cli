@@ -14,6 +14,7 @@ import os
 import re
 
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.configure.credential_daemon_keys import KeysSet
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.utils import validate_mutually_exclusive
@@ -194,6 +195,7 @@ class ConfigureSetCommand(BasicCommand):
         config_filename = self._get_config_file('config_file')
         check_permissions = False
         if varname in self._WRITE_TO_CREDS_FILE:
+            KeysSet(self._session).refuse_in_daemon(profile)
             # When writing to the creds file, the section is just the profile
             section = profile
             config_filename = self._get_config_file('credentials_file')

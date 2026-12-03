@@ -1,0 +1,194 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+import sys
+from argparse import Namespace
+
+import pytest
+from botocore.session import Session
+
+from awscli.customizations.configure.set import ConfigureSetCommand
+from awscli.errorhandler import construct_cli_error_handlers_chain
+
+GLOBALS = Namespace(region=None, endpoint_url=None, verify_ssl=None)
+KEY_SETTINGS = [
+    'aws_access_key_id',
+    'aws_secret_access_key',
+    'aws_session_token',
+    'aws_security_token',
+]
+POINTER = '[profile dev]\ncredential_daemon = keys.dev\n'
+
+
+@pytest.fixture(autouse=True)
+def home(home_aws_dir, monkeypatch):
+    for name in (
+        'AWS_PROFILE',
+        'AWS_DEFAULT_PROFILE',
+        'AWS_CREDENTIAL_STORAGE',
+    ):
+        monkeypatch.delenv(name, raising=False)
+    (home_aws_dir / 'credentials').chmod(0o600)
+    return home_aws_dir
+
+
+def files(home):
+    return (home / 'config').read_text(), (home / 'credentials').read_text()
+
+
+def configure_set(capsys, args, profile=None):
+    # The exit code and stderr, with the CLI's error handling.
+    capsys.readouterr()
+    session = Session(profile=profile)
+    try:
+        rc = ConfigureSetCommand(session)(args, GLOBALS)
+    except Exception as e:
+        rc = construct_cli_error_handlers_chain(session).handle_exception(
+            e, stdout=sys.stdout, stderr=sys.stderr
+        )
+    return rc, capsys.readouterr().err
+
+
+def assert_refused(home, capsys, args, profile='dev', name='dev', arg=None):
+    before = files(home)
+    rc, err = configure_set(capsys, args, profile)
+    assert rc == 253
+    assert err == (
+        '\naws: [ERROR]: An error occurred (Configuration): The credential '
+        "daemon doesn't support aws configure set for access keys. To store "
+        f"or replace the keys for profile '{name}', run aws configure "
+        f'--profile {arg or name} or aws configure import --csv.\n'
+    )
+    assert files(home) == before
+
+
+def assert_written(home, capsys, args, profile='dev'):
+    rc, err = configure_set(capsys, args, profile)
+    assert (rc, err) == (0, '')
+    assert files(home)[1] == f'[dev]\n{args[0]} = {args[1]}\n'
+
+
+class TestRefusedForAProfileInTheDaemon:
+    @pytest.mark.parametrize('key', KEY_SETTINGS)
+    def test_with_profile(self, home, capsys, key):
+        (home / 'config').write_text(POINTER)
+        assert_refused(home, capsys, [key, 'AKIAEXAMPLE'])
+
+    def test_with_aws_profile(self, home, capsys, monkeypatch):
+        (home / 'config').write_text(POINTER)
+        monkeypatch.setenv('AWS_PROFILE', 'dev')
+        assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'], None)
+
+    def test_dotted_profile_name_wins_over_profile(self, home, capsys):
+        (home / 'config').write_text(POINTER)
+        assert_refused(
+            home, capsys, ['profile.dev.aws_secret_access_key', 's'], 'prod'
+        )
+
+    @pytest.mark.parametrize('profile', [None, 'dev'])
+    def test_default_profile(self, home, capsys, profile):
+        (home / 'config').write_text('[default]\ncredential_daemon = k.d\n')
+        args = ['aws_access_key_id', 'AKIA']
+        if profile is not None:
+            args = ['default.aws_access_key_id', 'AKIA']
+        assert_refused(home, capsys, args, profile, name='default')
+
+    def test_pointer_in_the_credentials_file(self, home, capsys):
+        (home / 'credentials').write_text('[dev]\ncredential_daemon = k.d\n')
+        assert_refused(home, capsys, ['aws_session_token', 'token'])
+
+    def test_saved_storage_daemon_without_a_pointer(self, home, capsys):
+        (home / 'config').write_text(
+            '[profile dev]\ncredential_storage = daemon\n'
+        )
+        assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'])
+
+    def test_variable_daemon_for_a_new_profile(
+        self, home, capsys, monkeypatch
+    ):
+        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'daemon')
+        assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'])
+
+    def test_pointer_wins_over_storage_file(self, home, capsys, monkeypatch):
+        (home / 'config').write_text(POINTER + 'credential_storage = file\n')
+        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'file')
+        assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'])
+
+    @pytest.mark.parametrize(
+        'config',
+        [
+            '[profile dev]\ncredential_daemon = my keys\n',
+            POINTER + 'role_arn = arn:aws:iam::111122223333:role/Admin\n',
+        ],
+    )
+    def test_a_pointer_tools_refuse(self, home, capsys, config):
+        # Refused even with credential_storage = file: the provider fails
+        # on the pointer, so keys in the files wouldn't be used either.
+        (home / 'config').write_text(config + 'credential_storage = file\n')
+        assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'])
+
+    def test_profile_name_quoted_in_the_command(self, home, capsys):
+        (home / 'config').write_text(
+            "[profile 'my dev']\ncredential_daemon = keys.x\n"
+        )
+        assert_refused(
+            home,
+            capsys,
+            ['aws_access_key_id', 'AKIA'],
+            'my dev',
+            name='my dev',
+            arg="'my dev'",
+        )
+
+
+class TestWrittenAsBefore:
+    @pytest.mark.parametrize(
+        'config',
+        [
+            '[profile dev]\nregion = us-west-2\n',
+            '[profile dev]\ncredential_storage = file\n',
+            '[profile prod]\ncredential_daemon = keys.prod\n',
+            # An invalid value isn't checked: aws configure set checks no
+            # setting's value.
+            '[profile dev]\ncredential_storage = daemn\n',
+            # Tools skip credential_daemon on an SSO profile with no account
+            # and no role, and use the keys in the files.
+            '[profile dev]\nsso_session = acme\n'
+            'credential_daemon = keys.dev\n',
+        ],
+    )
+    def test_profile_not_in_the_daemon(self, home, capsys, config):
+        (home / 'config').write_text(config)
+        assert_written(home, capsys, ['aws_access_key_id', 'AKIA'])
+
+    def test_variable_file_without_a_pointer(self, home, capsys, monkeypatch):
+        (home / 'config').write_text(
+            '[profile dev]\ncredential_storage = daemon\n'
+        )
+        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'file')
+        assert_written(home, capsys, ['aws_session_token', 'token'])
+
+    @pytest.mark.parametrize(
+        'args',
+        [
+            ['region', 'us-east-1'],
+            ['credential_storage', 'file'],
+            ['mfa_serial', 'arn:aws:iam::111122223333:mfa/dev'],
+        ],
+    )
+    def test_other_settings_on_a_profile_in_the_daemon(
+        self, home, capsys, args
+    ):
+        (home / 'config').write_text(POINTER)
+        assert configure_set(capsys, args, 'dev') == (0, '')
+        assert files(home) == (f'{POINTER}{args[0]} = {args[1]}\n', '')
+
+    def test_sso_session_section(self, home, capsys):
+        (home / 'config').write_text('[default]\ncredential_daemon = k.d\n')
+        args = ['aws_access_key_id', 'AKIA', '--sso-session', 'acme']
+        assert configure_set(capsys, args) == (0, '')
+        assert files(home) == (
+            '[default]\ncredential_daemon = k.d\n'
+            '[sso-session acme]\naws_access_key_id = AKIA\n',
+            '',
+        )

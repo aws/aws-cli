@@ -4,6 +4,7 @@ import botocore.session
 import pytest
 from botocore.exceptions import CredentialDaemonNotRunningError
 
+from awscli.customizations.credential_daemon.storage.ask import Choice
 from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
 )
@@ -14,9 +15,11 @@ from awscli.customizations.credential_daemon.storage.values import (
     Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
+from awscli.customizations.login.backends import SignInRequest
 from awscli.customizations.login.credential_daemon import DaemonSignIn
 from awscli.customizations.login.login import FilesSignIn
 from awscli.customizations.login.signup import SignupCommand
+from awscli.customizations.login.utils import LoginType
 from tests import mock
 from tests.markers import skip_if_windows
 
@@ -93,6 +96,36 @@ class TestCheckReady:
         ):
             daemon.check_ready(decide_profile(session, 'in'))
         client.probe.assert_called_once_with()
+
+
+class TestDaemonDownAtSignIn:
+    def test_the_error_ends_with_the_files_command(self, tmp_path):
+        # The credential daemon stopped after the check before the prompts:
+        # the error is the same as that check's.
+        session, _ = make_session(
+            tmp_path, '[profile dev]\ncredential_storage = daemon\n'
+        )
+        client = daemon_client()
+        client.list_credentials.side_effect = CredentialDaemonNotRunningError(
+            error_msg='The credential daemon isn\'t running.'
+        )
+        decision = decide_profile(session, 'dev')
+        request = SignInRequest(
+            profile_name='dev',
+            region='us-west-2',
+            sign_in_type=LoginType.SAME_DEVICE,
+            is_new_profile=False,
+            parsed_args=mock.Mock(redirect_port=None),
+            parsed_globals=None,
+            choice=Choice(decision, decision.storage, decision.source),
+        )
+        daemon = DaemonSignIn(session, None, client=client)
+        with pytest.raises(ConfigurationError) as e:
+            daemon.sign_in(request)
+        assert str(e.value).endswith(
+            'Then try again, or to use files: '
+            'aws configure set credential_storage file --profile dev'
+        )
 
 
 class TestSessionMove:

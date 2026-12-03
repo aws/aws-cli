@@ -225,7 +225,8 @@ def daemon_down_message(error, files_command=None):
 
     ``files_command``, when given, is the command that keeps the next
     sign-in in files, such as ``aws configure set credential_storage file
-    --profile dev``, and the message ends with it.
+    --profile dev``, and the message ends with it. aws login gives it,
+    both before its prompts and at the sign-in.
     """
     if isinstance(error, CredentialDaemonUntrustedSocketError):
         if files_command is None:

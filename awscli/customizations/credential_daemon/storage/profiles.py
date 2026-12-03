@@ -62,12 +62,14 @@ class Pointer:
     reads it.
 
     ``present`` is whether the key is in the profile's config at all.
-    ``name`` is the credential the profile uses, a ``BrokenPointer`` when
-    tools refuse the value, or None when the profile uses none.
+    ``name`` is the credential the profile uses, or None when it uses none
+    or tools refuse the profile. ``error`` is a ``BrokenPointer`` when
+    tools refuse it, else None.
     """
 
     present: bool
-    name: object = None
+    name: str = None
+    error: BrokenPointer = None
 
 
 def credential_daemon_name(profile_name, config):
@@ -86,7 +88,7 @@ def credential_daemon_name(profile_name, config):
         # keys, or credential_daemon next to role_arn.
         value = config[CREDENTIAL_DAEMON_KEY]
         text = value if isinstance(value, str) else None
-        return Pointer(present=True, name=BrokenPointer(text, str(e)))
+        return Pointer(present=True, error=BrokenPointer(text, str(e)))
     # Tools skip credential_daemon on an SSO profile with no account and
     # no role, such as [profile ci] with only sso_session = acme, and use
     # the files instead, so it names no credential.

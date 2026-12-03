@@ -62,6 +62,16 @@ POINTERS = [
         None,
         id='ignored on an SSO profile with no account and no role',
     ),
+    pytest.param(
+        {
+            'sso_session': 'acme',
+            'role_arn': 'arn:aws:iam::1:role/R',
+            'credential_daemon': 'sso.acme',
+        },
+        Pointer(present=True),
+        None,
+        id='ignored next to role_arn on an SSO profile with no role',
+    ),
 ]
 
 
@@ -71,7 +81,9 @@ def test_credential_daemon_name(config, pointer, message):
     if message is None:
         assert read == pointer
         return
-    # As the credential provider refuses it.
+    # As the credential provider refuses it. A refused value names no
+    # credential, so a caller that checks the name can't use it.
     assert read.present
-    assert read.name.text == pointer.text
-    assert read.name.message.startswith(message)
+    assert read.name is None
+    assert read.error.text == pointer.text
+    assert read.error.message.startswith(message)

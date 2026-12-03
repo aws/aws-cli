@@ -793,3 +793,176 @@ def test_login_completes_when_region_prompt_is_declined(
     mock_config_file_writer.update_config.assert_called_once_with(
         _expected_profile(), 'configfile'
     )
+
+
+@pytest.mark.parametrize(
+    'profile_config,expected_style',
+    [
+        pytest.param(
+            {'web_identity_token_file': '/path'},
+            'Web Identity',
+            id='web identity',
+        ),
+        pytest.param({'sso_role_name': 'role'}, 'SSO', id='sso role'),
+        pytest.param(
+            {'sso_account_id': '123456789012'}, 'SSO', id='sso account'
+        ),
+        pytest.param(
+            {'aws_access_key_id': 'AKIAIOSFODNN7EXAMPLE'},
+            'Access Key',
+            id='access key',
+        ),
+        pytest.param(
+            {'role_arn': 'arn:aws:iam::123456789012:role/MyRole'},
+            'Assume Role',
+            id='assume role',
+        ),
+        pytest.param(
+            {'credential_process': '/path/to/credential/process'},
+            'Credential Process',
+            id='credential process',
+        ),
+        pytest.param(
+            {
+                'web_identity_token_file': '/path',
+                'sso_role_name': 'role',
+                'aws_access_key_id': 'AKIAIOSFODNN7EXAMPLE',
+            },
+            'Web Identity',
+            id='web identity before sso and keys',
+        ),
+        pytest.param(
+            {
+                'sso_role_name': 'role',
+                'aws_access_key_id': 'AKIAIOSFODNN7EXAMPLE',
+            },
+            'SSO',
+            id='sso before keys',
+        ),
+        pytest.param(
+            {
+                'aws_access_key_id': 'AKIAIOSFODNN7EXAMPLE',
+                'role_arn': 'arn:aws:iam::123456789012:role/MyRole',
+                'credential_process': '/path/to/credential/process',
+            },
+            'Access Key',
+            id='keys before role and process',
+        ),
+    ],
+)
+def test_existing_credentials_error_names_the_style(
+    mock_login_command,
+    mock_session,
+    mock_fetch_token,
+    mock_token_loader,
+    mock_config_file_writer,
+    profile_config,
+    expected_style,
+):
+    mock_session.full_config = {'profiles': {'profile-name': profile_config}}
+
+    with pytest.raises(ConfigurationError) as error:
+        mock_login_command._run_main(DEFAULT_ARGS, DEFAULT_GLOBAL_ARGS)
+
+    assert str(error.value) == (
+        "Profile 'profile-name' is already configured with "
+        f"{expected_style} credentials.\n\n"
+        "You may run 'aws login --profile new-profile-name' to create a new "
+        "profile with the specified name. Otherwise you must first manually "
+        "remove the existing credentials from 'profile-name'.\n"
+    )
+    mock_fetch_token.assert_not_called()
+    mock_token_loader.save_token.assert_not_called()
+    mock_config_file_writer.update_config.assert_not_called()
+
+
+def test_declining_new_session_for_existing_profile_saves_nothing(
+    mock_login_command,
+    mock_session,
+    mock_fetch_token,
+    mock_token_loader,
+    mock_config_file_writer,
+):
+    mock_session.full_config = {
+        'profiles': {
+            'profile-name': {
+                'region': 'us-east-1',
+                'login_session': 'arn:aws:iam::0123456789012:user/Other',
+            }
+        }
+    }
+
+    with mock.patch(
+        'awscli.customizations.login.login.yes_no_choice',
+        return_value=False,
+    ) as choice:
+        mock_login_command._run_main(DEFAULT_ARGS, DEFAULT_GLOBAL_ARGS)
+
+    choice.assert_called_once_with(
+        '\nProfile profile-name is already configured to use session '
+        'arn:aws:iam::0123456789012:user/Other. Do you want to overwrite it '
+        'to use arn:aws:iam::0123456789012:user/Admin instead? (y/n): '
+    )
+    mock_token_loader.save_token.assert_not_called()
+    mock_config_file_writer.update_config.assert_not_called()
+
+
+def test_accepting_new_session_for_existing_profile_updates_it(
+    mock_login_command,
+    mock_session,
+    mock_fetch_token,
+    mock_token_loader,
+    mock_config_file_writer,
+):
+    mock_session.full_config = {
+        'profiles': {
+            'profile-name': {
+                'region': 'us-east-1',
+                'login_session': 'arn:aws:iam::0123456789012:user/Other',
+            }
+        }
+    }
+
+    with mock.patch(
+        'awscli.customizations.login.login.yes_no_choice',
+        return_value=True,
+    ) as choice:
+        mock_login_command._run_main(DEFAULT_ARGS, DEFAULT_GLOBAL_ARGS)
+
+    choice.assert_called_once()
+    mock_token_loader.save_token.assert_called_once()
+    assert (
+        mock_token_loader.save_token.call_args[0][0]
+        == 'arn:aws:iam::0123456789012:user/Admin'
+    )
+    mock_config_file_writer.update_config.assert_called_once_with(
+        _expected_profile(), 'configfile'
+    )
+
+
+def test_same_session_for_existing_profile_does_not_ask(
+    mock_login_command,
+    mock_session,
+    mock_fetch_token,
+    mock_token_loader,
+    mock_config_file_writer,
+):
+    mock_session.full_config = {
+        'profiles': {
+            'profile-name': {
+                'region': 'us-east-1',
+                'login_session': 'arn:aws:iam::0123456789012:user/Admin',
+            }
+        }
+    }
+
+    with mock.patch(
+        'awscli.customizations.login.login.yes_no_choice'
+    ) as choice:
+        mock_login_command._run_main(DEFAULT_ARGS, DEFAULT_GLOBAL_ARGS)
+
+    choice.assert_not_called()
+    mock_token_loader.save_token.assert_called_once()
+    mock_config_file_writer.update_config.assert_called_once_with(
+        _expected_profile(), 'configfile'
+    )

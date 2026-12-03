@@ -538,6 +538,40 @@ class TestLoginCommand(BaseSSOTest):
             verify=False,
         )
 
+    def test_login_legacy_profile_leaves_config_file_unchanged(self):
+        with open(self.config_file) as f:
+            original_config = f.read()
+        self.add_oidc_device_responses(self.access_token)
+        self.run_cmd('sso login')
+        self.assert_cache_contains_token(
+            start_url=self.start_url, expected_token=self.access_token
+        )
+        with open(self.config_file) as f:
+            self.assertEqual(f.read(), original_config)
+
+    def test_login_profile_sharing_sso_session_caches_token_for_session(self):
+        content = (
+            f'[profile dev]\n'
+            f'sso_session=shared\n'
+            f'sso_role_name=DevRole\n'
+            f'sso_account_id={self.account}\n'
+            f'[profile prod]\n'
+            f'sso_session=shared\n'
+            f'sso_role_name=ProdRole\n'
+            f'sso_account_id=210987654321\n'
+        ) + self.get_sso_session_config('shared', include_profile=False)
+        self.set_config_file_content(content=content)
+        self.add_oidc_device_responses(self.access_token)
+        self.run_cmd('sso login --use-device-code --profile prod')
+        # The token is cached under the session name, not the profile.
+        self.assert_cache_contains_token(
+            start_url=self.start_url,
+            session_name='shared',
+            expected_token=self.access_token,
+        )
+        with open(self.config_file) as f:
+            self.assertEqual(f.read(), content)
+
 
 class TestLoginWithVanityUrl(BaseSSOTest):
     def setUp(self):

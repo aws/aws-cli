@@ -10,6 +10,9 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import datetime
+import os
+
 from awscli.clidriver import AWSCLIEntryPoint
 from awscli.customizations.configure.configure import ConfigureCommand
 from awscli.testutils import (
@@ -491,6 +494,306 @@ class TestConfigureCommand(BaseAWSCommandParamsTest):
             "configure get region", expected_rc=1
         )
         self.assertEqual(stdout.strip(), "")
+
+
+class TestConfigureCredentialFiles(BaseAWSCommandParamsTest):
+    """aws configure writes access keys to the shared credentials file and
+    everything else to the config file."""
+
+    def setUp(self):
+        super().setUp()
+        self.files = FileCreator()
+        self.config_filename = self.files.full_path("config")
+        self.credentials_filename = self.files.full_path("credentials")
+        self.environ["AWS_CONFIG_FILE"] = self.config_filename
+        self.environ["AWS_SHARED_CREDENTIALS_FILE"] = self.credentials_filename
+        for name in (
+            "AWS_ACCESS_KEY_ID",
+            "AWS_SECRET_ACCESS_KEY",
+            "AWS_SESSION_TOKEN",
+            "AWS_DEFAULT_REGION",
+            "AWS_PROFILE",
+        ):
+            self.environ.pop(name, None)
+
+    def tearDown(self):
+        super().tearDown()
+        self.files.remove_all()
+
+    def set_file_contents(self, config=None, credentials=None):
+        if config is not None:
+            self.files.create_file(self.config_filename, config)
+        if credentials is not None:
+            self.files.create_file(self.credentials_filename, credentials)
+        # Reset the session to pick up the new files.
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+
+    def read_file(self, filename):
+        with open(filename) as f:
+            return f.read()
+
+    def run_configure(self, cmdline, answers):
+        def get_value(current_value, config_name, prompt_text=''):
+            return answers.get(config_name)
+
+        with mock.patch(
+            'awscli.customizations.configure.configure.'
+            'InteractivePrompter.get_value',
+            side_effect=get_value,
+        ):
+            return self.run_cmd(cmdline)
+
+    def test_configure_new_profile_writes_keys_to_credentials_file(self):
+        self.set_file_contents(config="[default]\nregion = us-west-2\n")
+        self.run_configure(
+            "configure --profile dev",
+            {
+                'aws_access_key_id': 'AKIDNEW',
+                'aws_secret_access_key': 'new-secret',
+                'region': 'us-east-1',
+                'output': 'json',
+            },
+        )
+        self.assertEqual(
+            "[dev]\n"
+            "aws_access_key_id = AKIDNEW\n"
+            "aws_secret_access_key = new-secret\n",
+            self.read_file(self.credentials_filename),
+        )
+        self.assertEqual(
+            "[default]\n"
+            "region = us-west-2\n"
+            "[profile dev]\n"
+            "region = us-east-1\n"
+            "output = json\n",
+            self.read_file(self.config_filename),
+        )
+
+    def test_configure_existing_profile_replaces_its_keys_only(self):
+        self.set_file_contents(
+            config="[profile dev]\nregion = us-west-2\n",
+            credentials=(
+                "[default]\n"
+                "aws_access_key_id = AKIDDEFAULT\n"
+                "aws_secret_access_key = default-secret\n"
+                "[dev]\n"
+                "aws_access_key_id = AKIDOLD\n"
+                "aws_secret_access_key = old-secret\n"
+            ),
+        )
+        self.run_configure(
+            "configure --profile dev",
+            {
+                'aws_access_key_id': 'AKIDNEW',
+                'aws_secret_access_key': 'new-secret',
+            },
+        )
+        self.assertEqual(
+            "[default]\n"
+            "aws_access_key_id = AKIDDEFAULT\n"
+            "aws_secret_access_key = default-secret\n"
+            "[dev]\n"
+            "aws_access_key_id = AKIDNEW\n"
+            "aws_secret_access_key = new-secret\n",
+            self.read_file(self.credentials_filename),
+        )
+        self.assertEqual(
+            "[profile dev]\nregion = us-west-2\n",
+            self.read_file(self.config_filename),
+        )
+
+    def test_configure_sso_profile_keeps_its_sso_settings(self):
+        sso_config = (
+            "[profile dev]\n"
+            "sso_session = dev-session\n"
+            "sso_account_id = 123456789012\n"
+            "sso_role_name = Admin\n"
+            "[sso-session dev-session]\n"
+            "sso_region = us-east-1\n"
+            "sso_start_url = https://example.awsapps.com/start\n"
+        )
+        self.set_file_contents(config=sso_config)
+        self.run_configure(
+            "configure --profile dev",
+            {
+                'aws_access_key_id': 'AKIDNEW',
+                'aws_secret_access_key': 'new-secret',
+            },
+        )
+        self.assertEqual(
+            "[dev]\n"
+            "aws_access_key_id = AKIDNEW\n"
+            "aws_secret_access_key = new-secret\n",
+            self.read_file(self.credentials_filename),
+        )
+        self.assertEqual(sso_config, self.read_file(self.config_filename))
+
+    def test_configure_with_no_new_values_writes_nothing(self):
+        self.set_file_contents(config="[profile dev]\nregion = us-west-2\n")
+        self.run_configure("configure --profile dev", {})
+        self.assertEqual(
+            "[profile dev]\nregion = us-west-2\n",
+            self.read_file(self.config_filename),
+        )
+        self.assertFalse(os.path.exists(self.credentials_filename))
+
+    def test_set_access_key_for_sso_profile_writes_credentials_file(self):
+        sso_config = (
+            "[profile dev]\n"
+            "sso_start_url = https://example.awsapps.com/start\n"
+            "sso_region = us-east-1\n"
+            "sso_account_id = 123456789012\n"
+            "sso_role_name = Admin\n"
+        )
+        self.set_file_contents(config=sso_config)
+        self.run_cmd("configure set aws_access_key_id AKIDNEW --profile dev")
+        self.run_cmd(
+            "configure set aws_secret_access_key new-secret --profile dev"
+        )
+        self.assertEqual(
+            "[dev]\n"
+            "aws_access_key_id = AKIDNEW\n"
+            "aws_secret_access_key = new-secret\n",
+            self.read_file(self.credentials_filename),
+        )
+        self.assertEqual(sso_config, self.read_file(self.config_filename))
+
+    def test_set_session_token_writes_credentials_file(self):
+        self.set_file_contents(
+            config="[profile dev]\nregion = us-west-2\n",
+            credentials=(
+                "[dev]\n"
+                "aws_access_key_id = ASIDOLD\n"
+                "aws_secret_access_key = old-secret\n"
+            ),
+        )
+        self.run_cmd("configure set aws_session_token token --profile dev")
+        self.assertEqual(
+            "[dev]\n"
+            "aws_access_key_id = ASIDOLD\n"
+            "aws_secret_access_key = old-secret\n"
+            "aws_session_token = token\n",
+            self.read_file(self.credentials_filename),
+        )
+        self.assertEqual(
+            "[profile dev]\nregion = us-west-2\n",
+            self.read_file(self.config_filename),
+        )
+
+    def test_import_csv_writes_credentials_file(self):
+        self.set_file_contents(
+            config="[profile alice]\nregion = us-west-2\n",
+            credentials=(
+                "[default]\n"
+                "aws_access_key_id = AKIDDEFAULT\n"
+                "aws_secret_access_key = default-secret\n"
+                "[alice]\n"
+                "aws_access_key_id = AKIDOLD\n"
+                "aws_secret_access_key = old-secret\n"
+            ),
+        )
+        csv_filename = self.files.create_file(
+            "credentials.csv",
+            "User Name,Access key ID,Secret access key\n"
+            "alice,AKIDALICE,alice-secret\n"
+            "bob,AKIDBOB,bob-secret\n",
+        )
+        _, _, rc = self.run_cmd(
+            f"configure import --csv file://{csv_filename}"
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            "[default]\n"
+            "aws_access_key_id = AKIDDEFAULT\n"
+            "aws_secret_access_key = default-secret\n"
+            "[alice]\n"
+            "aws_access_key_id = AKIDALICE\n"
+            "aws_secret_access_key = alice-secret\n"
+            "[bob]\n"
+            "aws_access_key_id = AKIDBOB\n"
+            "aws_secret_access_key = bob-secret\n",
+            self.read_file(self.credentials_filename),
+        )
+        self.assertEqual(
+            "[profile alice]\nregion = us-west-2\n",
+            self.read_file(self.config_filename),
+        )
+
+    def test_mfa_login_writes_temporary_credentials_file(self):
+        self.set_file_contents(
+            config=(
+                "[profile dev]\n"
+                "mfa_serial = arn:aws:iam::123456789012:mfa/dev-device\n"
+            ),
+            credentials=(
+                "[dev]\n"
+                "aws_access_key_id = AKIDDEV\n"
+                "aws_secret_access_key = dev-secret\n"
+            ),
+        )
+        self.parsed_responses = [
+            {
+                'Credentials': {
+                    'AccessKeyId': 'ASIAMFA',
+                    'SecretAccessKey': 'mfa-secret',
+                    'SessionToken': 'mfa-session-token',
+                    'Expiration': datetime.datetime(
+                        2030, 1, 1, tzinfo=datetime.timezone.utc
+                    ),
+                }
+            }
+        ]
+        with mock.patch(
+            'awscli.customizations.configure.mfalogin.'
+            'InteractiveMFAPrompter.get_credential_value',
+            return_value='123456',
+        ):
+            stdout, _, rc = self.run_cmd(
+                "configure mfa-login --profile dev --update-profile dev-mfa"
+            )
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.operations_called[0][0].name, 'GetSessionToken')
+        params = self.operations_called[0][1]
+        self.assertEqual(
+            params['SerialNumber'], 'arn:aws:iam::123456789012:mfa/dev-device'
+        )
+        self.assertEqual(params['TokenCode'], '123456')
+        self.assertEqual(
+            "[dev]\n"
+            "aws_access_key_id = AKIDDEV\n"
+            "aws_secret_access_key = dev-secret\n"
+            "[dev-mfa]\n"
+            "aws_access_key_id = ASIAMFA\n"
+            "aws_secret_access_key = mfa-secret\n"
+            "aws_session_token = mfa-session-token\n",
+            self.read_file(self.credentials_filename),
+        )
+        self.assertEqual(
+            "[profile dev]\n"
+            "mfa_serial = arn:aws:iam::123456789012:mfa/dev-device\n",
+            self.read_file(self.config_filename),
+        )
+        self.assertIn(
+            "Temporary credentials written to profile 'dev-mfa'", stdout
+        )
+
+    def test_get_access_key_from_credentials_file(self):
+        self.set_file_contents(
+            config="[profile dev]\nregion = us-west-2\n",
+            credentials=(
+                "[dev]\n"
+                "aws_access_key_id = AKIDFROMFILE\n"
+                "aws_secret_access_key = secret-from-file\n"
+            ),
+        )
+        stdout, _, rc = self.run_cmd(
+            "configure get aws_access_key_id --profile dev"
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stdout.strip(), "AKIDFROMFILE")
+        stdout, _, _ = self.run_cmd("configure get profile.dev.region")
+        self.assertEqual(stdout.strip(), "us-west-2")
 
 
 class TestConfigureHasArgTable(unittest.TestCase):

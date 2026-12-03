@@ -60,11 +60,13 @@ AUTO_UPDATE_PROMPT = (
     '\nKeep AWS skills up to date automatically? Each time your agent '
     'starts, AWS skills installed globally and in the project it starts in '
     'are updated, and new core AWS skills are added wherever AWS skills are '
-    'already installed. [Y/n]: '
+    'already installed. This applies to global skills and all projects. '
+    '[Y/n]: '
 )
 
 AUTO_UPDATE_KEEP_PROMPT = (
-    '\nAutomatic skill updates are on. Keep them on? [Y/n]: '
+    '\nAutomatic skill updates are on for global skills and all projects. '
+    'Keep them on? [Y/n]: '
 )
 
 PROJECT_SCOPE_PROMPT = (
@@ -110,7 +112,9 @@ class ConfigureAgentToolkitCommand(BasicCommand):
         {
             'name': 'no-auto-update',
             'help_text': (
-                'Turn off automatic skill updates without prompting.'
+                'Turn off automatic skill updates without prompting. This '
+                'applies to global skills and all projects, including with '
+                '``--project``.'
             ),
             'default': False,
             'action': 'store_true',
@@ -225,7 +229,7 @@ class ConfigureAgentToolkitCommand(BasicCommand):
             self._remove_hooks(selected_agents)
         else:
             self._configure_auto_update(
-                selected_agents, install_targets, yes=yes
+                selected_agents, install_targets, scope, yes=yes
             )
 
         uni_print(
@@ -321,16 +325,19 @@ class ConfigureAgentToolkitCommand(BasicCommand):
                 '\nNo skills were installed successfully.\n', self._stream
             )
 
-    def _configure_auto_update(self, agents, skill_targets, yes=False):
-        # This wizard is the only place allowed to change the setting, so it
-        # asks whenever it is on, letting customers opt out as well as in.
+    def _configure_auto_update(self, agents, skill_targets, scope, yes=False):
+        # This wizard is the only place allowed to change the setting, so a
+        # global setup asks whenever it is on, letting customers opt out as
+        # well as in.
         currently_enabled = is_auto_update_enabled()
         if not currently_enabled and not any(
             agent.get_installed_skills() for agent in skill_targets
         ):
             # Nothing to keep up to date
             return
-        if yes:
+        # The global hooks already update project skills, so don't ask in
+        # project scope.
+        if yes or (currently_enabled and scope is Scope.PROJECT):
             enabled = True
         else:
             prompt = (

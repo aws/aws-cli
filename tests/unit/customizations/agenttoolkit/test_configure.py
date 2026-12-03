@@ -1138,6 +1138,21 @@ def test_project_asks_same_auto_update_prompt(tmp_path, repo):
     assert AUTO_UPDATE_PROMPT in prompts
 
 
+def test_project_keeps_enabled_auto_update_without_asking(
+    tmp_path, repo, state_file
+):
+    _write_state(state_file, {'agent_toolkit_auto_update': True})
+    configs = _hook_agent_configs(tmp_path, ['claude-code'])
+    configs[0].project_mcp_config_path = '.mcp.json'
+    output, prompts = _run_answering(configs, answer=True, project=True)
+    assert AUTO_UPDATE_KEEP_PROMPT not in prompts
+    assert AUTO_UPDATE_PROMPT not in prompts
+    assert state.is_auto_update_enabled()
+    hook_path = _hook_file(tmp_path, 'claude-code')
+    assert hook_command('claude-code') in hook_path.read_text()
+    assert f'{_collapse(hook_path)}: hook installed' in output
+
+
 def test_project_not_found_agent_shows_no_global_path(tmp_path, repo):
     configs = _project_configs(tmp_path)
     configs.append(

@@ -312,9 +312,8 @@ fn openssl_install(
 
 /// Logical, project-owned OpenSSL defaults, never the physical build prefix.
 ///
-/// OpenSSL derives modules and engines from the prefix and its X509 and
-/// configuration paths from openssldir. `SSL_CERT_FILE` and `SSL_CERT_DIR`
-/// still override them at run time.
+/// Only the default CA file and directory under openssldir are read at run
+/// time; `SSL_CERT_FILE` and `SSL_CERT_DIR` override them.
 struct OpenSslRuntimePaths {
     prefix: &'static str,
     openssldir: &'static str,

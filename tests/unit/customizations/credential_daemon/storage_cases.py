@@ -302,7 +302,7 @@ SAVED_STORAGE_LINES = (
 # The note before aws login --redirect-port 80 with files, when the port
 # is the only reason the storage question isn't asked.
 PORT_NOTE_LINE = (
-    "note: The credential daemon can't listen on port 80, so this sign-in "
+    "Note: The credential daemon can't listen on port 80, so this sign-in "
     'uses files. To store it in the credential daemon, use a port from 1024 '
     'to 65535.\n'
 )

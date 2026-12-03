@@ -72,12 +72,56 @@ POINTERS = [
         None,
         id='ignored next to role_arn on an SSO profile with no role',
     ),
+    pytest.param(
+        {
+            'sso_session': 'acme',
+            'sso_account_id': '111111111111',
+            'credential_daemon': 'sso.acme',
+        },
+        BrokenPointer('sso.acme', ''),
+        'The profile "dev" is configured to use SSO but is missing '
+        'required configuration: sso_role_name',
+        id='an SSO profile with an account and no role',
+    ),
+    pytest.param(
+        {**ON_ACME, 'credential_daemon': 'sso.acme'},
+        Pointer(present=True, name='sso.acme'),
+        None,
+        id='a name on an SSO profile',
+    ),
+    pytest.param(
+        {
+            'sso_start_url': 'https://acme.awsapps.com/start',
+            'sso_account_id': '111111111111',
+            'credential_daemon': 'sso.acme',
+        },
+        BrokenPointer('sso.acme', ''),
+        'The profile "dev" is configured to use SSO but is missing '
+        'required configuration: sso_role_name, sso_region',
+        id='a legacy SSO profile with an account and no role',
+    ),
+    pytest.param(
+        {
+            'sso_session': {'acme': 'x'},
+            'sso_account_id': '111111111111',
+            'credential_daemon': 'sso.acme',
+        },
+        BrokenPointer('sso.acme', ''),
+        'The sso_session in profile "dev" is not a single value.',
+        id='an SSO profile whose sso_session is not one value',
+    ),
+    pytest.param(
+        {**ON_ACME, 'sso_session': 'other', 'credential_daemon': 'sso.other'},
+        BrokenPointer('sso.other', ''),
+        'The specified sso-session does not exist: "other"',
+        id='an SSO profile on an sso-session that does not exist',
+    ),
 ]
 
 
 @pytest.mark.parametrize('config, pointer, message', POINTERS)
 def test_credential_daemon_name(config, pointer, message):
-    read = credential_daemon_name('dev', config)
+    read = credential_daemon_name('dev', _loaded(config))
     if message is None:
         assert read == pointer
         return
@@ -87,3 +131,16 @@ def test_credential_daemon_name(config, pointer, message):
     assert read.name is None
     assert read.error.text == pointer.text
     assert read.error.message.startswith(message)
+
+
+def _loaded(profile):
+    # The full config with [sso-session acme], as Session.full_config.
+    return {
+        'profiles': {'dev': profile},
+        'sso_sessions': {
+            'acme': {
+                'sso_start_url': 'https://acme.awsapps.com/start',
+                'sso_region': 'us-east-1',
+            }
+        },
+    }

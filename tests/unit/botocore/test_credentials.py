@@ -18,6 +18,7 @@ import subprocess
 import tempfile
 from datetime import datetime, timedelta
 
+import botocore.configloader
 import botocore.exceptions
 import botocore.session
 import pytest
@@ -4533,6 +4534,42 @@ class TestSSOProvider(unittest.TestCase):
             self.assertEqual(credentials.secret_key, 'bar')
             self.assertEqual(credentials.token, 'baz')
             self.assertEqual(credentials.account_id, '1234567890')
+
+    def test_sso_session_nested_value_raises_config_error(self):
+        # An indented line under "sso_session =" makes the config loader
+        # return a dict instead of a session name.
+        self.config['sso_session'] = {'sso_region': 'us-east-1'}
+        with self.assertRaisesRegex(
+            botocore.exceptions.InvalidConfigError,
+            'The sso_session in profile "sso-profile"',
+        ):
+            self.provider.load()
+
+    def test_sso_session_nested_value_from_config_file(self):
+        tempdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tempdir)
+        config_path = os.path.join(tempdir, 'config')
+        with open(config_path, 'w') as f:
+            f.write(
+                '[profile sso-profile]\n'
+                'sso_session =\n'
+                '  sso_region = us-east-1\n'
+                'sso_account_id = 1234567890\n'
+                'sso_role_name = test-role\n'
+            )
+        loaded = botocore.configloader.load_config(config_path)
+        provider = SSOProvider(
+            load_config=lambda: loaded,
+            client_creator=self.mock_session.create_client,
+            profile_name=self.profile_name,
+            cache=self.cache,
+            token_cache=self.cache,
+        )
+        with self.assertRaisesRegex(
+            botocore.exceptions.InvalidConfigError,
+            'The sso_session in profile "sso-profile"',
+        ):
+            provider.load()
 
 
 @pytest.mark.parametrize(

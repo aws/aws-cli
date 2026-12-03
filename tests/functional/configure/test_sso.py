@@ -141,3 +141,15 @@ class TestConfigureSSOCommand(BaseSSOTest):
             config=mock.ANY,
             verify=False,
         )
+
+    def test_configure_sso_nested_sso_session_value(self):
+        # An indented line under "sso_session =" is parsed as a dict.
+        self.set_config_file_content(
+            content='[default]\nsso_session =\n  sso_region = us-east-1\n'
+        )
+        _, stderr, _ = self.run_cmd('configure sso', expected_rc=253)
+        self.assertIn(
+            'The sso_session in profile "default" must be the name of an '
+            'sso-session section, not a nested value.',
+            stderr,
+        )

@@ -86,6 +86,16 @@ sso_provider_resolution_cases = [
         "expectedException": InvalidConfigError,
     },
     {
+        # An indented line under "sso_session =" is parsed as a dict.
+        "documentation": "The sso_session must not be a nested value",
+        "config": {
+            "profiles": {"test": {"sso_session": {"sso_region": "us-east-1"}}},
+            "sso_sessions": {"admin": {"sso_region": "us-east-1"}},
+        },
+        "resolves": False,
+        "expectedException": InvalidConfigError,
+    },
+    {
         "documentation": "The sso_session must be specified",
         "config": {
             "profiles": {"test": {"region": "us-west-2"}},
@@ -128,6 +138,17 @@ def test_sso_token_provider_resolution(test_case):
     resolver = SSOTokenProvider(mock_session)
 
     _run_token_provider_test_case(resolver, test_case)
+
+
+def test_sso_token_provider_nested_sso_session_names_profile():
+    config = {
+        "profiles": {"test": {"sso_session": {"sso_region": "us-east-1"}}},
+    }
+    provider = SSOTokenProvider(_create_mock_session(config))
+    with pytest.raises(
+        InvalidConfigError, match='The sso_session in profile "test"'
+    ):
+        provider.load_token()
 
 
 @parametrize(sso_provider_resolution_cases)

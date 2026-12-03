@@ -317,10 +317,16 @@ class TestOutputDirectories(unittest.TestCase):
             'webpack': 'dist',
             'hydrogen': 'dist',
             'tanstackstart': '.output/.amplify',
+            # Not in the console. The Node.js adapter packages the server.
+            'nodeserver': '.amplify',
         }
         self.assertEqual(OUTPUT_DIRECTORIES, expected)
 
     def test_get_build_config_uses_the_table(self):
+        # A Node.js server app builds into the table's folder once the file
+        # that starts its server is found.
+        with open(os.path.join(self._tmpdir, 'server.js'), 'w') as f:
+            f.write('// the server\n')
         for framework, expected in OUTPUT_DIRECTORIES.items():
             with self.subTest(framework=framework):
                 result = get_build_config(framework, None, self._tmpdir)

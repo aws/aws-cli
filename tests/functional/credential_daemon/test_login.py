@@ -1810,6 +1810,23 @@ class TestWhereTheCredentialDaemonDoesntRun:
         assert fake.calls == []
         assert read_config(aws_dir) == config
 
+    def test_a_setting_in_the_credentials_file_names_the_variable(
+        self, fake, aws_dir, browser
+    ):
+        # aws configure set writes ~/.aws/config, which the credentials
+        # file overrides, so that command wouldn't get the profile to files.
+        write_config(aws_dir, '[profile dev]\n')
+        (aws_dir / 'credentials').write_text(
+            '[dev]\ncredential_storage = daemon\n'
+        )
+        with pytest.raises(ConfigurationError) as e:
+            login(fake, environ={})
+        assert str(e.value) == (
+            "The credential daemon isn't available on this platform, so "
+            "profile 'dev' can't be used here. To use files for it, run the "
+            'command again with AWS_CREDENTIAL_STORAGE=file.'
+        )
+
     @pytest.mark.parametrize(
         'config, environ, followed, followed_environ',
         [
@@ -2750,6 +2767,34 @@ class TestRefusals:
             f'{sock_dir / "gone.sock"}: No such file or directory. '
             f'{START_HINT_TEXT} Then try again, or to use files: '
             'aws configure set credential_storage file --profile dev'
+        )
+
+    def test_not_running_with_the_setting_in_the_credentials_file(
+        self, aws_dir, sock_dir
+    ):
+        # No aws configure set command: it would write ~/.aws/config, which
+        # the credentials file overrides.
+        write_config(aws_dir, '[profile dev]\n')
+        (aws_dir / 'credentials').write_text(
+            '[dev]\ncredential_storage = daemon\n'
+        )
+        session = Session(profile='dev')
+        client = CredentialDaemonClient(
+            socket_path=str(sock_dir / 'gone.sock')
+        )
+        command = LoginCommand(
+            session,
+            storage=CredentialStorage(
+                session, credential_daemon_client=client, environ={}
+            ),
+            credential_daemon_client=client,
+        )
+        with pytest.raises(ConfigurationError) as e:
+            command([], GLOBALS)
+        assert str(e.value) == (
+            'The credential daemon isn\'t running: can\'t connect to '
+            f'{sock_dir / "gone.sock"}: No such file or directory. '
+            f'{START_HINT_TEXT} Then try again.'
         )
 
     def test_an_sso_profile_is_told_it_has_sso_credentials_first(

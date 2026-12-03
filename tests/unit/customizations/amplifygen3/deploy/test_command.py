@@ -88,6 +88,7 @@ def _make_parsed_args(
     branch_arn=None,
     create_publishable_key=False,
     allow_install=False,
+    tag=None,
 ):
     args = MagicMock()
     args.app = app
@@ -112,6 +113,8 @@ def _make_parsed_args(
     # Same reason: left as a MagicMock this reads as --allow-install, so a
     # deploy that reaches the adapter offer would install without asking.
     args.allow_install = allow_install
+    # argparse's append action: None when --tag is absent, else a list.
+    args.tag = tag
     return args
 
 
@@ -686,6 +689,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
             _CLI_DEPLOYMENT_DESCRIPTION,
             branch_arn=None,
             publishable_key_action=None,
+            tags=None,
         )
 
     def test_waits_for_deployment(self):
@@ -1791,6 +1795,7 @@ class TestPrebuiltNoValue(unittest.TestCase):
             _CLI_DEPLOYMENT_DESCRIPTION,
             branch_arn=None,
             publishable_key_action=None,
+            tags=None,
         )
 
     def test_falls_back_to_build_output_directory(self):
@@ -2185,6 +2190,7 @@ class TestPrebuiltLocalZip(unittest.TestCase):
             _CLI_DEPLOYMENT_DESCRIPTION,
             branch_arn=None,
             publishable_key_action=None,
+            tags=None,
         )
 
     def test_file_uri_prefix_is_stripped(self):
@@ -5805,6 +5811,47 @@ class TestDeployNamesTheAgentSkill(unittest.TestCase):
         self.assertNotIn('agent-toolkit add-skill', stdout)
         self.assertIn('agent-toolkit add-skill', stderr)
         json.loads(stdout)
+
+
+class TestTagFlag(unittest.TestCase):
+    """``--tag`` reaches ``CreateDeployment`` as ``Tags``, and only it."""
+
+    def test_tags_reach_create_deployment(self):
+        cmd, _ = _make_command()
+        with _PatchContext() as ctx:
+            cmd._deploy(
+                _make_parsed_args(tag=['commit=abc123']),
+                _make_parsed_globals(),
+            )
+        kwargs = ctx.mock_api.create_deployment.call_args.kwargs
+        self.assertEqual(kwargs['tags'], {'commit': 'abc123'})
+
+    def test_an_app_the_deploy_creates_is_not_tagged(self):
+        cmd, _ = _make_command()
+        with _PatchContext(app_exists=False) as ctx:
+            with (
+                patch('builtins.input', return_value='y'),
+                patch('sys.stdout', new_callable=StringIO),
+            ):
+                cmd._deploy(
+                    _make_parsed_args(tag=['commit=abc123']),
+                    _make_parsed_globals(),
+                )
+        self.assertNotIn('tags', ctx.mock_api.create_app.call_args.kwargs)
+        kwargs = ctx.mock_api.create_deployment.call_args.kwargs
+        self.assertEqual(kwargs['tags'], {'commit': 'abc123'})
+
+    def test_bad_tag_fails_before_anything_is_uploaded(self):
+        cmd, _ = _make_command()
+        with _PatchContext() as ctx:
+            with self.assertRaises(ValidationError) as caught:
+                cmd._deploy(
+                    _make_parsed_args(tag=['commit=abc,123']),
+                    _make_parsed_globals(),
+                )
+        self.assertIn("tag 'commit' has a character", str(caught.exception))
+        ctx.mock_uploader_cls.assert_not_called()
+        ctx.mock_api.create_deployment.assert_not_called()
 
 
 if __name__ == '__main__':

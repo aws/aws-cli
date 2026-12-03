@@ -89,6 +89,10 @@ from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
 )
 from awscli.customizations.amplifygen3.prompts import confirm_offer
+from awscli.customizations.amplifygen3.resource_tags import (
+    build_tag_argument,
+    parse_tag_args,
+)
 from awscli.customizations.amplifygen3.app.utils import (
     _is_ci_mode,
     app_name_error,
@@ -334,6 +338,13 @@ class CreateCommand(AmplifyBaseCommand):
             default=False,
             required=False,
         )
+        arg_table['tag'] = build_tag_argument(
+            'app',
+            note=(
+                'Amplify also adds the tags to the preview and production '
+                'environments it creates with the app.'
+            ),
+        )
         return arg_table
 
     def _execute(self, parsed_args, parsed_globals):
@@ -429,6 +440,9 @@ class CreateCommand(AmplifyBaseCommand):
         permission_mode = normalize_role_permissions_mode(
             parsed_args.role_permissions_mode
         )
+        # getattr, as for --git-owner below: older callers build
+        # parsed_args without the attribute.
+        tags = parse_tag_args(getattr(parsed_args, 'tag', None))
 
         # Validate --git-owner and --git-branch here too, alongside the
         # other pure flag checks, so an empty value fails before any IAM
@@ -698,6 +712,7 @@ class CreateCommand(AmplifyBaseCommand):
                     role_permissions_mode=permission_mode,
                     backend_config=backend_request(backend_config),
                     production_branch=production_branch,
+                    tags=tags,
                 )
                 state.app_created = True
             except GitConnectionError as e:

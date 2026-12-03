@@ -98,6 +98,7 @@ def _make_parsed_args(
     operator_role_arn=_ROLE_ARN,
     watch=False,
     timeout=None,
+    tag=None,
 ):
     from unittest.mock import MagicMock
 
@@ -114,6 +115,8 @@ def _make_parsed_args(
     args.operator_role_arn = operator_role_arn
     args.watch = watch
     args.timeout = timeout
+    # argparse's append action: None when --tag is absent, else a list.
+    args.tag = tag
     return args
 
 
@@ -257,6 +260,7 @@ class TestRequestBody(unittest.TestCase):
             subnet_ids=['subnet-0abc1234'],
             security_group_ids=['sg-0abc1234'],
             role_arn=_ROLE_ARN,
+            tags=None,
         )
 
     def test_does_not_read_a_vpc_flag(self):
@@ -850,6 +854,31 @@ class TestHumanLayout(unittest.TestCase):
             ),
             stdout,
         )
+
+
+class TestTagFlag(unittest.TestCase):
+    """``--tag`` reaches ``CreateNetworkConnector`` as ``Tags``."""
+
+    def test_tags_reach_create_network_connector(self):
+        rc, _, _, mock_api_cls = _run(
+            _make_command(),
+            parsed_args=_make_parsed_args(tag=['team=net']),
+        )
+        self.assertEqual(rc, 0)
+        create = mock_api_cls.return_value.create_network_connector
+        self.assertEqual(create.call_args.kwargs['tags'], {'team': 'net'})
+
+    def test_bad_tag_fails_before_any_prompt(self):
+        # --name is missing, so an interactive run would prompt for it.
+        with patch('builtins.input') as prompt:
+            rc, _, stderr, mock_api_cls = _run(
+                _make_command(),
+                parsed_args=_make_parsed_args(name=None, tag=['=net']),
+            )
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertIn("--tag '=net' has no key", stderr)
+        prompt.assert_not_called()
+        mock_api_cls.return_value.create_network_connector.assert_not_called()
 
 
 if __name__ == '__main__':

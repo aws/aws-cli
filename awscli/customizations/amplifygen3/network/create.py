@@ -49,6 +49,8 @@ Options:
     ENIs in the customer subnets (required).
   * ``--watch``            -- boolean flag; poll to a terminal status
     instead of returning immediately after ``CREATING``.
+  * ``--tag``              -- ``KEY=VALUE`` (optional, repeatable; the
+    pairs are sent as ``Tags``).
 """
 
 import sys
@@ -87,6 +89,10 @@ from awscli.customizations.amplifygen3.network.utils import (
 )
 from awscli.customizations.amplifygen3.app.utils import (
     validate_aws_credentials,
+)
+from awscli.customizations.amplifygen3.resource_tags import (
+    build_tag_argument,
+    parse_tag_args,
 )
 from awscli.customizations.amplifygen3.exit_codes import IN_PROGRESS_RC
 from awscli.customizations.amplifygen3.waiter import DEFAULT_TIMEOUT_SECONDS
@@ -204,6 +210,7 @@ class NetworkCreateCommand(AmplifyBaseCommand):
             ),
         )
         arg_table['timeout'] = build_timeout_argument(default_label='10m')
+        arg_table['tag'] = build_tag_argument('network connector')
 
         # These four are needed for every create but are not marked
         # required at the argparse layer, so _execute can prompt for a
@@ -252,6 +259,10 @@ class NetworkCreateCommand(AmplifyBaseCommand):
         # (1) Credentials / region.
         validate_aws_credentials(self._session, parsed_globals)
 
+        # --tag is never prompted for, so check it before any prompt: a
+        # bad tag must not fail after the user has answered one.
+        tags = parse_tag_args(getattr(parsed_args, 'tag', None))
+
         # (2) Resolve any missing required option: prompt when
         # interactive or fail fast with a specific stderr message when
         # headless / CI. Done before shape validation so a prompted
@@ -289,6 +300,7 @@ class NetworkCreateCommand(AmplifyBaseCommand):
             subnet_ids=validated['subnet_ids'],
             security_group_ids=validated['security_group_ids'],
             role_arn=validated['role_arn'],
+            tags=tags,
         )
 
         # (6) No --watch: report CREATING and return without polling.

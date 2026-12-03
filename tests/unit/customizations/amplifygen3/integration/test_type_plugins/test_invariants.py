@@ -124,7 +124,7 @@ class TestRegistryInvariants(unittest.TestCase):
     #: Flags the ``connect`` frame registers on every subcommand:
     #: ``_build_shared_connect_args`` (name/env/app/config),
     #: ``_build_identifier_args`` (id/arn) and
-    #: ``_build_creation_args`` (prefix/tags). The plugin's own table
+    #: ``_build_creation_args`` (prefix/tags/tag). The plugin's own table
     #: is merged in last, so a plugin reusing one of these names
     #: silently overwrites the frame's argument and shadows
     #: load-bearing behavior rather than failing loudly.
@@ -138,6 +138,7 @@ class TestRegistryInvariants(unittest.TestCase):
             'arn',
             'prefix',
             'tags',
+            'tag',
         }
     )
 

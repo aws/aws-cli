@@ -69,6 +69,11 @@ AUTO_UPDATE_KEEP_PROMPT = (
     'Keep them on? [Y/n]: '
 )
 
+HOME_PROJECT_NOTE = (
+    "\nThe home directory's project skills are the global ones, so setting "
+    'up globally.\n'
+)
+
 PROJECT_SCOPE_PROMPT = (
     '\nSet up AWS skills and the AWS MCP server for the current directory '
     '({}) only? Otherwise they are set up globally. [y/N]: '
@@ -254,9 +259,9 @@ class ConfigureAgentToolkitCommand(BasicCommand):
         """
         scopes = resolve_scopes(parsed_args, both_by_default=not yes)
         scope, project_dir = scopes[-1]
-        if scope is Scope.PROJECT and _is_home_dir(project_dir):
-            # The project-level skills of the home directory are the global
-            # ones.
+        if scope is Scope.PROJECT and self._is_global_in(project_dir):
+            if len(scopes) == 1:
+                uni_print(HOME_PROJECT_NOTE, self._stream)
             return Scope.GLOBAL, None
         if len(scopes) == 2 and not yes_no_choice(
             PROJECT_SCOPE_PROMPT.format(collapse_home(project_dir)),
@@ -264,6 +269,27 @@ class ConfigureAgentToolkitCommand(BasicCommand):
         ):
             return scopes[0]
         return scope, project_dir
+
+    def _is_global_in(self, project_dir):
+        """Whether ``project_dir`` is the home directory and every agent's
+        project-level skills there are its global ones.
+
+        An environment override such as ``CLAUDE_CONFIG_DIR`` can move an
+        agent's global skills out of the home directory, so its project
+        skills there are distinct.
+        """
+        if not _is_home_dir(project_dir):
+            return False
+        for config in self._agent_configs:
+            agent = config.detect()
+            if agent is None:
+                continue
+            project_agent = config.detect(Scope.PROJECT, project_dir)
+            if _path_keys(agent.skills_paths) != _path_keys(
+                project_agent.skills_paths
+            ):
+                return False
+        return True
 
     def _install_default_skills(self, selected_agents, client, yes=False):
         uni_print('\nFetching default AWS skills...\n', self._stream)
@@ -569,8 +595,13 @@ def _mcp_skip_reason(agent, detail):
     return 'MCP not supported'
 
 
-def _is_home_dir(path):
-    def key(p):
-        return os.path.normcase(os.path.realpath(p))
+def _path_key(path):
+    return os.path.normcase(os.path.realpath(path))
 
-    return key(path) == key(os.path.expanduser('~'))
+
+def _path_keys(paths):
+    return [_path_key(p) for p in paths]
+
+
+def _is_home_dir(path):
+    return _path_key(path) == _path_key(os.path.expanduser('~'))

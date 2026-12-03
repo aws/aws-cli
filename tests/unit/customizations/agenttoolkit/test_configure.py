@@ -27,6 +27,7 @@ from awscli.customizations.agenttoolkit.agents import (
 from awscli.customizations.agenttoolkit.configure import (
     AUTO_UPDATE_KEEP_PROMPT,
     AUTO_UPDATE_PROMPT,
+    HOME_PROJECT_NOTE,
     PROJECT_SCOPE_PROMPT,
     ConfigureAgentToolkitCommand,
 )
@@ -1105,6 +1106,7 @@ def test_scope_not_asked_in_home_directory(tmp_path):
     configs = _project_configs(tmp_path)
     output, prompts = _install_one_skill(configs, answer=True)
     assert not any('current directory' in p for p in prompts)
+    assert HOME_PROJECT_NOTE not in output
     assert 'Setting up the agent toolkit for' not in output
     assert (tmp_path / '.agent-0' / 'mcp.json').exists()
 
@@ -1112,9 +1114,41 @@ def test_scope_not_asked_in_home_directory(tmp_path):
 def test_project_in_home_directory_is_global(tmp_path):
     configs = _project_configs(tmp_path)
     output, _ = _install_one_skill(configs, answer=True, project=True)
+    assert HOME_PROJECT_NOTE in output
     assert 'Setting up the agent toolkit for' not in output
     assert (tmp_path / '.agent-0' / 'mcp.json').exists()
     assert not (tmp_path / '.agent-0-mcp.json').exists()
+
+
+def _overridden_configs(tmp_path, monkeypatch):
+    # The agent's global directory is moved out of the home directory, as
+    # with CLAUDE_CONFIG_DIR, so its project skills there are distinct.
+    override = tmp_path / 'elsewhere' / '.agent-0'
+    override.mkdir(parents=True)
+    monkeypatch.setenv('TEST_AGENT_DIR', str(override))
+    configs = _project_configs(tmp_path)
+    configs[0].detection_path_env_override = 'TEST_AGENT_DIR'
+    return configs, override
+
+
+def test_project_in_home_directory_with_override_is_project(
+    tmp_path, monkeypatch
+):
+    configs, override = _overridden_configs(tmp_path, monkeypatch)
+    output, _ = _install_one_skill(configs, answer=True, project=True)
+    assert HOME_PROJECT_NOTE not in output
+    assert f'Setting up the agent toolkit for {_collapse(tmp_path)}.' in (
+        output
+    )
+    assert (tmp_path / '.agent-0' / 'skills' / 'aws-serverless').exists()
+    assert not (override / 'skills' / 'aws-serverless').exists()
+    assert (tmp_path / '.agent-0-mcp.json').exists()
+
+
+def test_scope_asked_in_home_directory_with_override(tmp_path, monkeypatch):
+    configs, _ = _overridden_configs(tmp_path, monkeypatch)
+    _, prompts = _install_one_skill(configs, answer=False)
+    assert prompts[0] == PROJECT_SCOPE_PROMPT.format(_collapse(tmp_path))
 
 
 @pytest.mark.skipif(

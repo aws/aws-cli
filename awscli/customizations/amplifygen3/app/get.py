@@ -32,6 +32,13 @@ from awscli.customizations.amplifygen3.output import (
     write_detail,
     write_table,
 )
+from awscli.customizations.amplifygen3.resource_tags import (
+    TAGS_MEMBER,
+    build_include_tags_argument,
+    read_tags,
+    tag_block,
+    wants_tags,
+)
 from awscli.customizations.amplifygen3.app.utils import (
     resolve_app_name,
     stored_backend_status,
@@ -286,7 +293,11 @@ def _app_payload(app_dict, production_branch):
     return app
 
 
-def _print_app_detail(app_dict, environments, production_branch=None):
+def _print_app_detail(
+    app_dict, environments, production_branch=None, tags=None
+):
+    """Print the human view. *tags* is ``None`` unless ``--include-tags``
+    was passed, and then ends the view with a Tags section."""
     rows = [
         ('App name', app_dict.get('AppName', '')),
         ('ARN', app_dict.get('AppArn', '')),
@@ -326,16 +337,17 @@ def _print_app_detail(app_dict, environments, production_branch=None):
     _print_backend_section(app_dict, environments)
     _print_security_section(app_dict)
 
-    if not environments:
-        return
+    if environments:
+        sys.stdout.write('\nEnvironments\n')
+        write_table(
+            sys.stdout,
+            ('NAME', 'TYPE', 'URL'),
+            [(e['name'], e['type'], e['url']) for e in environments],
+            indent='  ',
+        )
 
-    sys.stdout.write('\nEnvironments\n')
-    write_table(
-        sys.stdout,
-        ('NAME', 'TYPE', 'URL'),
-        [(e['name'], e['type'], e['url']) for e in environments],
-        indent='  ',
-    )
+    if tags is not None:
+        sys.stdout.write('\n' + tag_block(tags))
 
 
 class GetCommand(AmplifyBaseCommand):
@@ -377,6 +389,9 @@ class GetCommand(AmplifyBaseCommand):
             ),
             default='amplify.jsonc',
             required=False,
+        )
+        arg_table['include-tags'] = build_include_tags_argument(
+            'app', json_member=f'App.{TAGS_MEMBER}'
         )
         return arg_table
 
@@ -432,11 +447,20 @@ class GetCommand(AmplifyBaseCommand):
 
         production_branch = stored_production_branch(env_summaries)
 
+        # Only the app's own tags: its environments are separate
+        # resources, with their own tags (``env get --include-tags``).
+        tags = None
+        if wants_tags(parsed_args):
+            tags = read_tags(api, app_dict.get('AppArn'), f"app '{app_name}'")
+
         if wants_structured_output(parsed_globals):
+            app_payload = _app_payload(app_dict, production_branch)
+            if tags is not None:
+                app_payload[TAGS_MEMBER] = tags
             # Nested one level down, so the formatter's top-level
             # ResponseMetadata strip does not reach it.
             data = {
-                'App': _app_payload(app_dict, production_branch),
+                'App': app_payload,
                 'Backend': _backend_payload(app_dict),
                 'Security': _security_payload(app_dict),
                 'Environments': environments,
@@ -447,6 +471,7 @@ class GetCommand(AmplifyBaseCommand):
                 app_dict,
                 environments,
                 production_branch=production_branch,
+                tags=tags,
             )
 
         return 0

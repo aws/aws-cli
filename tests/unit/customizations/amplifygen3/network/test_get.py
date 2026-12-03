@@ -75,9 +75,10 @@ def _make_command():
     return NetworkGetCommand(MagicMock())
 
 
-def _make_parsed_args(name='my-connector'):
+def _make_parsed_args(name='my-connector', include_tags=False):
     args = MagicMock()
     args.name = name
+    args.include_tags = include_tags
     return args
 
 
@@ -554,8 +555,8 @@ class TestArgTable(unittest.TestCase):
     def setUp(self):
         self.arg_table = _make_command().arg_table
 
-    def test_name_is_the_only_option(self):
-        self.assertEqual(list(self.arg_table), ['name'])
+    def test_name_and_include_tags_are_the_only_options(self):
+        self.assertEqual(list(self.arg_table), ['name', 'include-tags'])
 
     def test_name_has_short_alias(self):
         self.assertEqual(self.arg_table['name']._short_name, '-n')
@@ -564,6 +565,44 @@ class TestArgTable(unittest.TestCase):
         # Resolved in _execute (prompt / headless fail-fast), so argparse
         # must not abort first.
         self.assertFalse(self.arg_table['name'].required)
+
+
+class TestIncludeTags(unittest.TestCase):
+    """``--include-tags`` adds the connector's tags; without it they are not
+    read."""
+
+    def _run(self, include_tags, output=None, tags=None):
+        with patch(
+            f'{_MODULE}.read_tags', return_value=tags or {}
+        ) as read_tags:
+            rc, out, _, api_cls = _run(
+                _make_command(),
+                parsed_args=_make_parsed_args(include_tags=include_tags),
+                parsed_globals=_make_parsed_globals(output=output),
+            )
+        return rc, out, read_tags, api_cls.return_value
+
+    def test_no_tags_read_without_the_flag(self):
+        rc, out, read_tags, _ = self._run(include_tags=False)
+        self.assertEqual(rc, 0)
+        read_tags.assert_not_called()
+        self.assertNotIn('Tags:', out)
+
+    def test_tags_are_read_for_the_connector_arn(self):
+        _, _, read_tags, api = self._run(include_tags=True)
+        read_tags.assert_called_once_with(
+            api, _CONNECTOR_ARN, "network connector 'my-connector'"
+        )
+
+    def test_json_has_the_tags_beside_the_arn(self):
+        rc, out, _, _ = self._run(True, output='json', tags={'team': 'net'})
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out)['Tags'], {'team': 'net'})
+
+    def test_text_ends_with_the_tags(self):
+        rc, out, _, _ = self._run(True, tags={'team': 'net'})
+        self.assertEqual(rc, 0)
+        self.assertTrue(out.endswith('\n\nTags:\n  team:  net\n'), out)
 
 
 if __name__ == '__main__':

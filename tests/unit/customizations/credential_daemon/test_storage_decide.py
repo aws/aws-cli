@@ -101,6 +101,17 @@ class TestSettingReader:
             {'AWS_CREDENTIAL_STORAGE': 'file'},
         ) == ('file', 'daemon', 'profile "dev"')
 
+    def test_raw_setting_reads_an_sso_session_from_its_own_section(self):
+        # Not from a profile of the same name.
+        session = mock.Mock()
+        session.full_config = {
+            'profiles': {'acme': {'credential_storage': 'file'}},
+            'sso_sessions': {'acme': {'credential_storage': 'daemon'}},
+        }
+        assert raw_setting(
+            session, Section(SectionKind.SSO_SESSION, 'acme'), {}
+        ) == (None, 'daemon', 'sso-session "acme"')
+
 
 class TestDecide:
     def test_never_raises_and_keeps_target_and_mode(self):

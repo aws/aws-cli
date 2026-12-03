@@ -90,6 +90,7 @@ def _make_args(
     app=None,
     config=None,
     status_code=None,
+    tag=None,
 ):
     args = MagicMock()
     args.domain = domain
@@ -101,6 +102,8 @@ def _make_args(
     # Must be set explicitly: a bare MagicMock attribute is truthy, which
     # would look like --status-code was passed on every test.
     args.status_code = status_code
+    # argparse's append action: None when --tag is absent, else a list.
+    args.tag = tag
     return args
 
 
@@ -303,7 +306,7 @@ class TestSuccess(unittest.TestCase):
             dns_type_return='MANUAL',
         )
         api_cls.return_value.create_domain_association.assert_called_once_with(
-            'my-app', 'www.acme.com', routing, 'MANUAL'
+            'my-app', 'www.acme.com', routing, 'MANUAL', tags=None
         )
 
     def test_follow_up_commands_printed(self):
@@ -702,6 +705,23 @@ class TestSummaryRenderer(unittest.TestCase):
         self.assertNotIn('Get your DNS records', text)
         # route53 records are created by the service -- never echoed here.
         self.assertNotIn('verify=', text)
+
+
+class TestTagFlag(unittest.TestCase):
+    """``--tag`` reaches ``CreateDomainAssociation`` as ``Tags``."""
+
+    def test_tags_reach_create_domain_association(self):
+        rc, _, _, api_cls, _, _ = _run(_make_args(tag=['team=web']))
+        self.assertEqual(rc, 0)
+        create = api_cls.return_value.create_domain_association
+        self.assertEqual(create.call_args.kwargs['tags'], {'team': 'web'})
+
+    def test_bad_tag_fails_before_any_call(self):
+        rc, _, err, api_cls, dns, _ = _run(_make_args(tag=['aws:team=web']))
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertIn('reserved for AWS', err)
+        dns.assert_not_called()
+        api_cls.return_value.create_domain_association.assert_not_called()
 
 
 if __name__ == '__main__':

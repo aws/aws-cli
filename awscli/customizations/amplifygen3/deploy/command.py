@@ -157,6 +157,21 @@ from awscli.customizations.amplifygen3.prompts import (
     confirm_offer,
     is_headless,
 )
+from awscli.customizations.amplifygen3.resource_tags import (
+    build_tag_argument,
+    parse_tag_args,
+)
+from awscli.customizations.amplifygen3.app.utils import (
+    APP_NAME_FROM_DIRECTORY,
+    APP_NAME_FROM_PACKAGE_JSON,
+    get_root_directory,
+    resolve_filter,
+    resolve_app_name_and_source,
+    stored_backend_status,
+    stored_build_config,
+    validate_aws_credentials,
+    validate_new_app_name,
+)
 from awscli.customizations.amplifygen3.waiter import BACKEND_FAILURE
 
 # Even after ``iam.create_iam_roles`` / ``iam.create_iam_role_for_env``
@@ -523,6 +538,7 @@ def _create_deployment(
     deployment_source,
     branch_arn=None,
     publishable_key_action=None,
+    tags=None,
 ):
     """Call ``api.create_deployment``, retrying on
     ``RoleNotAssumableException``.
@@ -532,8 +548,9 @@ def _create_deployment(
     ``publishable_key_action`` is ``'CREATE_NEW'`` when
     ``--create-publishable-key`` was passed and ``None`` otherwise,
     which leaves the service reusing the branch's current key.
+    ``tags`` is ``--tag``, already checked by ``parse_tag_args``.
 
-    Both are forwarded on every retry: a retry is the same deployment
+    All three are forwarded on every retry: a retry is the same deployment
     attempt, so dropping the key action on the second try would silently
     deploy without rotating.
 
@@ -561,6 +578,7 @@ def _create_deployment(
                 _CLI_DEPLOYMENT_DESCRIPTION,
                 branch_arn=branch_arn,
                 publishable_key_action=publishable_key_action,
+                tags=tags,
             )
         except AmplifyError as e:
             if not _is_role_not_assumable(e):
@@ -889,7 +907,16 @@ class DeployCommand(AmplifyBaseCommand):
             arg_table[name] = _ShortAliasArgument(
                 name=name, short_name=short_name, **spec
             )
+        arg_table['tag'] = build_tag_argument(
+            'deployment', note=self._TAG_HELP_NOTE
+        )
         return arg_table
+
+    _TAG_HELP_NOTE = (
+        'The tags go on this deployment only, not on the app or the '
+        'environment, even when the deploy creates the app. To tag a new '
+        'app, create it with ``aws amplifygen3 app create --tag``.'
+    )
 
     INTERRUPT_MESSAGE = 'Deploy interrupted.'
 
@@ -927,6 +954,9 @@ class DeployCommand(AmplifyBaseCommand):
                 '--allow-destroy can delete the backend with all of its '
                 'branches.'
             )
+        # Before anything is created or uploaded: CreateDeployment, the
+        # first call that sends the tags, comes after the upload.
+        tags = parse_tag_args(getattr(parsed_args, 'tag', None))
 
         # --filter targets a subdirectory of a monorepo. The config file is
         # read from inside that directory and the build is rooted there
@@ -1380,6 +1410,7 @@ class DeployCommand(AmplifyBaseCommand):
             publishable_key_action=(
                 'CREATE_NEW' if parsed_args.create_publishable_key else None
             ),
+            tags=tags,
         )
         deployment_id = deployment['DeploymentId']
         self._deployment_id = deployment_id

@@ -350,7 +350,7 @@ def note_copy_left_uninstalled(
     """
     shown = strip_control_characters(socket_path or SHOWN_HOME_SOCKET)
     uni_print(
-        f'note: no {CREDENTIAL_DAEMON} is running at {shown}, so its old '
+        f'Note: no {CREDENTIAL_DAEMON} is running at {shown}, so its old '
         f'copy of {strip_control_characters(what)} wasn\'t cleared. If the '
         f'{CREDENTIAL_DAEMON} runs elsewhere (for example, on the host of '
         f'this container), clear credential {quoted_names([name])} there.\n',
@@ -573,7 +573,7 @@ def print_notice(text):
 # the text matches the docs word for word and needs no change at launch;
 # the notice says what matters without the link.
 PREVIEW_NOTICE = (
-    'note: The credential daemon support in this build is a developer '
+    'Note: The credential daemon support in this build is a developer '
     'preview under active development. Don\'t use it in production '
     'environments. For more information, see '
     'https://docs.aws.amazon.com/cli/latest/userguide/'

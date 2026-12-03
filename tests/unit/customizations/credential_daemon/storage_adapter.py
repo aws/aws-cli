@@ -309,6 +309,12 @@ def _streams(inputs):
                 hint, 'is_stderr_a_tty', return_value=inputs.stderr
             )
         )
+        # The credential daemon's own socket isn't there, so the install
+        # hint names install, not link, even on a host where credsd runs
+        # system-wide at /run/credsd/credsd.sock.
+        stack.enter_context(
+            mock.patch.object(hint, 'own_socket_path', return_value=None)
+        )
         yield
 
 

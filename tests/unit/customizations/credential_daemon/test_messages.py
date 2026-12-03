@@ -13,6 +13,7 @@ from botocore.exceptions import (
     CredentialDaemonUnsupportedPlatformError,
 )
 
+from awscli.customizations.credential_daemon import messages
 from awscli.customizations.credential_daemon.messages import (
     LINK_REMOVE_COMMAND,
     NO_SOCKET_HINT,
@@ -32,6 +33,7 @@ from awscli.customizations.credential_daemon.messages import (
     use_files_hint,
     with_cli_advice,
 )
+from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock
 
@@ -118,6 +120,19 @@ def test_profile_subject_strips_control_characters():
 )
 def test_use_files_hint_names_only_what_works(kwargs, hint):
     assert use_files_hint(**kwargs) == f'To use files for it, {hint}'
+
+
+def test_no_hint_names_a_credential_storage_option():
+    # No command has a --credential-storage option, so a hint that names
+    # it would fail with "unknown option".
+    texts = [
+        value
+        for module in (messages, lines)
+        for value in vars(module).values()
+        if isinstance(value, str)
+    ]
+    texts += [use_files_hint(), use_files_hint(from_env=True)]
+    assert [text for text in texts if '--credential-storage' in text] == []
 
 
 def test_daemon_down_message_where_it_doesnt_run():
@@ -344,7 +359,7 @@ class TestPreviewNotice:
     def test_the_notice_text(self):
         # As the credential daemon docs word it.
         assert PREVIEW_NOTICE == (
-            'note: The credential daemon support in this build is a '
+            'Note: The credential daemon support in this build is a '
             'developer preview under active development. Don\'t use it in '
             'production environments. For more information, see '
             'https://docs.aws.amazon.com/cli/latest/userguide/'

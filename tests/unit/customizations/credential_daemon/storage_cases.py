@@ -210,7 +210,7 @@ SSO_WITHOUT_ROLE_NOTE = (
     '~/.aws.\n'
 )
 PREVIEW_LINE = (
-    'note: The credential daemon support in this build is a developer '
+    'Note: The credential daemon support in this build is a developer '
     "preview under active development. Don't use it in production "
     'environments. For more information, see '
     'https://docs.aws.amazon.com/cli/latest/userguide/'
@@ -295,11 +295,11 @@ CONFIGURE_TIP = (
 )
 INSTALL = '(not for production use): aws configure credential-daemon install\n'
 SESSION_HINT = (
-    'note: this session is stored unencrypted in ~/.aws/login/cache. A '
+    'Note: this session is stored unencrypted in ~/.aws/login/cache. A '
     f'developer preview of the AWS credential daemon is available {INSTALL}'
 )
 KEYS_HINT = (
-    "note: the IAM access keys for 'dev' are stored unencrypted in "
+    "Note: the IAM access keys for 'dev' are stored unencrypted in "
     '~/.aws/credentials. A developer preview of the AWS credential daemon '
     f'is available for new profiles {INSTALL}'
 )
@@ -1062,10 +1062,7 @@ T3_CASES = [
             'AWS_CREDENTIAL_STORAGE=file.',
             exit_code=CONFIG_ERROR,
         ),
-        note=(
-            'Four live hint texts today (X3-X3c). '
-            'A fifth, for a --credential-storage option, is never reached.'
-        ),
+        note='Four live hint texts today (X3-X3c).',
     ),
     Case(
         'T3-X3d',

@@ -2989,7 +2989,7 @@ class TestMovingBack:
         assert fake.credential('ci').kind == kind
         assert rc == 0
         assert capsys.readouterr().err == (
-            f'note: no credential daemon is running at {fake.socket_path}, so '
+            f'Note: no credential daemon is running at {fake.socket_path}, so '
             "its old copy of this profile's credential wasn't cleared. "
             'If the credential daemon runs elsewhere (for example, on the '
             'host of this container), '
@@ -3020,7 +3020,7 @@ class TestMovingBack:
         assert 'credential_daemon' not in config
         assert f'login_session = {OLD_SESSION}' in config
         assert capsys.readouterr().err == (
-            f'note: no credential daemon is running at {home_socket}, so '
+            f'Note: no credential daemon is running at {home_socket}, so '
             "its old copy of this profile's credential wasn't cleared. If "
             'the credential daemon runs elsewhere (for example, on the host '
             "of this container), clear credential 'ci' there.\n"

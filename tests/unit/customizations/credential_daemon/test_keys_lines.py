@@ -2,12 +2,19 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import pytest
+from botocore.exceptions import CredentialDaemonError
 
 from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon.keys.actions import Refuse
+from awscli.customizations.credential_daemon.keys.store import StoreFailed
 from awscli.customizations.credential_daemon.messages import (
     KeysErrorCode,
     keys_error,
+    keys_import_files_failed,
+    keys_import_refused,
+    keys_import_same_credential,
+    keys_import_stopped,
+    keys_move_kept,
     keys_not_removed_error,
 )
 from awscli.customizations.credential_daemon.storage import lines
@@ -19,6 +26,7 @@ from awscli.customizations.credential_daemon.storage.lines import (
     KeysNote,
     keys_note,
     keys_replaced_line,
+    keys_stored_line,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     Kind,
@@ -174,6 +182,79 @@ class TestReplacedLine:
             'with MFA device arn:aws:iam::1:mfa/d.\n'
             "To start an MFA session: aws configure mfa-login --profile "
             f"{compat_shell_quote('my dev')}"
+        )
+
+
+class TestStoredLine:
+    def test_names_the_profile(self):
+        assert keys_stored_line('dev', None) == (
+            "Stored the keys for profile 'dev' in the credential daemon."
+        )
+
+    def test_with_a_device(self):
+        assert keys_stored_line('dev', 'arn:aws:iam::1:mfa/d') == (
+            "Stored the keys for profile 'dev' in the credential daemon "
+            'with MFA device arn:aws:iam::1:mfa/d.\n'
+            'To start an MFA session: aws configure mfa-login --profile dev'
+        )
+
+    def test_control_characters_are_removed(self):
+        assert keys_stored_line('dev\x1b[2J', None) == (
+            "Stored the keys for profile 'dev[2J' in the credential daemon."
+        )
+
+
+class TestImportMessages:
+    def test_refused(self):
+        assert keys_import_refused(['A.', 'B.']) == (
+            'Not imported: A.\nNot imported: B.\nNothing was imported.'
+        )
+
+    def test_the_same_profile_twice(self):
+        assert keys_import_same_credential(('dev', 'dev'), None) == (
+            "Profile 'dev' is in the CSV more than once. Keep one row for "
+            'it, then run this command again.'
+        )
+
+    def test_two_profiles(self):
+        assert keys_import_same_credential(('dev', 'ci'), 'keys.dev') == (
+            "Profiles 'dev' and 'ci' in the CSV use the same credential, "
+            "'keys.dev', and the credential daemon holds one pair of keys "
+            'for it. Keep one row for them, then run this command again.'
+        )
+
+    def test_stopped_before_anything_was_imported(self):
+        error = StoreFailed('keys.dev', CredentialDaemonError(error_msg='No.'))
+        assert keys_import_stopped(error, 'dev', [], ['dev', 'ci']) == (
+            "No. The keys for profile 'dev' may not have been stored in the "
+            "credential daemon. Not imported: 'dev' and 'ci'. Then run this "
+            'command again with a CSV of only the rows not imported.'
+        )
+
+    def test_stopped_at_the_pointer_write(self):
+        assert keys_import_stopped(
+            OSError('Read-only file system'), 'dev', ['qa'], ['dev', 'ci']
+        ) == (
+            "The keys for profile 'dev' are in the credential daemon, but the "
+            "profile doesn't use them: it couldn't be pointed at them. "
+            "Read-only file system. Imported: 'qa'. Not imported: 'dev' and "
+            "'ci'. Then run this command again with a CSV of only the rows "
+            'not imported.'
+        )
+
+    def test_files_failed(self):
+        assert keys_import_files_failed(
+            OSError('Disk full'), ['dev'], ['ci']
+        ) == (
+            "Disk full. Imported: 'dev'. Not imported: 'ci'. Then run this "
+            'command again with a CSV of only the rows not imported.'
+        )
+
+    def test_move_kept(self):
+        assert keys_move_kept('my dev', 'keys.my-dev', 'No.') == (
+            "Profile 'my dev' still uses keys.my-dev in the credential "
+            'daemon, which keeps it: No. To move it to files, run aws '
+            f"configure --profile {compat_shell_quote('my dev')}."
         )
 
 

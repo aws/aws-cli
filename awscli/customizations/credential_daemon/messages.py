@@ -732,6 +732,92 @@ def keys_error(error, profile_name):
     return _KEYS_ERROR_TEXTS[error.code](error, _keys_not_stored(profile_name))
 
 
+def keys_import_refused(refusals):
+    """aws configure import refused the CSV before storing or writing
+    anything: ``refusals`` has the message for each refused row, which
+    names its profile."""
+    lines = [f'Not imported: {message}' for message in refusals]
+    lines.append('Nothing was imported.')
+    return '\n'.join(lines)
+
+
+def keys_import_same_credential(profiles, name):
+    """aws configure import refused rows for ``profiles``: one profile
+    twice, or two or more profiles whose keys would go to the one
+    credential ``name`` in the credential daemon."""
+    if len(set(profiles)) == 1:
+        return (
+            f"Profile '{strip_control_characters(profiles[0])}' is in the "
+            'CSV more than once. Keep one row for it, then run this command '
+            'again.'
+        )
+    return (
+        f'Profiles {join_names(profiles)} in the CSV use the same '
+        f"credential, '{strip_control_characters(name)}', and the "
+        f'{CREDENTIAL_DAEMON} holds one pair of keys for it. Keep one row '
+        'for them, then run this command again.'
+    )
+
+
+_IMPORT_AGAIN = (
+    'run this command again with a CSV of only the rows not imported.'
+)
+
+
+def keys_import_stopped(error, profile_name, imported, not_imported):
+    """aws configure import stopped at ``profile_name``, the first of
+    ``not_imported``: ``error`` is a ``keys.store.KeysStoreError`` from
+    its store, or the error of the config write after it. ``imported`` are
+    the profiles done before it, which stay done."""
+    rest = _import_rest(imported, not_imported)
+    shown = strip_control_characters(profile_name)
+    if getattr(error, 'code', None) is KeysErrorCode.REPLACE_APPROVAL:
+        # The rows already imported aren't sent again: each would be a
+        # replace that waits for another approval.
+        return approval_message(
+            error.error, f'{rest} After you approve, {_IMPORT_AGAIN}'
+        )
+    if getattr(error, 'code', None) in _KEYS_ERROR_TEXTS:
+        tail = (
+            f"The keys for profile '{shown}' may not have been stored in "
+            f'the {CREDENTIAL_DAEMON}. {rest} Then {_IMPORT_AGAIN}'
+        )
+        return _KEYS_ERROR_TEXTS[error.code](error, tail)
+    # The config write that points the profile at the stored keys.
+    why = end_sentence(strip_control_characters(str(error)))
+    return (
+        f"The keys for profile '{shown}' are in the {CREDENTIAL_DAEMON}, "
+        f"but the profile doesn't use them: it couldn't be pointed at "
+        f'them. {why} {rest} Then {_IMPORT_AGAIN}'
+    )
+
+
+def keys_import_temporary_move(profile_name):
+    """aws configure import refused to move ``profile_name`` to files with
+    a temporary access key ID from the CSV."""
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' can't move to "
+        'files with a temporary access key ID from the CSV, which has no '
+        'session token for it. To move it to files, run aws configure '
+        f'--profile {command_arg(profile_name)}.'
+    )
+
+
+def keys_import_files_failed(error, imported, not_imported):
+    """aws configure import couldn't write ``not_imported``'s rows to the
+    files (``error``), after ``imported`` were done."""
+    why = end_sentence(strip_control_characters(str(error)))
+    return f'{why} {_import_rest(imported, not_imported)} Then {_IMPORT_AGAIN}'
+
+
+def _import_rest(imported, not_imported):
+    parts = []
+    if imported:
+        parts.append(f'Imported: {join_names(imported)}.')
+    parts.append(f'Not imported: {join_names(not_imported)}.')
+    return ' '.join(parts)
+
+
 def keys_not_removed_error(where, why):
     """The keys are in the credential daemon, but the old ones in
     ``where`` (such as ``~/.aws/credentials [dev]``) couldn't be removed:

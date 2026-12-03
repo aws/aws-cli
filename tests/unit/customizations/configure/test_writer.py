@@ -223,6 +223,196 @@ class TestConfigFileWriter(unittest.TestCase):
             '[profile "two  spaces"]\n' 'foo = newvalue\n' 'bar = 1\n',
         )
 
+    def test_shell_quoted_section_matches_double_quoted_header(self):
+        original = '[profile "my dev"]\n' 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "profile 'my dev'"},
+            '[profile "my dev"]\n' 'foo = newvalue\n',
+        )
+
+    def test_shell_quoted_section_matches_single_quoted_header(self):
+        original = "[profile 'my dev']\n" 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "profile 'my dev'"},
+            "[profile 'my dev']\n" 'foo = newvalue\n',
+        )
+
+    def test_shell_quoted_section_matches_escaped_header(self):
+        original = '[profile my\\ dev]\n' 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "profile 'my dev'"},
+            '[profile my\\ dev]\n' 'foo = newvalue\n',
+        )
+
+    def test_shell_quoted_section_matches_header_with_extra_spaces(self):
+        original = '[profile  "my dev" ]\n' 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "profile 'my dev'"},
+            '[profile  "my dev" ]\n' 'foo = newvalue\n',
+        )
+
+    def test_shell_quoted_sso_session_matches_double_quoted_header(self):
+        original = '[sso-session "my sso"]\n' 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "sso-session 'my sso'"},
+            '[sso-session "my sso"]\n' 'foo = newvalue\n',
+        )
+
+    def test_shell_quoted_services_matches_double_quoted_header(self):
+        original = '[services "my services"]\n' 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "services 'my services'"},
+            '[services "my services"]\n' 'foo = newvalue\n',
+        )
+
+    def test_section_without_spaces_matches_single_quoted_header(self):
+        original = "[profile 'dev']\n" 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': 'profile dev'},
+            "[profile 'dev']\n" 'foo = newvalue\n',
+        )
+
+    def test_shell_quoted_section_matches_header_with_trailing_space(self):
+        original = '[profile "my dev"]   \n' 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "profile 'my dev'"},
+            '[profile "my dev"]   \n' 'foo = newvalue\n',
+        )
+
+    def test_updates_last_of_several_headers_for_same_profile(self):
+        # botocore uses the last section when several headers name the
+        # same profile.
+        original = (
+            '[profile "my dev"]\n'
+            'foo = 1\n'
+            "[profile 'my dev']\n"
+            'foo = 2\n'
+        )
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "profile 'my dev'"},
+            '[profile "my dev"]\n'
+            'foo = 1\n'
+            "[profile 'my dev']\n"
+            'foo = newvalue\n',
+        )
+
+    def test_typed_section_does_not_match_header_without_type_prefix(self):
+        # botocore does not read [ profile dev ] as a profile section.
+        original = '[ profile dev ]\n' 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': 'profile dev'},
+            '[ profile dev ]\n'
+            'foo = 1\n'
+            '[profile dev]\n'
+            'foo = newvalue\n',
+        )
+
+    def test_typed_section_does_not_match_header_with_later_bracket(self):
+        # configparser reads up to the last "]", so [profile dev]x] is
+        # the profile "dev]x".
+        original = (
+            '[profile dev]\n' 'foo = 1\n' '[profile dev]x]\n' 'foo = 2\n'
+        )
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': 'profile dev'},
+            '[profile dev]\n'
+            'foo = newvalue\n'
+            '[profile dev]x]\n'
+            'foo = 2\n',
+        )
+
+    def test_typed_section_matches_header_with_trailing_comment(self):
+        original = '[profile "my dev"] ; comment\n' 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "profile 'my dev'"},
+            '[profile "my dev"] ; comment\n' 'foo = newvalue\n',
+        )
+
+    def test_name_changed_by_splitting_keeps_exact_matching(self):
+        # "profile a\b" splits to the profile "ab", which is not the
+        # profile named a\b, so [profile ab] must not be matched.
+        original = (
+            '[profile ab]\n' 'foo = 1\n' '[profile "a\\b"]\n' 'foo = 2\n'
+        )
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': 'profile a\\b'},
+            '[profile ab]\n'
+            'foo = 1\n'
+            '[profile "a\\b"]\n'
+            'foo = newvalue\n',
+        )
+
+    def test_shell_quoted_section_does_not_match_other_profile(self):
+        original = '[profile "my dev2"]\n' 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "profile 'my dev'"},
+            '[profile "my dev2"]\n'
+            'foo = 1\n'
+            "[profile 'my dev']\n"
+            'foo = newvalue\n',
+        )
+
+    def test_shell_quoted_section_does_not_match_quotes_in_name(self):
+        # [profile "'my dev'"] is the profile named "'my dev'", quotes
+        # included, not the profile "my dev".
+        original = '[profile "\'my dev\'"]\n' 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "profile 'my dev'"},
+            '[profile "\'my dev\'"]\n'
+            'foo = 1\n'
+            "[profile 'my dev']\n"
+            'foo = newvalue\n',
+        )
+
+    def test_shell_quoted_section_does_not_match_continuation_line(self):
+        original = '[default]\n' 'foo = 1\n' '  [profile "my dev"]\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "profile 'my dev'"},
+            '[default]\n'
+            'foo = 1\n'
+            '  [profile "my dev"]\n'
+            "[profile 'my dev']\n"
+            'foo = newvalue\n',
+        )
+
+    def test_untyped_section_does_not_match_differently_quoted_header(self):
+        # Sections in the credentials file are named by the profile name
+        # alone, and botocore looks them up by their exact header text,
+        # so [my 'dev'] is not the section for profile "my dev".
+        original = "[my 'dev']\n" 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': 'my dev'},
+            "[my 'dev']\n" 'foo = 1\n' '[my dev]\n' 'foo = newvalue\n',
+        )
+
+    def test_shell_quoted_section_does_not_match_unparsable_header(self):
+        original = '[profile "my dev]\n' 'foo = 1\n'
+        self.assert_update_config(
+            original,
+            {'foo': 'newvalue', '__section__': "profile 'my dev'"},
+            '[profile "my dev]\n'
+            'foo = 1\n'
+            "[profile 'my dev']\n"
+            'foo = newvalue\n',
+        )
+
     def test_nested_attributes_new_file(self):
         original = ''
         self.assert_update_config(

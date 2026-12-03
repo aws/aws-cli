@@ -131,7 +131,12 @@ class TestURLLib3Session(unittest.TestCase):
         self.proxy_patch.stop()
 
     def assert_request_sent(
-        self, headers=None, body=None, url='/', chunked=False
+        self,
+        headers=None,
+        body=None,
+        url='/',
+        chunked=False,
+        enforce_content_length=True,
     ):
         if headers is None:
             headers = {}
@@ -146,7 +151,7 @@ class TestURLLib3Session(unittest.TestCase):
             preload_content=False,
             decode_content=False,
             chunked=chunked,
-            enforce_content_length=False,
+            enforce_content_length=enforce_content_length,
         )
 
     def _assert_manager_call(self, manager, *assert_args, **assert_kwargs):
@@ -385,7 +390,7 @@ class TestURLLib3Session(unittest.TestCase):
         session = URLLib3Session()
         self.request.stream_output = True
         session.send(self.request.prepare())
-        self.assert_request_sent()
+        self.assert_request_sent(enforce_content_length=False)
         self.response.stream.assert_not_called()
 
     def test_basic_https_request(self):

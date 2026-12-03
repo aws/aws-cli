@@ -2204,7 +2204,7 @@ class TestRedirectPort:
         assert "can't listen on port" not in capsys.readouterr().err
 
     PORT_NOTE = (
-        "note: The credential daemon can't listen on port 80, so this "
+        "Note: The credential daemon can't listen on port 80, so this "
         'sign-in uses files. To store it in the credential daemon, use a '
         'port from 1024 to 65535.\n'
     )

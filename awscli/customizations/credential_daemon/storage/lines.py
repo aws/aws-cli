@@ -129,7 +129,7 @@ def sso_without_role_note(target):
 
 # One text for every sign-in command that a --redirect-port keeps on files.
 REDIRECT_PORT_FILES_NOTE = (
-    "note: The {daemon} can't listen on port {port}, so this sign-in uses "
+    "Note: The {daemon} can't listen on port {port}, so this sign-in uses "
     'files. To store it in the {daemon}, use a port from 1024 to 65535.'
 )
 

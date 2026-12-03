@@ -1,7 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-import functools
-
 import pytest
 from botocore.credential_daemon.discovery import (
     NO_SOCKET_REMEDY,
@@ -39,18 +37,6 @@ from awscli.customizations.credential_daemon.messages import (
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock
-
-
-@pytest.fixture(params=['linux', 'win32'])
-def shell_platform(request, monkeypatch):
-    """Quote names in printed commands the way this platform's shell
-    reads them: single quotes on POSIX, double quotes on Windows."""
-    monkeypatch.setattr(
-        messages,
-        'compat_shell_quote',
-        functools.partial(compat_shell_quote, platform=request.param),
-    )
-    return request.param
 
 
 def test_quoted_names_quotes_and_joins():

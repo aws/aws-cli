@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import base64
 import datetime
-import functools
 from unittest import mock
 
 import pytest
@@ -14,7 +13,6 @@ from awscli.botocore.exceptions import (
     LoginAuthorizationCodeError,
 )
 from awscli.compat import compat_shell_quote
-from awscli.customizations.credential_daemon import messages
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.login.utils import (
     CrossDeviceLoginTokenFetcher,
@@ -378,18 +376,6 @@ def test_existing_credentials_error():
         "a new profile with the specified name. Otherwise you must first "
         "manually remove the existing credentials from 'dev'.\n"
     )
-
-
-@pytest.fixture(params=['linux', 'win32'])
-def shell_platform(request, monkeypatch):
-    """Quote names in printed commands the way this platform's shell
-    reads them: single quotes on POSIX, double quotes on Windows."""
-    monkeypatch.setattr(
-        messages,
-        'compat_shell_quote',
-        functools.partial(compat_shell_quote, platform=request.param),
-    )
-    return request.param
 
 
 def test_move_back_keys_error_strips_control_characters(shell_platform):

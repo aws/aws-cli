@@ -71,7 +71,7 @@ DAEMON = 'daemon'
 FILE = 'file'
 
 # No stream is a terminal, as in a script.
-NO_TERMINAL = {'stdin': False, 'stdout': False, 'stderr': False}
+NO_TERMINAL = {'stdin': False, 'stderr': False}
 
 # Where a decision came from.
 ENV = 'ENV'
@@ -111,9 +111,9 @@ class Inputs:
     # The environment, such as AWS_CREDENTIAL_STORAGE.
     env: dict = field(default_factory=dict)
     # Which streams are terminals. The question and the storage lines need
-    # stdin only; the install hint needs stdin and stderr.
+    # stdin only; the install hint needs stdin and stderr. stdout is never
+    # one in these rows.
     stdin: bool = True
-    stdout: bool = True
     stderr: bool = True
     daemon: str = ABSENT
     command: str = LOGIN
@@ -737,32 +737,6 @@ T2_CASES = [
         Expected(storage=FILE, source=DEFAULT, daemon_called=False),
     ),
     Case(
-        'T2-10b',
-        Inputs(stdout=False, daemon=RUNNING, answer=True),
-        Expected(
-            storage=DAEMON,
-            source=NEW_ANSWER,
-            question=SESSION_QUESTION,
-            stderr=PREVIEW_LINE,
-            daemon_called=True,
-        ),
-        note='Output piped, such as aws login | tee login.log: asked.',
-    ),
-    Case(
-        'T2-10d',
-        Inputs(
-            stdout=False, daemon=RUNNING, answer=True, command=CONFIGURE_NEW
-        ),
-        Expected(
-            storage=DAEMON,
-            source=NEW_ANSWER,
-            question=KEYS_QUESTION,
-            stderr=PREVIEW_LINE,
-            daemon_called=True,
-        ),
-        note='aws configure with output piped asks too.',
-    ),
-    Case(
         'T2-10c',
         Inputs(stdin=False, daemon=RUNNING),
         Expected(storage=FILE, source=DEFAULT, daemon_called=False),
@@ -792,12 +766,6 @@ T2_CASES = [
         'T2-13',
         Inputs(daemon=STOPPED),
         Expected(storage=FILE, source=DEFAULT, stderr=CANT_BE_USED_NOTE),
-    ),
-    Case(
-        'T2-13e',
-        Inputs(stdout=False, daemon=STOPPED),
-        Expected(storage=FILE, source=DEFAULT, stderr=CANT_BE_USED_NOTE),
-        note='Output piped: the note still says why it uses files.',
     ),
     Case(
         'T2-13a',
@@ -1474,12 +1442,6 @@ T4_CASES = [
         Expected(stdout=UPDATED_LINE),
     ),
     Case(
-        'T4-3c',
-        Inputs(storage=FILE, source=SAVED, daemon=STOPPED, stdout=False),
-        Expected(stdout=UPDATED_LINE + SAVED_STORAGE_LINES),
-        note='Storage lines need stdin only.',
-    ),
-    Case(
         'T4-3d',
         Inputs(storage=FILE, source=SAVED, daemon=STOPPED, stdin=False),
         Expected(stdout=UPDATED_LINE),
@@ -1617,12 +1579,6 @@ T5_CASES = [
         'T5-3',
         Inputs(storage=FILE, source=DEFAULT, **NO_TERMINAL),
         Expected(),
-    ),
-    Case(
-        'T5-3a',
-        Inputs(storage=FILE, source=DEFAULT, stdout=False),
-        Expected(stderr=SESSION_HINT),
-        note='The hint needs stdin and stderr only.',
     ),
     Case(
         'T5-3b',

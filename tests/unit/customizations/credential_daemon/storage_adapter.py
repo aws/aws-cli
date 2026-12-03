@@ -285,7 +285,7 @@ def unsupported_platform_advice(profile):
 
 @contextlib.contextmanager
 def _streams(inputs):
-    """Make stdin, stdout and stderr terminals or not, as ``inputs`` say,
+    """Make stdin and stderr terminals or not, as ``inputs`` say,
     where today's code checks them."""
     stdin = mock.Mock(return_value=inputs.stdin)
     with contextlib.ExitStack() as stack:
@@ -298,8 +298,7 @@ def _streams(inputs):
         ):
             stack.enter_context(mock.patch(f'{module}.is_stdin_a_tty', stdin))
         # Only the checks patched here see a terminal: stdout is never
-        # one, even under pytest -s. Nothing checks stdout, so
-        # ``inputs.stdout`` only says which rows pipe it.
+        # one, even under pytest -s.
         stack.enter_context(mock.patch('os.isatty', return_value=False))
         stack.enter_context(
             mock.patch.object(

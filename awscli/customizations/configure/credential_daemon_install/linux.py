@@ -683,7 +683,14 @@ class LinuxInstall:
         self._rolling_back = False
         try:
             credential_daemon = self._download_linux(release, tmp)
-            self._had_staged_install = self._runs_staged_copy()
+            # A reload still pending from an earlier run doesn't make a
+            # working install look new. For example, after a reinstall that
+            # stopped before its daemon-reload, running install again
+            # without reloading first keeps that install if this one fails
+            # too.
+            self._had_staged_install = self._runs_staged_copy(
+                allow_reload_pending=True
+            )
             self._keep_temp_dir = True
             # aws-credential-daemon's own installer creates its
             # account, units and socket.
@@ -888,7 +895,20 @@ class LinuxInstall:
         problem = None
         if os.path.lexists(service):
             problem = self._staging_problem()
-        if problem is not None:
+        if problem is not None and self._earlier_install_kept():
+            # A reinstall over a working install that stopped after the
+            # installer rewrote credsd.service and before its
+            # daemon-reload: the unit file and the unit systemd has loaded
+            # both run the staged copy, so nothing runs ours, and a rollback
+            # would uninstall the install that worked. For example, with
+            # NeedDaemonReload=yes after a failed reload, the earlier
+            # install stays and the report says to reload. Our folder stays
+            # too, until after the reload: until then systemd's view of the
+            # drop-ins is the old one, so the CLI can't show nothing will
+            # run from it.
+            report = self._earlier_install_report(tmp)
+            self._kept_temp_dir_reported = True
+        elif problem is not None:
             report = self._roll_back_linux(credential_daemon, problem, tmp)
         else:
             # No service, or one that runs the staged copy: nothing runs
@@ -915,11 +935,7 @@ class LinuxInstall:
         if self._had_staged_install and self._runs_staged_copy():
             # A failed reinstall over an earlier install, whose service still
             # runs the staged copy. Uninstalling would remove that install.
-            return (
-                f'The earlier install of {CREDENTIAL_DAEMON_PRODUCT} is still '
-                f'there: its service runs /{_LINUX_STAGED_CREDENTIAL_DAEMON}.\n'
-                f'To try again, run: {sudo_command("install")}\n'
-            )
+            return self._earlier_install_report()
         lines = [
             f'{CREDENTIAL_DAEMON_PRODUCT} may be partly installed. Still there:\n'
         ]
@@ -927,10 +943,44 @@ class LinuxInstall:
         lines.append(f'To remove it, run: {sudo_command("uninstall")}\n')
         return ''.join(lines)
 
-    def _runs_staged_copy(self):
+    def _earlier_install_kept(self):
+        """Whether a failed reinstall left the earlier install working
+        but not reloaded: there was one before the installer ran, and
+        credsd.service, on disk and as systemd has it loaded, runs the
+        staged copy. Only the daemon-reload is missing."""
+        return self._had_staged_install and self._runs_staged_copy(
+            allow_reload_pending=True
+        )
+
+    def _earlier_install_report(self, tmp=None):
+        """What a failed reinstall left: the earlier install, which still
+        runs the staged copy. With ``tmp``, systemd hasn't loaded the
+        current credsd.service, and tmp is kept until it has."""
+        lines = [
+            f'The earlier install of {CREDENTIAL_DAEMON_PRODUCT} is still '
+            f'there: its service runs /{_LINUX_STAGED_CREDENTIAL_DAEMON}.\n'
+        ]
+        if tmp is not None:
+            service = os.path.join(self.host.root, _LINUX_UNITS[0])
+            lines.extend(
+                [
+                    f'systemd hasn\'t loaded the current {service}. Kept on '
+                    f'this machine: {tmp}\n',
+                    'Load the service, then remove the folder:\n',
+                    '  sudo systemctl daemon-reload\n',
+                    f'  sudo rm -r {shlex.quote(tmp)}\n',
+                ]
+            )
+        lines.append(f'To try again, run: {sudo_command("install")}\n')
+        return ''.join(lines)
+
+    def _runs_staged_copy(self, allow_reload_pending=False):
         """Whether credsd.service is there and runs the staged copy."""
         service = os.path.join(self.host.root, _LINUX_UNITS[0])
-        return os.path.lexists(service) and self._staging_problem() is None
+        return (
+            os.path.lexists(service)
+            and self._staging_problem(allow_reload_pending) is None
+        )
 
     def _roll_back_linux(self, credential_daemon, problem, tmp):
         """Undo an install whose service doesn't run the staged copy.
@@ -1120,8 +1170,12 @@ class LinuxInstall:
             states.append(state if 'LoadState' in state else None)
         return states
 
-    def _staging_problem(self):
+    def _staging_problem(self, allow_reload_pending=False):
         """Why credsd.service doesn't run the staged copy, or None.
+
+        With ``allow_reload_pending``, a unit file systemd hasn't reloaded
+        yet isn't a problem by itself: the file on disk and the unit
+        systemd has loaded are each checked.
 
         systemd is asked what it will run, so a drop-in's ExecStart counts:
         for example, an override.conf with ``ExecStart=/bin/true`` fails
@@ -1142,7 +1196,10 @@ class LinuxInstall:
         shown = self._shown_service_properties()
         if shown is None:
             return None
-        if shown.get('NeedDaemonReload', [''])[-1] == 'yes':
+        if (
+            shown.get('NeedDaemonReload', [''])[-1] == 'yes'
+            and not allow_reload_pending
+        ):
             return f'systemd hasn\'t loaded the current {service}'
         fragment = shown.get('FragmentPath', [''])[-1]
         if fragment != service:

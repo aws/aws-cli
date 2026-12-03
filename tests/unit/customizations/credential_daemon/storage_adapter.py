@@ -30,6 +30,7 @@ from awscli.customizations.configure.credential_daemon_keys import (
 )
 from awscli.customizations.credential_daemon import hint
 from awscli.customizations.credential_daemon.advice import explain_error
+from awscli.customizations.credential_daemon.keys.actions import Store
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     key_section,
 )
@@ -187,6 +188,7 @@ def _after(inputs):
         saved = Saved(choice, storage.values_for_write(choice))
         if choice.storage is Storage.DAEMON:
             saved.name = 'keys.dev'
+            saved.action = Store('keys.dev')
         TypedKeys(session, storage=storage).after_write(saved)
         return
     if inputs.command != c.LOGIN:

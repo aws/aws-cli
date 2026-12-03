@@ -10,10 +10,15 @@ Before it raises one, it emits ``explain-credential-daemon-error``, and
 """
 
 import logging
+import os
+from dataclasses import dataclass
 
+from botocore.configloader import raw_config_parse
 from botocore.credential_daemon.text import strip_control_characters
 from botocore.credential_daemon.transport import SocketChecks
 from botocore.exceptions import (
+    ConfigNotFound,
+    ConfigParseError,
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
@@ -38,6 +43,7 @@ from awscli.customizations.credential_daemon.model import (
 )
 from awscli.customizations.credential_daemon.storage.setting import env_raw
 from awscli.customizations.credential_daemon.storage.values import (
+    CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
     Storage,
     parse_storage,
@@ -185,7 +191,10 @@ class _Advice:
                 ', and the CLI couldn\'t ask the credential daemon how it '
                 'was stored'
             )
-        return f'{message}. {sign_in_again_advice(self._profile_name)}'
+        return (
+            f'{message}. '
+            f'{sign_in_again_advice(self._profile_name, self._override())}'
+        )
 
     def _not_found_advice(self):
         """As for ``_reauth_message``: the row's source, if the credential
@@ -206,6 +215,19 @@ class _Advice:
             self._profile_name,
             self._listed_source()[1],
             self._credential_name,
+            self._override(),
+        )
+
+    def _override(self):
+        # The provider's event names no session, so the credentials file
+        # is the one the session reads when nothing sets it in the
+        # session itself: AWS_SHARED_CREDENTIALS_FILE, else
+        # ~/.aws/credentials, as botocore's credentials_file setting.
+        return files_storage_override(
+            os.environ.get(
+                'AWS_SHARED_CREDENTIALS_FILE', '~/.aws/credentials'
+            ),
+            self._profile_name,
         )
 
     def _listed_source(self):
@@ -233,17 +255,17 @@ class _Advice:
         return lister()
 
 
-def sign_in_advice(profile_name, source, credential_name):
+def sign_in_advice(profile_name, source, credential_name, override=None):
     """How to get ``profile_name`` working again, by ``source``, the
     source in its credential's credential/list row (None when the row is
     missing or doesn't say). ``credential_name`` is the credential the
-    profile names.
+    profile names, and ``override`` its ``files_storage_override``.
 
     The provider's advice and the commands that refuse a credential use
     this one chain, so they name the same command for each source.
     """
     if source == Source.IAM_USER:
-        return keys_advice(profile_name)
+        return keys_advice(profile_name, override)
     if source == Source.SSO:
         return sso_advice(profile_name, credential_name)
     command = _SIGN_IN_COMMANDS.get(source)
@@ -252,30 +274,124 @@ def sign_in_advice(profile_name, source, credential_name):
             f'Run {command} --profile {command_arg(profile_name)} '
             'to sign in again.'
         )
-    return sign_in_again_advice(profile_name)
+    return sign_in_again_advice(profile_name, override)
 
 
-def keys_advice(profile_name):
+def keys_advice(profile_name, override=None):
     """How to get a profile whose access keys the credential daemon holds
     working again.
 
     In this release aws configure stores keys in the credential daemon
-    only for a new profile. For example, 'aws configure --profile dev' on a
-    profile with credential_daemon = keys.dev writes ~/.aws/credentials,
+    only for a profile without credential_daemon. For example, 'aws
+    configure --profile dev' on a profile with credential_daemon =
+    keys.dev writes ~/.aws/credentials,
     credential_daemon still wins, and the same error comes back. So the
     advice names only the two ways that work: files once credential_daemon
-    is gone, or a new profile."""
+    is gone and credential_storage says file (``files_way``, with
+    ``override``), or a new profile."""
     # Each command is quoted for the shell and has no quotes of its own
     # around it. For example, profile 'my dev' gets "run aws configure
     # --profile 'my dev' to enter its keys": inside the sentence's quotes
     # such a name couldn't be pasted. Words follow each command, not a
     # period, which would be pasted as part of the name.
-    profile = command_arg(profile_name)
     return (
-        'To use files for it, remove credential_daemon from the profile, '
-        f'then run aws configure --profile {profile} to enter its keys. '
-        'Or run aws configure --profile NEW-NAME to store them in a new '
-        'profile.'
+        'To use files for it, remove credential_daemon from the profile'
+        f'{files_way(profile_name, override)}. Or run aws configure '
+        '--profile NEW-NAME to store them in a new profile.'
+    )
+
+
+@dataclass(frozen=True)
+class FilesStorageOverride:
+    """credential_storage = daemon set where ``aws configure set`` doesn't
+    write: ``AWS_CREDENTIAL_STORAGE`` (``credentials_file`` None), or the
+    profile's section of ``credentials_file``, the path as written."""
+
+    credentials_file: str = None
+
+
+def files_storage_override(credentials_file, profile_name):
+    """The ``FilesStorageOverride`` for ``profile_name``, whose shared
+    credentials file is ``credentials_file`` (as written), or None when
+    ``aws configure set credential_storage file`` would make its next keys
+    go to files."""
+    if _env_says_daemon():
+        return FilesStorageOverride()
+    if env_raw() is not None:
+        # AWS_CREDENTIAL_STORAGE=file wins over both files, so the keys go
+        # to files whatever they say. An invalid value refuses aws
+        # configure with its own message.
+        return None
+    try:
+        section = raw_config_parse(
+            credentials_file, parse_subsections=False
+        ).get(profile_name, {})
+    except (ConfigNotFound, ConfigParseError, UnicodeDecodeError):
+        # Nothing the advice can name: the file's own error shows at the
+        # next command that reads it.
+        return None
+    if CREDENTIAL_STORAGE not in section:
+        return None
+    value = section[CREDENTIAL_STORAGE]
+    if isinstance(value, str) and (
+        parse_storage(value, CREDENTIAL_STORAGE) is Storage.FILE
+    ):
+        return None
+    # Anything but file there wins over ~/.aws/config too. For example,
+    # credential_storage = dameon in ~/.aws/credentials [dev] makes aws
+    # configure refuse the profile whatever the config file says, so the
+    # advice names that section as for daemon.
+    return FilesStorageOverride(credentials_file)
+
+
+def files_way(profile_name, override=None):
+    """The words after "remove credential_daemon from the profile" in
+    advice that moves ``profile_name`` to files: what makes its next keys
+    go to files, then the aws configure command that enters them.
+    ``override`` is its ``files_storage_override``."""
+    # Both settings below win over credential_storage in ~/.aws/config,
+    # where aws configure set writes it, so that command would change
+    # nothing and aws configure would store the keys in the credential
+    # daemon again. The advice names the setting to change instead, as
+    # the use-files hints do for AWS_CREDENTIAL_STORAGE. For example:
+    #   AWS_CREDENTIAL_STORAGE=daemon: "... and run aws configure
+    #     --profile dev with AWS_CREDENTIAL_STORAGE=file to enter its keys"
+    #   ~/.aws/credentials [dev] with credential_storage = daemon: "...,
+    #     set credential_storage = file in ~/.aws/credentials [dev], and
+    #     then run aws configure --profile dev to enter its keys"
+    enter = f'aws configure --profile {command_arg(profile_name)}'
+    if override is None:
+        return (
+            f' and run {files_storage_command(profile_name)} and then '
+            f'{enter} to enter its keys'
+        )
+    if override.credentials_file is None:
+        return (
+            f' and run {enter} with {CREDENTIAL_STORAGE_ENV_VAR}=file to '
+            'enter its keys'
+        )
+    where = (
+        f'{strip_control_characters(override.credentials_file)} '
+        f'[{strip_control_characters(profile_name)}]'
+    )
+    return (
+        f', set {CREDENTIAL_STORAGE} = file in {where}, and then run '
+        f'{enter} to enter its keys'
+    )
+
+
+def files_storage_command(profile_name):
+    """The command that makes ``profile_name``'s next keys go to files
+    when nothing overrides ~/.aws/config (``files_way``)."""
+    # Removing credential_daemon alone isn't enough. For example, with
+    #   [profile dev]
+    #   credential_storage = daemon
+    # left in the config, 'aws configure --profile dev' stores the keys in
+    # the credential daemon again, or says keys.dev is taken if it's still
+    # there. So the advice sets credential_storage to file first.
+    return (
+        'aws configure set credential_storage file --profile '
+        f'{command_arg(profile_name)}'
     )
 
 
@@ -296,20 +412,21 @@ def sso_advice(profile_name, credential_name):
     )
 
 
-def sign_in_again_advice(profile_name):
+def sign_in_again_advice(profile_name, override=None):
     """Every way to sign in, for when nothing says which one the
     credential used.
 
     Only the ways that work in this release: aws login, or files once
-    credential_daemon is gone. For example, a profile with
+    credential_daemon is gone and credential_storage says file
+    (``files_way``, with ``override``). For example, a profile with
     credential_daemon = keys.gone that the credential daemon doesn't have:
     'aws configure --profile gone' alone writes ~/.aws/credentials and
     credential_daemon still wins, and aws sso login writes files only."""
     profile = command_arg(profile_name)
     return (
         f'Run aws login --profile {profile} to sign in again, or remove '
-        'credential_daemon from the profile and run aws configure '
-        f'--profile {profile} to enter its keys.'
+        f'credential_daemon from the profile'
+        f'{files_way(profile_name, override)}.'
     )
 
 

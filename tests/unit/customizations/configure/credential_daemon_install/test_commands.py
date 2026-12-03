@@ -212,7 +212,7 @@ class TestHelpNamesNoInternalName:
 
 class TestHelpNamesOnlyWhatMoves:
     # This release moves aws login sessions at their next sign-in, and
-    # stores only a new profile's access keys in the credential daemon.
+    # stores access keys in the credential daemon when they're entered.
     KEYS_DONT_MOVE = (
         "A profile with access keys there doesn't move: remove its "
         'credential_daemon and enter the keys again with aws configure.'
@@ -235,7 +235,7 @@ class TestHelpNamesOnlyWhatMoves:
         assert (
             "Installing changes no profile: a profile's aws login session "
             'moves at its next sign-in, after asking, and aws configure asks '
-            "for a new profile's access keys."
+            "when you enter a profile's access keys."
         ) in text
         assert 'each profile moves' not in text
 

@@ -321,7 +321,7 @@ SESSION_HINT = (
 KEYS_HINT = (
     "Note: the IAM access keys for 'dev' are stored unencrypted in "
     '~/.aws/credentials. A developer preview of the AWS credential daemon '
-    f'is available for new profiles {INSTALL}'
+    f'is available {INSTALL}'
 )
 
 
@@ -341,6 +341,11 @@ NOT_STORED = (
 )
 
 SSO_NO_ROLE = section('dev', sso_session='acme')
+# A profile that gets its credentials from a role: aws configure writes its
+# keys to the files without reading its storage.
+ROLE = dict(
+    role_arn='arn:aws:iam::111122223333:role/Admin', source_profile='base'
+)
 SSO_SESSION = '[sso-session acme]\nsso_start_url = https://acme.awsapps.com/start\nsso_region = us-east-1\n'
 
 
@@ -970,10 +975,11 @@ T1_COMMAND_CASES = [
             daemon=RUNNING,
             command=CONFIGURE_EXISTING,
         ),
-        Expected(daemon_called=False),
+        Expected(storage=DAEMON, source=SAVED, daemon_called=True),
         note=(
-            'aws configure decides only for a new profile: keys typed for an '
-            'existing one go to the files as before, whatever it says.'
+            'An existing profile whose storage is '
+            'daemon gets the typed keys in the credential daemon, with no '
+            'question.'
         ),
     ),
     Case(
@@ -1613,16 +1619,19 @@ T5_CASES = [
     Case(
         'T5-6',
         Inputs(
-            config=section('dev', credential_storage='bogus'),
+            config=section('dev', credential_storage='bogus', **ROLE),
             command=CONFIGURE_EXISTING,
         ),
         Expected(),
-        note='A refused decision prints nothing and raises nothing.',
+        note=(
+            "A role profile's keys go to the files without reading its "
+            'storage, so the invalid credential_storage is never refused.'
+        ),
     ),
     Case(
         'T5-6a',
         Inputs(
-            config=section('dev', region='us-west-2'),
+            config=section('dev', region='us-west-2', **ROLE),
             env={'AWS_CREDENTIAL_STORAGE': 'keychain'},
             command=CONFIGURE_EXISTING,
         ),
@@ -1631,12 +1640,16 @@ T5_CASES = [
     Case(
         'T5-6b',
         Inputs(
-            config=SSO_NO_ROLE + SSO_SESSION,
+            config=section('dev', sso_session='acme', **ROLE) + SSO_SESSION,
             env={'AWS_CREDENTIAL_STORAGE': 'daemon'},
             command=CONFIGURE_EXISTING,
         ),
         Expected(),
-        note='Row 1 refuses, so no hint.',
+        note=(
+            "role_arn gives the profile its credentials, so its keys go to "
+            'the files without reading its storage: the variable is never '
+            'refused, and no hint.'
+        ),
     ),
     Case(
         'T5-7',

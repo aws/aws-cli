@@ -6,11 +6,9 @@ import pytest
 
 from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon.keys import profile_keys
-from awscli.customizations.credential_daemon.keys.actions import (
-    KeepFiles,
-    typed_keys_action,
-)
 from awscli.customizations.credential_daemon.keys.profile_keys import (
+    CONFIG_FILE,
+    CREDENTIALS_FILE,
     KeyFacts,
 )
 from awscli.customizations.credential_daemon.storage import lines
@@ -46,6 +44,10 @@ class TestRead:
         config.write_text(f'[profile ci]\nmfa_serial = {DEVICE}\n')
         credentials.write_text('[ci]\nregion = us-west-2\n')
         result = profile_keys.read(botocore.session.Session(), 'ci')
+        files = {
+            CREDENTIALS_FILE: str(credentials),
+            CONFIG_FILE: str(config),
+        }
         assert result == KeyFacts(
             'ci',
             in_session=True,
@@ -53,12 +55,21 @@ class TestRead:
             credentials={'region': 'us-west-2'},
             config_headers=1,
             config_section='profile ci',
+            files=files,
+            paths=files,
         )
         assert result.mfa_serial == DEVICE
 
     def test_a_profile_in_neither_file(self, aws_files):
+        config, credentials = aws_files
         result = profile_keys.read(botocore.session.Session(), 'ci')
-        assert result == KeyFacts('ci', in_session=False)
+        files = {
+            CREDENTIALS_FILE: str(credentials),
+            CONFIG_FILE: str(config),
+        }
+        assert result == KeyFacts(
+            'ci', in_session=False, files=files, paths=files
+        )
         assert result.mfa_serial is None
 
     def test_none_is_the_default_profile(self, aws_files):
@@ -78,14 +89,12 @@ class TestRead:
         result = profile_keys.read(botocore.session.Session(), 'default')
         assert result.config_headers == 2
         assert result.config_section is None
-        assert typed_keys_action(result) == KeepFiles()
 
     def test_the_header_is_read_as_written(self, aws_files):
         config, _ = aws_files
         config.write_text(f'[profile  ci]\nmfa_serial = {DEVICE}\n')
         result = profile_keys.read(botocore.session.Session(), 'ci')
         assert result.config_section == 'profile  ci'
-        assert typed_keys_action(result) == KeepFiles()
 
     def test_a_path_with_a_variable_is_expanded(self, aws_files, monkeypatch):
         config, _ = aws_files
@@ -100,7 +109,6 @@ class TestRead:
         config.write_text('[profile ci]\nmfa_serial =\n  a = b\n')
         result = profile_keys.read(botocore.session.Session(), 'ci')
         assert result.mfa_serial == {'a': 'b'}
-        assert typed_keys_action(result) == KeepFiles()
 
 
 def keys_choice(storage, mfa_device=None, profile='ci'):

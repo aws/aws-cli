@@ -20,6 +20,7 @@ from functools import partial
 import jmespath
 from botocore import xform_name
 
+from awscli.customizations.configure import profile_to_section
 from awscli.customizations.wizard.exceptions import (
     InvalidDataTypeConversionException,
 )
@@ -577,10 +578,7 @@ class SharedConfigAPI:
     def set_values(self, values, profile=None):
         config_params = {}
         if profile is not None:
-            section = profile
-            if profile != 'default':
-                section = 'profile %s' % section
-            config_params['__section__'] = section
+            config_params['__section__'] = profile_to_section(profile)
         config_params.update(values)
         config_filename = os.path.expanduser(
             self._session.get_config_variable('config_file')

@@ -13,6 +13,7 @@
 import logging
 import os
 
+from awscli.customizations.configure import get_section_header
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.emr.constants import EC2_ROLE_NAME, EMR_ROLE_NAME
 
@@ -39,6 +40,13 @@ def _get_profile_str(session, separator):
         if profile_name is None
         else 'profile%c%s' % (separator, profile_name)
     )
+
+
+def _get_profile_section(session):
+    profile_name = session.get_config_variable('profile')
+    if profile_name is None:
+        return 'default'
+    return get_section_header('profile', profile_name)
 
 
 def is_any_role_configured(session):
@@ -69,7 +77,7 @@ def update_roles(session):
 class ConfigWriter:
     def __init__(self, session):
         self.session = session
-        self.section = _get_profile_str(session, ' ')
+        self.section = _get_profile_section(session)
         self.config_file_writer = ConfigFileWriter()
 
     def update_config(self, key, value):

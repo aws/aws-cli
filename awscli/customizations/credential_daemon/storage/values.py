@@ -71,11 +71,17 @@ class Mode:
     ``mfa_device`` is the MFA device that access keys (``Kind.STATIC_KEYS``)
     are stored with, as the command found it, or None for none. It's only
     shown, in the storage question and the line after the store.
+
+    ``replaces_file_keys`` is where the keys that a store in the
+    credential daemon removes from the files are, as the question names
+    it, such as ``~/.aws/credentials [dev]``, or None when it removes
+    none. Only shown, in the question.
     """
 
     kind: Kind = Kind.SESSION
     may_ask: bool = False
     mfa_device: str = None
+    replaces_file_keys: str = None
 
 
 class RefusalCode(Enum):

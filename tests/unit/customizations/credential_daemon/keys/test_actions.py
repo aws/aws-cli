@@ -12,6 +12,10 @@ from awscli.customizations.credential_daemon.keys.actions import (
     Upstream,
     keys_action,
 )
+from awscli.customizations.credential_daemon.keys.deletion import (
+    Delete,
+    Keep,
+)
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     CONFIG_FILE,
     CREDENTIALS_FILE,
@@ -38,7 +42,7 @@ FILES = {
     CONFIG_FILE: '~/.aws/config',
 }
 OLD_PAIR = {'aws_access_key_id': 'AKIAOLD', 'aws_secret_access_key': 'old'}
-STAY = (KeysNote.OLD_KEYS_STAY, ('ci', '~/.aws/credentials [ci]'))
+REMOVED = (KeysNote.REMOVED, ('ci', '~/.aws/credentials [ci]'))
 
 
 def facts(config=None, credentials=None, in_session=True, **kwargs):
@@ -70,8 +74,13 @@ class DecisionOf:
         return SimpleNamespace(storage=self._storage)
 
 
-def keys_mode(device=None):
-    return Mode(kind=Kind.STATIC_KEYS, may_ask=True, mfa_device=device)
+def keys_mode(device=None, replaces=None):
+    return Mode(
+        kind=Kind.STATIC_KEYS,
+        may_ask=True,
+        mfa_device=device,
+        replaces_file_keys=replaces,
+    )
 
 
 class TestNothingTyped:
@@ -181,49 +190,59 @@ class TestValidPointer:
 
 
 class TestPair:
-    @pytest.mark.parametrize('profile', [NEW, facts({}, OLD_PAIR)])
-    def test_a_pair_asks(self, profile):
+    def test_a_pair_asks_with_no_removal_for_a_new_profile(self):
         decision_of = DecisionOf(Storage.FILE)
-        assert keys_action(profile, PAIR, decision_of) == Upstream()
+        assert keys_action(NEW, PAIR, decision_of) == Upstream()
+        assert decision_of.modes == [keys_mode()]
+
+    def test_the_question_names_the_keys_a_yes_removes(self):
+        decision_of = DecisionOf(Storage.FILE)
+        keys_action(facts({}, OLD_PAIR), PAIR, decision_of)
+        assert decision_of.modes == [
+            keys_mode(replaces='~/.aws/credentials [ci]')
+        ]
+
+    def test_the_question_names_nothing_when_another_profile_keeps_them(self):
+        decision_of = DecisionOf(Storage.FILE)
+        keys_action(
+            facts({}, OLD_PAIR, source_users=('admin',)), PAIR, decision_of
+        )
         assert decision_of.modes == [keys_mode()]
 
     def test_a_new_profile_is_stored_under_its_keys_name(self):
         action = keys_action(NEW, PAIR, DecisionOf(Storage.DAEMON))
         assert action == Store('keys.ci')
 
-    def test_an_existing_profile_is_stored_and_keeps_the_old_keys(self):
+    def test_an_existing_profile_is_stored_and_plans_the_removal(self):
         action = keys_action(
             facts({'region': 'us-west-2'}, OLD_PAIR),
             PAIR,
             DecisionOf(Storage.DAEMON),
         )
-        assert action == Store('keys.ci', notes=(STAY,))
+        assert action == Store(
+            'keys.ci',
+            removals=(
+                Delete(
+                    CREDENTIALS_FILE,
+                    'ci',
+                    ('aws_access_key_id', 'aws_secret_access_key'),
+                    REMOVED,
+                ),
+            ),
+        )
 
-    def test_the_store_names_the_profiles_that_use_the_old_keys(self):
+    def test_the_store_keeps_keys_another_profile_uses(self):
         action = keys_action(
             facts({}, OLD_PAIR, source_users=('admin',)),
             PAIR,
             DecisionOf(Storage.DAEMON),
         )
-        assert action.notes == (
-            (
-                KeysNote.KEPT_FOR_SOURCE_USERS,
-                ('~/.aws/credentials [ci]', ('admin',)),
-            ),
-        )
-
-    def test_the_store_names_pieces_botocore_doesnt_use(self):
-        action = keys_action(
-            facts(OLD_PAIR, OLD_PAIR), PAIR, DecisionOf(Storage.DAEMON)
-        )
-        assert action.notes == (
-            STAY,
-            (
-                KeysNote.UNUSED_LEFT,
+        assert action.removals == (
+            Keep(
                 (
-                    '~/.aws/config [profile ci]',
-                    ('aws_access_key_id', 'aws_secret_access_key'),
-                ),
+                    KeysNote.KEPT_FOR_SOURCE_USERS,
+                    ('~/.aws/credentials [ci]', ('admin',)),
+                )
             ),
         )
 
@@ -271,7 +290,18 @@ class TestOneKey:
     def test_a_secret_is_stored_with_the_current_key_id(self):
         decision_of = DecisionOf(Storage.DAEMON)
         action = keys_action(facts({}, OLD_PAIR), ONE_KEY, decision_of)
-        assert action == Store('keys.ci', notes=(STAY,), key_id='AKIAOLD')
+        assert action == Store(
+            'keys.ci',
+            removals=(
+                Delete(
+                    CREDENTIALS_FILE,
+                    'ci',
+                    ('aws_access_key_id', 'aws_secret_access_key'),
+                    REMOVED,
+                ),
+            ),
+            key_id='AKIAOLD',
+        )
         assert decision_of.modes == [Mode(kind=Kind.STATIC_KEYS)]
 
     def test_a_secret_is_stored_with_the_device(self):
@@ -360,21 +390,31 @@ class TestDefaultKeysInProfileDefault:
         assert isinstance(action, KeepFiles)
 
     @pytest.mark.parametrize(
-        'section, config, credentials',
+        'section, config, credentials, removed',
         [
             # [default] gets the write, so the session still reads it.
-            ('default', OLD_PAIR, None),
+            ('default', OLD_PAIR, None, (CONFIG_FILE, 'default')),
             # The keys botocore uses are in ~/.aws/credentials [default].
-            ('profile default', {'region': 'us-west-2'}, OLD_PAIR),
+            (
+                'profile default',
+                {'region': 'us-west-2'},
+                OLD_PAIR,
+                (CREDENTIALS_FILE, 'default'),
+            ),
         ],
     )
-    def test_other_layouts_are_stored(self, section, config, credentials):
+    def test_other_layouts_are_stored(
+        self, section, config, credentials, removed
+    ):
         action = keys_action(
             default_facts(section, config, credentials),
             PAIR,
             DecisionOf(Storage.DAEMON),
         )
         assert isinstance(action, Store)
+        assert [(step.file, step.section) for step in action.removals] == [
+            removed
+        ]
 
 
 class TestDecisionRefusals:

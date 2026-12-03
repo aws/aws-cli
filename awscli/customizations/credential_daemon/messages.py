@@ -725,6 +725,77 @@ def keys_error(error, profile_name):
     return _KEYS_ERROR_TEXTS[error.code](error, _keys_not_stored(profile_name))
 
 
+def keys_not_removed_error(where, why):
+    """The keys are in the credential daemon, but the old ones in
+    ``where`` (such as ``~/.aws/credentials [dev]``) couldn't be removed:
+    ``why``, an error or a sentence."""
+    return (
+        f'The old keys in {where} couldn\'t be removed: '
+        f'{end_sentence(strip_control_characters(str(why)))} Remove them '
+        'from that section yourself.'
+    )
+
+
+def keys_kept_error(where, why):
+    """The keys are in the credential daemon, but the old ones in
+    ``where`` were kept, because removing them now could leave the
+    profile with no credentials: ``why``."""
+    return f'Kept the old keys in {where}: {end_sentence(why)}'
+
+
+def pointer_not_read_reason(config_file, name, profile_name):
+    """Why the old keys were kept when the config file the CLI reads
+    doesn't name the stored credential."""
+    return (
+        f'{strip_control_characters(config_file)} doesn\'t have '
+        f'credential_daemon = {strip_control_characters(name)} for profile '
+        f"'{strip_control_characters(profile_name)}', so the profile still "
+        'uses them'
+    )
+
+
+KEYS_CHANGED_REASON = 'they changed while aws configure ran'
+UNEDITABLE_SECTION_REASON = (
+    "the AWS CLI can't edit that section as it's written"
+)
+
+
+def reread_failed_reason(error):
+    """Why the old keys were kept when the files couldn't be read again
+    after the config write: ``error``, such as a ``ConfigParseError``."""
+    return (
+        "the AWS CLI couldn't read the files again "
+        f'({strip_control_characters(str(error))})'
+    )
+
+
+def two_sections_reason(config_file, profile_name):
+    """Why the old keys were kept when the config file has a second
+    section for the profile after the write, such as [default] next to
+    [profile default]."""
+    return (
+        f'{strip_control_characters(config_file)} now has two sections for '
+        f"profile '{strip_control_characters(profile_name)}'"
+    )
+
+
+def still_there_reason(names):
+    """Why a removal didn't work: ``names`` are still in the section after
+    the write."""
+    verb = 'is' if len(names) == 1 else 'are'
+    return f'{" and ".join(names)} {verb} still there'
+
+
+def other_case_reason(names):
+    """Why the old keys weren't removed: ``names``, as written, aren't in
+    lowercase, so the writer can't remove them."""
+    verb = "isn't" if len(names) == 1 else "aren't"
+    return (
+        f"{' and '.join(names)} {verb} in lowercase, so the AWS CLI can't "
+        'remove the keys there'
+    )
+
+
 def _keys_not_stored(profile_name):
     return (
         f"The keys for profile '{strip_control_characters(profile_name)}' "

@@ -668,4 +668,11 @@ def command_arg(name):
     characters removed, then quoted for the shell."""
     if not isinstance(name, str):
         return name
+    # On Windows, compat_shell_quote adds double quotes only for a space or
+    # a tab, so other cmd.exe metacharacters stay as they are: profile
+    # 'a&b' prints as --profile a&b, which cmd.exe runs as aws ... --profile
+    # a, then b. shell=True would escape them with carets, but carets break
+    # the command in PowerShell. Only the SSO-without-role refusal can print
+    # on Windows; the other commands come after a call to the credential
+    # daemon, which doesn't run there. So names aren't escaped further.
     return compat_shell_quote(strip_control_characters(name))

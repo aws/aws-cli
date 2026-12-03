@@ -2,8 +2,16 @@ name: Run dependency tests
 
 on:
   push:
+    # Feature branches are covered by pull_request; avoid testing twice.
+    branches: [ v2 ]
   pull_request:
     branches-ignore: [ master ]
+
+# Cancel superseded PR runs. Pushes to v2 get a unique group so each
+# commit is always tested.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

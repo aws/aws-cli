@@ -100,17 +100,18 @@ class Refuse:
     args: tuple = ()
 
 
-def keys_mode(facts, typed):
+def keys_mode(facts, typed, section_as_written=False):
     """The storage ``Mode`` to decide for ``typed`` (``typed.Typed``) for
     the profile whose files say ``facts`` (``profile_keys.KeyFacts``), or
     None when the outcome doesn't depend on the profile's storage. The
     caller's decision for it raises its refusals, such as an invalid
-    ``credential_storage``."""
-    route = _route(facts, typed)
+    ``credential_storage``. ``section_as_written`` as for
+    ``keys_action``."""
+    route = _route(facts, typed, section_as_written)
     return route.mode if isinstance(route, _Decide) else None
 
 
-def keys_action(facts, typed, choice):
+def keys_action(facts, typed, choice, section_as_written=False):
     """What to do with ``typed`` (``typed.Typed``) for the profile whose
     files say ``facts`` (``profile_keys.KeyFacts``): ``Upstream``,
     ``Store``, ``Replace``, ``ToFiles``, ``KeepFiles`` or ``Refuse``. First
@@ -119,8 +120,13 @@ def keys_action(facts, typed, choice):
     ``choice`` is the profile's storage for ``keys_mode``'s ``Mode``: the
     decision the profile has, or the storage question's answer. It's None
     when ``keys_mode`` is None, and isn't read then.
+
+    ``section_as_written`` is whether the command writes
+    ``credential_daemon`` to the profile's section as the config file has
+    it, as aws configure import does, rather than the one aws configure
+    writes to.
     """
-    route = _route(facts, typed)
+    route = _route(facts, typed, section_as_written)
     if not isinstance(route, _Decide):
         return route
     return route.then(choice)
@@ -135,7 +141,7 @@ class _Decide:
     then: object
 
 
-def _route(facts, typed):
+def _route(facts, typed, section_as_written=False):
     # The checks before the storage decision, shared by keys_mode and
     # keys_action so both take the same path: an action, or _Decide.
     if typed.kind is TypedKind.NONE:
@@ -155,7 +161,7 @@ def _route(facts, typed):
     if pointer.name is not None:
         return _pointer(facts, typed)
     if typed.kind is TypedKind.PAIR:
-        return _pair(facts)
+        return _pair(facts, section_as_written)
     if typed.kind is TypedKind.TEMP:
         return _temporary(facts)
     return _one_key(facts, typed)
@@ -177,10 +183,12 @@ def files_as_before(facts):
     return facts.config_headers > 1
 
 
-def _pair(facts):
-    if facts.used_pair is None and facts.config_section not in (
-        None,
-        profile_to_section(facts.profile),
+def _pair(facts, section_as_written=False):
+    if (
+        not section_as_written
+        and facts.used_pair is None
+        and facts.config_section
+        not in (None, profile_to_section(facts.profile))
     ):
         # A profile with no keys yet whose one section the session reads
         # isn't the one aws configure writes to, such as [profile default]

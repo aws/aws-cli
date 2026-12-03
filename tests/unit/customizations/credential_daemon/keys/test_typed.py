@@ -9,6 +9,7 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
 )
 from awscli.customizations.credential_daemon.keys.typed import (
     CONFIGURE,
+    IMPORT,
     Typed,
     TypedKind,
     from_files,
@@ -153,7 +154,31 @@ class TestTypedFrom:
 
     def test_another_command_is_refused(self):
         with pytest.raises(ValueError):
-            typed_from('import', {}, NOTHING)
+            typed_from('set', {}, NOTHING)
+
+    def test_an_import_row_is_a_pair(self):
+        assert typed_from(
+            IMPORT,
+            {'aws_access_key_id': KEY_ID, 'aws_secret_access_key': SECRET},
+            KeySection(token='old'),
+        ) == Typed(
+            TypedKind.PAIR,
+            key_id=KEY_ID,
+            secret=SECRET,
+            files_complete=True,
+            temporary=True,
+        )
+
+    def test_an_import_row_with_a_temporary_key_id(self):
+        result = typed_from(
+            IMPORT,
+            {
+                'aws_access_key_id': TEMP_KEY_ID,
+                'aws_secret_access_key': SECRET,
+            },
+            NOTHING,
+        )
+        assert result.kind is TypedKind.TEMP
 
 
 class TestFromFiles:

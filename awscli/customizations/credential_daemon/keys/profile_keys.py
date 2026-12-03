@@ -158,6 +158,20 @@ class KeyFacts:
         return self.merged.get(MFA_SERIAL_KEY)
 
     @property
+    def region(self):
+        """The profile's ``region``, as written, from both files merged,
+        or None."""
+        # Where the credential daemon makes its STS calls with keys stored
+        # for the profile. Only the profile's own setting: aws configure
+        # import runs for many profiles at once, so the command's region,
+        # or AWS_DEFAULT_REGION, isn't any one row's.
+        region = self.merged.get('region')
+        if not region or not isinstance(region, str):
+            # An empty region, or one with an indented block under it.
+            return None
+        return region
+
+    @property
     def pointer(self):
         """The profile's ``credential_daemon`` (``profiles.Pointer``), from
         both sections merged as the session merges them."""

@@ -221,6 +221,39 @@ class TestFirstSignIn:
             'and deleted its file in'
         ) in capsys.readouterr().out
 
+    def test_first_move_is_refused_for_two_default_sections(
+        self, fake, aws_dir, browser
+    ):
+        # The session reads only the later [profile default]; the write
+        # would go to [default].
+        write_config(
+            aws_dir,
+            f'''
+            [default]
+            region = us-west-2
+
+            [profile default]
+            login_session = {OLD_SESSION}
+            ''',
+        )
+        before = read_config(aws_dir)
+        cache = aws_dir / 'cache'
+        cache.mkdir()
+        session_file = cache / f'{generate_login_cache_key(OLD_SESSION)}.json'
+        session_file.write_text(json.dumps({'accessToken': {}}))
+        with pytest.raises(ConfigurationError) as e:
+            login(fake, profile='default', storage_answer=True)
+        assert (
+            "Profile 'default' is set in more than one section of "
+            f"{aws_dir / 'config'}: [default] and [profile default]. Only "
+            'the last one is used. Merge them into one section, then run '
+            'the command again.'
+        ) == str(e.value)
+        browser.assert_not_called()
+        assert not [c for c in fake.calls if c[0] == 'credential/bootstrap']
+        assert read_config(aws_dir) == before
+        assert session_file.exists()
+
     def write_dev_with_session_file(self, aws_dir, extra=''):
         write_config(
             aws_dir,
@@ -3040,6 +3073,108 @@ class TestMovingBack:
             == NO_SESSION
         )
         assert 'out of the credential daemon' in capsys.readouterr().out
+
+    def test_move_back_is_refused_for_two_default_sections(
+        self, fake, aws_dir
+    ):
+        # The session reads only the later [profile default], which names
+        # the credential; the write would go to [default].
+        fake.seed(ALICE)
+        write_config(
+            aws_dir,
+            f'''
+            [default]
+            region = us-west-2
+
+            [profile default]
+            credential_storage = file
+            credential_daemon = {ALICE}
+            ''',
+        )
+        before = read_config(aws_dir)
+        fetch, sign_in_uri, auth_code = files_sign_in(OLD_SESSION)
+        with fetch as fetch_token, sign_in_uri, auth_code:
+            with pytest.raises(ConfigurationError) as e:
+                login(fake, profile='default')
+        assert 'is set in more than one section' in str(e.value)
+        fetch_token.assert_not_called()
+        assert read_config(aws_dir) == before
+        assert fake.credential(ALICE).status != NO_SESSION
+
+    def test_move_back_is_refused_for_two_sections_of_another_profile(
+        self, fake, aws_dir
+    ):
+        # The session reads the later [profile "dev"]; the write would go
+        # to the first [profile dev].
+        fake.seed(ALICE)
+        write_config(
+            aws_dir,
+            f'''
+            [profile dev]
+            region = us-west-2
+
+            [profile "dev"]
+            credential_storage = file
+            credential_daemon = {ALICE}
+            ''',
+        )
+        fetch, sign_in_uri, auth_code = files_sign_in(OLD_SESSION)
+        with fetch, sign_in_uri, auth_code:
+            with pytest.raises(ConfigurationError) as e:
+                login(fake)
+        assert (
+            '[profile dev] and [profile "dev"]. Only the last one is used.'
+        ) in str(e.value)
+        assert fake.credential(ALICE).status != NO_SESSION
+
+    def test_move_back_with_default_after_profile_default_signs_in(
+        self, fake, aws_dir
+    ):
+        # [default] comes last, so the session reads the section the
+        # write goes to.
+        fake.seed(ALICE)
+        write_config(
+            aws_dir,
+            f'''
+            [profile default]
+            region = us-west-2
+
+            [default]
+            credential_storage = file
+            credential_daemon = {ALICE}
+            ''',
+        )
+        fetch, sign_in_uri, auth_code = files_sign_in(OLD_SESSION)
+        with fetch, sign_in_uri, auth_code:
+            _, _, rc = login(fake, profile='default', return_rc=True)
+        assert not rc
+        profile = Session(profile='default').get_scoped_config()
+        assert profile['login_session'] == OLD_SESSION
+        assert 'credential_daemon' not in profile
+        assert fake.credential(ALICE).status == NO_SESSION
+
+    def test_files_sign_in_with_two_default_sections_writes_as_before(
+        self, fake, aws_dir
+    ):
+        # Nothing moves and the credential daemon isn't used, so the
+        # sign-in writes to [default], as it does without the daemon.
+        write_config(
+            aws_dir,
+            '''
+            [default]
+            region = us-west-2
+
+            [profile default]
+            credential_storage = file
+            ''',
+        )
+        fetch, sign_in_uri, auth_code = files_sign_in(OLD_SESSION)
+        with fetch, sign_in_uri, auth_code:
+            _, _, rc = login(fake, profile='default', return_rc=True)
+        assert not rc
+        assert (
+            f'[default]\nregion = us-west-2\nlogin_session = {OLD_SESSION}\n'
+        ) in read_config(aws_dir)
 
     def login_ci_as_old_session(self, fake, **kwargs):
         with (

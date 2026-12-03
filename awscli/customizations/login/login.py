@@ -28,6 +28,7 @@ from awscli.customizations.credential_daemon.storage.ask import (
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     refuse_shadowed_write,
+    refuse_split_profile,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     Mode,
@@ -207,6 +208,16 @@ class LoginCommand(BasicCommand):
         backend = self._sign_in_backend(request)
         backend.check(profile_name, self.NAME)
         leaving = self._leaving(profile_name, backend)
+        if leaving is not None or choice.storage is Storage.DAEMON:
+            # With [default] and then [profile default], the session reads
+            # only [profile default], but the write would go to [default].
+            # A move would then remove the session [profile default] still
+            # names, and a sign-in into the credential daemon would leave
+            # the profile without it. As aws configure keeps such a
+            # profile's keys in files, the sign-in doesn't touch the
+            # credential daemon: it stops here, before the browser opens.
+            # A sign-in with files that moves nothing writes as before.
+            refuse_split_profile(self._session, profile_name)
         # Before the browser: what the sign-in's write takes out of the
         # profile, and a new storage answer. The credential's name isn't
         # known yet: a sign-in as someone else gets a new one from the

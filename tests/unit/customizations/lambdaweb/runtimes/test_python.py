@@ -15,6 +15,7 @@ from unittest import mock
 
 import pytest
 
+from awscli.customizations.lambdaweb import bundle
 from awscli.customizations.lambdaweb.exceptions import (
     EntryPointNotFoundError,
     InvalidSourceError,
@@ -672,3 +673,35 @@ def test_inspect_dependencies_tolerates_unversioned_runtime_id(
     _dist_info(src, 'pydantic_core-2.0', 'cp315-cp315-manylinux_2_28_aarch64')
     RUNTIME.inspect_dependencies(src, 'python3')
     assert capsys.readouterr().err == ''
+
+
+def _package(names):
+    return bundle.PrebuiltPackage('app.zip', 0, names)
+
+
+def test_package_entry_defaults_to_main_app():
+    selection = RUNTIME.resolve_package_entry(_package(['main.py']))
+    assert selection.display == python.DEFAULT_ENTRY
+    assert selection.env is None
+
+
+def test_package_entry_requires_main_module_by_default():
+    with pytest.raises(EntryPointNotFoundError, match='main.py'):
+        RUNTIME.resolve_package_entry(_package(['app.py']))
+
+
+def test_package_entry_file_form_defaults_object_to_app():
+    selection = RUNTIME.resolve_package_entry(
+        _package(['src/server.py']), 'src/server.py'
+    )
+    assert selection.env == {ENV_VAR: 'src.server:app'}
+
+
+def test_package_entry_rejects_namespace_package():
+    with pytest.raises(InvalidSourceError, match='__init__.py'):
+        RUNTIME.resolve_package_entry(_package(['api/routes.py']), 'api:app')
+
+
+def test_customer_package_entry_checks_module_in_package():
+    with pytest.raises(EntryPointNotFoundError, match='app.zip'):
+        RUNTIME.customer_package_entry('svc.main:app', _package(['main.py']))

@@ -102,17 +102,20 @@ class LambdaWebDeploy(BasicCommand):
         # omitting --code deploys a revision that reuses the existing
         # function's code with only config changes.
         reuse_code = not parsed_args.code and not parsed_args.hello_world
+        # set when --code is a prebuilt .zip file, which is uploaded as built.
+        package = None
         # these two gates run before the args are normalized because they
         # reject the source directory itself, which is the earlier complaint.
         if parsed_args.hello_world:
             validation.validate_hello_world_args(parsed_args)
+        elif not reuse_code and os.path.isfile(parsed_args.code):
+            package = bundle.PrebuiltPackage.open(parsed_args.code)
+            validation.validate_prebuilt_package_args(parsed_args)
         elif not reuse_code and not os.path.isdir(parsed_args.code):
             raise InvalidSourceError(
                 f"--code '{parsed_args.code}' must be a directory that "
-                'contains the Web Function source code. To deploy a prebuilt '
-                ".zip file, use 'aws lambda-web create-web-function' or "
-                "'aws lambda-web create-web-function-revision'. To create a "
-                'starter application, use --hello-world.'
+                'contains the Web Function source code, or a prebuilt .zip '
+                'file. To create a starter application, use --hello-world.'
             )
 
         norm = validation.normalize_args(self._session, parsed_args)
@@ -192,7 +195,7 @@ class LambdaWebDeploy(BasicCommand):
             existing = None
             endpoint_plan = None
             runtime_id, runtime = self._resolve_runtime(
-                parsed_args, reuse_code, existing
+                parsed_args, reuse_code, existing, package
             )
             if parsed_args.hello_world:
                 # --hello-world is itself the create opt-in, so it needs no
@@ -213,7 +216,7 @@ class LambdaWebDeploy(BasicCommand):
                 parsed_args.name, existing
             )
             runtime_id, runtime = self._resolve_runtime(
-                parsed_args, reuse_code, existing
+                parsed_args, reuse_code, existing, package
             )
             # resolve and gate the endpoint before any mutation, so an invalid
             # endpoint request fails without deploying a revision first.
@@ -234,25 +237,37 @@ class LambdaWebDeploy(BasicCommand):
             )
         else:
             selection = self._select_entry(
-                parsed_args, norm, existing, runtime
+                parsed_args, norm, existing, runtime, package
             )
-            runtime.inspect_dependencies(parsed_args.code, runtime_id)
-            output.progress('Creating deployment package ...')
-            zip_path, size = bundle.build_zip(
-                parsed_args.code,
-                selection,
-                exclude_patterns=(
-                    constants.DEFAULT_EXCLUDE_PATTERNS
-                    + runtime.exclude_patterns
-                ),
-                include_hidden=parsed_args.include_hidden_files,
-                force_include=parsed_args.force_include,
-                symlink_hint=runtime.symlink_hint,
-            )
+            if package is not None:
+                output.progress(
+                    f'Using prebuilt deployment package {package.path} ...'
+                )
+                zip_path, size = package.path, package.size
+            else:
+                runtime.inspect_dependencies(parsed_args.code, runtime_id)
+                output.progress('Creating deployment package ...')
+                zip_path, size = bundle.build_zip(
+                    parsed_args.code,
+                    selection,
+                    exclude_patterns=(
+                        constants.DEFAULT_EXCLUDE_PATTERNS
+                        + runtime.exclude_patterns
+                    ),
+                    include_hidden=parsed_args.include_hidden_files,
+                    force_include=parsed_args.force_include,
+                    symlink_hint=runtime.symlink_hint,
+                )
 
         try:
             if not reuse_code:
                 if size > constants.BUNDLE_SIZE_MAX_BYTES:
+                    if package is not None:
+                        raise BundleTooLargeError(
+                            f'The .zip file is {size} bytes and exceeds the '
+                            '512 MB limit. Remove unused dependencies or '
+                            'development files from the package.'
+                        )
                     raise BundleTooLargeError(
                         f'The deployment package is {size} bytes and exceeds '
                         'the 512 MB limit. Remove unused dependencies or '
@@ -290,7 +305,8 @@ class LambdaWebDeploy(BasicCommand):
                     zip_path,
                 )
         finally:
-            if not reuse_code:
+            # a prebuilt package is the customer's file, not a temp bundle.
+            if not reuse_code and package is None:
                 bundle.remove_bundle(zip_path)
 
         if creating:
@@ -324,7 +340,7 @@ class LambdaWebDeploy(BasicCommand):
             package_uploaded=not reuse_code,
         )
 
-    def _resolve_runtime(self, parsed_args, reuse_code, existing):
+    def _resolve_runtime(self, parsed_args, reuse_code, existing, package):
         """Return ``(runtime_id, runtime)`` for this deployment.
 
         ``--runtime`` wins. A new Web Function otherwise takes the runtime
@@ -334,11 +350,13 @@ class LambdaWebDeploy(BasicCommand):
         """
         requested = runtimes.resolve_requested(parsed_args.runtime)
         detectable = not reuse_code and not parsed_args.hello_world
+        # a prebuilt package is uploaded as built, so no packaging rules apply.
+        packaging = detectable and package is None
         if existing is None:
             if requested is not None:
-                return self._note_unrecognized_runtime(requested, detectable)
+                return self._note_unrecognized_runtime(requested, packaging)
             detected = (
-                runtimes.detect_single(parsed_args.code)
+                runtimes.detect_single(parsed_args.code, package)
                 if detectable
                 else None
             )
@@ -351,7 +369,7 @@ class LambdaWebDeploy(BasicCommand):
             return detected.latest, detected
 
         if requested is not None:
-            return self._note_unrecognized_runtime(requested, detectable)
+            return self._note_unrecognized_runtime(requested, packaging)
         runtime_config = (existing.get('buildConfig') or {}).get(
             'runtimeConfig'
         ) or {}
@@ -364,10 +382,10 @@ class LambdaWebDeploy(BasicCommand):
         runtime = runtimes.for_identifier(runtime_id)
         if not runtime.matches(runtime_id):
             return self._note_unrecognized_runtime(
-                (runtime_id, runtime), detectable
+                (runtime_id, runtime), packaging
             )
         if detectable:
-            matches = runtimes.detect(parsed_args.code)
+            matches = runtimes.detect(parsed_args.code, package)
             if len(matches) == 1 and matches[0] is not runtime:
                 other = matches[0]
                 output.progress(
@@ -392,13 +410,14 @@ class LambdaWebDeploy(BasicCommand):
             )
         return resolved
 
-    def _select_entry(self, parsed_args, norm, existing, runtime):
+    def _select_entry(self, parsed_args, norm, existing, runtime, package):
         """Return the runtime's ``EntrySelection`` for ``--code``.
 
         A customer-set entry-point variable, from ``--env`` or inherited from
         the prior revision, is honored as-is. Otherwise the runtime resolves
         the entry from ``--entry-point`` or the source tree, and any variable
-        it needs is added to ``norm.env``.
+        it needs is added to ``norm.env``. A prebuilt package always applies
+        a non-default entry through that variable.
         """
         env_var = runtime.entry_env_var
         value = norm.env.get(env_var)
@@ -416,7 +435,8 @@ class LambdaWebDeploy(BasicCommand):
         if value is not None and parsed_args.entry_point:
             # --entry-point replaces an inherited value only when the runtime
             # applies it through the same variable.
-            if not (inherited and runtime.entry_point_uses_env):
+            uses_env = runtime.entry_point_uses_env or package is not None
+            if not (inherited and uses_env):
                 raise validation.entrypoint_conflict_error(
                     env_var, inherited=inherited
                 )
@@ -424,7 +444,10 @@ class LambdaWebDeploy(BasicCommand):
             replaced_inherited = True
         if value is not None:
             try:
-                selection = runtime.customer_entry(value, parsed_args.code)
+                if package is not None:
+                    selection = runtime.customer_package_entry(value, package)
+                else:
+                    selection = runtime.customer_entry(value, parsed_args.code)
             except LambdaWebError as e:
                 if not inherited:
                     raise
@@ -440,9 +463,14 @@ class LambdaWebDeploy(BasicCommand):
                 f"Using entry point '{selection.display}' from {source}."
             )
         else:
-            selection = runtime.resolve_entry(
-                parsed_args.code, parsed_args.entry_point
-            )
+            if package is not None:
+                selection = runtime.resolve_package_entry(
+                    package, parsed_args.entry_point
+                )
+            else:
+                selection = runtime.resolve_entry(
+                    parsed_args.code, parsed_args.entry_point
+                )
             if selection.env:
                 output.progress(f"Using entry point '{selection.display}'.")
         if selection.env:

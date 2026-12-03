@@ -2828,6 +2828,36 @@ class TestRefusals:
             "Profile 'dev' is already configured with SSO credentials."
         )
 
+    @pytest.mark.parametrize(
+        'environ, args',
+        [
+            # Not "Invalid AWS_CREDENTIAL_STORAGE".
+            ({'AWS_CREDENTIAL_STORAGE': 'deamon'}, []),
+            # Not the --redirect-port refusal.
+            ({}, ['--redirect-port', '80']),
+        ],
+    )
+    def test_other_credentials_are_reported_before_the_storage_checks(
+        self, aws_dir, environ, args
+    ):
+        # Fixing the variable or the port would still leave the profile
+        # refused for its SSO credentials, so that error comes first.
+        write_config(
+            aws_dir,
+            '[profile dev]\ncredential_storage = daemon\n'
+            'sso_session = acme\nsso_account_id = 111111111111\n'
+            'sso_role_name = Dev\n',
+        )
+        session = Session(profile='dev')
+        command = LoginCommand(
+            session, storage=CredentialStorage(session, environ=environ)
+        )
+        with pytest.raises(ConfigurationError) as e:
+            command(args, GLOBALS)
+        assert str(e.value).startswith(
+            "Profile 'dev' is already configured with SSO credentials."
+        )
+
     def test_a_profile_with_other_credentials_isnt_asked_for_a_region(
         self, aws_dir
     ):

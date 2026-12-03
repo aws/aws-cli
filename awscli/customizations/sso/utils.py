@@ -545,6 +545,15 @@ class InvalidSSOConfigError(ConfigurationError):
     pass
 
 
+def check_sso_session_name(sso_session, profile_name):
+    # An empty "sso_session =" followed by indented lines reads as a dict.
+    if isinstance(sso_session, dict):
+        raise InvalidSSOConfigError(
+            f'The sso_session in profile "{profile_name}" must be the '
+            'name of an sso-session section, not a nested value.'
+        )
+
+
 class BaseSSOCommand(BasicCommand):
     _REQUIRED_SSO_CONFIG_VARS = [
         'sso_start_url',
@@ -555,6 +564,9 @@ class BaseSSOCommand(BasicCommand):
         scoped_config = self._session.get_scoped_config()
         if sso_session is None:
             sso_session = scoped_config.get('sso_session')
+            check_sso_session_name(
+                sso_session, self._session.profile or 'default'
+            )
         if sso_session:
             return self._get_sso_session_config(sso_session)
         else:

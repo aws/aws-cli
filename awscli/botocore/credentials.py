@@ -3029,6 +3029,17 @@ class SSOProvider(CredentialProvider):
             # No reference to resolve, proceed with legacy flow
             return profile_config, ()
 
+        if isinstance(sso_session_name, dict):
+            # An empty "sso_session =" followed by indented lines reads as
+            # a dict.
+            raise InvalidConfigError(
+                error_msg=(
+                    f'The sso_session in profile "{self._profile_name}" '
+                    'must be the name of an sso-session section, not a '
+                    'nested value.'
+                )
+            )
+
         if sso_session_name not in sso_sessions:
             error_msg = f'The specified sso-session does not exist: "{sso_session_name}"'
             raise InvalidConfigError(error_msg=error_msg)

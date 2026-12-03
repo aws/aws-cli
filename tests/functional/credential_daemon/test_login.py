@@ -83,7 +83,22 @@ from tests.utils.credential_daemon import (
 )
 from tests.utils.credential_daemon.skips import skip_if_root
 
+
 # The developer preview notice, as printed on its own line.
+@contextlib.contextmanager
+def write_lands_elsewhere():
+    """aws login's profile write goes to a section that isn't the
+    profile's, as a write the session doesn't read would."""
+    real_update = ConfigFileWriter.update_config
+
+    def update(writer, new_values, config_filename):
+        new_values = dict(new_values, __section__='profile elsewhere')
+        return real_update(writer, new_values, config_filename)
+
+    with mock.patch.object(ConfigFileWriter, 'update_config', update):
+        yield
+
+
 PREVIEW_LINE = f'{PREVIEW_NOTICE}\n'
 
 BOB = 'arn:aws:sts::123456789012:assumed-role/ReadOnly/bob'
@@ -220,6 +235,59 @@ class TestFirstSignIn:
             'Moved this profile\'s session into the credential daemon '
             'and deleted its file in'
         ) in capsys.readouterr().out
+
+    def test_first_move_of_a_name_with_a_space_keeps_it_signed_in(
+        self, fake, aws_dir, browser
+    ):
+        # aws configure writes [profile 'my dev'] for this name. The
+        # sign-in writes the same header, not [profile my dev], which the
+        # session can't read.
+        ConfigFileWriter().update_config(
+            {
+                '__section__': "profile 'my dev'",
+                'login_session': OLD_SESSION,
+                'region': 'us-west-2',
+            },
+            os.environ['AWS_CONFIG_FILE'],
+        )
+        cache = aws_dir / 'cache'
+        cache.mkdir()
+        session_file = cache / f'{generate_login_cache_key(OLD_SESSION)}.json'
+        session_file.write_text(json.dumps({'accessToken': {}}))
+        login(fake, profile='my dev', storage_answer=True)
+        profile = Session(profile='my dev').get_scoped_config()
+        assert profile['credential_daemon'] == ALICE
+        assert 'login_session' not in profile
+        assert profile['region'] == 'us-west-2'
+        assert not session_file.exists()
+        assert '[profile my dev]' not in read_config(aws_dir)
+
+    def test_session_file_is_kept_when_the_profile_doesnt_read_the_write(
+        self, fake, aws_dir, browser, capsys
+    ):
+        session_file = self.write_dev_with_session_file(aws_dir)
+        with write_lands_elsewhere():
+            _, _, rc = login(fake, storage_answer=True, return_rc=True)
+        assert rc == 1
+        assert session_file.exists()
+        profile = Session(profile='dev').get_scoped_config()
+        assert profile['login_session'] == OLD_SESSION
+        err = capsys.readouterr().err
+        assert (
+            "but profile 'dev' doesn't read it there, so the profile still "
+            'uses its old session. Kept the old session.'
+        ) in err
+
+    def test_files_sign_in_of_a_name_with_a_space_writes_the_quoted_header(
+        self, fake, aws_dir
+    ):
+        # No credential daemon and nothing to move, as without it.
+        fetch, sign_in_uri, auth_code = files_sign_in(OLD_SESSION)
+        with fetch, sign_in_uri, auth_code:
+            login(fake, profile='my dev', tty=False)
+        assert "[profile 'my dev']" in read_config(aws_dir)
+        profile = Session(profile='my dev').get_scoped_config()
+        assert profile['login_session'] == OLD_SESSION
 
     def write_dev_with_session_file(self, aws_dir, extra=''):
         write_config(
@@ -3040,6 +3108,29 @@ class TestMovingBack:
             == NO_SESSION
         )
         assert 'out of the credential daemon' in capsys.readouterr().out
+
+    def test_credential_stays_signed_in_when_the_profile_doesnt_read_the_write(
+        self, fake, aws_dir, capsys
+    ):
+        fake.seed(ALICE)
+        write_config(
+            aws_dir,
+            f'''
+            [profile dev]
+            credential_storage = file
+            credential_daemon = {ALICE}
+            ''',
+        )
+        fetch, sign_in_uri, auth_code = files_sign_in(OLD_SESSION)
+        with fetch, sign_in_uri, auth_code, write_lands_elsewhere():
+            _, _, rc = login(fake, return_rc=True)
+        assert rc == 1
+        assert fake.credential(ALICE).status != NO_SESSION
+        assert (
+            Session(profile='dev').get_scoped_config()['credential_daemon']
+            == ALICE
+        )
+        assert "doesn't read it there" in capsys.readouterr().err
 
     def login_ci_as_old_session(self, fake, **kwargs):
         with (

@@ -1,14 +1,16 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 import os
+import sys
 
 import botocore
 from awscrt.crypto import EC, ECType
+from botocore.configloader import load_config
 from botocore.configprovider import ConfiguredEndpointProvider
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
 )
-from botocore.exceptions import ProfileNotFound
+from botocore.exceptions import BotoCoreError, ProfileNotFound
 from botocore.utils import (
     JSONFileCache,
     LoginCredentialsLoader,
@@ -19,9 +21,14 @@ from awscli.customizations.agenttoolkit.hint import (
     maybe_prompt_agent_toolkit,
 )
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.configure import profile_to_section
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.hint import (
     print_session_install_hint,
+)
+from awscli.customizations.credential_daemon.messages import (
+    display_path,
+    profile_subject,
 )
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
@@ -34,6 +41,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     Storage,
 )
 from awscli.customizations.login.backends import (
+    Leaving,
     SignInBackend,
     SignInRequest,
     SignInResult,
@@ -153,6 +161,12 @@ class LoginCommand(BasicCommand):
             backend.write_failed(request)
             raise
 
+        if request.leaving is not None and not self._profile_reads(
+            request.profile_name, values
+        ):
+            request = request._replace(
+                leaving=WriteNotRead(self._session, request.profile_name)
+            )
         # Also clears what the profile left, at its place in the output.
         backend.after_write(request, result)
         self._print_next_steps(
@@ -501,14 +515,11 @@ class LoginCommand(BasicCommand):
             self._session.get_config_variable('config_file')
         )
 
-        section_name = (
-            'default'
-            if profile_name == 'default'
-            else f'profile {profile_name}'
-        )
-
+        # The header aws configure writes, so the session reads it. For
+        # example, a profile named "my dev" gets [profile 'my dev'];
+        # [profile my dev] would be three words, which the session ignores.
         new_values = {
-            '__section__': section_name,
+            '__section__': profile_to_section(profile_name),
             **values,
         }
 
@@ -517,6 +528,63 @@ class LoginCommand(BasicCommand):
 
         refuse_shadowed_write(self._session, profile_name, new_values)
         self._config_file_writer.update_config(new_values, config_filename)
+
+    def _profile_reads(self, profile_name, values):
+        """Whether the profile, as the session reads the config file now,
+        has the credential settings the sign-in just wrote."""
+        try:
+            config = load_config(
+                self._session.get_config_variable('config_file')
+            )
+        except BotoCoreError:
+            return False
+        profile = config['profiles'].get(profile_name, {})
+        return all(
+            profile.get(key) == values[key]
+            for key in _CREDENTIAL_SETTINGS
+            if key in values
+        )
+
+
+# The settings that say where a profile's session is. The clean-up after
+# a move removes the old session, so it runs only if the profile's config
+# file sections read these as written. (A value the credentials file sets
+# for credential_daemon is refused before the sign-in.)
+_CREDENTIAL_SETTINGS = ('login_session', CREDENTIAL_DAEMON_KEY)
+
+
+class WriteNotRead(Leaving):
+    """In place of the clean-up when the write didn't reach the section
+    the profile is read from: the old session stays, and the command exits
+    1.
+
+    For example, with [default] and then [profile default] holding
+    login_session, the write goes to [default] but the session reads only
+    [profile default]. Deleting the session file then would leave the
+    profile with no credentials.
+    """
+
+    exit_code = 1
+
+    def __init__(self, session, profile_name):
+        self._session = session
+        self._profile_name = profile_name
+
+    def release(self):
+        config_file = display_path(
+            os.path.expanduser(
+                self._session.get_config_variable('config_file')
+            )
+        )
+        uni_print(
+            f'warning: the sign-in was saved to {config_file}, but '
+            f'{profile_subject(self._profile_name)} doesn\'t read it there, '
+            'so the profile still uses its old session. Kept the old '
+            f'session. Make sure only one section in {config_file} names '
+            'the profile, then run aws login again.\n',
+            sys.stderr,
+        )
+        return []
 
 
 class FilesSignIn(SignInBackend):

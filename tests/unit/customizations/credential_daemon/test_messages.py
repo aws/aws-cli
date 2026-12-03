@@ -21,6 +21,7 @@ from awscli.customizations.credential_daemon.messages import (
     PREVIEW_NOTICE,
     USE_FILES_HERE_HINT,
     approval_message,
+    command_arg,
     confirm_delete_leftover,
     confirm_session_overwrite,
     copy_not_cleared_message,
@@ -37,6 +38,22 @@ from awscli.customizations.credential_daemon.messages import (
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock
+
+
+@pytest.mark.parametrize(
+    'shell_platform, name, quoted',
+    [
+        ('linux', 'my dev', "'my dev'"),
+        ('linux', 'a&b', "'a&b'"),
+        ('win32', 'my dev', '"my dev"'),
+        # Known gap: on Windows only a space or a tab gets quotes, so a
+        # cmd.exe metacharacter such as & is printed as it is.
+        ('win32', 'a&b', 'a&b'),
+    ],
+    indirect=['shell_platform'],
+)
+def test_command_arg_quotes_for_the_shell(shell_platform, name, quoted):
+    assert command_arg(name) == quoted
 
 
 def test_quoted_names_quotes_and_joins():

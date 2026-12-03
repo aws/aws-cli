@@ -332,3 +332,40 @@ def test_a_renewed_credential_another_profile_names_is_kept(
         "The new session for 'new' may be in the credential daemon as "
         f"'{ALICE}' and '{ops}'"
     ) in shown
+
+
+def test_a_credential_another_terminal_renewed_is_kept(
+    fake, aws_dir, browser, capsys
+):
+    # 'dev' and 'ci' share 'shared', which is expired. While `aws login
+    # --profile ci` is in the browser, another terminal's `aws login
+    # --profile dev` renews it; then ci gets Ctrl-C. dev's session stays.
+    fake.seed('shared', status=EXPIRED)
+    write_config(
+        aws_dir,
+        '[profile dev]\ncredential_daemon = shared\n'
+        '[profile ci]\ncredential_daemon = shared\n',
+    )
+
+    def renewed_then_interrupted(self, method, *args, **kwargs):
+        if method == 'credential/bootstrap':
+            fake.seed('shared')
+            raise KeyboardInterrupt
+        return REAL_CALL(self, method, *args, **kwargs)
+
+    with mock.patch.object(_Connection, 'call', renewed_then_interrupted):
+        with pytest.raises(KeyboardInterrupt):
+            login(fake, profile='ci')
+    assert fake.credential('shared').status == ACTIVE
+    assert "may be in the credential daemon as 'shared'" in (
+        capsys.readouterr().err
+    )
+
+
+def test_a_sign_out_after_a_lost_reply_is_said(fake, aws_dir, browser, capsys):
+    raised, shown = login_losing_reply(
+        fake, capsys, reset, profile='new', storage_answer=True
+    )
+    assert f"Signed out '{ALICE}', which this sign-in may have stored" in (
+        shown
+    )

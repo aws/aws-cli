@@ -476,7 +476,9 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             pending = signed_in.pending
             if pending.clear_on_failure:
                 pending.clear_on_failure = False
-                message += self._clear_unused(client, name, signed_in.others)
+                message += self._clear_unused(
+                    client, profile_name, name, signed_in.others
+                )
             raise ConfigurationError(message) from e
 
     def _refuse_access_keys(self, rows, profile_name, stored):
@@ -535,8 +537,10 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             self._clear_keeping_error(profile_name, name, others)
 
     def _clear_keeping_error(self, profile_name, name, others):
+        """``_clear_declined``, never raising. Returns whether it signed
+        the credential out."""
         try:
-            self._clear_declined(profile_name, name, others)
+            return self._clear_declined(profile_name, name, others)
         except BaseException as e:
             # A failed sign-out, or a second Ctrl-C, mustn't hide the
             # error that stopped the sign-in.
@@ -545,6 +549,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
                 name,
                 e,
             )
+            return False
 
     def _profile_values(self, choice, name):
         """credential_daemon, and the storage answer for a new profile:
@@ -759,14 +764,16 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         The credential daemon is listed again, and only a credential that
         became signed in since ``rows`` (listed before the sign-in) is a
         candidate: a Ctrl-C before anything was stored changes nothing.
-        ``name`` is the stored name the sign-in sent; ``others`` name it
-        too. Without one, the credential daemon picked the name, so the
-        candidates are the aws login credentials signed in since. A
-        by-identity sign-in stores one credential, so only a single
-        candidate that no profile names is signed out, as any failed
-        sign-in signs out a credential that wasn't in use before. More than
-        one, or one a profile names, may be another terminal's sign-in, so
-        they're only named. If the credential daemon can't be asked, the
+        ``name`` is the stored name the sign-in sent. Without one, the
+        credential daemon picked the name, so the candidates are the aws
+        login credentials signed in since. A sign-in stores one
+        credential, so only a single candidate that no other profile names
+        is signed out, as any failed sign-in signs out a credential that
+        wasn't in use before, and that's said. More than one, or one
+        another profile names, may be another terminal's sign-in, such as
+        `aws login --profile dev` renewing 'shared' while `aws login
+        --profile ci` on the same credential is in the browser, so they're
+        only named. If the credential daemon can't be asked, the
         customer is told what may be left. The original error still ends
         the run.
 
@@ -792,18 +799,27 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             LOG.debug('Failed to check for a sign-in left behind: %r', e)
             return
         if name is not None:
-            if _became_signed_in(find_credential_row(now, name), rows):
-                self._clear_keeping_error(profile_name, name, others)
-            return
-        candidates = [
-            row.name
-            for row in now
-            if _is_aws_login_name(row.name) and _became_signed_in(row, rows)
-        ]
+            row = find_credential_row(now, name)
+            candidates = [name] if _became_signed_in(row, rows) else []
+        else:
+            candidates = [
+                row.name
+                for row in now
+                if _is_aws_login_name(row.name)
+                and _became_signed_in(row, rows)
+            ]
         if len(candidates) == 1 and not self._named_anywhere(
             candidates[0], profile_name
         ):
-            self._clear_keeping_error(profile_name, candidates[0], ())
+            if self._clear_keeping_error(profile_name, candidates[0], ()):
+                # Said, in case it was another terminal's sign-in that
+                # hasn't pointed its profile at it yet.
+                uni_print(
+                    f"Signed out '{strip_control_characters(candidates[0])}'"
+                    f', which this sign-in may have stored in the '
+                    f'{CREDENTIAL_DAEMON} before the reply was lost.\n',
+                    sys.stderr,
+                )
             return
         if candidates:
             shown = join_names(
@@ -819,12 +835,19 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             )
 
     def _named_anywhere(self, name, profile_name):
-        """Whether another profile names ``name``."""
-        return bool(profiles_naming(self._session, name, profile_name))
+        """Whether another profile names ``name``, in the config the CLI
+        loaded or as it is now."""
+        return bool(_profiles_naming_now(self._session, name, profile_name))
 
     def _clear_declined(self, profile_name, name, others=()):
         """Sign out the credential a declined or interrupted sign-in left
-        in the credential daemon."""
+        in the credential daemon, unless another run has pointed a
+        profile at it since (``_named_since_start``). Returns whether it
+        signed it out."""
+        kept = self._kept_for_new_users(name, profile_name)
+        if kept:
+            uni_print(f'{kept.strip()}\n')
+            return False
         try:
             self.client().logout(name)
         except CredentialDaemonError as e:
@@ -836,13 +859,31 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
                 f'{self.logout_all_hint(e)}\n',
                 sys.stderr,
             )
+            return False
+        return True
 
-    def _clear_unused(self, client, name, others=()):
+    def _kept_for_new_users(self, name, profile_name):
+        """A sentence that says ``name`` stays because another run pointed
+        a profile at it since this one started, or ''."""
+        users = _named_since_start(self._session, name, profile_name)
+        if not users:
+            return ''
+        return (
+            f" Kept '{strip_control_characters(name)}' in the "
+            f'{CREDENTIAL_DAEMON}, because {uses_phrase(users)}.'
+        )
+
+    def _clear_unused(self, client, profile_name, name, others=()):
         """Sign out a new credential that wasn't signed in before.
 
         Returns a sentence for the error message. A credential that was
-        signed in before the sign-in is in use, so it's left alone.
+        signed in before the sign-in is in use, so it's left alone, and so
+        is one another run has pointed a profile at since
+        (``_named_since_start``).
         """
+        kept = self._kept_for_new_users(name, profile_name)
+        if kept:
+            return kept
         try:
             client.logout(name)
         except CredentialDaemonCredentialNotFoundError:
@@ -1097,8 +1138,10 @@ class DaemonLeave(Leaving, CredentialDaemonCommandSupport):
     def _clear_from_credential_daemon(self, profile_name, name):
         cache_dir = display_path(get_login_token_cache_directory())
         # Clearing a credential another profile names would sign that
-        # profile out.
-        users = profiles_naming(self._session, name, profile_name)
+        # profile out. The config file is read again: another aws login
+        # can point a profile at the credential while this one is in the
+        # browser.
+        users = _profiles_naming_now(self._session, name, profile_name)
         if users:
             uni_print(
                 f'Signed in to profile \'{profile_name}\' with a session '
@@ -1240,7 +1283,7 @@ class SessionMove(Leaving):
             f'profile; this CLI uses the {CREDENTIAL_DAEMON}.\n',
             sys.stderr,
         )
-        users = profiles_using_session_file(
+        users = _profiles_using_session_file_now(
             self._session, session_id, profile_name
         )
         if users:
@@ -1274,7 +1317,12 @@ class SessionMove(Leaving):
         Returns the summary lines to print.
         """
         cache_dir = display_path(get_login_token_cache_directory())
-        users = profiles_using_session_file(
+        # The config file is read again: another aws login can save the
+        # same identity's session file and point a profile at it while
+        # this one is in the browser. For example, `aws login --profile b`
+        # with files finishes while `aws login --profile a` waits on its
+        # browser; a's move keeps the file b now uses.
+        users = _profiles_using_session_file_now(
             self._session, session_id, profile_name
         )
         if users:
@@ -1320,9 +1368,67 @@ class SessionMove(Leaving):
 def _config_file_profile(session, profile_name):
     """The profile's own section of the config file, without the values
     the credentials file adds."""
+    return (_config_file_profiles(session) or {}).get(profile_name, {})
+
+
+def _config_file_profiles(session):
+    """The config file's profiles as they are now, read again, or None if
+    it can't be read."""
     config_filename = expanded_path(session, 'config_file')
     try:
-        config = load_config(config_filename)
+        return load_config(config_filename)['profiles']
     except BotoCoreError:
-        return {}
-    return config['profiles'].get(profile_name, {})
+        return None
+
+
+# The checks below decide whether another profile uses something, right
+# before it's removed. Another aws login can point a profile at it while
+# this one is in the browser, so the config file is read again, and a
+# profile counts if it uses it there or in what the CLI loaded at the
+# start, which has the credentials file too. Either can only keep more.
+# If the file can't be read now, such as while another run rewrites it,
+# what the CLI loaded is used, as before.
+
+
+def _profiles_naming_now(session, name, profile_name):
+    """The other profiles that name credential ``name``, sorted."""
+    users = set(profiles_naming(session, name, profile_name))
+    now = _config_file_profiles(session)
+    if now is not None:
+        users.update(profiles_naming(session, name, profile_name, now))
+    return sorted(users)
+
+
+def _profiles_using_session_file_now(session, session_id, profile_name):
+    """The other profiles whose login_session is ``session_id``, sorted."""
+    users = set(profiles_using_session_file(session, session_id, profile_name))
+    now = _config_file_profiles(session)
+    if now is not None:
+        users.update(
+            profiles_using_session_file(session, session_id, profile_name, now)
+        )
+    return sorted(users)
+
+
+def _named_since_start(session, name, profile_name):
+    """The other profiles that started naming credential ``name`` after
+    the CLI loaded the config file, sorted.
+
+    Another aws login that signs in as the same identity while this one is
+    in the browser signs the credential in and points its profile at it.
+    For example, `aws login --profile b` finishes while `aws login
+    --profile a` waits on its browser, and both are alice on Admin: b now
+    names login.111122223333-role-Admin, so a failure in a's run mustn't
+    sign it out. A profile that named it from the start isn't counted: a
+    credential it names that was signed out before this sign-in wasn't in
+    use.
+    """
+    now = _config_file_profiles(session)
+    if now is None:
+        return []
+    before = set(profiles_naming(session, name, profile_name))
+    return [
+        other
+        for other in profiles_naming(session, name, profile_name, now)
+        if other not in before
+    ]

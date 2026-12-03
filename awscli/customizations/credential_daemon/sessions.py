@@ -85,23 +85,29 @@ def _parse_options(args):
     return options
 
 
-def profiles_using_session_file(session, session_id, profile_name):
+def profiles_using_session_file(
+    session, session_id, profile_name, profiles=None
+):
     """The other profiles whose ``login_session`` is ``session_id``, sorted:
     they share its aws login session file.
 
     A profile in the credential daemon counts too: an older CLI ignores
     its credential_daemon and still reads the file. Like
-    ``profiles_naming``, this sees only the config file the CLI loaded.
+    ``profiles_naming``, this sees only the config file the CLI loaded,
+    or ``profiles`` if given.
     """
     return sorted(
         other
-        for other, config in session.full_config.get('profiles', {}).items()
+        for other, config in _profiles(session, profiles).items()
         if other != profile_name and config.get('login_session') == session_id
     )
 
 
-def profiles_naming(session, name, profile_name):
+def profiles_naming(session, name, profile_name, profiles=None):
     """The other profiles whose ``credential_daemon`` is ``name``, sorted.
+
+    ``profiles`` is the config file's profiles to look in; by default,
+    those the CLI loaded when it started.
 
     Accepted limit: this sees only the config file the CLI loaded. A
     profile in another config file (``AWS_CONFIG_FILE``) that names the
@@ -111,9 +117,15 @@ def profiles_naming(session, name, profile_name):
     """
     return sorted(
         other
-        for other, config in session.full_config.get('profiles', {}).items()
+        for other, config in _profiles(session, profiles).items()
         if other != profile_name and config.get(CREDENTIAL_DAEMON_KEY) == name
     )
+
+
+def _profiles(session, profiles):
+    if profiles is None:
+        return session.full_config.get('profiles', {})
+    return profiles
 
 
 def has_session(row):

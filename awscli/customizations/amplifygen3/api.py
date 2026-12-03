@@ -243,6 +243,9 @@ _REQUIRED_ENVIRONMENT_ROLE_COUNT = len(ENVIRONMENT_ROLE_TYPES)
 # Modeled as an enum so future
 # outcomes (e.g., refreshed-after-expiry, superseded-by-newer-commit)
 # can be added compatibly.
+# The most deployments the service returns in one ListDeployments* response.
+DEPLOYMENTS_PAGE_LIMIT = 50
+
 FORK_PR_OUTCOME_ACCEPTED = 'ACCEPTED'
 FORK_PR_OUTCOME_ALREADY_ACCEPTED = 'ALREADY_ACCEPTED'
 
@@ -911,10 +914,14 @@ class AmplifyApiClient:
                 f'Failed to delete integration connection: {e}'
             )
 
-    def list_deployments(self, app_name, environment=None):
+    def list_deployments(self, app_name, environment=None, max_results=None):
         """List deployments for an app, or for one of its environments.
 
-        Auto-paginates. Fans out to one of two wire operations:
+        Auto-paginates, to the end unless ``max_results`` caps it: then it
+        asks for no more than the rest of that many per page, stops following
+        ``NextToken`` once it has them, and returns at most ``max_results``,
+        in the order the service returns them. Fans out to one of two wire
+        operations:
 
         * ``GET /apps/{AppName}/deployments`` (``ListDeploymentsForApp``)
         * ``GET /apps/{AppName}/environments/{EnvironmentName}/deployments``
@@ -938,6 +945,11 @@ class AmplifyApiClient:
                 operation = self._client.list_deployments_for_app
             if next_token:
                 kwargs['NextToken'] = next_token
+            if max_results is not None:
+                # The service allows 1 to 50 per page.
+                kwargs['MaxResults'] = min(
+                    max_results - len(results), DEPLOYMENTS_PAGE_LIMIT
+                )
             try:
                 page = operation(**kwargs)
             except AmplifyResourceNotFoundError:
@@ -945,6 +957,8 @@ class AmplifyApiClient:
             except AmplifyError as e:
                 raise e.with_message(f'Failed to list deployments: {e}')
             results.extend(page.get('Deployments', []))
+            if max_results is not None and len(results) >= max_results:
+                return results[:max_results]
             next_token = page.get('NextToken')
             if not next_token:
                 break

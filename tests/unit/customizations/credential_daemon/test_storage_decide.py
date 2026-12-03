@@ -240,7 +240,10 @@ class TestRefusalError:
 
 class TestCommandChecks:
     def support(self):
-        return CredentialDaemonCommandSupport(mock.Mock(), mock.Mock())
+        session = mock.Mock()
+        # No credentials file, so a saved answer is the config file's.
+        session.get_config_variable.return_value = '/nonexistent/credentials'
+        return CredentialDaemonCommandSupport(session, mock.Mock())
 
     @pytest.mark.parametrize(
         'fields, port_refused, refused',

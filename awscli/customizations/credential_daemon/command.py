@@ -49,14 +49,19 @@ from awscli.customizations.credential_daemon.storage.presence import (
     credential_daemon_runs_here,
     socket_path_present,
 )
+from awscli.customizations.credential_daemon.storage.profiles import (
+    credentials_file_profile,
+)
 from awscli.customizations.credential_daemon.storage.values import (
+    CREDENTIAL_STORAGE,
+    SectionKind,
     Source,
     Storage,
 )
 from awscli.customizations.utils import uni_print
 
 
-def _files_command(decision):
+def _files_command(session, decision):
     """The command that moves ``decision``'s next sign-in to files, when
     that alone is the way to files, else None."""
     target = decision.target
@@ -68,7 +73,17 @@ def _files_command(decision):
     # those errors keep their own hints.
     if decision.source is not Source.SAVED or target.own_key:
         return None
-    return lines.file_command(target.answer_section)
+    section = target.answer_section
+    # aws configure set writes ~/.aws/config, which the credentials file
+    # overrides. For example, with credential_storage = daemon under [dev]
+    # in ~/.aws/credentials, the command would leave the profile refused,
+    # so the error names none and the unsupported-platform one names
+    # AWS_CREDENTIAL_STORAGE=file instead, which wins over both files.
+    if section.kind is SectionKind.PROFILE and (
+        CREDENTIAL_STORAGE in credentials_file_profile(session, section.name)
+    ):
+        return None
+    return lines.file_command(section)
 
 
 class CredentialDaemonCommandSupport:
@@ -100,8 +115,13 @@ class CredentialDaemonCommandSupport:
         if decision.storage is Storage.DAEMON:
             self.require_daemon(
                 unavailable=lambda: self.unavailable_here(decision),
-                files_command=_files_command(decision),
+                files_command=self.files_command(decision),
             )
+
+    def files_command(self, decision):
+        """The command that moves ``decision``'s next sign-in to files,
+        for the end of its errors, or None (``_files_command``)."""
+        return _files_command(self._session, decision)
 
     def require_daemon(self, unavailable, files_command=None):
         """Fail now if the credential daemon isn't there for the command's
@@ -131,7 +151,7 @@ class CredentialDaemonCommandSupport:
                 return unavailable_here_error(subject, USE_FILES_HERE_ENV_HINT)
             return unavailable_here_error(subject, USE_FILES_HERE_HINT)
         return unavailable_here_error(
-            subject, use_files_hint(_files_command(decision))
+            subject, use_files_hint(self.files_command(decision))
         )
 
     def refuse_redirect_port(self, decision, port_refused):

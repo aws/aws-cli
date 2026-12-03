@@ -28,9 +28,11 @@ from botocore.credential_daemon.text import (
 from botocore.exceptions import (
     BotoCoreError,
     CredentialDaemonApprovalRequiredError,
+    CredentialDaemonConnectionError,
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
     CredentialDaemonProtocolError,
+    CredentialDaemonTimeoutError,
     LoginAuthorizationCodeError,
 )
 from botocore.utils import get_login_token_cache_directory
@@ -530,16 +532,19 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
 
     def _clear_if_pending(self, pending, profile_name, name, others):
         if pending.clear_on_failure:
-            try:
-                self._clear_declined(profile_name, name, others)
-            except BaseException as e:
-                # A failed sign-out, or a second Ctrl-C, mustn't hide
-                # the error that stopped the sign-in.
-                LOG.debug(
-                    'Failed to sign out %s after a failed sign-in: %r',
-                    name,
-                    e,
-                )
+            self._clear_keeping_error(profile_name, name, others)
+
+    def _clear_keeping_error(self, profile_name, name, others):
+        try:
+            self._clear_declined(profile_name, name, others)
+        except BaseException as e:
+            # A failed sign-out, or a second Ctrl-C, mustn't hide the
+            # error that stopped the sign-in.
+            LOG.debug(
+                'Failed to sign out %s after a failed sign-in: %r',
+                name,
+                e,
+            )
 
     def _profile_values(self, choice, name):
         """credential_daemon, and the storage answer for a new profile:
@@ -560,10 +565,17 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
 
         Returns a ``_Bootstrapped``.
         """
-        result = self._bootstrap(
-            profile_name, client, provider, name_prefix=LOGIN_TAG
-        )
-        name = result.get('credential')
+        try:
+            result = self._bootstrap(
+                profile_name, client, provider, name_prefix=LOGIN_TAG
+            )
+        except BaseException as e:
+            if _reply_may_be_lost(e):
+                self._clear_after_lost_reply(client, profile_name, rows)
+            raise
+        # A result that isn't an object has no name: the protocol error
+        # below says so, as for a missing one.
+        name = result.get('credential') if isinstance(result, dict) else None
         principal = result_principal(result)
         if (
             not is_valid_credential_name(name)
@@ -679,7 +691,14 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             or row.status in (Status.EXPIRED, Status.SIGN_IN_REQUIRED)
         )
         others = profiles_naming(self._session, name, profile_name)
-        result = self._bootstrap(profile_name, client, provider, name=name)
+        try:
+            result = self._bootstrap(profile_name, client, provider, name=name)
+        except BaseException as e:
+            if not was_signed_in and _reply_may_be_lost(e):
+                self._clear_after_lost_reply(
+                    client, profile_name, rows, name, others
+                )
+            raise
         # The bootstrap kept the credential's tags; add the CLI's.
         mark_created_by_cli(client, name)
         shown = result_principal(result) or strip_control_characters(name)
@@ -722,6 +741,86 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
                     f"'{profile_name}' wasn't changed.",
                 )
             ) from e
+
+    def _clear_after_lost_reply(
+        self, client, profile_name, rows, name=None, others=()
+    ):
+        """Sign out what a sign-in whose reply was lost may have stored.
+
+        The credential daemon stores the credential, then replies. If the
+        reply is lost (the connection resets or closes, the call times
+        out, or the customer presses Ctrl-C as the browser finishes), the
+        credential may be signed in with no profile pointing at it. For
+        example, `aws login --profile dev` on a new profile is reset just
+        as the credential daemon replies: login.111122223333-role-Admin
+        is signed in, [profile dev] isn't written, and the CLI would only
+        say the credential daemon couldn't be reached.
+
+        The credential daemon is listed again, and only a credential that
+        became signed in since ``rows`` (listed before the sign-in) is a
+        candidate: a Ctrl-C before anything was stored changes nothing.
+        ``name`` is the stored name the sign-in sent; ``others`` name it
+        too. Without one, the credential daemon picked the name, so the
+        candidates are the aws login credentials signed in since. A
+        by-identity sign-in stores one credential, so only a single
+        candidate that no profile names is signed out, as any failed
+        sign-in signs out a credential that wasn't in use before. More than
+        one, or one a profile names, may be another terminal's sign-in, so
+        they're only named. If the credential daemon can't be asked, the
+        customer is told what may be left. The original error still ends
+        the run.
+
+        Accepted limit: this assumes the credential daemon stores before
+        it replies. A credential daemon that stores after the connection
+        closed is checked too early, and what it stores stays.
+        """
+        try:
+            now = client.list_credentials()
+        except CredentialDaemonError as e:
+            uni_print(
+                f'If the {CREDENTIAL_DAEMON} stored the new session for '
+                f"'{strip_control_characters(profile_name)}' before the "
+                'connection failed, it\'s still there; it couldn\'t be '
+                f'checked: {end_sentence(str(e))} '
+                f'{_finish_hint(profile_name)}\n',
+                sys.stderr,
+            )
+            return
+        except BaseException as e:
+            # A second Ctrl-C mustn't hide the error that stopped the
+            # sign-in.
+            LOG.debug('Failed to check for a sign-in left behind: %r', e)
+            return
+        if name is not None:
+            if _became_signed_in(find_credential_row(now, name), rows):
+                self._clear_keeping_error(profile_name, name, others)
+            return
+        candidates = [
+            row.name
+            for row in now
+            if _is_aws_login_name(row.name) and _became_signed_in(row, rows)
+        ]
+        if len(candidates) == 1 and not self._named_anywhere(
+            candidates[0], profile_name
+        ):
+            self._clear_keeping_error(profile_name, candidates[0], ())
+            return
+        if candidates:
+            shown = join_names(
+                [strip_control_characters(c) for c in candidates]
+            )
+            uni_print(
+                f'The new session for '
+                f"'{strip_control_characters(profile_name)}' may be in the "
+                f'{CREDENTIAL_DAEMON} as {shown}, signed in since this '
+                'sign-in started. Another sign-in may be using it, so it '
+                f'wasn\'t signed out. {_finish_hint(profile_name)}\n',
+                sys.stderr,
+            )
+
+    def _named_anywhere(self, name, profile_name):
+        """Whether another profile names ``name``."""
+        return bool(profiles_naming(self._session, name, profile_name))
 
     def _clear_declined(self, profile_name, name, others=()):
         """Sign out the credential a declined or interrupted sign-in left
@@ -864,6 +963,48 @@ class _ToStoredName:
         )
         uni_print(f'\nProfile \'{self._profile_name}\' wasn\'t changed.\n')
         return False
+
+
+def _reply_may_be_lost(error):
+    """Whether a failed credential/bootstrap may still have signed in:
+    the request may have gone out, but no reply came back.
+
+    Not for errors raised before anything is sent, such as nothing
+    listening on the socket or a socket that fails its checks. A call
+    timeout is one, though the class is shared with a connect timeout:
+    after a connect timeout, the check finds nothing.
+    """
+    if isinstance(error, (KeyboardInterrupt, CredentialDaemonTimeoutError)):
+        return True
+    if isinstance(error, DAEMON_UNAVAILABLE_ERRORS):
+        return False
+    return isinstance(
+        error, (CredentialDaemonConnectionError, CredentialDaemonProtocolError)
+    )
+
+
+def _is_aws_login_name(name):
+    return is_valid_credential_name(name) and name.startswith(LOGIN_TAG)
+
+
+def _became_signed_in(row, rows_before):
+    """Whether ``row`` is signed in now and wasn't in ``rows_before``.
+
+    An expired credential that stays expired didn't change, so a sign-in
+    that stopped before storing anything leaves it alone, refresh token
+    and all.
+    """
+    if row is None or not row.signed_in:
+        return False
+    before = find_credential_row(rows_before, row.name)
+    return before is None or not before.signed_in
+
+
+def _finish_hint(profile_name):
+    """How to finish a sign-in whose reply was lost: the same identity
+    signs in to the same credential and points the profile at it."""
+    shown = strip_control_characters(profile_name)
+    return f"Run 'aws login --profile {shown}' again to finish signing in."
 
 
 def refuses_redirect_port(redirect_port, sign_in_type):

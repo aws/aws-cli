@@ -90,9 +90,9 @@ _UNINSTALL_SYSTEM_QUESTION = (
 class InstallCredentialDaemonCommand(BasicCommand):
     NAME = 'install'
     # The last sentence names only what this release moves: an aws login
-    # session at its next sign-in, and new profiles' keys. A profile whose
-    # keys are in ~/.aws/credentials, such as [ci], stays there (aws
-    # configure writes files for a profile that exists).
+    # session at its next sign-in, and keys entered with aws configure. A
+    # profile whose keys are in ~/.aws/credentials, such as [ci], stays
+    # there until its keys are entered again.
     DESCRIPTION = (
         'Downloads aws-credential-daemon from its GitHub '
         'releases, checks its signature, and installs it. Then it waits for '
@@ -110,8 +110,8 @@ class InstallCredentialDaemonCommand(BasicCommand):
         '``--ca-bundle`` with its CA file if it inspects TLS. TLS is always '
         'checked, so ``--no-verify-ssl`` is refused. '
         'Installing changes no profile: a profile\'s aws login session moves '
-        'at its next sign-in, after asking, and aws configure asks for a new '
-        'profile\'s access keys.'
+        'at its next sign-in, after asking, and aws configure asks when you '
+        'enter a profile\'s access keys.'
     )
     SYNOPSIS = 'aws configure credential-daemon install'
     EXAMPLES = BasicCommand.FROM_FILE(

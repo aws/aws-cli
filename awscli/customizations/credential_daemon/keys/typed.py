@@ -9,6 +9,7 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
     ACCESS_KEY_ID_KEY,
     SECRET_ACCESS_KEY_KEY,
     SESSION_TOKEN_KEY,
+    TOKEN_READ_ORDER,
 )
 
 CONFIGURE = 'configure'
@@ -86,6 +87,32 @@ def typed_from(command, new_values, section):
         secret=secret,
         token=token,
         files_complete=kind in (TypedKind.PAIR, TypedKind.TEMP),
+        temporary=temporary,
+    )
+
+
+def from_files(pair):
+    """The ``Typed`` for a pair already in the files, ``pair``
+    (``profile_keys.KeyFacts.used_pair``), as if it had been typed: such
+    as the pair a lone typed secret replaces the secret of
+    (``actions._one_key``)."""
+    key_id = pair.values.get(ACCESS_KEY_ID_KEY)
+    secret = pair.values.get(SECRET_ACCESS_KEY_KEY)
+    token = next(
+        (
+            pair.values[name]
+            for name in TOKEN_READ_ORDER
+            if name in pair.values
+        ),
+        None,
+    )
+    temporary = _temporary(key_id, token)
+    return Typed(
+        TypedKind.TEMP if temporary else TypedKind.PAIR,
+        key_id=key_id,
+        secret=secret,
+        token=token,
+        files_complete=True,
         temporary=temporary,
     )
 

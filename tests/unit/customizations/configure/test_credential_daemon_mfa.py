@@ -69,6 +69,8 @@ class StubClient:
 def session(config=None, profile='dev'):
     session = mock.Mock()
     session.profile = profile
+    # No credentials file, so the advice reads no real one.
+    session.get_config_variable.return_value = '/nonexistent/credentials'
     if isinstance(config, Exception):
         session.get_scoped_config.side_effect = config
     else:
@@ -138,7 +140,11 @@ class TestStart:
             with pytest.raises(ConfigurationError) as e:
                 mfa.start(None, False, False, lambda: '123456')
         name = compat_shell_quote('my dev')
-        assert f'\n  aws configure --profile {name}\n' in str(e.value)
+        assert (
+            f'run aws configure set credential_storage file --profile '
+            f'{name} and then aws configure --profile {name} to enter its '
+            'keys.'
+        ) in str(e.value)
         assert client.answers == []
 
     def test_where_the_daemon_doesnt_run(self):
@@ -165,7 +171,8 @@ class TestStart:
         assert str(e.value) == (
             'mfa-login starts MFA sessions only for access keys in the '
             'credential daemon. To use files for it, remove '
-            'credential_daemon from the profile, then run aws configure '
+            'credential_daemon from the profile and run aws configure set '
+            'credential_storage file --profile dev and then aws configure '
             '--profile dev to enter its keys. Or run aws configure '
             '--profile NEW-NAME to store them in a new profile.'
         )

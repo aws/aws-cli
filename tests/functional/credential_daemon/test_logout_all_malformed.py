@@ -24,6 +24,7 @@ from awscli.customizations.credential_daemon.client import (
 from awscli.customizations.login.logout import LogoutCommand
 from tests import mock
 from tests.utils.credential_daemon import FakeCredentialDaemon
+from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 SESSION_FILE = {
     'accessToken': {
@@ -82,7 +83,7 @@ def test_plaintext_is_removed(tmp_path, reply, profiles, capsys):
             session,
             cache_dir=str(session_file.parent),
             credential_daemon_client=CredentialDaemonClient(
-                socket_path=fake.socket_path, timeout=5
+                socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
             ),
         )
         rc = command._run_main(Namespace(all=True), mock.Mock())

@@ -49,6 +49,7 @@ from tests.functional.credential_daemon.sso_helpers import (
 from tests.utils.credential_daemon import (
     DEFAULT_PRINCIPAL,
 )
+from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 # The developer preview notice, as printed on its own line.
 PREVIEW_LINE = f'{PREVIEW_NOTICE}\n'
@@ -104,7 +105,9 @@ def login(
     The mock's exit_code is what the command returned.
     """
     session = Session(profile=profile)
-    client = CredentialDaemonClient(socket_path=fake.socket_path, timeout=5)
+    client = CredentialDaemonClient(
+        socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
+    )
     storage = CredentialStorage(
         session,
         credential_daemon_client=client,

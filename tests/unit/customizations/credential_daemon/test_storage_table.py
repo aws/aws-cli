@@ -26,6 +26,7 @@ from tests.utils.credential_daemon import (
     KIND_LOGIN,
     FakeCredentialDaemon,
 )
+from tests.utils.credential_daemon.timeouts import scripted_client_timeouts
 
 HAS_UNIX_SOCKETS = hasattr(socket, 'AF_UNIX')
 # What a developer's shell could otherwise feed into a case.
@@ -107,6 +108,9 @@ class World:
             self.fake = self._stack.enter_context(
                 FakeCredentialDaemon(socket_path=str(self.home / 'd.sock'))
             )
+            # The fake answers at once; a stalled runner mustn't trip the
+            # 5-second call timeout. NOT_ANSWERING keeps the real one.
+            self._stack.enter_context(scripted_client_timeouts())
             for name, kind in inputs.seeded:
                 self.fake.seed(name, kind=KINDS[kind])
         if inputs.daemon in (c.RUNNING, c.UNTRUSTED):

@@ -9,6 +9,8 @@ developers can drive the fake directly.
 import json
 import socket
 
+from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
+
 
 class RawRpcError(Exception):
     def __init__(self, error):
@@ -23,7 +25,7 @@ class RawRpcError(Exception):
 
 
 class RawClient:
-    def __init__(self, socket_path, timeout=10):
+    def __init__(self, socket_path, timeout=SCRIPTED_CALL_TIMEOUT):
         self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self._sock.settimeout(timeout)
         self._sock.connect(socket_path)

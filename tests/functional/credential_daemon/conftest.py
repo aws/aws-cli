@@ -8,6 +8,7 @@ from awscli.compat import is_windows
 from tests import mock
 from tests.functional.credential_daemon.login_helpers import HANDLER
 from tests.utils.credential_daemon import FakeCredentialDaemon
+from tests.utils.credential_daemon.timeouts import scripted_client_timeouts
 
 # What a developer's own shell or ~/.aws could otherwise feed into a test.
 CLEARED_ENV_VARS = (
@@ -36,6 +37,23 @@ def clean_env(monkeypatch, tmp_path_factory):
     for name in CLEARED_ENV_VARS:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv('HOME', str(tmp_path_factory.mktemp('home')))
+
+
+@pytest.fixture(autouse=True)
+def scripted_timeouts(request):
+    """Clients wait generously on the fake and the scripted daemons, so a
+    stalled CI runner doesn't trip the 5-second call timeout. A test about
+    the default timeouts asks for ``default_client_timeouts`` instead."""
+    if 'default_client_timeouts' in request.fixturenames:
+        yield
+        return
+    with scripted_client_timeouts():
+        yield
+
+
+@pytest.fixture
+def default_client_timeouts():
+    """The client's own default timeouts, for a test about them."""
 
 
 @pytest.fixture

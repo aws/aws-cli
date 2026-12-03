@@ -59,12 +59,12 @@ class SectionText:
 
     ``where`` names the section in error messages, such as
     ``profile "dev"``. ``switch_command`` moves the section's next sign-in
-    to the credential daemon, and ``set_file_hint`` moves it to files.
+    to the credential daemon, and ``file_command`` moves it to files.
     """
 
     where: str
     switch_command: str
-    set_file_hint: str
+    file_command: str
 
 
 def _set_storage_command(value, option):
@@ -79,12 +79,12 @@ SECTION_TEXTS = {
     SectionKind.PROFILE: SectionText(
         where='profile "{name}"',
         switch_command=_set_storage_command(DAEMON, 'profile'),
-        set_file_hint=_set_storage_command(FILE, 'profile'),
+        file_command=_set_storage_command(FILE, 'profile'),
     ),
     SectionKind.SSO_SESSION: SectionText(
         where='sso-session "{name}"',
         switch_command=_set_storage_command(DAEMON, 'sso-session'),
-        set_file_hint=_set_storage_command(FILE, 'sso-session'),
+        file_command=_set_storage_command(FILE, 'sso-session'),
     ),
 }
 
@@ -234,7 +234,7 @@ def switch_command(target):
 def file_command(section):
     """The command that keeps ``section``'s next sign-in in files, such as
     ``aws configure set credential_storage file --profile dev``."""
-    return SECTION_TEXTS[section.kind].set_file_hint.format(
+    return SECTION_TEXTS[section.kind].file_command.format(
         name=command_arg(section.name)
     )
 

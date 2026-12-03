@@ -10,9 +10,11 @@ from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     CREDENTIAL_LOCATION_KEYS,
     get_credential_daemon_name,
+    is_sso_profile,
     is_sso_profile_without_role,
 )
 from botocore.credential_daemon.text import strip_control_characters
+from botocore.credentials import load_sso_profile_config
 from botocore.exceptions import (
     BotoCoreError,
     ConfigNotFound,
@@ -72,29 +74,59 @@ class Pointer:
     error: BrokenPointer = None
 
 
-def credential_daemon_name(profile_name, config):
-    """The ``Pointer`` for ``profile_name``'s ``credential_daemon``, from
-    its merged ``config``, read as the credential provider reads it. The
-    one reader of a profile's own pointer for the storage code. Never
-    raises."""
-    present = CREDENTIAL_DAEMON_KEY in config
-    if not present:
+def credential_daemon_name(profile_name, loaded_config):
+    """The ``Pointer`` for ``profile_name``'s ``credential_daemon``, read
+    as the credential provider reads it. ``loaded_config`` is the full
+    config, as from ``Session.full_config``, since an SSO profile's checks
+    read its sso-session. The one reader of a profile's own pointer for
+    the storage code. Never raises."""
+    config = loaded_config.get('profiles', {}).get(profile_name, {})
+    if CREDENTIAL_DAEMON_KEY not in config:
         return Pointer(present=False)
     try:
         name = get_credential_daemon_name(profile_name, config)
+        # The provider's SSO check, run after the name as it does. It
+        # returns None for an SSO profile with no account and no role.
+        uses_files = (
+            is_sso_profile(config)
+            and _sso_profile_config(profile_name, config, loaded_config)
+            is None
+        )
     except InvalidConfigError as e:
         # Tools refuse the profile with this error, so it names nothing a
         # command can use or clear. For example, credential_daemon = my
-        # keys, or credential_daemon next to role_arn.
+        # keys, credential_daemon next to role_arn, or an SSO profile with
+        # sso_session = acme and sso_account_id but no sso_role_name.
         value = config[CREDENTIAL_DAEMON_KEY]
         text = value if isinstance(value, str) else None
         return Pointer(present=True, error=BrokenPointer(text, str(e)))
     # Tools skip credential_daemon on an SSO profile with no account and
     # no role, such as [profile ci] with only sso_session = acme, and use
     # the files instead, so it names no credential.
-    if is_sso_profile_without_role(config):
+    if uses_files:
         return Pointer(present=True)
     return Pointer(present=True, name=name)
+
+
+def _sso_profile_config(profile_name, config, loaded_config):
+    try:
+        return load_sso_profile_config(loaded_config, profile_name)
+    except TypeError:
+        if isinstance(config.get('sso_session'), str):
+            raise
+        # An indented line after sso_session, as in "sso_session =" then
+        # "  acme = x", makes the value a dict. The provider looks it up as
+        # an sso-session name and fails with a TypeError, so tools can't
+        # use the profile. The reader never raises, so it refuses the
+        # profile with a config error instead.
+        shown = strip_control_characters(profile_name)
+        raise InvalidConfigError(
+            error_msg=(
+                f'The sso_session in profile "{shown}" is not a single '
+                f'value. Put the name on the same line, with no indented '
+                f'lines after it.'
+            )
+        )
 
 
 def read_target(session, profile_name, environ=None):

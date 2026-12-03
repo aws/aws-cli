@@ -20,6 +20,7 @@ from awscli.customizations.login.login import LoginCommand
 from awscli.testutils import CapturedRenderer, create_clidriver
 from tests import mock
 from tests.utils.credential_daemon import DEFAULT_PRINCIPAL
+from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 GLOBALS = Namespace(region='us-west-2', endpoint_url=None, verify_ssl=None)
 HANDLER = 'awscli.customizations.login.credential_daemon'
@@ -147,7 +148,7 @@ def login(
     client = None
     if not discover:
         client = CredentialDaemonClient(
-            socket_path=fake.socket_path, timeout=5
+            socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
         )
     ask_storage = mock.Mock(return_value=storage_answer)
     storage = CredentialStorage(

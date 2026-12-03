@@ -2746,7 +2746,9 @@ class TestRefusals:
         assert 'credential_daemon' not in read_config(aws_dir)
 
     @pytest.mark.parametrize('which', ['connect', 'call'])
-    def test_timeout_says_which_timeout_fired(self, aws_dir, sock_dir, which):
+    def test_timeout_says_which_timeout_fired(
+        self, aws_dir, sock_dir, which, default_client_timeouts
+    ):
         write_config(aws_dir, '[profile dev]\ncredential_storage = daemon\n')
         session = Session(profile='dev')
         path = str(sock_dir / 'slow.sock')

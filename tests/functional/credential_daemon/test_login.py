@@ -2937,8 +2937,11 @@ class TestRefusals:
             pytest.raises(ConfigurationError) as e,
         ):
             command([], GLOBALS)
+        # The same files command as the ready check's error.
         assert str(e.value) == (
-            f'{timeout_message(which, path)} {START_HINT_TEXT} Then try again.'
+            f'{timeout_message(which, path)} {START_HINT_TEXT} Then try '
+            'again, or to use files: aws configure set credential_storage '
+            'file --profile dev'
         )
         assert 'credential_daemon' not in read_config(aws_dir)
 

@@ -45,6 +45,7 @@ from awscli.customizations.credential_daemon.keys.typed import TypedKind
 from awscli.customizations.credential_daemon.messages import (
     KEYS_CHANGED_REASON,
     UNEDITABLE_SECTION_REASON,
+    KeysErrorCode,
     keys_error,
     keys_kept_error,
     keys_move_kept,
@@ -75,9 +76,12 @@ from awscli.customizations.credential_daemon.storage.lines import (
     keys_where,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
+    credential_daemon_name,
+    decide_profile,
     profile_or_default,
     refuse_shadowed_write,
 )
+from awscli.customizations.credential_daemon.storage.values import Storage
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 
@@ -519,6 +523,41 @@ def _print_error(message):
 
 def _print_note(note):
     uni_print(f'{keys_note(*note)}\n', sys.stderr)
+
+
+class KeysSet:
+    """aws configure set's check for access keys on a profile in the
+    credential daemon."""
+
+    def __init__(self, session):
+        self._session = session
+
+    def refuse_in_daemon(self, profile_name):
+        """Raise ``ConfigurationError`` when ``profile_name``'s credentials
+        are in the credential daemon."""
+        # One key at a time can't make a pair to store, and a key written to
+        # the files next to credential_daemon would never be used. For
+        # example, with [profile dev] credential_daemon = keys.dev, aws
+        # configure set aws_access_key_id AKIA... --profile dev is refused,
+        # and so it is with credential_storage = daemon and no pointer yet.
+        # A profile with no storage setting, or an invalid one, writes as
+        # before: aws configure set checks no setting's value.
+        pointer = credential_daemon_name(
+            profile_name, self._session.full_config
+        )
+        decision = decide_profile(self._session, profile_name)
+        # A credential_daemon tools refuse, such as credential_daemon = my
+        # keys, is refused too: the provider fails on it, so keys written
+        # next to it wouldn't be used either.
+        names_one = pointer.name is not None or pointer.error is not None
+        if not names_one and decision.storage is not Storage.DAEMON:
+            return
+        raise ConfigurationError(
+            keys_error(
+                Refuse(KeysErrorCode.SET_REFUSED, (profile_name,)),
+                profile_name,
+            )
+        )
 
 
 class Saved:

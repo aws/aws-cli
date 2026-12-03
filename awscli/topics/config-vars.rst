@@ -630,6 +630,13 @@ credential daemon already has its name (such as ``keys.dev``), the keys
 replace it only if the AWS CLI stored it and no profile names it; otherwise
 ``aws configure`` refuses.
 
+For a profile in the credential daemon (it has ``credential_daemon``, or
+``credential_storage`` or ``AWS_CREDENTIAL_STORAGE`` says ``daemon``),
+``aws configure set`` for ``aws_access_key_id``, ``aws_secret_access_key`` or
+``aws_session_token`` (or its alias ``aws_security_token``) is refused and
+writes nothing: run ``aws configure`` or ``aws configure import --csv`` to
+store or replace its keys.
+
 A profile with ``sso_session`` or ``sso_start_url`` and neither
 ``sso_account_id`` nor ``sso_role_name`` keeps its own credentials in files.
 The AWS CLI never asks for it, and refuses ``AWS_CREDENTIAL_STORAGE=daemon``

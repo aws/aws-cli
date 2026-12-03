@@ -2,12 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a profile's config files say about its access keys."""
 
-from dataclasses import dataclass, field
+import os
+from dataclasses import dataclass, field, replace
 
 from botocore.configloader import build_profile_map, raw_config_parse
 from botocore.credential_daemon.config import is_sso_profile_without_role
 from botocore.exceptions import ConfigNotFound
 
+from awscli.customizations.credential_daemon.keys.writer_sections import (
+    section_as_written,
+)
 from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_name,
     profile_or_default,
@@ -69,9 +73,12 @@ class KeyFacts:
     ``profile dev``).
 
     ``files`` has each file (``CREDENTIALS_FILE``, ``CONFIG_FILE``) as the
-    setting is written, so ``~`` shows. ``source_users`` are the other
-    profiles that name this one as their ``source_profile``.
-    ``sso_sessions`` are the config file's sso-sessions, by name.
+    setting is written, so ``~`` shows, and ``paths`` the path the session
+    reads for it, for the writer. ``source_users`` are the other profiles
+    that name this one as their ``source_profile``. ``uneditable`` has the
+    file of ``used_pair`` when aws configure's writer can't remove that
+    pair as it's written (``writer_sections``). ``sso_sessions`` are the
+    config file's sso-sessions, by name.
     """
 
     profile: str
@@ -80,7 +87,9 @@ class KeyFacts:
     config_headers: int = 0
     config_section: str = None
     files: dict = field(default_factory=dict)
+    paths: dict = field(default_factory=dict)
     source_users: tuple = ()
+    uneditable: frozenset = frozenset()
     sso_sessions: dict = field(default_factory=dict)
 
     @property
@@ -226,13 +235,26 @@ def read(session, profile_name):
         variable: session.get_config_variable(variable)
         for variable in (CREDENTIALS_FILE, CONFIG_FILE)
     }
+    paths = {variable: _path(shown) for variable, shown in files.items()}
     if profile_name not in session.available_profiles:
         # In neither file: nothing to read.
-        return KeyFacts(profile_name, files=files)
-    return _from_files(profile_name, files)
+        return KeyFacts(profile_name, files=files, paths=paths)
+    return _from_files(profile_name, files, paths)
 
 
-def _from_files(profile_name, files):
+def reread(facts):
+    """``facts`` read again from the same files, as they are now: for a
+    check after a command's own write, before it removes anything."""
+    # Only what the checks compare is needed, so the writer's view of the
+    # sections isn't read again.
+    return _from_files(
+        facts.profile, facts.files, facts.paths, check_writer=False
+    )
+
+
+def _from_files(profile_name, files, paths, check_writer=True):
+    # Read from the settings as written: raw_config_parse expands them
+    # itself, so the expanded paths would be expanded twice.
     config = _sections(files[CONFIG_FILE])
     credentials = _sections(files[CREDENTIALS_FILE])
     headers = [
@@ -242,16 +264,40 @@ def _from_files(profile_name, files):
     ]
     loaded = build_profile_map(config)
     profiles = loaded['profiles']
-    return KeyFacts(
+    config_section = headers[0] if len(headers) == 1 else None
+    facts = KeyFacts(
         profile_name,
         config=profiles.get(profile_name),
         credentials=credentials.get(profile_name),
         config_headers=len(headers),
-        config_section=headers[0] if len(headers) == 1 else None,
+        config_section=config_section,
         files=files,
+        paths=paths,
         source_users=_source_users(profile_name, profiles, credentials),
         sso_sessions=loaded['sso_sessions'],
     )
+    if not check_writer:
+        return facts
+    return replace(facts, uneditable=_uneditable(facts))
+
+
+def _uneditable(facts):
+    # The file whose section has the pair a store would remove (the used
+    # pair, as deletion.plan removes it), if the writer would leave one of
+    # its names: a header it doesn't edit, a name not in lowercase, or a
+    # name on an indented line. The storage question then doesn't say
+    # they'll be removed (deletion.removed_section).
+    pair = facts.used_pair
+    if pair is None:
+        return frozenset()
+    try:
+        written = section_as_written(facts.paths[pair.file], pair.section)
+    except (OSError, UnicodeDecodeError):
+        # Not readable now: the removal says why when it runs.
+        written = None
+    if written is None or written.leaves(pair.names):
+        return frozenset({pair.file})
+    return frozenset()
 
 
 def _source_users(profile_name, profiles, credentials):
@@ -272,6 +318,14 @@ def _source_users(profile_name, profiles, credentials):
         ):
             users.append(name)
     return tuple(sorted(users))
+
+
+def _path(variable_value):
+    # The path as raw_config_parse reads it, for the writer, which doesn't
+    # expand it: environment variables, then ~. For example,
+    # AWS_SHARED_CREDENTIALS_FILE=$HOME/creds. The other order would
+    # differ for a variable that holds ~, such as X='~' and $X/creds.
+    return os.path.expanduser(os.path.expandvars(variable_value))
 
 
 def _sections(path):

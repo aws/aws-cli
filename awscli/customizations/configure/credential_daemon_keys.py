@@ -5,11 +5,16 @@
 import sys
 
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
+from botocore.exceptions import ConfigParseError
 
+from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
 )
-from awscli.customizations.credential_daemon.keys import profile_keys
+from awscli.customizations.credential_daemon.keys import (
+    deletion,
+    profile_keys,
+)
 from awscli.customizations.credential_daemon.keys.actions import (
     KeepFiles,
     Refuse,
@@ -22,11 +27,25 @@ from awscli.customizations.credential_daemon.keys.store import (
     KeysStoreError,
 )
 from awscli.customizations.credential_daemon.keys.typed import TypedKind
-from awscli.customizations.credential_daemon.messages import keys_error
+from awscli.customizations.credential_daemon.messages import (
+    KEYS_CHANGED_REASON,
+    UNEDITABLE_SECTION_REASON,
+    keys_error,
+    keys_kept_error,
+    keys_not_removed_error,
+    other_case_reason,
+    pointer_not_read_reason,
+    reread_failed_reason,
+    still_there_reason,
+    two_sections_reason,
+)
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
-from awscli.customizations.credential_daemon.storage.lines import keys_note
+from awscli.customizations.credential_daemon.storage.lines import (
+    keys_note,
+    keys_where,
+)
 from awscli.customizations.credential_daemon.storage.profiles import (
     profile_or_default,
 )
@@ -37,11 +56,13 @@ from awscli.customizations.utils import uni_print
 class TypedKeys(CredentialDaemonCommandSupport):
     """Stores the access keys typed for a profile in the credential daemon,
     if the profile's storage, the storage question or
-    ``AWS_CREDENTIAL_STORAGE`` chooses it."""
+    ``AWS_CREDENTIAL_STORAGE`` chooses it, and removes the old keys from
+    the files."""
 
-    def __init__(self, session, storage=None, client=None):
+    def __init__(self, session, storage=None, client=None, writer=None):
         super().__init__(session, client)
         self._storage = storage or CredentialStorage(session)
+        self._writer = writer or ConfigFileWriter()
 
     def save(self, profile_name, typed, region):
         """Decide where the typed keys go, before any file is written.
@@ -66,7 +87,10 @@ class TypedKeys(CredentialDaemonCommandSupport):
         if choice is None:
             return None
         saved = Saved(
-            choice, self._storage.values_for_write(choice), action=action
+            choice,
+            self._storage.values_for_write(choice),
+            facts=facts,
+            action=action,
         )
         if isinstance(action, Store):
             # The keys are stored before the config write, and stay stored
@@ -77,7 +101,8 @@ class TypedKeys(CredentialDaemonCommandSupport):
             # the credential daemon again, it says the name is taken and
             # to use another profile name. Not undone: only the normal
             # path is handled in this release. The old keys in the files
-            # stay as they were.
+            # are removed only after the config write (after_write), so a
+            # failure before then leaves them as they were.
             store = KeysStore(self.client())
             key_id = typed.key_id
             if action.key_id is not None:
@@ -108,20 +133,118 @@ class TypedKeys(CredentialDaemonCommandSupport):
         return self._storage.choose(decision)
 
     def after_write(self, saved):
-        """After the config write: what the customer is told."""
+        """After the config write: the old keys' removal, and what the
+        customer is told. Returns the command's exit code."""
         if saved is None:
-            return
+            return 0
+        rc = 0
         if isinstance(saved.action, Store):
             uni_print(f'{self._storage.storage_line(saved.choice)}\n')
-            # The old keys stay in the files: a note for each section
-            # that has some, such as ~/.aws/credentials [dev].
-            for note in saved.action.notes:
-                _print_note(note)
+            rc = self._remove_old_keys(saved)
         elif isinstance(saved.action, KeepFiles):
             _print_note(saved.action.note)
         saved_line = self._storage.saved_line(saved.choice)
         if saved_line is not None:
             uni_print(f'{saved_line}\n')
+        return rc
+
+    def _remove_old_keys(self, saved):
+        # The pointer is written, so the profile gets its credentials from
+        # the credential daemon: the old keys can go. One step at a time,
+        # each line after its step, so a failure says what's left and exits
+        # 1, and the notes for what stays still print.
+        facts, steps = saved.facts, list(saved.action.removals)
+        kept = self._why_keep(saved)
+        for index, step in enumerate(steps):
+            if not isinstance(step, deletion.Delete):
+                _print_note(step.note)
+                continue
+            where = keys_where(facts.files[step.file], step.section)
+            if kept is not None:
+                _print_error(keys_kept_error(where, kept))
+                return _rest(steps[index + 1 :])
+            try:
+                deletion.apply(self._writer, facts, [step])
+            except deletion.NotRemoved as e:
+                _print_error(keys_not_removed_error(where, _not_removed(e)))
+                return _rest(steps[index + 1 :])
+            except (OSError, UnicodeDecodeError, ConfigParseError) as e:
+                # Such as a read-only file: the keys are stored and the
+                # profile points at them, so only the removal is left.
+                _print_error(keys_not_removed_error(where, e))
+                return _rest(steps[index + 1 :])
+            uni_print(f'{keys_note(*step.note)}\n')
+        return 0
+
+    def _why_keep(self, saved):
+        # Read the files again before removing anything. The pointer has
+        # to be where the session reads it: with AWS_CONFIG_FILE set to
+        # $HOME/.aws/config, aws configure writes to a literal $HOME
+        # folder, the session reads the real file, and removing the old
+        # keys would leave the profile with no credentials. And the keys
+        # to remove are the ones the question named: an edit while it
+        # waited, such as another profile now naming this one as its
+        # source_profile, keeps them.
+        facts, action = saved.facts, saved.action
+        if not any(isinstance(s, deletion.Delete) for s in action.removals):
+            return None
+        try:
+            now = profile_keys.reread(facts)
+        except ConfigParseError as e:
+            # Such as a file edited into something the session can't
+            # parse while the question waited.
+            return reread_failed_reason(e)
+        config_file = facts.files[profile_keys.CONFIG_FILE]
+        if now.pointer.name != action.name:
+            return pointer_not_read_reason(
+                config_file, action.name, facts.profile
+            )
+        removes_from_config = any(
+            isinstance(s, deletion.Delete)
+            and s.file == profile_keys.CONFIG_FILE
+            for s in action.removals
+        )
+        if now.config_headers > 1 and removes_from_config:
+            # The config file has a second section for the profile now,
+            # which only an edit while the question waited can make: aws
+            # configure keeps keys in files for a profile that had two, and
+            # refuses the default profile's keys in [profile default]
+            # alone. For example, [profile default] added above [default].
+            # The session reads whichever section is last, so which one
+            # holds the profile now depends on the file's order, and the
+            # customer is editing that profile: the keys stay rather than
+            # going from a section that may not be the one in use. Keys in
+            # ~/.aws/credentials [default] aren't affected, so they can
+            # still go.
+            return two_sections_reason(config_file, facts.profile)
+        if (now.used_pair, now.source_users) != (
+            facts.used_pair,
+            facts.source_users,
+        ):
+            return KEYS_CHANGED_REASON
+        return None
+
+
+def _not_removed(error):
+    # The reason for a deletion.NotRemoved.
+    if error.other_case:
+        return other_case_reason(error.other_case)
+    if error.still_there:
+        return still_there_reason(error.still_there)
+    return UNEDITABLE_SECTION_REASON
+
+
+def _rest(steps):
+    # After a removal that didn't work: the notes for the rest still
+    # print, and the command exits 1.
+    for step in steps:
+        if isinstance(step, deletion.Keep):
+            _print_note(step.note)
+    return 1
+
+
+def _print_error(message):
+    uni_print(f'{message}\n', sys.stderr)
 
 
 def _print_note(note):
@@ -130,14 +253,15 @@ def _print_note(note):
 
 class Saved:
     """Where a profile's typed keys went: the storage ``choice``, its
-    ``plan`` (``WritePlan``), the ``action`` (``actions.keys_action``),
-    and the credential's ``name`` in the credential daemon, or None for
-    files."""
+    ``plan`` (``WritePlan``), the profile's ``facts`` and the ``action``
+    (``actions.keys_action``), and the credential's ``name`` in the
+    credential daemon, or None for files."""
 
-    def __init__(self, choice, plan, name=None, action=None):
+    def __init__(self, choice, plan, name=None, facts=None, action=None):
         self.choice = choice
         self.plan = plan
         self.name = name
+        self.facts = facts
         self.action = action
 
     @property

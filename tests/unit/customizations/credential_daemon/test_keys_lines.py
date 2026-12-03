@@ -7,25 +7,74 @@ from awscli.customizations.credential_daemon.keys.actions import Refuse
 from awscli.customizations.credential_daemon.messages import (
     KeysErrorCode,
     keys_error,
+    keys_not_removed_error,
 )
 from awscli.customizations.credential_daemon.storage import lines
+from awscli.customizations.credential_daemon.storage.decide import (
+    Decision,
+    StorageTarget,
+)
 from awscli.customizations.credential_daemon.storage.lines import KeysNote
+from awscli.customizations.credential_daemon.storage.values import (
+    Kind,
+    Mode,
+    Section,
+    SectionKind,
+)
+
+DEVICE = 'arn:aws:iam::111122223333:mfa/dev'
+TARGET = StorageTarget(
+    profile='dev',
+    answer_section=Section(SectionKind.PROFILE, 'dev'),
+    env_raw=None,
+    saved_raw=None,
+    where='profile "dev"',
+    own_key=False,
+)
+
+
+def question(**mode):
+    decision = Decision(
+        TARGET, Mode(kind=Kind.STATIC_KEYS, may_ask=True, **mode)
+    )
+    return lines.question(decision, '~/.aws/credentials')
+
+
+class TestQuestion:
+    def test_names_the_keys_a_yes_removes(self):
+        assert question(replaces_file_keys='~/.aws/credentials [dev]') == (
+            'Store these keys in the credential daemon instead of '
+            '~/.aws/credentials?\n'
+            'Programs will get temporary credentials, so some things stop '
+            'working (IAM calls without MFA, long presigned URLs).\n'
+            'The keys for this profile in ~/.aws/credentials [dev] will be '
+            'removed.\n'
+            "Older AWS SDKs can't use this profile (see docs for a "
+            'workaround). [Y/n] '
+        )
+
+    def test_the_removal_line_goes_before_the_mfa_line(self):
+        text = question(
+            replaces_file_keys='~/.aws/credentials [dev]', mfa_device=DEVICE
+        )
+        assert text.index('will be removed') < text.index('MFA device')
+
+    def test_no_removal_line_when_nothing_is_removed(self):
+        assert 'removed' not in question()
+
+    def test_control_characters_are_removed(self):
+        text = question(replaces_file_keys='~/.aws/credentials [d\x1b[2Jev]')
+        assert '\x1b' not in text
 
 
 class TestKeysNote:
-    def test_old_keys_stay(self):
+    def test_removed(self):
         assert lines.keys_note(
-            KeysNote.OLD_KEYS_STAY, ('dev', '~/.aws/credentials [dev]')
+            KeysNote.REMOVED, ('dev', '~/.aws/credentials [dev]')
         ) == (
-            "Note: The old keys for profile 'dev' stay in "
+            "Removed the old keys for profile 'dev' from "
             '~/.aws/credentials [dev].'
         )
-
-    def test_old_keys_stay_removes_control_characters(self):
-        text = lines.keys_note(
-            KeysNote.OLD_KEYS_STAY, ('d\x1bev', '~/.aws/credentials [dev]')
-        )
-        assert '\x1b' not in text
 
     @pytest.mark.parametrize(
         'users, text',
@@ -98,3 +147,11 @@ class TestKeysError:
     def test_broken_pointer_is_the_config_error(self):
         refusal = Refuse(KeysErrorCode.BROKEN_POINTER, ('Bad name.',))
         assert keys_error(refusal, 'dev') == 'Bad name.'
+
+    def test_keys_not_removed(self):
+        assert keys_not_removed_error(
+            '~/.aws/credentials [dev]', PermissionError('Permission denied')
+        ) == (
+            "The old keys in ~/.aws/credentials [dev] couldn't be removed: "
+            'Permission denied. Remove them from that section yourself.'
+        )

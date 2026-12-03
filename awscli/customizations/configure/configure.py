@@ -175,7 +175,7 @@ class ConfigureCommand(BasicCommand):
             config_writer = ConfigFileWriter()
         self._config_writer = config_writer
         if keys is None:
-            keys = TypedKeys(session)
+            keys = TypedKeys(session, writer=config_writer)
         self._keys = keys
 
     def _needs_session_token(self, new_values):
@@ -254,9 +254,9 @@ class ConfigureCommand(BasicCommand):
             if saved is not None and saved.name is not None:
                 # The keys are in the credential daemon now, so nothing
                 # goes to ~/.aws/credentials: not the keys, and not the
-                # removal of an old session token, which stays with the old
-                # keys. Only the secret is there when the key ID prompt was
-                # kept.
+                # removal of an old session token, which goes with the old
+                # keys (TypedKeys.after_write). Only the secret is there
+                # when the key ID prompt was kept.
                 new_values.pop('aws_access_key_id', None)
                 del new_values['aws_secret_access_key']
                 new_values.pop('aws_session_token', None)
@@ -267,7 +267,7 @@ class ConfigureCommand(BasicCommand):
                 section = profile_to_section(profile)
                 new_values['__section__'] = section
             self._config_writer.update_config(new_values, config_filename)
-            self._keys.after_write(saved)
+            rc = self._keys.after_write(saved)
             if keys_file is not None and not typed.temporary:
                 print_keys_install_hint(
                     self._session,
@@ -280,6 +280,7 @@ class ConfigureCommand(BasicCommand):
             maybe_prompt_agent_toolkit(
                 self._session, parsed_globals, region=region
             )
+            return rc
         return 0
 
     def _resolve_configured_region(self, new_values):

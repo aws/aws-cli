@@ -16,6 +16,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     BrokenPointer,
     Pointer,
 )
+from tests.utils.credential_daemon.skips import (
+    skip_if_header_ends_at_first_bracket,
+)
 
 
 @pytest.fixture
@@ -105,6 +108,80 @@ class TestKeySection:
     def test_a_profile_in_neither_file_has_nothing(self, aws_files):
         result = profile_keys.key_section(botocore.session.Session(), 'ci')
         assert result == KeySection()
+
+
+class TestUneditable:
+    @pytest.mark.parametrize(
+        'text, uneditable',
+        [
+            (
+                '[dev]\naws_access_key_id = A\naws_secret_access_key = s\n',
+                set(),
+            ),
+            (
+                '  [dev]\naws_access_key_id = A\naws_secret_access_key = s\n',
+                {CREDENTIALS_FILE},
+            ),
+            (
+                '[dev]\nAWS_ACCESS_KEY_ID = A\naws_secret_access_key = s\n',
+                {CREDENTIALS_FILE},
+            ),
+            # A key name under an indented block: the writer would edit
+            # that line instead.
+            (
+                '[dev]\ns3 =\n    aws_access_key_id = x\n'
+                'aws_access_key_id = A\naws_secret_access_key = s\n',
+                {CREDENTIALS_FILE},
+            ),
+            # Only the pair's names count: a token under s3 isn't removed.
+            (
+                '[dev]\ns3 =\n    aws_session_token = x\n'
+                'aws_access_key_id = A\naws_secret_access_key = s\n',
+                set(),
+            ),
+            pytest.param(
+                '[dev]]\nregion = x\n'
+                '[dev]\naws_access_key_id = A\naws_secret_access_key = s\n',
+                {CREDENTIALS_FILE},
+                marks=skip_if_header_ends_at_first_bracket,
+            ),
+        ],
+    )
+    def test_sections_the_writer_cant_remove_keys_from(
+        self, aws_files, text, uneditable
+    ):
+        _, credentials = aws_files
+        credentials.write_text(text)
+        facts = profile_keys.read(botocore.session.Session(), 'dev')
+        assert facts.uneditable == uneditable
+
+    def test_a_config_file_section(self, aws_files):
+        config, credentials = aws_files
+        config.write_text(
+            '[profile dev]\nAWS_ACCESS_KEY_ID = A\naws_secret_access_key = s\n'
+        )
+        facts = profile_keys.read(botocore.session.Session(), 'dev')
+        assert facts.uneditable == {CONFIG_FILE}
+
+    def test_a_section_without_keys_isnt_checked(self, aws_files):
+        # Only the credentials file has keys; the config section, which
+        # the writer can't edit, has none to remove.
+        config, credentials = aws_files
+        config.write_text('  [profile dev]\nregion = x\n')
+        credentials.write_text(
+            '[dev]\naws_access_key_id = A\naws_secret_access_key = s\n'
+        )
+        facts = profile_keys.read(botocore.session.Session(), 'dev')
+        assert facts.uneditable == frozenset()
+
+    def test_a_reread_doesnt_check_the_writer(self, aws_files):
+        _, credentials = aws_files
+        credentials.write_text(
+            '  [dev]\naws_access_key_id = A\naws_secret_access_key = s\n'
+        )
+        facts = profile_keys.read(botocore.session.Session(), 'dev')
+        assert facts.uneditable == {CREDENTIALS_FILE}
+        assert profile_keys.reread(facts).uneditable == frozenset()
 
 
 class TestPaths:
@@ -290,6 +367,18 @@ class TestRead:
         config.write_text('[profile default]\nregion = x\n')
         result = profile_keys.read(botocore.session.Session(), 'default')
         assert result.config_section == 'profile default'
+
+
+class TestReread:
+    def test_reads_the_files_as_they_are_now(self, aws_files):
+        config, credentials = aws_files
+        credentials.write_text('[ci]\naws_access_key_id = AKIA\n')
+        before = profile_keys.read(botocore.session.Session(), 'ci')
+        config.write_text('[profile ci]\ncredential_daemon = keys.ci\n')
+        after = profile_keys.reread(before)
+        assert before.pointer.name is None
+        assert after.pointer.name == 'keys.ci'
+        assert (after.files, after.paths) == (before.files, before.paths)
 
     def test_source_users_from_the_credentials_file_count(self, aws_files):
         _, credentials = aws_files

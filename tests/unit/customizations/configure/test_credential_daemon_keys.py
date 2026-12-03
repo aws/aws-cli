@@ -55,6 +55,7 @@ class TestRead:
             config_headers=1,
             config_section='profile ci',
             files=files,
+            paths=files,
         )
         assert result.mfa_serial == DEVICE
 
@@ -65,7 +66,7 @@ class TestRead:
             CREDENTIALS_FILE: str(credentials),
             CONFIG_FILE: str(config),
         }
-        assert result == KeyFacts('ci', files=files)
+        assert result == KeyFacts('ci', files=files, paths=files)
         assert result.mfa_serial is None
 
     def test_none_is_the_default_profile(self, aws_files):

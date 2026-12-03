@@ -47,6 +47,7 @@ _QUESTIONS = {
         '{credentials_file}?\n'
         f'Programs will get temporary credentials, so some things stop '
         f'working (IAM calls without MFA, long presigned URLs).\n'
+        '{removal_line}'
         '{mfa_line}'
         f'Older AWS SDKs can\'t use this profile (see docs for a '
         f'workaround). [Y/n] '
@@ -94,10 +95,24 @@ SECTION_TEXTS = {
 def question(decision, credentials_file):
     """The storage question for ``decision``'s kind of credentials. The
     keys question names ``credentials_file`` (the setting as written, so
-    ``~`` shows), and says what an MFA device means when the keys would be
-    stored with one (``decision.mode.mfa_device``)."""
+    ``~`` shows), says which keys in the files a yes removes
+    (``decision.mode.replaces_file_keys``), and what an MFA device means
+    when the keys would be stored with one (``decision.mode.mfa_device``).
+    """
     kind = decision.mode.kind
     if kind is Kind.STATIC_KEYS:
+        removal_line = ''
+        if decision.mode.replaces_file_keys:
+            # The one question says what a yes removes, so there's no
+            # second prompt. For example, for keys in ~/.aws/credentials
+            # [dev]:
+            #   The keys for this profile in ~/.aws/credentials [dev] will
+            #   be removed.
+            removal_line = (
+                'The keys for this profile in '
+                f'{_shown(decision.mode.replaces_file_keys)} will be '
+                'removed.\n'
+            )
         mfa_line = ''
         if decision.mode.mfa_device:
             # The credential daemon keeps the keys' MFA device and serves
@@ -105,7 +120,9 @@ def question(decision, credentials_file):
             # until a person signs in.
             mfa_line = mfa_login_line('This profile has an MFA device', 'it')
         return _QUESTIONS[kind].format(
-            credentials_file=_shown(credentials_file), mfa_line=mfa_line
+            credentials_file=_shown(credentials_file),
+            removal_line=removal_line,
+            mfa_line=mfa_line,
         )
     return _QUESTIONS[kind]
 
@@ -309,13 +326,13 @@ def _install_hint(stored_unencrypted, only_link_missing=False):
 
 
 class KeysNote(enum.Enum):
-    """A line aws configure prints about access keys it kept in files
-    (``keys_note``)."""
+    """A line aws configure prints about access keys it kept in files or
+    removed from them (``keys_note``)."""
 
     # args: (credentials_file,)
     TEMPORARY_IN_FILES = 'temporary-in-files'
     # args: (profile, where)
-    OLD_KEYS_STAY = 'old-keys-stay'
+    REMOVED = 'removed'
     # args: (where, source_users)
     KEPT_FOR_SOURCE_USERS = 'kept-for-source-users'
     # args: (where, piece names)
@@ -341,9 +358,11 @@ def _temporary_in_files(credentials_file):
     )
 
 
-def _old_keys_stay(profile, where):
+def _removed(profile, where):
+    # Every delete prints a line, such as
+    #   Removed the old keys for profile 'dev' from ~/.aws/credentials [dev].
     return (
-        f"Note: The old keys for profile '{_shown(profile)}' stay in {where}."
+        f"Removed the old keys for profile '{_shown(profile)}' from {where}."
     )
 
 
@@ -381,7 +400,7 @@ def _and_list(words):
 
 _KEYS_NOTES = {
     KeysNote.TEMPORARY_IN_FILES: _temporary_in_files,
-    KeysNote.OLD_KEYS_STAY: _old_keys_stay,
+    KeysNote.REMOVED: _removed,
     KeysNote.KEPT_FOR_SOURCE_USERS: _kept_for_source_users,
     KeysNote.UNUSED_LEFT: _unused_left,
 }

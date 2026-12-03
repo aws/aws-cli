@@ -51,6 +51,9 @@ MAX_REPLY_LINE_BYTES = 64000
 # timeout covers the whole call (connecting, sending and reading).
 CONNECT_TIMEOUT = 1
 DEFAULT_TIMEOUT = 5
+# Past a call's deadline, how long the client still waits for the rest of
+# a line the credential daemon already started sending.
+LATE_LINE_TIMEOUT = 1
 
 
 _READ_SIZE = 64 * 1024
@@ -96,6 +99,13 @@ class _Connection:
         # Whether this call already read what was waiting after its
         # deadline. It does that at most once.
         self._drained = False
+        # Past the deadline: whether the client wasn't reading when it
+        # passed (it waited on the customer, or that read found data), when
+        # the wait for the rest of a started line ends, and whether that
+        # line was read. One line per call.
+        self._late_line_found = False
+        self._late_line_deadline = None
+        self._late_line_read = False
         # The current call's timeout, for the error message, and its
         # longest line.
         self._call_timeout = DEFAULT_TIMEOUT
@@ -223,6 +233,9 @@ class _Connection:
         if params is not None:
             request['params'] = params
         self._drained = False
+        self._late_line_found = False
+        self._late_line_deadline = None
+        self._late_line_read = False
         self._call_timeout = call_timeout
         self._max_line_bytes = max_line_bytes
         self._send(request, deadline)
@@ -233,6 +246,10 @@ class _Connection:
                 # keeps sending notifications can't hold the call open.
                 if time.monotonic() < deadline:
                     self._handle_notification(message, on_progress, deadline)
+                    if time.monotonic() >= deadline:
+                        # The deadline passed while the customer answered,
+                        # so a line started before that wasn't being read.
+                        self._late_line_found = True
                 continue
             return _result_from_reply(message)
 
@@ -273,10 +290,12 @@ class _Connection:
         # stops reading can't hold the call past the deadline.
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            if self._drain_once():
-                # The credential daemon answered while the client waited on the
-                # customer, such as with its own AUTH_TIMEOUT. Send nothing, so
-                # the next read shows that answer.
+            # The credential daemon may have answered while the client
+            # waited on the customer, such as with its own AUTH_TIMEOUT.
+            # Send nothing, so the next read shows that answer. It can
+            # already be in the buffer: one read can take a notification
+            # and the reply right behind it.
+            if self._buffer or self._drain_once():
                 return
             raise self._call_timed_out()
         self._sock.settimeout(remaining)
@@ -285,12 +304,7 @@ class _Connection:
         except socket.timeout as e:
             raise self._call_timed_out() from e
         except OSError as e:
-            raise CredentialDaemonConnectionError(
-                error_msg=(
-                    'Lost the connection to the credential daemon: '
-                    f'{_os_error(e)}'
-                )
-            ) from e
+            raise _lost_connection(e) from e
 
     def _call_timed_out(self):
         where = f' on {self._shown_path}' if self._shown_path else ''
@@ -338,6 +352,8 @@ class _Connection:
             if end != -1:
                 line = self._buffer[: end + 1]
                 self._buffer = self._buffer[end + 1 :]
+                if self._late_line_deadline is not None:
+                    self._late_line_read = True
                 return line
             if len(self._buffer) > limit:
                 raise CredentialDaemonProtocolError(
@@ -352,11 +368,9 @@ class _Connection:
                 # waited on the customer, such as with its own AUTH_TIMEOUT.
                 # Show that rather than saying the credential daemon didn't
                 # respond.
-                # Only once, so a daemon that keeps sending can't hold the call
-                # open.
-                if self._drain_once():
+                if not self._buffer and self._drain_once():
                     continue
-                raise self._call_timed_out()
+                remaining = self._late_line_time_left()
             self._sock.settimeout(remaining)
             try:
                 # Never reads past the limit, so a daemon that sends no
@@ -365,20 +379,34 @@ class _Connection:
             except socket.timeout as e:
                 raise self._call_timed_out() from e
             except OSError as e:
-                raise CredentialDaemonConnectionError(
-                    error_msg=(
-                        'Lost the connection to the credential daemon: '
-                        f'{_os_error(e)}'
-                    )
-                ) from e
+                raise _lost_connection(e) from e
             if not data:
-                raise CredentialDaemonProtocolError(
-                    error_msg=(
-                        'The credential daemon closed the connection before '
-                        'it sent a whole line.'
-                    )
-                )
+                raise _closed_mid_line()
             self._buffer += data
+
+    def _late_line_time_left(self):
+        # Past the deadline, the rest of a line the credential daemon sent
+        # while the client wasn't reading gets up to LATE_LINE_TIMEOUT
+        # more. For example, an AUTH_TIMEOUT reply sent in two writes, or
+        # longer than one read, while the customer pastes a code: its
+        # start came while the client waited on the customer, so the CLI
+        # shows the credential daemon's error, not "didn't respond". A line
+        # the client was already reading when the deadline passed, such as
+        # from a daemon that sends a byte at a time, gets no more time.
+        # Only one line per call gets it, so a daemon that keeps sending
+        # can't hold the call open.
+        if (
+            not self._buffer
+            or not self._late_line_found
+            or self._late_line_read
+        ):
+            raise self._call_timed_out()
+        if self._late_line_deadline is None:
+            self._late_line_deadline = time.monotonic() + LATE_LINE_TIMEOUT
+        remaining = self._late_line_deadline - time.monotonic()
+        if remaining <= 0:
+            raise self._call_timed_out()
+        return remaining
 
     def _read_size(self):
         return max(
@@ -391,14 +419,40 @@ class _Connection:
         if self._drained:
             return False
         self._drained = True
-        return self._read_waiting()
+        found = self._read_waiting()
+        self._late_line_found = self._late_line_found or found
+        return found
 
     def _read_waiting(self):
         # Reads what the credential daemon already sent, without waiting.
+        # A closed or reset connection says so, as before the deadline:
+        # for example, a daemon that restarts while the customer is in
+        # the browser closed the connection, it didn't fail to respond.
         self._sock.settimeout(0)
         try:
             data = self._sock.recv(self._read_size())
-        except OSError:
+        except BlockingIOError:
             return False
+        except OSError as e:
+            raise _lost_connection(e) from e
+        if not data:
+            raise _closed_mid_line()
         self._buffer += data
-        return bool(data)
+        return True
+
+
+def _lost_connection(error):
+    return CredentialDaemonConnectionError(
+        error_msg=(
+            f'Lost the connection to the credential daemon: {_os_error(error)}'
+        )
+    )
+
+
+def _closed_mid_line():
+    return CredentialDaemonProtocolError(
+        error_msg=(
+            'The credential daemon closed the connection before it sent a '
+            'whole line.'
+        )
+    )

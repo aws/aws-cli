@@ -377,12 +377,9 @@ class TestNoFallback:
                 None,
                 CredentialDaemonCredentialNotFoundError,
                 'The credential daemon has no credential named '
-                "'dev'. Run aws login --profile dev to sign in again, or "
-                'remove credential_daemon from the profile and run aws '
-                'configure set credential_storage file --profile dev and then '
-                'aws configure --profile dev to enter its keys. The '
-                'credential '
-                'daemon said: No credential named dev',
+                "'dev'. Run aws login --profile dev to sign in again, or run "
+                'aws configure --profile dev to enter its keys again. The '
+                'credential daemon said: No credential named dev',
             ),
         ],
     )
@@ -882,123 +879,42 @@ class TestErrorAdviceByKind:
         name = 'ci' if profile == 'ci' else 'acme'
         assert str(e.value) == (
             f"The credential daemon has no credential named '{name}'. Run "
-            f'aws login --profile {profile} to sign in again, or remove '
-            'credential_daemon from the profile and run aws configure set '
-            f'credential_storage file --profile {profile} and then aws '
-            f'configure --profile {profile} to enter its keys. The '
+            f'aws login --profile {profile} to sign in again, or run aws '
+            f'configure --profile {profile} to enter its keys again. The '
             f'credential daemon said: No credential named {name}'
         )
 
-    def test_not_found_with_the_variable_says_to_use_it_for_files(
-        self, fake, aws_dir, no_host_credentials, monkeypatch
+    @pytest.mark.parametrize(
+        'environ, credentials',
+        [
+            ({'AWS_CREDENTIAL_STORAGE': 'daemon'}, ''),
+            ({}, '[ci]\ncredential_storage = daemon\n'),
+            ({}, '[ci]\ncredential_storage = file\n'),
+        ],
+    )
+    def test_not_found_advice_is_the_same_whatever_sets_the_storage(
+        self,
+        fake,
+        aws_dir,
+        no_host_credentials,
+        monkeypatch,
+        environ,
+        credentials,
     ):
-        # AWS_CREDENTIAL_STORAGE=daemon wins over credential_storage in the
-        # profile, so 'aws configure set credential_storage file' would
-        # change nothing: aws configure would store the keys in the
-        # credential daemon again.
-        write_config(aws_dir, self.KEYS_CONFIG)
-        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'daemon')
+        # aws configure stores the keys under the name the profile has, or
+        # moves them to files when the storage says file, so one command
+        # works whichever setting decides.
+        write_config(aws_dir, self.KEYS_CONFIG, credentials=credentials)
+        for name, value in environ.items():
+            monkeypatch.setenv(name, value)
         with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
             cli_session(profile='ci').get_credentials()
         assert str(e.value) == (
             "The credential daemon has no credential named 'ci'. Run aws "
-            'login --profile ci to sign in again, or remove '
-            'credential_daemon from the profile and run aws configure '
-            '--profile ci with AWS_CREDENTIAL_STORAGE=file to enter its '
-            'keys. The credential daemon said: No credential named ci'
+            'login --profile ci to sign in again, or run aws configure '
+            '--profile ci to enter its keys again. The credential daemon '
+            'said: No credential named ci'
         )
-
-    def test_not_found_with_storage_in_the_credentials_file_says_so(
-        self, fake, aws_dir, no_host_credentials
-    ):
-        # The credentials file wins over the config file, where aws
-        # configure set writes credential_storage, so the advice names the
-        # section to change instead.
-        write_config(
-            aws_dir,
-            """
-                [profile ci]
-                credential_daemon = ci
-            """,
-            credentials="""
-                [ci]
-                credential_storage = Daemon
-            """,
-        )
-        with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
-            cli_session(profile='ci').get_credentials()
-        assert str(e.value) == (
-            "The credential daemon has no credential named 'ci'. Run aws "
-            'login --profile ci to sign in again, or remove '
-            'credential_daemon from the profile, set credential_storage = '
-            f"file in {aws_dir / 'credentials'} [ci], and then run aws "
-            'configure --profile ci to enter its keys. The credential '
-            'daemon said: No credential named ci'
-        )
-
-    def test_reauth_without_a_source_with_the_variable(
-        self, fake, aws_dir, no_host_credentials, monkeypatch
-    ):
-        fake.seed('ci', kind=KIND_SSO, principal=None, status=NO_SESSION)
-        write_config(aws_dir, self.KEYS_CONFIG)
-        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'daemon')
-        fake.fail_next('credential/list', 'INTERNAL', 'busy')
-        with pytest.raises(CredentialDaemonReauthRequiredError) as e:
-            cli_session(profile='ci').get_credentials()
-        assert (
-            'Run aws login --profile ci to sign in again, or remove '
-            'credential_daemon from the profile and run aws configure '
-            '--profile ci with AWS_CREDENTIAL_STORAGE=file to enter its '
-            'keys. The credential daemon said:'
-        ) in str(e.value)
-
-    def test_not_found_with_both_settings_in_the_credentials_file(
-        self, fake, aws_dir, no_host_credentials
-    ):
-        # Where the name came from comes first, then the files way names
-        # the same section for credential_storage.
-        write_config(
-            aws_dir,
-            """
-                [profile ci]
-                credential_daemon = ci
-            """,
-            credentials="""
-                [ci]
-                credential_daemon = other
-                credential_storage = daemon
-            """,
-        )
-        with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
-            cli_session(profile='ci').get_credentials()
-        path = aws_dir / 'credentials'
-        assert str(e.value) == (
-            "The credential daemon has no credential named 'other' (set by "
-            f'credential_daemon in {path} [ci]). Remove it there, or run '
-            'aws login --profile ci to sign in again, or remove '
-            'credential_daemon from the profile, set credential_storage = '
-            f'file in {path} [ci], and then run aws configure --profile ci '
-            'to enter its keys. The credential daemon said: No credential '
-            'named other'
-        )
-
-    def test_file_storage_in_the_credentials_file_keeps_the_command(
-        self, fake, aws_dir, no_host_credentials
-    ):
-        write_config(
-            aws_dir,
-            self.KEYS_CONFIG,
-            credentials="""
-                [ci]
-                credential_storage = file
-            """,
-        )
-        with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
-            cli_session(profile='ci').get_credentials()
-        assert (
-            'run aws configure set credential_storage file --profile ci and '
-            'then aws configure --profile ci to enter its keys'
-        ) in str(e.value)
 
     def test_not_found_names_the_credentials_file_that_set_the_name(
         self, fake, aws_dir, no_host_credentials
@@ -1023,10 +939,8 @@ class TestErrorAdviceByKind:
             "The credential daemon has no credential named 'other' (set by "
             f"credential_daemon in {aws_dir / 'credentials'} [ci]). Remove "
             "it there, or run aws login --profile ci to sign in again, or "
-            'remove credential_daemon from the profile and run aws '
-            'configure set credential_storage file --profile ci and then '
-            'aws configure --profile ci to enter its keys. The credential '
-            'daemon said: No credential named other'
+            'run aws configure --profile ci to enter its keys again. The '
+            'credential daemon said: No credential named other'
         )
 
     def test_not_found_for_a_name_in_the_config_file_is_unchanged(
@@ -1137,11 +1051,8 @@ class TestErrorAdviceByKind:
             ),
             (
                 'aws_iam_user',
-                'To use files for it, remove credential_daemon from the '
-                'profile and run aws configure set credential_storage file '
-                '--profile ci and then aws configure --profile ci to enter '
-                'its keys. Or run aws configure --profile NEW-NAME to store '
-                'them in a new profile.',
+                'Run aws configure --profile ci to enter its keys again. To '
+                'use an MFA device with them, set mfa_serial first.',
             ),
         ],
     )
@@ -1215,10 +1126,8 @@ class TestErrorAdviceByKind:
         )
         assert str(e.value) == (
             f"The credential for profile '{profile}' can't be used{why}. Run "
-            f"aws login --profile {profile} to sign in again, or remove "
-            'credential_daemon from the profile and run aws configure set '
-            f'credential_storage file --profile {profile} and then aws '
-            f'configure --profile {profile} to enter its keys. The '
+            f"aws login --profile {profile} to sign in again, or run aws "
+            f'configure --profile {profile} to enter its keys again. The '
             f"credential daemon said: credential '{name}' requires "
             're-authentication (complete SSO sign-in in a browser)'
         )
@@ -2338,16 +2247,11 @@ class TestProfileNamesWithSpacesInCommands:
     COMMANDS = {
         None: [
             "aws login --profile 'my dev' to sign in again",
-            "aws configure set credential_storage file --profile 'my dev' and then",
             "aws configure --profile 'my dev' to enter its keys",
         ],
         'aws_login': ["aws login --profile 'my dev' to sign in again"],
         'aws_idc_sso': ["aws sso login --profile 'my dev' to sign in"],
-        'aws_iam_user': [
-            "aws configure set credential_storage file --profile 'my dev' and then",
-            "aws configure --profile 'my dev' to enter its keys",
-            'aws configure --profile NEW-NAME to store them',
-        ],
+        'aws_iam_user': ["aws configure --profile 'my dev' to enter its keys"],
     }
 
     # Access keys that ask again hold an MFA device, so the advice starts
@@ -2433,10 +2337,8 @@ class TestProfileNamesInMessages:
                 None,
                 "The credential for profile 'dev[2K' can't be used, and the "
                 "CLI couldn't ask the credential daemon how it was stored. "
-                "Run aws login --profile 'dev[2K' to sign in again, or remove "
-                'credential_daemon from the profile and run aws configure '
-                "set credential_storage file --profile 'dev[2K' and then "
-                "aws configure --profile 'dev[2K' to enter its keys.",
+                "Run aws login --profile 'dev[2K' to sign in again, or run "
+                "aws configure --profile 'dev[2K' to enter its keys again.",
             ),
             (
                 'aws_login',
@@ -2495,10 +2397,8 @@ class TestProfileNamesInMessages:
         [
             (
                 None,
-                "Run aws login --profile 'dev[2K' to sign in again, or remove "
-                'credential_daemon from the profile and run aws configure '
-                "set credential_storage file --profile 'dev[2K' and then "
-                "aws configure --profile 'dev[2K' to enter its keys.",
+                "Run aws login --profile 'dev[2K' to sign in again, or run "
+                "aws configure --profile 'dev[2K' to enter its keys again.",
             ),
             (
                 'aws_idc_sso',
@@ -2508,11 +2408,8 @@ class TestProfileNamesInMessages:
             ),
             (
                 'aws_iam_user',
-                'To use files for it, remove credential_daemon from the '
-                'profile and run aws configure set credential_storage file '
-                "--profile 'dev[2K' and then aws configure --profile "
-                "'dev[2K' to enter its keys. Or run aws configure --profile "
-                'NEW-NAME to store them in a new profile.',
+                "Run aws configure --profile 'dev[2K' to enter its keys "
+                'again. To use an MFA device with them, set mfa_serial first.',
             ),
         ],
     )

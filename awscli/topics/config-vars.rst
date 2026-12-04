@@ -516,16 +516,16 @@ in plaintext files under ``~/.aws``. Two profile settings control it:
     ``sso_role_name``: commands ignore this setting for it. ``aws login`` adds
     this setting when a session moves into the credential daemon. It removes
     the setting when the session moves back to files. ``aws configure`` adds
-    it when it stores a profile's access keys in the credential daemon.
+    it when it stores a profile's access keys in the credential daemon, and
+    removes it when it moves them back to files.
 
 ``credential_storage``
     Where the profile's next ``aws login`` session goes, or the access keys
     you enter with ``aws configure``: ``daemon`` for the credential daemon,
     or ``file`` for files under ``~/.aws``. Other access keys and SSO tokens
     stay in files. ``aws configure`` writes access keys to files, even when
-    the profile uses the credential daemon, for a profile that already has
-    ``credential_daemon`` (they aren't used while it's set) and for a profile
-    that gets its credentials another way (see below).
+    the profile uses the credential daemon, for a profile that gets its
+    credentials another way (see below).
 
 Like other profile settings, the AWS CLI reads both settings from the config
 file and the shared credentials file, and the shared credentials file's value
@@ -583,13 +583,44 @@ with an MFA device, set ``mfa_serial`` on the profile before you run
 The credential daemon then gives the profile credentials only during an MFA
 session, which ``aws configure mfa-login`` starts. The device is fixed once
 the keys are stored: setting another ``mfa_serial`` later doesn't change it.
-To use another device, set ``mfa_serial`` on a new profile and enter the keys
-there. With ``AWS_CREDENTIAL_STORAGE=daemon``, ``aws configure`` stores the
-keys with the device without asking. Example::
+To use another device, set ``mfa_serial`` and enter the keys again. With
+``AWS_CREDENTIAL_STORAGE=daemon``, ``aws configure`` stores the keys with the
+device without asking. Example::
 
   $ aws configure set mfa_serial arn:aws:iam::123456789012:mfa/user --profile dev
   $ aws configure --profile dev
   $ aws configure mfa-login --profile dev
+
+For a profile that already has ``credential_daemon``, ``aws configure``
+asks nothing. With ``credential_storage = daemon``, or neither setting, the
+access key ID and secret access key you enter replace the keys the AWS CLI
+stored there (rotation), also for other profiles that name the same
+credential. The credential daemon asks you to approve the replace first;
+after you approve, run the same command again with the same keys.
+``aws configure`` refuses temporary keys, one key on its own, a credential
+that holds a sign-in such as ``aws login``'s, and access keys another tool
+stored. When the credential daemon doesn't have the credential,
+the keys are stored under that name. With ``credential_storage = file``,
+``aws configure`` moves the profile back to files when you enter both keys:
+it writes them to ``~/.aws/credentials``, removes ``credential_daemon``, and
+removes the old keys from the credential daemon, unless another profile names
+them or the AWS CLI didn't store them. It checks first that the keys are in
+the credentials file the AWS CLI reads; if they aren't, for example because
+``AWS_SHARED_CREDENTIALS_FILE`` holds ``$HOME``, which the write doesn't
+expand, the profile keeps ``credential_daemon`` and its keys in the credential
+daemon, the AWS CLI says where the keys went, and it exits with 1. Once the
+profile uses files, if the old keys can't be removed because the credential
+daemon needs your approval or the removal fails, the AWS CLI says so and exits
+with 1; with no credential daemon running here, it notes the copy left behind
+and exits with 0. Example::
+
+  $ aws configure set credential_storage file --profile dev
+  $ aws configure --profile dev
+
+When a profile with no ``credential_daemon`` stores its keys and the
+credential daemon already has its name (such as ``keys.dev``), the keys
+replace it only if the AWS CLI stored it and no profile names it; otherwise
+``aws configure`` refuses.
 
 A profile with ``sso_session`` or ``sso_start_url`` and neither
 ``sso_account_id`` nor ``sso_role_name`` keeps its own credentials in files.

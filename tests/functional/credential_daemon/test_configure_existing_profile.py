@@ -22,10 +22,6 @@ from awscli.customizations.configure.credential_daemon_keys import (
 )
 from awscli.customizations.configure.set import ConfigureSetCommand
 from awscli.customizations.configure.writer import ConfigFileWriter
-from awscli.customizations.credential_daemon.advice import (
-    files_storage_override,
-    keys_advice,
-)
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
@@ -579,98 +575,6 @@ class TestSavedDaemon:
         assert (read(home, 'config'), read(home, 'credentials')) == before
 
 
-class TestFollowingTheKeysAdvice:
-    """The keys advice's way to files works when credential_storage =
-    daemon is saved: removing credential_daemon alone stores the keys in
-    the credential daemon again."""
-
-    CONFIG = '[profile dev]\ncredential_storage = daemon\n'
-
-    def given(self, fake, home):
-        fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
-        # As the advice says: credential_daemon = keys.dev is removed.
-        write(home, 'config', self.CONFIG)
-
-    def test_the_advice_sets_credential_storage_to_file(self):
-        assert (
-            'aws configure set credential_storage file --profile dev and then '
-            'aws configure --profile dev to enter its keys'
-        ) in keys_advice('dev')
-
-    def test_removing_credential_daemon_alone_doesnt_use_files(
-        self, fake, home, capsys
-    ):
-        self.given(fake, home)
-        run = configure(fake, capsys, **new_pair())
-        assert run.rc == 253
-        assert "already has a credential named 'keys.dev'" in run.err
-        assert read(home, 'credentials') == ''
-
-    def test_setting_credential_storage_to_file_then_uses_files(
-        self, fake, home, capsys
-    ):
-        self.given(fake, home)
-        rc = ConfigureSetCommand(Session(profile='dev'))(
-            ['credential_storage', 'file'], GLOBALS
-        )
-        assert rc == 0
-        run = configure(fake, capsys, **new_pair())
-        assert run.rc == 0
-        assert run.question is None
-        assert bootstraps(fake) == []
-        assert read(home, 'credentials') == (
-            f'[dev]\naws_access_key_id = {NEW_ID}\n'
-            f'aws_secret_access_key = {NEW_SECRET}\n'
-        )
-        assert read(home, 'config') == (
-            '[profile dev]\ncredential_storage = file\n'
-        )
-
-
-class TestFollowingTheAdviceWhenStorageIsSetElsewhere:
-    """The keys advice's way to files works when aws configure set can't
-    change the storage: AWS_CREDENTIAL_STORAGE=daemon, or credential_storage
-    = daemon in ~/.aws/credentials."""
-
-    def test_the_variable(self, fake, home, capsys):
-        fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
-        write(home, 'config', '[profile dev]\ncredential_storage = daemon\n')
-        with mock.patch.dict('os.environ', AWS_CREDENTIAL_STORAGE='daemon'):
-            advice = keys_advice(
-                'dev', files_storage_override('~/.aws/credentials', 'dev')
-            )
-        assert (
-            'run aws configure --profile dev with AWS_CREDENTIAL_STORAGE=file '
-            'to enter its keys'
-        ) in advice
-        run = configure(
-            fake,
-            capsys,
-            environ={'AWS_CREDENTIAL_STORAGE': 'file'},
-            **new_pair(),
-        )
-        assert run.rc == 0
-        assert bootstraps(fake) == []
-        assert NEW_SECRET in read(home, 'credentials')
-
-    def test_the_credentials_file(self, fake, home, capsys):
-        fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
-        write(home, 'config', '[profile dev]\ncredential_storage = daemon\n')
-        write(home, 'credentials', '[dev]\ncredential_storage = daemon\n')
-        advice = keys_advice(
-            'dev', files_storage_override('~/.aws/credentials', 'dev')
-        )
-        assert (
-            'set credential_storage = file in ~/.aws/credentials [dev], and '
-            'then run aws configure --profile dev to enter its keys'
-        ) in advice
-        write(home, 'credentials', '[dev]\ncredential_storage = file\n')
-        run = configure(fake, capsys, **new_pair())
-        assert run.rc == 0
-        assert bootstraps(fake) == []
-        assert NEW_SECRET in read(home, 'credentials')
-
-
 class TestInterrupted:
     def test_a_store_that_fails_after_the_question_changes_no_file(
         self, fake, home, capsys
@@ -1036,9 +940,6 @@ class TestOtherSources:
             'source_profile = base\n',
             '[profile dev]\ncredential_process = /bin/creds\n',
             '[profile dev]\nlogin_session = arn:aws:sts::1:assumed-role/a/b\n',
-            # A credential_daemon pointer: replacing keys there comes later.
-            '[profile dev]\ncredential_daemon = keys.dev\n',
-            '[profile dev]\ncredential_daemon = login.dev\n',
         ],
     )
     @pytest.mark.parametrize(

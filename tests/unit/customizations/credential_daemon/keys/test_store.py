@@ -14,7 +14,10 @@ from awscli.customizations.credential_daemon.keys.store import (
     KeysDaemonDown,
     KeysStore,
     NameTaken,
+    Removal,
+    ReplaceApprovalNeeded,
     StoreFailed,
+    remove_cli_keys,
 )
 from awscli.customizations.credential_daemon.messages import (
     daemon_down_message,
@@ -51,6 +54,9 @@ class FakeClient:
 
     def store_keys(self, *args, **kwargs):
         self._call('store_keys', *args, **kwargs)
+
+    def remove(self, name):
+        self._call('remove', name)
 
     def mark_created_by_cli(self, name):
         self._call('mark_created_by_cli', name)
@@ -150,3 +156,93 @@ class TestErrors:
         with pytest.raises(NameTaken) as e:
             store_new(client)
         assert "profile 'c i'" in keys_error(e.value, 'c\ri')
+
+
+CLI_KEYS = {
+    'credential': 'keys.ci',
+    'source': 'aws_iam_user',
+    'tags': {'created-by': 'aws-cli'},
+}
+
+
+class TestReplace:
+    def test_stores_over_the_name_then_tags_it_with_no_list(self):
+        client = FakeClient()
+        KeysStore(client).replace('keys.ci', KEY_ID, SECRET, device=DEVICE)
+        assert client.calls == [
+            (
+                'store_keys',
+                ('keys.ci', KEY_ID, SECRET, DEFAULT_REGION),
+                {'mfa_serial': DEVICE},
+            ),
+            ('mark_created_by_cli', ('keys.ci',), {}),
+        ]
+
+    def test_an_approval_says_to_run_it_again(self):
+        approval = CredentialDaemonApprovalRequiredError(
+            error_msg='Replacing keys.ci needs approval',
+            data={'remediation': 'Approve request req-1.'},
+        )
+        client = FakeClient(errors={'store_keys': approval})
+        with pytest.raises(ReplaceApprovalNeeded) as e:
+            KeysStore(client).replace('keys.ci', KEY_ID, SECRET)
+        assert keys_error(e.value, 'ci').endswith(
+            'After you approve, run this command again with the same keys.'
+        )
+
+    @pytest.mark.parametrize(
+        'error, raised',
+        [
+            (
+                CredentialDaemonNotRunningError(error_msg='down'),
+                KeysDaemonDown,
+            ),
+            (CredentialDaemonError(error_msg='refused'), StoreFailed),
+        ],
+    )
+    def test_other_errors(self, error, raised):
+        client = FakeClient(errors={'store_keys': error})
+        with pytest.raises(raised):
+            KeysStore(client).replace('keys.ci', KEY_ID, SECRET)
+
+
+class TestRows:
+    def test_listed_once(self):
+        client = FakeClient(rows=[CLI_KEYS])
+        store = KeysStore(client)
+        assert store.rows() is store.rows()
+        assert [c[0] for c in client.calls] == ['list_credentials']
+
+    def test_daemon_down(self):
+        client = FakeClient(
+            errors={
+                'list_credentials': CredentialDaemonNotRunningError(
+                    error_msg='down'
+                )
+            }
+        )
+        with pytest.raises(KeysDaemonDown):
+            KeysStore(client).rows()
+
+
+class TestRemoveCliKeys:
+    def test_removes_the_clis_keys(self):
+        client = FakeClient(rows=[CLI_KEYS])
+        assert remove_cli_keys(client, 'keys.ci') is Removal.REMOVED
+        assert client.calls[-1] == ('remove', ('keys.ci',), {})
+
+    @pytest.mark.parametrize(
+        'row',
+        [
+            {**CLI_KEYS, 'tags': {}},
+            {**CLI_KEYS, 'source': 'aws_login'},
+        ],
+    )
+    def test_keeps_anything_else(self, row):
+        client = FakeClient(rows=[row])
+        assert remove_cli_keys(client, 'keys.ci') is Removal.KEPT
+        assert 'remove' not in [c[0] for c in client.calls]
+
+    def test_a_missing_name(self):
+        client = FakeClient()
+        assert remove_cli_keys(client, 'keys.ci') is Removal.MISSING

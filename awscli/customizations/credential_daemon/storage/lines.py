@@ -24,6 +24,7 @@ from awscli.customizations.credential_daemon.messages import (
     join_names,
     quoted_names,
     sso_without_role_reason,
+    uses_phrase,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
@@ -194,23 +195,10 @@ def storage_line(choice, in_terminal, socket_present):
     if choice.kind is Kind.STATIC_KEYS:
         if choice.storage is not Storage.DAEMON:
             return None
-        device = choice.decision.mode.mfa_device
-        if not device:
-            return f'Stored in the {CREDENTIAL_DAEMON}.'
-        # Keys stored with a device serve nothing until an MFA session
-        # starts, so the line names the command that starts one, ready to
-        # paste, as switch_command does. For example, aws configure
-        # --profile dev with
-        #   mfa_serial = arn:aws:iam::111122223333:mfa/dev
-        # ends with
-        #   Stored in the credential daemon with MFA device
-        #   arn:aws:iam::111122223333:mfa/dev.
-        #   To start an MFA session: aws configure mfa-login --profile dev
-        return (
-            f'Stored in the {CREDENTIAL_DAEMON} with MFA device '
-            f'{_shown(device)}.\n'
-            'To start an MFA session: aws configure mfa-login --profile '
-            f'{command_arg(choice.profile)}'
+        return _keys_stored_line(
+            f'Stored in the {CREDENTIAL_DAEMON}',
+            choice.profile,
+            choice.decision.mode.mfa_device,
         )
     if choice.storage is Storage.DAEMON:
         return f'Credentials are stored in the {CREDENTIAL_DAEMON}.'
@@ -233,6 +221,36 @@ def storage_line(choice, in_terminal, socket_present):
             f'{switch_command(choice.target)}'
         )
     return plaintext
+
+
+def keys_replaced_line(profile, device):
+    """The lines after aws configure replaced ``profile``'s keys in the
+    credential daemon, stored with MFA ``device`` (None for none)."""
+    return _keys_stored_line(
+        f"Replaced the keys for profile '{_shown(profile)}' in the "
+        f'{CREDENTIAL_DAEMON}',
+        profile,
+        device,
+    )
+
+
+def _keys_stored_line(start, profile, device):
+    if not device:
+        return f'{start}.'
+    # Keys stored with a device serve nothing until an MFA session
+    # starts, so the line names the command that starts one, ready to
+    # paste, as switch_command does. For example, aws configure
+    # --profile dev with
+    #   mfa_serial = arn:aws:iam::111122223333:mfa/dev
+    # ends with
+    #   Stored in the credential daemon with MFA device
+    #   arn:aws:iam::111122223333:mfa/dev.
+    #   To start an MFA session: aws configure mfa-login --profile dev
+    return (
+        f'{start} with MFA device {_shown(device)}.\n'
+        'To start an MFA session: aws configure mfa-login --profile '
+        f'{command_arg(profile)}'
+    )
 
 
 def saved_line(choice, credentials_file):
@@ -337,6 +355,16 @@ class KeysNote(enum.Enum):
     KEPT_FOR_SOURCE_USERS = 'kept-for-source-users'
     # args: (where, piece names)
     UNUSED_LEFT = 'unused-left'
+    # args: (profile, credentials_file)
+    MOVED_TO_FILES = 'moved-to-files'
+    # args: (name,)
+    REMOVED_FROM_DAEMON = 'removed-from-daemon'
+    # args: (name, profiles that still name it)
+    STAYS_FOR_USERS = 'stays-for-users'
+    # args: (name,)
+    STAYS_NOT_CLI_KEYS = 'stays-not-cli-keys'
+    # args: (name, other profiles that name it)
+    SHARED_WITH = 'shared-with'
 
 
 def keys_where(file, section):
@@ -392,6 +420,44 @@ def _unused_left(where, names):
     )
 
 
+def _moved_to_files(profile, credentials_file):
+    return (
+        f"Moved profile '{_shown(profile)}' to files: its keys are in "
+        f'{_shown(credentials_file)}.'
+    )
+
+
+def _removed_from_daemon(name):
+    return f'Removed {_shown(name)} from the {CREDENTIAL_DAEMON}.'
+
+
+def _stays_for_users(name, users):
+    # Removing it would leave the other profiles with no credentials.
+    noun = 'profile' if len(users) == 1 else 'profiles'
+    return (
+        f'Note: {_shown(name)} stays in the {CREDENTIAL_DAEMON}: {noun} '
+        f'{uses_phrase(users)}.'
+    )
+
+
+def _stays_not_cli_keys(name):
+    # Such as login.dev, or keys another tool stored: the CLI removes only
+    # the keys it stored.
+    return f'Note: {_shown(name)} stays in the {CREDENTIAL_DAEMON}.'
+
+
+def _shared_with(name, users):
+    # The profiles that name the same credential use the new keys too.
+    if len(users) == 1:
+        who, verb, gets = 'profile', 'uses', 'it gets'
+    else:
+        who, verb, gets = 'profiles', 'use', 'they get'
+    return (
+        f'Note: {who} {join_names(users)} {verb} {_shown(name)} too, so '
+        f'{gets} these keys.'
+    )
+
+
 def _and_list(words):
     if len(words) == 1:
         return words[0]
@@ -403,6 +469,11 @@ _KEYS_NOTES = {
     KeysNote.REMOVED: _removed,
     KeysNote.KEPT_FOR_SOURCE_USERS: _kept_for_source_users,
     KeysNote.UNUSED_LEFT: _unused_left,
+    KeysNote.MOVED_TO_FILES: _moved_to_files,
+    KeysNote.REMOVED_FROM_DAEMON: _removed_from_daemon,
+    KeysNote.STAYS_FOR_USERS: _stays_for_users,
+    KeysNote.STAYS_NOT_CLI_KEYS: _stays_not_cli_keys,
+    KeysNote.SHARED_WITH: _shared_with,
 }
 
 

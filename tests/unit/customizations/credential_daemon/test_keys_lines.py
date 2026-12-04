@@ -3,6 +3,7 @@
 
 import pytest
 
+from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon.keys.actions import Refuse
 from awscli.customizations.credential_daemon.messages import (
     KeysErrorCode,
@@ -14,7 +15,11 @@ from awscli.customizations.credential_daemon.storage.decide import (
     Decision,
     StorageTarget,
 )
-from awscli.customizations.credential_daemon.storage.lines import KeysNote
+from awscli.customizations.credential_daemon.storage.lines import (
+    KeysNote,
+    keys_note,
+    keys_replaced_line,
+)
 from awscli.customizations.credential_daemon.storage.values import (
     Kind,
     Mode,
@@ -155,3 +160,41 @@ class TestKeysError:
             "The old keys in ~/.aws/credentials [dev] couldn't be removed: "
             'Permission denied. Remove them from that section yourself.'
         )
+
+
+class TestReplacedLine:
+    def test_without_a_device(self):
+        assert keys_replaced_line('dev', None) == (
+            "Replaced the keys for profile 'dev' in the credential daemon."
+        )
+
+    def test_with_a_device(self):
+        assert keys_replaced_line("my dev", 'arn:aws:iam::1:mfa/d') == (
+            "Replaced the keys for profile 'my dev' in the credential daemon "
+            'with MFA device arn:aws:iam::1:mfa/d.\n'
+            "To start an MFA session: aws configure mfa-login --profile "
+            f"{compat_shell_quote('my dev')}"
+        )
+
+
+class TestMoveLines:
+    def test_moved(self):
+        assert keys_note(
+            KeysNote.MOVED_TO_FILES, ('dev', '~/.aws/credentials')
+        ) == (
+            "Moved profile 'dev' to files: its keys are in "
+            '~/.aws/credentials.'
+        )
+
+    def test_stays_for_two_profiles(self):
+        assert keys_note(
+            KeysNote.STAYS_FOR_USERS, ('keys.dev', ('ci', 'ops'))
+        ) == (
+            "Note: keys.dev stays in the credential daemon: profiles 'ci' "
+            "and 'ops' still use it."
+        )
+
+    def test_names_lose_control_characters(self):
+        assert keys_note(
+            KeysNote.REMOVED_FROM_DAEMON, ('keys.dev\x1b[2J',)
+        ) == ('Removed keys.dev[2J from the credential daemon.')

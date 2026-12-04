@@ -14,6 +14,8 @@ import shlex
 import sys
 import time
 
+import colorama
+
 from awscli.customizations.amplifygen3.output import (
     NextStep,
     format_next_steps,
@@ -34,6 +36,11 @@ from awscli.customizations.amplifygen3.deploy._migration_step import (
     ended_epoch,
     seconds_since_start,
     timespan_seconds,
+)
+from awscli.customizations.amplifygen3.display import (
+    HEADING_STYLE,
+    SUCCESS_STYLE,
+    StatusStyler,
 )
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
@@ -246,9 +253,12 @@ class AmplifyDeployer:
     #: ``deploy`` can read the rollout state without listing aliases again.
     leader_alias_name = None
 
-    def __init__(self, api_client, progress_ticker_enabled=False):
+    def __init__(
+        self, api_client, progress_ticker_enabled=False, *, status_style=None
+    ):
         self._api = api_client
         self._progress_ticker_enabled = progress_ticker_enabled
+        self._status = status_style or StatusStyler()
         # Draws the spinner line. Always on: whether to draw at all is
         # `progress_ticker_enabled`, which the poll loop checks.
         self._ticker = Ticker(enabled=True)
@@ -316,8 +326,7 @@ class AmplifyDeployer:
             if status_line_due and status not in TERMINAL_STATES:
                 self._print_status(status, resp)
             for done_line in done_lines:
-                sys.stdout.write(done_line + '\n')
-                sys.stdout.flush()
+                self._status.write(done_line + '\n')
             if status_line_due and status in TERMINAL_STATES:
                 self._print_status(status, resp)
             last_status = status
@@ -442,8 +451,7 @@ class AmplifyDeployer:
         finished.sort(key=lambda item: ended_epoch(item[1]) or float('inf'))
         return [self._step_done_line(name, step) for name, step in finished]
 
-    @staticmethod
-    def _step_done_line(name, step):
+    def _step_done_line(self, name, step):
         """The one-line announcement for a finished ``step``."""
         # Only the migration step has a result beyond "it finished": how many
         # files it applied and how many it found already applied. A step that
@@ -461,7 +469,8 @@ class AmplifyDeployer:
                 if skipped:
                     parts.append(f'{skipped} skipped')
                 counts = f' ({", ".join(parts)})'
-        line = f'  {CHECK_MARK} {headline}'
+        check = self._status.style(CHECK_MARK, SUCCESS_STYLE)
+        line = f'  {check} {headline}'
         elapsed = timespan_seconds(step)
         if elapsed is not None:
             line += f' in {format_elapsed(elapsed)}'
@@ -490,13 +499,15 @@ class AmplifyDeployer:
             'IN_PROGRESS',
         ):
             return
+        check = self._status.style(CHECK_MARK, SUCCESS_STYLE)
+        cross = self._status.style(CROSS_MARK, colorama.Fore.RED)
         messages = {
             'QUEUED': f'  {IN_PROGRESS_MARK} Queued...',
             'IN_PROGRESS': f'  {IN_PROGRESS_MARK} In progress...',
-            'SUCCEEDED': f'  {CHECK_MARK} Deployment succeeded!',
-            'FAILED': f'  {CROSS_MARK} Deployment failed.',
-            'CANCELLED': f'  {CROSS_MARK} Deployment cancelled.',
-            'EXPIRED': f'  {CROSS_MARK} Deployment expired.',
+            'SUCCEEDED': f'  {check} Deployment succeeded!',
+            'FAILED': f'  {cross} Deployment failed.',
+            'CANCELLED': f'  {cross} Deployment cancelled.',
+            'EXPIRED': f'  {cross} Deployment expired.',
         }
         line = messages.get(status, f'  {status}')
         # On a failed terminal state, surface the machine-readable
@@ -514,8 +525,7 @@ class AmplifyDeployer:
             elapsed = self._deployment_elapsed(deployment)
             if elapsed is not None:
                 line += f' ({format_elapsed(elapsed)})'
-        sys.stdout.write(line + '\n')
-        sys.stdout.flush()
+        self._status.write(line + '\n')
 
     def _deployment_elapsed(self, deployment):
         """How long the deployment ran, in seconds, or ``None`` to say nothing.
@@ -599,7 +609,7 @@ class AmplifyDeployer:
         header = f'DeploymentID {deployment_id} created'
         if environment:
             header += f' in Environment {environment}'
-        header += '!'
+        header = self._status.style(header + '!', HEADING_STYLE)
         resolved = url is not None and is_final
         if url and (is_final or not pending_ok):
             visit = url
@@ -609,10 +619,9 @@ class AmplifyDeployer:
         else:
             visit = 'N/A'
         self.visit_url = url if visit == url else None
-        sys.stdout.write(
+        self._status.write(
             f'\n{header}\n  Visit:    {visit}\n  Monitor:  {console_link}\n'
         )
-        sys.stdout.flush()
         notes = [note] if note else []
         if not pending_ok and url and self._environment_url_unpublished:
             notes.append(URL_PROPAGATION_NOTE)

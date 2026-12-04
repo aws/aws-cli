@@ -84,6 +84,10 @@ from awscli.customizations.amplifygen3.deploy.uploader import (
     SourceUploader,
     format_symlink_notice,
 )
+from awscli.customizations.amplifygen3.display import (
+    SUCCESS_STYLE,
+    StatusStyler,
+)
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     AmplifyResourceNotFoundError,
@@ -793,6 +797,7 @@ class DeployCommand(AmplifyBaseCommand):
         """Deploy, print progress, and leave the ``--output`` document in
         ``self._result``: the created deployment with ``--no-wait``, else
         the final one plus its ``Readiness``."""
+        status_style = StatusStyler(getattr(parsed_globals, 'color', 'auto'))
         account_id = validate_aws_credentials(self._session, parsed_globals)
 
         # --allow-destroy can delete the backend, and with it every branch
@@ -1211,10 +1216,10 @@ class DeployCommand(AmplifyBaseCommand):
         # Same clock format as every other step line this command prints, so
         # "Files uploaded in 3.4s" sits beside "Built in 1m 04s" rather than
         # spelling out "seconds" on its own.
-        sys.stdout.write(
-            f'{CHECK_MARK} Files uploaded in {format_elapsed(upload_seconds)}\n'
+        check = status_style.style(CHECK_MARK, SUCCESS_STYLE)
+        status_style.write(
+            f'{check} Files uploaded in {format_elapsed(upload_seconds)}\n'
         )
-        sys.stdout.flush()
         deployment_source = {
             'ManualUploadSource': {
                 'SourceUploadId': upload_id,
@@ -1239,7 +1244,9 @@ class DeployCommand(AmplifyBaseCommand):
         # redrawing a line under a scrolling log.
         progress_ticker_enabled = progress_enabled() and not parsed_args.logs
         deployer = AmplifyDeployer(
-            api, progress_ticker_enabled=progress_ticker_enabled
+            api,
+            progress_ticker_enabled=progress_ticker_enabled,
+            status_style=status_style,
         )
 
         # The deployment details -- and, on a repeat deploy into an
@@ -1374,6 +1381,7 @@ class DeployCommand(AmplifyBaseCommand):
             visit_url=deployer.visit_url,
             has_backend=backend_status is not None,
             ca_bundle=self._session.get_config_variable('ca_bundle'),
+            status_style=status_style,
         )
         execution = migration_step(final_deployment) or {}
         if execution.get('AppliedMigrationNames'):

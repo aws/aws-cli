@@ -3590,7 +3590,7 @@ class LocalRunCommand(LocalBaseCommand):
         },
     ]
 
-    OUTPUT_OPTIONS = {'grouped': True}
+    OUTPUT_OPTIONS = {'grouped': True, 'colorize': True}
     REQUIRES_RUNTIME = True
 
     def _build_arg_table(self):

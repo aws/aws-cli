@@ -3,6 +3,7 @@
 """Asks once per profile where its credentials go, and says what a
 command writes and prints for the answer."""
 
+import contextlib
 import sys
 from dataclasses import dataclass
 
@@ -64,14 +65,32 @@ class Choice:
 
 
 def _in_a_terminal():
-    """Whether a person can see the question and answer it: it's written
-    to stdout and read from stdin, so both are terminals, as for aws
-    configure's region prompt."""
-    # For example, for a profile with nothing set,
+    """Whether a person can answer the question: stdin is a terminal, as
+    for aws login's other yes/no questions (``yes_no_choice``)."""
+    # stdout isn't checked, so a sign-in whose output is redirected still
+    # asks, on stderr (``_ask_storage_question``). For example, for a
+    # profile with nothing set,
     #   aws login --profile dev > out.txt
-    # asks nothing and uses the files. Checking stdin alone would print the
-    # question into out.txt and wait for an answer nobody sees.
-    return is_stdin_a_tty() and is_a_tty()
+    # asks where to store the credentials on the terminal. With stdin not a
+    # terminal, such as in cron, nothing is asked and the credentials go to
+    # files.
+    return is_stdin_a_tty()
+
+
+def _ask_storage_question(prompt, default):
+    """``yes_no_choice``, on stderr when stdout isn't a terminal."""
+    # The question and its "Invalid response" re-prompt go where the
+    # person answering sees them. For example, aws login --profile dev >
+    # out.txt shows the question on the terminal, and out.txt gets none
+    # of it. On stdout, the question would land in out.txt, the command
+    # would look hung, and Enter would save credential_storage = daemon
+    # without anyone seeing what was asked. A normal terminal keeps it on
+    # stdout, as aws login's other questions are. With stderr redirected
+    # too (aws login > out.txt 2> err.txt), it's still asked, on stderr.
+    if is_a_tty():
+        return yes_no_choice(prompt, default=default)
+    with contextlib.redirect_stdout(sys.stderr):
+        return yes_no_choice(prompt, default=default)
 
 
 class CredentialStorage:
@@ -96,7 +115,7 @@ class CredentialStorage:
         credential_daemon_client=None,
         environ=None,
         is_tty=_in_a_terminal,
-        ask=yes_no_choice,
+        ask=_ask_storage_question,
     ):
         self._session = session
         self._environ = environ
@@ -130,7 +149,8 @@ class CredentialStorage:
             return choice
         # A command that can't use the credential daemon for this sign-in,
         # such as aws login on a --redirect-port the credential daemon
-        # refuses, doesn't ask, and doesn't call the credential daemon.
+        # refuses, doesn't ask, and doesn't call the credential daemon here
+        # (its note checks the socket file only: ``would_ask``).
         if not decision.mode.may_ask or not self._is_tty():
             return Choice(decision, Storage.FILE, Source.DEFAULT)
         if not self._answers_for_question():
@@ -148,6 +168,25 @@ class CredentialStorage:
             raise KeyboardInterrupt from None
         storage = Storage.DAEMON if answer else Storage.FILE
         return Choice(decision, storage, Source.NEW_ANSWER)
+
+    def would_ask(self, decision):
+        """Whether ``choose`` could ask the storage question for
+        ``decision`` if its command could use the credential daemon:
+        nothing decides it, in a terminal, with a credential daemon socket
+        here. Prints nothing, and never calls the credential daemon."""
+        # For a sign-in that can't use the credential daemon, such as aws
+        # login --redirect-port 80, so it can say why it uses files. Only
+        # the storage question calls the credential daemon; notes never
+        # do. For example, with a hung credential daemon, aws login
+        # --profile dev --redirect-port 80 prints the note and opens the
+        # browser at once, instead of waiting for the call timeout first.
+        # So a stopped or hung credential daemon gets the note too, and a
+        # machine with no socket gets none.
+        return (
+            decision.storage is None
+            and self._is_tty()
+            and self._availability.socket_present()
+        )
 
     def files_choice(self, profile_name):
         """Files for ``profile_name``, without reading the setting or

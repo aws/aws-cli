@@ -12,6 +12,8 @@
 # language governing permissions and limitations under the License.
 from argparse import Namespace
 
+from botocore.exceptions import ConfigParseError
+
 from awscli.compat import StringIO
 from awscli.customizations.configure.list import ConfigureListCommand
 from awscli.testutils import mock, unittest
@@ -140,3 +142,159 @@ class TestConfigureListCommand(unittest.TestCase):
         self.configure_list(args=[], parsed_globals=parsed_globals)
         rendered = stream.getvalue()
         self.assertRegex(rendered, r'profile\s+: foo\s+: manual\s+: --profile')
+
+
+class TestTypeColumn(unittest.TestCase):
+    """The TYPE column lines up for a profile in the credential daemon,
+    and every other profile prints as before."""
+
+    DAEMON_PROFILE = {'credential_daemon': 'login.dev'}
+
+    def session(self, method, profile_config=None):
+        credentials = mock.Mock()
+        credentials.access_key = 'AKIAEXAMPLEEXAMPLEAKJU'
+        credentials.secret_key = 'secretEXAMPLEsecretBjsm'
+        credentials.method = method
+        session = FakeSession(
+            all_variables={'config_file': '/config/location'},
+            profile='dev',
+            config_file_vars={'region': 'us-west-2'},
+            credentials=credentials,
+        )
+        session.session_var_map = {
+            'region': ('region', 'AWS_DEFAULT_REGION'),
+            'profile': (None, ['AWS_PROFILE']),
+        }
+        session.full_config = {'profiles': {'dev': profile_config or {}}}
+        return session
+
+    def render(self, method, profile_config=None):
+        stream = StringIO()
+        ConfigureListCommand(self.session(method, profile_config), stream)(
+            args=[], parsed_globals=Namespace(profile='dev')
+        )
+        return stream.getvalue()
+
+    def printed_before_credentials(self, profile_config=None):
+        # What was printed when the credential lookup started, which can
+        # prompt, such as for an MFA code.
+        session = self.session('credential-daemon', profile_config)
+        stream = StringIO()
+        credentials = session.get_credentials()
+        seen = []
+
+        def get_credentials():
+            seen.append(stream.getvalue())
+            return credentials
+
+        session.get_credentials = get_credentials
+        ConfigureListCommand(session, stream)(
+            args=[], parsed_globals=Namespace(profile='dev')
+        )
+        return seen[0]
+
+    def test_credential_daemon_rows_line_up(self):
+        assert self.render('credential-daemon', self.DAEMON_PROFILE) == (
+            'NAME       : VALUE                    : TYPE              : LOCATION\n'
+            'profile    : dev                      : manual            : --profile\n'
+            'access_key : ****************AKJU     : credential-daemon : \n'
+            'secret_key : ****************Bjsm     : credential-daemon : \n'
+            'region     : us-west-2                : config-file       : /config/location\n'
+        )
+
+    def test_other_types_print_as_before(self):
+        assert self.render('iam-role') == (
+            'NAME       : VALUE                    : TYPE             : LOCATION\n'
+            'profile    : dev                      : manual           : --profile\n'
+            'access_key : ****************AKJU     : iam-role         : \n'
+            'secret_key : ****************Bjsm     : iam-role         : \n'
+            'region     : us-west-2                : config-file      : /config/location\n'
+        )
+
+    def test_longer_upstream_types_print_as_before(self):
+        # Only the credential daemon's type widens the column.
+        rendered = self.render('shared-credentials-file')
+        assert rendered.startswith(
+            'NAME       : VALUE                    : TYPE             : LOCATION\n'
+        )
+        assert (
+            'access_key : ****************AKJU     : shared-credentials-file : \n'
+        ) in rendered
+
+    def test_header_and_profile_print_before_the_credential_lookup(self):
+        # As upstream: a prompt during the lookup comes after them.
+        assert self.printed_before_credentials(self.DAEMON_PROFILE) == (
+            'NAME       : VALUE                    : TYPE              : LOCATION\n'
+            'profile    : dev                      : manual            : --profile\n'
+        )
+
+    def test_other_profiles_print_the_header_before_the_lookup(self):
+        assert self.printed_before_credentials() == (
+            'NAME       : VALUE                    : TYPE             : LOCATION\n'
+            'profile    : dev                      : manual           : --profile\n'
+        )
+
+    def test_a_daemon_profile_whose_keys_come_from_elsewhere_lines_up(self):
+        # The width comes from the profile's credential_daemon, before the
+        # lookup. For example, with AWS_ACCESS_KEY_ID set for the default
+        # profile, the env rows get the wider column.
+        assert self.render('env', self.DAEMON_PROFILE) == (
+            'NAME       : VALUE                    : TYPE              : LOCATION\n'
+            'profile    : dev                      : manual            : --profile\n'
+            'access_key : ****************AKJU     : env               : \n'
+            'secret_key : ****************Bjsm     : env               : \n'
+            'region     : us-west-2                : config-file       : /config/location\n'
+        )
+
+    def test_the_default_profile_lines_up_too(self):
+        session = self.session('credential-daemon')
+        session.profile = None
+        session.full_config = {'profiles': {'default': self.DAEMON_PROFILE}}
+        stream = StringIO()
+        ConfigureListCommand(session, stream)(args=[], parsed_globals=None)
+        assert stream.getvalue().startswith(
+            'NAME       : VALUE                    : TYPE              : LOCATION\n'
+        )
+
+    def test_a_config_that_cant_be_read_fails_after_the_header(self):
+        # The lookups raise the config's error, as before.
+        error = ConfigParseError(path='/config/location')
+
+        class UnreadableConfig(FakeSession):
+            @property
+            def full_config(self):
+                raise error
+
+            @full_config.setter
+            def full_config(self, value):
+                pass
+
+        session = UnreadableConfig(
+            all_variables={'config_file': '/config/location'}, profile='dev'
+        )
+        session.get_credentials = mock.Mock(side_effect=error)
+        stream = StringIO()
+        with self.assertRaises(ConfigParseError):
+            ConfigureListCommand(session, stream)(
+                args=[], parsed_globals=Namespace(profile='dev')
+            )
+        assert stream.getvalue() == (
+            'NAME       : VALUE                    : TYPE             : LOCATION\n'
+            'profile    : dev                      : manual           : --profile\n'
+        )
+
+    def test_a_failed_lookup_prints_the_rows_before_it(self):
+        # As before: the header and the profile row, then the error.
+        session = FakeSession(
+            all_variables={'config_file': '/config/location'}, profile='dev'
+        )
+        session.get_credentials = mock.Mock(side_effect=RuntimeError('boom'))
+        stream = StringIO()
+        with self.assertRaises(RuntimeError):
+            ConfigureListCommand(session, stream)(
+                args=[], parsed_globals=Namespace(profile='dev')
+            )
+        assert stream.getvalue() == (
+            'NAME       : VALUE                    : TYPE             : LOCATION\n'
+            'profile    : dev                      : manual           : --profile\n'
+        )

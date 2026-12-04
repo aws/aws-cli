@@ -192,12 +192,12 @@ class SSOStorageFlow:
             # The port is the only reason the question isn't asked, so the
             # customer is told, before the browser, how to get the choice.
             # For example, aws sso login --profile dev --redirect-port 80,
-            # with nothing saved and the credential daemon running. Not
-            # when files were chosen (a saved file or
-            # AWS_CREDENTIAL_STORAGE=file), when the credential daemon
-            # can't be used, or with no terminal: none of them would be
-            # asked. A profile already in the credential daemon got the
-            # port error above.
+            # with nothing saved and a credential daemon socket here,
+            # running or not. Not when files were chosen (a saved file or
+            # AWS_CREDENTIAL_STORAGE=file), with no credential daemon
+            # socket, or with no terminal: none of them would be asked. A
+            # profile already in the credential daemon got the port error
+            # above.
             uni_print(
                 f'{lines.redirect_port_files_note(redirect_port)}\n',
                 sys.stderr,

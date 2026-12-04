@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Installing and uninstalling aws-credential-daemon's system service on
-Linux."""
+"""Installing and uninstalling aws-credential-daemon on Linux."""
 
 import errno
 import fnmatch

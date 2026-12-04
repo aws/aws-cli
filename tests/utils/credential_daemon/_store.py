@@ -1,12 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The credential store: rows, tags, lookups and the credential/* reads and
-writes.
-
-A mixin of ``FakeCredentialDaemon`` (server.py), which holds the state
-it reads and the rest of the fake.
-"""
-
 import datetime
 
 from tests.utils.credential_daemon._protocol import (

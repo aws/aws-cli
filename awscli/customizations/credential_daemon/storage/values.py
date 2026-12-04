@@ -1,8 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The credential_storage setting's name and values, the call context a
-command decides with, the parse of one value, and what a command writes
-for its answer. Nothing here reads files or the environment."""
+"""The credential_storage setting's name and values."""
 
 from dataclasses import dataclass, field
 from enum import Enum

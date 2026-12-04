@@ -1,40 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The SEP's modeled provider test cases, run against the CLI's credential
-chain.
-
-``credential-daemon-provider-test-cases.json`` is copied from the SEP's
-test cases, including the change that has SDKs read ``credential_daemon``
-from the shared credentials file too (pending). Replace the file to pick up
-a newer SEP revision; ``test_the_copy_has_the_seps_60_cases`` counts every
-case, so one that is added or dropped shows up. Tests of CLI behavior the
-SEP doesn't model, such as which file wins when the two files differ, stay
-in ``test_provider.py``.
-
-Each case gets its own short temporary root (sun_path is short): ``HOME``,
-the config files, the link's targets and an ``env`` socket. Every socket is
-a scripted daemon that records whether it was dialed and answers the case's
-exchanges. The case resolves through the session's credential chain, with
-the container and instance metadata providers replaced by the case's next
-provider, AssumeRole stubbed, and the clock at the SEP's fixed "now".
-
-As the SEP's notes on implementation say:
-
-* ``appliesTo`` cases that don't list botocore (the JVM system property
-  ones) are skipped.
-* ``requiresCredentialRefresh`` cases run and are expected failures until
-  the CLI adopts the Credential Refresh SEP: botocore refreshes expired
-  credentials before use, and has no way to mark credentials rejected.
-* After a failed credential/get the CLI also calls credential/list, to
-  advise how to sign in again; that call is allowed after the case's one
-  request.
-* ``featureIds`` are compared as a set, as botocore records them. Without
-  ``CREDENTIAL_DAEMON`` in the user agent's feature table, ``Aq`` isn't
-  expected.
-* Where the CLI's existing behavior differs from a case's outcome
-  (``DIFFERENCES``), the case is an expected failure, with the reason.
-"""
-
 import contextlib
 import datetime
 import importlib.util

@@ -1,10 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""What the commands that use the credential daemon share.
-
-Each command keeps its own flow for files and puts the credential daemon's
-part in a class of its own that builds on ``CredentialDaemonCommandSupport``.
-"""
+"""What the commands that use the credential daemon share."""
 
 import sys
 

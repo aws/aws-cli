@@ -1,8 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Reads the credential_storage setting: ``AWS_CREDENTIAL_STORAGE`` and
-``credential_storage`` in the section that holds the answer. The only
-reader of either."""
+"""Reads the credential_storage setting."""
 
 import os
 

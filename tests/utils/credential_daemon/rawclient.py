@@ -1,11 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""A bare JSON-RPC client for poking the fake credential daemon.
-
-This isn't the CLI's credential daemon client. It exists so tests and
-developers can drive the fake directly.
-"""
-
 import json
 import socket
 

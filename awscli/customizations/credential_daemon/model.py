@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Records and statuses the credential daemon returns to the CLI's
-commands."""
+"""Records and statuses the credential daemon returns."""
 
 import collections
 import enum

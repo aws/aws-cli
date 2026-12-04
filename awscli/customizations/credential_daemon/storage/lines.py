@@ -1,14 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Every informational line about where credentials are stored: the
-storage question, the notes before it, the lines after a sign-in or a
-store, and the install hints. Errors are in ``messages``.
-
-Each function takes the facts it needs and returns text; nothing here
-reads files, the environment or a terminal, or prints. A fact that costs
-a lookup is passed as a function, called only when the text depends on
-it.
-"""
+"""Every informational line about where credentials are stored."""
 
 from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
 from botocore.credential_daemon.text import strip_control_characters

@@ -1,13 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The CLI's advice on the credential provider's errors: the commands that
-sign in again, store keys again, start the credential daemon, or use files
-instead.
-
-botocore's ``CredentialDaemonFetcher`` raises errors that name no command.
-Before it raises one, it emits ``explain-credential-daemon-error``, and
-``explain_error`` returns the error the CLI shows instead.
-"""
+"""The CLI's advice on the credential provider's errors."""
 
 import logging
 

@@ -1,12 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""aws logout --all must remove the plaintext session files even when
-the credential daemon's reply is malformed.
-
-A credential/list reply of an unexpected shape must not raise KeyError,
-TypeError or AttributeError past _logout_all and stop the file sweep.
-"""
-
 import json
 import socket
 from argparse import Namespace

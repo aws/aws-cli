@@ -1,8 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Where a profile's credentials go, without asking: one pure function,
-``decide``, over the facts ``profiles.read_target`` read. Nothing here
-reads files or the environment, or raises."""
+"""Where a profile's credentials go, without asking."""
 
 from dataclasses import dataclass
 

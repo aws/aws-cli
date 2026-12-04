@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Asks once per profile where its credentials go, and says what a
-command writes and prints for the answer."""
+"""Asks once per profile where its credentials go."""
 
 import sys
 from dataclasses import dataclass

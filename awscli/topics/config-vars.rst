@@ -629,6 +629,23 @@ For a profile in the credential daemon (it has ``credential_daemon``, or
 writes nothing: run ``aws configure`` or ``aws configure import --csv`` to
 store or replace its keys.
 
+``aws configure import`` follows the same settings for each row of the CSV,
+and never asks. A row whose profile's storage is ``daemon`` (from
+``credential_storage``, ``AWS_CREDENTIAL_STORAGE``, or ``credential_daemon``
+with neither set) is stored in the credential daemon, or replaces the keys
+there, as ``aws configure`` does. A row whose profile has ``credential_daemon``
+and ``credential_storage = file`` moves the profile back to files. The other
+rows go to ``~/.aws/credentials`` as before. Keys stored this way use the
+profile's own ``region``, or ``us-east-1`` when it has none. If any row would
+be refused, or a profile is in the CSV more than once, nothing is imported.
+Replaces run before new stores. If a store doesn't work, such as a replace
+that waits for your approval, the rows stored before it stay stored, the
+other rows aren't written, and the error names both: run the command again
+with a CSV of only the rows not imported. Example::
+
+  $ aws configure set credential_storage daemon --profile dev
+  $ aws configure import --csv file://credentials.csv
+
 A profile with ``sso_session`` or ``sso_start_url`` and neither
 ``sso_account_id`` nor ``sso_role_name`` keeps its own credentials in files.
 The AWS CLI never asks for it, and refuses ``AWS_CREDENTIAL_STORAGE=daemon``

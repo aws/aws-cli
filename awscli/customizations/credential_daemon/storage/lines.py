@@ -223,6 +223,18 @@ def storage_line(choice, in_terminal, socket_present):
     return plaintext
 
 
+def keys_stored_line(profile, device):
+    """The lines after aws configure import stored ``profile``'s keys in
+    the credential daemon, with MFA ``device`` (None for none). They name
+    the profile, since one import stores many."""
+    return _keys_stored_line(
+        f"Stored the keys for profile '{_shown(profile)}' in the "
+        f'{CREDENTIAL_DAEMON}',
+        profile,
+        device,
+    )
+
+
 def keys_replaced_line(profile, device):
     """The lines after aws configure replaced ``profile``'s keys in the
     credential daemon, stored with MFA ``device`` (None for none)."""

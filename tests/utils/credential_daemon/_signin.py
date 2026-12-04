@@ -52,6 +52,11 @@ from tests.utils.credential_daemon._protocol import (
     principal_of,
 )
 
+# The fake's sign-in pages live under a reserved domain that never resolves:
+# a test that opens a real browser on a CI runner must not reach AWS Sign-In
+# or IAM Identity Center (requests with client_id=mock set off their alarms).
+MOCK_DOMAIN = 'credential-daemon.invalid'
+
 
 class SignInMixin:
     # Sign-in flows. They run on their own thread, so they take the lock
@@ -262,7 +267,7 @@ class SignInMixin:
             return {}
         if credential.kind == KIND_SSO:
             region = credential.provider.get('sso_region') or 'us-east-1'
-            uri = f'https://device.sso.{region}.amazonaws.com/'
+            uri = f'https://device.sso.{region}.{MOCK_DOMAIN}/'
             self._browser_step(
                 name,
                 interaction,
@@ -398,7 +403,7 @@ class SignInMixin:
         with self._lock:
             approved = self._check_replace(name, KIND_SSO, params)
         if provider.get('use_device_code'):
-            uri = f'https://device.sso.{sso_region}.amazonaws.com/'
+            uri = f'https://device.sso.{sso_region}.{MOCK_DOMAIN}/'
             self._browser_step(
                 name,
                 interaction,
@@ -419,7 +424,7 @@ class SignInMixin:
                     interaction,
                     'authorize_url',
                     url=(
-                        f'https://oidc.{sso_region}.amazonaws.com/authorize?'
+                        f'https://oidc.{sso_region}.{MOCK_DOMAIN}/authorize?'
                         f'response_type=code&client_id=mock'
                         f'&redirect_uri={redirect_uri}&state={_nonce()}'
                     ),
@@ -447,7 +452,7 @@ class SignInMixin:
 
     def _sign_in(self, name, region, provider, interaction):
         query = f'response_type=code&client_id=mock&state={_nonce()}'
-        url = f'https://{region}.signin.aws.amazon.com/v1/authorize?{query}'
+        url = f'https://{region}.signin.{MOCK_DOMAIN}/v1/authorize?{query}'
         if provider.get('remote'):
             if provider.get('callback_port') is not None:
                 raise DomainError(
@@ -456,7 +461,7 @@ class SignInMixin:
                     'remote login binds no loopback listener',
                 )
             redirect_uri = urllib.parse.quote(
-                f'https://{region}.signin.aws.amazon.com/v1/sessions/'
+                f'https://{region}.signin.{MOCK_DOMAIN}/v1/sessions/'
                 f'confirmation',
                 safe='',
             )

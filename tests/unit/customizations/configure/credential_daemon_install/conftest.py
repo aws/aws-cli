@@ -13,6 +13,10 @@ from tests.unit.customizations.configure.credential_daemon_install.helpers impor
     FINGERPRINT,
     write,
 )
+from tests.utils.browser_stub import (  # noqa: F401
+    browser_stub,
+    no_real_browser,
+)
 
 
 @pytest.fixture

@@ -27,12 +27,23 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 CHILD = textwrap.dedent(
     '''
     import sys
+    import webbrowser
     from unittest import mock
 
     import awscli  # noqa: F401
     from awscli.clidriver import create_clidriver
 
+    # The parent's browser stub doesn't reach this process. SystemExit,
+    # since the CLI catches an Exception from the browser and goes on.
+    no_browser = mock.Mock(side_effect=SystemExit('a test opened a browser'))
     with (
+        mock.patch.multiple(
+            webbrowser,
+            open=no_browser,
+            open_new=no_browser,
+            open_new_tab=no_browser,
+            get=no_browser,
+        ),
         mock.patch(
             'botocore.credential_daemon.host.Host.runs_credential_daemon',
             return_value=False,

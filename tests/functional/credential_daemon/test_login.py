@@ -2520,7 +2520,9 @@ class TestRefusals:
             login(fake, storage_answer=True)
         assert e.value.code == 'INTERNAL'
 
-    def test_signs_in_again_over_an_aws_login_session(self, fake, aws_dir):
+    def test_signs_in_again_over_an_aws_login_session(
+        self, fake, aws_dir, browser
+    ):
         # Signed in as the account and role it records: the credential
         # daemon replaces it with no approval.
         fake.seed('login.123456789012-role-Admin')
@@ -2531,7 +2533,7 @@ class TestRefusals:
             in read_config(aws_dir)
         )
 
-    def test_the_check_before_prompts_lists_once(self, fake, aws_dir):
+    def test_the_check_before_prompts_lists_once(self, fake, aws_dir, browser):
         # The sign-in uses the rows the access-key check read before the
         # prompts, so credential/list runs once.
         fake.seed('work')

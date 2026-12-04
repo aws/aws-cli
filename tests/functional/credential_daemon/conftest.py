@@ -7,6 +7,10 @@ import pytest
 from awscli.compat import is_windows
 from tests import mock
 from tests.functional.credential_daemon.login_helpers import HANDLER
+from tests.utils.browser_stub import (  # noqa: F401
+    browser_stub,
+    no_real_browser,
+)
 from tests.utils.credential_daemon import FakeCredentialDaemon
 
 # What a developer's own shell or ~/.aws could otherwise feed into a test.

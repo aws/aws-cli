@@ -17,7 +17,9 @@ Disabling soft-deletes the environment's access-control config, making
 its deployments publicly reachable again. The app-level identity
 provider is left untouched. The command executes immediately (no
 confirmation prompt) and is idempotent: disabling an environment that is
-not enabled succeeds silently.
+not enabled succeeds silently. An app or an environment that does not
+exist is an error, not that: the service answers both the same way (not
+found), so the app's environments are read first, before anything is said.
 
 ``-e``/``--env`` is repeatable: the same operation
 is applied to each environment, per-environment results are reported
@@ -42,6 +44,7 @@ from awscli.customizations.amplifygen3.ci_wait import (
     watch_budget,
 )
 from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyError,
     AmplifyResourceNotFoundError,
 )
 from awscli.customizations.amplifygen3.integration.utils import (
@@ -116,6 +119,23 @@ class DisableCommand(AmplifyBaseCommand):
     def _execute(self, parsed_args, parsed_globals):
         return self._disable(parsed_args, parsed_globals)
 
+    @staticmethod
+    def _existing_environments(api, app_name):
+        """The names of the app's environments, or None when they cannot be read.
+
+        A missing app raises ``AmplifyResourceNotFoundError`` here, with the
+        service's own ``App with name '...' not found``. Any other failure
+        (no permission to list environments, say) says nothing about the
+        app, so it is ignored and ``DisableAccessControl`` decides.
+        """
+        try:
+            environments = api.list_environments(app_name)
+        except AmplifyResourceNotFoundError:
+            raise
+        except AmplifyError:
+            return None
+        return {e.get('EnvironmentName') for e in environments}
+
     def _disable(self, parsed_args, parsed_globals):
         app_name = resolve_app_or_raise(parsed_args.app)
 
@@ -127,6 +147,14 @@ class DisableCommand(AmplifyBaseCommand):
             endpoint_url=parsed_globals.endpoint_url,
             parsed_globals=parsed_globals,
         )
+
+        # DisableAccessControl answers "not found" for a missing app, a
+        # missing environment and an environment with no access control
+        # alike, and the last is a success below. So the app and its
+        # environments are read first: a missing app fails the whole command,
+        # as ``list`` does, before the summary below claims anything is being
+        # disabled.
+        existing = self._existing_environments(api, app_name)
 
         # Removing a gate is the consequential direction, so say what it
         # exposes before doing it. No scope/rule rows: disable takes no
@@ -152,12 +180,20 @@ class DisableCommand(AmplifyBaseCommand):
         )
 
         def op(env):
+            if existing is not None and env not in existing:
+                # The service's own words for a missing environment, as
+                # ``env get`` says them. Only this environment fails.
+                raise AmplifyResourceNotFoundError(
+                    f"Environment with name '{env}' not found in app "
+                    f"'{app_name}'"
+                )
             try:
                 api.disable_access_control(app_name, env)
             except AmplifyResourceNotFoundError:
                 # Idempotent: already disabled / never enabled is a
                 # silent success, and there is nothing to wait for. Never
-                # touches the app-level IdP.
+                # touches the app-level IdP. The app and the environment
+                # exist by now, so this is "not enabled".
                 return
             # DisableAccessControl is asynchronous: a 2xx is an accept, not
             # proof the gate is gone. Under --watch, confirm the terminal

@@ -730,6 +730,14 @@ def _idp_variant(response):
     return '', {}
 
 
+#: What the app and environment views say when the app has no identity provider.
+NO_IDENTITY_PROVIDER_TEXT = (
+    'No identity provider is configured for this app.\n'
+    "Run 'aws amplifygen3 access-control edit --type <oidc|team> ...' "
+    'to configure one.\n'
+)
+
+
 def identity_provider_type(response):
     """Return the configured IdP type token, or ``''`` when unset.
 
@@ -928,11 +936,7 @@ def render_app_access_control_view(idp_response, ac_summaries, stream=None):
     out = stream or sys.stdout
 
     if not identity_provider_type(idp_response):
-        out.write(
-            'No identity provider is configured for this app.\n'
-            "Run 'aws amplifygen3 access-control edit --type <oidc|team> ...' "
-            'to configure one.\n'
-        )
+        out.write(NO_IDENTITY_PROVIDER_TEXT)
         return
 
     render_identity_provider_detail(idp_response, stream=out)

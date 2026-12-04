@@ -1965,6 +1965,73 @@ class TestBranchFilter(_BaseGetLogsTest):
                 )
                 self.mocks['retriever_class'].assert_not_called()
 
+    def _no_database_with_status(self, status):
+        self.captured_stderr.truncate(0)
+        self.captured_stderr.seek(0)
+        self.mocks['retriever_class'].reset_mock()
+        self.mocks['parse_time'].side_effect = [1000, 2000]
+        self.api.get_branch.return_value = dict(
+            _GET_BRANCH, Backend={'Status': status}
+        )
+        rc = self._run(branch_arn=_BRANCH_ARN)
+        self.assertEqual(rc, SERVICE_NOT_FOUND_RC)
+        self.mocks['retriever_class'].assert_not_called()
+        return self._stderr()
+
+    def test_a_paused_backend_says_to_resume_it(self):
+        for status in ('PAUSED', 'PAUSING'):
+            with self.subTest(status):
+                text = self._no_database_with_status(status)
+                self.assertIn(
+                    "Branch 'main' in environment 'prod' reports no database",
+                    text,
+                )
+                self.assertIn(f'its backend is {status}', text)
+                self.assertIn(
+                    "'aws amplifygen3 backend resume --app arn-app'", text
+                )
+                self.assertIn(
+                    'aws amplifygen3 branch get --app arn-app --env prod '
+                    '--name main',
+                    text,
+                )
+                # The storage-limit pause is the one a resume may not clear.
+                self.assertIn('STORAGE_LIMIT_EXCEEDED', text)
+                self.assertNotIn('Check that the app has a backend', text)
+
+    def test_a_backend_coming_up_says_to_retry(self):
+        for status in ('CREATING', 'RESUMING'):
+            with self.subTest(status):
+                text = self._no_database_with_status(status)
+                self.assertIn(f'its backend is {status}', text)
+                self.assertIn('Retry once', text)
+                self.assertIn('shows READY', text)
+                self.assertNotIn('backend resume', text)
+                self.assertNotIn('Check that the app has a backend', text)
+
+    def test_a_branch_being_deleted_says_so(self):
+        text = self._no_database_with_status('DELETING')
+        self.assertIn('the branch is being deleted', text)
+        self.assertIn(
+            'aws amplifygen3 branch list --app arn-app --env prod', text
+        )
+        self.assertNotIn('Check that the app has a backend', text)
+
+    def test_a_branch_that_failed_to_create_says_so(self):
+        text = self._no_database_with_status('FAILED_TO_CREATE')
+        self.assertIn('its backend failed to create', text)
+        self.assertNotIn('Check that the app has a backend', text)
+
+    def test_a_ready_or_unfamiliar_status_keeps_the_general_hint(self):
+        for status in ('READY', 'SOMETHING_NEW'):
+            with self.subTest(status):
+                text = self._no_database_with_status(status)
+                self.assertIn(
+                    'Check that the app has a backend and a deployment has '
+                    'provisioned this branch.',
+                    text,
+                )
+
     def test_a_missing_branch_is_reported(self):
         self.api.get_branch.side_effect = AmplifyResourceNotFoundError(
             'Branch main not found.'

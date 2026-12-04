@@ -109,6 +109,62 @@ _DATABASE_FOLLOW_CAP_SECONDS = 120
 _BRANCH_LOG_TYPES = ('database',)
 
 
+def _no_database_error(branch, status):
+    """The error for a branch whose ``GetBranch`` names no database.
+
+    The service leaves the connection out while the branch's backend is
+    coming up, going away or paused, so the backend's ``Status`` says what
+    to do: resume it, wait, or look at what remains. Without a status (no
+    backend, or one not provisioned yet) or with an unfamiliar one, the
+    cause is not known and the message asks for the two things that would
+    make it so.
+    """
+    lead = (
+        f"Branch '{branch.name}' in environment '{branch.env}' reports no "
+        'database'
+    )
+    status_command = (
+        f'aws amplifygen3 branch get --app {branch.app} --env {branch.env} '
+        f'--name {branch.name}'
+    )
+    if status in ('PAUSED', 'PAUSING'):
+        return AmplifyResourceNotFoundError(
+            f'{lead}, so its database lines cannot be picked out: its '
+            f'backend is {status}.',
+            hint=(
+                f"Run 'aws amplifygen3 backend resume --app {branch.app}', "
+                f"wait until '{status_command}' shows READY, then retry. On "
+                'the Basic plan a backend paused for its storage limit '
+                'stays paused, and the resume fails with '
+                'STORAGE_LIMIT_EXCEEDED.'
+            ),
+        )
+    if status in ('CREATING', 'RESUMING'):
+        return AmplifyResourceNotFoundError(
+            f'{lead} yet, so its database lines cannot be picked out: its '
+            f'backend is {status}.',
+            hint=f"Retry once '{status_command}' shows READY.",
+        )
+    if status == 'DELETING':
+        return AmplifyResourceNotFoundError(
+            f'{lead}: the branch is being deleted.',
+            hint=(
+                f"'aws amplifygen3 branch list --app {branch.app} --env "
+                f"{branch.env}' shows the branches that remain."
+            ),
+        )
+    if status == 'FAILED_TO_CREATE':
+        return AmplifyResourceNotFoundError(
+            f'{lead}: its backend failed to create, so it has no database.',
+            hint=f"'{status_command}' shows its status.",
+        )
+    return AmplifyResourceNotFoundError(
+        f'{lead}, so its database lines cannot be picked out. Check that '
+        f'the app has a backend and a deployment has provisioned this '
+        f'branch.'
+    )
+
+
 @dataclass(frozen=True)
 class _BranchArg:
     """The branch --branch-arn names."""
@@ -890,11 +946,8 @@ class GetLogsCommand(AmplifyBaseCommand):
         ) or {}
         database_name = connection.get('DatabaseName')
         if not database_name:
-            raise AmplifyResourceNotFoundError(
-                f"Branch '{branch.name}' in environment '{branch.env}' "
-                f'reports no database, so its database lines cannot be '
-                f'picked out. Check that the app has a backend and a '
-                f'deployment has provisioned this branch.'
+            raise _no_database_error(
+                branch, (body.get('Backend') or {}).get('Status')
             )
         return database_name
 

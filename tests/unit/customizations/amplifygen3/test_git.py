@@ -10,8 +10,10 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import contextlib
 import os
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import MagicMock, call, patch
 
@@ -32,6 +34,7 @@ from awscli.customizations.amplifygen3.git import (
     normalize_git_url,
     resolve_asset_source,
     resolve_git_remote,
+    working_tree_state,
 )
 
 
@@ -1692,6 +1695,132 @@ class TestOpenInBrowser(unittest.TestCase):
             opened, url = git._open_gitlab_connect(api)
         quiet.assert_called_once_with(_AUTH_URL)
         self.assertTrue(opened)
+
+
+@contextlib.contextmanager
+def _in(directory):
+    previous = os.getcwd()
+    os.chdir(directory)
+    try:
+        yield
+    finally:
+        os.chdir(previous)
+
+
+def _git(*args):
+    subprocess.run(
+        ['git', *args],
+        check=True,
+        capture_output=True,
+        env={
+            **os.environ,
+            'GIT_AUTHOR_NAME': 't',
+            'GIT_AUTHOR_EMAIL': 't@example.com',
+            'GIT_COMMITTER_NAME': 't',
+            'GIT_COMMITTER_EMAIL': 't@example.com',
+        },
+    )
+
+
+class TestWorkingTreeState(unittest.TestCase):
+    """``working_tree_state`` reads a real git repository, so these use one."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        # Resolved: macOS temp directories are symlinks.
+        self.root = os.path.realpath(tmp.name)
+        ceiling = patch.dict(
+            os.environ, {'GIT_CEILING_DIRECTORIES': os.path.dirname(self.root)}
+        )
+        ceiling.start()
+        self.addCleanup(ceiling.stop)
+        self.repo = os.path.join(self.root, 'repo')
+        os.mkdir(self.repo)
+        with _in(self.repo):
+            _git('init', '-q', '-b', 'main')
+            self._write('a.txt', 'a')
+            self._write('b.txt', 'b')
+            _git('add', '.')
+            _git('commit', '-q', '-m', 'init')
+
+    def _write(self, name, text):
+        path = os.path.join(self.repo, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w') as f:
+            f.write(text)
+
+    def test_a_clean_tree_on_a_branch(self):
+        with _in(self.repo):
+            self.assertEqual(working_tree_state(), ('main', 0))
+
+    def test_another_branch_is_named(self):
+        with _in(self.repo):
+            _git('checkout', '-q', '-b', 'feature/x')
+            self.assertEqual(working_tree_state(), ('feature/x', 0))
+
+    def test_modified_deleted_and_untracked_files_each_count(self):
+        self._write('a.txt', 'changed')
+        os.remove(os.path.join(self.repo, 'b.txt'))
+        self._write('new.txt', 'n')
+        with _in(self.repo):
+            self.assertEqual(working_tree_state(), ('main', 3))
+
+    def test_a_staged_change_counts(self):
+        self._write('a.txt', 'changed')
+        with _in(self.repo):
+            _git('add', 'a.txt')
+            self.assertEqual(working_tree_state(), ('main', 1))
+
+    def test_ignored_files_do_not_count(self):
+        self._write('.gitignore', 'ignored.log\n')
+        with _in(self.repo):
+            _git('add', '.gitignore')
+            _git('commit', '-q', '-m', 'ignore')
+            self._write('ignored.log', 'x')
+            self.assertEqual(working_tree_state(), ('main', 0))
+
+    def test_a_detached_head_has_no_branch(self):
+        with _in(self.repo):
+            _git('checkout', '-q', '--detach')
+            self.assertEqual(working_tree_state(), (None, 0))
+
+    def test_a_subdirectory_reports_the_whole_repository(self):
+        self._write('pkg/web/z.txt', 'z')
+        with _in(os.path.join(self.repo, 'pkg', 'web')):
+            self.assertEqual(working_tree_state(), ('main', 1))
+
+    def test_a_directory_that_is_not_a_repository_is_unknown(self):
+        plain = os.path.join(self.root, 'plain')
+        os.mkdir(plain)
+        with _in(plain):
+            self.assertIsNone(working_tree_state())
+
+    def test_git_that_will_not_run_is_unknown(self):
+        with patch(
+            'awscli.customizations.amplifygen3.git.subprocess.run',
+            side_effect=FileNotFoundError('git'),
+        ):
+            self.assertIsNone(working_tree_state())
+
+    def test_git_that_times_out_is_unknown(self):
+        with patch(
+            'awscli.customizations.amplifygen3.git.subprocess.run',
+            side_effect=subprocess.TimeoutExpired('git', 30),
+        ):
+            self.assertIsNone(working_tree_state())
+
+    def test_a_status_that_fails_is_unknown(self):
+        def run(args, **kwargs):
+            code = 1 if args[1] == 'status' else 0
+            out = 'true\n' if args[1] == 'rev-parse' else 'main\n'
+            return subprocess.CompletedProcess(args, code, out, '')
+
+        with patch(
+            'awscli.customizations.amplifygen3.git.subprocess.run',
+            side_effect=run,
+        ):
+            self.assertIsNone(working_tree_state())
 
 
 if __name__ == '__main__':

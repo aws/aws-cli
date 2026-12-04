@@ -19,6 +19,7 @@ import tempfile
 import unittest
 import urllib.error
 import urllib.request
+from contextlib import ExitStack
 from io import StringIO
 from unittest.mock import ANY, MagicMock, call, patch
 
@@ -1430,6 +1431,137 @@ class TestDeployingToAppLine(unittest.TestCase):
             self._first_line(reply='y', yes=False, config_file_exists=False),
             f'Deploying to App "{_APP}"',
         )
+
+
+_GIT_APP = {
+    'AppName': _APP,
+    'SourceConfig': {
+        'GitHubSource': {'RepositoryUrl': 'https://github.com/acme/app'}
+    },
+}
+
+
+class TestGitTrackedProductionWarning(unittest.TestCase):
+    """A production deploy that is not the tracked branch's files says so.
+
+    The environment builds commits; ``deploy`` uploads the local files. The
+    note is advice: it goes to stderr before anything is uploaded and never
+    stops or changes the deploy.
+    """
+
+    def _deploy(
+        self,
+        *,
+        env='production',
+        env_type='PRODUCTION',
+        app=_GIT_APP,
+        tree=('feature', 2),
+        prebuilt=None,
+        env_error=None,
+    ):
+        cmd, _ = _make_command()
+        stderr = StringIO()
+        with ExitStack() as stack:
+            ctx = stack.enter_context(_PatchContext())
+            state = stack.enter_context(
+                patch(
+                    'awscli.customizations.amplifygen3.deploy.git_tracking.'
+                    'working_tree_state',
+                    return_value=tree,
+                )
+            )
+            stack.enter_context(patch('sys.stdout', StringIO()))
+            stack.enter_context(patch('sys.stderr', stderr))
+            if prebuilt is not None:
+                stack.enter_context(
+                    patch(
+                        'awscli.customizations.amplifygen3.deploy.source.'
+                        'os.path.isfile',
+                        return_value=True,
+                    )
+                )
+                stack.enter_context(
+                    patch(
+                        'awscli.customizations.amplifygen3.deploy.source.'
+                        'os.path.abspath',
+                        return_value='/abs/build.zip',
+                    )
+                )
+            ctx.mock_api.get_app.return_value = app
+            if env_error is not None:
+                ctx.mock_api.get_environment.side_effect = env_error
+            else:
+                ctx.mock_api.get_environment.return_value = {
+                    'EnvironmentName': env,
+                    'Type': env_type,
+                    'SourceConfig': {
+                        'GitSource': {'BranchMatchPatterns': ['main']}
+                    },
+                }
+            # What had been said when the upload began.
+            before_upload = []
+            ctx.mock_uploader.upload_source.side_effect = (
+                lambda *a, **k: before_upload.append(stderr.getvalue())
+                or ctx.upload_id
+            )
+            rc = cmd._deploy(
+                _make_parsed_args(env=env, prebuilt=prebuilt, yes=True),
+                _make_parsed_globals(),
+            )
+        return rc, ctx, state, stderr.getvalue(), before_upload
+
+    def test_a_dirty_production_deploy_is_warned_about(self):
+        rc, ctx, _, err, _ = self._deploy()
+        self.assertEqual(rc, 0)
+        self.assertIn(
+            "Warning: environment 'production' tracks branch 'main' via git; "
+            'this deploy uses your local working-tree files '
+            "(on branch 'feature', not 'main'; 2 uncommitted changes).\n",
+            err,
+        )
+        ctx.mock_api.create_deployment.assert_called_once()
+
+    def test_the_warning_comes_before_the_upload(self):
+        _, ctx, _, _, before_upload = self._deploy()
+        self.assertEqual(len(before_upload), 1)
+        self.assertIn('tracks branch', before_upload[0])
+
+    def test_a_clean_tree_on_the_tracked_branch_is_not_warned_about(self):
+        rc, _, _, err, _ = self._deploy(tree=('main', 0))
+        self.assertEqual(rc, 0)
+        self.assertNotIn('tracks branch', err)
+
+    def test_a_preview_deploy_is_not_warned_about_and_git_is_not_run(self):
+        rc, _, state, err, _ = self._deploy(env='preview', env_type='PREVIEW')
+        self.assertEqual(rc, 0)
+        state.assert_not_called()
+        self.assertNotIn('tracks branch', err)
+
+    def test_an_app_without_a_repository_reads_nothing_extra(self):
+        rc, ctx, state, err, _ = self._deploy(app={'AppName': _APP})
+        self.assertEqual(rc, 0)
+        ctx.mock_api.get_environment.assert_not_called()
+        state.assert_not_called()
+        self.assertNotIn('tracks branch', err)
+
+    def test_a_prebuilt_deploy_uploads_output_not_the_working_tree(self):
+        rc, ctx, state, err, _ = self._deploy(prebuilt='build.zip')
+        self.assertEqual(rc, 0)
+        ctx.mock_api.get_environment.assert_not_called()
+        state.assert_not_called()
+        self.assertNotIn('tracks branch', err)
+
+    def test_an_unreadable_environment_does_not_stop_the_deploy(self):
+        rc, ctx, _, err, _ = self._deploy(env_error=AmplifyError('denied'))
+        self.assertEqual(rc, 0)
+        self.assertNotIn('tracks branch', err)
+        ctx.mock_api.create_deployment.assert_called_once()
+
+    def test_git_that_cannot_be_read_does_not_stop_the_deploy(self):
+        rc, ctx, _, err, _ = self._deploy(tree=None)
+        self.assertEqual(rc, 0)
+        self.assertNotIn('tracks branch', err)
+        ctx.mock_api.create_deployment.assert_called_once()
 
 
 class TestInferredAppNameConfirmation(unittest.TestCase):

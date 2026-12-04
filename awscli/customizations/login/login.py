@@ -288,11 +288,11 @@ class LoginCommand(BasicCommand):
         # Where the question would be asked: after every check that can
         # still fail the command, and before the browser. For example, aws
         # login --profile dev --redirect-port 80, with nothing saved and
-        # the credential daemon running. Not when files were chosen (a
-        # saved file or AWS_CREDENTIAL_STORAGE=file), when the credential
-        # daemon can't be used, with no terminal, or for --remote, which
-        # listens on no port. A profile already in the credential daemon
-        # got the port error before this.
+        # a credential daemon socket here, running or not. Not when files
+        # were chosen (a saved file or AWS_CREDENTIAL_STORAGE=file), with
+        # no credential daemon socket, with no terminal, or for --remote,
+        # which listens on no port. A profile already in the credential
+        # daemon got the port error before this.
         if refuses_redirect_port(
             redirect_port, sign_in_type
         ) and self._storage.would_ask(decision):

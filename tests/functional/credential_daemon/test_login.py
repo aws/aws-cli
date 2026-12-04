@@ -7,8 +7,11 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import socket
+import tempfile
 import time
+import types
 from argparse import Namespace
 
 import pytest
@@ -42,6 +45,9 @@ from awscli.customizations.credential_daemon.sessions import (
 )
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
+)
+from awscli.customizations.credential_daemon.storage.presence import (
+    unavailable_error,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
@@ -96,6 +102,8 @@ BOB_NAME = 'login.123456789012-role-ReadOnly'
 REMOTE_PROMPT = '\nEnter the authorization code displayed in your browser: '
 # The same identity the fake signs in as, so moving doesn't ask first.
 OLD_SESSION = DEFAULT_PRINCIPAL
+
+PRESENCE = 'awscli.customizations.credential_daemon.storage.presence'
 
 
 def assert_cleared(fake, name):
@@ -2277,8 +2285,8 @@ class TestRedirectPort:
         fetcher.assert_called_once_with(redirect_port=80)
         assert not ask.called
         assert err == self.PORT_NOTE
-        # Only to see that it's there to answer.
-        assert [method for method, _ in fake.calls] == ['credential/list']
+        # The note checks the socket file only: nothing is sent.
+        assert fake.calls == []
         assert 'credential_storage' not in read_config(aws_dir)
 
     @pytest.mark.parametrize(
@@ -2314,16 +2322,55 @@ class TestRedirectPort:
         assert 'already configured with Access Key' in str(e.value)
         assert "can't listen on port" not in capsys.readouterr().err
 
-    def test_no_port_note_with_the_credential_daemon_stopped(
-        self, fake, aws_dir, capsys
-    ):
-        # The question wouldn't be asked either, so the sign-in works as
-        # before the credential daemon was installed.
+    def test_no_port_note_without_a_socket(self, fake, aws_dir, capsys):
+        # No credential daemon socket here, as on a machine without the
+        # credential daemon: the question wouldn't be asked either, so the
+        # sign-in works as before.
         write_config(aws_dir, '[profile dev]\nregion = us-west-2\n')
         fake.stop()
         ask, err, _ = self.files_login(fake, capsys)
         assert not ask.called
         assert "can't listen on port" not in err
+
+    @pytest.mark.skipif(
+        not hasattr(socket, 'AF_UNIX'), reason='needs Unix sockets'
+    )
+    @pytest.mark.parametrize('hung', [False, True], ids=['stopped', 'hung'])
+    def test_port_note_with_a_stopped_or_hung_credential_daemon(
+        self, aws_dir, capsys, hung
+    ):
+        # Only the storage question calls the credential daemon; the note
+        # checks the socket file. So a stopped credential daemon
+        # (connections refused) or a hung one (never answers) gets the
+        # note, with no call, and the browser opens at once instead of
+        # after the 5-second call timeout.
+        write_config(aws_dir, '[profile dev]\nregion = us-west-2\n')
+        folder = tempfile.mkdtemp(prefix='pn')
+        path = os.path.join(folder, 'd.sock')
+        server = socket.socket(socket.AF_UNIX)
+        try:
+            server.bind(path)
+            if hung:
+                server.listen(8)
+            else:
+                server.close()
+            check = mock.patch(
+                f'{PRESENCE}.unavailable_error', wraps=unavailable_error
+            )
+            with check as checked:
+                start = time.monotonic()
+                ask, err, _ = self.files_login(
+                    types.SimpleNamespace(socket_path=path), capsys
+                )
+                elapsed = time.monotonic() - start
+        finally:
+            server.close()
+            shutil.rmtree(folder, ignore_errors=True)
+        assert not ask.called
+        assert err == self.PORT_NOTE
+        checked.assert_not_called()
+        # Under the 5-second call timeout, with room for a slow machine.
+        assert elapsed < 4
 
     def test_no_port_note_for_a_remote_sign_in(self, fake, aws_dir, capsys):
         # A remote sign-in listens on no port, so it's asked as usual.

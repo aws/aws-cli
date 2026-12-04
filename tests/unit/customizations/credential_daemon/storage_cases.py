@@ -705,9 +705,13 @@ T2_CASES = [
             storage=FILE,
             source=DEFAULT,
             stderr=PORT_NOTE_LINE,
-            daemon_called=True,
+            daemon_called=False,
         ),
-        note='The port is why nothing is asked, so a note says so.',
+        note=(
+            'The port is why nothing is asked, so a note says so. Was '
+            'daemon_called=True: the note now checks the socket file only, '
+            'since only the storage question calls the credential daemon.'
+        ),
     ),
     Case(
         'T2-9b',
@@ -718,8 +722,26 @@ T2_CASES = [
     Case(
         'T2-9c',
         Inputs(command=LOGIN_PORT_REFUSED, daemon=STOPPED),
+        Expected(storage=FILE, source=DEFAULT, stderr=PORT_NOTE_LINE),
+        note=(
+            'Was no note: the note checks the socket file only, and a '
+            "stopped credential daemon's socket is still there."
+        ),
+    ),
+    Case(
+        'T2-9d',
+        Inputs(command=LOGIN_PORT_REFUSED, daemon=NOT_ANSWERING),
+        Expected(storage=FILE, source=DEFAULT, stderr=PORT_NOTE_LINE),
+        note=(
+            'A hung credential daemon gets the note at once, with no call '
+            'that would wait for the timeout.'
+        ),
+    ),
+    Case(
+        'T2-9e',
+        Inputs(command=LOGIN_PORT_REFUSED, daemon=ABSENT),
         Expected(storage=FILE, source=DEFAULT),
-        note='Nothing would be asked, so no note.',
+        note='No socket, so nothing would be asked, and no note.',
     ),
     Case(
         'T2-9a',

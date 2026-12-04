@@ -1,8 +1,12 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import os
+import shutil
 import socket
+import tempfile
 import textwrap
+import time
 from argparse import Namespace
 
 import pytest
@@ -20,6 +24,9 @@ from awscli.customizations.credential_daemon.client import (
 )
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
+)
+from awscli.customizations.credential_daemon.storage.presence import (
+    unavailable_error,
 )
 from awscli.customizations.exceptions import (
     ConfigurationError,
@@ -47,6 +54,7 @@ GLOBALS = Namespace(
     region=None, endpoint_url=None, verify_ssl=None, connect_timeout=None
 )
 LOGIN = 'awscli.customizations.sso.login'
+PRESENCE = 'awscli.customizations.credential_daemon.storage.presence'
 SSO_DAEMON = 'awscli.customizations.sso.credential_daemon'
 
 ACME = '''
@@ -523,9 +531,8 @@ class TestFlows:
         ask.assert_not_called()
         file_login.assert_called_once()
         assert read_config(aws_dir) == before
-        # Only the check that the credential daemon would have been asked
-        # about, for the note: nothing is signed in there.
-        assert [m for m, _ in fake.calls] == ['credential/list']
+        # The note checks the socket file only: nothing is sent.
+        assert fake.calls == []
 
     def test_a_port_below_1024_says_why_it_uses_files(
         self, fake, aws_dir, file_login, capsys
@@ -561,11 +568,9 @@ class TestFlows:
         assert rc == 0
         assert 'note:' not in capsys.readouterr().err
 
-    def test_no_note_without_a_credential_daemon(
-        self, aws_dir, file_login, capsys
-    ):
-        # Stopped: nothing answers at its socket, so no question would have
-        # been asked either.
+    def test_no_note_without_a_socket(self, aws_dir, file_login, capsys):
+        # No credential daemon socket here, as on a machine without the
+        # credential daemon: no question would have been asked either.
         write_config(aws_dir, DEV, ACME)
         with FakeCredentialDaemon() as fake:
             client = CredentialDaemonClient(
@@ -579,6 +584,47 @@ class TestFlows:
         assert rc == 0
         file_login.assert_called_once()
         assert PORT_80_NOTE not in capsys.readouterr().err
+
+    @pytest.mark.parametrize('hung', [False, True], ids=['stopped', 'hung'])
+    def test_note_with_a_stopped_or_hung_credential_daemon(
+        self, aws_dir, file_login, capsys, hung
+    ):
+        # Only the storage question calls the credential daemon; the note
+        # checks the socket file. So a stopped credential daemon
+        # (connections refused) or a hung one (never answers) gets the
+        # note, with no call, and the browser opens at once instead of
+        # after the 5-second call timeout.
+        write_config(aws_dir, DEV, ACME)
+        folder = tempfile.mkdtemp(prefix='pn')
+        path = os.path.join(folder, 'd.sock')
+        server = socket.socket(socket.AF_UNIX)
+        try:
+            server.bind(path)
+            if hung:
+                server.listen(8)
+            else:
+                server.close()
+            client = CredentialDaemonClient(socket_path=path, timeout=5)
+            check = mock.patch(
+                f'{PRESENCE}.unavailable_error', wraps=unavailable_error
+            )
+            with check as checked:
+                start = time.monotonic()
+                _, rc = sso_login(
+                    None,
+                    args=('--profile', 'dev', '--redirect-port', '80'),
+                    client=client,
+                )
+                elapsed = time.monotonic() - start
+        finally:
+            server.close()
+            shutil.rmtree(folder, ignore_errors=True)
+        assert rc == 0
+        file_login.assert_called_once()
+        assert PORT_80_NOTE in capsys.readouterr().err
+        checked.assert_not_called()
+        # Under the 5-second call timeout, with room for a slow machine.
+        assert elapsed < 4
 
     def test_no_note_without_a_terminal(
         self, fake, aws_dir, file_login, capsys

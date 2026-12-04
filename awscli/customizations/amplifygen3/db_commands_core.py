@@ -216,13 +216,13 @@ def render_connection(out, data, *, title, env_prefix=""):
 # (dbexec_core.parse_results).
 ALL_RESULTS_HELP = (
     'Print every result of SQL that holds several statements. With --output '
-    'or --query (and for a local command, when the output is piped), prints '
+    'or --query, prints '
     'one entry per result in order: {"result", "columns", "rows", '
     '"rowCount"} for a result set, {"result", "command"} (plus "rowCount" '
     'when the command reports one) for a statement that returns no rows, '
     'such as BEGIN or INSERT. Without it, that output holds the rows of the '
     'one result set the SQL returned, and the command fails when it returned '
-    'more than one. The table printed on a terminal always shows every '
+    'more than one. The table always shows every '
     'result.'
 )
 
@@ -344,9 +344,8 @@ def run_query(args, out, connect, refuse_sql=None):
             f"The SQL returned {len(sets)} result sets; the output holds the "
             "rows of one.",
             resolution=(
-                "Pass --all-results for one entry per result, or on a "
-                "terminal leave out --output and --query for a table of every "
-                "result."
+                "Pass --all-results for one entry per result, or leave out "
+                "--output and --query for a table of every result."
             ),
         )
     try:
@@ -360,7 +359,7 @@ def run_query(args, out, connect, refuse_sql=None):
             f"JSON rows are objects keyed by column, and {e}.",
             resolution=(
                 "Give each column its own name (select 1 as a, 2 as b), or "
-                "on a terminal leave out --output and --query for a table."
+                "leave out --output and --query for a table."
             ),
         )
     _render_rows(out, value, "json")
@@ -856,14 +855,17 @@ def run_connect(args, out, connect):
     the relay (:mod:`amplifygen3.backend.db.relay`), so the interactive-only error
     names the local scriptable alternatives.
     """
-    if out.json_mode:
+    # The shell needs a terminal: a pipe or a redirect has none to attach, and
+    # --output asks for a document it cannot give.
+    if out.json_mode or not sys.stdout.isatty():
         out.error(
             "interactive_only",
             "'aws amplifygen3 local db connect' launches an interactive psql "
-            "session and has no JSON output",
+            "session, so it needs a terminal and has no JSON output",
             resolution=(
                 "Use 'aws amplifygen3 local db query \"<sql>\"' to run SQL, or "
-                "'aws amplifygen3 local db token' for scriptable connection info"
+                "'aws amplifygen3 local db token --output json' for scriptable "
+                "connection info"
             ),
         )
 

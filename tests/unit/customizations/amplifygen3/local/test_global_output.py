@@ -97,18 +97,28 @@ class TestJsonMode(unittest.TestCase):
         stdout, _, _ = _run(_progress_then_success)
         self.assertIn("✓ Done", stdout)
 
-    def test_without_output_a_pipe_gets_json(self):
-        stdout, _, _ = _run(_progress_then_success, terminal=False)
-        self.assertEqual(json.loads(stdout.splitlines()[-1]), _RESULT)
+    def test_without_output_a_pipe_gets_what_a_terminal_gets(self):
+        # The cloud commands print for a person whatever stdout is; only
+        # --output and --query ask for a document.
+        on_terminal, terminal_err, _ = _run(_progress_then_success)
+        piped, piped_err, _ = _run(_progress_then_success, terminal=False)
+        self.assertEqual(piped, on_terminal)
+        self.assertEqual(piped_err, terminal_err)
+        self.assertIn("✓ Done", piped)
+        self.assertNotIn('"ok"', piped)
 
-    def test_no_globals_keeps_the_tty_default(self):
+    def test_no_globals_is_the_human_view_on_a_pipe_too(self):
         with patch("sys.stdout", _Terminal()):
             self.assertFalse(Output().json_mode)
         with patch("sys.stdout", io.StringIO()):
-            self.assertTrue(Output().json_mode)
+            self.assertFalse(Output().json_mode)
 
-    def test_output_json_on_a_terminal_prints_what_a_pipe_gets(self):
-        piped, piped_err, _ = _run(_progress_then_success, terminal=False)
+    def test_output_json_prints_the_same_documents_on_a_terminal_and_a_pipe(
+        self,
+    ):
+        piped, piped_err, _ = _run(
+            _progress_then_success, output="json", terminal=False
+        )
         stdout, stderr, _ = _run(_progress_then_success, output="json")
         self.assertEqual(stdout, piped)
         self.assertEqual(stderr, piped_err)
@@ -119,9 +129,27 @@ class TestJsonMode(unittest.TestCase):
         self.assertEqual(lines[1], {"ok": True, "warning": "careful"})
         self.assertEqual(lines[-1], _RESULT)
 
+    def test_query_on_a_pipe_asks_for_a_document(self):
+        stdout, _, _ = _run(
+            lambda out: out.success("Done", data={"a": 1}),
+            query=jmespath.compile("data.a"),
+            terminal=False,
+        )
+        self.assertEqual(json.loads(stdout), 1)
+
+    def test_an_error_on_a_pipe_is_for_a_person(self):
+        def steps(out):
+            out.error("not_running", "Not running.", resolution="Run it")
+
+        _, stderr, code = _run(steps, terminal=False)
+        self.assertEqual(stderr, "✗ Not running.\n  Hint: Run it\n")
+        self.assertEqual(code, 253)
+
     def test_an_explicit_json_mode_wins(self):
         out = Output(json_mode=False, parsed_globals=_globals("json"))
         self.assertFalse(out.json_mode)
+        with patch("sys.stdout", io.StringIO()):
+            self.assertTrue(Output(json_mode=True).json_mode)
 
 
 class TestFormattedResult(unittest.TestCase):

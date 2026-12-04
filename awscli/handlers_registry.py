@@ -193,6 +193,15 @@ PLUGIN_REGISTRY = {
     'building-argument-table.controltower.update-landing-zone': [
         ('awscli.customizations.argrename', 'register_arg_renames')
     ],
+    'building-argument-table.customer-profiles.create-domain-replica-definition': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
+    'building-argument-table.customer-profiles.get-domain-replica-definition': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
+    'building-argument-table.customer-profiles.update-domain-replica-definition': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
     'building-argument-table.datapipeline.*': [
         ('awscli.customizations.argrename', 'register_arg_renames')
     ],

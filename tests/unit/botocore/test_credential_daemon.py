@@ -94,6 +94,13 @@ from awscli.customizations.credential_daemon.sockets import (
 )
 from tests import mock
 from tests.markers import skip_if_windows
+
+# Only these tests drive the fake credential daemon, so only they get the
+# browser stub, not the rest of the botocore unit tests.
+from tests.utils.browser_stub import (  # noqa: F401
+    browser_stub,
+    no_real_browser,
+)
 from tests.utils.credential_daemon.skips import (
     skip_if_root,
     skip_unless_linux,
@@ -2459,13 +2466,6 @@ from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
 from botocore.exceptions import CredentialDaemonError
-
-# Only these tests drive the fake credential daemon, so only they get the
-# browser stub, not the rest of the botocore unit tests.
-from tests.utils.browser_stub import (  # noqa: E402,F401
-    browser_stub,
-    no_real_browser,
-)
 try:
     CredentialDaemonClient(socket_path=sys.argv[2]).list_credentials()
 except CredentialDaemonError as e:

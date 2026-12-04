@@ -76,6 +76,10 @@ class Comparator:
         # :var dest_take: Take the next dest file from the generated files if
         #     true
         dest_take = True
+        skipped = getattr(self._not_at_dest_sync_strategy, 'skipped', None)
+        if not isinstance(skipped, set):
+            skipped = None
+        pending_deletes = []
         while True:
             try:
                 if (not src_done) and src_take:
@@ -122,7 +126,10 @@ class Comparator:
                         )
                     )
                     if should_sync:
-                        yield dest_file
+                        if skipped is not None:
+                            pending_deletes.append(dest_file)
+                        else:
+                            yield dest_file
 
             elif (not src_done) and dest_done:
                 src_take = True
@@ -142,9 +149,16 @@ class Comparator:
                     )
                 )
                 if should_sync:
-                    yield dest_file
+                    if skipped is not None:
+                        pending_deletes.append(dest_file)
+                    else:
+                        yield dest_file
             else:
                 break
+
+        for dest_file in pending_deletes:
+            if dest_file.compare_key.lower() not in skipped:
+                yield dest_file
 
     def compare_comp_key(self, src_file, dest_file):
         """

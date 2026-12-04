@@ -292,6 +292,80 @@ class ComparatorTest(unittest.TestCase):
             result_list.append(filename)
         self.assertEqual(result_list, ref_list)
 
+    def test_defers_and_filters_skipped_case_conflict_deletes(self):
+        time = datetime.datetime.now()
+        self.not_at_dest_sync_strategy.skipped = set()
+
+        def skip_on_call(src_file, dest_file):
+            self.not_at_dest_sync_strategy.skipped.add(
+                src_file.compare_key.lower()
+            )
+            return False
+
+        self.not_at_dest_sync_strategy.determine_should_sync.side_effect = (
+            skip_on_call
+        )
+        self.not_at_src_sync_strategy.determine_should_sync.return_value = True
+
+        src_files = [
+            FileStat(
+                src='',
+                dest='',
+                compare_key='A.txt',
+                size=10,
+                last_update=time,
+                src_type='s3',
+                dest_type='local',
+                operation_name='',
+            ),
+            FileStat(
+                src='',
+                dest='',
+                compare_key='b.txt',
+                size=10,
+                last_update=time,
+                src_type='s3',
+                dest_type='local',
+                operation_name='',
+            ),
+        ]
+        dest_upper = FileStat(
+            src='',
+            dest='',
+            compare_key='B.txt',
+            size=10,
+            last_update=time,
+            src_type='local',
+            dest_type='s3',
+            operation_name='',
+        )
+        dest_lower = FileStat(
+            src='',
+            dest='',
+            compare_key='a.txt',
+            size=10,
+            last_update=time,
+            src_type='local',
+            dest_type='s3',
+            operation_name='',
+        )
+        dest_extra = FileStat(
+            src='',
+            dest='',
+            compare_key='extra.txt',
+            size=10,
+            last_update=time,
+            src_type='local',
+            dest_type='s3',
+            operation_name='',
+        )
+        # B.txt < a.txt < extra.txt in ASCII order.
+        dest_files = [dest_upper, dest_lower, dest_extra]
+        result_list = list(
+            self.comparator.call(iter(src_files), iter(dest_files))
+        )
+        self.assertEqual(result_list, [dest_extra])
+
 
 if __name__ == "__main__":
     unittest.main()

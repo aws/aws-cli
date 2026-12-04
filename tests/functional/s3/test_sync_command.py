@@ -1331,6 +1331,34 @@ class TestSyncCaseConflict(BaseS3TransferCommandTest):
         _, stderr, _ = self.run_cmd(cmd, expected_rc=0)
         assert f"warning: Skipping bucket/{self.upper_key}" in stderr
 
+    @skip_if_case_sensitive()
+    def test_skip_with_delete_preserves_existing_file(self):
+        preserved = self.files.create_file(self.lower_key, 'mycontent')
+        extra = self.files.create_file('extra.txt', 'removeme')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--delete --case-conflict skip"
+        )
+        self.parsed_responses = [self.list_objects_response([self.upper_key])]
+        _, stderr, _ = self.run_cmd(cmd, expected_rc=0)
+        assert f"warning: Skipping bucket/{self.upper_key}" in stderr
+        assert os.path.exists(preserved)
+        assert not os.path.exists(extra)
+
+    @skip_if_case_sensitive()
+    def test_skip_with_delete_preserves_existing_uppercase_file(self):
+        preserved = self.files.create_file(self.upper_key, 'mycontent')
+        extra = self.files.create_file('extra.txt', 'removeme')
+        cmd = (
+            f"{self.prefix} s3://bucket {self.files.rootdir} "
+            "--delete --case-conflict skip"
+        )
+        self.parsed_responses = [self.list_objects_response([self.lower_key])]
+        _, stderr, _ = self.run_cmd(cmd, expected_rc=0)
+        assert f"warning: Skipping bucket/{self.lower_key}" in stderr
+        assert os.path.exists(preserved)
+        assert not os.path.exists(extra)
+
     def test_skip_with_case_conflicts_in_s3(self):
         cmd = (
             f"{self.prefix} s3://bucket {self.files.rootdir} "

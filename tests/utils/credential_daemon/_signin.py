@@ -16,6 +16,7 @@ from tests.utils.credential_daemon._protocol import (
     _NAME_PREFIX_RE,
     _PROVIDER_PARAMS,
     ACTIVE,
+    AUTH_CODE_REFUSED,
     CROSS_DEVICE,
     DEFAULT_MFA_DURATION,
     KIND_IAM_USER,
@@ -30,8 +31,9 @@ from tests.utils.credential_daemon._protocol import (
     DomainError,
     InvalidParams,
     _account_from_arn,
+    _allowed_roles,
     _aws_login_callback_port,
-    _callback_port,
+    _check_bootstrap_pair,
     _check_params,
     _checked_tags,
     _describe_identity_change,
@@ -43,9 +45,12 @@ from tests.utils.credential_daemon._protocol import (
     _nonce,
     _params_digest,
     _redirect_listener,
+    _requested_sso_settings,
     _require_name,
     _require_str,
     _same_login_source,
+    _sso_flow,
+    _sso_port_in_use,
     approval_data,
     identity_credential_name,
     identity_record,
@@ -255,9 +260,22 @@ class SignInMixin:
         """Sign an aws login or SSO credential in again, as the credential
         daemon's login does for them."""
         name = credential.name
+        if credential.kind == KIND_SSO:
+            self._check_stored_sso_flow(credential)
         if credential.kind == KIND_SSO and self._renews_unattended(credential):
             # credsd's login_sso: the refresh token it holds renews the
-            # session, with no progress and no device code.
+            # session, with no progress and no browser.
+            with self._lock:
+                failure, self._sso_renewal_failure = (
+                    self._sso_renewal_failure,
+                    None,
+                )
+            if failure is not None:
+                # A renewal that failed for any reason but a spent sign-in
+                # fails the login, and no browser sign-in starts: a flaky
+                # network never sends the customer to sign in
+                # (docs/specs/aws-idc-sso-sign-in requirement 5.5).
+                raise DomainError('PROVIDER_UNAVAILABLE', failure)
             with self._lock:
                 credential.secrets = _fake_secrets(credential.kind)
                 credential.status = ACTIVE
@@ -266,17 +284,16 @@ class SignInMixin:
                 )
             return {}
         if credential.kind == KIND_SSO:
+            # The flow the last bootstrap asked for, which credsd stores:
+            # the device code flow for remote, else the authorization code
+            # flow on the stored port or any free one
+            # (docs/specs/aws-idc-sso-sign-in requirement 1.3).
             region = credential.provider.get('sso_region') or 'us-east-1'
-            uri = f'https://device.sso.{region}.{MOCK_DOMAIN}/'
-            self._browser_step(
-                name,
-                interaction,
-                'device_code',
-                user_code='MOCK-CODE',
-                verification_uri=uri,
-                verification_uri_complete=f'{uri}?user_code=MOCK-CODE',
-                expires_in=600,
-            )
+            if credential.provider.get('remote'):
+                self._device_code_step(name, region, interaction)
+            else:
+                port = credential.provider.get('callback_port') or 0
+                self._auth_code_step(name, region, port, interaction)
         else:
             region = credential.provider.get('region') or 'us-east-1'
             self._sign_in(name, region, {}, interaction)
@@ -296,6 +313,19 @@ class SignInMixin:
                 credential.kind
             )
         return {}
+
+    def _check_stored_sso_flow(self, credential):
+        """credsd's login_sso refuses a stored entry with both ``remote``
+        and ``callback_port`` before anything runs. Only a hand edit makes
+        one: a bootstrap never stores both."""
+        provider = credential.provider
+        if provider.get('remote') and provider.get('callback_port'):
+            raise DomainError(
+                'CONFIG_INVALID',
+                f"credential '{credential.name}' sets both remote and "
+                'callback_port; the device-code flow binds no listener, so '
+                'remove one',
+            )
 
     def _renews_unattended(self, credential):
         """Whether an SSO credential still holds a refresh token that
@@ -398,57 +428,156 @@ class SignInMixin:
 
     def _bootstrap_sso(self, params, provider, interaction):
         name = _require_name(params, 'credential')
-        start_url = _require_str(provider, 'start_url')
+        _require_str(provider, 'start_url')
         sso_region = _require_str(provider, 'sso_region')
+        _allowed_roles(provider)
+        _check_bootstrap_pair(provider)
+        # Checked before any provider flow runs, as the spec says.
+        remote, port = _sso_flow(provider)
         with self._lock:
-            approved = self._check_replace(name, KIND_SSO, params)
-        if provider.get('use_device_code'):
-            uri = f'https://device.sso.{sso_region}.{MOCK_DOMAIN}/'
-            self._browser_step(
-                name,
-                interaction,
-                'device_code',
-                user_code='MOCK-CODE',
-                verification_uri=uri,
-                verification_uri_complete=f'{uri}?user_code=MOCK-CODE',
-                expires_in=600,
+            before = self._credentials.get(name)
+            settings, approved = self._check_sso_replace(
+                name, params, provider
             )
+        if remote:
+            self._device_code_step(name, sso_region, interaction)
         else:
-            port = _callback_port(provider)
-            with _redirect_listener(port) as port:
-                redirect_uri = urllib.parse.quote(
-                    f'http://127.0.0.1:{port}/oauth/callback', safe=''
-                )
-                self._browser_step(
-                    name,
-                    interaction,
-                    'authorize_url',
-                    url=(
-                        f'https://oidc.{sso_region}.{MOCK_DOMAIN}/authorize?'
-                        f'response_type=code&client_id=mock'
-                        f'&redirect_uri={redirect_uri}&state={_nonce()}'
-                    ),
-                )
+            self._auth_code_step(name, sso_region, port, interaction)
+        picked = (settings['account_id'], settings['role_name'])
         if provider.get('select_account_and_role'):
-            self._select_account_and_role(interaction)
+            settings.update(self._select_account_and_role(interaction))
+        elif settings['account_id'] is None:
+            settings.update(self._only_account_and_role(interaction))
         with self._lock:
-            self._check_replace(name, KIND_SSO, params, approved=approved)
+            if self._credentials.get(name) is not before:
+                # Created, removed or replaced while the customer was in
+                # the browser, as credsd's commit refuses.
+                raise DomainError(
+                    'PROVIDER_UNAVAILABLE',
+                    f"credential '{name}' changed while you were signing in, "
+                    'so that sign-in was discarded and nothing was saved; '
+                    're-run the bootstrap',
+                )
+            if (
+                before is not None
+                and not approved
+                and picked[0] is not None
+                and (settings['account_id'], settings['role_name']) != picked
+            ):
+                # A pair chosen at sign-in that differs from the stored one
+                # is a change, which needs approval.
+                self._spend_approval(name, _params_digest(params))
+            stored = dict(settings, scopes=provider.get('scopes') or [])
+            # How the sign-in ran is recorded too, from this request alone
+            # and each left out at its default, so credential/login runs the
+            # same flow and a bootstrap without them goes back to the
+            # authorization code flow on any free port.
+            if remote:
+                stored['remote'] = True
+            if port:
+                stored['callback_port'] = port
             credential = self._store_session(
-                name,
-                KIND_SSO,
-                None,
-                None,
-                {
-                    'start_url': start_url,
-                    'sso_region': sso_region,
-                    'scopes': provider.get('scopes') or ['sso:account:access'],
-                },
-                params,
+                name, KIND_SSO, None, None, stored, params
             )
         return {
             'name': name,
             'expires_at': _iso(credential.session_expires_at),
         }
+
+    def _device_code_step(self, name, sso_region, interaction):
+        """The device code flow: ``device_code`` with only the user code
+        and the bare verification URL, as credsd's ``ProgressParams``
+        sends it. No ``polling`` follows."""
+        uri = f'https://device.sso.{sso_region}.{MOCK_DOMAIN}/'
+        self._browser_step(
+            name,
+            interaction,
+            'device_code',
+            user_code='MOCK-CODE',
+            verification_uri=uri,
+        )
+
+    def _auth_code_step(self, name, sso_region, port, interaction):
+        """The authorization code flow with PKCE: the fake binds the
+        loopback listener, sends the authorization URL, and waits for the
+        browser. ``fail_auth_code_sign_in`` makes it fail as the spec
+        says."""
+        with self._lock:
+            failure, self._auth_code_failure = self._auth_code_failure, None
+        # Bound first, as credsd binds before it registers: a port in use
+        # fails before Identity Center can refuse the registration.
+        with _redirect_listener(port, in_use=_sso_port_in_use) as port:
+            if failure == AUTH_CODE_REFUSED:
+                raise DomainError(
+                    'PROVIDER_UNAVAILABLE',
+                    'IAM Identity Center refused the authorization-code '
+                    'sign-in: InvalidClientMetadataException; the '
+                    'device-code flow is available by bootstrapping with '
+                    'remote',
+                    reason=AUTH_CODE_REFUSED,
+                )
+            redirect_uri = urllib.parse.quote(
+                f'http://127.0.0.1:{port}/oauth/callback', safe=''
+            )
+            url = (
+                f'https://oidc.{sso_region}.{MOCK_DOMAIN}/authorize?'
+                f'response_type=code&client_id=mock'
+                f'&redirect_uri={redirect_uri}&state={_nonce()}'
+                f'&code_challenge_method=S256&code_challenge={_nonce()}'
+                f'&scopes=sso%3Aaccount%3Aaccess'
+            )
+            if failure is not None:
+                interaction.notify('authorize_url', url=url)
+                raise DomainError(
+                    'AUTH_TIMEOUT',
+                    'OAuth login timed out waiting for the browser redirect '
+                    '(5 minutes)',
+                    reason=failure,
+                )
+            self._browser_step(name, interaction, 'authorize_url', url=url)
+
+    def _only_account_and_role(self, interaction):
+        """For a new credential with no pair named: the only account and
+        role there is, as credsd picks them, or else ``select_account``,
+        which a client that can't choose answers by closing the
+        connection."""
+        with self._lock:
+            roles = [dict(role) for role in self.roles]
+        accounts = {role['account_id'] for role in roles}
+        if len(roles) == 1:
+            return {
+                'account_id': roles[0]['account_id'],
+                'role_name': roles[0]['role_name'],
+            }
+        interaction.notify(
+            'select_account',
+            accounts=[{'id': account} for account in sorted(accounts)],
+        )
+        interaction.answer()
+        raise DomainError('AUTH_CANCELLED', 'No account was chosen')
+
+    def _check_sso_replace(self, name, params, provider):
+        """Gate an SSO sign-in over ``name`` as credsd does: one over an SSO
+        credential that changes none of its stored settings is a
+        re-authentication and needs no approval; how it runs (``remote``,
+        ``callback_port``) doesn't count. Anything else that exists needs
+        one. Call it under the lock.
+
+        Returns the settings the sign-in runs on (each one the provider
+        names, else the stored one) and whether an approval was spent.
+        """
+        existing = self._credentials.get(name)
+        stored = None
+        if existing is not None and existing.kind == KIND_SSO:
+            stored = existing.provider
+        settings = _requested_sso_settings(provider, stored)
+        if existing is None or (
+            stored is not None
+            and settings == _requested_sso_settings({}, stored)
+        ):
+            return settings, False
+        self._spend_approval(name, _params_digest(params))
+        return settings, True
 
     def _sign_in(self, name, region, provider, interaction):
         query = f'response_type=code&client_id=mock&state={_nonce()}'

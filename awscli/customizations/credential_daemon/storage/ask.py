@@ -106,14 +106,16 @@ class CredentialStorage:
         self._availability = DaemonAvailability(credential_daemon_client)
         self._sso_without_role_printed = False
 
-    def decision_for(self, profile_name, mode):
-        """The decision ``profile_name`` (None is the default profile)
-        already has, without asking, with this command's environment, for
-        the command's ``Mode``: whether it may ask, and about what. A
-        refusal is raised, for the checks a command makes before it asks
-        anything."""
+    def decision_for(self, profile_name, mode, sso_session=None):
+        """The decision ``profile_name`` (None is the default profile), or
+        ``sso_session`` for an SSO sign-in of a session, already has,
+        without asking, with this command's environment, for the command's
+        ``Mode``: whether it may ask, and about what. A refusal is raised,
+        for the checks a command makes before it asks anything."""
         return raise_if_refused(
-            decide_profile(self._session, profile_name, self._environ, mode)
+            decide_profile(
+                self._session, profile_name, self._environ, mode, sso_session
+            )
         )
 
     def choose(self, decision):
@@ -131,7 +133,8 @@ class CredentialStorage:
             return choice
         # A command that can't use the credential daemon for this sign-in,
         # such as aws login on a --redirect-port the credential daemon
-        # refuses, doesn't ask, and doesn't call the credential daemon.
+        # refuses, doesn't ask, and doesn't call the credential daemon here
+        # (its note checks the socket file only: ``would_ask``).
         if not decision.mode.may_ask or not self._is_tty():
             return Choice(decision, Storage.FILE, Source.DEFAULT)
         if not self._answers_for_question():
@@ -149,6 +152,25 @@ class CredentialStorage:
             raise KeyboardInterrupt from None
         storage = Storage.DAEMON if answer else Storage.FILE
         return Choice(decision, storage, Source.NEW_ANSWER)
+
+    def would_ask(self, decision):
+        """Whether ``choose`` could ask the storage question for
+        ``decision`` if its command could use the credential daemon:
+        nothing decides it, in a terminal, with a credential daemon socket
+        here. Prints nothing, and never calls the credential daemon."""
+        # For a sign-in that can't use the credential daemon, such as aws
+        # sso login --redirect-port 80, so it can say why it uses files.
+        # Only the storage question calls the credential daemon; notes
+        # never do. For example, with a hung credential daemon, aws sso
+        # login --profile dev --redirect-port 80 prints the note and opens
+        # the browser at once, instead of waiting for the call timeout
+        # first. So a stopped or hung credential daemon gets the note too,
+        # and a machine with no socket gets none.
+        return (
+            decision.storage is None
+            and self._is_tty()
+            and self._availability.socket_present()
+        )
 
     def files_choice(self, profile_name):
         """Files for ``profile_name``, without reading the setting or

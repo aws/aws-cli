@@ -115,14 +115,30 @@ def sso_login(client, name='acme', on_notification=None, **provider):
             'type': 'sso',
             'start_url': 'https://acme.awsapps.com/start',
             'sso_region': 'us-east-1',
+            'account_id': '111111111111',
+            'role_name': 'Admin',
         },
         **provider,
     )
+    provider = {k: v for k, v in provider.items() if v is not None}
     return client.call(
         'credential/bootstrap',
         {'credential': name, 'provider': provider, 'creator': CLI},
         on_notification=on_notification,
     )
+
+
+def sso_relogin(client, name='acme'):
+    """credential/login, with the progress notifications it sent."""
+    seen = []
+
+    def note(client, notification):
+        seen.append(notification)
+
+    result = client.call(
+        LOGIN_METHOD, {'credential': name}, on_notification=note
+    )
+    return result, seen
 
 
 def free_port():
@@ -459,24 +475,16 @@ class TestStaticKeys:
         )
 
     @pytest.mark.parametrize('status', ['no_session', 'sign_in_required'])
-    def test_login_on_a_spent_sso_credential_shows_a_device_code(
+    def test_login_on_a_spent_sso_credential_runs_the_auth_code_flow(
         self, fake, client, status
     ):
+        # As credsd's login_sso: the authorization code flow, unless the
+        # credential stored remote.
         fake.seed('acme', kind=KIND_SSO, principal=None, status=status)
-        seen = []
-
-        def note(client, notification):
-            seen.append(notification)
-
-        assert (
-            client.call(
-                LOGIN_METHOD, {'credential': 'acme'}, on_notification=note
-            )
-            == {}
-        )
-        assert [n['type'] for n in seen] == ['device_code']
-        assert seen[0]['user_code']
-        assert seen[0]['verification_uri']
+        result, seen = sso_relogin(client)
+        assert result == {}
+        assert [n['type'] for n in seen] == ['authorize_url']
+        assert 'code_challenge_method=S256' in seen[0]['url']
         assert fake.credential('acme').status == ACTIVE
 
     def test_login_on_signed_out_keys_is_not_found(self, fake, client):
@@ -1553,11 +1561,150 @@ class TestSso:
             client.call('credential/get', {'credential': 'acme'})
         assert e.value.code == -32602
 
-    def test_device_code(self, client):
-        sso_login(client, use_device_code=True)
+    def test_device_code_on_request(self, client):
+        # The bare verification URL, without the code in it.
+        sso_login(client, remote=True)
         [notification] = client.notifications
         assert notification['type'] == 'device_code'
         assert notification['user_code']
+        assert 'verification_uri_complete' not in notification
+
+    def test_authorization_code_by_default(self, client):
+        sso_login(client)
+        [notification] = client.notifications
+        assert notification['type'] == 'authorize_url'
+        assert 'code_challenge_method=S256' in notification['url']
+
+    def test_remote_with_a_callback_port_is_refused(self, fake, client):
+        with pytest.raises(RawRpcError) as e:
+            sso_login(client, remote=True, callback_port=free_port())
+        assert e.value.code == -32602
+        assert client.notifications == []
+        assert client.call('credential/list')['credentials'] == []
+
+    @pytest.mark.parametrize(
+        'reason', ['auth_code_refused', 'redirect_timeout']
+    )
+    def test_authorization_code_failures(self, fake, client, reason):
+        fake.fail_auth_code_sign_in(reason)
+        error = domain_error(sso_login, client)
+        assert error.data['reason'] == reason
+        assert (
+            error.data_code
+            == {
+                'auth_code_refused': 'PROVIDER_UNAVAILABLE',
+                'redirect_timeout': 'AUTH_TIMEOUT',
+            }[reason]
+        )
+        assert client.call('credential/list')['credentials'] == []
+        # Once: the next sign-in works.
+        sso_login(client)
+
+    def test_a_device_code_sign_in_has_no_flow_failure(self, fake, client):
+        fake.fail_auth_code_sign_in('redirect_timeout')
+        sso_login(client, remote=True)
+
+    def test_signing_in_again_with_the_same_settings_needs_no_approval(
+        self, fake, client
+    ):
+        pairs = [{'account_id': '111111111111', 'role_name': 'Admin'}]
+        sso_login(client, allowed_roles=pairs)
+        # The flow isn't a stored setting, and the pair is kept.
+        sso_login(
+            client,
+            allowed_roles=pairs,
+            remote=True,
+            account_id=None,
+            role_name=None,
+        )
+        assert fake.approval_requests() == []
+        assert fake.credential('acme').provider['account_id'] == (
+            '111111111111'
+        )
+
+    def test_an_explicit_null_pair_keeps_the_stored_one(self, fake, client):
+        sso_login(client)
+        provider = {
+            'type': 'aws_idc_sso',
+            'start_url': 'https://acme.awsapps.com/start',
+            'sso_region': 'us-east-1',
+            'account_id': None,
+            'role_name': None,
+        }
+        client.call(
+            'credential/bootstrap',
+            {'credential': 'acme', 'provider': provider},
+        )
+        assert fake.approval_requests() == []
+        assert fake.credential('acme').provider['account_id'] == (
+            '111111111111'
+        )
+
+    def test_picking_another_pair_over_a_stored_one_needs_approval(
+        self, fake, client
+    ):
+        sso_login(client)
+
+        def pick(client, notification):
+            if notification['type'] == 'select_account':
+                client.respond(
+                    notification['request_id'], selection='111111111111'
+                )
+            elif notification['type'] == 'select_role':
+                client.respond(
+                    notification['request_id'],
+                    selection=notification['roles'][0],
+                )
+
+        # The stored account, another role.
+        fake.roles = [
+            {
+                'account_id': '111111111111',
+                'account_name': 'a',
+                'role_name': 'Dev',
+            }
+        ]
+        with pytest.raises(RawRpcError) as e:
+            sso_login(
+                client,
+                account_id=None,
+                role_name=None,
+                select_account_and_role=True,
+                on_notification=pick,
+            )
+        assert e.value.data_code == 'APPROVAL_REQUIRED'
+        assert fake.credential('acme').provider['account_id'] == (
+            '111111111111'
+        )
+
+    def test_a_changed_setting_needs_approval(self, fake, client):
+        sso_login(client)
+        error = domain_error(sso_login, client, sso_region='us-west-2')
+        assert error.data_code == 'APPROVAL_REQUIRED'
+
+    def test_a_new_credential_without_a_pair_asks_for_an_account(
+        self, fake, client
+    ):
+        request_id = client.request(
+            'credential/bootstrap',
+            {
+                'credential': 'acme',
+                'provider': {
+                    'type': 'aws_idc_sso',
+                    'start_url': 'https://acme.awsapps.com/start',
+                    'sso_region': 'us-east-1',
+                    'remote': True,
+                },
+            },
+        )
+        assert client.read()['params']['type'] == 'device_code'
+        select = client.read()['params']
+        assert select['type'] == 'select_account'
+        client.respond(select['request_id'], selection='111111111111')
+        with pytest.raises(RawRpcError) as e:
+            client.wait_for(request_id)
+        assert e.value.data_code == 'AUTH_CANCELLED'
+        assert client.call('credential/list')['credentials'] == []
 
     def test_listens_on_the_callback_port(self):
         port = free_port()
@@ -1572,6 +1719,8 @@ class TestSso:
                             'start_url': 'https://acme.awsapps.com/start',
                             'sso_region': 'us-east-1',
                             'callback_port': port,
+                            'account_id': '111111111111',
+                            'role_name': 'Admin',
                         },
                         'creator': CLI,
                     },
@@ -1591,19 +1740,184 @@ class TestSso:
         [notification] = client.notifications
         assert 'redirect_uri=http%3A%2F%2F127.0.0.1%3A' in notification['url']
 
-    def test_callback_port_in_use(self, client):
+    @pytest.mark.parametrize('refused', [False, True])
+    def test_callback_port_in_use(self, fake, client, refused):
+        # credsd binds before it registers, so a port in use fails first,
+        # as PROVIDER_UNAVAILABLE with no reason to key a hint on.
+        if refused:
+            fake.fail_auth_code_sign_in('auth_code_refused')
         with socket.socket() as taken:
             taken.bind(('127.0.0.1', 0))
             taken.listen(1)
             port = taken.getsockname()[1]
             error = domain_error(sso_login, client, callback_port=port)
-        assert error.data_code == 'REDIRECT_PORT_IN_USE'
+        assert error.data_code == 'PROVIDER_UNAVAILABLE'
+        assert 'reason' not in error.data
+        assert error.message.startswith(
+            f'could not bind callback port {port}: '
+        )
+        assert client.notifications == []
 
-    @pytest.mark.parametrize('port', [0, 65536, '8080', True])
+    @pytest.mark.parametrize('port', [0, 80, 1023, 65536, -1, '8080', True])
     def test_invalid_callback_port(self, client, port):
         with pytest.raises(RawRpcError) as e:
             sso_login(client, callback_port=port)
         assert e.value.code == -32602
+        assert client.notifications == []
+
+    @pytest.mark.parametrize('remote', ['yes', 1, None])
+    def test_remote_is_a_boolean(self, client, remote):
+        provider = {
+            'type': 'aws_idc_sso',
+            'start_url': 'https://acme.awsapps.com/start',
+            'sso_region': 'us-east-1',
+            'remote': remote,
+        }
+        with pytest.raises(RawRpcError) as e:
+            client.call(
+                'credential/bootstrap',
+                {'credential': 'acme', 'provider': provider},
+            )
+        assert e.value.code == -32602
+        assert client.notifications == []
+
+    @pytest.mark.parametrize('remote', [False, True])
+    def test_a_null_callback_port_is_left_out(self, fake, client, remote):
+        provider = {
+            'type': 'aws_idc_sso',
+            'start_url': 'https://acme.awsapps.com/start',
+            'sso_region': 'us-east-1',
+            'account_id': '111111111111',
+            'role_name': 'Admin',
+            'remote': remote,
+            'callback_port': None,
+        }
+        client.call(
+            'credential/bootstrap',
+            {'credential': 'acme', 'provider': provider},
+        )
+        assert 'callback_port' not in fake.credential('acme').provider
+
+    @pytest.mark.parametrize('via_login', [False, True])
+    def test_device_code_carries_only_the_code_and_url(
+        self, client, via_login
+    ):
+        # credsd's ProgressParams::DeviceCode, from a bootstrap or a login
+        # of a credential that stored remote.
+        sso_login(client, remote=True)
+        if via_login:
+            client.call('credential/logout', {'credential': 'acme'})
+            _, seen = sso_relogin(client)
+        else:
+            seen = client.notifications
+        [notification] = seen
+        assert set(notification) == {
+            'type',
+            'request_id',
+            'user_code',
+            'verification_uri',
+        }
+        assert notification['type'] == 'device_code'
+
+    def test_login_listens_on_the_stored_callback_port(self, fake, client):
+        port = free_port()
+        sso_login(client, callback_port=port)
+        client.call('credential/logout', {'credential': 'acme'})
+        _, [notification] = sso_relogin(client)
+        assert notification['type'] == 'authorize_url'
+        assert (
+            f'redirect_uri=http%3A%2F%2F127.0.0.1%3A{port}%2F'
+            in notification['url']
+        )
+
+    def test_a_bootstrap_without_flow_settings_goes_back_to_the_default(
+        self, fake, client
+    ):
+        # The flow comes from each bootstrap alone: one that names neither
+        # setting needs no approval and stores neither.
+        sso_login(client, remote=True)
+        sso_login(client)
+        assert fake.approval_requests() == []
+        provider = fake.credential('acme').provider
+        assert 'remote' not in provider
+        assert 'callback_port' not in provider
+        client.call('credential/logout', {'credential': 'acme'})
+        _, [notification] = sso_relogin(client)
+        assert notification['type'] == 'authorize_url'
+
+    @pytest.mark.parametrize('status', ['active', 'no_session'])
+    def test_login_over_both_stored_flow_settings_is_a_config_error(
+        self, fake, client, status
+    ):
+        # Only a hand edit stores both. credsd refuses it before it renews
+        # or starts a flow.
+        sso_login(client)
+        if status == 'no_session':
+            client.call('credential/logout', {'credential': 'acme'})
+        fake.credential('acme').provider.update(
+            remote=True, callback_port=free_port()
+        )
+        error = domain_error(sso_relogin, client)
+        assert error.data_code == 'CONFIG_INVALID'
+        assert 'remote' in error.message
+        assert 'callback_port' in error.message
+        assert fake.credential('acme').status == status
+
+    def test_a_transient_renewal_failure_fails_the_login(self, fake, client):
+        # No browser sign-in for a refresh that failed for any reason but
+        # a spent sign-in.
+        sso_login(client)
+        fake.expire('acme')
+        before = fake.credential('acme').session_expires_at
+        fake.fail_sso_renewal('try later')
+        seen = []
+
+        def note(client, notification):
+            seen.append(notification)
+
+        with pytest.raises(RawRpcError) as e:
+            client.call(
+                LOGIN_METHOD, {'credential': 'acme'}, on_notification=note
+            )
+        assert e.value.data_code == 'PROVIDER_UNAVAILABLE'
+        assert 'reason' not in e.value.data
+        assert seen == []
+        assert fake.credential('acme').session_expires_at == before
+        # Once: the next login renews.
+        assert sso_relogin(client) == ({}, [])
+
+    def test_a_spent_sign_in_never_hits_the_renewal_failure(
+        self, fake, client
+    ):
+        # Nothing to renew, so the sign-in runs and the fault waits.
+        fake.seed('acme', kind=KIND_SSO, principal=None, status='no_session')
+        fake.fail_sso_renewal('try later')
+        _, [notification] = sso_relogin(client)
+        assert notification['type'] == 'authorize_url'
+
+    @pytest.mark.parametrize(
+        'reason', ['auth_code_refused', 'redirect_timeout']
+    )
+    def test_login_auth_code_failures(self, fake, client, reason):
+        fake.seed('acme', kind=KIND_SSO, principal=None, status='no_session')
+        fake.fail_auth_code_sign_in(reason)
+        seen = []
+
+        def note(client, notification):
+            seen.append(notification['type'])
+
+        with pytest.raises(RawRpcError) as e:
+            client.call(
+                LOGIN_METHOD, {'credential': 'acme'}, on_notification=note
+            )
+        assert e.value.data['reason'] == reason
+        if reason == 'auth_code_refused':
+            assert e.value.data_code == 'PROVIDER_UNAVAILABLE'
+            assert seen == []
+        else:
+            assert e.value.data_code == 'AUTH_TIMEOUT'
+            assert seen == ['authorize_url']
+        assert fake.credential('acme').status == 'no_session'
 
     @pytest.mark.parametrize('name', ['acme', 'dev'])
     def test_access_token_is_never_handed_out(self, client, name):

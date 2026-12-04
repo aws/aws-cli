@@ -13,7 +13,10 @@ it.
 from dataclasses import dataclass
 
 from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
-from botocore.credential_daemon.text import strip_control_characters
+from botocore.credential_daemon.text import (
+    end_sentence,
+    strip_control_characters,
+)
 
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
@@ -95,6 +98,9 @@ def question(decision, credentials_file, mfa_device):
     ``~`` shows), and says what an MFA device means when the profile has
     one (``mfa_device``)."""
     kind = decision.mode.kind
+    builder = _QUESTION_BUILDERS.get(kind)
+    if builder is not None:
+        return builder(decision, credentials_file, mfa_device)
     if kind is Kind.STATIC_KEYS:
         mfa_line = ''
         if mfa_device:
@@ -117,6 +123,94 @@ def mfa_login_line(subject, them):
         f'{subject} (mfa_serial), so programs using {them} get no '
         f'credentials until you run \'aws configure mfa-login\', and '
         f'again after each MFA session ends.\n'
+    )
+
+
+# How many names a list of profiles shows before "and N more".
+_LISTED_NAMES = 3
+
+
+def listed_names(names):
+    """Profile names for a line, each in single quotes, the first three
+    and then how many more: ``'dev', 'prod', 'qa' and 7 more``."""
+    names = list(names)
+    shown = quoted_names(names[:_LISTED_NAMES])
+    more = len(names) - _LISTED_NAMES
+    if more > 0:
+        return f'{shown} and {more} more'
+    return shown
+
+
+def _sso_question(decision, credentials_file, mfa_device):
+    # The question is about the group, not the profile signing in: the
+    # answer is saved on the session and every profile on it follows. For
+    # example: Store sso-session 'acme' (profiles: 'dev', 'prod') in the
+    # credential daemon instead of in ~/.aws? [Y/n]
+    target = decision.target
+    eligible = target.peers.eligible if target.peers is not None else ()
+    profiles = f' (profiles: {listed_names(eligible)})' if eligible else ''
+    return (
+        f'Store {_shown(target.group.label())}{profiles} in the '
+        f'{CREDENTIAL_DAEMON} instead of in ~/.aws? [Y/n] '
+    )
+
+
+# The question for each kind of credentials that has a builder of its own;
+# the others are in _QUESTIONS.
+_QUESTION_BUILDERS = {
+    Kind.SSO: _sso_question,
+}
+
+
+def pointed_line(names):
+    """The line after an SSO sign-in that pointed ``names``, the group's
+    profiles other than the one that signed in, at the credential daemon,
+    or None when there are none."""
+    if not names:
+        return None
+    return (
+        f'Pointed profiles {listed_names(names)} at the {CREDENTIAL_DAEMON}.'
+    )
+
+
+# One text for every sign-in command that a --redirect-port keeps on files.
+REDIRECT_PORT_FILES_NOTE = (
+    "note: The {daemon} can't listen on port {port}, so this sign-in uses "
+    'files. To store it in the {daemon}, use a port from 1024 to 65535.'
+)
+
+
+def redirect_port_files_note(port):
+    """The note before a sign-in that would have been asked about the
+    credential daemon, but uses files because the credential daemon can't
+    listen on ``port`` (its --redirect-port)."""
+    return REDIRECT_PORT_FILES_NOTE.format(daemon=CREDENTIAL_DAEMON, port=port)
+
+
+def ignored_storage_warning(target):
+    """The warning for an SSO sign-in through a profile whose own
+    credential_storage the sign-in ignores, because its group holds the
+    answer, or None."""
+    if target.ignored_profile_raw is None:
+        return None
+    return (
+        f"warning: {CREDENTIAL_STORAGE} in profile '{_shown(target.profile)}' "
+        f'is ignored, because the profile uses '
+        f'{_shown(target.group.label())}.'
+    )
+
+
+def broken_signer_note(broken_signer):
+    """The note after an SSO sign-in through a profile whose
+    credential_daemon tools refuse, so the sign-in didn't point it:
+    ``broken_signer`` is ``(profile, profiles.BrokenPointer)``, or None
+    for no note."""
+    if broken_signer is None:
+        return None
+    profile, broken = broken_signer
+    return (
+        f"Note: profile '{_shown(profile)}' doesn't use this sign-in: "
+        f'{end_sentence(_shown(broken.message))}'
     )
 
 
@@ -205,10 +299,17 @@ def saved_line(choice, credentials_file):
     if not choice.new_answer or choice.storage is not Storage.FILE:
         return None
     return (
-        f'Saved {CREDENTIAL_STORAGE} = {FILE} for '
-        f"'{_shown(choice.profile)}'. "
+        f'Saved {CREDENTIAL_STORAGE} = {FILE} for {_saved_for(choice)}. '
         f'{_later_hint(choice, credentials_file)}'
     )
+
+
+def _saved_for(choice):
+    # An SSO sign-in's answer is the group's: "for sso-session 'acme'".
+    group = choice.target.group
+    if group is not None:
+        return _shown(group.label())
+    return f"'{_shown(choice.profile)}'"
 
 
 def _later_hint(choice, credentials_file):

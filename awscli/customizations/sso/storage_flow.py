@@ -4,7 +4,7 @@
 
 import os
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 from botocore.credential_daemon.text import (
@@ -30,6 +30,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     profile_or_default,
     refuse_shadowed_sections,
     sso_group,
+    with_new_profile,
 )
 from awscli.customizations.credential_daemon.storage.sso_cache import (
     token_file_exists,
@@ -84,6 +85,11 @@ class SsoWrites:
         before."""
         if values:
             self.sections.setdefault(section, {}).update(values)
+
+    def pop_for(self, section):
+        """Take ``section``'s values out of the write, for a command that
+        writes that section itself (aws configure sso), or {}."""
+        return self.sections.pop(section, {})
 
     def pointed(self, credential_name):
         """The profiles this write points at ``credential_name``, in
@@ -339,12 +345,15 @@ class SSOStorageFlow:
         sso_session=None,
         redirect_port=None,
         use_device_code=False,
+        **session_facts,
     ):
         """The ``Choice`` for a sign-in of ``profile_name``'s SSO group, or
         of ``sso_session`` when given, or None when the profile is in no
         group the credential daemon signs in, so the command signs in with
         files as before. Fails before any prompt, write or browser when
-        the sign-in can't go where it's decided."""
+        the sign-in can't go where it's decided. ``session_facts`` go to
+        ``profiles.read_target`` (aws configure sso's ``adds_profile`` and
+        ``session_config``)."""
         if sso_session is None and not _in_a_group(self.session, profile_name):
             # Such as a legacy profile, with sso_start_url and no
             # sso_session: files, as before, and its credential_storage
@@ -355,7 +364,10 @@ class SSOStorageFlow:
         # about it, as aws login isn't; one that goes there without asking
         # gets the port error.
         decision = self.storage.decision_for(
-            profile_name, Mode(Kind.SSO, may_ask=not port_refused), sso_session
+            profile_name,
+            Mode(Kind.SSO, may_ask=not port_refused),
+            sso_session,
+            **session_facts,
         )
         target = decision.target
         self.sign_in_backend.refuse_redirect_port(decision, port_refused)
@@ -455,9 +467,31 @@ class SSOStorageFlow:
         credential_daemon (``confirm_pointer_removal``)."""
         return self._pointer_answers.get(profile) is False
 
+    @property
+    def existing(self):
+        """Whether the credential daemon had the group's credential before
+        this sign-in (``SSOSignIn.check_credential``)."""
+        return self._existing
+
+    def with_profile(self, choice, name, values):
+        """``choice`` for the profile ``name`` that aws configure sso
+        writes with ``values``, once it has a name: the same storage,
+        source and answer, with the group's peers read again
+        (``profiles.with_new_profile``)."""
+        # Not decided again: that could ask a second question after the
+        # browser. The answer stands as given before it.
+        target = with_new_profile(
+            choice.target, self.session.full_config, name, values
+        )
+        return replace(
+            choice, decision=replace(choice.decision, target=target)
+        )
+
     def plan(self, choice):
-        """The ``SsoWrites`` for ``choice``, before the browser. A write
-        the credentials file would override is refused now."""
+        """The ``SsoWrites`` for ``choice``. A write the credentials file
+        would override is refused now. aws sso login plans once, before
+        the browser; aws configure sso plans then and again once the
+        profile it adds has a name."""
         writes = SsoWrites()
         for planner in PLANNERS:
             step = planner(self, choice, writes)
@@ -473,11 +507,12 @@ class SSOStorageFlow:
             choice, start_url, sso_region, existing=self._existing, **options
         )
 
-    def finish(self, choice, writes):
+    def finish(self, choice, writes, written=()):
         """Once the sign-in has worked: write ``writes.sections`` in one
         pass, then run each ``after`` step. Returns 1 if the write failed
-        or a step left something behind, else 0."""
-        written = []
+        or a step left something behind, else 0. ``written`` is the
+        sections the command wrote itself before (aws configure sso's)."""
+        written = list(written)
         try:
             # Again at the write: the credentials file may have changed
             # while the browser was open.

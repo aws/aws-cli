@@ -106,15 +106,23 @@ class CredentialStorage:
         self._availability = DaemonAvailability(credential_daemon_client)
         self._sso_without_role_printed = False
 
-    def decision_for(self, profile_name, mode, sso_session=None):
+    def decision_for(
+        self, profile_name, mode, sso_session=None, **session_facts
+    ):
         """The decision ``profile_name`` (None is the default profile), or
         ``sso_session`` for an SSO sign-in of a session, already has,
         without asking, with this command's environment, for the command's
         ``Mode``: whether it may ask, and about what. A refusal is raised,
-        for the checks a command makes before it asks anything."""
+        for the checks a command makes before it asks anything.
+        ``session_facts`` go to ``profiles.read_target``."""
         return raise_if_refused(
             decide_profile(
-                self._session, profile_name, self._environ, mode, sso_session
+                self._session,
+                profile_name,
+                self._environ,
+                mode,
+                sso_session,
+                **session_facts,
             )
         )
 

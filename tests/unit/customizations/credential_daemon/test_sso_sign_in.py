@@ -263,6 +263,7 @@ def target(
     ignored=None,
     broken_signer=None,
     token_readers=(),
+    adds_profile=False,
 ):
     return StorageTarget(
         profile=profile,
@@ -278,6 +279,7 @@ def target(
             credential_name='sso.acme',
             broken_signer=broken_signer,
             token_readers=token_readers,
+            adds_profile=adds_profile,
         ),
         ignored_profile_raw=ignored,
     )
@@ -313,6 +315,20 @@ class TestLines:
         assert self.question(eligible=()) == (
             "Store sso-session 'acme' in the credential daemon instead of in "
             '~/.aws? [Y/n] '
+        )
+
+    @pytest.mark.parametrize(
+        'eligible, listed',
+        [
+            (('dev',), "'dev' and the new profile"),
+            ((), 'the new profile'),
+        ],
+    )
+    def test_the_question_for_a_profile_being_added(self, eligible, listed):
+        # aws configure sso, before the new profile has a name.
+        assert self.question(eligible=eligible, adds_profile=True) == (
+            f"Store sso-session 'acme' (profiles: {listed}) in the credential "
+            'daemon instead of in ~/.aws? [Y/n] '
         )
 
     def test_other_kinds_keep_their_questions(self):

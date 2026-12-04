@@ -154,6 +154,10 @@ class SsoPeers:
     # can't point them there, such as one the config writer can't address
     # ([profile dev]q]).
     kept_on_files: tuple = ()
+    # Whether the command is about to add a profile to the group, such as
+    # aws configure sso before the new profile has a name: the group then
+    # has a reader even when none of its profiles can get a pointer yet.
+    adds_profile: bool = False
 
 
 # A group of profiles that share one SSO sign-in. A group class has the

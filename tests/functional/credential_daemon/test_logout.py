@@ -42,6 +42,7 @@ from tests.utils.credential_daemon import (
     FakeCredentialDaemon,
     identity_credential_name,
 )
+from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 OLD_SESSION = 'arn:aws:sts::123456789012:assumed-role/Admin/old'
 LEFTOVER_PROFILES = {
@@ -75,7 +76,7 @@ def logout(fake, profiles, profile='dev', all_=False, cache_dir='/nowhere'):
         session,
         cache_dir=str(cache_dir),
         credential_daemon_client=CredentialDaemonClient(
-            socket_path=socket_path, timeout=5
+            socket_path=socket_path, timeout=SCRIPTED_CALL_TIMEOUT
         ),
     )
     return command._run_main(Namespace(all=all_), mock.Mock())
@@ -132,7 +133,7 @@ class TestOneProfile:
             session,
             cache_dir=str(tmp_path),
             credential_daemon_client=CredentialDaemonClient(
-                socket_path=fake.socket_path, timeout=5
+                socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
             ),
         )
         assert command._run_main(Namespace(all=False), mock.Mock()) == 0
@@ -508,7 +509,7 @@ class TestAll:
             session,
             cache_dir=str(tmp_path),
             credential_daemon_client=CredentialDaemonClient(
-                socket_path=fake.socket_path, timeout=5
+                socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
             ),
         )
         assert command._run_main(Namespace(all=True), mock.Mock()) == 0
@@ -572,7 +573,9 @@ class TestAll:
         # A client that sends no creator still adds the CLI's tags after
         # the bootstrap, so aws logout --all clears its session.
         anonymous = CredentialDaemonClient(
-            socket_path=fake.socket_path, timeout=5, creator=None
+            socket_path=fake.socket_path,
+            timeout=SCRIPTED_CALL_TIMEOUT,
+            creator=None,
         )
         name = anonymous.bootstrap(
             {'type': 'aws_login', 'region': 'us-west-2'}, name_prefix='login.'
@@ -690,7 +693,9 @@ class TestAll:
         command = LogoutCommand(
             session,
             cache_dir=str(tmp_path),
-            credential_daemon_client=CredentialDaemonClient(timeout=5),
+            credential_daemon_client=CredentialDaemonClient(
+                timeout=SCRIPTED_CALL_TIMEOUT
+            ),
         )
         assert command._run_main(Namespace(all=True), mock.Mock()) == 0
         assert capsys.readouterr().err == ''
@@ -739,7 +744,7 @@ class TestAll:
             session,
             cache_dir=sock_dir,
             credential_daemon_client=CredentialDaemonClient(
-                socket_path=path, timeout=5
+                socket_path=path, timeout=SCRIPTED_CALL_TIMEOUT
             ),
         )
         assert command._run_main(Namespace(all=True), mock.Mock()) == 0
@@ -766,7 +771,7 @@ class TestAll:
             session,
             cache_dir=sock_dir,
             credential_daemon_client=CredentialDaemonClient(
-                socket_path=path, timeout=5
+                socket_path=path, timeout=SCRIPTED_CALL_TIMEOUT
             ),
         )
         assert command._run_main(Namespace(all=True), mock.Mock()) == 1

@@ -98,6 +98,7 @@ from tests.utils.credential_daemon.skips import (
     skip_if_root,
     skip_unless_linux,
 )
+from tests.utils.credential_daemon.timeouts import scripted_client_timeouts
 
 
 @pytest.mark.parametrize(
@@ -2287,9 +2288,12 @@ class TestPeerCheck:
     def fake(self, private_dir):
         from tests.utils.credential_daemon import FakeCredentialDaemon
 
-        with FakeCredentialDaemon(
-            socket_path=str(private_dir / 'fake' / 'daemon.sock')
-        ) as fake:
+        with (
+            FakeCredentialDaemon(
+                socket_path=str(private_dir / 'fake' / 'daemon.sock')
+            ) as fake,
+            scripted_client_timeouts(),
+        ):
             yield fake
 
     def test_real_peer_is_the_caller(self, fake):
@@ -2699,9 +2703,12 @@ class TestCodeSignatureCheck:
     def fake(self, private_dir):
         from tests.utils.credential_daemon import FakeCredentialDaemon
 
-        with FakeCredentialDaemon(
-            socket_path=str(private_dir / 'fake' / 'daemon.sock')
-        ) as fake:
+        with (
+            FakeCredentialDaemon(
+                socket_path=str(private_dir / 'fake' / 'daemon.sock')
+            ) as fake,
+            scripted_client_timeouts(),
+        ):
             yield fake
 
     @pytest.fixture

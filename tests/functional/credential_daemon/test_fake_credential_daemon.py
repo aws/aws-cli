@@ -41,6 +41,7 @@ from tests.utils.credential_daemon import (
     identity_credential_name,
 )
 from tests.utils.credential_daemon.__main__ import main
+from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 BOB = f'arn:aws:sts::{DEFAULT_ACCOUNT_ID}:assumed-role/ReadOnly/bob'
 SERIAL = 'arn:aws:iam::123456789012:mfa/alice'
@@ -158,7 +159,7 @@ def domain_error(call, *args, **kwargs):
     return e.value
 
 
-def eventually(condition, timeout=2):
+def eventually(condition, timeout=SCRIPTED_CALL_TIMEOUT):
     deadline = time.monotonic() + timeout
     while not condition():
         assert time.monotonic() < deadline, 'condition never became true'
@@ -265,7 +266,7 @@ class TestSocket:
         with RawClient(fake.socket_path) as client:
             assert client.call('system/health')['protocol'] == 1
         fake.stop()
-        thread.join(5)
+        thread.join(SCRIPTED_CALL_TIMEOUT)
         assert not thread.is_alive()
 
     def test_stop_removes_the_socket(self):

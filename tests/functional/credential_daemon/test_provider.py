@@ -89,6 +89,7 @@ from tests.utils.credential_daemon import (
     NO_SESSION,
     FakeCredentialDaemon,
 )
+from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 DEV_PROFILE = '''
     [profile dev]
@@ -560,7 +561,7 @@ class TestNoFallback:
                 },
                 profile_name='dev',
                 credential_daemon_client=BotocoreCredentialDaemonClient(
-                    timeout=2
+                    timeout=SCRIPTED_CALL_TIMEOUT
                 ),
             )
             with (
@@ -2755,7 +2756,9 @@ class TestBotocoreAlone:
         )
 
     @pytest.mark.parametrize('which', ['connect', 'call'])
-    def test_a_timeout_says_how_to_start_the_daemon(self, which):
+    def test_a_timeout_says_how_to_start_the_daemon(
+        self, which, default_client_timeouts
+    ):
         path = '/run/d.sock'
         if which == 'connect':
             patches = {'connect': mock.Mock(side_effect=socket.timeout)}

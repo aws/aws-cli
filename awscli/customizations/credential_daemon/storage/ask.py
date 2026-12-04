@@ -172,6 +172,20 @@ class CredentialStorage:
             and self._availability.socket_present()
         )
 
+    def in_a_terminal(self):
+        """Whether a person can see a question and answer it, as for the
+        storage question."""
+        return self._is_tty()
+
+    def confirm(self, prompt):
+        """Ask the yes/no ``prompt``, with no default, as aws login asks
+        whether to overwrite a profile's session. Ctrl-D stops the command,
+        as for the storage question."""
+        try:
+            return self._ask(prompt)
+        except EOFError:
+            raise KeyboardInterrupt from None
+
     def files_choice(self, profile_name):
         """Files for ``profile_name``, without reading the setting or
         asking: for aws signup."""
@@ -203,11 +217,15 @@ class CredentialStorage:
         other_sections = {section: answer} if answer else {}
         return WritePlan(choice.profile, {}, other_sections)
 
-    def storage_line(self, choice):
+    def storage_line(self, choice, before_sign_in=False):
         """The lines for a sign-in's summary that say where the
-        credentials are stored, or None (``lines.storage_line``)."""
+        credentials are stored, or None (``lines.storage_line``;
+        ``before_sign_in``: for a note that prints before the browser)."""
         return lines.storage_line(
-            choice, self._is_tty(), self._availability.socket_present
+            choice,
+            self._is_tty(),
+            self._availability.socket_present,
+            before_sign_in,
         )
 
     def saved_line(self, choice):

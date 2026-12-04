@@ -176,6 +176,7 @@ def sso_peers(loaded_config, group, signer=None):
     in_daemon = []
     other_credential = []
     broken_signer = None
+    signer_replaces = None
     token_readers = []
     kept_on_files = []
     profiles = loaded_config.get('profiles', {})
@@ -226,6 +227,18 @@ def sso_peers(loaded_config, group, signer=None):
         elif pointer.name == credential_name:
             eligible.append(name)
             in_daemon.append(name)
+        elif name == signer:
+            # The profile signing in names another credential, such as
+            # credential_daemon = login.dev on dev, and aws sso login
+            # --profile dev asks for the group's sign-in: the sign-in
+            # replaces it. Through the credential daemon, dev is pointed at
+            # sso.acme in the same write, and login.dev is signed out once
+            # that write worked, unless another profile still names it.
+            # With files, dev's pointer is removed and login.dev is kept
+            # (storage_flow.replace_credential). A profile that isn't
+            # signing in keeps its own credential.
+            eligible.append(name)
+            signer_replaces = pointer.name
         else:
             # Such as credential_daemon = login.dev: it keeps that
             # credential, and the group's sign-in doesn't change it.
@@ -235,6 +248,7 @@ def sso_peers(loaded_config, group, signer=None):
         in_daemon=tuple(in_daemon),
         other_credential=tuple(other_credential),
         credential_name=credential_name,
+        signer_replaces=signer_replaces,
         broken_signer=broken_signer,
         token_readers=tuple(token_readers),
         kept_on_files=tuple(kept_on_files),

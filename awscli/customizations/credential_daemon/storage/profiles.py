@@ -177,6 +177,7 @@ def sso_peers(loaded_config, group, signer=None):
     other_credential = []
     broken_signer = None
     token_readers = []
+    kept_on_files = []
     profiles = loaded_config.get('profiles', {})
     for name, config in profiles.items():
         if sso_group(config) != group:
@@ -199,7 +200,13 @@ def sso_peers(loaded_config, group, signer=None):
             # first "]", so a write for [profile dev]q] would land in
             # [profile dev], and one for [profile dev] could land in
             # [profile dev]q] above it. Such a profile is left out of the
-            # group's sign-in: no pointer, no role, not listed.
+            # group's sign-in: no pointer, no role, not listed. Without a
+            # pointer it keeps reading the group's token file, which a move
+            # into the credential daemon then keeps.
+            if _can_use_group_credential(config) and (
+                CREDENTIAL_DAEMON_KEY not in config
+            ):
+                kept_on_files.append(name)
             continue
         pointer = credential_daemon_name(name, loaded_config)
         if pointer.error is not None:
@@ -230,6 +237,7 @@ def sso_peers(loaded_config, group, signer=None):
         credential_name=credential_name,
         broken_signer=broken_signer,
         token_readers=tuple(token_readers),
+        kept_on_files=tuple(kept_on_files),
     )
 
 
@@ -287,14 +295,14 @@ def read_target(
     if is_sso_profile_without_role(config) and not (
         group is not None and 'role_arn' in config
     ):
-        # A profile with no account and no role uses the session's access
-        # token from the files itself, such as [profile ci] with only
-        # sso_session = acme, so aws sso login --profile ci keeps signing
-        # in with files, which refreshes that token. Not one with
-        # role_arn: aws sso login --profile admin, with sso_session = acme
-        # and role_arn, signs in for the profiles admin's role reads from,
-        # so it follows acme's answer, and is asked about acme when it has
-        # none.
+        # A profile with no account and no role, such as [profile ci] with
+        # only sso_session = acme, keeps its own credentials in files: aws
+        # login --profile ci uses files. An SSO sign-in through ci follows
+        # the session's rule for a profile that reads its token instead
+        # (decide.decide), which comes first. Not one with role_arn: aws
+        # sso login --profile admin, with sso_session = acme and role_arn,
+        # signs in for the profiles admin's role reads from, so it follows
+        # acme's answer, and is asked about acme when it has none.
         sso_key = _sso_without_role_key(config)
     peers = None
     ignored = None
@@ -318,6 +326,7 @@ def read_target(
         peers=peers,
         ignored_profile_raw=ignored,
         extra_scopes=_extra_scopes(session, group),
+        **_session_settings(session, group),
     )
 
 
@@ -338,14 +347,44 @@ def _session_target(session, sso_session, environ):
         group=group,
         peers=sso_peers(session.full_config, group),
         extra_scopes=_extra_scopes(session, group),
+        **_session_settings(session, group),
     )
 
 
+def _session_settings(session, group):
+    # What names the client registration a file sign-in of the session
+    # cached, as upstream reads it: the raw start URL (not a vanity URL's
+    # target), the region, and the scopes split as
+    # parse_sso_registration_scopes splits them, or None with no key.
+    if group is None:
+        return {}
+    config = session.full_config.get('sso_sessions', {}).get(group.name, {})
+    scopes = config.get('sso_registration_scopes')
+    if isinstance(scopes, str):
+        scopes = tuple(_split_scopes(scopes))
+    elif scopes is not None:
+        scopes = None
+    return {
+        'sso_start_url': _str_or_none(config.get('sso_start_url')),
+        'sso_region': _str_or_none(config.get('sso_region')),
+        'registration_scopes': scopes,
+    }
+
+
+def _str_or_none(value):
+    return value if isinstance(value, str) else None
+
+
+def _split_scopes(raw):
+    # As upstream's parse_sso_registration_scopes: commas, spaces around
+    # each, empty ones dropped. The storage code never imports the sso
+    # commands, which import it.
+    return [scope.strip() for scope in raw.split(',') if scope.strip()]
+
+
 def _extra_scopes(session, group):
-    # The session's sso_registration_scopes beyond sso:account:access, as
-    # upstream's parse_sso_registration_scopes splits them: commas, spaces
-    # around each, empty ones dropped. The storage code never imports the
-    # sso commands, which import it.
+    # The session's sso_registration_scopes beyond sso:account:access
+    # (_split_scopes).
     if group is None:
         return ()
     raw = (
@@ -355,11 +394,10 @@ def _extra_scopes(session, group):
     )
     if not isinstance(raw, str):
         return ()
-    scopes = (scope.strip() for scope in raw.split(','))
     return tuple(
         scope
-        for scope in scopes
-        if scope and scope != SSO_ACCOUNT_ACCESS_SCOPE
+        for scope in _split_scopes(raw)
+        if scope != SSO_ACCOUNT_ACCESS_SCOPE
     )
 
 

@@ -332,8 +332,12 @@ def scopes_changed_line(target):
 
 def token_reader_note(target):
     """Why an SSO session that a profile reads the access token of
-    signed in with files: it names the first such profile."""
-    reader = target.peers.token_readers[0]
+    signed in with files: it names the profile signing in when it's such
+    a profile, else the first."""
+    # The profile signing in when it's one, such as aws sso login --profile
+    # ci, else the first in the file.
+    readers = target.peers.token_readers
+    reader = target.profile if target.profile in readers else readers[0]
     return (
         f"Signed in with files: profile '{_shown(reader)}' on "
         f'{_shown(target.group.label())} reads the SSO token from '

@@ -1,0 +1,715 @@
+{
+  "version":"2.0",
+  "metadata":{
+    "apiVersion":"2018-05-10",
+    "auth":["aws.auth#sigv4"],
+    "endpointPrefix":"partnercentral-analytics",
+    "protocol":"rest-json",
+    "protocols":["rest-json"],
+    "serviceFullName":"Partner Central Analytics API",
+    "serviceId":"PartnerCentral Analytics",
+    "signatureVersion":"v4",
+    "signingName":"partnercentral",
+    "uid":"partnercentral-analytics-2018-05-10"
+  },
+  "operations":{
+    "CreateDataSubscription":{
+      "name":"CreateDataSubscription",
+      "http":{
+        "method":"POST",
+        "requestUri":"/CreateDataSubscription",
+        "responseCode":200
+      },
+      "input":{"shape":"CreateDataSubscriptionInput"},
+      "output":{"shape":"CreateDataSubscriptionOutput"},
+      "errors":[
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"IdempotentParameterMismatchException"},
+        {"shape":"S3AccessException"},
+        {"shape":"KmsKeyAccessException"}
+      ],
+      "documentation":"<p>Creates a data subscription that delivers a partner analytics dataset to an S3 bucket in the caller's AWS account on a schedule. The delivery destination is validated before the subscription is created: the service performs a test write to the bucket as its delivery principal using the supplied KMS key. Subscriptions are immutable; delete and recreate to change one.</p>"
+    },
+    "DeleteDataSubscription":{
+      "name":"DeleteDataSubscription",
+      "http":{
+        "method":"POST",
+        "requestUri":"/DeleteDataSubscription",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteDataSubscriptionInput"},
+      "output":{"shape":"DeleteDataSubscriptionOutput"},
+      "errors":[
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Deletes a data subscription owned by the calling account. Delivery stops immediately; data already delivered stays in the caller's bucket. Deleting an already-deleted subscription succeeds.</p>",
+      "idempotent":true
+    },
+    "GetDataSubscription":{
+      "name":"GetDataSubscription",
+      "http":{
+        "method":"POST",
+        "requestUri":"/GetDataSubscription",
+        "responseCode":200
+      },
+      "input":{"shape":"GetDataSubscriptionInput"},
+      "output":{"shape":"GetDataSubscriptionOutput"},
+      "errors":[
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Returns the full details of a data subscription owned by the calling account, including its delivery status and how far delivery has progressed.</p>",
+      "readonly":true
+    },
+    "ListDataSubscriptions":{
+      "name":"ListDataSubscriptions",
+      "http":{
+        "method":"POST",
+        "requestUri":"/ListDataSubscriptions",
+        "responseCode":200
+      },
+      "input":{"shape":"ListDataSubscriptionsInput"},
+      "output":{"shape":"ListDataSubscriptionsOutput"},
+      "errors":[
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"}
+      ],
+      "documentation":"<p>Lists the data subscriptions owned by the calling account in the given catalog. Deleted subscriptions are not listed; use GetDataSubscription to retrieve a deleted subscription by its ARN.</p>",
+      "readonly":true
+    },
+    "ListTagsForResource":{
+      "name":"ListTagsForResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/ListTagsForResource",
+        "responseCode":200
+      },
+      "input":{"shape":"ListTagsForResourceInput"},
+      "output":{"shape":"ListTagsForResourceOutput"},
+      "errors":[
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Lists the tags on a data subscription owned by the calling account.</p>",
+      "readonly":true
+    },
+    "TagResource":{
+      "name":"TagResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/TagResource",
+        "responseCode":200
+      },
+      "input":{"shape":"TagResourceInput"},
+      "output":{"shape":"TagResourceOutput"},
+      "errors":[
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Adds or overwrites tags on a data subscription owned by the calling account.</p>"
+    },
+    "UntagResource":{
+      "name":"UntagResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/UntagResource",
+        "responseCode":200
+      },
+      "input":{"shape":"UntagResourceInput"},
+      "output":{"shape":"UntagResourceOutput"},
+      "errors":[
+        {"shape":"TooManyRequestsException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Removes the named tag keys from a data subscription owned by the calling account.</p>"
+    }
+  },
+  "shapes":{
+    "AccessDeniedException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>This exception is thrown when the client is not authorized to perform an action</p>",
+      "error":{
+        "httpStatusCode":403,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "BadRequestException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>This exception is thrown when the request is not formatted correctly.</p>",
+      "error":{
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "Catalog":{
+      "type":"string",
+      "documentation":"<p>Specifies the catalog associated with the request.</p>",
+      "max":250,
+      "min":1,
+      "pattern":"(AWS|Sandbox)"
+    },
+    "ClientToken":{
+      "type":"string",
+      "documentation":"<p>A unique, case-sensitive idempotency token.</p>",
+      "max":128,
+      "min":1,
+      "pattern":"[\\x21-\\x7E]+"
+    },
+    "ConflictException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>An active data subscription with the same dataset, delivery method, and destination already exists for the caller.</p>",
+      "error":{
+        "httpStatusCode":409,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "CreateDataSubscriptionInput":{
+      "type":"structure",
+      "required":[
+        "catalog",
+        "datasetName",
+        "deliveryMethod",
+        "s3Arn",
+        "kmsKeyArn"
+      ],
+      "members":{
+        "catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog the subscription belongs to.</p>"
+        },
+        "datasetName":{
+          "shape":"DatasetName",
+          "documentation":"<p>The name of the dataset to subscribe to.</p>"
+        },
+        "deliveryMethod":{
+          "shape":"DeliveryMethod",
+          "documentation":"<p>How the dataset is delivered.</p>"
+        },
+        "s3Arn":{
+          "shape":"S3BucketArn",
+          "documentation":"<p>The ARN of the S3 bucket in the caller's account that receives deliveries.</p>"
+        },
+        "kmsKeyArn":{
+          "shape":"KmsKeyArn",
+          "documentation":"<p>The ARN of the caller-owned KMS key used to encrypt delivered objects.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that ensures the idempotency of the request. Reusing a token within 24 hours with the same parameters returns the original subscription; reusing it with different parameters is rejected.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>Optional tags to apply to the subscription at creation (tag-on-create). Up to 50 tags; key length 1-128, value length 0-256; keys beginning with the reserved <code>aws:</code> prefix are rejected. The backend authorizes the tags (aws:RequestTag / aws:TagKeys) and registers them with Tagris as part of the create.</p>"
+        }
+      }
+    },
+    "CreateDataSubscriptionOutput":{
+      "type":"structure",
+      "required":["dataSubscriptionIdentifier"],
+      "members":{
+        "dataSubscriptionIdentifier":{
+          "shape":"DataSubscriptionIdentifier",
+          "documentation":"<p>The ARN of the created data subscription.</p>"
+        }
+      }
+    },
+    "DataSubscriptionIdentifier":{
+      "type":"string",
+      "documentation":"<p>The ARN of a data subscription.</p>",
+      "max":1023,
+      "min":1,
+      "pattern":"arn:aws:partnercentral::[0-9]{12}:catalog\\/(AWS|Sandbox)\\/ReportingData\\/[\\w]+\\/DataSubscription\\/ds-[0-9a-z]{15}"
+    },
+    "DataSubscriptionSummary":{
+      "type":"structure",
+      "required":[
+        "dataSubscriptionIdentifier",
+        "datasetName"
+      ],
+      "members":{
+        "dataSubscriptionIdentifier":{"shape":"DataSubscriptionIdentifier"},
+        "datasetName":{"shape":"DatasetName"},
+        "deliveryState":{
+          "shape":"DeliveryState",
+          "documentation":"<p>The delivery state of the subscription, summarizing whether data is arriving in your bucket as expected. See DeliveryState for what each value means. Absent when the service cannot determine it.</p>"
+        },
+        "deliveredThrough":{
+          "shape":"Timestamp",
+          "documentation":"<p>The extract date through which data has been delivered to your bucket. Same value as deliveryCompleteness; prefer this member. Absent until the first successful delivery.</p>"
+        },
+        "lastDeliveryTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>When the most recent delivery cycle finished. Absent until a delivery cycle has finished.</p>"
+        },
+        "deliveryStateMessage":{
+          "shape":"DeliveryStateMessage",
+          "documentation":"<p>A message that explains the delivery state. Present when deliveryState is ACTION_NEEDED, where it describes why the last write to your bucket was refused so you can fix the bucket policy or KMS key.</p>"
+        },
+        "initialDeliveryProgress":{
+          "shape":"InitialDeliveryProgress",
+          "documentation":"<p>How far the first fill of the dataset's history has progressed. Present only when deliveryState is INITIAL_DELIVERY.</p>"
+        }
+      },
+      "documentation":"<p>A summary of a data subscription.</p>"
+    },
+    "DataSubscriptionSummaryList":{
+      "type":"list",
+      "member":{"shape":"DataSubscriptionSummary"},
+      "max":100,
+      "min":0
+    },
+    "DatasetName":{
+      "type":"string",
+      "documentation":"<p>Specifies the name of a dataset. A bare dataset name (not an ARN); the resource ARN is composed by the runtime/authorizer.</p>",
+      "max":256,
+      "min":1,
+      "pattern":"[\\w]+"
+    },
+    "DeleteDataSubscriptionInput":{
+      "type":"structure",
+      "required":[
+        "catalog",
+        "dataSubscriptionIdentifier"
+      ],
+      "members":{
+        "catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog the subscription belongs to.</p>"
+        },
+        "dataSubscriptionIdentifier":{
+          "shape":"DataSubscriptionIdentifier",
+          "documentation":"<p>The ARN of the data subscription to delete.</p>"
+        }
+      }
+    },
+    "DeleteDataSubscriptionOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "DeliveryMethod":{
+      "type":"string",
+      "documentation":"<p>How a dataset is delivered.</p>",
+      "enum":["S3"]
+    },
+    "DeliveryState":{
+      "type":"string",
+      "documentation":"<p>The delivery state of a data subscription, from your point of view as the subscriber:</p> <ul> <li>ACTIVE: data is being delivered normally and your bucket is current.</li> <li>INITIAL_DELIVERY: the first fill of the dataset's history is in progress. See initialDeliveryProgress for how many days have been delivered.</li> <li>DELAYED: delivery is more than 48 hours behind. No action is needed from you; delivery catches up on its own.</li> <li>ACTION_NEEDED: the last write to your bucket was refused. Fix the bucket policy or the KMS key policy, then delivery resumes. See deliveryStateMessage for details.</li> <li>CANCELLED: the subscription was deleted and no further data is delivered. Data already delivered stays in your bucket.</li> </ul>",
+      "enum":[
+        "ACTIVE",
+        "INITIAL_DELIVERY",
+        "DELAYED",
+        "ACTION_NEEDED",
+        "CANCELLED"
+      ]
+    },
+    "DeliveryStateMessage":{
+      "type":"string",
+      "documentation":"<p>A message explaining the delivery state, written for the subscriber. Never contains internal service detail.</p>",
+      "max":2048,
+      "min":0
+    },
+    "DeliveryStatus":{
+      "type":"string",
+      "documentation":"<p>The lifecycle state of a data subscription.</p>",
+      "enum":[
+        "Initiated",
+        "Pending",
+        "Created",
+        "Create_Failed",
+        "Deleted",
+        "Delete_Failed"
+      ]
+    },
+    "DeliveryStatusMessage":{
+      "type":"string",
+      "documentation":"<p>Additional detail about a delivery status.</p>",
+      "max":2048,
+      "min":0
+    },
+    "GetDataSubscriptionInput":{
+      "type":"structure",
+      "required":[
+        "catalog",
+        "dataSubscriptionIdentifier"
+      ],
+      "members":{
+        "catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog the subscription belongs to.</p>"
+        },
+        "dataSubscriptionIdentifier":{
+          "shape":"DataSubscriptionIdentifier",
+          "documentation":"<p>The ARN of the data subscription.</p>"
+        }
+      }
+    },
+    "GetDataSubscriptionOutput":{
+      "type":"structure",
+      "required":[
+        "dataSubscriptionIdentifier",
+        "catalog",
+        "datasetName",
+        "deliveryMethod",
+        "s3Arn",
+        "kmsKeyArn",
+        "createTimestamp",
+        "deliveryStatus"
+      ],
+      "members":{
+        "dataSubscriptionIdentifier":{"shape":"DataSubscriptionIdentifier"},
+        "catalog":{"shape":"Catalog"},
+        "datasetName":{"shape":"DatasetName"},
+        "deliveryMethod":{"shape":"DeliveryMethod"},
+        "s3Arn":{"shape":"S3BucketArn"},
+        "kmsKeyArn":{"shape":"KmsKeyArn"},
+        "createTimestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>When the subscription was created.</p>"
+        },
+        "deliveryCompleteness":{
+          "shape":"Timestamp",
+          "documentation":"<p>The extract date through which data has been delivered. Absent until the first successful delivery.</p>"
+        },
+        "deliveryStatus":{
+          "shape":"DeliveryStatus",
+          "documentation":"<p>The lifecycle state of the subscription.</p>"
+        },
+        "deliveryStatusMessage":{
+          "shape":"DeliveryStatusMessage",
+          "documentation":"<p>Additional detail about the delivery status, when available.</p>"
+        },
+        "deleteTimestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>When the subscription was deleted. Present only on deleted subscriptions.</p>"
+        },
+        "deliveryState":{
+          "shape":"DeliveryState",
+          "documentation":"<p>The delivery state of the subscription, summarizing whether data is arriving in your bucket as expected. See DeliveryState for what each value means. Absent when the service cannot determine it.</p>"
+        },
+        "deliveredThrough":{
+          "shape":"Timestamp",
+          "documentation":"<p>The extract date through which data has been delivered to your bucket. Same value as deliveryCompleteness; prefer this member. Absent until the first successful delivery.</p>"
+        },
+        "lastDeliveryTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>When the most recent delivery cycle finished. Absent until a delivery cycle has finished.</p>"
+        },
+        "deliveryStateMessage":{
+          "shape":"DeliveryStateMessage",
+          "documentation":"<p>A message that explains the delivery state. Present when deliveryState is ACTION_NEEDED, where it describes why the last write to your bucket was refused so you can fix the bucket policy or KMS key.</p>"
+        },
+        "initialDeliveryProgress":{
+          "shape":"InitialDeliveryProgress",
+          "documentation":"<p>How far the first fill of the dataset's history has progressed. Present only when deliveryState is INITIAL_DELIVERY.</p>"
+        }
+      }
+    },
+    "IdempotentParameterMismatchException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>The supplied clientToken was used on a prior successful request with different parameters.</p>",
+      "error":{
+        "httpStatusCode":409,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "InitialDeliveryProgress":{
+      "type":"structure",
+      "members":{
+        "daysDelivered":{
+          "shape":"InitialDeliveryProgressDaysDeliveredInteger",
+          "documentation":"<p>The number of days of history delivered to your bucket so far. Zero before the first day is delivered.</p>"
+        },
+        "daysTotal":{
+          "shape":"InitialDeliveryProgressDaysTotalInteger",
+          "documentation":"<p>The total number of days of history the initial delivery covers, from the dataset's first available date up to the most recent complete day.</p>"
+        }
+      },
+      "documentation":"<p>Progress of the initial delivery, which is the first fill of the dataset's history. Present while deliveryState is INITIAL_DELIVERY. Delivery is complete when daysDelivered equals daysTotal.</p>"
+    },
+    "InitialDeliveryProgressDaysDeliveredInteger":{
+      "type":"integer",
+      "box":true,
+      "min":0
+    },
+    "InitialDeliveryProgressDaysTotalInteger":{
+      "type":"integer",
+      "box":true,
+      "min":0
+    },
+    "InternalServerException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>Thrown when an unexpected error occurs while processing the request</p>",
+      "error":{"httpStatusCode":500},
+      "exception":true,
+      "fault":true
+    },
+    "KmsKeyAccessException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>The KMS key is not usable by the delivery principal for the destination bucket. Check the key policy.</p>",
+      "error":{
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "KmsKeyArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of a KMS key.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"arn:aws[a-zA-Z-]*:kms:[a-z0-9-]+:[0-9]{12}:key\\/[a-zA-Z0-9-]+"
+    },
+    "ListDataSubscriptionsInput":{
+      "type":"structure",
+      "required":["catalog"],
+      "members":{
+        "catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog whose subscriptions to list.</p>"
+        },
+        "maxResults":{
+          "shape":"ListDataSubscriptionsInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of subscriptions to return per page.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>Opaque pagination token from a previous response.</p>"
+        }
+      }
+    },
+    "ListDataSubscriptionsInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListDataSubscriptionsOutput":{
+      "type":"structure",
+      "required":["dataSubscriptions"],
+      "members":{
+        "dataSubscriptions":{
+          "shape":"DataSubscriptionSummaryList",
+          "documentation":"<p>The data subscriptions owned by the caller, as summaries. Empty when the caller has no subscriptions. Call GetDataSubscription for the full detail of an entry.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>Opaque pagination token to fetch the next page. Absent when no more results exist.</p>"
+        }
+      }
+    },
+    "ListTagsForResourceInput":{
+      "type":"structure",
+      "required":[
+        "resourceArn",
+        "catalog"
+      ],
+      "members":{
+        "resourceArn":{
+          "shape":"DataSubscriptionIdentifier",
+          "documentation":"<p>The ARN of the data subscription.</p>"
+        },
+        "catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog the subscription belongs to.</p>"
+        }
+      }
+    },
+    "ListTagsForResourceOutput":{
+      "type":"structure",
+      "required":["tags"],
+      "members":{
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags on the subscription.</p>"
+        }
+      }
+    },
+    "NextToken":{
+      "type":"string",
+      "documentation":"<p>Opaque pagination token.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"[A-Za-z0-9+/=_-]+"
+    },
+    "ResourceNotFoundException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>Thrown when the requested resource does not exist</p>",
+      "error":{
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "S3AccessException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>The destination S3 bucket is not accessible to the delivery principal. Check the bucket policy and ownership.</p>",
+      "error":{
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "S3BucketArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an S3 bucket.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"arn:aws[a-zA-Z-]*:s3:::[a-z0-9][a-z0-9.\\-]{1,61}[a-z0-9]"
+    },
+    "ServiceQuotaExceededException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>Creating the data subscription would exceed the per-dataset subscription quota for the caller.</p>",
+      "error":{
+        "httpStatusCode":402,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "String":{"type":"string"},
+    "TagKey":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "TagKeyList":{
+      "type":"list",
+      "member":{"shape":"TagKey"},
+      "documentation":"<p>Tag keys to remove on UntagResource.</p>",
+      "max":50,
+      "min":0
+    },
+    "TagMap":{
+      "type":"map",
+      "key":{"shape":"TagKey"},
+      "value":{"shape":"TagValue"},
+      "documentation":"<p>A map of tag keys to tag values. Up to 50 entries; key length 1-128, value length 0-256. Keys beginning with the reserved <code>aws:</code> prefix are rejected on write (enforced by the backend).</p>",
+      "max":50,
+      "min":0
+    },
+    "TagResourceInput":{
+      "type":"structure",
+      "required":[
+        "resourceArn",
+        "catalog",
+        "tags"
+      ],
+      "members":{
+        "resourceArn":{
+          "shape":"DataSubscriptionIdentifier",
+          "documentation":"<p>The ARN of the data subscription to tag.</p>"
+        },
+        "catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog the subscription belongs to.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags to add or overwrite. Up to 50 tags; key length 1-128, value length 0-256; keys beginning with the reserved <code>aws:</code> prefix are rejected.</p>"
+        }
+      }
+    },
+    "TagResourceOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "TagValue":{
+      "type":"string",
+      "max":256,
+      "min":0
+    },
+    "Timestamp":{"type":"timestamp"},
+    "TooManyRequestsException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>The request was denied due to request throttling. Reduce your request rate and retry with exponential backoff.</p>",
+      "error":{
+        "httpStatusCode":429,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "UntagResourceInput":{
+      "type":"structure",
+      "required":[
+        "resourceArn",
+        "catalog",
+        "tagKeys"
+      ],
+      "members":{
+        "resourceArn":{
+          "shape":"DataSubscriptionIdentifier",
+          "documentation":"<p>The ARN of the data subscription to untag.</p>"
+        },
+        "catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog the subscription belongs to.</p>"
+        },
+        "tagKeys":{
+          "shape":"TagKeyList",
+          "documentation":"<p>The tag keys to remove.</p>"
+        }
+      }
+    },
+    "UntagResourceOutput":{
+      "type":"structure",
+      "members":{}
+    }
+  },
+  "documentation":"<p>Partner Central Analytics Service</p>"
+}

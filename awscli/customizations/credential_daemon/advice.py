@@ -36,6 +36,7 @@ from awscli.customizations.credential_daemon.model import (
     Source,
     find_credential_row,
 )
+from awscli.customizations.credential_daemon.names import created_by_cli
 from awscli.customizations.credential_daemon.storage.setting import env_raw
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE_ENV_VAR,
@@ -48,10 +49,8 @@ logger = logging.getLogger(__name__)
 EXPLAIN_ERROR_EVENT = 'explain-credential-daemon-error'
 
 # The command that signs in again, by the source in a credential/list row.
-# Only aws login: in this release aws sso login writes its session to files
-# only. For example, 'aws sso login --profile acme' on a profile with
-# credential_daemon = sso.acme leaves the daemon credential as it was, and
-# the next call fails the same way. SSO rows get _sso_advice instead.
+# SSO rows get _sso_advice instead: aws sso login helps only for a session
+# the CLI stored.
 _SIGN_IN_COMMANDS = {
     Source.AWS_LOGIN: 'aws login',
 }
@@ -142,7 +141,8 @@ class _Advice:
         credential daemon's row says it. When the row can't say, nothing is
         guessed from the profile's config."""
         profile = self._shown_profile
-        list_worked, source = self._listed_source()
+        list_worked, row = self._listed_row()
+        source = None if row is None else row.source
         if source == Source.IAM_USER:
             # Signing in with aws login would put an aws login session
             # behind a profile that held access keys.
@@ -153,7 +153,7 @@ class _Advice:
         if source == Source.SSO:
             return (
                 f"Session for profile '{profile}' has ended. "
-                f'{self._sso_advice()}'
+                f'{self._sso_advice(row)}'
             )
         command = _SIGN_IN_COMMANDS.get(source)
         if command is not None:
@@ -172,9 +172,10 @@ class _Advice:
         return f'{message}. {self._sign_in_again()}'
 
     def _not_found_advice(self):
-        """As for ``_reauth_message``: the row's source, if the credential
-        daemon still lists one, or every way to sign in. When the credentials
-        file set the name, it starts with the way out that file needs."""
+        """As for ``_reauth_message``: the row's source (and for SSO, its
+        tags), if the credential daemon still lists one, or every way to
+        sign in. When the credentials file set the name, it starts with the
+        way out that file needs."""
         advice = self._sign_in_advice()
         if not self._credential_origin:
             return advice
@@ -186,11 +187,12 @@ class _Advice:
         return f'Remove it there, or {advice[0].lower()}{advice[1:]}'
 
     def _sign_in_advice(self):
-        source = self._listed_source()[1]
+        row = self._listed_row()[1]
+        source = None if row is None else row.source
         if source == Source.IAM_USER:
             return self._keys_advice()
         if source == Source.SSO:
-            return self._sso_advice()
+            return self._sso_advice(row)
         command = _SIGN_IN_COMMANDS.get(source)
         if command is not None:
             return (
@@ -199,17 +201,16 @@ class _Advice:
             )
         return self._sign_in_again()
 
-    def _listed_source(self):
+    def _listed_row(self):
         """Whether the credential daemon's list worked, and the
-        credential's source from it (None if its row is missing or has
-        none). Only a failed credential/get asks."""
+        credential's ``CredentialRow`` from it (None if it isn't listed).
+        Only a failed credential/get asks."""
         try:
             rows = self._list_credentials()
         except CredentialDaemonError as e:
             logger.debug('No credential list for the advice: %s', e)
             return False, None
-        row = find_credential_row(rows, self._credential_name)
-        return True, None if row is None else row.source
+        return True, find_credential_row(rows, self._credential_name)
 
     def _list_credentials(self):
         # botocore's provider client has no credential/list. List with a
@@ -247,15 +248,26 @@ class _Advice:
             'profile.'
         )
 
-    def _sso_advice(self):
+    def _sso_advice(self, row):
         """How to get an SSO profile whose credential the credential daemon
-        holds working again.
+        holds (its list ``row``) working again.
 
-        In this release the CLI never stores an SSO credential in the
-        credential daemon, so another tool made it, such as sso.acme behind
-        a hand-written profile. aws sso login writes files only, so it helps
-        only once credential_daemon is gone from the profile."""
+        aws sso login signs in the session the CLI stored for the
+        profile's sso-session, so it's named for a credential with the
+        CLI's tags. Another tool's credential, such as sso.acme behind a
+        hand-written profile, is named after that tool first: aws sso login
+        would sign in over it."""
         profile = command_arg(self._profile_name)
+        if created_by_cli(row):
+            # For example, after 'aws sso login --profile dev' stored
+            # sso.acme and pointed dev and prod at it, both get "Run aws
+            # sso login --profile prod to sign in again." when it ends:
+            # the CLI wrote credential_daemon = sso.acme to the profiles of
+            # sso-session acme, and aws sso login with any of them signs
+            # sso.acme in again. The profile is named, not --sso-session:
+            # it's the profile the failed command used, and the advice
+            # doesn't read the config.
+            return f'Run aws sso login --profile {profile} to sign in again.'
         name = strip_control_characters(self._credential_name)
         return (
             'Sign in again with the tool that stored credential '
@@ -271,8 +283,9 @@ class _Advice:
         credential_daemon is gone. For example, a profile with
         credential_daemon = keys.gone that the credential daemon doesn't
         have: 'aws configure --profile gone' alone writes
-        ~/.aws/credentials and credential_daemon still wins, and aws sso
-        login writes files only."""
+        ~/.aws/credentials and credential_daemon still wins. aws sso login
+        isn't named: nothing listed says the credential was an SSO session,
+        and the advice doesn't read the profile's config to guess."""
         profile = command_arg(self._profile_name)
         return (
             f'Run aws login --profile {profile} to sign in again, or remove '

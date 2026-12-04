@@ -16,7 +16,10 @@ if not hasattr(socket, 'AF_UNIX'):
         'The credential daemon uses Unix sockets', allow_module_level=True
     )
 
-from botocore.exceptions import CredentialDaemonError
+from botocore.exceptions import (
+    CredentialDaemonError,
+    CredentialDaemonReauthRequiredError,
+)
 from botocore.session import Session
 
 from awscli.customizations.credential_daemon.client import (
@@ -36,6 +39,7 @@ from awscli.customizations.sso.credential_daemon import SSOSignIn
 from awscli.customizations.sso.login import LoginCommand
 from awscli.customizations.sso.storage_flow import SSOStorageFlow
 from tests import mock
+from tests.functional.credential_daemon.advice_helpers import cli_session
 from tests.functional.credential_daemon.sso_helpers import (
     FLOW_FAILURES,
     START_HINT_TEXT,
@@ -44,6 +48,7 @@ from tests.functional.credential_daemon.sso_helpers import (
 from tests.utils.credential_daemon import (
     KIND_LOGIN,
     KIND_SSO,
+    NO_SESSION,
     FakeCredentialDaemon,
 )
 from tests.utils.credential_daemon.skips import (
@@ -67,6 +72,13 @@ DEV = '''
     sso_session = acme
     sso_account_id = 111111111111
     sso_role_name = Dev
+'''
+DEV_IN_DAEMON = '''
+    [profile dev]
+    sso_session = acme
+    sso_account_id = 111111111111
+    sso_role_name = Dev
+    credential_daemon = sso.acme
 '''
 PROD = '''
     [profile prod]
@@ -1017,6 +1029,46 @@ class TestFailedWrite:
         assert DAEMON_LINE in captured.out
         assert 'Pointed' not in captured.out
         assert 'Saved' not in captured.out
+
+
+class TestAfterTheSessionEnds:
+    """The advice once a session in the credential daemon has ended."""
+
+    def ended(self, fake, monkeypatch, profile):
+        monkeypatch.setenv('AWS_CREDENTIAL_DAEMON_SOCKET', fake.socket_path)
+        monkeypatch.setenv('AWS_EC2_METADATA_DISABLED', 'true')
+        with pytest.raises(CredentialDaemonReauthRequiredError) as e:
+            cli_session(profile=profile).get_credentials()
+        return str(e.value)
+
+    @pytest.mark.parametrize('profile', ['dev', 'prod'])
+    def test_names_aws_sso_login_for_a_session_it_stored(
+        self, fake, aws_dir, browser, file_login, monkeypatch, profile
+    ):
+        # The signing profile and a profile the sign-in pointed: for
+        # either, aws sso login signs sso.acme in again.
+        write_config(aws_dir, DEV, PROD, ACME)
+        _, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        fake.expire('sso.acme')
+        assert self.ended(fake, monkeypatch, profile).startswith(
+            f"Session for profile '{profile}' has ended. Run aws sso login "
+            f'--profile {profile} to sign in again.'
+        )
+
+    def test_another_tools_session_names_that_tool(
+        self, fake, aws_dir, monkeypatch
+    ):
+        # No created-by tag, so nothing says the CLI stored it: the advice
+        # names the tool that did first, as before.
+        fake.seed('sso.acme', kind=KIND_SSO, principal=None, status=NO_SESSION)
+        write_config(aws_dir, DEV_IN_DAEMON, ACME)
+        assert self.ended(fake, monkeypatch, 'dev').startswith(
+            "Session for profile 'dev' has ended. Sign in again with the "
+            "tool that stored credential 'sso.acme', or remove "
+            'credential_daemon from the profile and run aws sso login '
+            '--profile dev to sign in.'
+        )
 
 
 class TestOutsideAGroup:

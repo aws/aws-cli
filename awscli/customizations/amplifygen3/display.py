@@ -44,8 +44,8 @@ import colorama
 
 from awscli.utils import is_a_tty
 
-SUCCESS_STYLE = colorama.Style.BRIGHT + colorama.Fore.GREEN
-HEADING_STYLE = colorama.Style.BRIGHT + colorama.Fore.CYAN
+SUCCESS_STYLE = colorama.Fore.GREEN
+HEADING_STYLE = colorama.Fore.CYAN
 
 #: The characters amplifygen3 writes in its own messages, and the plain
 #: ASCII each is written as where the stream's encoding cannot show it.

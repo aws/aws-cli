@@ -3008,10 +3008,9 @@ def test_deploy_status_color(color, terminal, output, colorized):
     check = '✓'
     heading = f'DeploymentID {_DEPLOYMENT_ID} created in Environment {_ENV}!'
     if colorized:
-        bright = colorama.Style.BRIGHT
         reset = colorama.Style.RESET_ALL
-        check = f'{bright}{colorama.Fore.GREEN}{check}{reset}'
-        heading = f'{bright}{colorama.Fore.CYAN}{heading}{reset}'
+        check = f'{colorama.Fore.GREEN}{check}{reset}'
+        heading = f'{colorama.Fore.CYAN}{heading}{reset}'
     text = progress.getvalue()
     assert heading in text.splitlines()
     assert f'{check} Files uploaded in ' in text

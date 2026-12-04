@@ -99,7 +99,7 @@ _RESULT = {
 class TestJsonMode(unittest.TestCase):
     def test_without_output_a_terminal_gets_the_human_view(self):
         stdout, _, _ = _run(_progress_then_success)
-        self.assertIn("Done\n", stdout)
+        self.assertIn("✓ Done", stdout)
 
     def test_without_output_a_pipe_gets_json(self):
         stdout, _, _ = _run(_progress_then_success, terminal=False)
@@ -169,11 +169,9 @@ def test_human_status_color(color, terminal, colorize, colorized):
     check = "✓"
     if colorized:
         reset = colorama.Style.RESET_ALL
-        heading = (
-            f"{colorama.Style.BRIGHT}{colorama.Fore.CYAN}{heading}{reset}"
-        )
+        heading = f"{colorama.Fore.CYAN}{heading}{reset}"
         warning = f"{colorama.Fore.YELLOW}{warning}{reset}"
-        check = f"{colorama.Style.BRIGHT}{colorama.Fore.GREEN}{check}{reset}"
+        check = f"{colorama.Fore.GREEN}{check}{reset}"
     assert stdout.splitlines() == [
         "",
         f"  {heading}",

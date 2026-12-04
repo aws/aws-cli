@@ -560,9 +560,16 @@ files for a profile with two sections in the config file, such as both
 ``[default]`` and ``[profile default]``. For other profiles, it stores the
 keys in the credential daemon when ``credential_storage`` or
 ``AWS_CREDENTIAL_STORAGE`` says ``daemon``, or when you answer yes to its
-question. The profile's old keys stay in the files, and a note names each
-section that still has some. Temporary keys (an ``ASIA`` key ID or a session
-token) stay in files. When the profile's storage is ``daemon``
+question, and removes the profile's old keys from the files: the access key
+ID, secret access key and session token in the one section the AWS CLI reads
+them from (``~/.aws/credentials`` first, then ``~/.aws/config``). The
+question names that section, unless the AWS CLI can't remove the keys there
+as they're written. The old keys stay when another profile names this one as
+its ``source_profile``, and keys the AWS CLI doesn't read for the profile,
+such as a second pair in the other file, also stay; a note names each. The
+credential daemon doesn't store temporary keys: when the keys you enter would
+be temporary (an ``ASIA`` key ID, or a session token that stays next to
+them), they stay in files. When the profile's storage is ``daemon``
 (``credential_storage`` or ``AWS_CREDENTIAL_STORAGE``), entering only a new
 secret access key stores it with the profile's current access key ID, and
 entering only an access key ID, or a secret access key for a profile with no

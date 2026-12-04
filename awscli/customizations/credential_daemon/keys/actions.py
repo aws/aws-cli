@@ -4,6 +4,7 @@
 
 from dataclasses import dataclass
 
+from awscli.customizations.credential_daemon.keys import deletion
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     ACCESS_KEY_ID_KEY,
     CONFIG_FILE,
@@ -18,10 +19,7 @@ from awscli.customizations.credential_daemon.names import (
     KEYS_TAG,
     tagged_credential_name,
 )
-from awscli.customizations.credential_daemon.storage.lines import (
-    KeysNote,
-    keys_where,
-)
+from awscli.customizations.credential_daemon.storage.lines import KeysNote
 from awscli.customizations.credential_daemon.storage.values import (
     Kind,
     Mode,
@@ -37,16 +35,15 @@ class Upstream:
 @dataclass(frozen=True)
 class Store:
     """Store the typed pair in the credential daemon under ``name``, with
-    MFA ``device`` (None for none), and point the profile at it. The old
-    keys stay in the files; ``notes`` are the lines that say so (each a
-    ``lines.KeysNote`` and its args).
+    MFA ``device`` (None for none), and point the profile at it. Then
+    the ``removals`` steps (``deletion.plan``) run on the files.
 
     ``key_id`` is the access key ID stored with the typed secret when the
     run typed only the secret, or None to store the typed key ID."""
 
     name: str
     device: str = None
-    notes: tuple = ()
+    removals: tuple = ()
     key_id: str = None
 
 
@@ -115,12 +112,20 @@ def keys_action(facts, typed, decision_of):
 
 
 def _pair(facts, decision_of):
+    removals = tuple(deletion.plan(facts, deletion.What.STORE))
     device = _device(facts)
     hidden = _default_section_hidden(facts)
-    # The question names the MFA device the keys are stored with. It isn't
-    # asked when a yes would be refused (_default_section_hidden), so the
-    # keys go to the files as before.
-    mode = Mode(kind=Kind.STATIC_KEYS, may_ask=not hidden, mfa_device=device)
+    # The one question names the old keys a yes removes, such as
+    # ~/.aws/credentials [dev], so there's no second prompt; and the MFA
+    # device the keys are stored with. It isn't asked when a yes would be
+    # refused (_default_section_hidden), so the keys go to the files as
+    # before.
+    mode = Mode(
+        kind=Kind.STATIC_KEYS,
+        may_ask=not hidden,
+        mfa_device=device,
+        replaces_file_keys=deletion.removed_section(facts, removals),
+    )
     if decision_of(mode).storage is not Storage.DAEMON:
         # Files: a no, a saved file, or nothing asked.
         return Upstream()
@@ -128,12 +133,10 @@ def _pair(facts, decision_of):
         return _refuse_hidden(facts)
     # An existing profile whose storage is daemon, such as one with
     # credential_storage = daemon and its keys in ~/.aws/credentials
-    # [dev], stores the typed keys too, with no question. The old keys
-    # stay, with a note (_old_keys_notes).
+    # [dev], stores the typed keys too, with no question, then removes
+    # the old ones, unless another profile uses them.
     return Store(
-        tagged_credential_name(KEYS_TAG, facts.profile),
-        device,
-        _old_keys_notes(facts),
+        tagged_credential_name(KEYS_TAG, facts.profile), device, removals
     )
 
 
@@ -171,11 +174,11 @@ def _one_key(facts, typed, decision_of):
     # key ID the profile uses now, as the files would pair them. For
     # example, for credential_storage = daemon and ~/.aws/credentials
     # [dev] with AKIAOLD and its old secret, a new secret stores AKIAOLD
-    # with it, and the old keys stay as for a typed pair.
+    # with it, then the old keys go as for a typed pair.
     return Store(
         tagged_credential_name(KEYS_TAG, facts.profile),
         device,
-        _old_keys_notes(facts),
+        tuple(deletion.plan(facts, deletion.What.STORE)),
         key_id=key_id,
     )
 
@@ -225,44 +228,6 @@ def _current_key_id(facts, typed):
     if pair is None or from_files(pair).temporary:
         return None
     return pair.values[ACCESS_KEY_ID_KEY]
-
-
-def _old_keys_notes(facts):
-    # After a store, the old keys stay where they are, so the profile
-    # still has plaintext keys on disk. A note for each section with some
-    # says where, in the order botocore reads them. For example, for
-    # ~/.aws/credentials [dev] with the old pair:
-    #   Note: The old keys for profile 'dev' stay in ~/.aws/credentials
-    #   [dev].
-    notes = []
-    pair = facts.used_pair
-    if pair is not None:
-        where = keys_where(facts.files[pair.file], pair.section)
-        if facts.source_users:
-            # Another profile, such as one with source_profile = dev,
-            # assumes its role with these keys: the note says so, so
-            # they aren't removed by hand.
-            notes.append(
-                (
-                    KeysNote.KEPT_FOR_SOURCE_USERS,
-                    (where, facts.source_users),
-                )
-            )
-        else:
-            notes.append((KeysNote.OLD_KEYS_STAY, (facts.profile, where)))
-    for pieces in facts.unused_pieces:
-        # Pieces botocore doesn't read for this profile: a second pair in
-        # the other file, a lone secret, a key split across the files.
-        notes.append(
-            (
-                KeysNote.UNUSED_LEFT,
-                (
-                    keys_where(facts.files[pieces.file], pieces.section),
-                    pieces.names,
-                ),
-            )
-        )
-    return tuple(notes)
 
 
 def _device(facts):

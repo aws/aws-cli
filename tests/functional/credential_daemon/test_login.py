@@ -116,7 +116,9 @@ class TestFirstSignIn:
             fake.credential('login.123456789012-role-Admin').kind == KIND_LOGIN
         )
         url = browser.call_args[0][0]
-        assert url.startswith('https://us-west-2.signin.credential-daemon.invalid/')
+        assert url.startswith(
+            'https://us-west-2.signin.credential-daemon.invalid/'
+        )
         out = capsys.readouterr().out
         assert f'Signed in as {DEFAULT_PRINCIPAL}' in out
         assert 'Credentials are stored in the credential daemon.' in out

@@ -37,29 +37,27 @@ class SignupCommand(LoginCommand):
     def _check_ready_before_prompts(
         self, profile_name, redirect_port, sign_in_type
     ):
-        # Nothing to check: signup never uses the credential daemon. No
-        # decision either: _choose_storage doesn't read one.
-        return None
+        # Signup signs in with files, so there's no setting to read and
+        # nothing to ask. A credential_daemon that holds access keys is
+        # still refused, as aws login refuses it on a move back to files.
+        # For example, with credential_daemon = keys.dev, aws signup
+        # --profile dev fails before the browser opens: the sign-in would
+        # remove the profile's credential_daemon and leave the keys in the
+        # credential daemon with no profile pointing at them.
+        decision = self._storage.files_choice(profile_name).decision
+        self._credential_daemon.refuse_access_keys(
+            profile_name, self.NAME, decision
+        )
+        return decision
 
     def ensure_profile_does_not_have_existing_credentials(self, profile_name):
-        # Signup always signs in with files and refuses only what aws login
-        # refuses on any profile, such as access keys in it. It never
-        # refuses a profile set up for the credential daemon. For example,
-        # on a profile with credential_storage = daemon, aws signup
-        # --profile dev writes the session to files and prints nothing
-        # about it. That keeps signup simple and the same as aws sso login,
-        # which also ignores the setting.
+        # Signup always signs in with files and refuses here only what aws
+        # login refuses on any profile, such as access keys in it. The
+        # setting doesn't refuse it: on a profile with credential_storage =
+        # daemon, aws signup --profile dev writes the session to files and
+        # prints nothing about it.
         super().ensure_profile_does_not_have_existing_credentials(profile_name)
         return False
-
-    def _leaving(self, profile_name, new):
-        # Nothing moves out of the credential daemon. With
-        # credential_daemon = login.111122223333-role-Admin, signup adds
-        # login_session next to it, leaves that credential alone and sends
-        # the credential daemon nothing; credential_daemon still takes
-        # precedence when credentials are resolved, as after aws sso login
-        # on such a profile.
-        return None
 
     def _choose_storage(self, profile_name, decision):
         """Files, without asking: the credential daemon can't ask Sign-In to

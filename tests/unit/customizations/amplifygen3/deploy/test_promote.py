@@ -23,6 +23,9 @@ import json
 import unittest
 from unittest.mock import MagicMock, patch
 
+from awscli.customizations.amplifygen3.deploy.deployer import (
+    TRAFFIC_PROPAGATION_NOTE,
+)
 from awscli.customizations.amplifygen3.deploy.promote import (
     DeploymentPromoteCommand,
 )
@@ -34,6 +37,8 @@ from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
     SERVICE_NOT_FOUND_RC,
 )
+
+_NOTE = TRAFFIC_PROPAGATION_NOTE + '\n'
 
 
 def _make_parsed_args(
@@ -142,7 +147,7 @@ class TestPromoteHappyPath(unittest.TestCase):
     def test_returns_rc_0(self):
         rc, _, stderr, _, _, _ = _run(response={'Url': 'https://a.com'})
         self.assertEqual(rc, 0)
-        self.assertEqual(stderr, '')
+        self.assertEqual(stderr, _NOTE)
 
     def test_validates_credentials(self):
         _, _, _, _, _, mock_validate = _run(response={})
@@ -207,6 +212,16 @@ class TestPromoteHappyPath(unittest.TestCase):
         mock_resolve.assert_called_once_with('explicit', 'custom.jsonc')
 
 
+class TestPromoteHelp(unittest.TestCase):
+    def test_help_says_the_change_takes_seconds_to_reach_viewers(self):
+        description = ' '.join(DeploymentPromoteCommand.DESCRIPTION.split())
+        self.assertIn(
+            'the change reaches all viewers in about 5 to 10 seconds',
+            description,
+        )
+        self.assertNotIn('right away', description)
+
+
 class TestPromoteJsonOutput(unittest.TestCase):
     def test_json_output_dumps_response_without_metadata(self):
         response = {
@@ -221,6 +236,15 @@ class TestPromoteJsonOutput(unittest.TestCase):
         payload = json.loads(stdout)
         self.assertEqual(payload['AliasName'], 'preview')
         self.assertNotIn('ResponseMetadata', payload)
+
+    def test_json_output_keeps_the_propagation_note_on_stderr(self):
+        _, stdout, stderr, _, _, _ = _run(
+            response={'GradualRolloutState': 'NOT_STARTED'},
+            parsed_globals=_make_parsed_globals(output='json'),
+        )
+        self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, stdout)
+        json.loads(stdout)
+        self.assertEqual(stderr, _NOTE)
 
     def test_json_output_carries_the_alias_url(self):
         # UpdateAliasRouting returns only GradualRolloutState, so the URL
@@ -289,6 +313,7 @@ class TestPromoteErrors(unittest.TestCase):
         )
         self.assertEqual(rc, GENERAL_ERROR_RC)
         self.assertIn('has not succeeded', stderr)
+        self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, stderr)
 
     def test_no_leader_alias_returns_rc_1_and_skips_write(self):
         # No ENVIRONMENT alias yet -> promote must error clearly and not

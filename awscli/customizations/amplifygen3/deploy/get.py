@@ -373,7 +373,7 @@ def _settled_note(alias, deployment, pinned=True):
     state = (alias or {}).get('GradualRolloutState') or {}
     rollout = state.get('Status')
     target = rollout_target_id(state)
-    # A promote or rollback routes all traffic at once and leaves the last
+    # A promote or rollback routes all traffic in one step and leaves the last
     # rollout's record behind, so the note names the deployment served.
     serving = _active_deployment_id(alias) if target else None
     # A watch without --id follows the environment, so any cancelled rollout

@@ -62,6 +62,7 @@ from awscli.customizations.amplifygen3.deploy.deployer import (
     AmplifyDeployer,
     deployment_logs_hint,
     deployment_watch_hint,
+    note_traffic_propagation,
 )
 from awscli.customizations.amplifygen3.deploy.disable import (
     DeploymentDisableCommand,
@@ -1402,6 +1403,10 @@ class DeployCommand(AmplifyBaseCommand):
         if hint:
             sys.stdout.write(hint)
             sys.stdout.flush()
+        elif not deployer.environment_url_is_new:
+            # The deployment now serves all traffic in place of an earlier
+            # one. A first deploy has its own note about the new URL.
+            note_traffic_propagation()
         # This deploy set the app up, so it names the agent skill, as create
         # and local init do.
         if need_new_app:

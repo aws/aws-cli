@@ -3,8 +3,14 @@ name: Run source distribution tests
 
 on:
   push:
+    branches: [ v2, develop, 'feature/**' ]
   pull_request:
     branches-ignore: [ master ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

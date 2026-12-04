@@ -11,6 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import os
+import shlex
 import ssl
 import tempfile
 import unittest
@@ -463,6 +464,54 @@ class TestReportReadiness(unittest.TestCase):
             out,
         )
         self.assertEqual(block['Site']['Status'], NOT_SERVING)
+
+    def test_a_url_that_gives_no_response_says_to_check_it_by_hand(self):
+        # Nothing came back, so the app's logs have no error to show: the
+        # reader is sent to the URL itself, not to ``logs get``.
+        block, out, _, _ = self._report({_HEALTH: [200], _SITE: [None]})
+        self.assertIn(
+            f'… {_SITE} did not answer within '
+            f'{READINESS_TIMEOUT_SECONDS}s (last: no answer). The deployment '
+            'succeeded; check the URL yourself before you share it, in a '
+            f'browser or with: curl -I {_SITE}\n',
+            out,
+        )
+        self.assertNotIn('logs get', out)
+        self.assertEqual(block['Site']['Status'], NOT_SERVING)
+        self.assertIsNone(block['Site']['HttpStatus'])
+
+    def test_a_status_that_came_back_still_points_at_the_logs(self):
+        for code in (500, 502, 503, 404):
+            with self.subTest(code):
+                _, out, _, _ = self._report({_HEALTH: [200], _SITE: [code]})
+                self.assertIn(f'(last: HTTP {code})', out)
+                self.assertIn(
+                    "The app's own errors: 'aws amplifygen3 logs get "
+                    "--app my-app --env preview'",
+                    out,
+                )
+                self.assertNotIn('curl', out)
+
+    def test_the_curl_command_quotes_a_url_the_shell_would_split(self):
+        url = 'https://preview-x--my-app.amplify.app/a?b=1&c=2'
+        _, out, _, _ = self._report(
+            {_HEALTH: [200], url: [None]}, visit_url=url
+        )
+        # Pasted into a shell as printed, the URL stays one argument.
+        self.assertIn(f"with: curl -I {shlex.quote(url)}\n", out)
+        self.assertEqual(shlex.split(out.splitlines()[-1])[-1], url)
+
+    def test_a_backend_health_probe_with_no_response_is_unchanged(self):
+        # Only the site line changed: /health keeps its text, with no hint.
+        block, out, _, _ = self._report({_HEALTH: [None], _SITE: [200]})
+        self.assertIn(
+            f'/health did not answer within {READINESS_TIMEOUT_SECONDS}s '
+            '(last: no answer)\n',
+            out,
+        )
+        self.assertNotIn('curl', out)
+        self.assertNotIn('logs get', out)
+        self.assertIsNone(block['Backend']['Health']['HttpStatus'])
 
     def test_a_url_that_answers_late_says_after_how_long(self):
         _, out, _, _ = self._report({_HEALTH: [200], _SITE: [421, 421, 200]})

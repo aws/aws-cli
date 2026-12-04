@@ -516,11 +516,16 @@ class PublishableKeyGetCommand(AmplifyBaseCommand):
 
 
 #: Printed under a key's value wherever the human view shows one
-#: (``publishable-key get``, ``backend info``). Structured output carries
-#: no note.
-LIVE_CREDENTIAL_NOTE = (
-    'Note: this is a live credential. Keep it out of logs and source '
-    'control.'
+#: (``publishable-key get``, ``backend info``), so that a key that fills a
+#: screen says what it is. A publishable key is public by design: it is the
+#: key every visitor's browser receives, it grants only the anonymous role
+#: (``anon``), and the row level security policies decide what that role
+#: reaches. It is not the ``service_role`` signature, which is the one to
+#: keep out of source control. Structured output carries no note.
+CLIENT_SAFE_NOTE = (
+    'Client-safe, not a secret: it may be embedded in frontend code.',
+    'It grants only the anonymous role; your row level security policies '
+    'decide what that role can reach.',
 )
 
 
@@ -531,7 +536,7 @@ def _print_key(payload, stream=None):
     out.write(
         f"Publishable key {payload.get('ApiKeyId', '')} ({details})\n\n"
         f"  {payload.get('ApiKey', '')}\n\n"
-        f'{LIVE_CREDENTIAL_NOTE}\n'
+        + '\n'.join(CLIENT_SAFE_NOTE) + '\n'
     )
 
 

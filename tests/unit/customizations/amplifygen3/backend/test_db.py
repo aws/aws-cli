@@ -2450,6 +2450,7 @@ class TestInspect(_LeafCase):
             rc, _, err = self._run(BackendDbInspectCommand, _args())
         self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
         self.assertIn('A diagnostic name is required', err)
+        self.assertIn('(CI is set or an agent is running the command)', err)
         self.assertIn('db-stats', err)
         pick.assert_not_called()
         self.mint.assert_not_called()

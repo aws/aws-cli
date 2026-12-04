@@ -119,8 +119,9 @@ class DsqlIntegrationPlugin(IntegrationTypePlugin):
     arn_flag_help = (
         'ARN of an existing Aurora DSQL cluster in this account, for '
         'example arn:aws:dsql:us-east-1:123456789012:cluster/'
-        'abcdefghij0123456789klmnop. The cluster must be ACTIVE or '
-        'IDLE. Required.'
+        'abcdefghij0123456789klmnop. The cluster must be ACTIVE, IDLE, or '
+        'INACTIVE (an idle or inactive cluster resumes on the next '
+        'connection). Required.'
     )
 
     def connect_arg_table(self) -> 'OrderedDict[str, CustomArgument]':

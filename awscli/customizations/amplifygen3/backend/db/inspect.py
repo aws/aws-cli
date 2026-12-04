@@ -25,6 +25,7 @@ from awscli.customizations.amplifygen3.backend.db._leaf import (
 )
 from awscli.customizations.amplifygen3.exceptions import ValidationError
 from awscli.customizations.amplifygen3.prompts import (
+    HEADLESS_REASON,
     is_headless,
     pick_required_option,
 )
@@ -76,7 +77,8 @@ def _pick_diagnostic():
     if is_headless():
         raise ValidationError(
             'A diagnostic name is required. A headless environment was '
-            'detected (CI is set), so it cannot be picked interactively.',
+            f'detected ({HEADLESS_REASON}), so it cannot be picked '
+            'interactively.',
             hint='Pass one of: ' + ', '.join(names),
         )
     return pick_required_option(

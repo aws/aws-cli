@@ -1395,11 +1395,27 @@ class TestCIModeCreatesApp(unittest.TestCase):
         mock_input.assert_not_called()
 
 
-class TestDeployingToAppLine(unittest.TestCase):
-    """Every deploy prints the app it deploys to as its first line."""
+# What the default test globals (region us-east-1) put on the first line.
+_FIRST_LINE = f'Deploying to App "{_APP}" in us-east-1 region'
 
-    def _first_line(self, reply=None, yes=True, **ctx_kwargs):
+
+class TestDeployingToAppLine(unittest.TestCase):
+    """Every deploy prints the app and the Region it deploys to as its first
+    line."""
+
+    def _first_line(
+        self,
+        reply=None,
+        yes=True,
+        *,
+        region='us-east-1',
+        configured_region=None,
+        **ctx_kwargs,
+    ):
+        """``region`` is the ``--region`` flag; ``configured_region`` is what
+        the session reports when the flag is absent."""
         cmd, _ = _make_command()
+        cmd._session.get_config_variable.return_value = configured_region
         buf = StringIO()
         input_patch = (
             patch('builtins.input', return_value=reply)
@@ -1413,21 +1429,47 @@ class TestDeployingToAppLine(unittest.TestCase):
             patch('sys.stdout', buf),
             patch('sys.stderr', buf),
         ):
-            cmd._deploy(_make_parsed_args(yes=yes), _make_parsed_globals())
+            cmd._deploy(
+                _make_parsed_args(yes=yes), _make_parsed_globals(region=region)
+            )
         return buf.getvalue().splitlines()[0]
 
     def test_first_line_with_a_config_file(self):
-        self.assertEqual(self._first_line(), f'Deploying to App "{_APP}"')
+        self.assertEqual(self._first_line(), _FIRST_LINE)
 
     def test_first_line_for_a_new_app(self):
         self.assertEqual(
             self._first_line(app_exists=False),
-            f'Deploying to App "{_APP}"',
+            _FIRST_LINE,
         )
 
     def test_first_line_comes_before_the_name_prompt(self):
         self.assertEqual(
             self._first_line(reply='y', yes=False, config_file_exists=False),
+            _FIRST_LINE,
+        )
+
+    def test_first_line_names_the_region_flag(self):
+        self.assertEqual(
+            self._first_line(
+                region='eu-west-1', configured_region='us-east-2'
+            ),
+            f'Deploying to App "{_APP}" in eu-west-1 region',
+        )
+
+    def test_first_line_names_the_configured_region_without_the_flag(self):
+        # No --region: the region comes from AWS_REGION / AWS_DEFAULT_REGION
+        # or the profile, the one the API client and the Monitor link use.
+        self.assertEqual(
+            self._first_line(region=None, configured_region='us-east-2'),
+            f'Deploying to App "{_APP}" in us-east-2 region',
+        )
+
+    def test_first_line_without_any_region_names_the_app_alone(self):
+        # Nothing configured: the line is what it was, and the missing region
+        # is reported by the API client right after, as before.
+        self.assertEqual(
+            self._first_line(region=None, configured_region=None),
             f'Deploying to App "{_APP}"',
         )
 
@@ -1545,7 +1587,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
             cmd._deploy(_make_parsed_args(), _make_parsed_globals())
         self.assertEqual(
             buf.getvalue(),
-            f'Deploying to App "{_APP}"\n'
+            f'{_FIRST_LINE}\n'
             f'App "{_APP}" does not exist yet, so this deploy creates it. '
             'App name is taken from the "name" field in package.json.\n'
             '\n'
@@ -1582,7 +1624,7 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
             cmd._deploy(_make_parsed_args(), _make_parsed_globals())
         mock_input.assert_not_called()
         self._assert_nothing_done(ctx)
-        self.assertEqual(stdout.getvalue(), f'Deploying to App "{_APP}"\n')
+        self.assertEqual(stdout.getvalue(), f'{_FIRST_LINE}\n')
         return caught.exception
 
     def test_headless_without_yes_fails_before_anything_is_done(self):
@@ -1592,9 +1634,10 @@ class TestInferredAppNameConfirmation(unittest.TestCase):
             str(error),
             f'Not deploying to app "{_APP}": with no amplify.jsonc and no '
             '--app, its name is taken from the "name" field in '
-            'package.json, and a headless session (CI is set) cannot ask '
-            f'you to confirm it. App "{_APP}" does not exist yet, so the '
-            'deploy would create it. Nothing was deployed.',
+            'package.json, and a headless session (CI is set or an agent is '
+            'running the command) cannot ask you to confirm it. '
+            f'App "{_APP}" does not exist yet, so the deploy would create '
+            'it. Nothing was deployed.',
         )
         self.assertEqual(
             error.hint,
@@ -4443,8 +4486,9 @@ class TestBackendDeleteOnExistingApp(unittest.TestCase):
         self.assertIn('--allow-destroy has no effect', err)
         self.assertIn('amplify.jsonc still declares a backend', err)
         self.assertIn('nothing will be deleted', err)
-        # The edited block isn't applied either; say so.
-        self.assertIn("edits to the backend block's settings", err)
+        # The note says nothing about the backend block's settings: the
+        # service reads them from the deployed amplify.jsonc.
+        self.assertNotIn('settings', err)
 
     def test_frontend_only_app_says_flag_has_no_effect(self):
         result, ctx, _, err = self._deploy(

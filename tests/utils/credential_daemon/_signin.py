@@ -23,6 +23,8 @@ from tests.utils.credential_daemon._protocol import (
     KIND_SSO,
     LOGIN_HOME_REGION,
     LOGIN_METHOD,
+    LOGIN_PROMPT,
+    LOGIN_PROMPTS,
     NO_SESSION,
     PROVIDER_KINDS,
     SIGN_IN_REQUIRED,
@@ -147,6 +149,9 @@ class SignInMixin:
         return self._bootstrap_sso(params, provider, interaction)
 
     def _bootstrap_login_kind(self, params, provider, interaction):
+        prompt = provider.get(LOGIN_PROMPT)
+        if prompt is not None and prompt not in LOGIN_PROMPTS:
+            raise InvalidParams(f'Unknown prompt {prompt!r}')
         if provider.get('multi_role'):
             if 'name_prefix' in params:
                 raise InvalidParams(
@@ -459,6 +464,9 @@ class SignInMixin:
 
     def _sign_in(self, name, region, provider, interaction):
         query = f'response_type=code&client_id=mock&state={_nonce()}'
+        if provider.get(LOGIN_PROMPT) is not None:
+            # Passed on to Sign-In as the OIDC prompt.
+            query += f'&prompt={provider[LOGIN_PROMPT]}'
         url = f'https://{region}.signin.{MOCK_DOMAIN}/v1/authorize?{query}'
         if provider.get('remote'):
             if provider.get('callback_port') is not None:

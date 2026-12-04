@@ -35,6 +35,9 @@ from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
 )
+from awscli.customizations.credential_daemon.storage.profiles import (
+    decide_profile,
+)
 from awscli.customizations.credential_daemon.storage.values import (
     Source as DecisionSource,
 )
@@ -91,7 +94,7 @@ def supported():
 
 def file_choice(source):
     """A files ``Choice`` for profile dev, from ``source``."""
-    decision = CredentialStorage(Session()).files_choice('dev').decision
+    decision = decide_profile(Session(), 'dev')
     return Choice(decision, Storage.FILE, source)
 
 
@@ -140,6 +143,13 @@ def file_login(fake, environ=None, command_class=LoginCommand):
 class TestShown:
     def test_aws_login(self, fake, home, terminal, supported, capsys):
         file_login(fake)
+        assert capsys.readouterr().err == LOGIN_NOTE
+
+    def test_aws_signup(self, fake, home, terminal, supported, capsys):
+        # aws signup can keep its session in the credential daemon, so a
+        # new account's session in a file gets aws login's note.
+        file_login(fake, command_class=SignupCommand)
+        assert 'login_session' in (home / '.aws' / 'config').read_text()
         assert capsys.readouterr().err == LOGIN_NOTE
 
     def test_a_link_to_nothing_is_not_installed(
@@ -317,16 +327,14 @@ class TestNotShown:
     @pytest.mark.parametrize(
         'config, environ',
         [
-            ('', None),
             ('[profile dev]\ncredential_storage = file\n', None),
             ('', {'AWS_CREDENTIAL_STORAGE': 'file'}),
         ],
     )
-    def test_aws_signup(
+    def test_aws_signup_on_files_by_choice(
         self, fake, home, terminal, supported, capsys, config, environ
     ):
-        # aws signup never uses the credential daemon, so it prints what
-        # an AWS CLI without the credential daemon prints.
+        # As aws login: files were chosen, so there's nothing to suggest.
         write_config(home, config)
         file_login(fake, environ=environ, command_class=SignupCommand)
         assert 'login_session' in (home / '.aws' / 'config').read_text()

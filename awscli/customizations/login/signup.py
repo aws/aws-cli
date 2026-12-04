@@ -23,13 +23,12 @@ class SignupCommand(LoginCommand):
         'environment variable.'
     )
     EXAMPLES = BasicCommand.FROM_FILE()
+    AUTHORIZE_PROMPT = 'create'
 
     def _files_sign_in(self):
-        # The authorize request opens account creation, not sign-in.
         return SignupFilesSignIn(
             self._session,
             self._token_loader,
-            authorize_prompt='create',
             storage=self._storage,
             config_writer=self._config_file_writer,
         )

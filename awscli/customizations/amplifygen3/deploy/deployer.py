@@ -25,6 +25,7 @@ from awscli.customizations.amplifygen3._progress import (
     format_elapsed,
 )
 from awscli.customizations.amplifygen3.api import console_url_host
+from awscli.customizations.amplifygen3.base import safe_stderr_write
 from awscli.customizations.amplifygen3.constants import (
     CONSOLE_PATH_PREFIX,
 )
@@ -291,9 +292,25 @@ class AmplifyDeployer:
         self._wait_started = time.monotonic()
         self._phase_started = self._wait_started
         for _ in range(MAX_ATTEMPTS):
-            resp = self._api.get_deployment(
-                app_name, environment, deployment_id
-            )
+            try:
+                resp = self._api.get_deployment(
+                    app_name, environment, deployment_id
+                )
+            except AmplifyError as e:
+                # A failed poll means only that watching failed: the
+                # deployment keeps running on the service. A retryable
+                # error (a throttled or 5xx read) is retried on the next
+                # poll, as ``deployment get --watch`` does, so one
+                # throttled read cannot end the wait with an error that
+                # reads as a failed deploy. Any other error still ends it.
+                if not e.retryable:
+                    raise
+                if spinner_active:
+                    self._clear_spinner_line()
+                    spinner_active = False
+                safe_stderr_write(f'  Transient error (retrying): {e}\n')
+                time.sleep(POLL_DELAY_SECONDS)
+                continue
             status = resp.get('Status')
             # Each finished step leaves a permanent line behind, so the work
             # done and its timing stay on screen while the spinner counts the

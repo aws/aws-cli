@@ -11,6 +11,7 @@ from botocore.exceptions import (
     CredentialDaemonRequestRejectedError,
     CredentialDaemonTimeoutError,
     CredentialDaemonUnsupportedPlatformError,
+    CredentialDaemonUntrustedSocketError,
 )
 
 from awscli.compat import compat_shell_quote
@@ -130,17 +131,22 @@ def test_profile_subject_strips_control_characters():
 
 
 @pytest.mark.parametrize(
-    'kwargs, hint',
+    'files_command, hint',
     [
-        ({}, 'set credential_storage = file in the profile.'),
         (
-            {'from_env': True},
-            'run the command again with AWS_CREDENTIAL_STORAGE=file.',
+            'aws configure set credential_storage file --profile dev',
+            'To use files for it: aws configure set credential_storage file '
+            '--profile dev',
+        ),
+        (
+            None,
+            'To use files for it, run the command again with '
+            'AWS_CREDENTIAL_STORAGE=file.',
         ),
     ],
 )
-def test_use_files_hint_names_only_what_works(kwargs, hint):
-    assert use_files_hint(**kwargs) == f'To use files for it, {hint}'
+def test_use_files_hint_names_only_what_works(files_command, hint):
+    assert use_files_hint(files_command) == hint
 
 
 def test_no_hint_names_a_credential_storage_option():
@@ -152,7 +158,12 @@ def test_no_hint_names_a_credential_storage_option():
         for value in vars(module).values()
         if isinstance(value, str)
     ]
-    texts += [use_files_hint(), use_files_hint(from_env=True)]
+    texts += [
+        use_files_hint(),
+        use_files_hint(
+            'aws configure set credential_storage file --profile dev'
+        ),
+    ]
     assert [text for text in texts if '--credential-storage' in text] == []
 
 
@@ -162,6 +173,41 @@ def test_daemon_down_message_where_it_doesnt_run():
     assert daemon_down_message(error) == (
         "The credential daemon isn't available on this platform."
     )
+
+
+FILES_COMMAND = 'aws configure set credential_storage file --profile dev'
+
+
+def test_daemon_down_message_ends_with_the_files_command():
+    # A saved daemon answer refuses rather than using files, so the error
+    # says how to use files too.
+    error = CredentialDaemonNotRunningError(error_msg='Not running.')
+    without = daemon_down_message(error)
+    assert without.endswith(' Then try again.')
+    assert daemon_down_message(error, FILES_COMMAND) == (
+        without[: -len('Then try again.')]
+        + 'Then try again, or to use files: aws configure set '
+        'credential_storage file --profile dev'
+    )
+
+
+def test_daemon_down_message_for_an_untrusted_socket_names_only_files():
+    # Starting the credential daemon wouldn't help, so the error says
+    # nothing about trying again.
+    error = CredentialDaemonUntrustedSocketError(error_msg='Not yours')
+    assert daemon_down_message(error) == 'Not yours'
+    assert daemon_down_message(error, FILES_COMMAND) == (
+        'Not yours. To use files instead: aws configure set '
+        'credential_storage file --profile dev'
+    )
+
+
+def test_daemon_down_is_configuration_error_with_a_files_command():
+    error = CredentialDaemonNotRunningError(error_msg='x')
+    with pytest.raises(ConfigurationError) as raised:
+        with daemon_down_is_configuration_error(files_command=FILES_COMMAND):
+            raise error
+    assert str(raised.value) == daemon_down_message(error, FILES_COMMAND)
 
 
 def test_daemon_down_is_configuration_error():

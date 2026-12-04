@@ -409,7 +409,10 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         # credential daemon picks the name after the sign-in. A name the CLI
         # didn't make, such as one made with creds, is kept.
         by_identity = stored is None or stored.startswith(LOGIN_TAG)
-        with daemon_down_is_configuration_error():
+        # A credential daemon that stopped after the check before the
+        # prompts gets that check's error, files command included.
+        files_command = self.files_command(request.choice.decision)
+        with daemon_down_is_configuration_error(files_command=files_command):
             rows = self._listed
             self._listed = None
             if rows is None:

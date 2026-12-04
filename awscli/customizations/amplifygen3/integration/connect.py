@@ -38,8 +38,8 @@ a fresh registration.
 Reuse is only safe when the request describes the integration on
 record, so a typed invocation still fails when it asks for something
 the existing integration is not: a different type, a different
-resource, or a configuration change (``--prefix``/``--tags``/env vars)
-that ``connect`` would have to silently drop.
+resource, or a configuration change (``--prefix``/``--tags``/``--tag``/
+env vars) that ``connect`` would have to silently drop.
 """
 
 import functools
@@ -106,6 +106,10 @@ from awscli.customizations.amplifygen3.multi_env import (
 from awscli.customizations.amplifygen3.app.utils import (
     resolve_app_name,
     validate_aws_credentials,
+)
+from awscli.customizations.amplifygen3.resource_tags import (
+    build_tag_argument,
+    parse_tag_args,
 )
 
 
@@ -328,7 +332,7 @@ def _build_identifier_args(plugin):
 
 
 def _build_creation_args():
-    """Return the type-agnostic ``--prefix``/``--tags`` flags."""
+    """Return the type-agnostic ``--prefix``/``--tags``/``--tag`` flags."""
     arg_table = OrderedDict()
     arg_table['prefix'] = CustomArgument(
         name='prefix',
@@ -351,6 +355,13 @@ def _build_creation_args():
             'cannot be changed after the integration is created.'
         ),
         required=False,
+    )
+    arg_table['tag'] = build_tag_argument(
+        'integration',
+        note=(
+            'The resource itself is not tagged. Can be combined with '
+            '--tags, but a key can be given only once.'
+        ),
     )
     return arg_table
 
@@ -412,8 +423,8 @@ class IntegrationConnectCommand(_ConnectCommandBase):
         'already exists. Passing a type with the name of an existing '
         'integration also connects that integration rather than '
         'creating a second one, but it fails if the type or the '
-        'resource is different, or if you pass --prefix, --tags, or an '
-        'environment-variable flag. Change an existing integration '
+        'resource is different, or if you pass --prefix, --tags, --tag, '
+        'or an environment-variable flag. Change an existing integration '
         'with ``aws amplifygen3 integration edit``. Connecting to an '
         'environment that is already connected does nothing.\n'
         '\n'
@@ -622,6 +633,7 @@ def resolve_and_connect(session, parsed_args, parsed_globals, *, plugin):
 _CONFIGURATION_FLAGS = (
     ('prefix', '--prefix'),
     ('tags', '--tags'),
+    ('tag', '--tag'),
 ) + tuple((dest, f"--{dest.replace('_', '-')}") for dest in UPSERT_FLAG_DESTS)
 
 
@@ -711,6 +723,25 @@ def reuse_integration(parsed_args, plugin, current, *, name):
     )
 
 
+def _requested_tags(parsed_args):
+    """Return the tags of ``--tags`` and ``--tag`` as one map.
+
+    ``{}`` when neither is passed, as ``parse_tags_string`` gives for an
+    omitted ``--tags``. A key that both flags give is refused, since the
+    two values could differ.
+    """
+    tags = parse_tags_string(getattr(parsed_args, 'tags', None))
+    tag_flag = parse_tag_args(getattr(parsed_args, 'tag', None)) or {}
+    for key, value in tag_flag.items():
+        if key in tags:
+            raise ValidationError(
+                f"Tag key '{key}' is given in both --tags and --tag. Pass "
+                f'each key once.'
+            )
+        tags[key] = value
+    return tags
+
+
 def register_integration(
     api,
     parsed_args,
@@ -735,7 +766,7 @@ def register_integration(
         plugin,
         env_var_spec,
     )
-    tags = parse_tags_string(getattr(parsed_args, 'tags', None))
+    tags = _requested_tags(parsed_args)
 
     response = api.create_integration_configuration(
         integration_name=name,

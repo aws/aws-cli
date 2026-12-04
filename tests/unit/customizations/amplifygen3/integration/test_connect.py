@@ -228,6 +228,7 @@ _ARG_DEFAULTS = {
     'arn': None,
     'prefix': None,
     'tags': None,
+    'tag': None,
     'integ_env_var': None,
     'integ_secret_env_var': None,
     'integ_secret_env_file': None,
@@ -412,7 +413,17 @@ class TestTypedArgTables(unittest.TestCase):
     def test_s3_table_is_shared_plus_identifiers(self):
         self.assertEqual(
             list(_typed('s3').arg_table),
-            ['name', 'env', 'app', 'config', 'id', 'arn', 'prefix', 'tags'],
+            [
+                'name',
+                'env',
+                'app',
+                'config',
+                'id',
+                'arn',
+                'prefix',
+                'tags',
+                'tag',
+            ],
         )
 
     def test_dsql_has_no_id_flag_and_owns_its_flags(self):
@@ -426,7 +437,16 @@ class TestTypedArgTables(unittest.TestCase):
         arg_table = _typed('bedrock').arg_table
         self.assertEqual(
             list(arg_table),
-            ['name', 'env', 'app', 'config', 'arn', 'prefix', 'tags'],
+            [
+                'name',
+                'env',
+                'app',
+                'config',
+                'arn',
+                'prefix',
+                'tags',
+                'tag',
+            ],
         )
         for flag in (
             'id',
@@ -914,6 +934,15 @@ class TestTypedExistingRejectsADifferentRequest(unittest.TestCase):
         )
         self._assert_refused(run, rc=PARAM_VALIDATION_ERROR_RC)
         self.assertIn('connect cannot apply --tags', run.stderr)
+
+    def test_tag_cannot_be_applied(self):
+        run = _run(
+            _typed('s3'),
+            args=_args(tag=['team=amplify']),
+            get_result=_EXISTING_RECORD,
+        )
+        self._assert_refused(run, rc=PARAM_VALIDATION_ERROR_RC)
+        self.assertIn('connect cannot apply --tag.', run.stderr)
 
     def test_env_var_flags_cannot_be_applied(self):
         run = _run(
@@ -2384,6 +2413,42 @@ class TestPrefixAndEnvVarResolution(unittest.TestCase):
         run = _run(_typed('s3'), args=_args(id='my-bucket'))
         _, kwargs = run.api.create_integration_configuration.call_args
         self.assertEqual(kwargs['tags'], {})
+
+    def test_tag_flag_reaches_service(self):
+        run = _run(
+            _typed('s3'),
+            args=_args(id='my-bucket', tag=['team=amplify', 'tier=1']),
+        )
+        _, kwargs = run.api.create_integration_configuration.call_args
+        self.assertEqual(kwargs['tags'], {'team': 'amplify', 'tier': '1'})
+
+    def test_tags_and_tag_are_merged(self):
+        run = _run(
+            _typed('s3'),
+            args=_args(id='my-bucket', tags='team=amplify', tag=['tier=1']),
+        )
+        _, kwargs = run.api.create_integration_configuration.call_args
+        self.assertEqual(kwargs['tags'], {'team': 'amplify', 'tier': '1'})
+
+    def test_a_key_in_both_tags_and_tag_is_refused(self):
+        run = _run(
+            _typed('s3'),
+            args=_args(id='my-bucket', tags='team=a', tag=['team=b']),
+        )
+        self.assertEqual(run.rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertIn(
+            "Tag key 'team' is given in both --tags and --tag.", run.stderr
+        )
+        run.api.create_integration_configuration.assert_not_called()
+
+    def test_malformed_tag_rejects_before_the_service_call(self):
+        run = _run(
+            _typed('s3'),
+            args=_args(id='my-bucket', tag=['bad-pair']),
+        )
+        self.assertEqual(run.rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertIn("--tag 'bad-pair' has no '='", run.stderr)
+        run.api.create_integration_configuration.assert_not_called()
 
     def test_prefix_fetches_the_catalog_and_sends_overrides(self):
         run = _run(

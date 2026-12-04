@@ -1044,6 +1044,7 @@ class AmplifyApiClient:
         role_permissions_mode=None,
         backend_config=None,
         production_branch=None,
+        tags=None,
     ):
         """POST /apps — create a new Amplify app.
 
@@ -1096,6 +1097,10 @@ class AmplifyApiClient:
         tracks that branch, and preview tracks every other branch. It
         needs a ``git_source``; sending one without the other is a
         caller bug and raises.
+
+        ``tags`` is sent as ``Tags`` when given. The service also puts
+        them on the preview and production environments it creates with
+        the app.
         """
         if production_branch is not None and git_source is None:
             raise InternalCLIError(
@@ -1164,6 +1169,9 @@ class AmplifyApiClient:
         # ``{}`` is a real "empty backend", so gate on ``is not None``.
         if backend_config is not None:
             kwargs['Backend'] = backend_config
+
+        if tags is not None:
+            kwargs['Tags'] = tags
 
         try:
             return self._client.create_app(**kwargs)
@@ -1751,6 +1759,7 @@ class AmplifyApiClient:
         role_permissions_mode=None,
         backend_config=None,
         git_branch=None,
+        tags=None,
     ):
         """POST /apps/{AppName}/environments — create a custom env.
 
@@ -1767,6 +1776,8 @@ class AmplifyApiClient:
         applies its defaults (deploy on push only), as the console's
         create flow does. Omitted or empty, no ``SourceConfig`` is sent
         and the environment tracks no branches.
+
+        ``tags`` is sent as ``Tags`` when given.
         """
         kwargs = {
             'AppName': app_name,
@@ -1781,6 +1792,8 @@ class AmplifyApiClient:
             kwargs['SourceConfig'] = {
                 'GitSource': {'BranchMatchPatterns': list(git_branch)},
             }
+        if tags is not None:
+            kwargs['Tags'] = tags
         return self._client.create_environment(**kwargs)
 
     def delete_environment(self, app_name, environment_name):
@@ -2212,6 +2225,7 @@ class AmplifyApiClient:
         description,
         branch_arn=None,
         publishable_key_action=None,
+        tags=None,
     ):
         """POST /apps/{AppName}/environments/{EnvironmentName}/deployments.
 
@@ -2241,6 +2255,9 @@ class AmplifyApiClient:
         ``EnvironmentAliasConfig.RoutingMode`` (``AUTO_ROUTE_TO_LATEST`` or
         ``MANUAL``), which is managed by
         ``amplifygen3 env edit --auto-promote``, not by anything sent here.
+
+        ``tags`` is sent as ``Tags`` when given. They go on the deployment
+        only.
         """
         kwargs = {
             'AppName': app_name,
@@ -2252,6 +2269,8 @@ class AmplifyApiClient:
             kwargs['BranchArn'] = branch_arn
         if publishable_key_action is not None:
             kwargs['PublishableKeyAction'] = publishable_key_action
+        if tags is not None:
+            kwargs['Tags'] = tags
         try:
             return self._client.create_deployment(**kwargs)
         except AmplifyResourceNotFoundError:
@@ -2730,6 +2749,7 @@ class AmplifyApiClient:
         domain_name,
         routing,
         dns_management_type,
+        tags=None,
     ):
         """POST /apps/{AppName}/domains — associate a custom domain.
 
@@ -2737,6 +2757,8 @@ class AmplifyApiClient:
         it from both domain-association requests when CUSTOM certificate
         support was deferred past GA, so there is no member to send. No
         CLI command ever populated it.
+
+        ``tags`` is sent as ``Tags`` when given.
         """
         kwargs = {
             'AppName': app_name,
@@ -2744,6 +2766,8 @@ class AmplifyApiClient:
             'Routing': routing,
             'DnsManagementType': dns_management_type,
         }
+        if tags is not None:
+            kwargs['Tags'] = tags
         try:
             return self._client.create_domain_association(**kwargs)
         except AmplifyQuotaExceededError as e:

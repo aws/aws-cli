@@ -72,6 +72,10 @@ from awscli.customizations.amplifygen3.output import (
     next_steps_text,
     wants_structured_output,
 )
+from awscli.customizations.amplifygen3.resource_tags import (
+    build_tag_argument,
+    parse_tag_args,
+)
 
 
 _DEFAULT_ENV = 'preview'
@@ -134,6 +138,13 @@ class DomainAddCommand(AmplifyBaseCommand):
             _build_status_code_arg('Requires --redirect-to. Defaults to 301.')
         )
         arg_table.update(_build_app_config_args())
+        arg_table['tag'] = build_tag_argument(
+            'domain',
+            note=(
+                'The tags go on the domain in Amplify, not on its Route 53 '
+                'hosted zone.'
+            ),
+        )
         return arg_table
 
     def _execute(self, parsed_args, parsed_globals):
@@ -156,6 +167,7 @@ class DomainAddCommand(AmplifyBaseCommand):
         domain = validate_domain_name(parsed_args.domain)
         if redirect_to:
             redirect_to = validate_domain_name(redirect_to)
+        tags = parse_tag_args(getattr(parsed_args, 'tag', None))
         app_name = _resolve_app_or_exit(parsed_args)
 
         validate_aws_credentials(self._session, parsed_globals)
@@ -187,7 +199,7 @@ class DomainAddCommand(AmplifyBaseCommand):
         )
 
         response = api.create_domain_association(
-            app_name, domain, routing, dns_management_type
+            app_name, domain, routing, dns_management_type, tags=tags
         )
 
         if wants_structured_output(parsed_globals):

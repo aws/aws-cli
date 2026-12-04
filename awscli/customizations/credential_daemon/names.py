@@ -31,6 +31,12 @@ CREATED_BY_TAG = 'created-by'
 CLI_TAGS = {CREATED_BY_TAG: 'aws-cli'}
 
 
+def created_by_cli(row):
+    """Whether credential daemon ``row`` (``model.CredentialRow``) has the
+    CLI's tags (``CLI_TAGS``)."""
+    return isinstance(row.tags, dict) and CLI_TAGS.items() <= row.tags.items()
+
+
 def is_cli_sso_row(row):
     """Whether credential/list ``row`` holds an SSO session, the kind of
     credential the CLI signs an SSO group in to. Its source decides, never

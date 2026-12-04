@@ -74,6 +74,10 @@ def _files_command(session, decision):
         # example, "aws configure set credential_storage file
         # --sso-session acme". AWS_CREDENTIAL_STORAGE=daemon wins over it.
         if decision.source in (Source.SAVED, Source.PROFILE):
+            if target.answer_section.name is None:
+                # aws configure sso for a legacy group, before the profile
+                # it adds has a name: no section to name.
+                return None
             return lines.file_command(target.answer_section)
         return None
     # Only a saved answer: the command names the section that holds it.

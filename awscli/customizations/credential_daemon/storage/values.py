@@ -12,6 +12,7 @@ from botocore.utils import sso_token_cache_key
 
 from awscli.customizations.credential_daemon.names import (
     SSO_TAG,
+    start_url_credential_name,
     tagged_credential_name,
 )
 
@@ -64,8 +65,8 @@ class Kind(Enum):
 
     SESSION = 'session'
     STATIC_KEYS = 'keys'
-    # An SSO sign-in (aws sso login, aws sso logout, aws configure sso),
-    # whose answer is kept for every profile that shares the sign-in.
+    # An SSO sign-in (aws sso login, aws configure sso), whose answer is
+    # kept for every profile that shares the sign-in.
     SSO = 'sso'
 
 
@@ -99,6 +100,11 @@ class SessionGroup:
     # session has a client registration of its own, which the
     # authorization code flow needs.
     device_code_only: ClassVar[bool] = False
+
+    @property
+    def session_name(self):
+        """The sso-session's name, which upstream's cache keys use."""
+        return self.name
 
     def cache_key(self):
         """The key of the group's token in ~/.aws/sso/cache, as upstream
@@ -154,16 +160,58 @@ class SsoPeers:
     # can't point them there, such as one the config writer can't address
     # ([profile dev]q]).
     kept_on_files: tuple = ()
+    # (profile, credential_storage as read, or None) for each profile in
+    # the group the config writer can address, in order: for a group whose
+    # profiles each hold the answer (members_hold_answer).
+    member_storage: tuple = ()
     # Whether the command is about to add a profile to the group, such as
     # aws configure sso before the new profile has a name: the group then
     # has a reader even when none of its profiles can get a pointer yet.
     adds_profile: bool = False
 
 
-# A group of profiles that share one SSO sign-in. A group class has the
+@dataclass(frozen=True)
+class StartUrlGroup:
+    """The legacy profiles that sign in at ``url``: each with that exact
+    ``sso_start_url`` and no ``sso_session``. Like upstream's token file,
+    one sign-in, one token, and one credential for all of them."""
+
+    url: str
+    # Whether each profile in the group holds its own copy of the answer.
+    # Yes: there's no section for the group, so the profile signing in
+    # holds it, and the sign-in copies it to the others.
+    members_hold_answer: ClassVar[bool] = True
+    # Whether the group signs in only with the device code flow. Yes: as
+    # upstream, which signs legacy profiles in with a device code.
+    device_code_only: ClassVar[bool] = True
+    # No sso-session: upstream's cache keys use the start URL.
+    session_name: ClassVar[object] = None
+
+    def cache_key(self):
+        """The key of the group's token in ~/.aws/sso/cache, as upstream
+        names the file: from the start URL as written."""
+        return sso_token_cache_key(self.url)
+
+    def credential_name(self):
+        """The name the CLI gives the group's credential in the credential
+        daemon, such as ``sso.acme.awsapps.com-start-66ae158b``."""
+        return start_url_credential_name(self.url)
+
+    def label(self):
+        """The group as lines name it, such as ``the SSO sign-in for
+        https://acme.awsapps.com/start``."""
+        return f'the SSO sign-in for {self.url}'
+
+    def answer_section(self, profile_name):
+        """The section that holds the group's credential_storage answer:
+        the profile signing in."""
+        return Section(SectionKind.PROFILE, profile_name)
+
+
+# The groups of profiles that share one SSO sign-in. A group class has the
 # attributes SessionGroup has; each kind of SSO profile config gets its own
 # class (profiles.sso_group picks it).
-SsoGroup = SessionGroup
+SsoGroup = (SessionGroup, StartUrlGroup)
 
 
 @dataclass(frozen=True)

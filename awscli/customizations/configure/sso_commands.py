@@ -391,10 +391,9 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
     ):
         """Sign in, ask for the rest, and write the profile, as a
         ``_Configured``."""
-        # Where the session's sign-in goes is decided once the session
-        # prompts are answered, before the browser: asked, if the session
-        # has no answer. A profile in the legacy format, with no session,
-        # gets None and signs in as before.
+        # Where the sign-in goes is decided once the session prompts are
+        # answered, before the browser: asked, if the session (or, for the
+        # legacy format, the profiles on the start URL) has no answer.
         credential_daemon = self._credential_daemon_part()
         choice = credential_daemon.choose(
             parsed_args,

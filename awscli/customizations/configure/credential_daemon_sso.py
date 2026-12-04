@@ -74,24 +74,37 @@ class CredentialDaemonConfigureSSO:
     def choose(
         self, parsed_args, registration_args, session_config, profile_name
     ):
-        """The ``Choice`` for the session ``registration_args`` names, asked
-        if needed, before the browser; or None for a profile in no session
-        (the legacy format), which signs in with files as before.
-        ``session_config`` is the session's settings as just entered, and
-        ``profile_name`` is ``--profile``, or None."""
+        """The ``Choice`` for the group ``registration_args`` names, asked
+        if needed, before the browser: its session, or for the legacy
+        format (no session), its start URL. ``session_config`` is the
+        session's settings as just entered, and ``profile_name`` is
+        ``--profile``, or None."""
         session_name = registration_args.get('session_name')
-        if session_name is None:
-            return None
         # The profile isn't named yet (upstream asks for its name last), so
-        # the target is the session's, and says a profile is being added:
-        # a new session is asked, even with no profile on it.
+        # the target is the group's, and says a profile is being added: a
+        # new group is asked, even with no profile in it.
+        if session_name is not None:
+            group = {
+                'sso_session': session_name,
+                'session_config': session_config,
+            }
+        else:
+            # A legacy profile joins the others on its start URL, as
+            # written, and the answer is the profile's own: --profile's, if
+            # it has one, and the new profile's once it's written.
+            group = {
+                'start_url': registration_args['start_url'],
+                'session_config': {
+                    'sso_start_url': registration_args['start_url'],
+                    'sso_region': registration_args['sso_region'],
+                },
+            }
         choice = self._flow.choose(
-            None,
-            sso_session=session_name,
+            profile_name if session_name is None else None,
             redirect_port=parsed_args.redirect_port,
             use_device_code=parsed_args.use_device_code,
             adds_profile=True,
-            session_config=session_config,
+            **group,
         )
         if choice is not None and profile_name is not None:
             # With --profile, asked before the browser, as aws sso login
@@ -247,9 +260,13 @@ class CredentialDaemonConfigureSSO:
             before_sign_in=False,
         )
         writes = self._flow.plan(choice)
-        session_values = writes.pop_for(
-            Section(SectionKind.SSO_SESSION, choice.target.group.name)
-        )
+        session_values = {}
+        session_name = choice.target.group.session_name
+        if session_name is not None:
+            session_values = writes.pop_for(
+                Section(SectionKind.SSO_SESSION, session_name)
+            )
+        # A legacy profile's answer is its own, so it's in this write too.
         profile_values = writes.pop_for(Section(SectionKind.PROFILE, name))
         return choice, writes, session_values, profile_values
 

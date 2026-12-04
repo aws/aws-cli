@@ -76,6 +76,32 @@ def tagged_credential_name(tag, name):
     return f'{converted[:kept]}-{digest[:_HASH_LENGTH]}'
 
 
+# A URL's scheme, such as https://, which a start URL's credential name
+# leaves out.
+_URL_SCHEME = re.compile(r'^[A-Za-z][A-Za-z0-9+.-]*://')
+
+
+def start_url_credential_name(start_url):
+    """The credential name the CLI makes for the legacy SSO profiles that
+    sign in at ``start_url`` (``sso_start_url`` with no ``sso_session``).
+
+    ``https://acme.awsapps.com/start`` gives
+    ``sso.acme.awsapps.com-start-66ae158b``: ``sso.``, the URL without its
+    scheme with each disallowed character turned into ``-``, then ``-`` and
+    the first 8 hex digits of the SHA-256 of the whole URL. The URL part is
+    cut so the name fits. The hash is always there, so URLs that differ
+    only in their scheme or a trailing slash get different names, as their
+    token files do.
+    """
+    _check_name(start_url)
+    readable = DISALLOWED_NAME_CHARACTER.sub(
+        '-', _URL_SCHEME.sub('', start_url)
+    )
+    digest = hashlib.sha256(start_url.encode('utf-8')).hexdigest()
+    kept = CREDENTIAL_NAME_MAX_LENGTH - len(SSO_TAG) - _HASH_LENGTH - 1
+    return f'{SSO_TAG}{readable[:kept]}-{digest[:_HASH_LENGTH]}'
+
+
 def _check_name(name):
     # Callers pass profile and sso-session names, which are always strings.
     if not isinstance(name, str):

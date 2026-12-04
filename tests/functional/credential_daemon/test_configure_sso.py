@@ -830,6 +830,53 @@ class TestForcedFilesReplace:
         assert capsys.readouterr().out.count(REMOVED_ADMIN_POINTER) == 1
 
 
+class TestForcedFilesReplaceEdges:
+    def test_a_profile_that_stops_reading_the_token_gets_no_note(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # admin is acme's only token reader until this command gives it an
+        # account and a role, so acme still signs in with files, and admin
+        # is asked about login.admin; the note, read for admin as written,
+        # has no reader to name.
+        fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
+        write_config(aws_dir, ADMIN_ON_LOGIN, 'sso_session = acme\n', ACME)
+        order = []
+
+        def ask(prompt):
+            order.extend([capsys.readouterr().out, prompt])
+            return True
+
+        _, rc, _, _, _ = configure_sso(
+            fake, ask=mock.Mock(side_effect=ask), profile='admin'
+        )
+        assert rc == 0
+        assert order[-1] == REMOVE_ADMIN_POINTER_QUESTION
+        assert 'with files' not in order[-2]
+        assert 'credential_daemon' not in read_config(aws_dir)
+
+    def test_a_typed_legacy_profile_that_saved_file_isnt_asked(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # tok reads the start URL's token, so the group uses files; admin,
+        # named at the prompt, already saved file, so nothing asks.
+        fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
+        write_config(
+            aws_dir,
+            ADMIN_ON_LOGIN,
+            'credential_storage = file\n',
+            '''
+            [profile tok]
+            sso_start_url = https://acme.awsapps.com/start
+            sso_region = us-east-1
+            ''',
+        )
+        ask, rc, _, _, _ = configure_sso(fake, answers=LEGACY_ANSWERS)
+        assert rc == 0
+        ask.assert_not_called()
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert capsys.readouterr().out.count(REMOVED_ADMIN_POINTER) == 1
+
+
 class TestRedirectPortNote:
     def test_a_port_below_1024_says_why_it_uses_files(
         self, fake, aws_dir, browser, capsys
@@ -1060,14 +1107,128 @@ class TestStopsAndFailures:
         assert bootstraps(fake)[0]['credential'] == 'sso.acme'
 
 
+LEGACY_ANSWERS = {'SSO session name': None}
+LEGACY_NAME = 'sso.acme.awsapps.com-start-66ae158b'
+
+
 class TestLegacyFormat:
-    def test_a_profile_without_a_session_signs_in_with_files(
+    """No session name: the profile joins the legacy profiles on its start
+    URL, and the answer is on the profiles."""
+
+    def test_the_question_names_the_group_and_the_answer_goes_on_the_profile(
+        self, fake, aws_dir, browser, capsys
+    ):
+        write_config(
+            aws_dir,
+            '''
+            [profile old]
+            sso_start_url = https://acme.awsapps.com/start
+            sso_region = us-east-1
+            sso_account_id = 111111111111
+            sso_role_name = Dev
+            ''',
+        )
+        ask, rc, writer, _, file_login = configure_sso(
+            fake, answers=LEGACY_ANSWERS
+        )
+        assert rc == 0
+        assert ask.call_args[0][0] == (
+            'Store the SSO sign-in for https://acme.awsapps.com/start '
+            "(profiles: 'old' and the new profile) in the credential daemon "
+            'instead of in ~/.aws? [Y/n] '
+        )
+        file_login.assert_not_called()
+        assert bootstraps(fake)[0]['provider']['remote'] is True
+        # The new profile's answer and pointer in its own write, then old.
+        admin = profile_write(writer)[0]
+        assert admin['credential_storage'] == 'daemon'
+        assert admin['credential_daemon'] == LEGACY_NAME
+        assert admin['sso_start_url'] == 'https://acme.awsapps.com/start'
+        assert [w['__section__'] for w in writer.writes] == [
+            'profile admin',
+            'profile old',
+        ]
+        config = read_config(aws_dir)
+        assert config.count('credential_storage = daemon') == 2
+        assert config.count(f'credential_daemon = {LEGACY_NAME}') == 2
+        out = capsys.readouterr().out
+        assert "Changed credential_storage for profile 'old' to daemon.\n" in (
+            out
+        )
+
+    def test_no_signs_in_with_files_and_saves_file_on_the_profile(
         self, fake, aws_dir, browser
     ):
-        ask, rc, _, _, file_login = configure_sso(
-            fake, answers={'SSO session name': None}
+        ask, rc, writer, _, file_login = configure_sso(
+            fake, answer=False, answers=LEGACY_ANSWERS
+        )
+        assert rc == 0
+        ask.assert_called_once()
+        file_login.assert_called_once()
+        assert profile_write(writer)[0]['credential_storage'] == 'file'
+        assert 'credential_daemon' not in read_config(aws_dir)
+
+    def test_an_existing_member_named_at_the_prompt_is_changed_to_match(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # old is in the credential daemon, so the group signs in there
+        # without asking; old2, named at the profile prompt, said file and
+        # is changed, so it doesn't move the group back.
+        write_config(
+            aws_dir,
+            f"""
+            [profile old]
+            sso_start_url = https://acme.awsapps.com/start
+            sso_region = us-east-1
+            sso_account_id = 111111111111
+            sso_role_name = Dev
+            credential_daemon = {LEGACY_NAME}
+
+            [profile old2]
+            sso_start_url = https://acme.awsapps.com/start
+            sso_region = us-east-1
+            sso_account_id = 222222222222
+            sso_role_name = Admin
+            credential_storage = file
+            """,
+        )
+        ask, rc, writer, _, _ = configure_sso(
+            fake,
+            answers=dict(
+                LEGACY_ANSWERS,
+                **{
+                    'Profile name': 'old2',
+                    'SSO account ID': '222222222222',
+                    'SSO role name': 'Admin',
+                },
+            ),
         )
         assert rc == 0
         ask.assert_not_called()
-        file_login.assert_called_once()
-        assert 'credential' not in read_config(aws_dir)
+        old2 = profile_write(writer, 'old2')[0]
+        assert old2['credential_storage'] == 'daemon'
+        assert old2['credential_daemon'] == LEGACY_NAME
+        assert (
+            "Changed credential_storage for profile 'old2' to daemon.\n"
+            in (capsys.readouterr().out)
+        )
+
+    def test_a_stopped_daemon_names_no_profile_before_it_has_a_name(
+        self, fake, aws_dir, browser
+    ):
+        write_config(
+            aws_dir,
+            f"""
+            [profile old]
+            sso_start_url = https://acme.awsapps.com/start
+            sso_region = us-east-1
+            sso_account_id = 111111111111
+            sso_role_name = Dev
+            credential_daemon = {LEGACY_NAME}
+            """,
+        )
+        fake.stop()
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(fake, answers=LEGACY_ANSWERS)
+        assert '--profile None' not in str(e.value)
+        browser.assert_not_called()

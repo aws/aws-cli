@@ -107,20 +107,24 @@ class CredentialDaemonClient(_BaseCredentialDaemonClient):
         access_key_id,
         secret_access_key,
         region,
+        mfa_serial=None,
     ):
         """Store static keys as credential ``name``, sealed by the
         credential daemon.
 
         This is ``credential/bootstrap`` with the ``aws_iam_user`` provider,
-        for new keys and replaced ones alike. ``region`` is where the
-        credential daemon makes its STS calls with the keys; it's required.
-        No MFA device is sent, so the keys serve credentials with no MFA
-        session (``login`` starts one only for keys stored with a device).
+        for new keys and replaced ones alike. ``credential/import`` is not
+        used: it drops ``mfa_serial`` without an error. ``region`` is where
+        the credential daemon makes its STS calls with the keys; it's
+        required. With ``mfa_serial``, the credential daemon stores the MFA
+        device with the keys and serves only MFA sessions started with
+        ``login``. Without it, the keys serve credentials with no MFA
+        session.
 
         A new name is stored at once. Over a name that exists, the
         credential daemon asks for approval first (``APPROVAL_REQUIRED``)
         and approves only a request with exactly the same params, so the
-        approved retry must send the same keys and region.
+        approved retry must send the same keys, region and device.
         """
         provider = {
             'type': 'aws_iam_user',
@@ -128,6 +132,8 @@ class CredentialDaemonClient(_BaseCredentialDaemonClient):
             'secret_access_key': secret_access_key,
             'region': region,
         }
+        if mfa_serial is not None:
+            provider['mfa_serial'] = mfa_serial
         params = self._bootstrap_params(
             {'credential': name, 'provider': provider}
         )

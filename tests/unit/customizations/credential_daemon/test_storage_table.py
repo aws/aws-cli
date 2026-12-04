@@ -50,6 +50,7 @@ QUESTIONS = {
     c.SESSION_QUESTION: c.SESSION_QUESTION_TEXT,
     c.KEYS_QUESTION: c.KEYS_QUESTION_TEXT,
     c.KEYS_QUESTION_CUSTOM_FILE: c.KEYS_QUESTION_CUSTOM_FILE_TEXT,
+    c.KEYS_QUESTION_MFA: c.KEYS_QUESTION_MFA_TEXT,
 }
 # The uid an untrusted socket's process runs as (UNTRUSTED).
 OTHER_UID = os.geteuid() + 4242 if hasattr(os, 'geteuid') else None

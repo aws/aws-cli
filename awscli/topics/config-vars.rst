@@ -523,8 +523,8 @@ in plaintext files under ``~/.aws``. Two profile settings control it:
     access keys from ``aws configure``: ``daemon`` for the credential daemon,
     or ``file`` for files under ``~/.aws``. Other access keys and SSO tokens
     stay in files. ``aws configure`` writes access keys for a profile that
-    already exists to files, even when it uses the credential daemon; they
-    aren't used while ``credential_daemon`` is set.
+    isn't new (see below) to files, even when it uses the credential
+    daemon; they aren't used while ``credential_daemon`` is set.
 
 Like other profile settings, the AWS CLI reads both settings from the config
 file and the shared credentials file, and the shared credentials file's value
@@ -550,6 +550,22 @@ If a profile has neither setting, the AWS CLI asks once where to store its
 credentials and saves the answer as ``credential_storage``. It asks only in a
 terminal, with the credential daemon running. Otherwise, the credentials go to
 files and the AWS CLI saves nothing.
+
+For ``aws configure``, a new profile is one that's in neither file, or one
+with no section in the shared credentials file whose only settings in the
+config file are ``mfa_serial`` and settings that don't supply credentials,
+such as ``region`` and ``output``. To store a new profile's access keys with
+an MFA device, set ``mfa_serial`` on the profile before you run
+``aws configure``. The credential daemon then gives the profile credentials
+only during an MFA session, which ``aws configure mfa-login`` starts. The
+device is fixed once the keys are stored: setting another ``mfa_serial``
+later doesn't change it. To use another device, set ``mfa_serial`` on a new
+profile and enter the keys there. With ``AWS_CREDENTIAL_STORAGE=daemon``,
+``aws configure`` stores the keys with the device without asking. Example::
+
+  $ aws configure set mfa_serial arn:aws:iam::123456789012:mfa/user --profile dev
+  $ aws configure --profile dev
+  $ aws configure mfa-login --profile dev
 
 A profile with ``sso_session`` or ``sso_start_url`` and neither
 ``sso_account_id`` nor ``sso_role_name`` keeps its own credentials in files.

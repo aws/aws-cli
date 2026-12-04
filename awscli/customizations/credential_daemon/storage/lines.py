@@ -89,15 +89,15 @@ SECTION_TEXTS = {
 }
 
 
-def question(decision, credentials_file, mfa_device):
+def question(decision, credentials_file):
     """The storage question for ``decision``'s kind of credentials. The
     keys question names ``credentials_file`` (the setting as written, so
-    ``~`` shows), and says what an MFA device means when the profile has
-    one (``mfa_device``)."""
+    ``~`` shows), and says what an MFA device means when the keys would be
+    stored with one (``decision.mode.mfa_device``)."""
     kind = decision.mode.kind
     if kind is Kind.STATIC_KEYS:
         mfa_line = ''
-        if mfa_device:
+        if decision.mode.mfa_device:
             # The credential daemon keeps the keys' MFA device and serves
             # only MFA sessions, so scripts using the profile stop working
             # until a person signs in.
@@ -173,9 +173,26 @@ def storage_line(choice, in_terminal, socket_present):
     chose.
     """
     if choice.kind is Kind.STATIC_KEYS:
-        if choice.storage is Storage.DAEMON:
+        if choice.storage is not Storage.DAEMON:
+            return None
+        device = choice.decision.mode.mfa_device
+        if not device:
             return f'Stored in the {CREDENTIAL_DAEMON}.'
-        return None
+        # Keys stored with a device serve nothing until an MFA session
+        # starts, so the line names the command that starts one, ready to
+        # paste, as switch_command does. For example, aws configure
+        # --profile dev with
+        #   mfa_serial = arn:aws:iam::111122223333:mfa/dev
+        # ends with
+        #   Stored in the credential daemon with MFA device
+        #   arn:aws:iam::111122223333:mfa/dev.
+        #   To start an MFA session: aws configure mfa-login --profile dev
+        return (
+            f'Stored in the {CREDENTIAL_DAEMON} with MFA device '
+            f'{_shown(device)}.\n'
+            'To start an MFA session: aws configure mfa-login --profile '
+            f'{command_arg(choice.profile)}'
+        )
     if choice.storage is Storage.DAEMON:
         return f'Credentials are stored in the {CREDENTIAL_DAEMON}.'
     if not in_terminal or choice.source in (

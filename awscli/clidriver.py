@@ -216,9 +216,19 @@ def _add_linux_distribution_to_user_agent(session):
         )
 
 
+# Builds from the credential daemon preview add this to the version in the
+# User-Agent header, for example "aws-cli/2.42.4-credsd-preview", so
+# service-side metrics can tell preview traffic apart. Only the header
+# changes: `__version__` and `aws --version` keep the plain version, because
+# packaging and the installers read them.
+_PREVIEW_USER_AGENT_VERSION_SUFFIX = '-credsd-preview'
+
+
 def _set_user_agent_for_session(session):
     session.user_agent_name = 'aws-cli'
-    session.user_agent_version = __version__
+    session.user_agent_version = (
+        f'{__version__}{_PREVIEW_USER_AGENT_VERSION_SUFFIX}'
+    )
     _add_distribution_source_to_user_agent(session)
     _add_linux_distribution_to_user_agent(session)
 
@@ -548,7 +558,9 @@ class CLIDriver:
 
     def _cli_version(self):
         version_string = (
-            f'{self.session.user_agent_name}/{self.session.user_agent_version}'
+            # The plain version, without the preview User-Agent suffix
+            # (see _set_user_agent_for_session).
+            f'{self.session.user_agent_name}/{__version__}'
             f' Python/{platform.python_version()}'
             f' {platform.system()}/{platform.release()}'
         )

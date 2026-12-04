@@ -37,6 +37,12 @@ def test_basic_user_agent():
     assert_expected_user_agent(result, service, operation)
 
 
+def test_user_agent_marks_credential_daemon_preview():
+    result = CLIRunner().run(['sts', 'get-caller-identity'])
+    ua_string = result.aws_requests[0].http_requests[0].headers['User-Agent']
+    assert ua_string.startswith(f'aws-cli/{awscli_version}-credsd-preview ')
+
+
 def test_user_agent_for_customization():
     cli_runner = CLIRunner()
     service = 's3'

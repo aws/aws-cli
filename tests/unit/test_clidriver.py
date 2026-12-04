@@ -892,6 +892,30 @@ class TestAWSCommand(BaseAWSCommandParamsTest):
         # check that distro didn't fail
         self.assertFalse('unknown' in driver.session.user_agent_extra)
 
+    def test_user_agent_version_marks_credential_daemon_preview(self):
+        driver = create_clidriver()
+        self.assertEqual(
+            f'{awscli.__version__}-credsd-preview',
+            driver.session.user_agent_version,
+        )
+
+    def test_version_output_has_no_preview_suffix(self):
+        driver = create_clidriver()
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            rc = driver.main(['--version'])
+        self.assertEqual(0, rc)
+        self.assertTrue(
+            stdout.getvalue().startswith(
+                f'aws-cli/{awscli.__version__} Python/'
+            ),
+            stdout.getvalue(),
+        )
+        # exe/assets/install and scripts/installers/make-macpkg take the
+        # version from the first token of `aws --version`.
+        installer_version = stdout.getvalue().split(' ')[0].split('/')[1]
+        self.assertEqual(awscli.__version__, installer_version)
+
     @mock.patch('awscli.clidriver.platform.system', return_value='Linux')
     @mock.patch('awscli.clidriver.distro.id', side_effect=Exception())
     def test_user_agent_handles_distro_exception(self, *args):

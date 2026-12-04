@@ -1768,10 +1768,18 @@ class EditCommand(AmplifyBaseCommand):
                 'firewall. Must be a global (CloudFront-scope) web '
                 'ACL. Pass "" to remove it. Applied separately from '
                 'the other settings here, so it can succeed or fail '
-                'on its own. Calls AWS WAF directly, so it needs '
-                '``wafv2:AssociateWebACL`` (or '
-                '``wafv2:DisassociateWebACL`` to remove) in addition '
-                'to the Amplify permissions the other settings use.'
+                'on its own. Calls AWS WAF, which calls Amplify with '
+                'your credentials. To attach a web ACL, the caller '
+                'needs ``wafv2:AssociateWebACL``, '
+                '``wafv2:GetPermissionPolicy``, and '
+                '``wafv2:PutPermissionPolicy`` on the web ACL, and '
+                '``amplifygen3:AssociateWebACL`` on the app. To remove '
+                'it, the caller needs ``wafv2:DisassociateWebACL``, '
+                '``wafv2:GetPermissionPolicy``, and '
+                '``wafv2:PutPermissionPolicy`` on the web ACL, and '
+                '``amplifygen3:DisassociateWebACL`` on the app. These '
+                'are in addition to the Amplify permissions the other '
+                'settings use.'
             ),
             'required': False,
         },

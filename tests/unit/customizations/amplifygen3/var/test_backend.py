@@ -43,9 +43,16 @@ Covers:
 """
 
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
-from awscli.customizations.amplifygen3.exceptions import AmplifyError
+from botocore.exceptions import ClientError
+
+from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyError,
+    AmplifyResourceConflictError,
+    ValidationError,
+)
 from awscli.customizations.amplifygen3.var.backend import VariableBackend
 
 
@@ -334,6 +341,172 @@ class TestSetVariable(unittest.TestCase):
                 },
             ],
         )
+
+
+_MODIFIED_CONCURRENTLY = (
+    'Environment variables for preview were modified concurrently. '
+    'Retry the request.'
+)
+_BACKEND = 'awscli.customizations.amplifygen3.var.backend'
+
+
+def _conflict(message=_MODIFIED_CONCURRENTLY):
+    return AmplifyResourceConflictError(
+        f'Failed to put environment variables: {message}'
+    )
+
+
+class TestSetVariableRetriesAConcurrentWrite(unittest.TestCase):
+    """A write that lost the race for the environment's variables is retried.
+
+    The service keeps all of an environment's variables in one record, so
+    writers to different keys still race, and it answers the loser with a
+    conflict. The write is an upsert of one key, so repeating it is safe.
+    """
+
+    def setUp(self):
+        sleep = patch(f'{_BACKEND}.time.sleep')
+        # The top of each jittered wait, so a test can see how long it was.
+        uniform = patch(
+            f'{_BACKEND}.random.uniform', side_effect=lambda low, high: high
+        )
+        self.sleep = sleep.start()
+        self.uniform = uniform.start()
+        self.addCleanup(sleep.stop)
+        self.addCleanup(uniform.stop)
+
+    def _set(self, outcomes):
+        api = MagicMock()
+        api.put_environment_variables.side_effect = outcomes
+        backend = _make_backend(api)
+        return api, backend
+
+    def test_a_lost_race_is_retried_with_the_same_write(self):
+        api, backend = self._set([_conflict(), None])
+        backend.set_variable(
+            _ENV, 'K', 'v', sensitive=True, comment='c', scope='BACKEND'
+        )
+        self.assertEqual(api.put_environment_variables.call_count, 2)
+        first, second = api.put_environment_variables.call_args_list
+        self.assertEqual(first, second)
+        self.assertEqual(self.sleep.call_count, 1)
+
+    def test_it_gives_up_after_four_attempts_with_the_last_error(self):
+        errors = [_conflict() for _ in range(4)]
+        api, backend = self._set(errors)
+        with self.assertRaises(AmplifyResourceConflictError) as raised:
+            backend.set_variable(_ENV, 'K', 'v')
+        self.assertIs(raised.exception, errors[-1])
+        self.assertEqual(api.put_environment_variables.call_count, 4)
+        self.assertEqual(self.sleep.call_count, 3)
+
+    def test_the_waits_grow_and_are_jittered_within_bounds(self):
+        _, backend = self._set([_conflict()] * 3 + [None])
+        backend.set_variable(_ENV, 'K', 'v')
+        # With the jitter at its top each wait is the full delay; at its
+        # bottom (below) it is half of it.
+        self.assertEqual(
+            self.sleep.call_args_list, [call(0.25), call(0.5), call(1.0)]
+        )
+        self.uniform.side_effect = lambda low, high: low
+        self.sleep.reset_mock()
+        _, backend = self._set([_conflict()] * 3 + [None])
+        backend.set_variable(_ENV, 'K', 'v')
+        self.assertEqual(
+            self.sleep.call_args_list, [call(0.125), call(0.25), call(0.5)]
+        )
+
+    def test_a_write_that_succeeds_at_once_never_waits(self):
+        api, backend = self._set([None])
+        backend.set_variable(_ENV, 'K', 'v')
+        self.assertEqual(api.put_environment_variables.call_count, 1)
+        self.sleep.assert_not_called()
+
+    def test_other_conflicts_are_not_retried(self):
+        for message in (
+            "Environment 'preview' is being deleted.",
+            'Another request changed environment preview while this '
+            'request was checked against its backend auth config. '
+            'Retry the request.',
+        ):
+            with self.subTest(message):
+                error = _conflict(message)
+                api, backend = self._set([error])
+                with self.assertRaises(AmplifyResourceConflictError) as raised:
+                    backend.set_variable(_ENV, 'K', 'v')
+                self.assertIs(raised.exception, error)
+                self.assertEqual(api.put_environment_variables.call_count, 1)
+        self.sleep.assert_not_called()
+
+    def test_other_errors_are_not_retried(self):
+        for error in (
+            AmplifyError('boom'),
+            ValidationError('bad key'),
+            RuntimeError('unexpected'),
+        ):
+            with self.subTest(type(error).__name__):
+                api, backend = self._set([error])
+                with self.assertRaises(type(error)):
+                    backend.set_variable(_ENV, 'K', 'v')
+                self.assertEqual(api.put_environment_variables.call_count, 1)
+        self.sleep.assert_not_called()
+
+    def test_a_retry_that_hits_another_error_raises_that_error(self):
+        api, backend = self._set([_conflict(), AmplifyError('gone')])
+        with self.assertRaises(AmplifyError) as raised:
+            backend.set_variable(_ENV, 'K', 'v')
+        self.assertEqual(str(raised.exception), 'gone')
+        self.assertEqual(api.put_environment_variables.call_count, 2)
+
+    def test_the_real_translated_error_is_the_one_that_is_retried(self):
+        # Through the real API client, from the botocore error the service
+        # sends, so the match is on the message the CLI actually sees.
+        api = AmplifyApiClient(MagicMock())
+        conflict = ClientError(
+            {
+                'Error': {
+                    'Code': 'ConflictException',
+                    'Message': _MODIFIED_CONCURRENTLY,
+                },
+                'ResponseMetadata': {'HTTPStatusCode': 409},
+            },
+            'PutEnvironmentVariables',
+        )
+        api._client.put_environment_variables = MagicMock(
+            side_effect=[conflict, conflict, {'EnvironmentVariables': []}]
+        )
+        backend = _make_backend(api)
+        backend.set_variable(_ENV, 'K', 'v')
+        self.assertEqual(api._client.put_environment_variables.call_count, 3)
+
+    def test_the_real_translated_error_for_another_conflict_is_not(self):
+        api = AmplifyApiClient(MagicMock())
+        other = ClientError(
+            {
+                'Error': {
+                    'Code': 'ConflictException',
+                    'Message': "Environment 'preview' is being deleted.",
+                },
+                'ResponseMetadata': {'HTTPStatusCode': 409},
+            },
+            'PutEnvironmentVariables',
+        )
+        api._client.put_environment_variables = MagicMock(side_effect=other)
+        backend = _make_backend(api)
+        with self.assertRaises(AmplifyResourceConflictError):
+            backend.set_variable(_ENV, 'K', 'v')
+        self.assertEqual(api._client.put_environment_variables.call_count, 1)
+
+    def test_only_set_retries_other_writes_are_unchanged(self):
+        # unset and bulk upload race for the same record, but they were
+        # not asked to retry: a conflict reaches the caller at once.
+        api = MagicMock()
+        api.delete_environment_variables.side_effect = _conflict()
+        backend = _make_backend(api)
+        with self.assertRaises(AmplifyResourceConflictError):
+            backend.unset_variable(_ENV, 'K')
+        self.assertEqual(api.delete_environment_variables.call_count, 1)
+        self.sleep.assert_not_called()
 
 
 class TestUnsetVariable(unittest.TestCase):

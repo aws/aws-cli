@@ -70,6 +70,9 @@ from awscli.customizations.amplifygen3.deploy.get import (
     DeploymentGetCommand,
     _build_payload,
 )
+from awscli.customizations.amplifygen3.deploy.git_tracking import (
+    warn_if_git_tracked,
+)
 from awscli.customizations.amplifygen3.deploy.list import DeploymentListCommand
 from awscli.customizations.amplifygen3.deploy.promote import (
     DeploymentPromoteCommand,
@@ -1081,6 +1084,12 @@ class DeployCommand(AmplifyBaseCommand):
                 hint=prebuilt_deploy_command(filter_dir or '.'),
                 code='NOTHING_TO_BUILD',
             )
+
+        # A production environment that tracks a git branch builds commits,
+        # but this deploy uploads the local files: say so when they are not
+        # the tracked branch's. --prebuilt uploads built output instead.
+        if app_dict is not None and parsed_args.prebuilt is None:
+            warn_if_git_tracked(api, app_name, app_dict, environment)
 
         # Persist the config. A new app leaves file authoring to
         # ``amplify create`` -- only inject the block in-memory when nothing

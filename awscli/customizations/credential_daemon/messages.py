@@ -636,7 +636,7 @@ def print_preview_notice():
     - when ``aws configure credential-daemon install`` starts, after its
       refusals and release checks;
     - before each question about where to store credentials (``aws
-      login``, and ``aws configure`` entering a new profile's keys).
+      login``, and ``aws configure`` entering a profile's keys).
 
     Nothing else prints it. For example, ``aws login`` with no terminal
     asks nothing and stores in files as before, so it says nothing new.
@@ -703,18 +703,25 @@ def command_arg(name):
 
 
 class KeysErrorCode(enum.Enum):
-    """Why a store of access keys didn't work, for ``keys_error``."""
+    """Why a store of access keys didn't work, or why a command refused
+    the keys typed for it, for ``keys_error``."""
 
     DAEMON_DOWN = 'daemon_down'
     NAME_TAKEN = 'name_taken'
     APPROVAL_NEEDED = 'approval_needed'
     STORE_FAILED = 'store_failed'
+    # Refusals before anything is sent or written (``keys.actions.Refuse``).
+    BROKEN_POINTER = 'broken_pointer'
+    BOTH_KEYS = 'both_keys'
+    DEFAULT_SECTION_HIDDEN = 'default_section_hidden'
 
 
 def keys_error(error, profile_name):
-    """The message for ``error``, a ``keys.store.KeysStoreError`` from a
+    """The message for ``error``: a ``keys.store.KeysStoreError`` from a
     store of ``profile_name``'s keys, which ends saying nothing was saved
-    to ~/.aws."""
+    to ~/.aws, or a ``keys.actions.Refuse``."""
+    if error.code in _KEYS_REFUSAL_TEXTS:
+        return _KEYS_REFUSAL_TEXTS[error.code](*error.args)
     return _KEYS_ERROR_TEXTS[error.code](error, _keys_not_stored(profile_name))
 
 
@@ -748,6 +755,34 @@ def _keys_name_taken(error, not_stored):
         f'another profile name.{taken_hint}'
     )
 
+
+def _keys_both_keys(profile_name):
+    return (
+        f"To store keys for profile '{strip_control_characters(profile_name)}'"
+        f' in the {CREDENTIAL_DAEMON}, enter both the access key ID and the '
+        'secret access key.'
+    )
+
+
+def _keys_default_section_hidden(config_file, section):
+    # The section as written, why only one section would be used after the
+    # write, and the edit that fixes it.
+    section = f'[{strip_control_characters(section)}]'
+    return (
+        "Profile 'default' has its keys in "
+        f'{strip_control_characters(config_file)} {section}, but aws '
+        'configure writes the default profile to [default], which would '
+        f'then be the only section used. Rename {section} to [default], '
+        'then run the command again.'
+    )
+
+
+_KEYS_REFUSAL_TEXTS = {
+    # The config error every tool gives for it, as is.
+    KeysErrorCode.BROKEN_POINTER: str,
+    KeysErrorCode.BOTH_KEYS: _keys_both_keys,
+    KeysErrorCode.DEFAULT_SECTION_HIDDEN: _keys_default_section_hidden,
+}
 
 _KEYS_ERROR_TEXTS = {
     KeysErrorCode.DAEMON_DOWN: _keys_daemon_down,

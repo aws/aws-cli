@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """aws configure's part for the credential daemon."""
 
+import sys
+
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 
 from awscli.customizations.credential_daemon.command import (
@@ -9,6 +11,8 @@ from awscli.customizations.credential_daemon.command import (
 )
 from awscli.customizations.credential_daemon.keys import profile_keys
 from awscli.customizations.credential_daemon.keys.actions import (
+    KeepFiles,
+    Refuse,
     Store,
     keys_action,
 )
@@ -25,6 +29,7 @@ from awscli.customizations.credential_daemon.messages import keys_error
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
+from awscli.customizations.credential_daemon.storage.lines import keys_note
 from awscli.customizations.credential_daemon.storage.profiles import (
     profile_or_default,
 )
@@ -34,7 +39,8 @@ from awscli.customizations.utils import uni_print
 
 class TypedKeys(CredentialDaemonCommandSupport):
     """Stores the access keys typed for a profile in the credential daemon,
-    if the storage question (or ``AWS_CREDENTIAL_STORAGE``) chooses it."""
+    if the profile's storage, the storage question or
+    ``AWS_CREDENTIAL_STORAGE`` chooses it."""
 
     def __init__(self, session, storage=None, client=None):
         super().__init__(session, client)
@@ -44,11 +50,11 @@ class TypedKeys(CredentialDaemonCommandSupport):
         """Decide where the typed keys go, before any file is written.
 
         Returns None when aws configure writes the files as before, with
-        nothing decided: no long-term pair was typed, or the profile isn't
-        new (``actions.keys_action``). Else a ``Saved``, whose ``values`` go
-        into the profile's config write. When the keys went to the
-        credential daemon (``Saved.name``), aws configure leaves them out
-        of the files.
+        nothing decided: no keys were typed, or the profile gets its
+        credentials another way (``actions.keys_action``). Else a
+        ``Saved``, whose ``values`` go into the profile's config write.
+        When the keys went to the credential daemon (``Saved.name``), aws
+        configure leaves them out of the files.
         """
         profile_name = profile_or_default(profile_name)
         # Only the kind is read here; aws configure's install hint builds
@@ -61,13 +67,17 @@ class TypedKeys(CredentialDaemonCommandSupport):
         if typed.kind is TypedKind.NONE:
             return None
         chosen = _Chosen(self._storage, profile_name)
-        action = keys_action(
-            profile_keys.read(self._session, profile_name), typed, chosen
-        )
+        facts = profile_keys.read(self._session, profile_name)
+        action = keys_action(facts, typed, chosen)
+        if isinstance(action, Refuse):
+            # Before anything is sent or written.
+            raise ConfigurationError(keys_error(action, profile_name))
         if chosen.choice is None:
             return None
         saved = Saved(
-            chosen.choice, self._storage.values_for_write(chosen.choice)
+            chosen.choice,
+            self._storage.values_for_write(chosen.choice),
+            action=action,
         )
         if isinstance(action, Store):
             # The keys are stored before the config write, and stay stored
@@ -77,13 +87,19 @@ class TypedKeys(CredentialDaemonCommandSupport):
             # profile naming it; if aws configure --profile dev stores in
             # the credential daemon again, it says the name is taken and
             # to use another profile name. Not undone: only the normal
-            # path is handled in this release.
+            # path is handled in this release. The old keys in the files
+            # stay as they were.
             store = KeysStore(self.client())
+            key_id = typed.key_id
+            if action.key_id is not None:
+                # Only a new secret was typed: it goes with the profile's
+                # current key ID (actions._one_key).
+                key_id = action.key_id
             try:
                 store.ready()
                 store.store_new(
                     action.name,
-                    typed.key_id,
+                    key_id,
                     typed.secret,
                     region,
                     action.device,
@@ -97,12 +113,21 @@ class TypedKeys(CredentialDaemonCommandSupport):
         """After the config write: what the customer is told."""
         if saved is None:
             return
-        storage_line = self._storage.storage_line(saved.choice)
-        if storage_line is not None:
-            uni_print(f'{storage_line}\n')
+        if isinstance(saved.action, Store):
+            uni_print(f'{self._storage.storage_line(saved.choice)}\n')
+            # The old keys stay in the files: a note for each section
+            # that has some, such as ~/.aws/credentials [dev].
+            for note in saved.action.notes:
+                _print_note(note)
+        elif isinstance(saved.action, KeepFiles):
+            _print_note(saved.action.note)
         saved_line = self._storage.saved_line(saved.choice)
         if saved_line is not None:
             uni_print(f'{saved_line}\n')
+
+
+def _print_note(note):
+    uni_print(f'{keys_note(*note)}\n', sys.stderr)
 
 
 class _Chosen:
@@ -122,14 +147,16 @@ class _Chosen:
 
 
 class Saved:
-    """Where a new profile's keys went: the storage ``choice``, its
-    ``plan`` (``WritePlan``), and the credential's ``name`` in the
-    credential daemon, or None for files."""
+    """Where a profile's typed keys went: the storage ``choice``, its
+    ``plan`` (``WritePlan``), the ``action`` (``actions.keys_action``),
+    and the credential's ``name`` in the credential daemon, or None for
+    files."""
 
-    def __init__(self, choice, plan, name=None):
+    def __init__(self, choice, plan, name=None, action=None):
         self.choice = choice
         self.plan = plan
         self.name = name
+        self.action = action
 
     @property
     def values(self):

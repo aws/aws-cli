@@ -10,6 +10,7 @@ a lookup is passed as a function, called only when the text depends on
 it.
 """
 
+import enum
 from dataclasses import dataclass
 
 from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
@@ -20,6 +21,7 @@ from awscli.customizations.credential_daemon.messages import (
     INSTALL_COMMAND,
     LINK_COMMAND,
     command_arg,
+    join_names,
     quoted_names,
     sso_without_role_reason,
 )
@@ -276,41 +278,113 @@ def keys_install_hint(profile_name, path, only_link_missing=False):
     """The install hint after aws configure wrote ``profile_name``'s
     long-term IAM access keys to ``path`` (as messages show it).
     ``only_link_missing`` as for ``session_install_hint``."""
-    # "for new profiles": installing doesn't move these keys, because
-    # aws configure stores keys in the credential daemon only for a new
-    # profile. For example, [ci] keeps writing ~/.aws/credentials after
-    # the install.
+    # aws configure stores an existing profile's keys in the credential
+    # daemon once it's installed, so the hint no longer says "for new
+    # profiles": after the install, aws configure --profile ci with its
+    # keys asks to move them.
     return _install_hint(
         f'the IAM access keys for {quoted_names([profile_name])} are '
         f'stored unencrypted in {path}',
-        for_new_profiles=True,
         only_link_missing=only_link_missing,
     )
 
 
-def _install_hint(
-    stored_unencrypted, for_new_profiles=False, only_link_missing=False
-):
+def _install_hint(stored_unencrypted, only_link_missing=False):
     # Says it's a developer preview and not for production use, like the
     # notice install prints, but leaves out the docs link to stay one line.
     if only_link_missing:
         # For example, credsd runs system-wide at /run/credsd/credsd.sock
         # but this user has no ~/.aws/credential-daemon.sock: installing
         # again wouldn't help, and link would.
-        use = 'use it for new profiles' if for_new_profiles else 'use it'
         offer = (
             '(not for production use) is installed but isn\'t linked for '
-            f'this user. To {use}, run: {LINK_COMMAND}'
+            f'this user. To use it, run: {LINK_COMMAND}'
         )
     else:
-        available = (
-            'available for new profiles' if for_new_profiles else 'available'
-        )
-        offer = f'is {available} (not for production use): {INSTALL_COMMAND}'
+        offer = f'is available (not for production use): {INSTALL_COMMAND}'
     return (
         f'Note: {stored_unencrypted}. A developer preview of the AWS '
         f'credential daemon {offer}'
     )
+
+
+class KeysNote(enum.Enum):
+    """A line aws configure prints about access keys it kept in files
+    (``keys_note``)."""
+
+    # args: (credentials_file,)
+    TEMPORARY_IN_FILES = 'temporary-in-files'
+    # args: (profile, where)
+    OLD_KEYS_STAY = 'old-keys-stay'
+    # args: (where, source_users)
+    KEPT_FOR_SOURCE_USERS = 'kept-for-source-users'
+    # args: (where, piece names)
+    UNUSED_LEFT = 'unused-left'
+
+
+def keys_where(file, section):
+    """A section of a file as the keys lines name it: ``file`` as the
+    setting is written, then ``section``'s header, such as
+    ``~/.aws/credentials [dev]``."""
+    return f'{_shown(file)} [{_shown(section)}]'
+
+
+def keys_note(code, args):
+    """The line for ``code`` (``KeysNote``) and its ``args``."""
+    return _KEYS_NOTES[code](*args)
+
+
+def _temporary_in_files(credentials_file):
+    return (
+        f'Note: The {CREDENTIAL_DAEMON} doesn\'t store temporary keys, so '
+        f"they're in {_shown(credentials_file)}."
+    )
+
+
+def _old_keys_stay(profile, where):
+    return (
+        f"Note: The old keys for profile '{_shown(profile)}' stay in {where}."
+    )
+
+
+def _kept_for_source_users(where, users):
+    # A plaintext credential goes only if this profile uses it and no
+    # other profile does. These stay because another profile reaches
+    # them, such as
+    #   [profile admin]
+    #   source_profile = dev
+    # "may": this CLI resolves admin through dev's credential_daemon once
+    # the keys are stored, so admin no longer reads them here, but other
+    # tools that read the file, such as older SDKs, may.
+    noun = 'profile' if len(users) == 1 else 'profiles'
+    return (
+        f'Note: The old keys stay in {where}: {noun} {join_names(users)} '
+        'may still use them through source_profile.'
+    )
+
+
+def _unused_left(where, names):
+    # Pieces botocore doesn't read for the profile, such as a second pair
+    # in ~/.aws/config: they weren't in use, so they aren't removed.
+    pronoun = 'it' if len(names) == 1 else 'them'
+    return (
+        f'Note: {where} still has {_and_list(names)}, which the CLI '
+        f"doesn't use. Remove {pronoun} if nothing else uses {pronoun}."
+    )
+
+
+def _and_list(words):
+    if len(words) == 1:
+        return words[0]
+    return f'{", ".join(words[:-1])} and {words[-1]}'
+
+
+_KEYS_NOTES = {
+    KeysNote.TEMPORARY_IN_FILES: _temporary_in_files,
+    KeysNote.OLD_KEYS_STAY: _old_keys_stay,
+    KeysNote.KEPT_FOR_SOURCE_USERS: _kept_for_source_users,
+    KeysNote.UNUSED_LEFT: _unused_left,
+}
 
 
 def _shown(name):

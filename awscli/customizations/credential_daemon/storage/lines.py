@@ -34,6 +34,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     Source,
     Storage,
+    normalize,
 )
 
 _QUESTIONS = {
@@ -272,10 +273,20 @@ def storage_line(choice, in_terminal, socket_present):
         return None
     if choice.storage is Storage.DAEMON:
         return f'Credentials are stored in the {CREDENTIAL_DAEMON}.'
+    if choice.source in _FILES_NOTES:
+        # Always when the variable or the saved answer said daemon: the
+        # customer asked for the credential daemon and got files. Else as
+        # for any session in files.
+        if _says_daemon(choice.target) or (in_terminal and socket_present()):
+            return _FILES_NOTES[choice.source](choice.target)
+        return None
     if not in_terminal or choice.source in (
         Source.DEFAULT,
         # The note before the sign-in already said where and why.
         Source.SSO_WITHOUT_ROLE,
+        # Nothing to say: no profile on the session could use the
+        # credential daemon.
+        Source.NO_PEERS,
     ):
         return None
     plaintext = 'Credentials are stored in ~/.aws, in plaintext.'
@@ -291,6 +302,94 @@ def storage_line(choice, in_terminal, socket_present):
             f'{switch_command(choice.target)}'
         )
     return plaintext
+
+
+def scopes_note(target):
+    """Why an SSO session with extra registration scopes signed in with
+    files."""
+    return (
+        f'Signed in with files: {_shown(target.group.label())} sets '
+        f"sso_registration_scopes, which the {CREDENTIAL_DAEMON} doesn't "
+        'support.'
+    )
+
+
+def scopes_changed_line(target):
+    """The line after a scopes session's saved daemon was changed to
+    file."""
+    condition = 'after removing sso_registration_scopes'
+    if target.peers is not None and target.peers.token_readers:
+        # Removing the scopes isn't enough while a profile such as ci
+        # reads the session's token: the next sign-in would use files and
+        # change the answer back. So the line says both.
+        condition = f'{condition} and {_token_reader_condition(target)}'
+    return (
+        f'Changed {CREDENTIAL_STORAGE} for {_shown(target.group.label())} to '
+        f'{FILE}. To use the {CREDENTIAL_DAEMON} {condition}: '
+        f'{switch_command(target)}'
+    )
+
+
+def token_reader_note(target):
+    """Why an SSO session that a profile reads the access token of
+    signed in with files: it names the first such profile."""
+    reader = target.peers.token_readers[0]
+    return (
+        f"Signed in with files: profile '{_shown(reader)}' on "
+        f'{_shown(target.group.label())} reads the SSO token from '
+        f"~/.aws/sso/cache, which the {CREDENTIAL_DAEMON} doesn't serve."
+    )
+
+
+def token_reader_changed_line(target):
+    """The line after the saved daemon of a session that a profile reads
+    the access token of was changed to file."""
+    # With the command that opts back in, and when it works: the session
+    # can use the credential daemon only once no profile on it reads the
+    # token, such as after giving ci an sso-session of its own. Until then
+    # the next sign-in uses files again, whatever the answer says.
+    return (
+        f'Changed {CREDENTIAL_STORAGE} for {_shown(target.group.label())} to '
+        f'{FILE}. To use the {CREDENTIAL_DAEMON} '
+        f'{_token_reader_condition(target)}, '
+        f'run: {switch_command(target)}'
+    )
+
+
+def _token_reader_condition(target):
+    # When a session that a profile reads the token of can use the
+    # credential daemon, as the Changed lines say it.
+    return 'once no profile on it reads the SSO token'
+
+
+# The note for each reason an SSO session signs in with files whatever its
+# answer says. When the session has extra scopes and a token reader, the
+# scopes decide (decide.decide), so only their note prints.
+_FILES_NOTES = {
+    Source.SCOPES: scopes_note,
+    Source.TOKEN_READER: token_reader_note,
+}
+
+# The line after such a session's saved daemon was changed to file.
+FILES_CHANGED_LINES = {
+    Source.SCOPES: scopes_changed_line,
+    Source.TOKEN_READER: token_reader_changed_line,
+}
+
+
+def saves_daemon(target):
+    """Whether ``target``'s saved answer says daemon."""
+    return (
+        isinstance(target.saved_raw, str)
+        and normalize(target.saved_raw) == DAEMON
+    )
+
+
+def _says_daemon(target):
+    env = target.env_raw
+    return saves_daemon(target) or (
+        isinstance(env, str) and normalize(env) == DAEMON
+    )
 
 
 def saved_line(choice, credentials_file):

@@ -1,7 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import ClassVar
 
 import pytest
@@ -261,6 +261,7 @@ def target(
     in_daemon=(),
     ignored=None,
     broken_signer=None,
+    token_readers=(),
 ):
     return StorageTarget(
         profile=profile,
@@ -275,6 +276,7 @@ def target(
             in_daemon=in_daemon,
             credential_name='sso.acme',
             broken_signer=broken_signer,
+            token_readers=token_readers,
         ),
         ignored_profile_raw=ignored,
     )
@@ -361,6 +363,116 @@ class TestLines:
         assert lines.broken_signer_note(None) is None
 
 
+class TestScopesLines:
+    def test_the_note_and_the_changed_line(self):
+        t = target()
+        assert lines.scopes_note(t) == (
+            "Signed in with files: sso-session 'acme' sets "
+            "sso_registration_scopes, which the credential daemon doesn't "
+            'support.'
+        )
+        assert lines.scopes_changed_line(t) == (
+            "Changed credential_storage for sso-session 'acme' to file. To "
+            'use the credential daemon after removing '
+            'sso_registration_scopes: aws configure set credential_storage '
+            'daemon --sso-session acme'
+        )
+
+    @pytest.mark.parametrize(
+        'saved, env, in_terminal, socket, printed',
+        [
+            ('daemon', None, False, False, True),
+            (None, 'Daemon ', False, False, True),
+            (None, None, True, True, True),
+            (None, None, False, True, False),
+            (None, None, True, False, False),
+            ('file', None, False, False, False),
+        ],
+    )
+    def test_when_the_note_prints(
+        self, saved, env, in_terminal, socket, printed
+    ):
+        from dataclasses import replace
+
+        t = replace(target(), saved_raw=saved, env_raw=env)
+        c = Choice(Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.SCOPES)
+        line = lines.storage_line(c, in_terminal, lambda: socket)
+        assert (line is not None) is printed
+
+    def test_no_eligible_profile_prints_nothing(self):
+        c = Choice(
+            Decision(target(), Mode(Kind.SSO)), Storage.FILE, Source.NO_PEERS
+        )
+        assert lines.storage_line(c, True, lambda: True) is None
+
+
+class TestTokenReaderLines:
+    def test_the_note_and_the_changed_line(self):
+        t = target(token_readers=('c\x1bi', 'ci2'))
+        # The first reader, without control characters.
+        assert lines.token_reader_note(t) == (
+            "Signed in with files: profile 'ci' on sso-session 'acme' reads "
+            "the SSO token from ~/.aws/sso/cache, which the credential daemon "
+            "doesn't serve."
+        )
+        assert lines.token_reader_changed_line(t) == (
+            "Changed credential_storage for sso-session 'acme' to file. To "
+            'use the credential daemon once no profile on it reads the SSO '
+            'token, run: aws configure set credential_storage daemon '
+            '--sso-session acme'
+        )
+
+    def test_with_scopes_the_changed_line_says_both(self):
+        t = target(token_readers=('ci',))
+        assert lines.scopes_changed_line(t) == (
+            "Changed credential_storage for sso-session 'acme' to file. To "
+            'use the credential daemon after removing '
+            'sso_registration_scopes and once no profile on it reads the SSO '
+            'token: aws configure set credential_storage daemon '
+            '--sso-session acme'
+        )
+
+    def test_the_changed_line_quotes_a_session_name_with_a_space(self):
+        # The label keeps the name as it is; the command quotes it so it
+        # pastes as one argument.
+        t = replace(
+            target(token_readers=('ci',)),
+            answer_section=Section(SectionKind.SSO_SESSION, 'my team'),
+            group=SessionGroup('my team'),
+        )
+        assert lines.token_reader_changed_line(t) == (
+            "Changed credential_storage for sso-session 'my team' to file. "
+            'To use the credential daemon once no profile on it reads the '
+            'SSO token, run: aws configure set credential_storage daemon '
+            "--sso-session 'my team'"
+        )
+
+    @pytest.mark.parametrize(
+        'saved, env, in_terminal, socket, printed',
+        [
+            ('daemon', None, False, False, True),
+            (None, 'daemon', False, False, True),
+            (None, None, True, True, True),
+            (None, None, False, True, False),
+            (None, None, True, False, False),
+        ],
+    )
+    def test_when_the_note_prints(
+        self, saved, env, in_terminal, socket, printed
+    ):
+        from dataclasses import replace
+
+        t = replace(
+            target(token_readers=('ci',)), saved_raw=saved, env_raw=env
+        )
+        c = Choice(
+            Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.TOKEN_READER
+        )
+        line = lines.storage_line(c, in_terminal, lambda: socket)
+        assert (line == lines.token_reader_note(t)) is printed
+        assert (line is None) is not printed
+
+
 class FakeStorage:
     def __init__(self):
         self.storage_line = mock.Mock(return_value=None)
@@ -429,6 +541,45 @@ class TestPlan:
     def test_no_eligible_profile_writes_nothing(self):
         writes = flow().plan(choice(new_answer=False, eligible=()))
         assert writes.sections == {}
+
+    @pytest.mark.parametrize(
+        'saved, rewritten',
+        [('daemon', True), (' DAEMON', True), ('file', False), (None, False)],
+    )
+    def test_scopes_rewrite_a_saved_daemon(self, saved, rewritten):
+        from dataclasses import replace
+
+        t = replace(target(), saved_raw=saved)
+        c = Choice(Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.SCOPES)
+        writes = flow().plan(c)
+        if rewritten:
+            assert writes.sections == {
+                ACME_SECTION: {'credential_storage': 'file'}
+            }
+            assert writes.changed == [lines.scopes_changed_line(t)]
+        else:
+            assert writes.sections == {}
+            assert writes.changed == []
+
+    @pytest.mark.parametrize(
+        'saved, rewritten', [('daemon', True), ('file', False), (None, False)]
+    )
+    def test_a_token_reader_rewrites_a_saved_daemon(self, saved, rewritten):
+        from dataclasses import replace
+
+        t = replace(target(token_readers=('ci',)), saved_raw=saved)
+        c = Choice(
+            Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.TOKEN_READER
+        )
+        writes = flow().plan(c)
+        if rewritten:
+            assert writes.sections == {
+                ACME_SECTION: {'credential_storage': 'file'}
+            }
+            assert writes.changed == [lines.token_reader_changed_line(t)]
+        else:
+            assert writes.sections == {}
+            assert writes.changed == []
 
     def test_a_refused_write_stops_the_plan(self):
         self.refuse.side_effect = ShadowedWriteError('shadowed')

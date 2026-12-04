@@ -135,6 +135,7 @@ def login(
     parsed_globals=GLOBALS,
     discover=False,
     own_terminal_check=False,
+    own_question=False,
 ):
     """Run aws login against the fake, answering prompts as given.
 
@@ -144,7 +145,9 @@ def login(
     ``SignupCommand``. With ``discover``, no client is given, so the socket
     is looked up as for a customer. With ``own_terminal_check``, the
     storage question checks for a terminal as for a customer, instead of
-    ``tty``, so a test patches what that check reads.
+    ``tty``, so a test patches what that check reads. With
+    ``own_question``, the storage question is asked as for a customer, so
+    a test patches what it reads, and the returned mock isn't called.
     """
     session = Session(profile=profile)
     client = None
@@ -154,11 +157,12 @@ def login(
         )
     ask_storage = mock.Mock(return_value=storage_answer)
     terminal = {} if own_terminal_check else {'is_tty': lambda: tty}
+    if not own_question:
+        terminal['ask'] = ask_storage
     storage = CredentialStorage(
         session,
         credential_daemon_client=client,
         environ=environ if environ is not None else {},
-        ask=ask_storage,
         **terminal,
     )
     command = command_class(

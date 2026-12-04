@@ -981,6 +981,51 @@ class TestQuestionAndShownNames:
             assert choose(storage, 'dev').source is DecisionSource.NEW_ANSWER
         ask.assert_called_once()
 
+    def real_question_storage(self, config_file):
+        """A ``CredentialStorage`` that asks with its own question, as for
+        a customer, in a terminal (stdin)."""
+        session = make_session({'dev': {}})
+        session.get_config_variable.return_value = str(config_file)
+        return CredentialStorage(
+            session,
+            credential_daemon_client=FakeCredentialDaemonClient(),
+            environ={},
+            is_tty=lambda: True,
+        )
+
+    def test_stdout_redirected_asks_on_stderr(self, config_file, capsys):
+        # aws login --profile dev > out.txt: the question and its re-prompt
+        # show on the terminal, and out.txt gets none of it. Enter still
+        # means yes, saved with the sign-in.
+        # Under capsys, stdout isn't a terminal.
+        storage = self.real_question_storage(config_file)
+        with mock.patch('awscli.compat.raw_input', side_effect=['maybe', '']):
+            choice = choose(storage, 'dev')
+        out, err = capsys.readouterr()
+        assert out == ''
+        assert 'Store this profile\'s session there' in err
+        assert 'Invalid response. Please enter "y" or "n"\n' in err
+        assert (choice.storage, choice.source) == (
+            Storage.DAEMON,
+            DecisionSource.NEW_ANSWER,
+        )
+        assert storage.values_for_write(choice) == WritePlan(
+            'dev', {'credential_storage': 'daemon'}
+        )
+
+    def test_stdout_a_terminal_asks_on_stdout(self, config_file, capsys):
+        # A normal terminal: as aws login's other questions, on stdout.
+        storage = self.real_question_storage(config_file)
+        with (
+            mock.patch(f'{ASK}.is_a_tty', return_value=True),
+            mock.patch('awscli.compat.raw_input', return_value='n'),
+        ):
+            choice = choose(storage, 'dev')
+        out, err = capsys.readouterr()
+        assert 'Store this profile\'s session there' in out
+        assert 'Store this profile' not in err
+        assert choice.storage is Storage.FILE
+
     def test_ctrl_d_stops_like_ctrl_c(self, config_file):
         storage, _, ask = make_storage(config_file, {'dev': {}})
         ask.side_effect = EOFError

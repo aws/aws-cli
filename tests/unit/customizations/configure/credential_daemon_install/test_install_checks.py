@@ -469,6 +469,23 @@ class TestRefusalNamesOnlyARootOnlyProgram:
         )
 
 
+class InterruptedSystemctl(UninstallRunner):
+    """Ctrl-C while `systemctl <verb>` runs."""
+
+    def __init__(self, verb, **kwargs):
+        super().__init__(**kwargs)
+        self.verb = verb
+
+    def __call__(self, command, check=True, timeout=None):
+        if (
+            os.path.basename(command[0]) == 'systemctl'
+            and command[1] == self.verb
+        ):
+            self.commands.append(command)
+            raise KeyboardInterrupt
+        return super().__call__(command, check=check, timeout=timeout)
+
+
 @skip_if_windows
 class TestUninstallAfterACutShortRollback:
     """Units left running our kept temp copy are this
@@ -505,6 +522,70 @@ class TestUninstallAfterACutShortRollback:
         assert not any(os.path.lexists(u) for u in linux_install.units)
         assert not (temp_root / 'tmpab12cd34').exists()
         assert 'Removed aws-credential-daemon.' in capsys.readouterr().out
+
+    def test_a_failed_daemon_reload_names_the_kept_folder(
+        self, tmp_path, linux_install, capsys
+    ):
+        # The unit files are gone, but systemd still has them loaded, so
+        # the folder stays. It's named, since a rerun finds no unit that
+        # leads to it.
+        temp_root, _ = self.make(tmp_path, linux_install)
+        kept = temp_root / 'tmpab12cd34'
+        runner = UninstallRunner(systemctl_error={'daemon-reload': 'busy'})
+        rc, _ = uninstall(
+            tmp_path, ['--yes'], runner=runner, temp_root=str(temp_root)
+        )
+        assert rc == 1
+        assert not any(os.path.lexists(u) for u in linux_install.units)
+        assert kept.exists()
+        assert capsys.readouterr().err == (
+            'aws-credential-daemon wasn\'t fully uninstalled. These are '
+            'still on this machine:\n'
+            '  systemd: still has the removed units loaded (busy)\n'
+            f'  {kept}: holds the copy the units ran; remove it last, '
+            "after the units and 'sudo systemctl daemon-reload'\n"
+            'Remove them by hand.\n'
+        )
+
+    def test_ctrl_c_in_daemon_reload_names_the_kept_folder(
+        self, tmp_path, linux_install, capsys
+    ):
+        temp_root, _ = self.make(tmp_path, linux_install)
+        kept = temp_root / 'tmpab12cd34'
+        runner = InterruptedSystemctl('daemon-reload')
+        with pytest.raises(KeyboardInterrupt):
+            uninstall(
+                tmp_path, ['--yes'], runner=runner, temp_root=str(temp_root)
+            )
+        assert not any(os.path.lexists(u) for u in linux_install.units)
+        assert kept.exists()
+        assert capsys.readouterr().err == (
+            'Kept on this machine:\n'
+            f'  {kept}\n'
+            "Run 'sudo systemctl daemon-reload', then remove it with:\n"
+            f'  sudo rm -r {kept}\n'
+        )
+
+    def test_ctrl_c_in_disable_gives_only_the_rerun(
+        self, tmp_path, linux_install, capsys
+    ):
+        # The unit files are still there and may still run the copy, so
+        # the folder isn't to be removed first; a rerun removes both.
+        temp_root, _ = self.make(tmp_path, linux_install)
+        kept = temp_root / 'tmpab12cd34'
+        runner = InterruptedSystemctl('disable')
+        with pytest.raises(KeyboardInterrupt):
+            uninstall(
+                tmp_path, ['--yes'], runner=runner, temp_root=str(temp_root)
+            )
+        assert all(os.path.lexists(u) for u in linux_install.units)
+        err = capsys.readouterr().err
+        assert err == (
+            'Kept on this machine:\n'
+            f'  {kept}\n'
+            'Its units are still there. To remove them and it, run:\n'
+            '  sudo aws configure credential-daemon uninstall\n'
+        )
 
     def test_a_kept_path_others_can_change_isnt_ours(
         self, tmp_path, linux_install

@@ -104,6 +104,11 @@ _SHOWN_EXEC_PATH = re.compile(r'(?:^|[{;]\s*)path=([^ ;]*)')
 # The program a unit runs when a rollback that kept our temp folder was cut
 # short (a second SIGINT, a kill): the copy extracted under the temp root.
 _KEPT_COPY_PATTERN = 'tmp*/release/credsd-linux-*/credsd'
+# Why uninstall left such a folder when something else was left too.
+_KEPT_COPY_REASON = (
+    "holds the copy the units ran; remove it last, after the units and "
+    "'sudo systemctl daemon-reload'"
+)
 
 
 # How long `credsd --version` may take.
@@ -355,10 +360,16 @@ class LinuxInstall:
             if self._runs_uninstaller:
                 reason = 'not removed by the uninstaller'
             left.append((path, reason))
-        left.extend(self._remove_units(ours))
-        if not left:
-            # Only once no unit is left: one still on disk may still run
-            # that copy, so its folder stays until the unit is gone.
+        try:
+            left.extend(self._remove_units(ours))
+        except KeyboardInterrupt:
+            self._report_kept_copies_on_interrupt()
+            raise
+        # Only once no unit is left: one still on disk, or still loaded,
+        # may still run that copy, so its folder stays until the unit is
+        # gone.
+        keep_copies = bool(left)
+        if not keep_copies:
             left.extend(self._remove_kept_copies())
         if os.path.lexists(self._credential_daemon):
             left.extend(self._remove_staged_copy())
@@ -366,6 +377,20 @@ class LinuxInstall:
             left.extend(self._remove_staging_leftover())
         if not left:
             _remove_empty_dir(os.path.dirname(self._credential_daemon), left)
+        if keep_copies:
+            # A folder that stays is named, last, so it isn't forgotten:
+            # once the units are gone from disk, a rerun has nothing that
+            # leads to it. For example, if `systemctl daemon-reload` fails
+            # after the unit files are removed, systemd still has a unit
+            # loaded that runs
+            # /tmp/tmpab12cd34/release/credsd-linux-x64-tpm/credsd as root,
+            # and removing that folder first would let anyone recreate the
+            # path.
+            left.extend(
+                (folder, _KEPT_COPY_REASON)
+                for folder in self._kept_copy_folders()
+                if os.path.lexists(folder)
+            )
         return left
 
     def _classify_units(self):
@@ -468,23 +493,64 @@ class LinuxInstall:
             return [self.host.temp_root]
         return [self.host.path(root.lstrip('/')) for root in LINUX_TEMP_ROOTS]
 
-    def _remove_kept_copies(self):
-        """Remove the temp folders whose copy units ran, now that they're
-        gone."""
-        left = []
-        for program in sorted(self._kept_copies):
+    def _kept_copy_folders(self):
+        """The temp folders whose copy units ran, sorted."""
+        folders = set()
+        for program in self._kept_copies:
             for temp_root in self._temp_roots():
                 relative = os.path.relpath(program, temp_root)
                 if relative.startswith('..'):
                     continue
-                folder = os.path.join(temp_root, relative.split(os.sep)[0])
-                try:
-                    shutil.rmtree(folder)
-                except FileNotFoundError:
-                    pass
-                except OSError as e:
-                    left.append((folder, e.strerror))
+                folders.add(os.path.join(temp_root, relative.split(os.sep)[0]))
+        return sorted(folders)
+
+    def _remove_kept_copies(self):
+        """Remove the temp folders whose copy units ran, now that they're
+        gone."""
+        left = []
+        for folder in self._kept_copy_folders():
+            try:
+                shutil.rmtree(folder)
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                left.append((folder, e.strerror))
         return left
+
+    def _report_kept_copies_on_interrupt(self):
+        """Name the temp folders whose copy units ran when a Ctrl-C stops
+        the units' removal, since a rerun may not find them again.
+
+        While a unit file is still there, such as after a Ctrl-C during
+        `systemctl disable --now`, the folder mustn't go first, and a rerun
+        finds the units and removes it, so that's the one command given.
+        Once the unit files are gone, only systemd's loaded copy is left,
+        and a rerun finds nothing, so the commands are given.
+        """
+        folders = [
+            strip_control_characters(folder)
+            for folder in self._kept_copy_folders()
+            if os.path.lexists(folder)
+        ]
+        if not folders:
+            return
+        lines = ['Kept on this machine:\n']
+        lines.extend(f'  {folder}\n' for folder in folders)
+        if any(os.path.lexists(unit) for unit in self._units):
+            lines.append(
+                'Its units are still there. To remove them and '
+                f'{"it" if len(folders) == 1 else "them"}, run:\n'
+                f'  {sudo_command("uninstall")}\n'
+            )
+        else:
+            lines.append(
+                "Run 'sudo systemctl daemon-reload', then remove "
+                f'{"it" if len(folders) == 1 else "them"} with:\n'
+            )
+            lines.extend(
+                f'  sudo rm -r {shlex.quote(folder)}\n' for folder in folders
+            )
+        uni_print(''.join(lines), sys.stderr)
 
     def _remove_units(self, units):
         if not units:

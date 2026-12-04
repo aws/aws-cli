@@ -36,7 +36,10 @@ from awscli.customizations.credential_daemon.model import (
     Source,
     find_credential_row,
 )
-from awscli.customizations.credential_daemon.names import is_cli_keys_row
+from awscli.customizations.credential_daemon.names import (
+    created_by_cli,
+    is_cli_keys_row,
+)
 from awscli.customizations.credential_daemon.storage.setting import env_raw
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE_ENV_VAR,
@@ -49,10 +52,8 @@ logger = logging.getLogger(__name__)
 EXPLAIN_ERROR_EVENT = 'explain-credential-daemon-error'
 
 # The command that signs in again, by the source in a credential/list row.
-# Only aws login: in this release aws sso login writes its session to files
-# only. For example, 'aws sso login --profile acme' on a profile with
-# credential_daemon = sso.acme leaves the daemon credential as it was, and
-# the next call fails the same way. SSO rows get sso_advice instead.
+# SSO rows get sso_advice instead: aws sso login helps only for a session
+# the CLI stored.
 _SIGN_IN_COMMANDS = {
     Source.AWS_LOGIN: 'aws login',
 }
@@ -143,7 +144,8 @@ class _Advice:
         credential daemon's row says it. When the row can't say, nothing is
         guessed from the profile's config."""
         profile = self._shown_profile
-        list_worked, source = self._listed_source()
+        list_worked, row = self._listed_row()
+        source = None if row is None else row.source
         if source == Source.IAM_USER:
             # The credential daemon asks again only for access keys stored
             # with an MFA device, when no MFA session is running: keys
@@ -170,7 +172,7 @@ class _Advice:
         if source == Source.SSO:
             return (
                 f"Session for profile '{profile}' has ended. "
-                f'{sso_advice(self._profile_name, self._credential_name)}'
+                f'{sso_advice(self._profile_name, row, self._credential_name)}'
             )
         command = _SIGN_IN_COMMANDS.get(source)
         if command is not None:
@@ -189,9 +191,10 @@ class _Advice:
         return f'{message}. {sign_in_again_advice(self._profile_name)}'
 
     def _not_found_advice(self):
-        """As for ``_reauth_message``: the row's source, if the credential
-        daemon still lists one, or every way to sign in. When the credentials
-        file set the name, it starts with the way out that file needs."""
+        """As for ``_reauth_message``: the row's source (and for SSO, its
+        tags), if the credential daemon still lists one, or every way to
+        sign in. When the credentials file set the name, it starts with the
+        way out that file needs."""
         advice = self._sign_in_advice()
         if not self._credential_origin:
             return advice
@@ -209,16 +212,10 @@ class _Advice:
             self._credential_name,
         )
 
-    def _listed_source(self):
-        """Whether the credential daemon's list worked, and the
-        credential's source from it (None if its row is missing or has
-        none). Only a failed credential/get asks."""
-        list_worked, row = self._listed_row()
-        return list_worked, None if row is None else row.source
-
     def _listed_row(self):
         """Whether the credential daemon's list worked, and the
-        credential's row from it (None if it's missing)."""
+        credential's ``CredentialRow`` from it (None if it isn't listed).
+        Only a failed credential/get asks."""
         try:
             rows = self._list_credentials()
         except CredentialDaemonError as e:
@@ -256,7 +253,7 @@ def sign_in_advice(profile_name, row, credential_name):
     if source == Source.IAM_USER:
         return keys_advice(profile_name)
     if source == Source.SSO:
-        return sso_advice(profile_name, credential_name)
+        return sso_advice(profile_name, row, credential_name)
     command = _SIGN_IN_COMMANDS.get(source)
     if command is not None:
         return (
@@ -296,15 +293,25 @@ def other_keys_advice(credential_name):
     )
 
 
-def sso_advice(profile_name, credential_name):
+def sso_advice(profile_name, row, credential_name):
     """How to get an SSO profile whose credential the credential daemon
-    holds working again.
+    holds (its list ``row``) working again.
 
-    In this release the CLI never stores an SSO credential in the
-    credential daemon, so another tool made it, such as sso.acme behind a
-    hand-written profile. aws sso login writes files only, so it helps only
-    once credential_daemon is gone from the profile."""
+    aws sso login signs in the session the CLI stored for the profile's
+    sso-session, so it's named for a credential with the CLI's tags.
+    Another tool's credential, such as sso.acme behind a hand-written
+    profile, is named after that tool first: aws sso login would sign in
+    over it."""
     profile = command_arg(profile_name)
+    if created_by_cli(row):
+        # For example, after 'aws sso login --profile dev' stored sso.acme
+        # and pointed dev and prod at it, both get "Run aws sso login
+        # --profile prod to sign in again." when it ends: the CLI wrote
+        # credential_daemon = sso.acme to the profiles of sso-session acme,
+        # and aws sso login with any of them signs sso.acme in again. The
+        # profile is named, not --sso-session: it's the profile the failed
+        # command used, and the advice doesn't read the config.
+        return f'Run aws sso login --profile {profile} to sign in again.'
     name = strip_control_characters(credential_name)
     return (
         'Sign in again with the tool that stored credential '
@@ -317,7 +324,9 @@ def sign_in_again_advice(profile_name):
     """Every way to sign in, for when nothing says which one the
     credential used: aws login, or aws configure, which stores keys under
     the name the profile has, such as credential_daemon = keys.gone that
-    the credential daemon doesn't have."""
+    the credential daemon doesn't have. aws sso login isn't named: nothing
+    listed says the credential was an SSO session, and the advice doesn't
+    read the profile's config to guess."""
     profile = command_arg(profile_name)
     return (
         f'Run aws login --profile {profile} to sign in again, or run aws '

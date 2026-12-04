@@ -479,6 +479,77 @@ class TestSsoProfileWithoutRole:
         assert 'aws sso logout' not in capsys.readouterr().err
 
 
+class TestSsoProfileWithRole:
+    """aws logout signs out only aws login sessions. An SSO profile's
+    credential is aws sso logout's, so aws logout leaves it alone and says
+    what it says on files: no login session for the profile."""
+
+    @pytest.mark.parametrize(
+        'sso_config, name',
+        [
+            ({'sso_session': 'acme'}, 'sso.acme'),
+            (
+                {'sso_start_url': 'https://acme.awsapps.com/start'},
+                'sso.acme.awsapps.com-start-66ae158b',
+            ),
+        ],
+    )
+    def test_its_credential_is_left_to_aws_sso_logout(
+        self, fake, tmp_path, capsys, sso_config, name
+    ):
+        fake.seed(name, kind=KIND_SSO)
+        profiles = {
+            'dev': {
+                **sso_config,
+                'sso_account_id': '123456789012',
+                'sso_role_name': 'Admin',
+                'credential_daemon': name,
+            }
+        }
+        assert logout(fake, profiles, cache_dir=tmp_path) == 0
+        assert fake.calls == []
+        assert fake.credential(name).status == ACTIVE
+        captured = capsys.readouterr()
+        assert captured.out == ''
+        assert captured.err == (
+            "warning: no login session found for profile 'dev'\n"
+        )
+
+    def test_its_login_session_file_is_signed_out_as_on_files(
+        self, fake, tmp_path, capsys
+    ):
+        fake.seed('sso.acme', kind=KIND_SSO)
+        session_file = write_session_file(
+            tmp_path, generate_login_cache_key(OLD_SESSION)
+        )
+        profiles = {
+            'dev': {
+                'sso_session': 'acme',
+                'sso_account_id': '123456789012',
+                'sso_role_name': 'Admin',
+                'credential_daemon': 'sso.acme',
+                'login_session': OLD_SESSION,
+            }
+        }
+        assert logout(fake, profiles, cache_dir=tmp_path) == 0
+        assert not session_file.exists()
+        assert fake.calls == []
+        assert (
+            "Removed cached login credentials for profile 'dev'."
+            in capsys.readouterr().out
+        )
+
+    def test_a_login_profile_still_signs_out(self, fake, capsys):
+        fake.seed('login.dev')
+        profiles = {'dev': {'credential_daemon': 'login.dev'}}
+        assert logout(fake, profiles) == 0
+        assert fake.credential('login.dev').status == NO_SESSION
+        assert (
+            "Signed out of profile 'dev' in the credential daemon."
+            in capsys.readouterr().out
+        )
+
+
 class TestAll:
     def test_clears_the_clis_sessions_but_not_sso_ones(
         self, fake, tmp_path, capsys

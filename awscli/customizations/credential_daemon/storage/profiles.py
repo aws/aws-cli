@@ -4,7 +4,11 @@
 
 import os
 
-from botocore.configloader import load_config, raw_config_parse
+from botocore.configloader import (
+    build_profile_map,
+    load_config,
+    raw_config_parse,
+)
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     CREDENTIAL_LOCATION_KEYS,
@@ -126,6 +130,43 @@ def credentials_file_origin(session, profile_name):
     )
     shown = strip_control_characters(profile_name)
     return f' (set by {CREDENTIAL_DAEMON_KEY} in {path} [{shown}])'
+
+
+def refuse_split_profile(session, profile_name):
+    """Refuse a profile that more than one section of the config file
+    names, such as both [default] and [profile default], when a write
+    wouldn't reach the one the session reads.
+
+    The session reads only the last of them. A write goes to [default]
+    for the default profile, and to the first [profile <name>] for
+    another, so a write that moves a profile's session could land where
+    nothing reads it. Call it before the command changes anything.
+    """
+    headers = [
+        name
+        for name in read_config_sections(expanded_path(session, 'config_file'))
+        if profile_name in build_profile_map({name: {}})['profiles']
+    ]
+    if len(headers) < 2:
+        return
+    if headers[-1] == 'default':
+        # [profile default] and then [default]: the write goes to
+        # [default], which is the section the session reads. aws login and
+        # aws configure make this layout themselves when [profile default]
+        # was the only section, so it isn't refused.
+        return
+    config_file = strip_control_characters(
+        session.get_config_variable('config_file')
+    )
+    shown = ' and '.join(
+        f'[{strip_control_characters(name)}]' for name in headers
+    )
+    raise ConfigurationError(
+        f"Profile '{strip_control_characters(profile_name)}' is set in "
+        f'more than one section of {config_file}: {shown}. Only the last '
+        'one is used. Merge them into one section, then run the command '
+        'again.'
+    )
 
 
 def refuse_shadowed_write(session, profile_name, new_values):

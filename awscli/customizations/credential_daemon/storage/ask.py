@@ -3,6 +3,7 @@
 """Asks once per profile where its credentials go, and says what a
 command writes and prints for the answer."""
 
+import contextlib
 import sys
 from dataclasses import dataclass
 
@@ -32,7 +33,7 @@ from awscli.customizations.credential_daemon.storage.values import (
 )
 from awscli.customizations.prompts import yes_no_choice
 from awscli.customizations.utils import uni_print
-from awscli.utils import is_stdin_a_tty
+from awscli.utils import is_a_tty, is_stdin_a_tty
 
 
 @dataclass(frozen=True)
@@ -66,13 +67,30 @@ class Choice:
 def _in_a_terminal():
     """Whether a person can answer the question: stdin is a terminal, as
     for aws login's other yes/no questions (``yes_no_choice``)."""
-    # stdout isn't checked, so a sign-in whose output is piped still asks.
-    # For example, for a profile with nothing set,
-    #   aws login --profile dev | tee login.log
-    # asks where to store the credentials, and the question goes to stdout
-    # as aws login's region question does. With stdin not a terminal, such
-    # as in cron, nothing is asked and the credentials go to files.
+    # stdout isn't checked, so a sign-in whose output is redirected still
+    # asks, on stderr (``_ask_storage_question``). For example, for a
+    # profile with nothing set,
+    #   aws login --profile dev > out.txt
+    # asks where to store the credentials on the terminal. With stdin not a
+    # terminal, such as in cron, nothing is asked and the credentials go to
+    # files.
     return is_stdin_a_tty()
+
+
+def _ask_storage_question(prompt, default):
+    """``yes_no_choice``, on stderr when stdout isn't a terminal."""
+    # The question and its "Invalid response" re-prompt go where the
+    # person answering sees them. For example, aws login --profile dev >
+    # out.txt shows the question on the terminal, and out.txt gets none
+    # of it. On stdout, the question would land in out.txt, the command
+    # would look hung, and Enter would save credential_storage = daemon
+    # without anyone seeing what was asked. A normal terminal keeps it on
+    # stdout, as aws login's other questions are. With stderr redirected
+    # too (aws login > out.txt 2> err.txt), it's still asked, on stderr.
+    if is_a_tty():
+        return yes_no_choice(prompt, default=default)
+    with contextlib.redirect_stdout(sys.stderr):
+        return yes_no_choice(prompt, default=default)
 
 
 class CredentialStorage:
@@ -97,7 +115,7 @@ class CredentialStorage:
         credential_daemon_client=None,
         environ=None,
         is_tty=_in_a_terminal,
-        ask=yes_no_choice,
+        ask=_ask_storage_question,
     ):
         self._session = session
         self._environ = environ

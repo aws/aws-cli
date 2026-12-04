@@ -559,7 +559,7 @@ class TestFirstSignIn:
 class TestOutputPiped:
     """The storage question needs only stdin to be a terminal, as aws
     login's other questions do: aws login --profile dev | tee login.log
-    still asks."""
+    still asks, on stderr, since stdout isn't a terminal."""
 
     ASK = 'awscli.customizations.credential_daemon.storage.ask'
 
@@ -574,6 +574,32 @@ class TestOutputPiped:
             stack.enter_context(mock.patch('os.isatty', return_value=False))
             ask, _ = login(fake, storage_answer=True, own_terminal_check=True)
         ask.assert_called_once()
+        assert read_config(aws_dir) == (
+            '[profile dev]\n'
+            'credential_storage = daemon\n'
+            f'credential_daemon = {ALICE}\n'
+        )
+
+    def test_stdout_redirected_asks_on_stderr(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # aws login --profile dev > out.txt: the question shows on the
+        # terminal, out.txt gets none of it, and Enter still saves the
+        # credential daemon.
+        with contextlib.ExitStack() as stack:
+            for patch in files_sign_in():
+                stack.enter_context(patch)
+            stack.enter_context(
+                mock.patch(f'{self.ASK}.is_stdin_a_tty', return_value=True)
+            )
+            stack.enter_context(mock.patch('os.isatty', return_value=False))
+            stack.enter_context(
+                mock.patch('awscli.compat.raw_input', return_value='')
+            )
+            login(fake, own_terminal_check=True, own_question=True)
+        out, err = capsys.readouterr()
+        assert 'Store this profile' not in out
+        assert "Store this profile's session there" in err
         assert read_config(aws_dir) == (
             '[profile dev]\n'
             'credential_storage = daemon\n'

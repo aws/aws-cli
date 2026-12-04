@@ -402,7 +402,9 @@ class AmplifyBaseCommand(BasicCommand):
     def _run_with_telemetry(self, parsed_args, parsed_globals):
         _enable_ci_for_agentic_caller()
         recorder = TelemetryRecorder()
-        recorder.start(' '.join(self.lineage_names), self._session)
+        recorder.start(
+            ' '.join(self.lineage_names), self._session, parsed_globals
+        )
         tracker = ApiCallTracker()
         self._session.register('after-call', tracker.handler)
         exception = None

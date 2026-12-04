@@ -11,6 +11,7 @@ approval before it saves one over another.
 
 import logging
 import os
+import re
 import sys
 from collections import namedtuple
 
@@ -109,6 +110,15 @@ LOG = logging.getLogger(__name__)
 # What a move back to files calls the session it moves.
 _SESSION_SUBJECT = "this profile's session"
 
+# The field of an aws login sign-in's identity that names the account's
+# home region, from the ID token's aws_home_region. A working name until
+# the credential daemon defines one.
+HOME_REGION_FIELD = 'home_region'
+
+# What a region name looks like: us-east-1, us-gov-west-1, eu-isoe-west-1.
+# At most 63 characters, a host label, as botocore requires.
+_REGION_NAME = re.compile(r'(?=.{1,63}$)[a-z0-9]+(?:-[a-z0-9]+)+')
+
 
 class CredentialDaemonSignInHandler:
     """Answers the credential daemon's progress messages during a sign-in."""
@@ -200,6 +210,25 @@ def result_principal(result):
     if not isinstance(result, dict):
         return None
     return identity_principal(result.get('identity'))
+
+
+def result_home_region(result):
+    """The account's home region an aws login ``credential/bootstrap``
+    result names, or None."""
+    identity = result.get('identity') if isinstance(result, dict) else None
+    if not isinstance(identity, dict):
+        return None
+    home_region = identity.get(HOME_REGION_FIELD)
+    if isinstance(home_region, str) and _REGION_NAME.fullmatch(home_region):
+        return home_region
+    # The value is saved as the profile's region, so anything that isn't a
+    # region name is treated as no home region. For example,
+    # 'us-east-1\n[profile prod]' would add a section to ~/.aws/config, and
+    # a name longer than a host label would break every later command on
+    # the profile.
+    # With none, the profile's region is left as it is or asked for, as
+    # for an account Sign-In gives no home region.
+    return None
 
 
 def confirm_shared_sign_in(
@@ -448,7 +477,12 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         self._signed_in = _SignedIn(
             pending, name, signed_in.others, principal, leftover, leftover_keys
         )
-        return SignInResult(ok=True, exit_code=None, profile_values=values)
+        return SignInResult(
+            ok=True,
+            exit_code=None,
+            profile_values=values,
+            home_region=result_home_region(signed_in.result),
+        )
 
     def _check_new_credential(
         self, client, profile_name, signed_in, old_session

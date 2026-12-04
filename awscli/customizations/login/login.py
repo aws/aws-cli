@@ -146,7 +146,7 @@ class LoginCommand(BasicCommand):
         # write leaves no profile behind.
         try:
             profile_region = self._resolve_profile_region(
-                request.profile_name, request.region, result.access_token
+                request.profile_name, request.region, result.home_region
             )
             self._write_profile(request.profile_name, values, profile_region)
         except BaseException:
@@ -402,8 +402,7 @@ class LoginCommand(BasicCommand):
 
         return new_region if new_region else DEFAULT_REGION_FOR_PROMPT
 
-    def _resolve_profile_region(self, profile_name, region, access_token):
-        home_region = self._get_home_region(access_token)
+    def _resolve_profile_region(self, profile_name, region, home_region):
         if self._prompted_for_region:
             # The customer picked this before we knew the home region.
             if self._should_use_home_region(profile_name, region, home_region):
@@ -440,10 +439,6 @@ class LoginCommand(BasicCommand):
 
     @staticmethod
     def _get_home_region(access_token):
-        if access_token is None:
-            # The credential daemon keeps the ID token, so there's no home
-            # region to read.
-            return None
         # Sign-In only includes this for accounts that have a home region.
         return decode_id_token_payload(access_token['idToken']).get(
             'aws_home_region'
@@ -625,7 +620,7 @@ class FilesSignIn(SignInBackend):
             ok=True,
             exit_code=None,
             profile_values=values,
-            access_token=access_token,
+            home_region=LoginCommand._get_home_region(access_token),
         )
 
     def after_write(self, request, result):

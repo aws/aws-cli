@@ -81,7 +81,7 @@ class StatusStyler:
     def style(self, text, color):
         if self._color_stream is None:
             return text
-        return color + text + colorama.Style.RESET_ALL
+        return color + text + colorama.Fore.RESET
 
     def write(self, text):
         stream = self.stream

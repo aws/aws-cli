@@ -168,7 +168,7 @@ def test_human_status_color(color, terminal, colorize, colorized):
     warning = "Warning:"
     check = "✓"
     if colorized:
-        reset = colorama.Style.RESET_ALL
+        reset = colorama.Fore.RESET
         heading = f"{colorama.Fore.CYAN}{heading}{reset}"
         warning = f"{colorama.Fore.YELLOW}{warning}{reset}"
         check = f"{colorama.Fore.GREEN}{check}{reset}"

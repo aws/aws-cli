@@ -3008,7 +3008,7 @@ def test_deploy_status_color(color, terminal, output, colorized):
     check = '✓'
     heading = f'DeploymentID {_DEPLOYMENT_ID} created in Environment {_ENV}!'
     if colorized:
-        reset = colorama.Style.RESET_ALL
+        reset = colorama.Fore.RESET
         check = f'{colorama.Fore.GREEN}{check}{reset}'
         heading = f'{colorama.Fore.CYAN}{heading}{reset}'
     text = progress.getvalue()

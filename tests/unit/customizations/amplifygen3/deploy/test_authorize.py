@@ -404,17 +404,24 @@ class TestAuthorizeHelpTextAccuracy(unittest.TestCase):
         description = DeploymentAuthorizeCommand.DESCRIPTION
         self.assertIn('no deployment is created', description)
 
-    def test_description_names_the_fork_pr_trigger(self):
-        # An earlier draft pointed at --deploy-on-pull-request, which
-        # writes the same-repo trigger and never parks a
-        # PendingForkPREvent, so following it would not clear the error
-        # this command reports.
+    def test_description_names_both_pull_request_triggers(self):
+        # The service checks --deploy-on-pull-request first and only then
+        # --deploy-on-fork-pull-request, so a fork pull request is held only
+        # when both are on. Naming the fork trigger alone sends the reader to
+        # an environment where nothing is ever held.
         description = DeploymentAuthorizeCommand.DESCRIPTION
+        self.assertIn('--deploy-on-pull-request enable', description)
         self.assertIn('--deploy-on-fork-pull-request enable', description)
-        self.assertNotIn(
-            "'aws amplifygen3 env edit --deploy-on-pull-request enable'",
-            description,
-        )
+        self.assertIn('nothing to authorize', description)
+
+    def test_module_doc_says_the_fork_trigger_alone_parks_nothing(self):
+        import awscli.customizations.amplifygen3.deploy.authorize as module
+
+        doc = ' '.join(module.__doc__.split())
+        self.assertIn('both pull-request triggers', doc)
+        self.assertIn('--deploy-on-pull-request', doc)
+        self.assertIn('--deploy-on-fork-pull-request', doc)
+        self.assertIn('enabling only the fork trigger parks nothing', doc)
 
     def test_commit_help_points_at_pr_head_not_local_head(self):
         # 'git rev-parse HEAD' is wrong for the actual use case: the

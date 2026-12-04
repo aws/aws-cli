@@ -614,11 +614,58 @@ class TestRenderRedeployNote(unittest.TestCase):
 
     def test_envs_produce_one_runnable_deploy_command_each(self):
         out = self._render(envs=['preview', 'production'])
-        self.assertIn('  aws amplifygen3 deploy --env preview\n', out)
+        self.assertIn('  aws amplifygen3 deploy\n', out)
         self.assertIn(
             '  aws amplifygen3 deploy --env production\n',
             out,
         )
+
+    def test_the_default_environment_is_named_without_the_flag(self):
+        # A plain `deploy` already targets preview; `--env preview` reads as
+        # if the default were something else, such as production.
+        out = self._render(envs=['preview'])
+        self.assertIn(
+            'Deploy preview to apply it:\n    aws amplifygen3 deploy\n', out
+        )
+        self.assertNotIn('--env preview', out)
+
+    def test_any_other_environment_keeps_the_flag(self):
+        # Without the flag the command would deploy preview instead.
+        for env in ('production', 'staging'):
+            with self.subTest(env):
+                out = self._render(envs=[env])
+                self.assertIn(f'  aws amplifygen3 deploy --env {env}\n', out)
+
+    def test_each_environment_gets_its_own_command(self):
+        out = self._render(envs=['production', 'preview', 'staging'])
+        commands = [
+            line.strip()
+            for line in out.splitlines()
+            if line.strip().startswith('aws amplifygen3 deploy')
+        ]
+        self.assertEqual(
+            commands,
+            [
+                'aws amplifygen3 deploy --env production',
+                'aws amplifygen3 deploy',
+                'aws amplifygen3 deploy --env staging',
+            ],
+        )
+
+    def test_the_named_default_is_the_one_deploy_uses(self):
+        # The flag is dropped on the strength of deploy's own default, so the
+        # two must not drift apart.
+        from awscli.customizations.amplifygen3.deploy.command import (
+            DeployCommand,
+        )
+        from awscli.customizations.amplifygen3.integration.utils import (
+            _DEPLOY_DEFAULT_ENV,
+        )
+
+        env_arg = next(
+            a for a in DeployCommand.ARG_TABLE if a['name'] == 'env'
+        )
+        self.assertEqual(env_arg['default'], _DEPLOY_DEFAULT_ENV)
 
     def test_no_envs_falls_back_to_the_generic_wording(self):
         out = self._render()
@@ -693,9 +740,10 @@ class TestRenderRedeployNote(unittest.TestCase):
             "Note: env vars changed \u2014 this integration's environment "
             'variables and session policy are not available to the app '
             'until the environment is deployed again. Next: Deploy preview '
-            'to apply it: aws amplifygen3 deploy --env preview',
+            'to apply it: aws amplifygen3 deploy',
             self._flat(out),
         )
+        self.assertNotIn('--env', self._flat(out))
 
     def test_change_note_precedes_the_generic_advisory(self):
         out = self._render(change_note='env-var names changed')

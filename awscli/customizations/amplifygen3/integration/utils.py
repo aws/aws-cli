@@ -389,6 +389,18 @@ _EFFECTS = {
 #: conventional terminal width.
 _NOTE_WRAP_WIDTH = 79
 
+# The environment ``deploy`` targets when ``--env`` is omitted.
+_DEPLOY_DEFAULT_ENV = 'preview'
+
+
+def _deploy_command(env):
+    """The ``deploy`` command for ``env``: no ``--env`` for the default one,
+    since a plain ``deploy`` already targets it and the flag would read as if
+    the default were something else."""
+    if env == _DEPLOY_DEFAULT_ENV:
+        return 'aws amplifygen3 deploy'
+    return f'aws amplifygen3 deploy --env {env}'
+
 
 def render_redeploy_note(
     stream,
@@ -441,7 +453,7 @@ def render_redeploy_note(
                     *(
                         NextStep(
                             f'Deploy {env} to apply it',
-                            f'aws amplifygen3 deploy --env {env}',
+                            _deploy_command(env),
                         )
                         for env in envs
                     ),

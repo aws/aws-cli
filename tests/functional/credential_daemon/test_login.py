@@ -116,7 +116,7 @@ class TestFirstSignIn:
             fake.credential('login.123456789012-role-Admin').kind == KIND_LOGIN
         )
         url = browser.call_args[0][0]
-        assert url.startswith('https://us-west-2.signin.aws.amazon.com/')
+        assert url.startswith('https://us-west-2.signin.credential-daemon.invalid/')
         out = capsys.readouterr().out
         assert f'Signed in as {DEFAULT_PRINCIPAL}' in out
         assert 'Credentials are stored in the credential daemon.' in out
@@ -2178,7 +2178,7 @@ class TestRemote:
         )
         assert not browser.called
         out = capsys.readouterr().out
-        assert 'https://us-west-2.signin.aws.amazon.com/' in out
+        assert 'https://us-west-2.signin.credential-daemon.invalid/' in out
         # The prompt the file sign-in shows.
         read_input.assert_called_once_with(REMOTE_PROMPT)
         assert fake.credential('login.123456789012-role-Admin') is not None

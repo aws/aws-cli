@@ -943,7 +943,7 @@ class TestLogin:
         [notification] = client.notifications
         assert notification['type'] == 'authorize_url'
         assert notification['url'].startswith(
-            'https://us-west-2.signin.aws.amazon.com/v1/authorize?'
+            'https://us-west-2.signin.credential-daemon.invalid/v1/authorize?'
         )
         result = client.call('credential/get', {'credential': 'dev'})
         assert result['material']['account_id'] == DEFAULT_ACCOUNT_ID

@@ -720,5 +720,98 @@ class TestRollbackErrors(unittest.TestCase):
         self.assertIn('conflict', stderr)
 
 
+class TestDeploymentRollbackIsAnAliasOfRollback(unittest.TestCase):
+    """``aws amplifygen3 deployment rollback`` is ``aws amplifygen3 rollback``,
+    listed with the other commands that switch deployments."""
+
+    def setUp(self):
+        import os
+        import tempfile
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.no_aliases = os.path.join(tmp.name, 'no-alias-file')
+        env = patch.dict(os.environ, {
+            'HOME': tmp.name, 'AWS_CONFIG_FILE': os.devnull,
+            'AWS_AMPLIFY_TELEMETRY': '0', 'AWS_DEFAULT_REGION': 'us-east-2',
+            'AWS_EC2_METADATA_DISABLED': 'true',
+        })
+        env.start()
+        self.addCleanup(env.stop)
+
+    def _driver(self):
+        from awscli import clidriver
+
+        return clidriver.create_clidriver()
+
+    def _group(self, *path):
+        node = self._driver().subcommand_table['amplifygen3']
+        node = node._resolve() if hasattr(node, '_resolve') else node
+        for name in path:
+            node = node.subcommand_table[name]
+            node = node._resolve() if hasattr(node, '_resolve') else node
+        return node
+
+    def _run(self, *argv):
+        """What ``_execute`` receives, and the exit code, for ``aws amplifygen3 <argv>``."""
+        from awscli import clidriver
+        from awscli.alias import AliasLoader
+
+        seen = []
+
+        def execute(command, parsed_args, parsed_globals):
+            seen.append((type(command), command.lineage_names, parsed_args))
+            return 0
+
+        with patch.object(DeploymentRollbackCommand, '_execute', execute), \
+                patch.object(clidriver, 'AliasLoader', lambda: AliasLoader(self.no_aliases)), \
+                patch('sys.stderr', io.StringIO()):
+            rc = clidriver.create_clidriver().main(['amplifygen3', *argv])
+        return rc, seen
+
+    def test_deployment_lists_rollback_with_the_other_ways_to_switch(self):
+        names = set(self._group('deployment').subcommand_table)
+        self.assertLessEqual({'promote', 'rollback', 'abort'}, names)
+
+    def test_it_is_the_same_command_class_as_the_top_level_one(self):
+        top = self._group('rollback')
+        alias = self._group('deployment', 'rollback')
+        self.assertIs(type(alias), type(top))
+        self.assertIs(type(alias), DeploymentRollbackCommand)
+
+    def test_both_forms_parse_the_same_options_the_same_way(self):
+        options = ('--env', 'production', '--id', 'dleader001', '--app', 'my-app')
+        rc_top, top = self._run('rollback', *options)
+        rc_alias, alias = self._run('deployment', 'rollback', *options)
+        self.assertEqual((rc_top, rc_alias), (0, 0))
+        self.assertEqual(len(top), 1)
+        self.assertEqual(len(alias), 1)
+        self.assertEqual(vars(top[0][2]), vars(alias[0][2]))
+        self.assertEqual(alias[0][2].env, 'production')
+        self.assertEqual(alias[0][2].id, 'dleader001')
+
+    def test_the_short_options_work_under_deployment_too(self):
+        _, alias = self._run('deployment', 'rollback', '-e', 'production', '-a', 'my-app')
+        self.assertEqual((alias[0][2].env, alias[0][2].app), ('production', 'my-app'))
+
+    def test_the_alias_is_named_for_where_it_was_typed(self):
+        # Help, errors and telemetry name the command the user typed.
+        _, top = self._run('rollback')
+        _, alias = self._run('deployment', 'rollback')
+        self.assertEqual(top[0][1][-2:], ['amplifygen3', 'rollback'])
+        self.assertEqual(alias[0][1][-3:], ['amplifygen3', 'deployment', 'rollback'])
+
+    def test_an_unknown_deployment_subcommand_now_lists_rollback(self):
+        from awscli import clidriver
+        from awscli.alias import AliasLoader
+
+        err = io.StringIO()
+        with patch('sys.stderr', err), \
+                patch.object(clidriver, 'AliasLoader', lambda: AliasLoader(self.no_aliases)):
+            rc = clidriver.create_clidriver().main(['amplifygen3', 'deployment', 'rollbak'])
+        self.assertNotEqual(rc, 0)
+        self.assertIn('Maybe you meant:\n  * rollback', err.getvalue())
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -291,16 +291,8 @@ class LoginCommand(BasicCommand):
         return decision
 
     def _print_port_note(self, decision, redirect_port, sign_in_type):
-        """Say why the sign-in uses files when its --redirect-port is the
-        only reason the storage question isn't asked."""
-        # Where the question would be asked: after every check that can
-        # still fail the command, and before the browser. For example, aws
-        # login --profile dev --redirect-port 80, with nothing saved and
-        # the credential daemon running. Not when files were chosen (a
-        # saved file or AWS_CREDENTIAL_STORAGE=file), when the credential
-        # daemon can't be used, with no terminal, or for --remote, which
-        # listens on no port. A profile already in the credential daemon
-        # got the port error before this.
+        """Say why the sign-in uses files when its --redirect-port keeps it
+        from asking about the credential daemon."""
         port_refused = refuses_redirect_port(
             redirect_port, sign_in_type is not LoginType.CROSS_DEVICE
         )

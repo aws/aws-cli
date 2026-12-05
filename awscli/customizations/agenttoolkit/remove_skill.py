@@ -52,11 +52,16 @@ class RemoveCommand(BasicCommand):
         *SYMLINK_ARGS,
     ]
 
-    def __init__(self, session, stream=None, agent_configs=None):
+    def __init__(
+        self, session, stream=None, agent_configs=None, error_stream=None
+    ):
         super().__init__(session)
         if stream is None:
             stream = sys.stdout
         self._stream = stream
+        if error_stream is None:
+            error_stream = sys.stderr
+        self._error_stream = error_stream
         if agent_configs is None:
             agent_configs = AGENT_CONFIGS
         self._agent_configs = agent_configs
@@ -160,10 +165,10 @@ class RemoveCommand(BasicCommand):
                 names.append(other.display_name)
         if names:
             uni_print(
-                f'Warning: {skill.name} is also removed for '
+                f'warning: {skill.name} is also removed for '
                 f'{", ".join(names)}, which read the same skills '
                 'directory.\n',
-                self._stream,
+                self._error_stream,
             )
 
 

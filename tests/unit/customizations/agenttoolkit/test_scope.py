@@ -95,10 +95,21 @@ def _run_add(configs, args, version='v2'):
 
 
 def _run_remove(configs, args):
+    rc, output, _ = _run_remove_with_errors(configs, args)
+    return rc, output
+
+
+def _run_remove_with_errors(configs, args):
     stream = StringIO()
-    cmd = RemoveCommand(make_session(), stream=stream, agent_configs=configs)
+    error_stream = StringIO()
+    cmd = RemoveCommand(
+        make_session(),
+        stream=stream,
+        agent_configs=configs,
+        error_stream=error_stream,
+    )
     rc = cmd(args=args, parsed_globals=Mock())
-    return rc, stream.getvalue()
+    return rc, stream.getvalue(), error_stream.getvalue()
 
 
 def _run_update(configs, args, version='v2'):
@@ -998,28 +1009,29 @@ def test_remove_skill_for_one_agent_warns_shared_directory(
 ):
     root = repo if scope_args else tmp_path
     _write_skill(root / '.agents' / 'skills', 'aws-s3')
-    _, output = _run_remove(
+    _, output, errors = _run_remove_with_errors(
         _sharing_configs(tmp_path),
         ['--skill-name', 'aws-s3', '--agent', 'agent-a', *scope_args],
     )
     assert (
-        'Warning: aws-s3 is also removed for Agent B, which read the same '
+        'warning: aws-s3 is also removed for Agent B, which read the same '
         'skills directory.\n'
-    ) in output
+    ) in errors
+    assert 'warning:' not in output
 
 
 def test_remove_skill_for_one_agent_unshared_has_no_warning(tmp_path, repo):
     _write_skill(tmp_path / '.agent-c' / 'skills', 'aws-s3')
-    _, output = _run_remove(
+    _, _, errors = _run_remove_with_errors(
         _sharing_configs(tmp_path),
         ['--skill-name', 'aws-s3', '--agent', 'agent-c'],
     )
-    assert 'Warning:' not in output
+    assert 'warning:' not in errors
 
 
 def test_remove_skill_for_all_agents_has_no_warning(tmp_path, repo):
     _write_skill(tmp_path / '.agents' / 'skills', 'aws-s3')
-    _, output = _run_remove(
+    _, _, errors = _run_remove_with_errors(
         _sharing_configs(tmp_path), ['--skill-name', 'aws-s3']
     )
-    assert 'Warning:' not in output
+    assert 'warning:' not in errors

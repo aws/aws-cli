@@ -32,17 +32,19 @@ from awscli.customizations.credential_daemon.client import (
 )
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock
-from tests.functional.credential_daemon.test_identity_change_on_move import (  # noqa: F401
+from tests.functional.credential_daemon.test_identity_change_on_move import (
     OTHER_DEV,
     OTHER_NAME,
     PROD_ADMIN,
     PROD_NAME,
-    browser,
     login,
     read_config,
     write_config,
     write_session_file,
 )
+
+# Every test here needs the fake credential daemon.
+pytestmark = pytest.mark.fake_only
 
 NAMES = {PROD_ADMIN: PROD_NAME, OTHER_DEV: OTHER_NAME}
 ROWS = [None, 'active', 'no_session', 'expired']  # the new identity's

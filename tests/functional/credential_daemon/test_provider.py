@@ -137,6 +137,7 @@ def no_host_credentials():
 
 
 class TestGettingCredentials:
+    @pytest.mark.fake_only
     @ONE_HOUR
     def test_credentials_come_from_credential_daemon(self, fake, aws_dir):
         fake.seed('dev')
@@ -150,6 +151,7 @@ class TestGettingCredentials:
         assert frozen.account_id == DEFAULT_ACCOUNT_ID
         assert credential_gets(fake) == [{'credential': 'dev'}]
 
+    @pytest.mark.fake_only
     def test_the_name_can_differ_from_the_profile(self, fake, aws_dir):
         fake.seed('dev')
         write_config(
@@ -163,6 +165,7 @@ class TestGettingCredentials:
         assert credentials.method == 'credential-daemon'
         assert credential_gets(fake) == [{'credential': 'dev'}]
 
+    @pytest.mark.fake_only
     def test_comes_before_the_web_identity_environment_variables(
         self, fake, aws_dir, monkeypatch
     ):
@@ -183,6 +186,7 @@ class TestGettingCredentials:
         assert credentials.method == 'credential-daemon'
         assert credential_gets(fake) == [{'credential': 'dev'}]
 
+    @pytest.mark.fake_only
     def test_profiles_without_credential_daemon_are_unchanged(
         self, fake, aws_dir
     ):
@@ -198,6 +202,7 @@ class TestGettingCredentials:
         assert credentials.method == 'config-file'
         assert credential_gets(fake) == []
 
+    @pytest.mark.fake_only
     @ONE_HOUR
     def test_credentials_are_cached_until_near_expiry(self, fake, aws_dir):
         fake.seed('dev')
@@ -207,6 +212,7 @@ class TestGettingCredentials:
             credentials.get_frozen_credentials()
         assert len(credential_gets(fake)) == 1
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'fake', [{'credential_lifetime': 45}], indirect=True
     )
@@ -273,6 +279,7 @@ class TestPrecedence:
             'credential-daemon'
         )
 
+    @pytest.mark.fake_only
     def test_credential_daemon_in_the_credentials_file_is_used(
         self, fake, aws_dir
     ):
@@ -293,6 +300,7 @@ class TestPrecedence:
         assert credentials.method == 'credential-daemon'
         assert credential_gets(fake) == [{'credential': 'dev'}]
 
+    @pytest.mark.fake_only
     def test_the_credentials_files_credential_daemon_wins(self, fake, aws_dir):
         # As for any profile key set in both files.
         fake.seed('other')
@@ -309,6 +317,7 @@ class TestPrecedence:
         )
         assert credential_gets(fake) == [{'credential': 'other'}]
 
+    @pytest.mark.fake_only
     def test_a_role_next_to_a_credentials_file_credential_daemon(
         self, fake, aws_dir
     ):
@@ -476,6 +485,7 @@ class TestNoFallback:
         assert '\x1b' not in str(e.value)
         assert f'to {sock_dir}/missing[2K.sock: ' in str(e.value)
 
+    @pytest.mark.fake_only
     def test_provider_unavailable(self, fake, aws_dir, no_host_credentials):
         fake.seed('dev')
         fake.fail_next('credential/get', 'PROVIDER_UNAVAILABLE')
@@ -494,6 +504,7 @@ class TestNoFallback:
         assert e.value.code == 'PROVIDER_UNAVAILABLE'
         assert 'creds' not in str(e.value)
 
+    @pytest.mark.fake_only
     def test_daemon_message_is_stripped(
         self, fake, aws_dir, no_host_credentials
     ):
@@ -509,6 +520,7 @@ class TestNoFallback:
         )
         assert e.value.code == 'REAUTH_REQUIRED'
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'code, error_class',
         [
@@ -532,6 +544,7 @@ class TestNoFallback:
         )
         assert e.value.daemon_message == 'dev is not usable'
 
+    @pytest.mark.fake_only
     def test_unknown_codes_keep_the_daemon_message(
         self, fake, aws_dir, no_host_credentials
     ):
@@ -544,6 +557,7 @@ class TestNoFallback:
             cli_session(profile='dev').get_credentials()
         assert 'Something new' in str(e.value)
 
+    @pytest.mark.fake_only
     @skip_if_windows('The link is for Linux and macOS.')
     def test_refresh_looks_for_the_socket_again(self, monkeypatch):
         # SEP: look for the socket on each fetch. A refresh after the link
@@ -584,6 +598,7 @@ class TestNoFallback:
                 assert 'there\'s no socket at' in str(e.value)
                 assert len(first.calls) == len(second.calls) == 1
 
+    @pytest.mark.fake_only
     def test_unknown_error_code(self, fake, aws_dir, no_host_credentials):
         fake.seed('dev')
         fake.fail_next('credential/get', 'SOMETHING_NEW', 'Something new')
@@ -595,6 +610,7 @@ class TestNoFallback:
         assert str(e.value) == 'Something new (SOMETHING_NEW)'
         assert e.value.code == 'SOMETHING_NEW'
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'code', ['CONFIG_DRIFTED', 'INTEGRITY_UNVERIFIABLE', 'CUSTODY_BROKEN']
     )
@@ -618,6 +634,7 @@ class TestNoFallback:
         )
         assert e.value.code == code
 
+    @pytest.mark.fake_only
     def test_config_that_doesnt_validate_is_unusable(
         self, fake, aws_dir, no_host_credentials
     ):
@@ -634,6 +651,7 @@ class TestNoFallback:
         )
         assert e.value.code == 'CONFIG_INVALID'
 
+    @pytest.mark.fake_only
     @ONE_HOUR
     def test_a_fetch_is_one_credential_get(
         self, fake, aws_dir, no_host_credentials
@@ -728,6 +746,7 @@ class TestSocketChecks:
     folders, its owner and the user serving it (SocketChecks.PEER), and
     fails closed."""
 
+    @pytest.mark.fake_only
     def test_the_provider_refuses_an_untrusted_socket(
         self, fake, aws_dir, no_host_credentials, untrusted_socket
     ):
@@ -745,6 +764,7 @@ class TestSocketChecks:
         assert START_HINT not in str(e.value)
         assert fake.calls == []
 
+    @pytest.mark.fake_only
     def test_the_provider_checks_a_trusted_socket(self, fake, aws_dir):
         fake.seed('dev')
         write_config(aws_dir, DEV_PROFILE)
@@ -772,6 +792,7 @@ class TestSocketChecks:
             cli_session(profile='dev').get_credentials()
         assert open_.call_args.kwargs == {'checks': SocketChecks.PEER}
 
+    @pytest.mark.fake_only
     def test_the_provider_never_checks_the_code_signature(self, fake, aws_dir):
         # On macOS, the signature check is for calls that send secrets or
         # start sign-ins, not credential/get.
@@ -1038,6 +1059,7 @@ class TestErrorAdviceByKind:
             'The credential daemon said: No credential named ci'
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'config, profile, name',
         [
@@ -1144,6 +1166,7 @@ class TestProfileErrors:
             cli_session(profile='dev').get_credentials()
         assert '"me@corp"' in str(e.value)
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'key, value',
         [
@@ -1181,6 +1204,7 @@ class TestSso:
         sso_region = us-east-1
     '''
 
+    @pytest.mark.fake_only
     def test_sends_the_profiles_account_and_role(self, fake, aws_dir):
         fake.seed('acme', kind=KIND_SSO, principal=None)
         write_config(aws_dir, self.SSO_CONFIG)
@@ -1195,6 +1219,7 @@ class TestSso:
             }
         ]
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('kind', [KIND_LOGIN, KIND_IAM_USER])
     def test_other_profiles_ignore_stray_sso_account_and_role(
         self, fake, aws_dir, kind
@@ -1275,6 +1300,7 @@ class TestSso:
         assert credentials.method == 'custom-process'
         call.assert_not_called()
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'present, missing',
         [
@@ -1393,6 +1419,7 @@ class TestSso:
         sso_region = us-east-1
     '''
 
+    @pytest.mark.fake_only
     def test_the_sso_sessions_storage_wins_when_it_is_the_daemon(
         self, fake, aws_dir
     ):
@@ -1458,6 +1485,7 @@ class TestSso:
         )
         call.assert_not_called()
 
+    @pytest.mark.fake_only
     def test_the_profiles_credential_daemon_wins_over_the_sessions(
         self, fake, aws_dir
     ):
@@ -1475,6 +1503,7 @@ class TestSso:
         assert credentials.get_frozen_credentials().access_key
         assert [get['credential'] for get in credential_gets(fake)] == ['acme']
 
+    @pytest.mark.fake_only
     def test_an_empty_value_counts_as_set(self, fake, aws_dir):
         # As in SSOProvider, only a missing key counts as missing, so the
         # empty value goes to the credential daemon, which rejects it.
@@ -1511,6 +1540,7 @@ class TestSso:
         ) in str(e.value)
 
 
+@pytest.mark.fake_only
 class TestRoleChaining:
     @ONE_HOUR
     def test_role_profile_uses_credential_daemon_source_credentials(
@@ -1625,6 +1655,7 @@ class TestSsoProfileWithoutRoleAndARole:
         ]
         return sts_calls[-1][1].get('aws_access_key_id')
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'sso_keys',
         [
@@ -1735,6 +1766,7 @@ class TestSsoProfileWithoutRoleAndARole:
         stubber.assert_no_pending_responses()
         call.assert_not_called()
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'sso_role_keys',
         [
@@ -1776,6 +1808,7 @@ class TestSsoProfileWithoutRoleAndARole:
 
 
 class TestUserAgent:
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'kind,config,profile',
         [
@@ -1797,6 +1830,7 @@ class TestUserAgent:
             assert get_context().features == {'Aq'}
         assert [method for method, _ in fake.calls] == ['credential/get']
 
+    @pytest.mark.fake_only
     def test_keys_in_files_dont_send_the_feature_id(self, fake, aws_dir):
         write_config(
             aws_dir,
@@ -1816,6 +1850,7 @@ class TestUserAgent:
             assert 'Aq' not in get_context().features
         assert fake.calls == []
 
+    @pytest.mark.fake_only
     def test_every_fetch_is_one_credential_get(self, fake, aws_dir):
         fake.seed('dev', kind=KIND_LOGIN)
         write_config(aws_dir, DEV_PROFILE)
@@ -2553,6 +2588,8 @@ class TestRefresh:
             credentials.get_frozen_credentials()
 
 
+# Runs its own fake.
+@pytest.mark.fake_only
 class TestCommands(BaseAWSCommandParamsTest):
     def setUp(self):
         super().setUp()
@@ -2692,6 +2729,7 @@ class TestBotocoreAlone:
     """botocore's provider without the CLI's advice: errors that name no
     command, and the event the CLI uses to add its own."""
 
+    @pytest.mark.fake_only
     def test_reauth_names_no_command_and_lists_nothing(
         self, fake, aws_dir, no_host_credentials
     ):

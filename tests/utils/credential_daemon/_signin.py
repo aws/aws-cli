@@ -62,6 +62,10 @@ class SignInMixin:
     # Sign-in flows. They run on their own thread, so they take the lock
     # only around state changes, never while waiting on the customer.
 
+    def sign_in_origin(self, region):
+        """Where the sign-in pages for ``region`` start."""
+        return f'https://{region}.signin.{MOCK_DOMAIN}/'
+
     def waiting_signins(self):
         """Names of sign-ins waiting on the browser ('' for multi-role)."""
         with self._lock:

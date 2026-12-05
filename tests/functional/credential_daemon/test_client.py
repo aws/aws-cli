@@ -74,6 +74,7 @@ from tests.utils.credential_daemon import (
     NO_SESSION,
     FakeCredentialDaemon,
 )
+from tests.utils.credential_daemon.real import real_target
 from tests.utils.credential_daemon.skips import skip_unless_linux
 
 BOB = f'arn:aws:sts::{DEFAULT_ACCOUNT_ID}:assumed-role/ReadOnly/bob'
@@ -217,6 +218,7 @@ class TestConnecting:
     def test_list(self, client):
         assert client.list_credentials() == []
 
+    @pytest.mark.fake_only
     @skip_if_windows('The link is for Linux and macOS.')
     def test_the_link_in_aws_is_dialed(self, fake, short_home):
         # A daemon serves ~/.aws/credential-daemon.sock through a link to
@@ -237,6 +239,7 @@ class TestConnecting:
         assert 'there\'s no socket at' in str(e.value)
         connect.assert_not_called()
 
+    @pytest.mark.fake_only
     def test_a_fetch_sends_only_credential_get(self, fake, client):
         # Each fetch is one credential/get on its own connection.
         fake.seed('dev')
@@ -247,6 +250,7 @@ class TestConnecting:
             'credential/get',
         ]
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'method,call',
         [
@@ -273,6 +277,7 @@ class TestConnecting:
         call(client)
         assert [m for m, _ in fake.calls] == [method]
 
+    @pytest.mark.fake_only
     def test_probe_sends_nothing(self, fake, client):
         client.probe()
         assert fake.calls == []
@@ -549,6 +554,7 @@ class TestConnecting:
         assert elapsed < 1.5, f'took {elapsed:.2f}s with a 0.3s timeout'
         assert len(answers) == 1
 
+    @pytest.mark.fake_only
     @skip_if_windows('The link is for Linux and macOS.')
     def test_socket_is_looked_up_on_each_call(self, short_home):
         # Look for the socket on each fetch, never cache it.
@@ -572,6 +578,7 @@ class TestConnecting:
                 client.get_credentials('dev')
             assert len(first.calls) == len(second.calls) == 1
 
+    @pytest.mark.fake_only
     @skip_if_windows('The link is for Linux and macOS.')
     def test_a_pinned_socket_stays_put(self, short_home, monkeypatch):
         # A command's calls all go to the socket its first call found,
@@ -1221,6 +1228,7 @@ class TestReplies:
 
 
 class TestCalls:
+    @pytest.mark.fake_only
     def test_list_credentials(self, fake, client):
         fake.seed('dev')
         [row] = client.list_credentials()
@@ -1233,6 +1241,7 @@ class TestCalls:
         assert 'creator' not in row.raw
         assert dict(fake.calls)['credential/list'] == {}
 
+    @pytest.mark.fake_only
     def test_list_credentials_by_tag(self, fake, client):
         fake.seed('dev', tags=CLI_TAGS)
         fake.seed('other', tags={'created-by': 'another-tool'})
@@ -1260,6 +1269,7 @@ class TestCalls:
             CredentialDaemonClient(socket_path=path).list_credentials()
         assert 'credential list' in str(e.value)
 
+    @pytest.mark.fake_only
     def test_get_credentials(self, fake, client):
         fake.seed('dev')
         result = client.get_credentials('dev')
@@ -1272,6 +1282,21 @@ class TestCalls:
         assert result['credential'] == 'dev'
         assert 'provenance' in result
 
+    # credsd main doesn't return material.account_id yet, and the CLI reads
+    # it as None until then. strict makes this fail on the real target the
+    # day credsd adds it, as a reminder to drop the marker.
+    @pytest.mark.xfail(
+        real_target(),
+        raises=KeyError,
+        strict=True,
+        reason="credsd doesn't return material.account_id yet",
+    )
+    def test_get_credentials_returns_the_account_id(self, fake, client):
+        fake.seed('dev')
+        result = client.get_credentials('dev')
+        assert result['material']['account_id'] == DEFAULT_ACCOUNT_ID
+
+    @pytest.mark.fake_only
     def test_get_sso_role_credentials(self, fake, client):
         fake.seed('acme', kind=KIND_SSO, principal=None)
         result = client.get_credentials(
@@ -1284,6 +1309,7 @@ class TestCalls:
         }
         assert result['material']['account_id'] == '111111111111'
 
+    @pytest.mark.fake_only
     def test_store_keys_names_the_cli_as_creator(self, fake, client):
         client.store_keys('ci', ACCESS_KEY, SECRET_KEY, REGION)
         params = dict(fake.calls)['credential/bootstrap']
@@ -1291,11 +1317,13 @@ class TestCalls:
         assert params['creator'] == 'aws-cli'
         assert 'client' not in params
 
+    @pytest.mark.fake_only
     def test_store_keys_sends_the_region(self, fake, client):
         client.store_keys('ci', ACCESS_KEY, SECRET_KEY, 'eu-west-1')
         params = dict(fake.calls)['credential/bootstrap']
         assert params['provider']['region'] == 'eu-west-1'
 
+    @pytest.mark.fake_only
     def test_a_test_can_set_another_creator(self, fake):
         client = CredentialDaemonClient(
             socket_path=fake.socket_path, timeout=5, creator='other-tool'
@@ -1307,6 +1335,7 @@ class TestCalls:
         material = client.get_credentials('ci')['material']
         assert material['access_key_id'] != ACCESS_KEY
 
+    @pytest.mark.fake_only
     def test_logout(self, fake, client):
         fake.seed('dev')
         assert client.logout('dev') == LogoutResult(
@@ -1319,6 +1348,7 @@ class TestCalls:
             signed_out=False, provider='none'
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('provider', ['ended', 'token_rejected'])
     def test_sso_logout_says_what_sso_did(self, fake, client, provider):
         fake.seed('acme', kind=KIND_SSO)
@@ -1328,6 +1358,7 @@ class TestCalls:
         assert result == LogoutResult(signed_out=True, provider=provider)
         assert not result.provider_failed
 
+    @pytest.mark.fake_only
     def test_failed_sso_logout_says_where_to_sign_out(self, fake, client):
         credential = fake.seed('acme', kind=KIND_SSO)
         fake.set_sso_logout(
@@ -1344,6 +1375,7 @@ class TestCalls:
         # Signed out here all the same.
         assert credential.status == NO_SESSION
 
+    @pytest.mark.fake_only
     def test_failed_sso_logout_without_an_expiry(self, fake, client):
         fake.seed('acme', kind=KIND_SSO)
         fake.set_sso_logout('failed', access_token_expires_at=None)
@@ -1365,6 +1397,7 @@ class TestCalls:
         with pytest.raises(CredentialDaemonCredentialNotFoundError):
             client.logout('nope')
 
+    @pytest.mark.fake_only
     def test_remove(self, fake, client):
         client.store_keys('ci', ACCESS_KEY, SECRET_KEY, REGION)
         assert client.remove('ci') == {}
@@ -1399,12 +1432,14 @@ class TestErrors:
             client.get_credentials('dev')
         assert e.value.data['remediation']
 
+    @pytest.mark.fake_only
     def test_provider_unavailable(self, fake, client):
         fake.seed('dev')
         fake.fail_next('credential/get', 'PROVIDER_UNAVAILABLE')
         with pytest.raises(CredentialDaemonProviderUnavailableError):
             client.get_credentials('dev')
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'call',
         [
@@ -1424,6 +1459,7 @@ class TestErrors:
             'not valid; fix it, then run: creds revalidate (CONFIG_INVALID)'
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'code', ['CONFIG_DRIFTED', 'INTEGRITY_UNVERIFIABLE', 'CUSTODY_BROKEN']
     )
@@ -1436,6 +1472,7 @@ class TestErrors:
         assert e.value.daemon_message == 'Sealed snapshot changed'
         assert str(e.value) == f'Sealed snapshot changed ({code})'
 
+    @pytest.mark.fake_only
     def test_identity_mismatch(self, fake, client):
         # Only the code-to-error mapping: credsd sends IDENTITY_MISMATCH on
         # credential/login, which this release doesn't call, so any call
@@ -1448,6 +1485,7 @@ class TestErrors:
         assert e.value.daemon_message == 'Not them'
         assert str(e.value) == 'Not them (IDENTITY_MISMATCH)'
 
+    @pytest.mark.fake_only
     def test_approval_required(self, fake, client):
         fake.seed('ci', kind=KIND_IAM_USER)
         fake.need_approval_next('credential/remove', "remove credential 'ci'")
@@ -1458,6 +1496,7 @@ class TestErrors:
             f"approval required: remove credential 'ci'. {remediation}"
         )
 
+    @pytest.mark.fake_only
     def test_store_keys_over_a_name_that_exists_needs_approval(
         self, fake, client
     ):
@@ -1482,6 +1521,7 @@ class TestErrors:
         assert client.store_keys('ci', ACCESS_KEY, SECRET_KEY, REGION) == {}
         assert fake.credential('ci').secrets['secret_access_key'] == SECRET_KEY
 
+    @pytest.mark.fake_only
     def test_remediation_is_stripped_of_control_characters(self, fake, client):
         fake.seed('dev')
         fake.fail_next(
@@ -1497,6 +1537,7 @@ class TestErrors:
             'Needs approval. [2Jsudo creds request approve x'
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'remediation',
         [
@@ -1525,6 +1566,7 @@ class TestErrors:
             client.get_credentials('dev')
         assert str(e.value) == ('Needs approval. sudo creds request approve x')
 
+    @pytest.mark.fake_only
     def test_other_non_ascii_text_is_kept(self, fake, client):
         fake.seed('dev')
         fake.fail_next(
@@ -1536,6 +1578,7 @@ class TestErrors:
             client.get_credentials('dev')
         assert str(e.value) == 'Zugriff verweigert f\u00fcr caf\u00e9 (NEW)'
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'data',
         [
@@ -1562,6 +1605,7 @@ class TestErrors:
         assert str(e.value) == 'Needs approval'
         assert approval_instructions(e.value.data) is None
 
+    @pytest.mark.fake_only
     def test_approval_shows_the_daemons_remediation(self, fake, client):
         # The credential daemon sends the challenge as an object and its own
         # instructions in data.remediation.
@@ -1581,6 +1625,7 @@ class TestErrors:
         # Nothing was removed.
         assert [row.name for row in client.list_credentials()] == ['dev']
 
+    @pytest.mark.fake_only
     def test_only_approval_errors_show_a_challenge(self, fake, client):
         fake.seed('dev')
         fake.fail_next(
@@ -1593,6 +1638,7 @@ class TestErrors:
             client.get_credentials('dev')
         assert 'approve x' not in str(e.value)
 
+    @pytest.mark.fake_only
     def test_unknown_codes_are_failures(self, fake, client):
         fake.seed('dev')
         fake.fail_next('credential/get', 'SOMETHING_NEW')
@@ -1681,6 +1727,7 @@ class TestErrors:
         )
         assert e.value.daemon_message is None
 
+    @pytest.mark.fake_only
     def test_a_message_is_stripped(self, fake, client):
         fake.seed('dev')
         fake.fail_next(
@@ -1695,6 +1742,7 @@ class TestErrors:
             CredentialDaemonTimeoutError, CredentialDaemonNotRunningError
         )
 
+    @pytest.mark.fake_only
     def test_error_without_a_code_is_rejected(self, fake, client):
         fake.seed('dev')
         fake.fail_next('credential/get', None, message='No.')
@@ -1703,6 +1751,7 @@ class TestErrors:
         assert e.value.code is None
         assert str(e.value) == 'No.'
 
+    @pytest.mark.fake_only
     def test_known_codes_keep_credential_daemons_message(self, fake, client):
         fake.seed('dev')
         fake.fail_next(
@@ -1712,6 +1761,7 @@ class TestErrors:
             client.get_credentials('dev')
         assert e.value.daemon_message == 'Revoked[2K.'
 
+    @pytest.mark.fake_only
     def test_approval_daemon_message_has_no_challenge(self, fake, client):
         fake.seed('dev')
         fake.fail_next(
@@ -1733,6 +1783,7 @@ class TestErrors:
             ).list_credentials()
         assert e.value.daemon_message is None
 
+    @pytest.mark.fake_only
     def test_control_characters_are_stripped_from_messages(self, fake, client):
         fake.seed('dev')
         fake.fail_next(
@@ -1743,6 +1794,7 @@ class TestErrors:
         assert str(e.value) == 'Bad[2K news (NEW[2K)'
         assert e.value.code == 'NEW\x1b[2K'
 
+    @pytest.mark.fake_only
     def test_line_breaks_and_tabs_in_messages_become_spaces(
         self, fake, client
     ):
@@ -1772,6 +1824,7 @@ class TestErrors:
 
 
 class TestTag:
+    @pytest.mark.fake_only
     def test_set_and_unset_keep_the_other_tags(self, fake, client):
         fake.seed('dev', tags={'team': 'pay', 'stage': 'dev'})
         client.tag('dev', set_tags={'team': 'ops'}, unset=['stage'])
@@ -1781,6 +1834,7 @@ class TestTag:
         )
         assert fake.credential('dev').tags == {'team': 'ops'}
 
+    @pytest.mark.fake_only
     def test_sends_only_what_is_given(self, fake, client):
         fake.seed('dev', tags={'team': 'pay'})
         client.tag('dev', unset=['team'])
@@ -1790,6 +1844,7 @@ class TestTag:
         )
         assert fake.credential('dev').tags == {}
 
+    @pytest.mark.fake_only
     def test_mark_created_by_cli_adds_the_clis_tags(self, fake, client):
         fake.seed('dev', tags={'team': 'x', 'created-by': 'someone'})
         assert client.mark_created_by_cli('dev') is True
@@ -1825,6 +1880,7 @@ class TestBootstrap:
         assert [p['type'] for p in seen] == ['authorize_url']
         assert fake.credential('dev').kind == 'aws_login'
 
+    @pytest.mark.fake_only
     def test_sends_a_flat_creator_and_no_version(self, fake, client):
         client.bootstrap(aws_login(), name_prefix='login.')
         params = dict(fake.calls)['credential/bootstrap']
@@ -1834,6 +1890,7 @@ class TestBootstrap:
             'creator': 'aws-cli',
         }
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('creator', ['aws-cli', None])
     def test_a_bootstrap_keeps_the_credentials_tags(self, fake, creator):
         # No tags are sent, so a replaced credential keeps the customer's.
@@ -1850,12 +1907,14 @@ class TestBootstrap:
         assert fake.credential('dev').tags == tags
         assert fake.credential('ci').tags == {}
 
+    @pytest.mark.fake_only
     def test_works_without_a_progress_handler(self, fake, client):
         result = client.bootstrap(aws_login(), name='dev')
         assert result['credential'] == 'dev'
         params = dict(fake.calls)['credential/bootstrap']
         assert params['credential'] == 'dev'
 
+    @pytest.mark.fake_only
     def test_credential_daemon_names_it_from_a_prefix(self, fake, client):
         result = client.bootstrap(aws_login(), name_prefix='login.')
         assert result['credential'] == (
@@ -1880,6 +1939,7 @@ class TestBootstrap:
         )
         assert fake.credential('dev').principal == DEFAULT_PRINCIPAL
 
+    @pytest.mark.fake_only
     def test_remote_sign_in(self, client):
         def paste(progress):
             if progress['type'] == 'authorize_code':
@@ -1890,6 +1950,7 @@ class TestBootstrap:
         )
         assert result['credential'] == 'dev'
 
+    @pytest.mark.fake_only
     def test_late_paste_shows_credential_daemons_timeout(self):
         # The credential daemon's AUTH_TIMEOUT arrives while the customer is
         # still pasting. Once the CLI's own deadline passes too, it shows
@@ -1967,6 +2028,7 @@ class TestBootstrap:
             }
         ]
 
+    @pytest.mark.fake_only
     def test_raising_in_the_handler_cancels_the_sign_in(self):
         with FakeCredentialDaemon(signin='manual') as fake:
             client = CredentialDaemonClient(
@@ -1981,6 +2043,7 @@ class TestBootstrap:
             eventually(lambda: fake.waiting_signins() == [])
             assert fake.credential('dev') is None
 
+    @pytest.mark.fake_only
     def test_daemon_stopping_mid_sign_in(self):
         with FakeCredentialDaemon(signin='manual') as fake:
             client = CredentialDaemonClient(

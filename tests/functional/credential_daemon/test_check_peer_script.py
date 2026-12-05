@@ -65,6 +65,7 @@ def check_peer(path):
     )
 
 
+@pytest.mark.fake_only
 def test_own_daemon_and_nothing_is_sent(private_dir):
     with FakeCredentialDaemon(
         socket_path=str(private_dir / 'f' / 'daemon.sock')
@@ -89,6 +90,7 @@ def test_own_daemon_and_nothing_is_sent(private_dir):
         assert lines[-1] == 'result: pass'
 
 
+@pytest.mark.fake_only
 def test_loose_folder_is_refused_and_later_checks_still_run(private_dir):
     with FakeCredentialDaemon(
         socket_path=str(private_dir / 'f' / 'daemon.sock')
@@ -132,6 +134,7 @@ def test_a_socket_nothing_listens_on(private_dir):
     assert '\x1b' not in run.stdout
 
 
+@pytest.mark.fake_only
 def test_another_users_socket_never_passes_the_peer_check(private_dir, capsys):
     # The socket and the process serving it belong to another user, so the
     # path check refuses it. The peer check must then allow only this user
@@ -216,6 +219,7 @@ def run_at_macos_system_socket(script, fake, owners, peer=0, signature=None):
     return rc, sig
 
 
+@pytest.mark.fake_only
 def test_macos_system_socket_checks_the_code_signature(private_dir, capsys):
     # As commands that send secrets do: the system socket gets the path,
     # peer and code signature checks.
@@ -237,6 +241,7 @@ def test_macos_system_socket_checks_the_code_signature(private_dir, capsys):
     assert lines[-1] == 'result: pass'
 
 
+@pytest.mark.fake_only
 def test_macos_system_socket_refuses_an_unsigned_daemon(private_dir, capsys):
     # A source-built daemon installed as a system service isn't signed:
     # refused, with the install-the-signed-release hint.
@@ -271,6 +276,7 @@ def test_macos_system_socket_refuses_an_unsigned_daemon(private_dir, capsys):
     assert lines[-1] == 'result: refused'
 
 
+@pytest.mark.fake_only
 def test_macos_system_socket_needs_a_root_folder(private_dir, capsys):
     script = load_script()
     with FakeCredentialDaemon(
@@ -293,6 +299,7 @@ def test_macos_system_socket_needs_a_root_folder(private_dir, capsys):
     assert lines[-1] == 'result: refused'
 
 
+@pytest.mark.fake_only
 def test_macos_system_socket_needs_a_root_peer(private_dir, capsys):
     # The path checks pass, as for a socket swapped in after them; the
     # process serving it isn't root (uid 501, mocked so the test holds
@@ -332,6 +339,7 @@ def check_default(home, *args):
     )
 
 
+@pytest.mark.fake_only
 def test_the_link_is_checked_first(private_dir):
     home = private_dir / 'h'
     (home / '.aws').mkdir(parents=True, mode=0o700)
@@ -369,6 +377,7 @@ def test_no_home_says_so(private_dir):
     )
 
 
+@pytest.mark.fake_only
 def test_a_loose_aws_folder_passes_the_link_check(private_dir):
     # ~/.aws has the same trust as the config file next to it: no owner
     # or mode check. The daemon behind the link is still checked.

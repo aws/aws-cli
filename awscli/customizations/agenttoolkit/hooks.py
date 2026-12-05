@@ -101,7 +101,7 @@ _HOOK_FORMATS = {
             'timeout': 60000,
         },
     ),
-    # https://developers.openai.com/codex/hooks
+    # https://learn.chatgpt.com/docs/hooks
     'codex': _HookFormat(
         filename='hooks.json',
         event='SessionStart',
@@ -112,7 +112,7 @@ _HOOK_FORMATS = {
             'timeout': 60,
         },
     ),
-    # https://cursor.com/docs/agent/hooks
+    # https://docs.grok.com/build/agents-window/hooks
     'cursor': _HookFormat(
         filename='hooks.json',
         event='sessionStart',
@@ -151,7 +151,10 @@ def is_hook_supported(agent_id):
 
 
 # Environment variables naming the directory an agent session started in,
-# set by the agent for the hooks it runs.
+# set by the agent for the hooks it runs. Agents not listed here, such as
+# Codex, run hooks in the session's working directory, so the hook's working
+# directory is used instead. A session started from a subdirectory then only
+# finds project skills in that subdirectory, matching ``--project``.
 _PROJECT_DIR_ENV_VARS = {
     'claude-code': 'CLAUDE_PROJECT_DIR',
     'cursor': 'CURSOR_PROJECT_DIR',

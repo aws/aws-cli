@@ -74,6 +74,7 @@ from tests.utils.credential_daemon import (
     NO_SESSION,
     FakeCredentialDaemon,
 )
+from tests.utils.credential_daemon.real import real_target
 from tests.utils.credential_daemon.server import _ConnectionHandler
 from tests.utils.credential_daemon.skips import skip_unless_linux
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
@@ -1295,6 +1296,20 @@ class TestCalls:
         # provenance.
         assert result['credential'] == 'dev'
         assert 'provenance' in result
+
+    # credsd main doesn't return material.account_id yet, and the CLI reads
+    # it as None until then. strict makes this fail on the real target the
+    # day credsd adds it, as a reminder to drop the marker.
+    @pytest.mark.xfail(
+        real_target(),
+        raises=KeyError,
+        strict=True,
+        reason="credsd doesn't return material.account_id yet",
+    )
+    def test_get_credentials_returns_the_account_id(self, fake, client):
+        fake.seed('dev')
+        result = client.get_credentials('dev')
+        assert result['material']['account_id'] == DEFAULT_ACCOUNT_ID
 
     @pytest.mark.fake_only
     def test_get_sso_role_credentials(self, fake, client):

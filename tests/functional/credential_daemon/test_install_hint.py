@@ -438,6 +438,7 @@ class TestNotShown:
         assert result.rc == 0, result.stderr
         assert result.stderr == ''
 
+    @pytest.mark.fake_only
     def test_api_calls_with_the_credential_daemon_running(
         self, fake, home, supported
     ):

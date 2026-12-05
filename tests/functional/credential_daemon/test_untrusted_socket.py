@@ -42,6 +42,9 @@ from tests.utils.credential_daemon import (
     KIND_LOGIN,
 )
 
+# Every test here needs the fake credential daemon.
+pytestmark = pytest.mark.fake_only
+
 # The untrusted-socket message names the socket between these two parts.
 UNTRUSTED = "The credential daemon socket"
 UNTRUSTED_TAIL = "isn't trusted, so nothing was sent to it"

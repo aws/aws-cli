@@ -116,9 +116,7 @@ class TestFirstSignIn:
             fake.credential('login.123456789012-role-Admin').kind == KIND_LOGIN
         )
         url = browser.call_args[0][0]
-        assert url.startswith(
-            'https://us-west-2.signin.credential-daemon.invalid/'
-        )
+        assert url.startswith(fake.sign_in_origin('us-west-2'))
         out = capsys.readouterr().out
         assert f'Signed in as {DEFAULT_PRINCIPAL}' in out
         assert 'Credentials are stored in the credential daemon.' in out
@@ -237,6 +235,7 @@ class TestFirstSignIn:
         session_file.write_text(json.dumps({'accessToken': {}}))
         return session_file
 
+    @pytest.mark.fake_only
     def test_failed_credential_check_changes_nothing(
         self, fake, aws_dir, browser
     ):
@@ -257,6 +256,7 @@ class TestFirstSignIn:
         assert 'credential_daemon' not in config
         assert session_file.exists()
 
+    @pytest.mark.fake_only
     def test_failed_credential_check_signs_out_the_new_credential(
         self, fake, aws_dir, browser
     ):
@@ -271,6 +271,7 @@ class TestFirstSignIn:
         assert credential.status == NO_SESSION
         assert not credential.secrets
 
+    @pytest.mark.fake_only
     def test_failed_credential_check_on_a_new_profile_signs_out(
         self, fake, aws_dir, browser
     ):
@@ -282,6 +283,7 @@ class TestFirstSignIn:
             == NO_SESSION
         )
 
+    @pytest.mark.fake_only
     def test_failed_credential_check_keeps_the_profiles_credential(
         self, fake, aws_dir, browser
     ):
@@ -304,6 +306,7 @@ class TestFirstSignIn:
         )
         assert 'credential/logout' not in [m for m, _ in fake.calls]
 
+    @pytest.mark.fake_only
     def test_failed_credential_check_keeps_another_profiles_credential(
         self, fake, aws_dir, browser
     ):
@@ -324,6 +327,7 @@ class TestFirstSignIn:
         )
         assert 'credential/logout' not in [m for m, _ in fake.calls]
 
+    @pytest.mark.fake_only
     def test_failed_sign_out_is_reported(self, fake, aws_dir, browser):
         session_file = self.write_dev_with_session_file(aws_dir)
         fake.fail_next('credential/get', 'REAUTH_REQUIRED')
@@ -344,6 +348,7 @@ class TestFirstSignIn:
         assert f'login_session = {OLD_SESSION}' in read_config(aws_dir)
         assert session_file.exists()
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'down',
         [
@@ -372,6 +377,7 @@ class TestFirstSignIn:
             f'{START_HINT_TEXT} Then run \'aws logout --all\' to sign it out.'
         )
 
+    @pytest.mark.fake_only
     def test_credential_is_checked_before_the_profile_changes(
         self, fake, aws_dir, browser
     ):
@@ -540,6 +546,7 @@ class TestFirstSignIn:
             == 2
         )
 
+    @pytest.mark.fake_only
     def test_bootstrap_passes_the_login_prefix(self, fake, aws_dir, browser):
         write_config(
             aws_dir,
@@ -575,6 +582,7 @@ class TestCancelledFirstSignIn:
                 login(fake, profile='new', storage_answer=False)
         assert read_config(aws_dir) == ''
 
+    @pytest.mark.fake_only
     def test_credential_daemon_answer_then_cancel_writes_nothing(
         self, fake, aws_dir, browser
     ):
@@ -583,6 +591,7 @@ class TestCancelledFirstSignIn:
             login(fake, profile='new', storage_answer=True)
         assert read_config(aws_dir) == ''
 
+    @pytest.mark.fake_only
     def test_failed_credential_check_writes_nothing(
         self, fake, aws_dir, browser
     ):
@@ -595,6 +604,7 @@ class TestCancelledFirstSignIn:
         # signed out with no secrets.
         assert_cleared(fake, 'login.123456789012-role-Admin')
 
+    @pytest.mark.fake_only
     def test_failed_credential_check_clears_a_files_profile_credential(
         self, fake, aws_dir, browser
     ):
@@ -605,6 +615,7 @@ class TestCancelledFirstSignIn:
         assert 'credential_daemon' not in read_config(aws_dir)
         assert_cleared(fake, 'login.123456789012-role-Admin')
 
+    @pytest.mark.fake_only
     def test_failed_clear_says_what_is_left_in_credential_daemon(
         self, fake, aws_dir, browser
     ):
@@ -623,6 +634,7 @@ class TestCancelledFirstSignIn:
         )
         assert read_config(aws_dir) == ''
 
+    @pytest.mark.fake_only
     def test_a_second_failed_check_clears_again(self, fake, aws_dir, browser):
         # The first attempt left new signed out, so the retry has nothing
         # to keep either.
@@ -633,6 +645,7 @@ class TestCancelledFirstSignIn:
         assert read_config(aws_dir) == ''
         assert_cleared(fake, 'login.123456789012-role-Admin')
 
+    @pytest.mark.fake_only
     def test_failed_check_clears_a_signed_out_credential_a_profile_names(
         self, fake, aws_dir, browser
     ):
@@ -647,6 +660,7 @@ class TestCancelledFirstSignIn:
             login(fake)
         assert_cleared(fake, 'login.123456789012-role-Admin')
 
+    @pytest.mark.fake_only
     def test_failed_check_keeps_a_credential_from_before(
         self, fake, aws_dir, browser
     ):
@@ -861,6 +875,7 @@ class TestConfigWriteFails:
                 login(fake, profile='new', storage_answer=False)
         assert 'profile new' not in read_config(aws_dir)
 
+    @pytest.mark.fake_only
     def test_a_failure_after_the_profile_write_keeps_the_credential(
         self, fake, aws_dir, browser
     ):
@@ -906,6 +921,7 @@ class TestConfigWriteFails:
 
 
 class TestSigningInAgain:
+    @pytest.mark.fake_only
     def test_every_sign_in_tags_the_credential(self, fake, aws_dir, browser):
         # The bootstrap sends no tags, so a sign-in again keeps tags added
         # with creds, and the CLI adds its own after it.
@@ -920,6 +936,7 @@ class TestSigningInAgain:
         assert tags == [{'credential': ALICE, 'set': CLI_TAGS}] * 2
         assert fake.credential(ALICE).tags == {'team': 'x', **CLI_TAGS}
 
+    @pytest.mark.fake_only
     def test_a_stored_name_keeps_its_tags(self, fake, aws_dir, browser):
         # A credential the profile names, such as one made with creds.
         fake.seed('work', tags={'team': 'x'}, status=NO_SESSION)
@@ -930,6 +947,7 @@ class TestSigningInAgain:
         assert 'tags' not in params
         assert fake.credential('work').tags == {'team': 'x', **CLI_TAGS}
 
+    @pytest.mark.fake_only
     def test_a_failed_tag_only_warns(self, fake, aws_dir, browser, capsys):
         # The sign-in worked, so it still succeeds, and says how to tag it.
         fake.fail_next('credential/tag', 'INTERNAL_ERROR')
@@ -1381,6 +1399,7 @@ class TestIdentityChange:
         assert f'Kept \'dev\' signed in as {ALICE}.' in out
         assert 'Use "--profile dev"' not in out
 
+    @pytest.mark.fake_only
     def test_no_keeps_a_credential_another_profile_uses(
         self, fake, aws_dir, browser
     ):
@@ -1391,6 +1410,7 @@ class TestIdentityChange:
         assert fake.credential(BOB_NAME).status == 'active'
         assert 'credential/logout' not in [m for m, _ in fake.calls]
 
+    @pytest.mark.fake_only
     def test_no_keeps_a_credential_signed_in_before(
         self, fake, aws_dir, browser
     ):
@@ -1400,6 +1420,7 @@ class TestIdentityChange:
         assert fake.credential(BOB_NAME).status == 'active'
         assert 'credential/logout' not in [m for m, _ in fake.calls]
 
+    @pytest.mark.fake_only
     def test_failed_sign_out_after_no_exits_1(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1429,6 +1450,7 @@ class TestIdentityChange:
         assert fake.credential(ALICE).status == 'active'
         assert 'Kept' not in capsys.readouterr().out
 
+    @pytest.mark.fake_only
     def test_without_a_terminal_a_credential_in_use_stays(
         self, fake, aws_dir, browser
     ):
@@ -1438,6 +1460,7 @@ class TestIdentityChange:
         assert fake.credential(BOB_NAME).status == 'active'
         assert 'credential/logout' not in [m for m, _ in fake.calls]
 
+    @pytest.mark.fake_only
     def test_same_identity_refreshes_without_asking(
         self, fake, aws_dir, browser
     ):
@@ -1451,6 +1474,8 @@ class TestIdentityChange:
         assert read_config(aws_dir) == config
         assert 'credential/logout' not in [m for m, _ in fake.calls]
 
+    # The stub can't sign in as a principal with control characters.
+    @pytest.mark.fake_only
     def test_control_characters_are_stripped_from_principals(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1459,6 +1484,7 @@ class TestIdentityChange:
         assert f'use {BOB}[2K  instead?' in ask.call_args[0][0]
         assert f'Signed in as {BOB}[2K \n' in capsys.readouterr().out
 
+    @pytest.mark.fake_only
     def test_a_signed_out_credential_a_profile_names_still_asks(
         self, fake, aws_dir, browser
     ):
@@ -1469,6 +1495,7 @@ class TestIdentityChange:
         assert ask.called
         assert self.profile_names(aws_dir)['dev'] == ALICE
 
+    @pytest.mark.fake_only
     def test_a_credential_credential_daemon_lost_still_asks(
         self, fake, aws_dir, browser
     ):
@@ -1480,6 +1507,7 @@ class TestIdentityChange:
         assert ALICE in ask.call_args[0][0]
         assert self.profile_names(aws_dir)['dev'] == ALICE
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('principal', [None, '', 7])
     def test_a_row_that_doesnt_say_who_still_asks(
         self, fake, aws_dir, browser, principal
@@ -1494,6 +1522,7 @@ class TestIdentityChange:
         assert self.profile_names(aws_dir)['dev'] == ALICE
         assert_cleared(fake, BOB_NAME)
 
+    @pytest.mark.fake_only
     def test_a_row_that_doesnt_say_who_without_a_terminal_is_a_no(
         self, fake, aws_dir, browser
     ):
@@ -1519,6 +1548,7 @@ class TestIdentityChange:
 
 
 class TestNamedByIdentity:
+    @pytest.mark.fake_only
     def test_a_name_clash_with_another_identity_needs_approval(
         self, fake, aws_dir, browser
     ):
@@ -1661,6 +1691,7 @@ class TestNamedByIdentity:
         )
 
 
+@pytest.mark.fake_only
 class TestLeftoverCredential:
     """A signed-out credential a failed sign-in left.
 
@@ -1719,6 +1750,7 @@ class TestLeftoverCredential:
         assert config.count(f'credential_daemon = {BOB_NAME}\n') == 1
 
 
+@pytest.mark.fake_only
 class TestCredentialDaemonErrors:
     """The credential daemon's error reaches the customer when credential/list
     fails."""
@@ -1770,6 +1802,7 @@ class TestWhereTheCredentialDaemonDoesntRun:
         ):
             yield
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'config, environ, way_out',
         [
@@ -1920,6 +1953,7 @@ class TestSsoProfileWithoutRole:
         with fetch, sign_in_uri, auth_code:
             return login(fake, profile='ci', return_rc=True, **kwargs)
 
+    @pytest.mark.fake_only
     def test_files_without_the_question(self, fake, aws_dir, capsys):
         write_config(aws_dir, self.CONFIG)
         for _ in range(2):
@@ -1939,6 +1973,7 @@ class TestSsoProfileWithoutRole:
             method == 'credential/bootstrap' for method, _ in fake.calls
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('stopped', [False, True])
     def test_its_credential_daemon_is_left_alone(self, fake, aws_dir, stopped):
         # aws sso login wrote it: sso.acme is the session's credential,
@@ -1970,6 +2005,7 @@ class TestSsoProfileWithoutRole:
         assert rc == 0
         assert 'Note:' not in capsys.readouterr().err
 
+    @pytest.mark.fake_only
     def test_a_stopped_daemon_doesnt_fail_it(self, fake, aws_dir):
         # The checks before the prompts agree with the storage question.
         write_config(aws_dir, self.CONFIG)
@@ -1978,6 +2014,7 @@ class TestSsoProfileWithoutRole:
         assert rc == 0
         assert f'login_session = {DEFAULT_PRINCIPAL}' in read_config(aws_dir)
 
+    @pytest.mark.fake_only
     def test_daemon_from_the_variable_is_refused(self, fake, aws_dir, browser):
         write_config(aws_dir, self.CONFIG)
         before = read_config(aws_dir)
@@ -2081,6 +2118,7 @@ class TestRedirectPort:
         ]
         return params['provider']
 
+    @pytest.mark.fake_only
     def test_goes_to_credential_daemon(self, fake, aws_dir, browser):
         with socket.socket() as probe:
             probe.bind(('127.0.0.1', 0))
@@ -2089,10 +2127,12 @@ class TestRedirectPort:
         assert self.bootstrap_provider(fake)['callback_port'] == port
         assert fake.credential('login.123456789012-role-Admin') is not None
 
+    @pytest.mark.fake_only
     def test_left_out_without_the_flag(self, fake, aws_dir, browser):
         login(fake, storage_answer=True)
         assert 'callback_port' not in self.bootstrap_provider(fake)
 
+    @pytest.mark.fake_only
     def test_left_out_with_remote(self, fake, aws_dir, capsys):
         # A remote sign-in has no redirect to listen for.
         login(
@@ -2103,6 +2143,7 @@ class TestRedirectPort:
         )
         assert 'callback_port' not in self.bootstrap_provider(fake)
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('port', ['80', '1023'])
     @pytest.mark.parametrize(
         'config, environ',
@@ -2138,6 +2179,7 @@ class TestRedirectPort:
         assert fake.calls == []
         assert not browser.called
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'config',
         [
@@ -2178,6 +2220,7 @@ class TestRedirectPort:
         assert not browser.called
         assert read_config(aws_dir) == config
 
+    @pytest.mark.fake_only
     def test_below_1024_skips_the_storage_question(self, fake, aws_dir):
         # The credential daemon can't sign in on that port, so the undecided
         # profile signs in with files, and its answer stays unsaved.
@@ -2236,6 +2279,7 @@ class TestRedirectPort:
             '65535.'
         )
 
+    @pytest.mark.fake_only
     def test_remote_ignores_the_port(self, fake, aws_dir):
         # A remote sign-in sends no port, so none is checked.
         login(
@@ -2247,6 +2291,7 @@ class TestRedirectPort:
         assert fake.credential('login.123456789012-role-Admin') is not None
 
 
+@pytest.mark.fake_only
 class TestRemote:
     def test_prints_the_url_and_reads_the_code(
         self, fake, aws_dir, browser, capsys
@@ -2257,7 +2302,7 @@ class TestRemote:
         )
         assert not browser.called
         out = capsys.readouterr().out
-        assert 'https://us-west-2.signin.credential-daemon.invalid/' in out
+        assert fake.sign_in_origin('us-west-2') in out
         # The prompt the file sign-in shows.
         read_input.assert_called_once_with(REMOTE_PROMPT)
         assert fake.credential('login.123456789012-role-Admin') is not None
@@ -2363,6 +2408,7 @@ class TestRemote:
 
 
 class TestSignInWithoutAURL:
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('url', [None, '', 5, {'a': 1}, '\x1b'])
     @pytest.mark.parametrize(
         'kind, remote',
@@ -2551,6 +2597,7 @@ class TestRefusals:
         assert fake.credential('work').kind == kind
         assert read_config(aws_dir) == config
 
+    @pytest.mark.fake_only
     def test_an_approval_shows_the_credential_daemons_instructions(
         self, fake, aws_dir, browser
     ):
@@ -2575,6 +2622,7 @@ class TestRefusals:
         )
         assert read_config(aws_dir) == ''
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('name', [None, 'bad name\x1b[2J'])
     def test_an_error_without_a_usable_name_is_credential_daemons(
         self, fake, aws_dir, browser, name
@@ -2589,6 +2637,7 @@ class TestRefusals:
         assert e.value.__cause__.code == code
         assert read_config(aws_dir) == ''
 
+    @pytest.mark.fake_only
     def test_other_errors_are_shown_as_credential_daemon_sent_them(
         self, fake, aws_dir, browser
     ):
@@ -2608,6 +2657,7 @@ class TestRefusals:
             in read_config(aws_dir)
         )
 
+    @pytest.mark.fake_only
     def test_the_check_before_prompts_lists_once(self, fake, aws_dir):
         # The sign-in uses the rows the access-key check read before the
         # prompts, so credential/list runs once.
@@ -2620,6 +2670,7 @@ class TestRefusals:
             'credential/bootstrap'
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'name', ['keys.ci', 'sso.acme', 'login.123456789012-role-Admin']
     )
@@ -3073,6 +3124,7 @@ class TestMovingBack:
             ''',
         )
 
+    @pytest.mark.fake_only
     def test_a_session_moves_back_and_is_signed_out(
         self, fake, aws_dir, capsys
     ):
@@ -3090,6 +3142,7 @@ class TestMovingBack:
             in capsys.readouterr().out
         )
 
+    @pytest.mark.fake_only
     def test_a_name_the_daemon_doesnt_have_moves_back(
         self, fake, aws_dir, capsys
     ):
@@ -3113,6 +3166,7 @@ class TestMovingBack:
         assert 'credential_daemon' not in config
         assert f'login_session = {OLD_SESSION}' in config
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('name', ['ci', 'keys.ci', 'login.ci'])
     @pytest.mark.parametrize('tty', [True, False])
     @pytest.mark.parametrize('from_env', [False, True])
@@ -3173,6 +3227,7 @@ class TestMovingBack:
         cache = aws_dir / 'cache'
         assert not cache.exists() or not os.listdir(cache)
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('kind', [KIND_IAM_USER, KIND_LOGIN])
     def test_an_absent_daemon_moves_back_without_asking_it(
         self, fake, aws_dir, capsys, kind
@@ -3201,6 +3256,7 @@ class TestMovingBack:
             "clear credential 'ci' there.\n"
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('link', ['none', 'dangling'])
     @pytest.mark.parametrize('kind', [KIND_IAM_USER, KIND_LOGIN])
     def test_default_discovery_finds_an_absent_daemon_on_move_back(
@@ -3231,6 +3287,7 @@ class TestMovingBack:
             "of this container), clear credential 'ci' there.\n"
         )
 
+    @pytest.mark.fake_only
     def test_where_the_daemon_doesnt_run_the_move_back_warns(
         self, fake, aws_dir, capsys
     ):
@@ -3257,6 +3314,7 @@ class TestMovingBack:
             'credential daemon runs.\n'
         )
 
+    @pytest.mark.fake_only
     def test_where_the_daemon_doesnt_run_its_socket_isnt_needed(
         self, fake, aws_dir, capsys
     ):
@@ -3284,6 +3342,7 @@ class TestMovingBack:
             'credential daemon runs.\n'
         )
 
+    @pytest.mark.fake_only
     def test_a_daemon_that_stops_after_the_check_still_fails_the_clear(
         self, fake, aws_dir, capsys
     ):
@@ -3308,6 +3367,7 @@ class TestMovingBack:
             "running. It's still there as credential 'ci'."
         ) in err
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('kind', ['stopped', 'hung', 'untrusted'])
     def test_a_daemon_that_is_there_but_down_refuses_before_the_sign_in(
         self, fake, aws_dir, browser, kind
@@ -3365,6 +3425,7 @@ class TestMovingBack:
         assert read_config(aws_dir) == config
         assert fake.credential('ci').kind == KIND_IAM_USER
 
+    @pytest.mark.fake_only
     def test_another_list_failure_refuses_before_the_sign_in(
         self, fake, aws_dir, browser
     ):
@@ -3379,6 +3440,7 @@ class TestMovingBack:
         assert [m for m, _ in fake.calls] == ['credential/list']
         assert read_config(aws_dir) == config
 
+    @pytest.mark.fake_only
     def test_where_the_daemon_doesnt_run_nothing_is_asked(self, fake, aws_dir):
         # As an AWS CLI without credential daemon support: nothing to
         # refuse, and nothing is sent.
@@ -3396,6 +3458,7 @@ class TestMovingBack:
             )
         assert fake.calls == []
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'source', ['aws_roles_anywhere', 'static_secret', 'unsupported']
     )
@@ -3425,6 +3488,7 @@ class TestMovingBack:
         ) in out
         assert 'were deleted' not in out
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('kind', [KIND_LOGIN, 'aws_roles_anywhere'])
     def test_a_credential_another_profile_names_is_kept(
         self, fake, aws_dir, capsys, kind
@@ -3641,12 +3705,14 @@ class TestSignup:
             assert f'credential_daemon = {pointer}' in config
         assert len(list((aws_dir / 'cache').iterdir())) == 1
 
+    @pytest.mark.fake_only
     def test_new_profile_is_not_asked(self, fake, aws_dir, capsys):
         ask, _, rc = self.signup(fake)
         self.assert_signed_in_with_files(fake, aws_dir, ask, rc)
         assert 'credential_storage' not in read_config(aws_dir)
         assert capsys.readouterr().err == ''
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'saved, environ',
         [
@@ -3669,6 +3735,7 @@ class TestSignup:
         assert 'Updated profile dev to use' in out
         assert err == ''
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'saved, environ',
         [
@@ -3695,6 +3762,7 @@ class TestSignup:
         assert 'credential daemon' not in out
         assert err == ''
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'source',
         [
@@ -3733,6 +3801,7 @@ class TestSignup:
         assert 'credential daemon' not in out
         assert err == ''
 
+    @pytest.mark.fake_only
     def test_the_workaround_line_stays(self, fake, aws_dir):
         # Nothing moves out of the credential daemon, so the line for older
         # tools stays with credential_daemon.
@@ -3753,6 +3822,7 @@ class TestSignup:
         assert workaround in read_config(aws_dir)
         assert fake.credential(BOB_NAME).status != NO_SESSION
 
+    @pytest.mark.fake_only
     def test_access_keys_in_the_credential_daemon_sign_in_with_files(
         self, fake, aws_dir
     ):
@@ -3773,6 +3843,7 @@ class TestSignup:
             fake, aws_dir, ask, rc, pointer='keys.ci'
         )
 
+    @pytest.mark.fake_only
     def test_access_keys_in_the_profile_are_still_refused(self, fake, aws_dir):
         # As on any profile, keys in it would win over login_session, so
         # signup refuses them before the browser opens, credential_daemon
@@ -3798,6 +3869,7 @@ class TestSignup:
         assert fake.calls == []
         assert read_config(aws_dir) == config
 
+    @pytest.mark.fake_only
     def test_a_failing_credential_daemon_is_not_asked(self, fake, aws_dir):
         # Nothing is sent, so a list that would fail doesn't matter.
         fake.seed('custom', kind=KIND_IAM_USER)

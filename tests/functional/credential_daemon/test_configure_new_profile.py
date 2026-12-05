@@ -142,6 +142,7 @@ def assert_nothing_written(home, config=''):
 
 
 class TestNewProfile:
+    @pytest.mark.fake_only
     def test_yes_stores_the_keys_in_one_config_write(self, fake, home, capsys):
         ask = configure(fake, answer=True, **new_keys(region='us-west-2'))
         assert ask.call_args[0][0] == (
@@ -167,6 +168,7 @@ class TestNewProfile:
         assert out.out.endswith('Stored in the credential daemon.\n')
         assert out.err == PREVIEW_LINE
 
+    @pytest.mark.fake_only
     def test_store_sends_the_keys_region_and_creator(self, fake, home):
         configure(fake, answer=True, **new_keys(region='eu-west-1'))
         (params,) = bootstraps(fake)
@@ -178,6 +180,7 @@ class TestNewProfile:
         )
         assert params['provider']['region'] == 'eu-west-1'
 
+    @pytest.mark.fake_only
     def test_no_region_stores_with_us_east_1(self, fake, home):
         configure(fake, answer=True, **new_keys())
         (params,) = bootstraps(fake)
@@ -205,6 +208,7 @@ class TestNewProfile:
             'credential_daemon = keys.default\n'
         )
 
+    @pytest.mark.fake_only
     def test_profile_name_is_cleaned_in_the_credential_name(self, fake, home):
         configure(fake, profile='me@corp', answer=True, **new_keys())
         (params,) = bootstraps(fake)
@@ -221,6 +225,7 @@ class TestNewProfile:
         assert credentials.method == 'credential-daemon'
         assert credentials.access_key != ACCESS_KEY
 
+    @pytest.mark.fake_only
     def test_no_writes_the_files_and_saves_the_answer(
         self, fake, home, capsys
     ):
@@ -239,6 +244,7 @@ class TestNewProfile:
             '~/.aws/credentials.\n'
         )
 
+    @pytest.mark.fake_only
     def test_no_terminal_writes_the_files_without_asking(
         self, fake, home, capsys
     ):
@@ -249,6 +255,7 @@ class TestNewProfile:
         assert fake.calls == []
         assert capsys.readouterr().err == ''
 
+    @pytest.mark.fake_only
     def test_no_daemon_writes_the_files_without_asking(
         self, fake, home, capsys
     ):
@@ -258,12 +265,14 @@ class TestNewProfile:
         assert SECRET_KEY in read(home, 'credentials')
         assert 'credential_storage' not in read(home, 'config')
 
+    @pytest.mark.fake_only
     def test_ctrl_d_at_the_question_writes_nothing(self, fake, home):
         with pytest.raises(KeyboardInterrupt):
             configure(fake, answer=EOFError(), **new_keys())
         assert bootstraps(fake) == []
         assert_nothing_written(home)
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'values',
         [
@@ -307,6 +316,7 @@ class TestNewProfile:
 
 
 class TestStoreFails:
+    @pytest.mark.fake_only
     def test_a_refused_store_saves_nothing(self, fake, home):
         fake.fail_next(
             'credential/bootstrap', 'CONFIG_DRIFTED', 'config drifted'
@@ -332,6 +342,7 @@ class TestStoreFails:
         assert str(e.value).endswith(NOT_STORED)
         assert_nothing_written(home)
 
+    @pytest.mark.fake_only
     def test_a_name_already_there_is_refused_before_the_store(
         self, fake, home
     ):
@@ -345,6 +356,7 @@ class TestStoreFails:
         assert bootstraps(fake) == []
         assert_nothing_written(home)
 
+    @pytest.mark.fake_only
     def test_a_name_stored_since_the_list_is_refused_the_same_way(
         self, fake, home
     ):
@@ -354,6 +366,7 @@ class TestStoreFails:
         assert 'already has a credential named' in str(e.value)
         assert_nothing_written(home)
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'error, raised',
         [
@@ -402,6 +415,7 @@ def store_then_fail(error):
     return mock.patch.object(CredentialDaemonClient, 'store_keys', store)
 
 
+@pytest.mark.fake_only
 class TestStoreInterrupted:
     def assert_left_stored(self, fake, home):
         assert fake.credential('keys.ci') is not None
@@ -434,6 +448,7 @@ class TestStoreInterrupted:
         self.assert_left_stored(fake, home)
 
 
+@pytest.mark.fake_only
 class TestExistingProfile:
     def test_keys_in_files_are_replaced_as_before_without_a_terminal(
         self, fake, home

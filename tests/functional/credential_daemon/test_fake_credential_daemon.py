@@ -236,6 +236,7 @@ class TestSocket:
         assert stat.S_IMODE(socket_mode) == 0o600
         assert stat.S_IMODE(dir_mode) == 0o700
 
+    @pytest.mark.fake_only
     def test_refuses_a_shared_directory(self, sock_dir):
         shared = sock_dir / 'shared'
         shared.mkdir()
@@ -245,10 +246,12 @@ class TestSocket:
                 socket_path=str(shared / 'credsd.sock')
             ).start()
 
+    @pytest.mark.fake_only
     def test_refuses_to_replace_a_running_daemon(self, fake):
         with pytest.raises(RuntimeError):
             FakeCredentialDaemon(socket_path=fake.socket_path).start()
 
+    @pytest.mark.fake_only
     def test_replaces_a_stale_socket(self, sock_dir):
         directory = sock_dir / 'private'
         directory.mkdir(mode=0o700)
@@ -260,6 +263,7 @@ class TestSocket:
             with RawClient(fake.socket_path) as client:
                 assert client.call('system/health')['protocol'] == 1
 
+    @pytest.mark.fake_only
     def test_serve_forever_after_start(self):
         fake = FakeCredentialDaemon().start()
         thread = threading.Thread(target=fake.serve_forever, daemon=True)
@@ -270,6 +274,7 @@ class TestSocket:
         thread.join(SCRIPTED_CALL_TIMEOUT)
         assert not thread.is_alive()
 
+    @pytest.mark.fake_only
     def test_stop_removes_the_socket(self):
         fake = FakeCredentialDaemon().start()
         path = fake.socket_path
@@ -306,6 +311,8 @@ class TestStaticKeys:
         assert result['credential'] == 'ci'
         assert result['status'] == 'imported'
 
+    # Compares the fake's own credential objects.
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('kind', [KIND_IAM_USER, KIND_LOGIN])
     def test_import_skips_a_name_that_exists(self, fake, client, kind):
         fake.seed('ci', kind=kind)
@@ -318,6 +325,8 @@ class TestStaticKeys:
         # Nothing is stored or replaced.
         assert fake.credential('ci') is before
 
+    # credsd's list doesn't show an MFA device.
+    @pytest.mark.fake_only
     def test_import_drops_the_mfa_device(self, fake, client):
         # As credsd's ImportProfile does, with no error.
         result = import_keys(client, mfa_serial=SERIAL, duration_seconds=1)
@@ -333,6 +342,7 @@ class TestStaticKeys:
         )
         assert error.data_code == 'REAUTH_REQUIRED'
 
+    @pytest.mark.fake_only
     def test_mfa_session_is_served_until_it_expires(self, fake, client):
         bootstrap_keys(client, mfa_serial=SERIAL, duration_seconds=900)
         seen = []
@@ -353,6 +363,7 @@ class TestStaticKeys:
         )
         assert error.data_code == 'REAUTH_REQUIRED'
 
+    @pytest.mark.fake_only
     def test_mfa_code_is_redacted_from_recorded_calls(self, fake, client):
         bootstrap_keys(client, mfa_serial=SERIAL)
         mfa_login(client)
@@ -430,6 +441,7 @@ class TestStaticKeys:
         assert client.call(LOGIN_METHOD, {'credential': 'dev'}) == {}
         assert fake.credential('dev').principal == fake.next_principal
 
+    @pytest.mark.fake_only
     def test_login_on_an_sso_credential_renews_it_unattended(
         self, fake, client
     ):
@@ -521,6 +533,7 @@ class TestStaticKeys:
                 )
             assert e.value.code == -32602
 
+    @pytest.mark.fake_only
     def test_backing_profile_supplies_the_credentials(
         self, tmp_path, monkeypatch
     ):
@@ -562,12 +575,14 @@ class TestStaticKeys:
         import_keys(client, region='no_network')
         assert fake.credential('ci') is not None
 
+    @pytest.mark.fake_only
     def test_secrets_are_redacted_from_recorded_calls(self, fake, client):
         import_keys(client)
         method, params = fake.calls[-1]
         assert method == 'credential/import'
         assert params['secret_access_key'] == '<redacted>'
 
+    @pytest.mark.fake_only
     def test_iam_user_bootstrap_stores_a_new_name(self, fake, client):
         assert bootstrap_keys(client, mfa_serial=SERIAL) == {}
         credential = fake.credential('ci')
@@ -590,6 +605,7 @@ class TestStaticKeys:
         # Nothing changes until it's approved.
         assert fake.credential('ci') is before
 
+    @pytest.mark.fake_only
     def test_approved_iam_user_bootstrap_replaces_the_keys(self, fake, client):
         import_keys(client)
         # Keys of another IAM user.
@@ -603,6 +619,7 @@ class TestStaticKeys:
         error = domain_error(bootstrap_keys, client)
         assert error.data_code == 'APPROVAL_REQUIRED'
 
+    @pytest.mark.fake_only
     def test_approval_is_for_the_same_params_only(self, fake, client):
         import_keys(client)
         # Keys of another IAM user.
@@ -613,6 +630,7 @@ class TestStaticKeys:
         assert error.data_code == 'APPROVAL_REQUIRED'
         assert fake.credential('ci').secrets['secret_access_key'] != NEW_SECRET
 
+    @pytest.mark.fake_only
     def test_approve_over_rpc(self, fake, client):
         import_keys(client)
         # Keys of another IAM user.
@@ -675,6 +693,7 @@ class TestStaticKeys:
             bootstrap_keys(client, session_token='x')
         assert e.value.code == -32602
 
+    @pytest.mark.fake_only
     def test_iam_user_bootstrap_keys_are_redacted(self, fake, client):
         bootstrap_keys(client)
         [(method, params)] = fake.calls
@@ -835,6 +854,8 @@ class TestTags:
 
 
 class TestLogout:
+    # credsd's list doesn't show the principal it keeps.
+    @pytest.mark.fake_only
     def test_logout_keeps_the_entry_and_principal(self, fake, client):
         login(client)
         client.call('credential/logout', {'credential': 'dev'})
@@ -867,12 +888,14 @@ class TestLogout:
         result = client.call('credential/logout', {'credential': 'acme'})
         assert result == {'signed_out': True, 'provider': 'ended'}
 
+    @pytest.mark.fake_only
     def test_sso_logout_whose_token_sso_rejected(self, fake, client):
         fake.seed('acme', kind=KIND_SSO)
         fake.set_sso_logout('token_rejected')
         result = client.call('credential/logout', {'credential': 'acme'})
         assert result == {'signed_out': True, 'provider': 'token_rejected'}
 
+    @pytest.mark.fake_only
     def test_failed_sso_logout_says_where_to_sign_out(self, fake, client):
         # The local session is still deleted.
         credential = fake.seed('acme', kind=KIND_SSO)
@@ -889,6 +912,7 @@ class TestLogout:
         }
         assert fake.credential('acme').status == NO_SESSION
 
+    @pytest.mark.fake_only
     def test_failed_sso_logout_names_the_credentials_start_url(
         self, fake, client
     ):
@@ -905,6 +929,7 @@ class TestLogout:
             'start_url': 'https://acme.awsapps.com/start',
         }
 
+    @pytest.mark.fake_only
     def test_sso_logout_of_a_signed_out_session_sends_nothing(
         self, fake, client
     ):
@@ -913,6 +938,7 @@ class TestLogout:
         result = client.call('credential/logout', {'credential': 'acme'})
         assert result == {'signed_out': False, 'provider': 'none'}
 
+    @pytest.mark.fake_only
     def test_reset_ends_sso_sessions_again(self, fake, client):
         fake.set_sso_logout('failed')
         fake.reset()
@@ -920,6 +946,7 @@ class TestLogout:
         result = client.call('credential/logout', {'credential': 'acme'})
         assert result['provider'] == 'ended'
 
+    @pytest.mark.fake_only
     def test_unknown_sso_logout_result(self, fake):
         with pytest.raises(ValueError):
             fake.set_sso_logout('local_only')
@@ -1008,6 +1035,7 @@ class TestLogin:
         assert 'name' not in result
         assert result['provenance'] == 'cached_shared'
 
+    @pytest.mark.fake_only
     def test_listens_on_the_callback_port(self):
         port = free_port()
         with FakeCredentialDaemon(signin='manual') as fake:
@@ -1207,6 +1235,7 @@ class TestLogin:
         assert 'creator' not in rows[0]
         assert fake.approval_requests() == []
 
+    @pytest.mark.fake_only
     def test_remote_sign_in_reads_the_code(self, client):
         def paste(client, notification):
             if notification['type'] == 'authorize_code':
@@ -1218,6 +1247,7 @@ class TestLogin:
         assert 'devtools%2Fcross-device' in url
         assert 'v1%2Fsessions%2Fconfirmation' in url
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'code, message',
         [
@@ -1240,6 +1270,7 @@ class TestLogin:
         assert [n['type'] for n in client.notifications] == ['authorize_code']
         assert fake.credential('dev') is None
 
+    @pytest.mark.fake_only
     def test_remote_sign_in_refuses_a_callback_port(self, client):
         error = domain_error(login, client, remote=True, callback_port=8400)
         assert error.data_code == 'PROVIDER_UNAVAILABLE'
@@ -1252,6 +1283,7 @@ class TestLogin:
             login(client, redirect_port=8400)
         assert e.value.code == -32602
 
+    @pytest.mark.fake_only
     def test_remote_code_is_redacted(self, fake, client):
         def paste(client, notification):
             if notification['type'] == 'authorize_code':
@@ -1260,6 +1292,7 @@ class TestLogin:
         login(client, remote=True, on_notification=paste)
         assert 'abc123' not in repr(fake.calls)
 
+    @pytest.mark.fake_only
     def test_manual_sign_in_waits_until_completed(self):
         with FakeCredentialDaemon(signin='manual') as fake:
             with RawClient(fake.socket_path) as client:
@@ -1281,12 +1314,14 @@ class TestLogin:
                     assert completed == {'completed': 1}
                 assert client.wait_for(request_id)['credential'] == 'dev'
 
+    @pytest.mark.fake_only
     def test_sign_in_times_out(self):
         with FakeCredentialDaemon(signin='manual', auth_timeout=0.2) as fake:
             with RawClient(fake.socket_path) as client:
                 error = domain_error(login, client)
         assert error.data_code == 'AUTH_TIMEOUT'
 
+    @pytest.mark.fake_only
     def test_hanging_up_cancels_the_sign_in(self):
         with FakeCredentialDaemon(signin='manual') as fake:
             client = RawClient(fake.socket_path)
@@ -1300,6 +1335,7 @@ class TestLogin:
             eventually(lambda: fake.waiting_signins() == [])
             assert fake.credential('dev') is None
 
+    @pytest.mark.fake_only
     def test_expired_session_needs_a_new_sign_in(self, fake, client):
         login(client)
         fake.expire('dev')
@@ -1310,6 +1346,7 @@ class TestLogin:
         [row] = client.call('credential/list')['credentials']
         assert row['status'] == EXPIRED
 
+    @pytest.mark.fake_only
     def test_injected_failure(self, fake, client):
         login(client)
         fake.fail_next('credential/get', 'PROVIDER_UNAVAILABLE')
@@ -1319,6 +1356,7 @@ class TestLogin:
         assert error.data_code == 'PROVIDER_UNAVAILABLE'
         assert client.call('credential/get', {'credential': 'dev'})['material']
 
+    @pytest.mark.fake_only
     def test_config_that_doesnt_validate_refuses_reads(self, fake, client):
         login(client)
         fake.set_config_invalid('bad tag key')
@@ -1341,6 +1379,7 @@ class TestLogin:
         fake.reset()
         assert client.call('credential/list') == {'credentials': []}
 
+    @pytest.mark.fake_only
     def test_mock_controls_over_the_socket(self, client):
         client.call('mock/set_principal', {'principal': BOB})
         assert login(client)['identity']['arn'] == BOB
@@ -1440,6 +1479,8 @@ class TestLoginByIdentity:
         ]
         assert fake.approval_requests() == []
 
+    # Compares the fake's own credential objects.
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('status', [ACTIVE, NO_SESSION])
     def test_same_identity_refreshes_in_place(self, fake, client, status):
         name = f'login.{DEFAULT_ACCOUNT_ID}-role-Admin'
@@ -1510,6 +1551,7 @@ class TestLoginByIdentity:
             )
         assert e.value.code == -32602
 
+    @pytest.mark.fake_only
     def test_manual_sign_in_waits_under_the_prefix(self):
         with FakeCredentialDaemon(signin='manual') as fake:
             with RawClient(fake.socket_path) as client:
@@ -1612,6 +1654,7 @@ class TestSso:
         assert notification['type'] == 'device_code'
         assert notification['user_code']
 
+    @pytest.mark.fake_only
     def test_listens_on_the_callback_port(self):
         port = free_port()
         with FakeCredentialDaemon(signin='manual') as fake:

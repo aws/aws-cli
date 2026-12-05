@@ -26,13 +26,23 @@ class RawRpcError(Exception):
 
 class RawClient:
     def __init__(self, socket_path, timeout=SCRIPTED_CALL_TIMEOUT):
-        self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self._sock.settimeout(timeout)
-        self._sock.connect(socket_path)
-        self._rfile = self._sock.makefile('rb')
+        self._socket_path = socket_path
+        self._timeout = timeout
+        self._connect()
         self._next_id = 0
         # Every notifications/progress received, in order.
         self.notifications = []
+
+    def _connect(self):
+        self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self._sock.settimeout(self._timeout)
+        self._sock.connect(self._socket_path)
+        self._rfile = self._sock.makefile('rb')
+
+    def reconnect(self):
+        """Close this connection and open a new one to the same socket."""
+        self.close()
+        self._connect()
 
     def send(self, message):
         self.send_raw(json.dumps(message).encode('utf-8') + b'\n')

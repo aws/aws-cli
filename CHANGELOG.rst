@@ -2,6 +2,29 @@
 CHANGELOG
 =========
 
+2.43.3
+======
+
+* api-change:``efs``: We are changing the encryption controls for new file systems to always create encrypted file systems. Starting in December 2026, all new file systems created will be encrypted.
+* api-change:``quicksight``: Adds support for new capability configurations.
+* api-change:``marketplace-catalog``: This release enhances the ListEntities API to support new filter value of Amend for TargetAgreementIntent for the Offer entity type.
+* api-change:``invoicing``: Add Zip as an AWS-supported 3rd party procurement portal.
+* api-change:``wickr``: Adds support for tagging AWS Wickr networks through the Wickr Admin SDK, including tag-on-create and operations to add, remove, and list resource tags.
+* api-change:``customer-profiles``: Amazon Connect Customer Profiles now supports domain replication for Amazon Connect Global Resiliency. Use CreateDomainReplicaDefinition, GetDomainReplicaDefinition, UpdateDomainReplicaDefinition, and ListDomainReplicaDefinitions to replicate a domain's configuration to the paired Region.
+* api-change:``connecthealth``: Documentation update for EncounterContext.unstructuredContext. The description now covers its two uses, background context the service uses to generate the clinical documentation after the session, and the optional periodontal exam setup block for real-time periodontal chart events (preview).
+* api-change:``connect``: Updating workspace visibility in docs for end customer workspace launch
+* api-change:``appfabric``: Documentation update release for AWS service
+* api-change:``controlcatalog``: Documentation update release for AWS service
+* api-change:``partnercentral-analytics``: This release adds the Partner Central Analytics API. AWS Partners can create and manage data subscriptions that deliver Partner Central analytics datasets to an Amazon S3 bucket they own.
+* api-change:``marketplace-reporting``: This release adds data subscription APIs to Marketplace Reporting. Sellers can create and manage subscriptions that deliver their marketplace reporting datasets to an Amazon S3 bucket they own.
+* api-change:``groundstation``: Documentation update release for AWS service
+* bugfix:HTTP: Fixes a regression where a non-streaming response with fewer bytes than its ``Content-Length`` was accepted as complete instead of being retried. A connection dropped while reading such a response could cause a command to succeed with missing or empty output.
+* api-change:``medical-imaging``: Documentation update release for AWS service
+* bugfix:amplifygen3: Fix amplifygen3 telemetry TLS verification for Linux installer builds
+* api-change:``medialive``: AWS Elemental MediaLive adds a visibility mask (Vmask) profile with presets for Irdeto AB watermarking on CMAF Ingest and MediaPackage v2 outputs, adds frequency mode and initial offset controls to the Custom profile, and adds support for Dolby Vision profile 8.4 (HLG) in H.265 outputs.
+* api-change:``application-insights``: Documentation update release for AWS service
+
+
 2.43.2
 ======
 

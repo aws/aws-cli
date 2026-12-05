@@ -16,6 +16,7 @@ import threading
 from typing import Optional
 
 import urllib3
+from botocore.httpsession import get_cert_path
 
 from awscli.customizations.amplifygen3.telemetry.metric import Metric
 
@@ -27,8 +28,14 @@ class TelemetryTransport:
     READ_TIMEOUT: float = 0.15
     MAX_PAYLOAD_BYTES: int = 10240
 
-    def __init__(self, endpoint_url: Optional[str] = None):
+    def __init__(
+        self,
+        endpoint_url: Optional[str] = None,
+        ca_bundle: Optional[str] = None,
+    ):
         self._endpoint_url = endpoint_url
+        # Use the session's ca_bundle, else the bundle the CLI ships
+        self._ca_certs = get_cert_path(ca_bundle or True)
 
     def emit(self, metric: Metric) -> None:
         if self._endpoint_url is None:
@@ -67,6 +74,8 @@ class TelemetryTransport:
     def _send(self, payload: bytes) -> None:
         try:
             http = urllib3.PoolManager(
+                cert_reqs='CERT_REQUIRED',
+                ca_certs=self._ca_certs,
                 timeout=urllib3.Timeout(
                     connect=self.CONNECT_TIMEOUT,
                     read=self.READ_TIMEOUT,

@@ -12,16 +12,20 @@
 # language governing permissions and limitations under the License.
 import contextlib
 import datetime
+import io
 import json
 
 import botocore.endpoint
+import pytest
 from botocore.awsrequest import AWSRequest
 from botocore.config import Config
 from botocore.credentials import _ResilientRefreshableCredentials
 from botocore.exceptions import ClientError
 from botocore.retries import standard
+from urllib3.response import HTTPResponse
 
-from tests import BaseSessionTest, ClientHTTPStubber, create_session, mock
+from tests import BaseSessionTest, ClientHTTPStubber, mock
+from tests.functional.botocore import create_session
 from tests.functional.botocore.test_useragent import (
     get_captured_ua_strings,
     parse_registered_feature_ids,
@@ -434,17 +438,13 @@ class TestMaxAttemptsInRequestHeader(BaseSessionTest):
 
     def test_max_present_on_initial_attempt(self):
         for retry_mode in RETRY_MODES:
-            config = Config(
-                retries={'mode': retry_mode, 'max_attempts': 3}
-            )
+            config = Config(retries={'mode': retry_mode, 'max_attempts': 3})
             headers = self._sdk_request_headers(config, [200])
             self.assertEqual(headers, [b'attempt=1; max=3'])
 
     def test_max_consistent_across_retries(self):
         for retry_mode in RETRY_MODES:
-            config = Config(
-                retries={'mode': retry_mode, 'max_attempts': 3}
-            )
+            config = Config(retries={'mode': retry_mode, 'max_attempts': 3})
             headers = self._sdk_request_headers(config, [500, 500, 200])
             self.assertEqual(len(headers), 3)
             for header in headers:
@@ -662,3 +662,50 @@ class TestInvalidCredentialRetry(BaseRetryTest):
             self.assertEqual(len(http_stubber.requests), 1)
             refresh_using.assert_not_called()
             self.assertTrue(credentials.refresh_needed())
+
+
+LIST_TABLES_BODY = b'{"TableNames": ["foo"]}'
+
+
+@pytest.mark.parametrize(
+    'truncated_body',
+    [
+        pytest.param(b'', id='connection-dropped-before-body'),
+        pytest.param(LIST_TABLES_BODY[:10], id='connection-dropped-mid-body'),
+    ],
+)
+def test_retries_truncated_non_streaming_body(truncated_body):
+    bodies = [truncated_body, LIST_TABLES_BODY]
+    urlopen_calls = []
+
+    def urlopen(**kwargs):
+        urlopen_calls.append(kwargs)
+        # Both responses advertise the full length, so the first one is
+        # short. The real urllib3 response decides whether that is an error.
+        return HTTPResponse(
+            body=io.BytesIO(bodies.pop(0)),
+            headers={'Content-Length': str(len(LIST_TABLES_BODY))},
+            status=200,
+            preload_content=False,
+            decode_content=False,
+            enforce_content_length=kwargs['enforce_content_length'],
+        )
+
+    with mock.patch('botocore.httpsession.PoolManager') as pool_manager:
+        connection = pool_manager.return_value.connection_from_url.return_value
+        connection.urlopen.side_effect = urlopen
+        # The client creates its pool manager on construction, so it has to
+        # be created inside the patch.
+        client = create_session().create_client(
+            'dynamodb',
+            'us-west-2',
+            aws_access_key_id='foo',
+            aws_secret_access_key='bar',
+            config=Config(retries={'mode': 'standard'}),
+        )
+        with mock.patch('time.sleep'):
+            response = client.list_tables()
+
+    assert response['TableNames'] == ['foo']
+    assert response['ResponseMetadata']['RetryAttempts'] == 1
+    assert len(urlopen_calls) == 2

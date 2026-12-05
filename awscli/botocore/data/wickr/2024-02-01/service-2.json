@@ -466,7 +466,7 @@
         {"shape":"InternalServerError"},
         {"shape":"RateLimitError"}
       ],
-      "documentation":"<p>Retrieves the OpenID Connect (OIDC) configuration for a Wickr network, including SSO settings and optional token information if access token parameters are provided.</p>",
+      "documentation":"<p>Retrieves the OpenID Connect (OIDC) configuration for a Wickr network, including SSO settings.</p>",
       "readonly":true
     },
     "GetOpentdfConfig":{
@@ -509,6 +509,27 @@
         {"shape":"RateLimitError"}
       ],
       "documentation":"<p>Retrieves detailed information about a specific security group in a Wickr network, including its settings, member counts, and configuration.</p>",
+      "readonly":true
+    },
+    "GetServerlessDataRetentionResources":{
+      "name":"GetServerlessDataRetentionResources",
+      "http":{
+        "method":"GET",
+        "requestUri":"/networks/{networkId}/data-retention-bots/serverless/resources",
+        "responseCode":200
+      },
+      "input":{"shape":"GetServerlessDataRetentionResourcesRequest"},
+      "output":{"shape":"GetServerlessDataRetentionResourcesResponse"},
+      "errors":[
+        {"shape":"ValidationError"},
+        {"shape":"BadRequestError"},
+        {"shape":"ResourceNotFoundError"},
+        {"shape":"ForbiddenError"},
+        {"shape":"UnauthorizedError"},
+        {"shape":"InternalServerError"},
+        {"shape":"RateLimitError"}
+      ],
+      "documentation":"<p>Retrieves the serverless data retention resources configured for a Wickr network, including the Amazon S3 bucket and Amazon Web Services KMS keys.</p>",
       "readonly":true
     },
     "GetUser":{
@@ -699,6 +720,27 @@
       "documentation":"<p>Retrieves a paginated list of security groups in a specified Wickr network. You can sort the results by various criteria.</p>",
       "readonly":true
     },
+    "ListTagsForResource":{
+      "name":"ListTagsForResource",
+      "http":{
+        "method":"GET",
+        "requestUri":"/tags/{arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"ListTagsForResourceRequest"},
+      "output":{"shape":"ListTagsForResourceResponse"},
+      "errors":[
+        {"shape":"ValidationError"},
+        {"shape":"BadRequestError"},
+        {"shape":"ResourceNotFoundError"},
+        {"shape":"ForbiddenError"},
+        {"shape":"UnauthorizedError"},
+        {"shape":"InternalServerError"},
+        {"shape":"RateLimitError"}
+      ],
+      "documentation":"<p>Lists the tags associated with a specified Wickr network.</p>",
+      "readonly":true
+    },
     "ListUsers":{
       "name":"ListUsers",
       "http":{
@@ -719,6 +761,27 @@
       ],
       "documentation":"<p>Retrieves a paginated list of users in a specified Wickr network. You can filter and sort the results based on various criteria such as name, status, or security group membership.</p>",
       "readonly":true
+    },
+    "PutServerlessDataRetentionResources":{
+      "name":"PutServerlessDataRetentionResources",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/networks/{networkId}/data-retention-bots/serverless/resources",
+        "responseCode":200
+      },
+      "input":{"shape":"PutServerlessDataRetentionResourcesRequest"},
+      "output":{"shape":"PutServerlessDataRetentionResourcesResponse"},
+      "errors":[
+        {"shape":"ValidationError"},
+        {"shape":"BadRequestError"},
+        {"shape":"ResourceNotFoundError"},
+        {"shape":"ForbiddenError"},
+        {"shape":"UnauthorizedError"},
+        {"shape":"InternalServerError"},
+        {"shape":"RateLimitError"}
+      ],
+      "documentation":"<p>Configures the serverless data retention resources for a Wickr network, including the Amazon S3 bucket and Amazon Web Services KMS key used to store retained data.</p>",
+      "idempotent":true
     },
     "RegisterOidcConfig":{
       "name":"RegisterOidcConfig",
@@ -779,6 +842,106 @@
         {"shape":"RateLimitError"}
       ],
       "documentation":"<p>Registers and saves OpenTDF configuration for a Wickr network, enabling attribute-based access control for Wickr through an OpenTDF provider.</p>"
+    },
+    "RegisterServerlessDataRetentionPortfolio":{
+      "name":"RegisterServerlessDataRetentionPortfolio",
+      "http":{
+        "method":"POST",
+        "requestUri":"/networks/{networkId}/data-retention-bots/serverless/portfolio",
+        "responseCode":200
+      },
+      "input":{"shape":"RegisterServerlessDataRetentionPortfolioRequest"},
+      "output":{"shape":"RegisterServerlessDataRetentionPortfolioResponse"},
+      "errors":[
+        {"shape":"ValidationError"},
+        {"shape":"BadRequestError"},
+        {"shape":"ResourceNotFoundError"},
+        {"shape":"ForbiddenError"},
+        {"shape":"UnauthorizedError"},
+        {"shape":"InternalServerError"},
+        {"shape":"RateLimitError"}
+      ],
+      "documentation":"<p>Registers a Wickr network for serverless data retention by associating the network with a Service Catalog portfolio, and returns the portfolio identifier.</p>"
+    },
+    "StartServerlessDataRetentionBotDevice":{
+      "name":"StartServerlessDataRetentionBotDevice",
+      "http":{
+        "method":"POST",
+        "requestUri":"/networks/{networkId}/data-retention-bots/device/start",
+        "responseCode":200
+      },
+      "input":{"shape":"StartServerlessDataRetentionBotDeviceRequest"},
+      "output":{"shape":"StartServerlessDataRetentionBotDeviceResponse"},
+      "errors":[
+        {"shape":"ValidationError"},
+        {"shape":"BadRequestError"},
+        {"shape":"ResourceNotFoundError"},
+        {"shape":"ForbiddenError"},
+        {"shape":"UnauthorizedError"},
+        {"shape":"InternalServerError"},
+        {"shape":"RateLimitError"}
+      ],
+      "documentation":"<p>Starts the serverless data retention bot device for a Wickr network.</p>"
+    },
+    "StopDataRetentionBotDevice":{
+      "name":"StopDataRetentionBotDevice",
+      "http":{
+        "method":"POST",
+        "requestUri":"/networks/{networkId}/data-retention-bots/device/stop",
+        "responseCode":200
+      },
+      "input":{"shape":"StopDataRetentionBotDeviceRequest"},
+      "output":{"shape":"StopDataRetentionBotDeviceResponse"},
+      "errors":[
+        {"shape":"ValidationError"},
+        {"shape":"BadRequestError"},
+        {"shape":"ResourceNotFoundError"},
+        {"shape":"ForbiddenError"},
+        {"shape":"UnauthorizedError"},
+        {"shape":"InternalServerError"},
+        {"shape":"RateLimitError"}
+      ],
+      "documentation":"<p>Stops the data retention bot device for a Wickr network.</p>"
+    },
+    "TagResource":{
+      "name":"TagResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/tags/{arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"TagResourceRequest"},
+      "errors":[
+        {"shape":"ValidationError"},
+        {"shape":"BadRequestError"},
+        {"shape":"ResourceNotFoundError"},
+        {"shape":"ForbiddenError"},
+        {"shape":"UnauthorizedError"},
+        {"shape":"InternalServerError"},
+        {"shape":"RateLimitError"}
+      ],
+      "documentation":"<p>Adds or updates tags for a specified Wickr network. If a tag key is already associated with the network, this operation replaces its value.</p>",
+      "idempotent":true
+    },
+    "UntagResource":{
+      "name":"UntagResource",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/tags/{arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"UntagResourceRequest"},
+      "errors":[
+        {"shape":"ValidationError"},
+        {"shape":"BadRequestError"},
+        {"shape":"ResourceNotFoundError"},
+        {"shape":"ForbiddenError"},
+        {"shape":"UnauthorizedError"},
+        {"shape":"InternalServerError"},
+        {"shape":"RateLimitError"}
+      ],
+      "documentation":"<p>Removes the specified tag keys from a Wickr network.</p>",
+      "idempotent":true
     },
     "UpdateBot":{
       "name":"UpdateBot",
@@ -1537,7 +1700,8 @@
       "type":"string",
       "max":64,
       "min":1,
-      "pattern":"[a-zA-Z0-9-_:]+"
+      "pattern":"[a-zA-Z0-9-_:]+",
+      "sensitive":true
     },
     "ConsentPopupConfig":{
       "type":"structure",
@@ -1705,9 +1869,20 @@
           "shape":"Boolean",
           "documentation":"<p>Specifies whether to enable a premium free trial for the network. It is optional and has a default value as false. When set to true, the network starts with premium features for a limited trial period. </p>"
         },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique token used to make CreateNetwork idempotent. Requests using the same token and identical parameters return the original result for eight hours; reusing the token with different parameters returns a validation error.</p>",
+          "idempotencyToken":true,
+          "location":"header",
+          "locationName":"X-Client-Token"
+        },
         "encryptionKeyArn":{
           "shape":"GenericString",
           "documentation":"<p>The ARN of the Amazon Web Services KMS customer managed key to use for encrypting sensitive data in the network.</p>"
+        },
+        "tags":{
+          "shape":"NetworkTags",
+          "documentation":"<p>The tag key-value pairs to apply to the network when it is created. If you don't specify tags, the network is created without any.</p>"
         }
       }
     },
@@ -2155,6 +2330,10 @@
         "encryptionKeyArn":{
           "shape":"GenericString",
           "documentation":"<p>The ARN of the Amazon Web Services KMS customer managed key used for encrypting sensitive data in the network.</p>"
+        },
+        "tags":{
+          "shape":"NetworkTags",
+          "documentation":"<p>The tag key-value pairs associated with the network.</p>"
         }
       }
     },
@@ -2192,49 +2371,73 @@
         },
         "clientId":{
           "shape":"GenericString",
-          "documentation":"<p>The OAuth client ID for retrieving access tokens (optional).</p>",
+          "documentation":"<p>Deprecated. This member is retained only for backward compatibility. Do not send OIDC token exchange data through <code>GetOidcInfo</code> query parameters. The OAuth client ID for retrieving access tokens (optional).</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Do not send OIDC token exchange data through GetOidcInfo query parameters. This member is retained only for backward compatibility.",
+          "deprecatedSince":"2026-10-05",
           "location":"querystring",
           "locationName":"clientId"
         },
         "code":{
           "shape":"GenericString",
-          "documentation":"<p>The authorization code for retrieving access tokens (optional).</p>",
+          "documentation":"<p>Deprecated. This member is retained only for backward compatibility. Do not send OIDC token exchange data through <code>GetOidcInfo</code> query parameters. The authorization code for retrieving access tokens (optional).</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Do not send OIDC token exchange data through GetOidcInfo query parameters. This member is retained only for backward compatibility.",
+          "deprecatedSince":"2026-10-05",
           "location":"querystring",
           "locationName":"code"
         },
         "grantType":{
           "shape":"GenericString",
-          "documentation":"<p>The OAuth grant type for retrieving access tokens (optional).</p>",
+          "documentation":"<p>Deprecated. This member is retained only for backward compatibility. Do not send OIDC token exchange data through <code>GetOidcInfo</code> query parameters. The OAuth grant type for retrieving access tokens (optional).</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Do not send OIDC token exchange data through GetOidcInfo query parameters. This member is retained only for backward compatibility.",
+          "deprecatedSince":"2026-10-05",
           "location":"querystring",
           "locationName":"grantType"
         },
         "redirectUri":{
           "shape":"GenericString",
-          "documentation":"<p>The redirect URI for the OAuth flow (optional).</p>",
+          "documentation":"<p>Deprecated. This member is retained only for backward compatibility. Do not send OIDC token exchange data through <code>GetOidcInfo</code> query parameters. The redirect URI for the OAuth flow (optional).</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Do not send OIDC token exchange data through GetOidcInfo query parameters. This member is retained only for backward compatibility.",
+          "deprecatedSince":"2026-10-05",
           "location":"querystring",
           "locationName":"redirectUri"
         },
         "url":{
           "shape":"GenericString",
-          "documentation":"<p>The URL for the OIDC provider (optional).</p>",
+          "documentation":"<p>Deprecated. This member is retained only for backward compatibility. Do not send OIDC token exchange data through <code>GetOidcInfo</code> query parameters. The URL for the OIDC provider (optional).</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Do not send OIDC token exchange data through GetOidcInfo query parameters. This member is retained only for backward compatibility.",
+          "deprecatedSince":"2026-10-05",
           "location":"querystring",
           "locationName":"url"
         },
         "clientSecret":{
           "shape":"SensitiveString",
-          "documentation":"<p>The OAuth client secret for retrieving access tokens (optional).</p>",
+          "documentation":"<p>Deprecated. This member is retained only for backward compatibility. Do not send OIDC token exchange data through <code>GetOidcInfo</code> query parameters. The OAuth client secret for retrieving access tokens (optional).</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Do not send OIDC token exchange data through GetOidcInfo query parameters. This member is retained only for backward compatibility.",
+          "deprecatedSince":"2026-10-05",
           "location":"querystring",
           "locationName":"clientSecret"
         },
         "codeVerifier":{
           "shape":"GenericString",
-          "documentation":"<p>The PKCE code verifier for enhanced security in the OAuth flow (optional).</p>",
+          "documentation":"<p>Deprecated. This member is retained only for backward compatibility. Do not send OIDC token exchange data through <code>GetOidcInfo</code> query parameters. The PKCE code verifier for enhanced security in the OAuth flow (optional).</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Do not send OIDC token exchange data through GetOidcInfo query parameters. This member is retained only for backward compatibility.",
+          "deprecatedSince":"2026-10-05",
           "location":"querystring",
           "locationName":"codeVerifier"
         },
         "certificate":{
           "shape":"GenericString",
-          "documentation":"<p>The CA certificate for secure communication with the OIDC provider (optional).</p>",
+          "documentation":"<p>Deprecated. This member is retained only for backward compatibility. Do not send OIDC token exchange data through <code>GetOidcInfo</code> query parameters. The CA certificate for secure communication with the OIDC provider (optional).</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Do not send OIDC token exchange data through GetOidcInfo query parameters. This member is retained only for backward compatibility.",
+          "deprecatedSince":"2026-10-05",
           "location":"querystring",
           "locationName":"certificate"
         }
@@ -2249,7 +2452,10 @@
         },
         "tokenInfo":{
           "shape":"OidcTokenInfo",
-          "documentation":"<p>OAuth token information including access token, refresh token, and expiration details (only present if token parameters were provided in the request).</p>"
+          "documentation":"<p>Deprecated. This member is retained only for backward compatibility. Do not use <code>GetOidcInfo</code> for OIDC token exchange. OAuth token information including access token, refresh token, and expiration details (only present if token parameters were provided in the request).</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Do not use GetOidcInfo for OIDC token exchange. This member is retained only for backward compatibility.",
+          "deprecatedSince":"2026-10-05"
         }
       }
     },
@@ -2320,6 +2526,35 @@
         "securityGroup":{
           "shape":"SecurityGroup",
           "documentation":"<p>The detailed information about the security group, including all its settings and member counts.</p>"
+        }
+      }
+    },
+    "GetServerlessDataRetentionResourcesRequest":{
+      "type":"structure",
+      "required":["networkId"],
+      "members":{
+        "networkId":{
+          "shape":"NetworkId",
+          "documentation":"<p>The ID of the Wickr network for which to retrieve serverless data retention resources.</p>",
+          "location":"uri",
+          "locationName":"networkId"
+        }
+      }
+    },
+    "GetServerlessDataRetentionResourcesResponse":{
+      "type":"structure",
+      "members":{
+        "s3BucketName":{
+          "shape":"GenericString",
+          "documentation":"<p>The name of the Amazon S3 bucket where retained data is stored.</p>"
+        },
+        "kmsKeyArn":{
+          "shape":"GenericString",
+          "documentation":"<p>The ARN of the Amazon Web Services KMS key used to encrypt retained data.</p>"
+        },
+        "passwordRecoveryKmsKeyArn":{
+          "shape":"GenericString",
+          "documentation":"<p>The ARN of the Amazon Web Services KMS key used for password recovery.</p>"
         }
       }
     },
@@ -2921,6 +3156,27 @@
         }
       }
     },
+    "ListTagsForResourceRequest":{
+      "type":"structure",
+      "required":["arn"],
+      "members":{
+        "arn":{
+          "shape":"NetworkResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the network whose tags you want to list. For example, <code>arn:aws:wickr:us-east-1:123456789012:network/12345678</code>.</p>",
+          "location":"uri",
+          "locationName":"arn"
+        }
+      }
+    },
+    "ListTagsForResourceResponse":{
+      "type":"structure",
+      "members":{
+        "tags":{
+          "shape":"NetworkTags",
+          "documentation":"<p>The tag key-value pairs associated with the network.</p>"
+        }
+      }
+    },
     "ListUsersRequest":{
       "type":"structure",
       "required":["networkId"],
@@ -3049,6 +3305,10 @@
         "encryptionKeyArn":{
           "shape":"GenericString",
           "documentation":"<p>The ARN of the Amazon Web Services KMS customer managed key used for encrypting sensitive data in the network.</p>"
+        },
+        "tags":{
+          "shape":"NetworkTags",
+          "documentation":"<p>The tag key-value pairs associated with the network.</p>"
         }
       },
       "documentation":"<p>Represents a Wickr network with all its configuration and status information.</p>"
@@ -3062,6 +3322,13 @@
     "NetworkList":{
       "type":"list",
       "member":{"shape":"Network"}
+    },
+    "NetworkResourceArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a Wickr network. For example, <code>arn:aws:wickr:us-east-1:123456789012:network/12345678</code>.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"arn:(aws|aws-cn|aws-us-gov|aws-iso|aws-iso-b):wickr:[a-z0-9-]+:[0-9]{12}:network/[0-9]{8}"
     },
     "NetworkSettings":{
       "type":"structure",
@@ -3088,6 +3355,14 @@
         }
       },
       "documentation":"<p>Contains network-level configuration settings that apply to all users and security groups within a Wickr network.</p>"
+    },
+    "NetworkTags":{
+      "type":"map",
+      "key":{"shape":"TagKey"},
+      "value":{"shape":"TagValue"},
+      "documentation":"<p>A map of tag keys and values associated with a Wickr network.</p>",
+      "max":50,
+      "min":0
     },
     "OidcConfigInfo":{
       "type":"structure",
@@ -3167,34 +3442,37 @@
       "members":{
         "codeVerifier":{
           "shape":"GenericString",
-          "documentation":"<p>The PKCE (Proof Key for Code Exchange) code verifier, a cryptographically random string used to enhance security in the OAuth flow.</p>"
+          "documentation":"<p>Deprecated as part of <code>OidcTokenInfo</code>, which is retained only for backward compatibility. Do not use <code>GetOidcInfo</code> for OIDC token exchange. The PKCE (Proof Key for Code Exchange) code verifier, a cryptographically random string used to enhance security in the OAuth flow.</p>"
         },
         "codeChallenge":{
           "shape":"GenericString",
-          "documentation":"<p>The PKCE code challenge, a transformed version of the code verifier sent during the authorization request for verification.</p>"
+          "documentation":"<p>Deprecated as part of <code>OidcTokenInfo</code>, which is retained only for backward compatibility. Do not use <code>GetOidcInfo</code> for OIDC token exchange. The PKCE code challenge, a transformed version of the code verifier sent during the authorization request for verification.</p>"
         },
         "accessToken":{
           "shape":"GenericString",
-          "documentation":"<p>The OAuth access token that can be used to access protected resources on behalf of the authenticated user.</p>"
+          "documentation":"<p>Deprecated as part of <code>OidcTokenInfo</code>, which is retained only for backward compatibility. Do not use <code>GetOidcInfo</code> for OIDC token exchange. The OAuth access token that can be used to access protected resources on behalf of the authenticated user.</p>"
         },
         "idToken":{
           "shape":"GenericString",
-          "documentation":"<p>The OpenID Connect ID token containing user identity information and authentication context as a signed JWT.</p>"
+          "documentation":"<p>Deprecated as part of <code>OidcTokenInfo</code>, which is retained only for backward compatibility. Do not use <code>GetOidcInfo</code> for OIDC token exchange. The OpenID Connect ID token containing user identity information and authentication context as a signed JWT.</p>"
         },
         "refreshToken":{
           "shape":"GenericString",
-          "documentation":"<p>The OAuth refresh token that can be used to obtain new access tokens without requiring the user to re-authenticate.</p>"
+          "documentation":"<p>Deprecated as part of <code>OidcTokenInfo</code>, which is retained only for backward compatibility. Do not use <code>GetOidcInfo</code> for OIDC token exchange. The OAuth refresh token that can be used to obtain new access tokens without requiring the user to re-authenticate.</p>"
         },
         "tokenType":{
           "shape":"GenericString",
-          "documentation":"<p>The type of access token issued, typically 'Bearer', which indicates how the token should be used in API requests.</p>"
+          "documentation":"<p>Deprecated as part of <code>OidcTokenInfo</code>, which is retained only for backward compatibility. Do not use <code>GetOidcInfo</code> for OIDC token exchange. The type of access token issued, typically 'Bearer', which indicates how the token should be used in API requests.</p>"
         },
         "expiresIn":{
           "shape":"Long",
-          "documentation":"<p>The lifetime of the access token in seconds, indicating when the token will expire and need to be refreshed.</p>"
+          "documentation":"<p>Deprecated as part of <code>OidcTokenInfo</code>, which is retained only for backward compatibility. Do not use <code>GetOidcInfo</code> for OIDC token exchange. The lifetime of the access token in seconds, indicating when the token will expire and need to be refreshed.</p>"
         }
       },
-      "documentation":"<p>Contains OAuth token information returned from the identity provider, including access tokens, ID tokens, and PKCE parameters used for secure authentication.</p>"
+      "documentation":"<p>Deprecated. This shape is retained only for backward compatibility. Do not use <code>GetOidcInfo</code> for OIDC token exchange. Contains OAuth token information returned from the identity provider, including access tokens, ID tokens, and PKCE parameters used for secure authentication.</p>",
+      "deprecated":true,
+      "deprecatedMessage":"Do not use GetOidcInfo for OIDC token exchange. This shape is retained only for backward compatibility.",
+      "deprecatedSince":"2026-10-05"
     },
     "PasswordRequirements":{
       "type":"structure",
@@ -3247,6 +3525,43 @@
     "PermittedWickrEnterpriseNetworksList":{
       "type":"list",
       "member":{"shape":"PermittedWickrEnterpriseNetwork"}
+    },
+    "PutServerlessDataRetentionResourcesRequest":{
+      "type":"structure",
+      "required":[
+        "networkId",
+        "s3BucketName",
+        "kmsKeyArn"
+      ],
+      "members":{
+        "networkId":{
+          "shape":"NetworkId",
+          "documentation":"<p>The ID of the Wickr network for which to configure serverless data retention resources.</p>",
+          "location":"uri",
+          "locationName":"networkId"
+        },
+        "s3BucketName":{
+          "shape":"GenericString",
+          "documentation":"<p>The name of the Amazon S3 bucket where retained data is stored.</p>"
+        },
+        "kmsKeyArn":{
+          "shape":"GenericString",
+          "documentation":"<p>The ARN of the Amazon Web Services KMS key used to encrypt retained data.</p>"
+        },
+        "passwordRecoveryKmsKeyArn":{
+          "shape":"GenericString",
+          "documentation":"<p>The optional ARN of the Amazon Web Services KMS key used for password recovery of serverless data retention resources.</p>"
+        }
+      }
+    },
+    "PutServerlessDataRetentionResourcesResponse":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"GenericString",
+          "documentation":"<p>A message indicating the result of the operation.</p>"
+        }
+      }
     },
     "RateLimitError":{
       "type":"structure",
@@ -3543,6 +3858,28 @@
         "provider":{
           "shape":"GenericString",
           "documentation":"<p>The provider of the OpenTDF platform.</p>"
+        }
+      }
+    },
+    "RegisterServerlessDataRetentionPortfolioRequest":{
+      "type":"structure",
+      "required":["networkId"],
+      "members":{
+        "networkId":{
+          "shape":"NetworkId",
+          "documentation":"<p>The ID of the Wickr network to register for serverless data retention.</p>",
+          "location":"uri",
+          "locationName":"networkId"
+        }
+      }
+    },
+    "RegisterServerlessDataRetentionPortfolioResponse":{
+      "type":"structure",
+      "required":["portfolioId"],
+      "members":{
+        "portfolioId":{
+          "shape":"GenericString",
+          "documentation":"<p>The ID of the Service Catalog portfolio associated with the network.</p>"
         }
       }
     },
@@ -3871,6 +4208,27 @@
         "DESC"
       ]
     },
+    "StartServerlessDataRetentionBotDeviceRequest":{
+      "type":"structure",
+      "required":["networkId"],
+      "members":{
+        "networkId":{
+          "shape":"NetworkId",
+          "documentation":"<p>The ID of the Wickr network for which to start the serverless data retention bot device.</p>",
+          "location":"uri",
+          "locationName":"networkId"
+        }
+      }
+    },
+    "StartServerlessDataRetentionBotDeviceResponse":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"GenericString",
+          "documentation":"<p>A message indicating the result of the start operation.</p>"
+        }
+      }
+    },
     "Status":{
       "type":"string",
       "enum":[
@@ -3879,6 +4237,34 @@
         "FORCE_ENABLED"
       ]
     },
+    "StopDataRetentionBotDeviceRequest":{
+      "type":"structure",
+      "required":[
+        "networkId",
+        "dataRetentionType"
+      ],
+      "members":{
+        "networkId":{
+          "shape":"NetworkId",
+          "documentation":"<p>The ID of the Wickr network for which to stop the data retention bot device.</p>",
+          "location":"uri",
+          "locationName":"networkId"
+        },
+        "dataRetentionType":{
+          "shape":"GenericString",
+          "documentation":"<p>The type of data retention bot device to stop. Valid values are serverless or dockerimage.</p>"
+        }
+      }
+    },
+    "StopDataRetentionBotDeviceResponse":{
+      "type":"structure",
+      "members":{
+        "message":{
+          "shape":"GenericString",
+          "documentation":"<p>A message indicating the result of the stop operation.</p>"
+        }
+      }
+    },
     "StringList":{
       "type":"list",
       "member":{"shape":"GenericString"}
@@ -3886,6 +4272,44 @@
     "SyntheticTimestamp_epoch_seconds":{
       "type":"timestamp",
       "timestampFormat":"unixTimestamp"
+    },
+    "TagKey":{
+      "type":"string",
+      "documentation":"<p>The key of a tag associated with the network.</p>",
+      "max":128,
+      "min":1
+    },
+    "TagKeyList":{
+      "type":"list",
+      "member":{"shape":"TagKey"},
+      "documentation":"<p>A list of tag keys associated with the network.</p>",
+      "max":50,
+      "min":0
+    },
+    "TagResourceRequest":{
+      "type":"structure",
+      "required":[
+        "arn",
+        "tags"
+      ],
+      "members":{
+        "arn":{
+          "shape":"NetworkResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the network to tag. For example, <code>arn:aws:wickr:us-east-1:123456789012:network/12345678</code>.</p>",
+          "location":"uri",
+          "locationName":"arn"
+        },
+        "tags":{
+          "shape":"NetworkTags",
+          "documentation":"<p>The tag key-value pairs to add or update.</p>"
+        }
+      }
+    },
+    "TagValue":{
+      "type":"string",
+      "documentation":"<p>The value of a tag associated with the network.</p>",
+      "max":256,
+      "min":0
     },
     "Uname":{"type":"string"},
     "Unames":{
@@ -3906,6 +4330,27 @@
         "senderFault":true
       },
       "exception":true
+    },
+    "UntagResourceRequest":{
+      "type":"structure",
+      "required":[
+        "arn",
+        "tagKeys"
+      ],
+      "members":{
+        "arn":{
+          "shape":"NetworkResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the network from which to remove tags. For example, <code>arn:aws:wickr:us-east-1:123456789012:network/12345678</code>.</p>",
+          "location":"uri",
+          "locationName":"arn"
+        },
+        "tagKeys":{
+          "shape":"TagKeyList",
+          "documentation":"<p>The tag keys to remove from the network.</p>",
+          "location":"querystring",
+          "locationName":"tagKeys"
+        }
+      }
     },
     "UpdateBotRequest":{
       "type":"structure",
@@ -4226,15 +4671,24 @@
         },
         "inviteCode":{
           "shape":"GenericString",
-          "documentation":"<p>The updated invite code for the user, if applicable.</p>"
+          "documentation":"<p>The updated invite code for the user, if applicable.</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Invite code fields are no longer returned in UpdateUser responses. Use BatchCreateUser for invite code functionality.",
+          "deprecatedSince":"2026-07-30"
         },
         "inviteExpiration":{
           "shape":"Integer",
-          "documentation":"<p>The expiration time of the user's invite code, specified in epoch seconds.</p>"
+          "documentation":"<p>The expiration time of the user's invite code, specified in epoch seconds.</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Invite code fields are no longer returned in UpdateUser responses.",
+          "deprecatedSince":"2026-07-30"
         },
         "codeValidation":{
           "shape":"Boolean",
-          "documentation":"<p>Indicates whether the user can be verified through a custom invite code.</p>"
+          "documentation":"<p>Indicates whether the user can be verified through a custom invite code.</p>",
+          "deprecated":true,
+          "deprecatedMessage":"Invite code fields are no longer returned in UpdateUser responses.",
+          "deprecatedSince":"2026-07-30"
         }
       }
     },

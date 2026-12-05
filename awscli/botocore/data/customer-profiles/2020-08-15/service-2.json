@@ -170,6 +170,24 @@
       ],
       "documentation":"<p>Creates the layout to view data for a specific domain. This API can only be invoked from the Amazon Connect admin website.</p>"
     },
+    "CreateDomainReplicaDefinition":{
+      "name":"CreateDomainReplicaDefinition",
+      "http":{
+        "method":"POST",
+        "requestUri":"/domains/{DomainName}/replica-definitions"
+      },
+      "input":{"shape":"CreateDomainReplicaDefinitionRequest"},
+      "output":{"shape":"CreateDomainReplicaDefinitionResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Creates a replica definition for a domain. The replica definition enables replication of the domain's Customer Profiles configuration to the specified replica Region.</p> <p>This API is available only to Amazon Connect Global Resiliency customers. To onboard Customer Profiles to Amazon Connect Global Resiliency, contact AWS Support.</p> <p>A domain can have only one replica definition. Replication is supported between US East (N. Virginia) and US West (Oregon), so the replica Region is the other Region of this pair. You can create a replica definition only for a domain that contains no profiles, and you cannot create one for a domain that was itself created by replication. After you create a replica definition, you cannot change its <code>KmsKey</code>.</p> <p>If the domain is associated with an Amazon Connect instance, it must be an Amazon Connect Customer instance, and the caller must have permission to call <code>connect:DescribeInstanceAttribute</code> on it.</p>"
+    },
     "CreateEventStream":{
       "name":"CreateEventStream",
       "http":{
@@ -817,6 +835,23 @@
       ],
       "documentation":"<p>Return a DomainObjectType for the input Domain and ObjectType names. </p>"
     },
+    "GetDomainReplicaDefinition":{
+      "name":"GetDomainReplicaDefinition",
+      "http":{
+        "method":"GET",
+        "requestUri":"/domains/{DomainName}/replica-definitions/{Region}"
+      },
+      "input":{"shape":"GetDomainReplicaDefinitionRequest"},
+      "output":{"shape":"GetDomainReplicaDefinitionResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the replica definition of a domain for the specified replica Region.</p> <p>This API is available only to Amazon Connect Global Resiliency customers. To onboard Customer Profiles to Amazon Connect Global Resiliency, contact AWS Support.</p>"
+    },
     "GetEventStream":{
       "name":"GetEventStream",
       "http":{
@@ -1346,6 +1381,23 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>List all DomainObjectType(s) in a Customer Profiles domain. </p>"
+    },
+    "ListDomainReplicaDefinitions":{
+      "name":"ListDomainReplicaDefinitions",
+      "http":{
+        "method":"GET",
+        "requestUri":"/domains/{DomainName}/replica-definitions"
+      },
+      "input":{"shape":"ListDomainReplicaDefinitionsRequest"},
+      "output":{"shape":"ListDomainReplicaDefinitionsResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the replica definitions of a domain.</p> <p>This API is available only to Amazon Connect Global Resiliency customers. To onboard Customer Profiles to Amazon Connect Global Resiliency, contact AWS Support.</p>"
     },
     "ListDomains":{
       "name":"ListDomains",
@@ -2058,6 +2110,23 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Updates the layout used to view data for a specific domain. This API can only be invoked from the Amazon Connect admin website.</p>"
+    },
+    "UpdateDomainReplicaDefinition":{
+      "name":"UpdateDomainReplicaDefinition",
+      "http":{
+        "method":"POST",
+        "requestUri":"/domains/{DomainName}/replica-definitions/{Region}"
+      },
+      "input":{"shape":"UpdateDomainReplicaDefinitionRequest"},
+      "output":{"shape":"UpdateDomainReplicaDefinitionResponse"},
+      "errors":[
+        {"shape":"BadRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates the replica definition of a domain for the specified replica Region. Only <code>DeadLetterQueueUrl</code> can be updated. <code>Region</code> and <code>KmsKey</code> cannot be changed.</p> <p>If the domain is associated with an Amazon Connect instance, it must be an Amazon Connect Customer instance, and the caller must have permission to call <code>connect:DescribeInstanceAttribute</code> on it.</p> <p>This API is available only to Amazon Connect Global Resiliency customers. To onboard Customer Profiles to Amazon Connect Global Resiliency, contact AWS Support.</p>"
     },
     "UpdateEventTrigger":{
       "name":"UpdateEventTrigger",
@@ -3166,6 +3235,24 @@
       "documentation":"<p>The conditions including range, object count, and threshold for the calculated attribute.</p>",
       "sensitive":true
     },
+    "ConflictException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{"shape":"message"},
+        "ResourceId":{
+          "shape":"string1To255",
+          "documentation":"<p>The identifier of the resource that caused the conflict, if available.</p>"
+        },
+        "ResourceType":{
+          "shape":"string1To255",
+          "documentation":"<p>The type of the resource that caused the conflict, if available.</p>"
+        }
+      },
+      "documentation":"<p>The request conflicts with the current state of the resource.</p>",
+      "error":{"httpStatusCode":409},
+      "exception":true
+    },
     "ConflictResolution":{
       "type":"structure",
       "required":["ConflictResolvingModel"],
@@ -3489,6 +3576,44 @@
         "LastUpdatedAt":{
           "shape":"timestamp",
           "documentation":"<p>The timestamp of when the layout was most recently updated.</p>"
+        }
+      }
+    },
+    "CreateDomainReplicaDefinitionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "Region",
+        "KmsKey"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "Region":{
+          "shape":"awsRegion",
+          "documentation":"<p>The Region to replicate the domain to. If you call this API in US East (N. Virginia), this must be US West (Oregon), and the other way around.</p>"
+        },
+        "KmsKey":{
+          "shape":"encryptionKey",
+          "documentation":"<p>The customer managed AWS Key Management Service key ARN in the replica Region. Customer Profiles uses this key to encrypt the domain's data in the replica Region. You cannot change this value after the replica definition is created.</p>"
+        },
+        "DeadLetterQueueUrl":{
+          "shape":"sqsQueueUrl",
+          "documentation":"<p>The URL of the SQS dead letter queue in the replica Region, which is used for reporting errors associated with ingesting data from third party applications.</p>"
+        }
+      }
+    },
+    "CreateDomainReplicaDefinitionResponse":{
+      "type":"structure",
+      "required":["DomainReplicaDefinition"],
+      "members":{
+        "DomainReplicaDefinition":{
+          "shape":"DomainReplicaDefinition",
+          "documentation":"<p>The replica definition that was created.</p>"
         }
       }
     },
@@ -5161,6 +5286,42 @@
       },
       "documentation":"<p>Represents an item in the list of domain object types, containing basic information about a specific object type within a domain.</p>"
     },
+    "DomainReplicaDefinition":{
+      "type":"structure",
+      "required":[
+        "Region",
+        "KmsKey",
+        "CreatedAt",
+        "LastUpdatedAt"
+      ],
+      "members":{
+        "Region":{
+          "shape":"awsRegion",
+          "documentation":"<p>The Region that the domain is replicated to.</p>"
+        },
+        "KmsKey":{
+          "shape":"encryptionKey",
+          "documentation":"<p>The customer managed AWS Key Management Service key ARN in the replica Region that is used to encrypt the domain's data in the replica Region.</p>"
+        },
+        "DeadLetterQueueUrl":{
+          "shape":"sqsQueueUrl",
+          "documentation":"<p>The URL of the SQS dead letter queue in the replica Region, which is used for reporting errors associated with ingesting data from third party applications.</p>"
+        },
+        "CreatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the replica definition was created.</p>"
+        },
+        "LastUpdatedAt":{
+          "shape":"timestamp",
+          "documentation":"<p>The timestamp of when the replica definition was most recently updated.</p>"
+        }
+      },
+      "documentation":"<p>The configuration for replicating a domain to a replica Region.</p>"
+    },
+    "DomainReplicaDefinitionList":{
+      "type":"list",
+      "member":{"shape":"DomainReplicaDefinition"}
+    },
     "DomainStats":{
       "type":"structure",
       "members":{
@@ -6129,6 +6290,37 @@
         "Tags":{
           "shape":"TagMap",
           "documentation":"<p>The tags used to organize, track, or control access for this resource.</p>"
+        }
+      }
+    },
+    "GetDomainReplicaDefinitionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "Region"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "Region":{
+          "shape":"awsRegion",
+          "documentation":"<p>The replica Region of the definition to return.</p>",
+          "location":"uri",
+          "locationName":"Region"
+        }
+      }
+    },
+    "GetDomainReplicaDefinitionResponse":{
+      "type":"structure",
+      "required":["DomainReplicaDefinition"],
+      "members":{
+        "DomainReplicaDefinition":{
+          "shape":"DomainReplicaDefinition",
+          "documentation":"<p>The replica definition for the specified Region.</p>"
         }
       }
     },
@@ -8709,6 +8901,44 @@
         "NextToken":{
           "shape":"token",
           "documentation":"<p>The pagination token from the previous call to ListDomainObjectTypes.</p>"
+        }
+      }
+    },
+    "ListDomainReplicaDefinitionsRequest":{
+      "type":"structure",
+      "required":["DomainName"],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "MaxResults":{
+          "shape":"maxSize100",
+          "documentation":"<p>The maximum number of results to return per page.</p>",
+          "location":"querystring",
+          "locationName":"max-results"
+        },
+        "NextToken":{
+          "shape":"token",
+          "documentation":"<p>The token for the next set of results. Use the value returned in the previous response in the next request to retrieve the next set of results.</p>",
+          "location":"querystring",
+          "locationName":"next-token"
+        }
+      }
+    },
+    "ListDomainReplicaDefinitionsResponse":{
+      "type":"structure",
+      "required":["DomainReplicaDefinitions"],
+      "members":{
+        "DomainReplicaDefinitions":{
+          "shape":"DomainReplicaDefinitionList",
+          "documentation":"<p>The replica definitions of the domain.</p>"
+        },
+        "NextToken":{
+          "shape":"token",
+          "documentation":"<p>If there are additional results, this is the token for the next set of results.</p>"
         }
       }
     },
@@ -13125,6 +13355,42 @@
         }
       }
     },
+    "UpdateDomainReplicaDefinitionRequest":{
+      "type":"structure",
+      "required":[
+        "DomainName",
+        "Region",
+        "DeadLetterQueueUrl"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"name",
+          "documentation":"<p>The unique name of the domain.</p>",
+          "location":"uri",
+          "locationName":"DomainName"
+        },
+        "Region":{
+          "shape":"awsRegion",
+          "documentation":"<p>The replica Region of the definition to update.</p>",
+          "location":"uri",
+          "locationName":"Region"
+        },
+        "DeadLetterQueueUrl":{
+          "shape":"sqsQueueUrl",
+          "documentation":"<p>The URL of the SQS dead letter queue in the replica Region, which is used for reporting errors associated with ingesting data from third party applications. To remove the dead letter queue, specify an empty string.</p>"
+        }
+      }
+    },
+    "UpdateDomainReplicaDefinitionResponse":{
+      "type":"structure",
+      "required":["DomainReplicaDefinition"],
+      "members":{
+        "DomainReplicaDefinition":{
+          "shape":"DomainReplicaDefinition",
+          "documentation":"<p>The updated replica definition.</p>"
+        }
+      }
+    },
     "UpdateDomainRequest":{
       "type":"structure",
       "required":["DomainName"],
@@ -13675,6 +13941,12 @@
       "max":64,
       "min":1,
       "pattern":"^[a-zA-Z0-9_.-]+$"
+    },
+    "awsRegion":{
+      "type":"string",
+      "max":31,
+      "min":8,
+      "pattern":"^[a-z]{2,4}(-[a-z]+){1,3}(-[0-9]+)?$"
     },
     "boolean":{"type":"boolean"},
     "displayName":{

@@ -325,10 +325,16 @@ class RelayConnectMixin:
         path = psql_signin.service_file()
         replaced = psql_signin.write_service(name, fields, path)
         if platform.system() == 'Windows':
-            mint = psql_signin.token_powershell_command(parsed_globals.profile)
+            mint = psql_signin.token_powershell_command(
+                parsed_globals.profile,
+                self._session.get_config_variable('region'),
+            )
             first = f'$env:PGPASSWORD = ({mint})'
         else:
-            mint = psql_signin.token_shell_command(parsed_globals.profile)
+            mint = psql_signin.token_shell_command(
+                parsed_globals.profile,
+                self._session.get_config_variable('region'),
+            )
             first = f'export PGPASSWORD="$({mint})"'
         if wants_structured_output(parsed_globals):
             self._display_structured(
@@ -359,7 +365,7 @@ class RelayConnectMixin:
             psql_signin.token_powershell_command
             if windows
             else psql_signin.token_shell_command
-        )(parsed_globals.profile)
+        )(parsed_globals.profile, self._session.get_config_variable('region'))
         if wants_structured_output(parsed_globals):
             self._display_structured(
                 {
@@ -376,6 +382,7 @@ class RelayConnectMixin:
                     psql,
                     conninfo,
                     parsed_globals.profile,
+                    self._session.get_config_variable('region'),
                 )
             )
             return 0

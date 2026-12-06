@@ -192,6 +192,15 @@ class TestServiceFileWrite(unittest.TestCase):
                 )
 
 
+class TestTokenCommandRegion(unittest.TestCase):
+    def test_the_command_names_the_given_region(self):
+        command = psql_signin.token_shell_command('dev', 'ap-southeast-2')
+        self.assertIn('--region ap-southeast-2', command)
+
+    def test_the_command_defaults_to_the_sign_in_region(self):
+        self.assertIn('--region us-east-2', psql_signin.token_shell_command())
+
+
 class TestMintAccessToken(unittest.TestCase):
     def test_mints_for_the_service_principal_at_the_default_endpoint(self):
         session, client = _signin_session()
@@ -208,6 +217,16 @@ class TestMintAccessToken(unittest.TestCase):
         self.assertEqual(minted['token'], 'ASOAexample')
         self.assertEqual(minted['expiresIn'], 3600)
         self.assertEqual(minted['resource'], 'amplifygen3.amazonaws.com')
+
+    def test_mints_in_the_session_region(self):
+        session, client = _signin_session()
+        session.get_config_variable.return_value = 'ap-southeast-2'
+        psql_signin.mint_access_token(session)
+        session.get_config_variable.assert_called_once_with('region')
+        self.assertEqual(
+            session.create_client.call_args.kwargs['region_name'],
+            'ap-southeast-2',
+        )
 
     def test_an_explicit_resource_and_region_win(self):
         session, client = _signin_session()

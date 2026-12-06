@@ -221,7 +221,7 @@ def connect_failure_hint(caller_arn, branch_arn):
 GRANT_TYPE = 'client_credentials'
 
 
-def _token_words(profile=None):
+def _token_words(profile=None, region=None):
     words = [
         'aws',
         'signin',
@@ -231,7 +231,7 @@ def _token_words(profile=None):
         '--resource',
         SERVICE_PRINCIPAL,
         '--region',
-        SIGNIN_REGION,
+        region or SIGNIN_REGION,
     ]
     if profile:
         words += ['--profile', profile]
@@ -239,10 +239,10 @@ def _token_words(profile=None):
     return words
 
 
-def token_shell_command(profile=None):
+def token_shell_command(profile=None, region=None):
     """A POSIX shell command that prints a Sign-In token the relay takes as
     the password, as :func:`mint_access_token` mints it."""
-    return ' '.join(shlex.quote(w) for w in _token_words(profile))
+    return ' '.join(shlex.quote(w) for w in _token_words(profile, region))
 
 
 def _powershell_quote(word):
@@ -251,18 +251,20 @@ def _powershell_quote(word):
     return "'" + word.replace("'", "''") + "'"
 
 
-def token_powershell_command(profile=None):
+def token_powershell_command(profile=None, region=None):
     """:func:`token_shell_command` for PowerShell."""
-    return ' '.join(_powershell_quote(w) for w in _token_words(profile))
+    return ' '.join(
+        _powershell_quote(w) for w in _token_words(profile, region)
+    )
 
 
-def powershell_connect_command(psql, conninfo, profile=None):
+def powershell_connect_command(psql, conninfo, profile=None, region=None):
     """A PowerShell command that runs ``psql`` with a freshly minted token as
     PGPASSWORD, and clears it from the session afterwards (``$env:`` sets it
     for the whole PowerShell process)."""
     return (
         'try { $env:PGPASSWORD = '
-        f'({token_powershell_command(profile)}); '
+        f'({token_powershell_command(profile, region)}); '
         f'& {_powershell_quote(psql)} {_powershell_quote(conninfo)} '
         '} finally { '
         'Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }'

@@ -192,6 +192,15 @@ class TestServiceFileWrite(unittest.TestCase):
                 )
 
 
+class TestTokenCommandRegion(unittest.TestCase):
+    def test_the_command_names_the_given_region(self):
+        command = psql_signin.token_shell_command('dev', 'ap-southeast-2')
+        self.assertIn('--region ap-southeast-2', command)
+
+    def test_the_command_defaults_to_the_sign_in_region(self):
+        self.assertIn('--region us-east-2', psql_signin.token_shell_command())
+
+
 class TestMintAccessToken(unittest.TestCase):
     def test_mints_for_the_service_principal_at_the_default_endpoint(self):
         session, client = _signin_session()

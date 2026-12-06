@@ -313,7 +313,8 @@ def _sign_in_unreachable(resource, endpoint, error):
 
 def mint_access_token(session, resource=None, region=None):
     """Mint a Sign-In access token for ``resource`` (default: the service
-    principal), the password the relay takes.
+    principal), the password the relay takes, in ``region`` (default: the
+    session's Region, else ``SIGNIN_REGION``).
 
     Returns ``{'token', 'expiresIn', 'expiresAt', 'resource'}``.
     """
@@ -323,7 +324,11 @@ def mint_access_token(session, resource=None, region=None):
         # create_client resolves credentials, so a lapsed sign-in can fail here.
         client = session.create_client(
             'signin',
-            region_name=region or SIGNIN_REGION,
+            region_name=(
+                region
+                or session.get_config_variable('region')
+                or SIGNIN_REGION
+            ),
             config=SIGNIN_CLIENT_CONFIG,
         )
         response = client.create_o_auth2_token_with_iam(

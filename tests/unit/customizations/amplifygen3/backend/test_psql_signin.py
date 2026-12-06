@@ -209,6 +209,16 @@ class TestMintAccessToken(unittest.TestCase):
         self.assertEqual(minted['expiresIn'], 3600)
         self.assertEqual(minted['resource'], 'amplifygen3.amazonaws.com')
 
+    def test_mints_in_the_session_region(self):
+        session, client = _signin_session()
+        session.get_config_variable.return_value = 'ap-southeast-2'
+        psql_signin.mint_access_token(session)
+        session.get_config_variable.assert_called_once_with('region')
+        self.assertEqual(
+            session.create_client.call_args.kwargs['region_name'],
+            'ap-southeast-2',
+        )
+
     def test_an_explicit_resource_and_region_win(self):
         session, client = _signin_session()
         psql_signin.mint_access_token(

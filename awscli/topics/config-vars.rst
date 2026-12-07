@@ -650,7 +650,8 @@ there, as ``aws configure`` does. A row whose profile has ``credential_daemon``
 and ``credential_storage = file`` moves the profile back to files. The other
 rows go to ``~/.aws/credentials`` as before. Keys stored this way use the
 profile's own ``region``, or ``us-east-1`` when it has none. If any row would
-be refused, or a profile is in the CSV more than once, nothing is imported.
+be refused, nothing is imported. The same goes for a profile that is in the CSV
+more than once, unless all of its rows go to ``~/.aws/credentials`` as before.
 Replaces run before new stores. If a store doesn't work, such as a replace
 that waits for your approval, the rows stored before it stay stored, the
 other rows aren't written, and the error names both: run the command again

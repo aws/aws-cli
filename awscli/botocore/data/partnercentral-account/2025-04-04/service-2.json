@@ -53,6 +53,61 @@
       "documentation":"<p>Associates an email domain with AWS training and certification for the partner account, enabling automatic verification of employee certifications.</p>",
       "idempotent":true
     },
+    "AssociateBusinessPlan":{
+      "name":"AssociateBusinessPlan",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"AssociateBusinessPlanRequest"},
+      "output":{"shape":"AssociateBusinessPlanResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Links an item in a business plan to an opportunity or a campaign in AWS Partner Central. If the link already exists, the request succeeds without changing anything. You can link items in a plan of any status, and each item can have up to 20 associations.</p>"
+    },
+    "CancelBusinessPlan":{
+      "name":"CancelBusinessPlan",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CancelBusinessPlanRequest"},
+      "output":{"shape":"CancelBusinessPlanResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Cancels a business plan in <code>DRAFT</code>, <code>IN_REVIEW</code>, or <code>ACTIVE</code> status and returns the canceled plan. You can't undo this action. Canceling an <code>IN_REVIEW</code> plan also cancels its open submission task.</p>",
+      "idempotent":true
+    },
+    "CancelBusinessPlanSubmissionTask":{
+      "name":"CancelBusinessPlanSubmissionTask",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CancelBusinessPlanSubmissionTaskRequest"},
+      "output":{"shape":"CancelBusinessPlanSubmissionTaskResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Cancels the open submission task of a business plan, which withdraws the plan from review. The task status changes to <code>CANCELED</code>, and the plan returns from <code>IN_REVIEW</code> to <code>DRAFT</code> status. You can cancel only the plan's most recent submission task, and only while its status is <code>IN_PROGRESS</code>.</p>",
+      "idempotent":true
+    },
     "CancelConnection":{
       "name":"CancelConnection",
       "http":{
@@ -107,6 +162,43 @@
       ],
       "documentation":"<p>Cancels an in-progress profile update task, stopping any pending changes to the partner profile.</p>"
     },
+    "CreateBusinessPlan":{
+      "name":"CreateBusinessPlan",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateBusinessPlanRequest"},
+      "output":{"shape":"CreateBusinessPlanResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ServiceQuotaExceededException"}
+      ],
+      "documentation":"<p>Creates a business plan in <code>DRAFT</code> status. The UTC calendar year of <code>EndedAt</code> is the plan year, and it must be the current year or the next year. Plan names must be unique in your account for each catalog. If you don't provide an <code>AnalysisDocument</code>, the plan starts with a narrative template.</p> <p>The <i>Rate of business plans per account per year</i> quota limits how many business plans you can create each year. For more information, see <a href=\"https://docs.aws.amazon.com/partner-central/latest/developer-guide/account-quotas.html\">Quotas for the AWS Partner Central Account API</a>. For more information about business plans, see <a href=\"https://docs.aws.amazon.com/partner-central/latest/developer-guide/working-with-business-plans-api.html\">Working with business plans</a> in the <i>AWS Partner Central Developer Guide</i>.</p>"
+    },
+    "CreateBusinessPlanItem":{
+      "name":"CreateBusinessPlanItem",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateBusinessPlanItemRequest"},
+      "output":{"shape":"CreateBusinessPlanItemResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ServiceQuotaExceededException"}
+      ],
+      "documentation":"<p>Creates an item in a business plan. An item is a goal, key performance indicator (KPI), initiative, or activity. The plan must be in <code>DRAFT</code> or <code>ACTIVE</code> status.</p> <p>The item's <code>Detail</code> must follow the plan's item schema. To get the schema, call <code>GetBusinessPlanItemSchema</code>. The <i>Items per business plan</i> quota limits how many items a plan can contain. For more information, see <a href=\"https://docs.aws.amazon.com/partner-central/latest/developer-guide/account-quotas.html\">Quotas for the AWS Partner Central Account API</a>.</p>"
+    },
     "CreateConnectionInvitation":{
       "name":"CreateConnectionInvitation",
       "http":{
@@ -144,6 +236,44 @@
       "documentation":"<p>Creates a new partner account in the AWS Partner Network with the specified details and configuration.</p>",
       "idempotent":true
     },
+    "DeleteBusinessPlanAttachment":{
+      "name":"DeleteBusinessPlanAttachment",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteBusinessPlanAttachmentRequest"},
+      "output":{"shape":"DeleteBusinessPlanAttachmentResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Deletes an attachment from a business plan and returns the details of the deleted attachment. The plan must be in <code>DRAFT</code> or <code>ACTIVE</code> status. You can't delete an attachment while an attachment import task for it is in progress.</p>",
+      "idempotent":true
+    },
+    "DeleteBusinessPlanItem":{
+      "name":"DeleteBusinessPlanItem",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteBusinessPlanItemRequest"},
+      "output":{"shape":"DeleteBusinessPlanItemResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Permanently deletes an item from a business plan. The plan must be in <code>DRAFT</code> status.</p> <p>Before you delete an item, remove its child activities, contribution links, and associations.</p> <p>To stop working on an item without deleting it, call <code>UpdateBusinessPlanItem</code> and set its <code>Status</code> to <code>DROPPED</code>.</p>",
+      "idempotent":true
+    },
     "DisassociateAwsTrainingCertificationEmailDomain":{
       "name":"DisassociateAwsTrainingCertificationEmailDomain",
       "http":{
@@ -162,6 +292,23 @@
       "documentation":"<p>Removes the association between an email domain and AWS training and certification for the partner account.</p>",
       "idempotent":true
     },
+    "DisassociateBusinessPlan":{
+      "name":"DisassociateBusinessPlan",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DisassociateBusinessPlanRequest"},
+      "output":{"shape":"DisassociateBusinessPlanResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Removes the link between an item in a business plan and an opportunity or a campaign. If the link doesn't exist, the request succeeds without changing anything.</p>"
+    },
     "GetAllianceLeadContact":{
       "name":"GetAllianceLeadContact",
       "http":{
@@ -178,6 +325,131 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Retrieves the alliance lead contact information for a partner account.</p>",
+      "readonly":true
+    },
+    "GetBusinessPlan":{
+      "name":"GetBusinessPlan",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetBusinessPlanRequest"},
+      "output":{"shape":"GetBusinessPlanResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the details of a business plan. To get the plan's items, attachments, and change history, call <code>ListBusinessPlanItems</code>, <code>ListBusinessPlanAttachments</code>, and <code>ListBusinessPlanHistory</code>.</p>",
+      "readonly":true
+    },
+    "GetBusinessPlanAttachment":{
+      "name":"GetBusinessPlanAttachment",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetBusinessPlanAttachmentRequest"},
+      "output":{"shape":"GetBusinessPlanAttachmentResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the details of an attachment in a business plan and a presigned URL that you can use to download the file. You can get an attachment only after its attachment import task succeeds.</p>",
+      "readonly":true
+    },
+    "GetBusinessPlanAttachmentImportTask":{
+      "name":"GetBusinessPlanAttachmentImportTask",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetBusinessPlanAttachmentImportTaskRequest"},
+      "output":{"shape":"GetBusinessPlanAttachmentImportTaskResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the details of an attachment import task. If the task status is <code>FAILED</code>, <code>ErrorDetailList</code> describes why the file wasn't attached.</p>",
+      "readonly":true
+    },
+    "GetBusinessPlanItem":{
+      "name":"GetBusinessPlanItem",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetBusinessPlanItemRequest"},
+      "output":{"shape":"GetBusinessPlanItemResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the details of an item in a business plan, including its <code>Detail</code>. You can get the items of a plan in any status.</p>",
+      "readonly":true
+    },
+    "GetBusinessPlanItemSchema":{
+      "name":"GetBusinessPlanItemSchema",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetBusinessPlanItemSchemaRequest"},
+      "output":{"shape":"GetBusinessPlanItemSchemaResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the JSON Schema (draft-07) that the items of a business plan must follow. Use the schema to build the <code>Detail</code> of each item. A plan keeps the schema that it was created with.</p>",
+      "readonly":true
+    },
+    "GetBusinessPlanSettings":{
+      "name":"GetBusinessPlanSettings",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetBusinessPlanSettingsRequest"},
+      "output":{"shape":"GetBusinessPlanSettingsResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns your business plan settings for a catalog, including whether you allow AWS to make changes to your business plans. If you have never turned on AWS engagement in the catalog, <code>AllowAwsEngagement</code> is <code>DISABLED</code>.</p>",
+      "readonly":true
+    },
+    "GetBusinessPlanSubmissionTask":{
+      "name":"GetBusinessPlanSubmissionTask",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetBusinessPlanSubmissionTaskRequest"},
+      "output":{"shape":"GetBusinessPlanSubmissionTaskResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the details of a submission task. When AWS approves the plan, the task status is <code>SUCCEEDED</code> and the plan status is <code>ACTIVE</code>. When AWS asks for changes, the task status is <code>FAILED</code>, <code>ErrorDetailList</code> contains the reason <code>REWORK_NEEDED</code>, and the plan returns to <code>DRAFT</code> status.</p>",
       "readonly":true
     },
     "GetConnection":{
@@ -359,6 +631,129 @@
       "documentation":"<p>Retrieves the current status and details of a verification process for a partner account. This operation allows partners to check the progress and results of business or registrant verification processes.</p>",
       "readonly":true
     },
+    "ListBusinessPlanAssociations":{
+      "name":"ListBusinessPlanAssociations",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListBusinessPlanAssociationsRequest"},
+      "output":{"shape":"ListBusinessPlanAssociationsResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the associations between your business plan items and opportunities or campaigns, newest first. To narrow the results, filter by plan, by associated resource, or by both. Without filters, the operation lists the associations of all your plans in the catalog. If the response includes <code>NextToken</code>, call the operation again with that token to get the next page.</p>",
+      "readonly":true
+    },
+    "ListBusinessPlanAttachmentImportTasks":{
+      "name":"ListBusinessPlanAttachmentImportTasks",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListBusinessPlanAttachmentImportTasksRequest"},
+      "output":{"shape":"ListBusinessPlanAttachmentImportTasksResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the attachment import tasks of a business plan, newest first. If the response includes <code>NextToken</code>, call the operation again with that token to get the next page.</p>",
+      "readonly":true
+    },
+    "ListBusinessPlanAttachments":{
+      "name":"ListBusinessPlanAttachments",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListBusinessPlanAttachmentsRequest"},
+      "output":{"shape":"ListBusinessPlanAttachmentsResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the attachments of a business plan in file name order. The list includes only attachments whose import task succeeded.</p> <p>A page can contain fewer results than <code>MaxResults</code>, or none, while more results remain. If the response includes <code>NextToken</code>, call the operation again with that token to get the next page. To download a file, call <code>GetBusinessPlanAttachment</code>.</p>",
+      "readonly":true
+    },
+    "ListBusinessPlanHistory":{
+      "name":"ListBusinessPlanHistory",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListBusinessPlanHistoryRequest"},
+      "output":{"shape":"ListBusinessPlanHistoryResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the change history of a business plan and its items, newest first. Each entry lists the attributes that one change modified, and whether you or AWS made the change. If the response includes <code>NextToken</code>, call the operation again with that token to get the next page.</p>",
+      "readonly":true
+    },
+    "ListBusinessPlanItems":{
+      "name":"ListBusinessPlanItems",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListBusinessPlanItemsRequest"},
+      "output":{"shape":"ListBusinessPlanItemsResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists business plan items, most recently updated first. To list the items of one plan, provide <code>PlanIdentifier</code>. If you don't, the operation lists the items of all your plans in the catalog. If the response includes <code>NextToken</code>, call the operation again with that token to get the next page.</p> <p>The filters match item fields such as <code>Type</code> and <code>Status</code>, not the fields in an item's <code>Detail</code>. Use <code>ParentItemId</code> to list an initiative's activities, <code>ContributionByItemId</code> to list the goals and key performance indicators (KPIs) that an item contributes to, and <code>ContributionToItemId</code> to list the items that contribute to a goal or KPI.</p>",
+      "readonly":true
+    },
+    "ListBusinessPlanSubmissionTasks":{
+      "name":"ListBusinessPlanSubmissionTasks",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListBusinessPlanSubmissionTasksRequest"},
+      "output":{"shape":"ListBusinessPlanSubmissionTasksResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists the submission tasks of a business plan, newest first. The list includes every time that the plan was submitted for review. If the response includes <code>NextToken</code>, call the operation again with that token to get the next page.</p>",
+      "readonly":true
+    },
+    "ListBusinessPlans":{
+      "name":"ListBusinessPlans",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListBusinessPlansRequest"},
+      "output":{"shape":"ListBusinessPlansResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Lists your business plans in a catalog, most recently updated first. You can filter the results by status, name, location, and end date. If the response includes <code>NextToken</code>, call the operation again with that token to get the next page.</p>",
+      "readonly":true
+    },
     "ListConnectionInvitations":{
       "name":"ListConnectionInvitations",
       "http":{
@@ -445,6 +840,24 @@
       ],
       "documentation":"<p>Creates or updates the alliance lead contact information for a partner account.</p>"
     },
+    "PutBusinessPlanSettings":{
+      "name":"PutBusinessPlanSettings",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"PutBusinessPlanSettingsRequest"},
+      "output":{"shape":"PutBusinessPlanSettingsResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates your business plan settings for a catalog. To allow AWS to make changes to your business plans in the catalog, set <code>AllowAwsEngagement</code> to <code>ENABLED</code>. To stop allowing changes, set it to <code>DISABLED</code>. The setting doesn't affect AWS access to view your plans.</p> <p>AWS can make changes only when your account also has the <code>AWSServiceRoleForPartnerCentralAccount</code> service-linked role. This operation doesn't create the role. For more information, see <a href=\"https://docs.aws.amazon.com/partner-central/latest/getting-started/using-roles-for-partner-central-account.html\">Managing service-linked roles for business plans</a> in the <i>AWS Partner Central Getting Started Guide</i>.</p>",
+      "idempotent":true
+    },
     "PutProfileVisibility":{
       "name":"PutProfileVisibility",
       "http":{
@@ -497,6 +910,45 @@
         {"shape":"ServiceQuotaExceededException"}
       ],
       "documentation":"<p>Sends an email verification code to the specified email address for account verification purposes.</p>"
+    },
+    "StartBusinessPlanAttachmentImportTask":{
+      "name":"StartBusinessPlanAttachmentImportTask",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"StartBusinessPlanAttachmentImportTaskRequest"},
+      "output":{"shape":"StartBusinessPlanAttachmentImportTaskResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ServiceQuotaExceededException"}
+      ],
+      "documentation":"<p>Starts a task that attaches a file to a business plan. In <code>FileUrl</code>, provide an HTTPS URL for the file. The plan must be in <code>DRAFT</code> or <code>ACTIVE</code> status.</p> <p>The attachment's file name is the last segment of the URL path. If the plan already has an attachment with that name, the new file replaces it. To check whether the file was attached, call <code>GetBusinessPlanAttachmentImportTask</code>. The <i>Attachments per business plan</i> quota limits how many attachments a plan can contain, including imports in progress. For more information, see <a href=\"https://docs.aws.amazon.com/partner-central/latest/developer-guide/account-quotas.html\">Quotas for the AWS Partner Central Account API</a>.</p>",
+      "idempotent":true
+    },
+    "StartBusinessPlanSubmissionTask":{
+      "name":"StartBusinessPlanSubmissionTask",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"StartBusinessPlanSubmissionTaskRequest"},
+      "output":{"shape":"StartBusinessPlanSubmissionTaskResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Submits a business plan in <code>DRAFT</code> status for AWS review. The plan status changes to <code>IN_REVIEW</code>, and the task status is <code>IN_PROGRESS</code>. To get the result of the review, call <code>GetBusinessPlanSubmissionTask</code>.</p> <p>The plan must contain the content that its item schema requires. A plan can have only one open submission task. For more information, see <a href=\"https://docs.aws.amazon.com/partner-central/latest/developer-guide/working-with-business-plans-api.html\">Working with business plans</a> in the <i>AWS Partner Central Developer Guide</i>.</p>",
+      "idempotent":true
     },
     "StartProfileUpdateTask":{
       "name":"StartProfileUpdateTask",
@@ -613,6 +1065,43 @@
       "documentation":"<p>Removes specified tags from an AWS Partner Central Account resource.</p>",
       "idempotent":true
     },
+    "UpdateBusinessPlan":{
+      "name":"UpdateBusinessPlan",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateBusinessPlanRequest"},
+      "output":{"shape":"UpdateBusinessPlanResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates a business plan and returns the updated plan. Only the fields that you provide change. The plan must be in <code>DRAFT</code> or <code>ACTIVE</code> status. If you change <code>EndedAt</code>, the new end date must be in the same UTC calendar year as the current one.</p>"
+    },
+    "UpdateBusinessPlanItem":{
+      "name":"UpdateBusinessPlanItem",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateBusinessPlanItemRequest"},
+      "output":{"shape":"UpdateBusinessPlanItemResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates an item in a business plan and returns the updated item. Only the fields that you provide change. <code>ContributesToItemIds</code> and <code>Keywords</code> are exceptions: a list that you provide replaces the current list. The plan must be in <code>DRAFT</code> or <code>ACTIVE</code> status, and you can't change the item's <code>Type</code>.</p> <p>You must provide <code>Name</code> in every update, even one that changes only the <code>Status</code>. To stop working on an item without deleting it, set its <code>Status</code> to <code>DROPPED</code>.</p>",
+      "idempotent":true
+    },
     "UpdateConnectionPreferences":{
       "name":"UpdateConnectionPreferences",
       "http":{
@@ -686,7 +1175,8 @@
       "type":"string",
       "enum":[
         "ACCESS_DENIED",
-        "INCOMPATIBLE_BENEFIT_AWS_PARTNER_STATE"
+        "INCOMPATIBLE_BENEFIT_AWS_PARTNER_STATE",
+        "INCOMPATIBLE_PARTNER_STATE"
       ]
     },
     "AccessType":{
@@ -736,6 +1226,13 @@
       },
       "documentation":"<p>Contains contact information for the primary alliance lead responsible for partnership activities.</p>"
     },
+    "AnalysisDocument":{
+      "type":"string",
+      "max":51200,
+      "min":0,
+      "pattern":"[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\uFFFE\\uFFFF]*",
+      "sensitive":true
+    },
     "AssociateAwsTrainingCertificationEmailDomainRequest":{
       "type":"structure",
       "required":[
@@ -772,6 +1269,37 @@
       "type":"structure",
       "members":{}
     },
+    "AssociateBusinessPlanRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier",
+        "PlanItemId",
+        "AssociationResourceIdentifier"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the business plan item to link.</p>"
+        },
+        "AssociationResourceIdentifier":{
+          "shape":"AssociationResourceIdentifier",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the opportunity or campaign to link to the item. Its catalog must match <code>Catalog</code>.</p>"
+        }
+      }
+    },
+    "AssociateBusinessPlanResponse":{
+      "type":"structure",
+      "members":{}
+    },
     "AssociatedPartnerList":{
       "type":"list",
       "member":{"shape":"QualificationsAssociationPartner"},
@@ -779,9 +1307,997 @@
       "max":6,
       "min":0
     },
+    "AssociationResourceIdentifier":{
+      "type":"string",
+      "max":200,
+      "min":1,
+      "pattern":"arn:[a-z-]+:partnercentral:[a-z0-9-]+:[0-9]{12}:catalog/(AWS|Sandbox)/(campaign/[A-Za-z0-9-]{1,64}|opportunity/O[0-9]{1,19})"
+    },
+    "AssociationSummary":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanId",
+        "PlanItemId",
+        "AssociationResourceArn",
+        "AssociatedAt"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "PlanId":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan that contains the item.</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the business plan item that the association links.</p>"
+        },
+        "AssociationResourceArn":{
+          "shape":"AssociationResourceIdentifier",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the associated opportunity or campaign.</p>"
+        },
+        "AssociatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time of the first association between the item and the resource, in ISO 8601 format (UTC). Associating them again doesn't change this value.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about an association between a business plan item and an opportunity or a campaign.</p>"
+    },
+    "AssociationSummaryList":{
+      "type":"list",
+      "member":{"shape":"AssociationSummary"},
+      "max":100,
+      "min":0
+    },
+    "AttachmentDetail":{
+      "type":"structure",
+      "required":[
+        "FileName",
+        "Source",
+        "CreatedAt"
+      ],
+      "members":{
+        "FileName":{
+          "shape":"FileName",
+          "documentation":"<p>The file name of the attachment, which identifies it in the plan.</p>"
+        },
+        "Source":{
+          "shape":"AttachmentSource",
+          "documentation":"<p>Indicates who added the attachment: you (<code>PARTNER</code>) or AWS (<code>AWS</code>).</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the business plan item that the attachment relates to. The response doesn't include this field if the attachment relates to the whole plan.</p>"
+        },
+        "SizeBytes":{
+          "shape":"AttachmentSize",
+          "documentation":"<p>The size of the file, in bytes.</p>"
+        },
+        "ContentType":{
+          "shape":"ContentType",
+          "documentation":"<p>The media type of the file, detected when the file was scanned.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the attachment was added or last replaced, in ISO 8601 format (UTC).</p>"
+        }
+      },
+      "documentation":"<p>Contains information about an attachment in a business plan.</p>"
+    },
+    "AttachmentDownloadUrl":{
+      "type":"string",
+      "max":8192,
+      "min":1,
+      "pattern":"(https|HTTPS):\\/\\/[^\\/\\s]+(\\/\\S*)?",
+      "sensitive":true
+    },
+    "AttachmentSize":{
+      "type":"long",
+      "box":true,
+      "max":26214400,
+      "min":1
+    },
+    "AttachmentSource":{
+      "type":"string",
+      "enum":[
+        "AWS",
+        "PARTNER"
+      ]
+    },
+    "AttachmentSummary":{
+      "type":"structure",
+      "required":[
+        "FileName",
+        "Source",
+        "CreatedAt"
+      ],
+      "members":{
+        "PlanId":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan that contains the attachment.</p>"
+        },
+        "PlanArn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan that contains the attachment.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "FileName":{
+          "shape":"FileName",
+          "documentation":"<p>The file name of the attachment, which identifies it in the plan.</p>"
+        },
+        "Source":{
+          "shape":"AttachmentSource",
+          "documentation":"<p>Indicates who added the attachment: you (<code>PARTNER</code>) or AWS (<code>AWS</code>).</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the business plan item that the attachment relates to. The response doesn't include this field if the attachment relates to the whole plan.</p>"
+        },
+        "SizeBytes":{
+          "shape":"AttachmentSize",
+          "documentation":"<p>The size of the file, in bytes.</p>"
+        },
+        "ContentType":{
+          "shape":"ContentType",
+          "documentation":"<p>The media type of the file, detected when the file was scanned.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the attachment was added or last replaced, in ISO 8601 format (UTC).</p>"
+        }
+      },
+      "documentation":"<p>Contains summary information about an attachment in a business plan. When you list attachments, each summary includes the ID, ARN, and catalog of the business plan. When you delete an attachment, the summary omits them.</p>"
+    },
+    "AttachmentSummaryList":{
+      "type":"list",
+      "member":{"shape":"AttachmentSummary"},
+      "max":50,
+      "min":0
+    },
     "AwsAccountId":{
       "type":"string",
       "pattern":"[0-9]{12}"
+    },
+    "AwsEngagement":{
+      "type":"string",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "BusinessPlanArn":{
+      "type":"string",
+      "max":200,
+      "min":1,
+      "pattern":"arn:[a-z-]+:partnercentral:[a-z0-9-]+:[0-9]{12}:catalog/[A-Za-z-_]+/business-plan/bp-[A-Za-z0-9]{13}"
+    },
+    "BusinessPlanAttachmentImportTask":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "TaskId",
+        "Status",
+        "FileName",
+        "StartedAt"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan to attach the file to. The task's own ID is <code>TaskId</code>.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan. Tasks don't have ARNs.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "TaskId":{
+          "shape":"BusinessPlanAttachmentImportTaskId",
+          "documentation":"<p>The ID of the attachment import task.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanAttachmentImportTaskStatus",
+          "documentation":"<p>The status of the attachment import task. An import task has one of the following statuses:</p> <ul> <li> <p> <code>IN_PROGRESS</code> - The file isn't attached yet.</p> </li> <li> <p> <code>SUCCEEDED</code> - The file passed the malware and file type checks and is attached.</p> </li> <li> <p> <code>FAILED</code> - AWS Partner Central rejected the file, couldn't read it, or couldn't finish checking it in time. <code>ErrorDetailList</code> gives each reason. To try again, start a new attachment import task.</p> </li> <li> <p> <code>CANCELED</code> - Attachment import tasks don't use this status.</p> </li> </ul>"
+        },
+        "FileName":{
+          "shape":"FileName",
+          "documentation":"<p>The file name of the attachment, taken from the last segment of the <code>FileUrl</code> path.</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the business plan item that the attachment relates to. The response includes this field only if you provided one when you started the task.</p>"
+        },
+        "StartedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the task started, in ISO 8601 format (UTC).</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the task finished, in ISO 8601 format (UTC). The response doesn't include this field while the task is <code>IN_PROGRESS</code>.</p>"
+        },
+        "ErrorDetailList":{
+          "shape":"BusinessPlanErrorDetailList",
+          "documentation":"<p>The reasons that the task failed. The response includes this field only when <code>Status</code> is <code>FAILED</code>.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about an attachment import task.</p>"
+    },
+    "BusinessPlanAttachmentImportTaskId":{
+      "type":"string",
+      "max":80,
+      "min":1,
+      "pattern":"bptask-[A-Za-z0-9]{13}"
+    },
+    "BusinessPlanAttachmentImportTaskList":{
+      "type":"list",
+      "member":{"shape":"BusinessPlanAttachmentImportTask"},
+      "max":100,
+      "min":0
+    },
+    "BusinessPlanAttachmentImportTaskStatus":{
+      "type":"string",
+      "enum":[
+        "IN_PROGRESS",
+        "SUCCEEDED",
+        "FAILED",
+        "CANCELED"
+      ]
+    },
+    "BusinessPlanErrorDetail":{
+      "type":"structure",
+      "required":[
+        "Reason",
+        "Message"
+      ],
+      "members":{
+        "Reason":{
+          "shape":"BusinessValidationCode",
+          "documentation":"<p>The reason code for the failure.</p>"
+        },
+        "Name":{
+          "shape":"String",
+          "documentation":"<p>The name of the request field that caused the failure, such as <code>FileUrl</code>. The response doesn't include this field if the failure isn't about one field.</p>"
+        },
+        "Message":{
+          "shape":"String",
+          "documentation":"<p>A description of the failure.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about why a task failed.</p>"
+    },
+    "BusinessPlanErrorDetailList":{
+      "type":"list",
+      "member":{"shape":"BusinessPlanErrorDetail"},
+      "max":50,
+      "min":1
+    },
+    "BusinessPlanHistoryAction":{
+      "type":"string",
+      "enum":[
+        "CREATE",
+        "UPDATE",
+        "DELETE"
+      ]
+    },
+    "BusinessPlanHistoryAttributeChange":{
+      "type":"structure",
+      "required":["AttributeName"],
+      "members":{
+        "AttributeName":{
+          "shape":"BusinessPlanHistoryAttributeName",
+          "documentation":"<p>The name of the attribute that changed. Fields in an item's <code>Detail</code> start with <code>Detail.</code>, for example <code>Detail.Priority</code>.</p>"
+        },
+        "OldValue":{
+          "shape":"BusinessPlanHistoryAttributeValue",
+          "documentation":"<p>The value before the change. The response doesn't include this field if the entry records a creation, or if the attribute had no value.</p>"
+        },
+        "NewValue":{
+          "shape":"BusinessPlanHistoryAttributeValue",
+          "documentation":"<p>The value after the change. The response doesn't include this field if the change removed the value.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about a change to one attribute, recorded in the change history of a business plan.</p>"
+    },
+    "BusinessPlanHistoryAttributeChangeList":{
+      "type":"list",
+      "member":{"shape":"BusinessPlanHistoryAttributeChange"},
+      "max":50,
+      "min":1
+    },
+    "BusinessPlanHistoryAttributeName":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"[^\\p{C}]+"
+    },
+    "BusinessPlanHistoryAttributeValue":{
+      "type":"structure",
+      "members":{},
+      "document":true,
+      "sensitive":true
+    },
+    "BusinessPlanHistoryChangeActor":{
+      "type":"string",
+      "enum":[
+        "PARTNER",
+        "AWS"
+      ]
+    },
+    "BusinessPlanHistoryEntry":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Scope",
+        "Action",
+        "PlanId",
+        "PlanArn",
+        "Catalog",
+        "ChangedBy",
+        "ChangedAt",
+        "Changes"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanHistoryEntryId",
+          "documentation":"<p>The ID of the history entry.</p>"
+        },
+        "Scope":{
+          "shape":"BusinessPlanHistoryScope",
+          "documentation":"<p>Indicates whether the entry records a change to the plan (<code>PLAN</code>) or to one of its items (<code>ITEM</code>).</p>"
+        },
+        "Action":{
+          "shape":"BusinessPlanHistoryAction",
+          "documentation":"<p>The kind of change: <code>CREATE</code>, <code>UPDATE</code>, or <code>DELETE</code>.</p>"
+        },
+        "PlanId":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan.</p>"
+        },
+        "PlanArn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan.</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the item that changed. The response includes this field only when <code>Scope</code> is <code>ITEM</code>.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Type":{
+          "shape":"BusinessPlanItemType",
+          "documentation":"<p>The type of the item that changed. The response includes this field only when <code>Scope</code> is <code>ITEM</code>.</p>"
+        },
+        "ChangedBy":{
+          "shape":"BusinessPlanHistoryChangeActor",
+          "documentation":"<p>Indicates who made the change: you (<code>PARTNER</code>) or AWS (<code>AWS</code>).</p>"
+        },
+        "ChangedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the change was made, in ISO 8601 format (UTC).</p>"
+        },
+        "Changes":{
+          "shape":"BusinessPlanHistoryAttributeChangeList",
+          "documentation":"<p>The attributes that the change modified. An <code>UPDATE</code> entry lists only the attributes whose values changed.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about one change to a business plan or to one of its items. The entry lists the attributes that the change modified.</p>"
+    },
+    "BusinessPlanHistoryEntryId":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"bphistory-[a-z0-9]{13}"
+    },
+    "BusinessPlanHistoryEntryList":{
+      "type":"list",
+      "member":{"shape":"BusinessPlanHistoryEntry"},
+      "max":100,
+      "min":0
+    },
+    "BusinessPlanHistoryScope":{
+      "type":"string",
+      "enum":[
+        "PLAN",
+        "ITEM"
+      ]
+    },
+    "BusinessPlanId":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"bp-[A-Za-z0-9]{13}"
+    },
+    "BusinessPlanIdentifier":{
+      "type":"string",
+      "max":200,
+      "min":1,
+      "pattern":"(bp-[A-Za-z0-9]{13}|arn:[a-z-]+:partnercentral:[a-z0-9-]+:[0-9]{12}:catalog/[A-Za-z-_]+/business-plan/bp-[A-Za-z0-9]{13})"
+    },
+    "BusinessPlanItemDetail":{
+      "type":"structure",
+      "members":{},
+      "document":true,
+      "sensitive":true
+    },
+    "BusinessPlanItemDisplayName":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"[^\\p{C}]+"
+    },
+    "BusinessPlanItemId":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"bpitem-[A-Za-z0-9]{13}"
+    },
+    "BusinessPlanItemIdList":{
+      "type":"list",
+      "member":{"shape":"BusinessPlanItemId"},
+      "max":20,
+      "min":0
+    },
+    "BusinessPlanItemKeyword":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[^\\p{C}]+"
+    },
+    "BusinessPlanItemKeywordList":{
+      "type":"list",
+      "member":{"shape":"BusinessPlanItemKeyword"},
+      "max":20,
+      "min":0
+    },
+    "BusinessPlanItemName":{
+      "type":"string",
+      "documentation":"<p>The name that you give a business plan item.</p>",
+      "max":255,
+      "min":1,
+      "pattern":"[^\\p{C}]+"
+    },
+    "BusinessPlanItemOwner":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"[^\\p{C}]+",
+      "sensitive":true
+    },
+    "BusinessPlanItemSchema":{
+      "type":"structure",
+      "members":{},
+      "document":true
+    },
+    "BusinessPlanItemStage":{
+      "type":"string",
+      "enum":[
+        "BUILD",
+        "MARKET",
+        "SELL",
+        "ONBOARD"
+      ]
+    },
+    "BusinessPlanItemStatus":{
+      "type":"string",
+      "enum":[
+        "NOT_STARTED",
+        "ON_TRACK",
+        "AT_RISK",
+        "DROPPED",
+        "COMPLETED",
+        "MISSED",
+        "NOT_COMPLETE"
+      ]
+    },
+    "BusinessPlanItemSummary":{
+      "type":"structure",
+      "required":[
+        "PlanItemId",
+        "PlanId",
+        "PlanArn",
+        "Catalog",
+        "Type",
+        "Status",
+        "UpdatedAt"
+      ],
+      "members":{
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the item.</p>"
+        },
+        "PlanId":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan that contains the item.</p>"
+        },
+        "PlanArn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan that contains the item.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Type":{
+          "shape":"BusinessPlanItemType",
+          "documentation":"<p>The type of the item. An item has one of the following types:</p> <ul> <li> <p> <code>GOAL</code> - A revenue objective for the plan year, with a target.</p> </li> <li> <p> <code>KPI</code> - A key performance indicator (KPI) that measures one of the predefined business plan metrics.</p> </li> <li> <p> <code>INITIATIVE</code> - A program that you run during the plan year.</p> </li> <li> <p> <code>ACTIVITY</code> - A task in an initiative.</p> </li> <li> <p> <code>PARTNERSHIP_GOAL</code> - A partnership goal from a business plan that AWS migrated to AWS Partner Central. You can't create items of this type.</p> </li> <li> <p> <code>STRATEGIC_GOAL</code> - A strategic goal from a business plan that AWS migrated to AWS Partner Central. You can't create items of this type.</p> </li> </ul>"
+        },
+        "Name":{"shape":"BusinessPlanItemName"},
+        "DisplayName":{
+          "shape":"BusinessPlanItemDisplayName",
+          "documentation":"<p>The name of the item, taken from its <code>Detail</code>: the metric name of a goal or key performance indicator (KPI), or the name of an initiative or activity. The response doesn't include this field if the <code>Detail</code> doesn't include one.</p>"
+        },
+        "Owner":{
+          "shape":"BusinessPlanItemOwner",
+          "documentation":"<p>The person in your organization who owns the item. The response doesn't include this field if the item has no owner.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanItemStatus",
+          "documentation":"<p>The progress status of the item. An item has one of the following statuses:</p> <ul> <li> <p> <code>NOT_STARTED</code> - Work on the item hasn't started.</p> </li> <li> <p> <code>ON_TRACK</code> - The item is on track.</p> </li> <li> <p> <code>AT_RISK</code> - The item is at risk.</p> </li> <li> <p> <code>DROPPED</code> - You stopped working on the item. You can change the status again later.</p> </li> <li> <p> <code>COMPLETED</code> - The item is complete.</p> </li> <li> <p> <code>MISSED</code> - The item didn't meet its target. Applies only to <code>GOAL</code>, <code>KPI</code>, <code>PARTNERSHIP_GOAL</code>, and <code>STRATEGIC_GOAL</code> items.</p> </li> <li> <p> <code>NOT_COMPLETE</code> - The item wasn't completed. Applies only to <code>INITIATIVE</code> and <code>ACTIVITY</code> items.</p> </li> </ul> <p>You set <code>Status</code>. For goals and key performance indicators (KPIs), AWS Partner Central also reports whether the item met its target in <code>CompletionStatus</code>.</p>"
+        },
+        "Stage":{
+          "shape":"BusinessPlanItemStage",
+          "documentation":"<p>The stage that the item belongs to: <code>BUILD</code>, <code>MARKET</code>, <code>SELL</code>, or <code>ONBOARD</code>.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The location of the item. The response doesn't include this field if the item has the plan's location.</p>"
+        },
+        "ParentItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>For an activity, the ID of the initiative that contains it. The response doesn't include this field for other item types.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the item was last updated, in ISO 8601 format (UTC).</p>"
+        }
+      },
+      "documentation":"<p>Contains summary information about a business plan item.</p>"
+    },
+    "BusinessPlanItemSummaryList":{
+      "type":"list",
+      "member":{"shape":"BusinessPlanItemSummary"},
+      "max":100,
+      "min":0
+    },
+    "BusinessPlanItemType":{
+      "type":"string",
+      "enum":[
+        "GOAL",
+        "KPI",
+        "INITIATIVE",
+        "ACTIVITY",
+        "PARTNERSHIP_GOAL",
+        "STRATEGIC_GOAL"
+      ]
+    },
+    "BusinessPlanLocation":{
+      "type":"string",
+      "enum":[
+        "GLOBAL",
+        "ASIA_PACIFIC_AND_JAPAN",
+        "EUROPE_MIDDLE_EAST_AND_AFRICA",
+        "GREATER_CHINA",
+        "LATIN_AMERICA",
+        "NORTH_AMERICA",
+        "AUSTRALIA_AND_NEW_ZEALAND",
+        "BRAZIL_SUB_REGION",
+        "CANADA_SUB_REGION",
+        "CHINA_MAINLAND_AND_HONG_KONG",
+        "EUROPE_CENTRAL",
+        "EUROPE_NORTH",
+        "EUROPE_SOUTH",
+        "FRANCE_SUB_REGION",
+        "GERMANY_SUB_REGION",
+        "INDIA_SUB_REGION",
+        "ISRAEL_SUB_REGION",
+        "JAPAN_SUB_REGION",
+        "KOREA_SUB_REGION",
+        "MEXICO_SUB_REGION",
+        "MIDDLE_EAST_NORTH_AFRICA_AND_TURKEY",
+        "NORTHERN_LATIN_AMERICA",
+        "SOUTHEAST_ASIA",
+        "SOUTHERN_LATIN_AMERICA",
+        "SUB_SAHARAN_AFRICA",
+        "TAIWAN_SUB_REGION",
+        "UNITED_KINGDOM_AND_IRELAND",
+        "UNITED_STATES_SUB_REGION",
+        "AD",
+        "AE",
+        "AF",
+        "AG",
+        "AI",
+        "AL",
+        "AM",
+        "AO",
+        "AQ",
+        "AR",
+        "AS",
+        "AT",
+        "AU",
+        "AW",
+        "AX",
+        "AZ",
+        "BA",
+        "BB",
+        "BD",
+        "BE",
+        "BF",
+        "BG",
+        "BH",
+        "BI",
+        "BJ",
+        "BL",
+        "BM",
+        "BN",
+        "BO",
+        "BQ",
+        "BR",
+        "BS",
+        "BT",
+        "BV",
+        "BW",
+        "BY",
+        "BZ",
+        "CA",
+        "CD",
+        "CF",
+        "CG",
+        "CH",
+        "CI",
+        "CL",
+        "CM",
+        "CN",
+        "CO",
+        "CR",
+        "CU",
+        "CV",
+        "CW",
+        "CY",
+        "CZ",
+        "DE",
+        "DJ",
+        "DK",
+        "DM",
+        "DO",
+        "DZ",
+        "EC",
+        "EE",
+        "EG",
+        "EH",
+        "ER",
+        "ES",
+        "ET",
+        "FI",
+        "FJ",
+        "FK",
+        "FM",
+        "FO",
+        "FR",
+        "GA",
+        "GB",
+        "GD",
+        "GE",
+        "GF",
+        "GG",
+        "GH",
+        "GI",
+        "GL",
+        "GM",
+        "GN",
+        "GP",
+        "GQ",
+        "GR",
+        "GS",
+        "GT",
+        "GU",
+        "GW",
+        "GY",
+        "HK",
+        "HN",
+        "HR",
+        "HT",
+        "HU",
+        "ID",
+        "IE",
+        "IL",
+        "IM",
+        "IN",
+        "IO",
+        "IQ",
+        "IR",
+        "IS",
+        "IT",
+        "JE",
+        "JM",
+        "JO",
+        "JP",
+        "KE",
+        "KG",
+        "KH",
+        "KI",
+        "KM",
+        "KN",
+        "KR",
+        "KW",
+        "KY",
+        "KZ",
+        "LA",
+        "LB",
+        "LC",
+        "LI",
+        "LK",
+        "LR",
+        "LS",
+        "LT",
+        "LU",
+        "LV",
+        "LY",
+        "MA",
+        "MC",
+        "MD",
+        "ME",
+        "MF",
+        "MG",
+        "MH",
+        "MK",
+        "ML",
+        "MM",
+        "MN",
+        "MO",
+        "MP",
+        "MQ",
+        "MR",
+        "MS",
+        "MT",
+        "MU",
+        "MV",
+        "MW",
+        "MX",
+        "MY",
+        "MZ",
+        "NA",
+        "NC",
+        "NE",
+        "NF",
+        "NG",
+        "NI",
+        "NL",
+        "NO",
+        "NP",
+        "NR",
+        "NU",
+        "NZ",
+        "OM",
+        "PA",
+        "PE",
+        "PF",
+        "PG",
+        "PH",
+        "PK",
+        "PL",
+        "PM",
+        "PN",
+        "PR",
+        "PS",
+        "PT",
+        "PW",
+        "PY",
+        "QA",
+        "RE",
+        "RO",
+        "RS",
+        "RU",
+        "RW",
+        "SA",
+        "SB",
+        "SC",
+        "SD",
+        "SE",
+        "SG",
+        "SH",
+        "SI",
+        "SK",
+        "SL",
+        "SM",
+        "SN",
+        "SO",
+        "SR",
+        "SS",
+        "ST",
+        "SV",
+        "SX",
+        "SY",
+        "SZ",
+        "TC",
+        "TD",
+        "TF",
+        "TG",
+        "TH",
+        "TJ",
+        "TK",
+        "TL",
+        "TM",
+        "TN",
+        "TO",
+        "TR",
+        "TT",
+        "TV",
+        "TW",
+        "TZ",
+        "UA",
+        "UG",
+        "UM",
+        "US",
+        "UY",
+        "UZ",
+        "VA",
+        "VC",
+        "VE",
+        "VG",
+        "VI",
+        "VN",
+        "VU",
+        "WF",
+        "XK",
+        "YE",
+        "YT",
+        "ZA",
+        "ZM",
+        "ZW"
+      ]
+    },
+    "BusinessPlanName":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"[\\u0020-\\u007E\\u00A0-\\uD7FF\\uE000-\\uFFFD]+"
+    },
+    "BusinessPlanStatus":{
+      "type":"string",
+      "enum":[
+        "DRAFT",
+        "ACTIVE",
+        "CANCELED",
+        "COMPLETED",
+        "IN_REVIEW"
+      ]
+    },
+    "BusinessPlanSubmissionTask":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "TaskId",
+        "Status",
+        "StartedAt"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan that the task submitted. The task's own ID is <code>TaskId</code>.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan. Tasks don't have ARNs.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "TaskId":{
+          "shape":"BusinessPlanSubmissionTaskId",
+          "documentation":"<p>The ID of the submission task.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanSubmissionTaskStatus",
+          "documentation":"<p>The status of the submission task, which is separate from the plan's status. A submission task has one of the following statuses:</p> <ul> <li> <p> <code>IN_PROGRESS</code> - AWS is reviewing the plan.</p> </li> <li> <p> <code>SUCCEEDED</code> - AWS approved the plan, and the plan is <code>ACTIVE</code>.</p> </li> <li> <p> <code>FAILED</code> - AWS asked for changes, or AWS Partner Central couldn't process the submission. The plan is back in <code>DRAFT</code> status.</p> </li> <li> <p> <code>CANCELED</code> - <code>CancelBusinessPlanSubmissionTask</code> or <code>CancelBusinessPlan</code> canceled the submission.</p> </li> </ul>"
+        },
+        "StartedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the plan was submitted, in ISO 8601 format (UTC).</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the task finished, in ISO 8601 format (UTC). The response doesn't include this field while the task is <code>IN_PROGRESS</code>.</p>"
+        },
+        "ErrorDetailList":{
+          "shape":"BusinessPlanErrorDetailList",
+          "documentation":"<p>The reason that the task failed. The response includes this field only when <code>Status</code> is <code>FAILED</code>. If the reason is <code>REWORK_NEEDED</code>, AWS asked for changes: update the plan and submit it again. If the reason is <code>INTERNAL_PROCESSING_ERROR</code>, AWS Partner Central couldn't process the submission: submit the plan again.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about a submission task.</p>"
+    },
+    "BusinessPlanSubmissionTaskId":{
+      "type":"string",
+      "max":80,
+      "min":1,
+      "pattern":"bptask-[A-Za-z0-9]{13}"
+    },
+    "BusinessPlanSubmissionTaskList":{
+      "type":"list",
+      "member":{"shape":"BusinessPlanSubmissionTask"},
+      "max":100,
+      "min":0
+    },
+    "BusinessPlanSubmissionTaskStatus":{
+      "type":"string",
+      "enum":[
+        "IN_PROGRESS",
+        "SUCCEEDED",
+        "FAILED",
+        "CANCELED"
+      ]
+    },
+    "BusinessPlanSummary":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "Name",
+        "Status",
+        "Location",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Name":{
+          "shape":"BusinessPlanName",
+          "documentation":"<p>The name of the business plan.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanStatus",
+          "documentation":"<p>The status of the business plan.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The location that the business plan covers.</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The end date of the business plan. Its UTC calendar year is the plan year.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the business plan was created, in ISO 8601 format (UTC).</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the business plan was last updated, in ISO 8601 format (UTC).</p>"
+        }
+      },
+      "documentation":"<p>Contains summary information about a business plan.</p>"
+    },
+    "BusinessPlanSummaryList":{
+      "type":"list",
+      "member":{"shape":"BusinessPlanSummary"},
+      "max":100,
+      "min":0
     },
     "BusinessValidationCode":{
       "type":"string",
@@ -799,7 +2315,20 @@
         "INCOMPATIBLE_PRIMARY_PARTNER",
         "QUALIFICATIONS_ASSOCIATION_LIMIT_EXCEEDED",
         "QUALIFICATIONS_ASSOCIATION_NOT_FOUND",
-        "QUALIFICATIONS_ASSOCIATION_EXISTS"
+        "QUALIFICATIONS_ASSOCIATION_EXISTS",
+        "INCOMPATIBLE_SUBSIDIARY_AUTHORIZATION",
+        "INCOMPATIBLE_BUSINESS_PLAN_DATE",
+        "INVALID_VALUE",
+        "INCOMPATIBLE_CATALOG",
+        "INCOMPATIBLE_LOCATION",
+        "INCOMPATIBLE_BUSINESS_PLAN_PARENT_ITEM",
+        "INCOMPATIBLE_BUSINESS_PLAN_LINKED_ITEM",
+        "INCOMPATIBLE_BUSINESS_PLAN_ITEM",
+        "INCOMPATIBLE_ASSOCIATION_RESOURCE",
+        "INCOMPATIBLE_ANALYSIS_DOCUMENT",
+        "INCOMPATIBLE_BUSINESS_PLAN_ASSOCIATION",
+        "INTERNAL_PROCESSING_ERROR",
+        "REWORK_NEEDED"
       ]
     },
     "BusinessValidationError":{
@@ -865,6 +2394,157 @@
         }
       },
       "documentation":"<p>Contains the response information and results from a business verification process, including any verification-specific data returned by the verification service.</p>"
+    },
+    "CancelBusinessPlanRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "Identifier"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "Identifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same token and the same parameters, the operation doesn't make the change again and returns the result of the first request. If you use the same token with different parameters, the operation returns a <code>ConflictException</code>. If you use an AWS SDK and don't provide a token, the SDK generates one.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CancelBusinessPlanResponse":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "Name",
+        "EndedAt",
+        "Location",
+        "AnalysisDocument",
+        "Status",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Name":{
+          "shape":"BusinessPlanName",
+          "documentation":"<p>The name of the business plan.</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The end date of the business plan. Its UTC calendar year is the plan year.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The location that the business plan covers. Locations have four levels: <code>GLOBAL</code>, a geographic region such as <code>NORTH_AMERICA</code>, a sub-region such as <code>CANADA_SUB_REGION</code>, and a country, as an ISO 3166-1 alpha-2 code such as <code>CA</code>. Each level contains the levels below it.</p>"
+        },
+        "AnalysisDocument":{
+          "shape":"AnalysisDocument",
+          "documentation":"<p>The narrative of the business plan, as Markdown text.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanStatus",
+          "documentation":"<p>The status of the business plan. A plan has one of the following statuses:</p> <ul> <li> <p> <code>DRAFT</code> - A new plan, or a plan that AWS asked you to change.</p> </li> <li> <p> <code>IN_REVIEW</code> - You submitted the plan, and AWS is reviewing it.</p> </li> <li> <p> <code>ACTIVE</code> - AWS approved the plan.</p> </li> <li> <p> <code>CANCELED</code> - You or AWS canceled the plan. This status is final.</p> </li> <li> <p> <code>COMPLETED</code> - The plan's end date passed while the plan was <code>ACTIVE</code>. This status is final.</p> </li> </ul>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the business plan was created, in ISO 8601 format (UTC).</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the business plan was last updated, in ISO 8601 format (UTC).</p>"
+        }
+      }
+    },
+    "CancelBusinessPlanSubmissionTaskRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier",
+        "TaskId"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same token and the same parameters, the operation doesn't make the change again and returns the result of the first request. If you use the same token with different parameters, the operation returns a <code>ConflictException</code>. If you use an AWS SDK and don't provide a token, the SDK generates one.</p>",
+          "idempotencyToken":true
+        },
+        "TaskId":{
+          "shape":"BusinessPlanSubmissionTaskId",
+          "documentation":"<p>The ID of the submission task to cancel. It must be the plan's most recent submission task, and its status must be <code>IN_PROGRESS</code>.</p>"
+        }
+      }
+    },
+    "CancelBusinessPlanSubmissionTaskResponse":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "TaskId",
+        "Status",
+        "StartedAt"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan that the task submitted. The task's own ID is <code>TaskId</code>.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan. Tasks don't have ARNs.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "TaskId":{
+          "shape":"BusinessPlanSubmissionTaskId",
+          "documentation":"<p>The ID of the submission task.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanSubmissionTaskStatus",
+          "documentation":"<p>The status of the submission task, which is separate from the plan's status. A submission task has one of the following statuses:</p> <ul> <li> <p> <code>IN_PROGRESS</code> - AWS is reviewing the plan.</p> </li> <li> <p> <code>SUCCEEDED</code> - AWS approved the plan, and the plan is <code>ACTIVE</code>.</p> </li> <li> <p> <code>FAILED</code> - AWS asked for changes, or AWS Partner Central couldn't process the submission. The plan is back in <code>DRAFT</code> status.</p> </li> <li> <p> <code>CANCELED</code> - <code>CancelBusinessPlanSubmissionTask</code> or <code>CancelBusinessPlan</code> canceled the submission.</p> </li> </ul>"
+        },
+        "StartedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the plan was submitted, in ISO 8601 format (UTC).</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the task finished, in ISO 8601 format (UTC). The response doesn't include this field while the task is <code>IN_PROGRESS</code>.</p>"
+        },
+        "ErrorDetailList":{
+          "shape":"BusinessPlanErrorDetailList",
+          "documentation":"<p>The reason that the task failed. The response includes this field only when <code>Status</code> is <code>FAILED</code>. If the reason is <code>REWORK_NEEDED</code>, AWS asked for changes: update the plan and submit it again. If the reason is <code>INTERNAL_PROCESSING_ERROR</code>, AWS Partner Central couldn't process the submission: submit the plan again.</p>"
+        }
+      }
     },
     "CancelConnectionInvitationRequest":{
       "type":"structure",
@@ -1134,6 +2814,13 @@
       "min":1,
       "pattern":"[A-Za-z0-9-_]+"
     },
+    "CompletionStatus":{
+      "type":"string",
+      "enum":[
+        "COMPLETED",
+        "DID_NOT_MEET"
+      ]
+    },
     "CompletionUrl":{"type":"string"},
     "ConflictException":{
       "type":"structure",
@@ -1166,7 +2853,12 @@
         "INCOMPATIBLE_CONNECTION_PREFERENCES_REVISION",
         "ACCOUNT_ALREADY_VERIFIED",
         "VERIFICATION_ALREADY_IN_PROGRESS",
-        "INCOMPATIBLE_QUALIFICATIONS_ASSOCIATION_TASK_STATE"
+        "INCOMPATIBLE_QUALIFICATIONS_ASSOCIATION_TASK_STATE",
+        "DUPLICATE_METRIC_NAME",
+        "INCOMPATIBLE_TASK_STATE",
+        "DUPLICATE_BUSINESS_PLAN_NAME",
+        "INCOMPATIBLE_BUSINESS_PLAN_STATE",
+        "INCOMPATIBLE_BUSINESS_PLAN_LINKED_ITEM"
       ]
     },
     "Connection":{
@@ -1429,11 +3121,266 @@
       "key":{"shape":"ConnectionType"},
       "value":{"shape":"ConnectionTypeSummary"}
     },
+    "ContentType":{
+      "type":"string",
+      "max":255,
+      "min":1
+    },
     "CountryCode":{
       "type":"string",
       "max":2,
       "min":2,
       "pattern":"[A-Z]{2}"
+    },
+    "CreateBusinessPlanItemRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier",
+        "Type",
+        "Name",
+        "Detail"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "Type":{
+          "shape":"BusinessPlanItemType",
+          "documentation":"<p>The type of the item. You can create items of the following types:</p> <ul> <li> <p> <code>GOAL</code> - A revenue objective for the plan year, with a target.</p> </li> <li> <p> <code>KPI</code> - A key performance indicator (KPI) that measures one of the predefined business plan metrics.</p> </li> <li> <p> <code>INITIATIVE</code> - A program that you run during the plan year.</p> </li> <li> <p> <code>ACTIVITY</code> - A task in an initiative.</p> </li> </ul> <p>You can't create <code>PARTNERSHIP_GOAL</code> or <code>STRATEGIC_GOAL</code> items.</p>"
+        },
+        "Name":{
+          "shape":"BusinessPlanItemName",
+          "documentation":"<p>The name that you give the item. Required when you create or update an item of any type. When you update an item, the name that you provide replaces the current name.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanItemStatus",
+          "documentation":"<p>The progress status of the item. If you don't provide a status when you create an item, the status is <code>NOT_STARTED</code>. You can use the following statuses:</p> <ul> <li> <p> <code>NOT_STARTED</code> - Work on the item hasn't started.</p> </li> <li> <p> <code>ON_TRACK</code> - The item is on track.</p> </li> <li> <p> <code>AT_RISK</code> - The item is at risk.</p> </li> <li> <p> <code>DROPPED</code> - You stopped working on the item. You can change the status again later.</p> </li> <li> <p> <code>COMPLETED</code> - The item is complete.</p> </li> <li> <p> <code>MISSED</code> - The item didn't meet its target. Applies only to <code>GOAL</code>, <code>KPI</code>, <code>PARTNERSHIP_GOAL</code>, and <code>STRATEGIC_GOAL</code> items.</p> </li> <li> <p> <code>NOT_COMPLETE</code> - The item wasn't completed. Applies only to <code>INITIATIVE</code> and <code>ACTIVITY</code> items.</p> </li> </ul>"
+        },
+        "Owner":{
+          "shape":"BusinessPlanItemOwner",
+          "documentation":"<p>The person in your organization who owns the item. If you don't provide an owner when you create an item, the item has no owner. When you update an item, the owner doesn't change if you don't provide one.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The location of the item. Locations have four levels: <code>GLOBAL</code>, a geographic region such as <code>NORTH_AMERICA</code>, a sub-region such as <code>CANADA_SUB_REGION</code>, and a country, as an ISO 3166-1 alpha-2 code such as <code>CA</code>. Each level contains the levels below it. The item's location must be the same as, or within, the location of the plan and of the item's parent initiative. For example, in a plan whose location is <code>NORTH_AMERICA</code>, an item can use <code>NORTH_AMERICA</code>, <code>CANADA_SUB_REGION</code>, or <code>CA</code>, but not <code>GLOBAL</code> or <code>EUROPE_NORTH</code>. If you don't provide a location when you create an item, the item has the plan's location.</p>"
+        },
+        "Stage":{
+          "shape":"BusinessPlanItemStage",
+          "documentation":"<p>The stage that the item belongs to: <code>BUILD</code>, <code>MARKET</code>, <code>SELL</code>, or <code>ONBOARD</code>. If an activity's stage is <code>MARKET</code>, its <code>Detail</code> must follow the <code>MARKETING_ACTIVITY</code> entry of the plan's item schema.</p>"
+        },
+        "DueAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the item is due, in ISO 8601 format (UTC). Applies only to initiatives and activities. After you set a due date, you can change it but not remove it.</p>"
+        },
+        "ParentItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the initiative that contains the activity. The initiative must be in the same plan. Required for activities and not allowed for other item types.</p>"
+        },
+        "ContributesToItemIds":{
+          "shape":"BusinessPlanItemIdList",
+          "documentation":"<p>The IDs of the goals and key performance indicators (KPIs) in the same plan that the item contributes to. Applies only to initiatives and activities. You can list up to 10 goals and 10 KPIs.</p> <p>When you update an item, the list that you provide replaces the current list, and an empty list removes all contribution links. If you send two updates to the same item at the same time, the update that AWS Partner Central processes last takes effect.</p>"
+        },
+        "Keywords":{
+          "shape":"BusinessPlanItemKeywordList",
+          "documentation":"<p>Keywords for the item, up to 20. When you update an item, the list that you provide replaces the current list, and an empty list removes all keywords.</p>"
+        },
+        "Detail":{
+          "shape":"BusinessPlanItemDetail",
+          "documentation":"<p>The content of the item, as a JSON document that follows the plan's item schema. Its structure depends on the item's <code>Type</code> and, for an activity, its <code>Stage</code>. To get the schema, call <code>GetBusinessPlanItemSchema</code>.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same token and the same parameters, the operation doesn't make the change again and returns the result of the first request. If you use the same token with different parameters, the operation returns a <code>ConflictException</code>. If you use an AWS SDK and don't provide a token, the SDK generates one.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateBusinessPlanItemResponse":{
+      "type":"structure",
+      "required":[
+        "PlanId",
+        "PlanArn",
+        "PlanItemId",
+        "Catalog",
+        "Type",
+        "Status",
+        "Detail",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "PlanId":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan that contains the item.</p>"
+        },
+        "PlanArn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan that contains the item. Items don't have ARNs.</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the item.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Type":{
+          "shape":"BusinessPlanItemType",
+          "documentation":"<p>The type of the item. An item has one of the following types:</p> <ul> <li> <p> <code>GOAL</code> - A revenue objective for the plan year, with a target.</p> </li> <li> <p> <code>KPI</code> - A key performance indicator (KPI) that measures one of the predefined business plan metrics.</p> </li> <li> <p> <code>INITIATIVE</code> - A program that you run during the plan year.</p> </li> <li> <p> <code>ACTIVITY</code> - A task in an initiative.</p> </li> <li> <p> <code>PARTNERSHIP_GOAL</code> - A partnership goal from a business plan that AWS migrated to AWS Partner Central. You can't create items of this type.</p> </li> <li> <p> <code>STRATEGIC_GOAL</code> - A strategic goal from a business plan that AWS migrated to AWS Partner Central. You can't create items of this type.</p> </li> </ul>"
+        },
+        "Name":{"shape":"BusinessPlanItemName"},
+        "Owner":{
+          "shape":"BusinessPlanItemOwner",
+          "documentation":"<p>The person in your organization who owns the item. The response doesn't include this field if the item has no owner.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanItemStatus",
+          "documentation":"<p>The progress status of the item. An item has one of the following statuses:</p> <ul> <li> <p> <code>NOT_STARTED</code> - Work on the item hasn't started.</p> </li> <li> <p> <code>ON_TRACK</code> - The item is on track.</p> </li> <li> <p> <code>AT_RISK</code> - The item is at risk.</p> </li> <li> <p> <code>DROPPED</code> - You stopped working on the item. You can change the status again later.</p> </li> <li> <p> <code>COMPLETED</code> - The item is complete.</p> </li> <li> <p> <code>MISSED</code> - The item didn't meet its target. Applies only to <code>GOAL</code>, <code>KPI</code>, <code>PARTNERSHIP_GOAL</code>, and <code>STRATEGIC_GOAL</code> items.</p> </li> <li> <p> <code>NOT_COMPLETE</code> - The item wasn't completed. Applies only to <code>INITIATIVE</code> and <code>ACTIVITY</code> items.</p> </li> </ul> <p>You set <code>Status</code>. For goals and key performance indicators (KPIs), AWS Partner Central also reports whether the item met its target in <code>CompletionStatus</code>.</p>"
+        },
+        "CompletionStatus":{
+          "shape":"CompletionStatus",
+          "documentation":"<p>Indicates whether a goal or key performance indicator (KPI) met its target: <code>COMPLETED</code> or <code>DID_NOT_MEET</code>. AWS Partner Central sets this value from the item's results, and you can't change it. The response doesn't include this field for other item types, or until the outcome is known.</p>"
+        },
+        "Stage":{
+          "shape":"BusinessPlanItemStage",
+          "documentation":"<p>The stage that the item belongs to: <code>BUILD</code>, <code>MARKET</code>, <code>SELL</code>, or <code>ONBOARD</code>.</p>"
+        },
+        "DueAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the initiative or activity is due, in ISO 8601 format (UTC). The response doesn't include this field for other item types, or if no due date is set.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The location of the item. If the response doesn't include this field, the item has the plan's location.</p>"
+        },
+        "ParentItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>For an activity, the ID of the initiative that contains it. The response doesn't include this field for other item types.</p>"
+        },
+        "ContributesToItemIds":{
+          "shape":"BusinessPlanItemIdList",
+          "documentation":"<p>For an initiative or activity, the IDs of the goals and key performance indicators (KPIs) that it contributes to. The response doesn't include this field for other item types, or if the item has no contribution links.</p> <p>To get the types and names of these items, call <code>ListBusinessPlanItems</code> with <code>ContributionByItemId</code> set to this item's ID.</p>"
+        },
+        "Keywords":{
+          "shape":"BusinessPlanItemKeywordList",
+          "documentation":"<p>The keywords of the item.</p>"
+        },
+        "Detail":{
+          "shape":"BusinessPlanItemDetail",
+          "documentation":"<p>The content of the item, as a JSON document that follows the plan's item schema. Its structure depends on the item's <code>Type</code> and, for an activity, its <code>Stage</code>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the item was created, in ISO 8601 format (UTC).</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the item was last updated, in ISO 8601 format (UTC).</p>"
+        }
+      }
+    },
+    "CreateBusinessPlanRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "Name",
+        "Location"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog to create the business plan in. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same token and the same parameters, the operation doesn't make the change again and returns the result of the first request. If you use the same token with different parameters, the operation returns a <code>ConflictException</code>. If you use an AWS SDK and don't provide a token, the SDK generates one.</p>",
+          "idempotencyToken":true
+        },
+        "Name":{
+          "shape":"BusinessPlanName",
+          "documentation":"<p>The name of the business plan. It must be unique among your business plans in the catalog, including canceled and completed plans.</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The end date of the business plan. You must provide this value. Its UTC calendar year is the plan year, which must be the current year or the next year.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The location that the business plan covers. Locations have four levels: <code>GLOBAL</code>, a geographic region such as <code>NORTH_AMERICA</code>, a sub-region such as <code>CANADA_SUB_REGION</code>, and a country, as an ISO 3166-1 alpha-2 code such as <code>CA</code>. Each level contains the levels below it.</p>"
+        },
+        "AnalysisDocument":{
+          "shape":"AnalysisDocument",
+          "documentation":"<p>The narrative of the business plan, as Markdown text. If you don't provide it, the plan starts with a narrative template.</p>"
+        },
+        "Tags":{
+          "shape":"TagList",
+          "documentation":"<p>The tags to add to the business plan. Business plan responses don't include tags. To get a plan's tags, call <code>ListTagsForResource</code>.</p>"
+        }
+      }
+    },
+    "CreateBusinessPlanResponse":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "Name",
+        "EndedAt",
+        "Location",
+        "AnalysisDocument",
+        "Status",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Name":{
+          "shape":"BusinessPlanName",
+          "documentation":"<p>The name of the business plan.</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The end date of the business plan. Its UTC calendar year is the plan year.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The location that the business plan covers. Locations have four levels: <code>GLOBAL</code>, a geographic region such as <code>NORTH_AMERICA</code>, a sub-region such as <code>CANADA_SUB_REGION</code>, and a country, as an ISO 3166-1 alpha-2 code such as <code>CA</code>. Each level contains the levels below it.</p>"
+        },
+        "AnalysisDocument":{
+          "shape":"AnalysisDocument",
+          "documentation":"<p>The narrative of the business plan, as Markdown text.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanStatus",
+          "documentation":"<p>The status of the business plan. A plan has one of the following statuses:</p> <ul> <li> <p> <code>DRAFT</code> - A new plan, or a plan that AWS asked you to change.</p> </li> <li> <p> <code>IN_REVIEW</code> - You submitted the plan, and AWS is reviewing it.</p> </li> <li> <p> <code>ACTIVE</code> - AWS approved the plan.</p> </li> <li> <p> <code>CANCELED</code> - You or AWS canceled the plan. This status is final.</p> </li> <li> <p> <code>COMPLETED</code> - The plan's end date passed while the plan was <code>ACTIVE</code>. This status is final.</p> </li> </ul>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the business plan was created, in ISO 8601 format (UTC).</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the business plan was last updated, in ISO 8601 format (UTC).</p>"
+        }
+      }
     },
     "CreateConnectionInvitationRequest":{
       "type":"structure",
@@ -1656,6 +3603,86 @@
       "type":"timestamp",
       "timestampFormat":"iso8601"
     },
+    "DeleteBusinessPlanAttachmentRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier",
+        "FileName"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "FileName":{
+          "shape":"FileName",
+          "documentation":"<p>The file name of the attachment to delete. To find it, call <code>ListBusinessPlanAttachments</code> or <code>GetBusinessPlanAttachmentImportTask</code>.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same token and the same parameters, the operation doesn't make the change again and returns the result of the first request. If you use the same token with different parameters, the operation returns a <code>ConflictException</code>. If you use an AWS SDK and don't provide a token, the SDK generates one.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "DeleteBusinessPlanAttachmentResponse":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "Attachment"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Attachment":{
+          "shape":"AttachmentSummary",
+          "documentation":"<p>The details of the deleted attachment.</p>"
+        }
+      }
+    },
+    "DeleteBusinessPlanItemRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier",
+        "PlanItemId"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the item to delete.</p>"
+        }
+      }
+    },
+    "DeleteBusinessPlanItemResponse":{
+      "type":"structure",
+      "members":{}
+    },
     "DisassociateAwsTrainingCertificationEmailDomainRequest":{
       "type":"structure",
       "required":[
@@ -1684,6 +3711,37 @@
       }
     },
     "DisassociateAwsTrainingCertificationEmailDomainResponse":{
+      "type":"structure",
+      "members":{}
+    },
+    "DisassociateBusinessPlanRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier",
+        "PlanItemId",
+        "AssociationResourceIdentifier"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the business plan item to unlink.</p>"
+        },
+        "AssociationResourceIdentifier":{
+          "shape":"AssociationResourceIdentifier",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the opportunity or campaign to unlink from the item.</p>"
+        }
+      }
+    },
+    "DisassociateBusinessPlanResponse":{
       "type":"structure",
       "members":{}
     },
@@ -1744,7 +3802,8 @@
         "INVALID_STRING_FORMAT",
         "TOO_MANY_VALUES",
         "ACTION_NOT_PERMITTED",
-        "INVALID_ENUM_VALUE"
+        "INVALID_ENUM_VALUE",
+        "INVALID_DATE_RANGE"
       ]
     },
     "FieldValidationError":{
@@ -1769,6 +3828,19 @@
         }
       },
       "documentation":"<p>Contains information about a field-level validation error that occurred during an operation.</p>"
+    },
+    "FileName":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"[a-zA-Z0-9._-]+"
+    },
+    "FileUrl":{
+      "type":"string",
+      "max":2048,
+      "min":1,
+      "pattern":"(arn:[a-z-]+:s3:::|https://)[\\s\\S]*",
+      "sensitive":true
     },
     "GetAllianceLeadContactRequest":{
       "type":"structure",
@@ -1811,6 +3883,452 @@
         "AllianceLeadContact":{
           "shape":"AllianceLeadContact",
           "documentation":"<p>The alliance lead contact information including name, email, and business title.</p>"
+        }
+      }
+    },
+    "GetBusinessPlanAttachmentImportTaskRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier",
+        "TaskId"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "TaskId":{
+          "shape":"BusinessPlanAttachmentImportTaskId",
+          "documentation":"<p>The ID of the attachment import task. The task must belong to the plan in <code>PlanIdentifier</code>.</p>"
+        }
+      }
+    },
+    "GetBusinessPlanAttachmentImportTaskResponse":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "TaskId",
+        "Status",
+        "FileName",
+        "StartedAt"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan to attach the file to. The task's own ID is <code>TaskId</code>.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan. Tasks don't have ARNs.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "TaskId":{
+          "shape":"BusinessPlanAttachmentImportTaskId",
+          "documentation":"<p>The ID of the attachment import task.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanAttachmentImportTaskStatus",
+          "documentation":"<p>The status of the attachment import task. An import task has one of the following statuses:</p> <ul> <li> <p> <code>IN_PROGRESS</code> - The file isn't attached yet.</p> </li> <li> <p> <code>SUCCEEDED</code> - The file passed the malware and file type checks and is attached.</p> </li> <li> <p> <code>FAILED</code> - AWS Partner Central rejected the file, couldn't read it, or couldn't finish checking it in time. <code>ErrorDetailList</code> gives each reason. To try again, start a new attachment import task.</p> </li> <li> <p> <code>CANCELED</code> - Attachment import tasks don't use this status.</p> </li> </ul>"
+        },
+        "FileName":{
+          "shape":"FileName",
+          "documentation":"<p>The file name of the attachment, taken from the last segment of the <code>FileUrl</code> path.</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the business plan item that the attachment relates to. The response includes this field only if you provided one when you started the task.</p>"
+        },
+        "StartedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the task started, in ISO 8601 format (UTC).</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the task finished, in ISO 8601 format (UTC). The response doesn't include this field while the task is <code>IN_PROGRESS</code>.</p>"
+        },
+        "ErrorDetailList":{
+          "shape":"BusinessPlanErrorDetailList",
+          "documentation":"<p>The reasons that the task failed. The response includes this field only when <code>Status</code> is <code>FAILED</code>.</p>"
+        }
+      }
+    },
+    "GetBusinessPlanAttachmentRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier",
+        "FileName"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "FileName":{
+          "shape":"FileName",
+          "documentation":"<p>The file name of the attachment. To find it, call <code>ListBusinessPlanAttachments</code> or <code>GetBusinessPlanAttachmentImportTask</code>.</p>"
+        }
+      }
+    },
+    "GetBusinessPlanAttachmentResponse":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "Attachment",
+        "DownloadUrl"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Attachment":{
+          "shape":"AttachmentDetail",
+          "documentation":"<p>The details of the attachment.</p>"
+        },
+        "DownloadUrl":{
+          "shape":"AttachmentDownloadUrl",
+          "documentation":"<p>A presigned URL that you can use to download the file. The URL expires after 15 minutes. To get a new URL, call <code>GetBusinessPlanAttachment</code> again.</p>"
+        }
+      }
+    },
+    "GetBusinessPlanItemRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier",
+        "PlanItemId"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the item.</p>"
+        }
+      }
+    },
+    "GetBusinessPlanItemResponse":{
+      "type":"structure",
+      "required":[
+        "PlanId",
+        "PlanArn",
+        "PlanItemId",
+        "Catalog",
+        "Type",
+        "Status",
+        "Detail",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "PlanId":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan that contains the item.</p>"
+        },
+        "PlanArn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan that contains the item. Items don't have ARNs.</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the item.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Type":{
+          "shape":"BusinessPlanItemType",
+          "documentation":"<p>The type of the item. An item has one of the following types:</p> <ul> <li> <p> <code>GOAL</code> - A revenue objective for the plan year, with a target.</p> </li> <li> <p> <code>KPI</code> - A key performance indicator (KPI) that measures one of the predefined business plan metrics.</p> </li> <li> <p> <code>INITIATIVE</code> - A program that you run during the plan year.</p> </li> <li> <p> <code>ACTIVITY</code> - A task in an initiative.</p> </li> <li> <p> <code>PARTNERSHIP_GOAL</code> - A partnership goal from a business plan that AWS migrated to AWS Partner Central. You can't create items of this type.</p> </li> <li> <p> <code>STRATEGIC_GOAL</code> - A strategic goal from a business plan that AWS migrated to AWS Partner Central. You can't create items of this type.</p> </li> </ul>"
+        },
+        "Name":{"shape":"BusinessPlanItemName"},
+        "Owner":{
+          "shape":"BusinessPlanItemOwner",
+          "documentation":"<p>The person in your organization who owns the item. The response doesn't include this field if the item has no owner.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanItemStatus",
+          "documentation":"<p>The progress status of the item. An item has one of the following statuses:</p> <ul> <li> <p> <code>NOT_STARTED</code> - Work on the item hasn't started.</p> </li> <li> <p> <code>ON_TRACK</code> - The item is on track.</p> </li> <li> <p> <code>AT_RISK</code> - The item is at risk.</p> </li> <li> <p> <code>DROPPED</code> - You stopped working on the item. You can change the status again later.</p> </li> <li> <p> <code>COMPLETED</code> - The item is complete.</p> </li> <li> <p> <code>MISSED</code> - The item didn't meet its target. Applies only to <code>GOAL</code>, <code>KPI</code>, <code>PARTNERSHIP_GOAL</code>, and <code>STRATEGIC_GOAL</code> items.</p> </li> <li> <p> <code>NOT_COMPLETE</code> - The item wasn't completed. Applies only to <code>INITIATIVE</code> and <code>ACTIVITY</code> items.</p> </li> </ul> <p>You set <code>Status</code>. For goals and key performance indicators (KPIs), AWS Partner Central also reports whether the item met its target in <code>CompletionStatus</code>.</p>"
+        },
+        "CompletionStatus":{
+          "shape":"CompletionStatus",
+          "documentation":"<p>Indicates whether a goal or key performance indicator (KPI) met its target: <code>COMPLETED</code> or <code>DID_NOT_MEET</code>. AWS Partner Central sets this value from the item's results, and you can't change it. The response doesn't include this field for other item types, or until the outcome is known.</p>"
+        },
+        "Stage":{
+          "shape":"BusinessPlanItemStage",
+          "documentation":"<p>The stage that the item belongs to: <code>BUILD</code>, <code>MARKET</code>, <code>SELL</code>, or <code>ONBOARD</code>.</p>"
+        },
+        "DueAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the initiative or activity is due, in ISO 8601 format (UTC). The response doesn't include this field for other item types, or if no due date is set.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The location of the item. If the response doesn't include this field, the item has the plan's location.</p>"
+        },
+        "ParentItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>For an activity, the ID of the initiative that contains it. The response doesn't include this field for other item types.</p>"
+        },
+        "ContributesToItemIds":{
+          "shape":"BusinessPlanItemIdList",
+          "documentation":"<p>For an initiative or activity, the IDs of the goals and key performance indicators (KPIs) that it contributes to. The response doesn't include this field for other item types, or if the item has no contribution links.</p> <p>To get the types and names of these items, call <code>ListBusinessPlanItems</code> with <code>ContributionByItemId</code> set to this item's ID.</p>"
+        },
+        "Keywords":{
+          "shape":"BusinessPlanItemKeywordList",
+          "documentation":"<p>The keywords of the item.</p>"
+        },
+        "Detail":{
+          "shape":"BusinessPlanItemDetail",
+          "documentation":"<p>The content of the item, as a JSON document that follows the plan's item schema. Its structure depends on the item's <code>Type</code> and, for an activity, its <code>Stage</code>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the item was created, in ISO 8601 format (UTC).</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the item was last updated, in ISO 8601 format (UTC).</p>"
+        }
+      }
+    },
+    "GetBusinessPlanItemSchemaRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        }
+      }
+    },
+    "GetBusinessPlanItemSchemaResponse":{
+      "type":"structure",
+      "required":[
+        "PlanId",
+        "PlanArn",
+        "Catalog",
+        "Schema"
+      ],
+      "members":{
+        "PlanId":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan.</p>"
+        },
+        "PlanArn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Schema":{
+          "shape":"BusinessPlanItemSchema",
+          "documentation":"<p>The JSON Schema (draft-07) document that describes the <code>Detail</code> of each item type in the plan.</p>"
+        }
+      }
+    },
+    "GetBusinessPlanRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "Identifier"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "Identifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        }
+      }
+    },
+    "GetBusinessPlanResponse":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "Name",
+        "EndedAt",
+        "Location",
+        "AnalysisDocument",
+        "Status",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Name":{
+          "shape":"BusinessPlanName",
+          "documentation":"<p>The name of the business plan.</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The end date of the business plan. Its UTC calendar year is the plan year.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The location that the business plan covers. Locations have four levels: <code>GLOBAL</code>, a geographic region such as <code>NORTH_AMERICA</code>, a sub-region such as <code>CANADA_SUB_REGION</code>, and a country, as an ISO 3166-1 alpha-2 code such as <code>CA</code>. Each level contains the levels below it.</p>"
+        },
+        "AnalysisDocument":{
+          "shape":"AnalysisDocument",
+          "documentation":"<p>The narrative of the business plan, as Markdown text.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanStatus",
+          "documentation":"<p>The status of the business plan. A plan has one of the following statuses:</p> <ul> <li> <p> <code>DRAFT</code> - A new plan, or a plan that AWS asked you to change.</p> </li> <li> <p> <code>IN_REVIEW</code> - You submitted the plan, and AWS is reviewing it.</p> </li> <li> <p> <code>ACTIVE</code> - AWS approved the plan.</p> </li> <li> <p> <code>CANCELED</code> - You or AWS canceled the plan. This status is final.</p> </li> <li> <p> <code>COMPLETED</code> - The plan's end date passed while the plan was <code>ACTIVE</code>. This status is final.</p> </li> </ul>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the business plan was created, in ISO 8601 format (UTC).</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the business plan was last updated, in ISO 8601 format (UTC).</p>"
+        }
+      }
+    },
+    "GetBusinessPlanSettingsRequest":{
+      "type":"structure",
+      "required":["Catalog"],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog to get the settings for. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        }
+      }
+    },
+    "GetBusinessPlanSettingsResponse":{
+      "type":"structure",
+      "required":["AllowAwsEngagement"],
+      "members":{
+        "AllowAwsEngagement":{
+          "shape":"AwsEngagement",
+          "documentation":"<p>Indicates whether you allow AWS to make changes to your business plans in the catalog. The value is <code>DISABLED</code> if you have never turned on AWS engagement in the catalog.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the setting last changed, in ISO 8601 format (UTC). The response doesn't include this field if you have never turned on AWS engagement in the catalog.</p>"
+        }
+      }
+    },
+    "GetBusinessPlanSubmissionTaskRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier",
+        "TaskId"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "TaskId":{
+          "shape":"BusinessPlanSubmissionTaskId",
+          "documentation":"<p>The ID of the submission task. The task must belong to the plan in <code>PlanIdentifier</code>.</p>"
+        }
+      }
+    },
+    "GetBusinessPlanSubmissionTaskResponse":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "TaskId",
+        "Status",
+        "StartedAt"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan that the task submitted. The task's own ID is <code>TaskId</code>.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan. Tasks don't have ARNs.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "TaskId":{
+          "shape":"BusinessPlanSubmissionTaskId",
+          "documentation":"<p>The ID of the submission task.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanSubmissionTaskStatus",
+          "documentation":"<p>The status of the submission task, which is separate from the plan's status. A submission task has one of the following statuses:</p> <ul> <li> <p> <code>IN_PROGRESS</code> - AWS is reviewing the plan.</p> </li> <li> <p> <code>SUCCEEDED</code> - AWS approved the plan, and the plan is <code>ACTIVE</code>.</p> </li> <li> <p> <code>FAILED</code> - AWS asked for changes, or AWS Partner Central couldn't process the submission. The plan is back in <code>DRAFT</code> status.</p> </li> <li> <p> <code>CANCELED</code> - <code>CancelBusinessPlanSubmissionTask</code> or <code>CancelBusinessPlan</code> canceled the submission.</p> </li> </ul>"
+        },
+        "StartedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the plan was submitted, in ISO 8601 format (UTC).</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the task finished, in ISO 8601 format (UTC). The response doesn't include this field while the task is <code>IN_PROGRESS</code>.</p>"
+        },
+        "ErrorDetailList":{
+          "shape":"BusinessPlanErrorDetailList",
+          "documentation":"<p>The reason that the task failed. The response includes this field only when <code>Status</code> is <code>FAILED</code>. If the reason is <code>REWORK_NEEDED</code>, AWS asked for changes: update the plan and submit it again. If the reason is <code>INTERNAL_PROCESSING_ERROR</code>, AWS Partner Central couldn't process the submission: submit the plan again.</p>"
         }
       }
     },
@@ -2513,6 +5031,330 @@
       "pattern":"[\\u0020-\\u007E\\u00A0-\\uD7FF\\uE000-\\uFFFD]+",
       "sensitive":true
     },
+    "ListBusinessPlanAssociationsRequest":{
+      "type":"structure",
+      "required":["Catalog"],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog to list associations in. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in one page. The default is 25.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results, from a previous response.</p>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan, to list only that plan's associations. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "AssociationResourceIdentifier":{
+          "shape":"AssociationResourceIdentifier",
+          "documentation":"<p>The Amazon Resource Name (ARN) of an opportunity or campaign, to list only its associations.</p>"
+        }
+      }
+    },
+    "ListBusinessPlanAssociationsResponse":{
+      "type":"structure",
+      "required":["Associations"],
+      "members":{
+        "Associations":{
+          "shape":"AssociationSummaryList",
+          "documentation":"<p>The associations on this page. A page can be empty while more results remain.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results. A page can contain fewer results than <code>MaxResults</code>, or none, while more results remain. The response doesn't include this field when there are no more results.</p>"
+        }
+      }
+    },
+    "ListBusinessPlanAttachmentImportTasksRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in one page. The default is 25.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results, from a previous response.</p>"
+        }
+      }
+    },
+    "ListBusinessPlanAttachmentImportTasksResponse":{
+      "type":"structure",
+      "required":["Tasks"],
+      "members":{
+        "Tasks":{
+          "shape":"BusinessPlanAttachmentImportTaskList",
+          "documentation":"<p>The attachment import tasks of the plan, newest first. The list is empty if the plan has no import tasks.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results. The response doesn't include this field when there are no more results.</p>"
+        }
+      }
+    },
+    "ListBusinessPlanAttachmentsRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of a business plan item, to list only the attachments that relate to it.</p>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in one page. The default is 25. If you specify a value greater than 50, a page contains at most 50 attachments.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results, from a previous response.</p>"
+        }
+      }
+    },
+    "ListBusinessPlanAttachmentsResponse":{
+      "type":"structure",
+      "required":["AttachmentSummaryList"],
+      "members":{
+        "AttachmentSummaryList":{
+          "shape":"AttachmentSummaryList",
+          "documentation":"<p>The attachments on this page, in file name order. A page can contain fewer results than <code>MaxResults</code>, or none, while more results remain.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results. A page can contain fewer results than <code>MaxResults</code>, or none, while more results remain. The response doesn't include this field when there are no more results.</p>"
+        }
+      }
+    },
+    "ListBusinessPlanHistoryRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in one page. The default is 25.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results, from a previous response.</p>"
+        },
+        "Scope":{
+          "shape":"BusinessPlanHistoryScope",
+          "documentation":"<p>Lists only changes to the plan (<code>PLAN</code>) or only changes to its items (<code>ITEM</code>). You can't use <code>PLAN</code> with <code>PlanItemId</code> or <code>Type</code>.</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of an item, to list only the changes to that item. The history of a deleted item remains available.</p>"
+        },
+        "Type":{
+          "shape":"BusinessPlanItemType",
+          "documentation":"<p>An item type, to list only the changes to items of that type.</p>"
+        }
+      }
+    },
+    "ListBusinessPlanHistoryResponse":{
+      "type":"structure",
+      "required":["Entries"],
+      "members":{
+        "Entries":{
+          "shape":"BusinessPlanHistoryEntryList",
+          "documentation":"<p>The history entries on this page, newest first. The list is empty if no entry matches the request.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results. The response doesn't include this field when there are no more results.</p>"
+        }
+      }
+    },
+    "ListBusinessPlanItemsRequest":{
+      "type":"structure",
+      "required":["Catalog"],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog to list items in. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in one page. The default is 25.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results, from a previous response.</p>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan, to list only that plan's items. If you don't provide it, the operation lists the items of all your plans in the catalog. Required when you use <code>ContributionByItemId</code> or <code>ContributionToItemId</code>. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "Type":{
+          "shape":"BusinessPlanItemType",
+          "documentation":"<p>Lists only items of this type.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanItemStatus",
+          "documentation":"<p>Lists only items with this status.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>Lists only items with exactly this location. A geographic region such as <code>NORTH_AMERICA</code> doesn't match items whose location is a sub-region or country in that region.</p>"
+        },
+        "ParentItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of an initiative, to list its activities.</p>"
+        },
+        "ContributionByItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of an initiative or activity, to list the goals and key performance indicators (KPIs) that it contributes to. The results list the most recent contribution link first. Requires <code>PlanIdentifier</code>. You can't use it with <code>ContributionToItemId</code>.</p>"
+        },
+        "ContributionToItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of a goal or key performance indicator (KPI), to list the initiatives and activities that contribute to it. The results list the most recent contribution link first. Requires <code>PlanIdentifier</code>. You can't use it with <code>ContributionByItemId</code>.</p>"
+        }
+      }
+    },
+    "ListBusinessPlanItemsResponse":{
+      "type":"structure",
+      "required":["BusinessPlanItemSummaryList"],
+      "members":{
+        "BusinessPlanItemSummaryList":{
+          "shape":"BusinessPlanItemSummaryList",
+          "documentation":"<p>The items on this page.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results. A page can contain fewer results than <code>MaxResults</code>, or none, while more results remain. The response doesn't include this field when there are no more results.</p>"
+        }
+      }
+    },
+    "ListBusinessPlanSubmissionTasksRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in one page. The default is 25.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results, from a previous response.</p>"
+        }
+      }
+    },
+    "ListBusinessPlanSubmissionTasksResponse":{
+      "type":"structure",
+      "required":["Tasks"],
+      "members":{
+        "Tasks":{
+          "shape":"BusinessPlanSubmissionTaskList",
+          "documentation":"<p>The submission tasks of the plan, newest first. The list is empty if the plan has never been submitted.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results. The response doesn't include this field when there are no more results.</p>"
+        }
+      }
+    },
+    "ListBusinessPlansRequest":{
+      "type":"structure",
+      "required":["Catalog"],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog to list business plans in. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "MaxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in one page. The default is 25.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results, from a previous response.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanStatus",
+          "documentation":"<p>Lists only plans with this status.</p>"
+        },
+        "Name":{
+          "shape":"BusinessPlanName",
+          "documentation":"<p>Lists only plans whose name contains this text. The match isn't case sensitive.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>Lists only plans with exactly this location. A geographic region such as <code>NORTH_AMERICA</code> doesn't match plans whose location is a sub-region or country in that region.</p>"
+        },
+        "EndedAfter":{
+          "shape":"DateTime",
+          "documentation":"<p>Lists only plans whose end date is on or after this date and time.</p>"
+        },
+        "EndedBefore":{
+          "shape":"DateTime",
+          "documentation":"<p>Lists only plans whose end date is before this date and time.</p>"
+        }
+      }
+    },
+    "ListBusinessPlansResponse":{
+      "type":"structure",
+      "required":["BusinessPlanSummaryList"],
+      "members":{
+        "BusinessPlanSummaryList":{
+          "shape":"BusinessPlanSummaryList",
+          "documentation":"<p>The business plans on this page, most recently updated first.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results. A page can contain fewer results than <code>MaxResults</code>, or none, while more results remain. The response doesn't include this field when there are no more results.</p>"
+        }
+      }
+    },
     "ListConnectionInvitationsRequest":{
       "type":"structure",
       "required":["Catalog"],
@@ -3026,6 +5868,39 @@
         }
       }
     },
+    "PutBusinessPlanSettingsRequest":{
+      "type":"structure",
+      "required":["Catalog"],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog to update the settings for. The setting applies only to this catalog. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "AllowAwsEngagement":{
+          "shape":"AwsEngagement",
+          "documentation":"<p>Specifies whether you allow AWS to make changes to your business plans in the catalog. If you don't provide a value, the current value doesn't change.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same token and the same parameters, the operation doesn't make the change again and returns the result of the first request. If you use the same token with different parameters, the operation returns a <code>ConflictException</code>. If you use an AWS SDK and don't provide a token, the SDK generates one.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "PutBusinessPlanSettingsResponse":{
+      "type":"structure",
+      "required":["AllowAwsEngagement"],
+      "members":{
+        "AllowAwsEngagement":{
+          "shape":"AwsEngagement",
+          "documentation":"<p>Indicates whether you allow AWS to make changes to your business plans in the catalog.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the setting last changed, in ISO 8601 format (UTC). If the request didn't change the setting, this is the time of the earlier change. The response doesn't include this field if the setting has never been set in the catalog.</p>"
+        }
+      }
+    },
     "PutProfileVisibilityRequest":{
       "type":"structure",
       "required":[
@@ -3304,7 +6179,12 @@
         "CONNECTION_NOT_FOUND",
         "VERIFICATION_NOT_FOUND",
         "QUALIFICATIONS_ASSOCIATION_TASK_NOT_FOUND",
-        "QUALIFICATIONS_DISASSOCIATION_TASK_NOT_FOUND"
+        "QUALIFICATIONS_DISASSOCIATION_TASK_NOT_FOUND",
+        "BUSINESS_PLAN_NOT_FOUND",
+        "BUSINESS_PLAN_ITEM_NOT_FOUND",
+        "BUSINESS_PLAN_ATTACHMENT_NOT_FOUND",
+        "BUSINESS_PLAN_SUBMISSION_TASK_NOT_FOUND",
+        "BUSINESS_PLAN_ATTACHMENT_IMPORT_TASK_NOT_FOUND"
       ]
     },
     "Revision":{
@@ -3388,8 +6268,163 @@
         "LIMIT_EXCEEDED_NUMBER_OF_ACTIVE_CONNECTION",
         "LIMIT_EXCEEDED_NUMBER_OF_OPEN_CONNECTION_INVITATION",
         "LIMIT_EXCEEDED_NUMBER_OF_PROFILE_UPDATE_PER_DAY",
-        "LIMIT_EXCEEDED_NUMBER_OF_PROFILE_VISIBILITY_UPDATE_PER_DAY"
+        "LIMIT_EXCEEDED_NUMBER_OF_PROFILE_VISIBILITY_UPDATE_PER_DAY",
+        "LIMIT_EXCEEDED_NUMBER_OF_ITEM_PER_BUSINESS_PLAN",
+        "LIMIT_EXCEEDED_NUMBER_OF_ATTACHMENT_PER_BUSINESS_PLAN",
+        "LIMIT_EXCEEDED_NUMBER_OF_BUSINESS_PLAN_PER_YEAR"
       ]
+    },
+    "StartBusinessPlanAttachmentImportTaskRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier",
+        "FileUrl"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "FileUrl":{
+          "shape":"FileUrl",
+          "documentation":"<p>The HTTPS URL of the file to attach. AWS Partner Central must be able to download the file from this URL without credentials, for example from a presigned Amazon S3 URL. Responses don't include this value.</p> <p>The file must be a PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), PNG, JPEG, or CSV file, and it can be up to 25 MB. The file's content, not its extension, determines its type. The file name of the attachment is the last segment of the URL path.</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the business plan item that the attachment relates to. If you don't provide it, the attachment relates to the whole plan.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same token and the same parameters, the operation doesn't make the change again and returns the result of the first request. If you use the same token with different parameters, the operation returns a <code>ConflictException</code>. If you use an AWS SDK and don't provide a token, the SDK generates one.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "StartBusinessPlanAttachmentImportTaskResponse":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "TaskId",
+        "Status",
+        "FileName",
+        "StartedAt"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan to attach the file to. The task's own ID is <code>TaskId</code>.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan. Tasks don't have ARNs.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "TaskId":{
+          "shape":"BusinessPlanAttachmentImportTaskId",
+          "documentation":"<p>The ID of the attachment import task.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanAttachmentImportTaskStatus",
+          "documentation":"<p>The status of the attachment import task. An import task has one of the following statuses:</p> <ul> <li> <p> <code>IN_PROGRESS</code> - The file isn't attached yet.</p> </li> <li> <p> <code>SUCCEEDED</code> - The file passed the malware and file type checks and is attached.</p> </li> <li> <p> <code>FAILED</code> - AWS Partner Central rejected the file, couldn't read it, or couldn't finish checking it in time. <code>ErrorDetailList</code> gives each reason. To try again, start a new attachment import task.</p> </li> <li> <p> <code>CANCELED</code> - Attachment import tasks don't use this status.</p> </li> </ul>"
+        },
+        "FileName":{
+          "shape":"FileName",
+          "documentation":"<p>The file name of the attachment, taken from the last segment of the <code>FileUrl</code> path.</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the business plan item that the attachment relates to. The response includes this field only if you provided one when you started the task.</p>"
+        },
+        "StartedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the task started, in ISO 8601 format (UTC).</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the task finished, in ISO 8601 format (UTC). The response doesn't include this field while the task is <code>IN_PROGRESS</code>.</p>"
+        },
+        "ErrorDetailList":{
+          "shape":"BusinessPlanErrorDetailList",
+          "documentation":"<p>The reasons that the task failed. The response includes this field only when <code>Status</code> is <code>FAILED</code>.</p>"
+        }
+      }
+    },
+    "StartBusinessPlanSubmissionTaskRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If you retry a request with the same token and the same parameters, the operation doesn't make the change again and returns the result of the first request. If you use the same token with different parameters, the operation returns a <code>ConflictException</code>. If you use an AWS SDK and don't provide a token, the SDK generates one.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "StartBusinessPlanSubmissionTaskResponse":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "TaskId",
+        "Status",
+        "StartedAt"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan that the task submitted. The task's own ID is <code>TaskId</code>.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan. Tasks don't have ARNs.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "TaskId":{
+          "shape":"BusinessPlanSubmissionTaskId",
+          "documentation":"<p>The ID of the submission task.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanSubmissionTaskStatus",
+          "documentation":"<p>The status of the submission task, which is separate from the plan's status. A submission task has one of the following statuses:</p> <ul> <li> <p> <code>IN_PROGRESS</code> - AWS is reviewing the plan.</p> </li> <li> <p> <code>SUCCEEDED</code> - AWS approved the plan, and the plan is <code>ACTIVE</code>.</p> </li> <li> <p> <code>FAILED</code> - AWS asked for changes, or AWS Partner Central couldn't process the submission. The plan is back in <code>DRAFT</code> status.</p> </li> <li> <p> <code>CANCELED</code> - <code>CancelBusinessPlanSubmissionTask</code> or <code>CancelBusinessPlan</code> canceled the submission.</p> </li> </ul>"
+        },
+        "StartedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the plan was submitted, in ISO 8601 format (UTC).</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the task finished, in ISO 8601 format (UTC). The response doesn't include this field while the task is <code>IN_PROGRESS</code>.</p>"
+        },
+        "ErrorDetailList":{
+          "shape":"BusinessPlanErrorDetailList",
+          "documentation":"<p>The reason that the task failed. The response includes this field only when <code>Status</code> is <code>FAILED</code>. If the reason is <code>REWORK_NEEDED</code>, AWS asked for changes: update the plan and submit it again. If the reason is <code>INTERNAL_PROCESSING_ERROR</code>, AWS Partner Central couldn't process the submission: submit the plan again.</p>"
+        }
+      }
     },
     "StartProfileUpdateTaskRequest":{
       "type":"structure",
@@ -3830,6 +6865,248 @@
     "UntagResourceResponse":{
       "type":"structure",
       "members":{}
+    },
+    "UpdateBusinessPlanItemRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "PlanIdentifier",
+        "Name",
+        "PlanItemId"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "PlanIdentifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "Type":{
+          "shape":"BusinessPlanItemType",
+          "documentation":"<p>The type of the item. You can create items of type <code>GOAL</code>, <code>KPI</code>, <code>INITIATIVE</code>, and <code>ACTIVITY</code>. <code>PARTNERSHIP_GOAL</code> and <code>STRATEGIC_GOAL</code> items come from business plans that AWS migrated to AWS Partner Central. You can't create items of these types. Required when you create an item. When you update an item, the value must match the item's current type.</p>"
+        },
+        "Name":{
+          "shape":"BusinessPlanItemName",
+          "documentation":"<p>The name that you give the item. Required when you create or update an item of any type. When you update an item, the name that you provide replaces the current name.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanItemStatus",
+          "documentation":"<p>The progress status of the item. If you don't provide a status when you create an item, the status is <code>NOT_STARTED</code>. You can use the following statuses:</p> <ul> <li> <p> <code>NOT_STARTED</code> - Work on the item hasn't started.</p> </li> <li> <p> <code>ON_TRACK</code> - The item is on track.</p> </li> <li> <p> <code>AT_RISK</code> - The item is at risk.</p> </li> <li> <p> <code>DROPPED</code> - You stopped working on the item. You can change the status again later.</p> </li> <li> <p> <code>COMPLETED</code> - The item is complete.</p> </li> <li> <p> <code>MISSED</code> - The item didn't meet its target. Applies only to <code>GOAL</code>, <code>KPI</code>, <code>PARTNERSHIP_GOAL</code>, and <code>STRATEGIC_GOAL</code> items.</p> </li> <li> <p> <code>NOT_COMPLETE</code> - The item wasn't completed. Applies only to <code>INITIATIVE</code> and <code>ACTIVITY</code> items.</p> </li> </ul>"
+        },
+        "Owner":{
+          "shape":"BusinessPlanItemOwner",
+          "documentation":"<p>The person in your organization who owns the item. If you don't provide an owner when you create an item, the item has no owner. When you update an item, the owner doesn't change if you don't provide one.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The location of the item. Locations have four levels: <code>GLOBAL</code>, a geographic region such as <code>NORTH_AMERICA</code>, a sub-region such as <code>CANADA_SUB_REGION</code>, and a country, as an ISO 3166-1 alpha-2 code such as <code>CA</code>. Each level contains the levels below it. The item's location must be the same as, or within, the location of the plan and of the item's parent initiative. For example, in a plan whose location is <code>NORTH_AMERICA</code>, an item can use <code>NORTH_AMERICA</code>, <code>CANADA_SUB_REGION</code>, or <code>CA</code>, but not <code>GLOBAL</code> or <code>EUROPE_NORTH</code>. If you don't provide a location when you create an item, the item has the plan's location.</p>"
+        },
+        "Stage":{
+          "shape":"BusinessPlanItemStage",
+          "documentation":"<p>The stage that the item belongs to: <code>BUILD</code>, <code>MARKET</code>, <code>SELL</code>, or <code>ONBOARD</code>. If an activity's stage is <code>MARKET</code>, its <code>Detail</code> must follow the <code>MARKETING_ACTIVITY</code> entry of the plan's item schema.</p>"
+        },
+        "DueAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the item is due, in ISO 8601 format (UTC). Applies only to initiatives and activities. After you set a due date, you can change it but not remove it.</p>"
+        },
+        "ParentItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the initiative that contains the activity. The initiative must be in the same plan. Required for activities and not allowed for other item types.</p>"
+        },
+        "ContributesToItemIds":{
+          "shape":"BusinessPlanItemIdList",
+          "documentation":"<p>The IDs of the goals and key performance indicators (KPIs) in the same plan that the item contributes to. Applies only to initiatives and activities. You can list up to 10 goals and 10 KPIs.</p> <p>When you update an item, the list that you provide replaces the current list, and an empty list removes all contribution links. If you send two updates to the same item at the same time, the update that AWS Partner Central processes last takes effect.</p>"
+        },
+        "Keywords":{
+          "shape":"BusinessPlanItemKeywordList",
+          "documentation":"<p>Keywords for the item, up to 20. When you update an item, the list that you provide replaces the current list, and an empty list removes all keywords.</p>"
+        },
+        "Detail":{
+          "shape":"BusinessPlanItemDetail",
+          "documentation":"<p>The content of the item, as a JSON document that follows the plan's item schema. Its structure depends on the item's <code>Type</code> and, for an activity, its <code>Stage</code>. To get the schema, call <code>GetBusinessPlanItemSchema</code>. Required when you create an item.</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the item to update.</p>"
+        }
+      }
+    },
+    "UpdateBusinessPlanItemResponse":{
+      "type":"structure",
+      "required":[
+        "PlanId",
+        "PlanArn",
+        "PlanItemId",
+        "Catalog",
+        "Type",
+        "Status",
+        "Detail",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "PlanId":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan that contains the item.</p>"
+        },
+        "PlanArn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan that contains the item. Items don't have ARNs.</p>"
+        },
+        "PlanItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>The ID of the item.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Type":{
+          "shape":"BusinessPlanItemType",
+          "documentation":"<p>The type of the item. An item has one of the following types:</p> <ul> <li> <p> <code>GOAL</code> - A revenue objective for the plan year, with a target.</p> </li> <li> <p> <code>KPI</code> - A key performance indicator (KPI) that measures one of the predefined business plan metrics.</p> </li> <li> <p> <code>INITIATIVE</code> - A program that you run during the plan year.</p> </li> <li> <p> <code>ACTIVITY</code> - A task in an initiative.</p> </li> <li> <p> <code>PARTNERSHIP_GOAL</code> - A partnership goal from a business plan that AWS migrated to AWS Partner Central. You can't create items of this type.</p> </li> <li> <p> <code>STRATEGIC_GOAL</code> - A strategic goal from a business plan that AWS migrated to AWS Partner Central. You can't create items of this type.</p> </li> </ul>"
+        },
+        "Name":{"shape":"BusinessPlanItemName"},
+        "Owner":{
+          "shape":"BusinessPlanItemOwner",
+          "documentation":"<p>The person in your organization who owns the item. The response doesn't include this field if the item has no owner.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanItemStatus",
+          "documentation":"<p>The progress status of the item. An item has one of the following statuses:</p> <ul> <li> <p> <code>NOT_STARTED</code> - Work on the item hasn't started.</p> </li> <li> <p> <code>ON_TRACK</code> - The item is on track.</p> </li> <li> <p> <code>AT_RISK</code> - The item is at risk.</p> </li> <li> <p> <code>DROPPED</code> - You stopped working on the item. You can change the status again later.</p> </li> <li> <p> <code>COMPLETED</code> - The item is complete.</p> </li> <li> <p> <code>MISSED</code> - The item didn't meet its target. Applies only to <code>GOAL</code>, <code>KPI</code>, <code>PARTNERSHIP_GOAL</code>, and <code>STRATEGIC_GOAL</code> items.</p> </li> <li> <p> <code>NOT_COMPLETE</code> - The item wasn't completed. Applies only to <code>INITIATIVE</code> and <code>ACTIVITY</code> items.</p> </li> </ul> <p>You set <code>Status</code>. For goals and key performance indicators (KPIs), AWS Partner Central also reports whether the item met its target in <code>CompletionStatus</code>.</p>"
+        },
+        "CompletionStatus":{
+          "shape":"CompletionStatus",
+          "documentation":"<p>Indicates whether a goal or key performance indicator (KPI) met its target: <code>COMPLETED</code> or <code>DID_NOT_MEET</code>. AWS Partner Central sets this value from the item's results, and you can't change it. The response doesn't include this field for other item types, or until the outcome is known.</p>"
+        },
+        "Stage":{
+          "shape":"BusinessPlanItemStage",
+          "documentation":"<p>The stage that the item belongs to: <code>BUILD</code>, <code>MARKET</code>, <code>SELL</code>, or <code>ONBOARD</code>.</p>"
+        },
+        "DueAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the initiative or activity is due, in ISO 8601 format (UTC). The response doesn't include this field for other item types, or if no due date is set.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The location of the item. If the response doesn't include this field, the item has the plan's location.</p>"
+        },
+        "ParentItemId":{
+          "shape":"BusinessPlanItemId",
+          "documentation":"<p>For an activity, the ID of the initiative that contains it. The response doesn't include this field for other item types.</p>"
+        },
+        "ContributesToItemIds":{
+          "shape":"BusinessPlanItemIdList",
+          "documentation":"<p>For an initiative or activity, the IDs of the goals and key performance indicators (KPIs) that it contributes to. The response doesn't include this field for other item types, or if the item has no contribution links.</p> <p>To get the types and names of these items, call <code>ListBusinessPlanItems</code> with <code>ContributionByItemId</code> set to this item's ID.</p>"
+        },
+        "Keywords":{
+          "shape":"BusinessPlanItemKeywordList",
+          "documentation":"<p>The keywords of the item.</p>"
+        },
+        "Detail":{
+          "shape":"BusinessPlanItemDetail",
+          "documentation":"<p>The content of the item, as a JSON document that follows the plan's item schema. Its structure depends on the item's <code>Type</code> and, for an activity, its <code>Stage</code>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the item was created, in ISO 8601 format (UTC).</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the item was last updated, in ISO 8601 format (UTC).</p>"
+        }
+      }
+    },
+    "UpdateBusinessPlanRequest":{
+      "type":"structure",
+      "required":[
+        "Catalog",
+        "Identifier"
+      ],
+      "members":{
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan. Use one of the following values:</p> <ul> <li> <p> <code>AWS</code> - For production.</p> </li> <li> <p> <code>Sandbox</code> - For testing.</p> </li> </ul>"
+        },
+        "Identifier":{
+          "shape":"BusinessPlanIdentifier",
+          "documentation":"<p>The business plan. Specify one of the following:</p> <ul> <li> <p>The plan ID, for example <code>bp-a1b2c3d4e5f6g</code>.</p> </li> <li> <p>The plan's Amazon Resource Name (ARN). Its catalog must match <code>Catalog</code>.</p> </li> </ul>"
+        },
+        "Name":{
+          "shape":"BusinessPlanName",
+          "documentation":"<p>The new name of the business plan. It must be unique among your business plans in the catalog.</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The new end date of the business plan. It must be in the same UTC calendar year as the current end date.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The new location of the business plan. It must be the same as, or contain, the location of every item in the plan. For example, if an item's location is <code>CANADA_SUB_REGION</code>, the plan's location must be <code>CANADA_SUB_REGION</code>, <code>NORTH_AMERICA</code>, or <code>GLOBAL</code>.</p>"
+        },
+        "AnalysisDocument":{
+          "shape":"AnalysisDocument",
+          "documentation":"<p>The new narrative of the business plan, as Markdown text. It replaces the current narrative.</p>"
+        }
+      }
+    },
+    "UpdateBusinessPlanResponse":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "Arn",
+        "Catalog",
+        "Name",
+        "EndedAt",
+        "Location",
+        "AnalysisDocument",
+        "Status",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "Id":{
+          "shape":"BusinessPlanId",
+          "documentation":"<p>The ID of the business plan.</p>"
+        },
+        "Arn":{
+          "shape":"BusinessPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the business plan.</p>"
+        },
+        "Catalog":{
+          "shape":"Catalog",
+          "documentation":"<p>The catalog of the business plan: <code>AWS</code> for production or <code>Sandbox</code> for testing.</p>"
+        },
+        "Name":{
+          "shape":"BusinessPlanName",
+          "documentation":"<p>The name of the business plan.</p>"
+        },
+        "EndedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The end date of the business plan. Its UTC calendar year is the plan year.</p>"
+        },
+        "Location":{
+          "shape":"BusinessPlanLocation",
+          "documentation":"<p>The location that the business plan covers. Locations have four levels: <code>GLOBAL</code>, a geographic region such as <code>NORTH_AMERICA</code>, a sub-region such as <code>CANADA_SUB_REGION</code>, and a country, as an ISO 3166-1 alpha-2 code such as <code>CA</code>. Each level contains the levels below it.</p>"
+        },
+        "AnalysisDocument":{
+          "shape":"AnalysisDocument",
+          "documentation":"<p>The narrative of the business plan, as Markdown text.</p>"
+        },
+        "Status":{
+          "shape":"BusinessPlanStatus",
+          "documentation":"<p>The status of the business plan. A plan has one of the following statuses:</p> <ul> <li> <p> <code>DRAFT</code> - A new plan, or a plan that AWS asked you to change.</p> </li> <li> <p> <code>IN_REVIEW</code> - You submitted the plan, and AWS is reviewing it.</p> </li> <li> <p> <code>ACTIVE</code> - AWS approved the plan.</p> </li> <li> <p> <code>CANCELED</code> - You or AWS canceled the plan. This status is final.</p> </li> <li> <p> <code>COMPLETED</code> - The plan's end date passed while the plan was <code>ACTIVE</code>. This status is final.</p> </li> </ul>"
+        },
+        "CreatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the business plan was created, in ISO 8601 format (UTC).</p>"
+        },
+        "UpdatedAt":{
+          "shape":"DateTime",
+          "documentation":"<p>The date and time when the business plan was last updated, in ISO 8601 format (UTC).</p>"
+        }
+      }
     },
     "UpdateConnectionPreferencesRequest":{
       "type":"structure",

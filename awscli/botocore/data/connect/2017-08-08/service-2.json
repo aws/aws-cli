@@ -32917,6 +32917,10 @@
         "ReplicationStatusReason":{
           "shape":"ReplicationStatusReason",
           "documentation":"<p>A description of the replication status. Use this information to resolve any issues that are preventing the successful replication of your Connect Customer instance to another Region.</p>"
+        },
+        "RegionalAccessUrl":{
+          "shape":"Url",
+          "documentation":"<p>The URL that you use to access your Connect Customer instance in this Region. This value is returned only when <code>ReplicationStatus</code> is <code>INSTANCE_REPLICATION_COMPLETE</code>.</p>"
         }
       },
       "documentation":"<p>Status information about the replication process, where you use the <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_ReplicateInstance.html\">ReplicateInstance</a> API to create a replica of your Connect Customer instance in another Amazon Web Services Region. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/setup-connect-global-resiliency.html\">Set up Connect Customer Global Resiliency</a> in the <i>Connect Customer Administrator Guide</i>. </p>"

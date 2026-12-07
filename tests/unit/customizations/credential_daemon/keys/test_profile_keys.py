@@ -139,22 +139,19 @@ class TestPaths:
 
 class TestPointer:
     def test_no_credential_daemon(self):
-        facts = KeyFacts('ci', in_session=True, config={'region': 'x'})
+        facts = KeyFacts('ci', config={'region': 'x'})
         assert facts.pointer == Pointer(present=False)
 
     def test_a_profile_in_neither_file(self):
-        assert KeyFacts('ci', in_session=False).pointer == Pointer(False)
+        assert KeyFacts('ci').pointer == Pointer(False)
 
     def test_the_config_files_pointer(self):
-        facts = KeyFacts(
-            'ci', in_session=True, config={'credential_daemon': 'keys.ci'}
-        )
+        facts = KeyFacts('ci', config={'credential_daemon': 'keys.ci'})
         assert facts.pointer == Pointer(present=True, name='keys.ci')
 
     def test_the_credentials_file_wins(self):
         facts = KeyFacts(
             'ci',
-            in_session=True,
             config={'credential_daemon': 'keys.ci'},
             credentials={'credential_daemon': 'keys.other'},
         )
@@ -163,7 +160,6 @@ class TestPointer:
     def test_a_pointer_next_to_role_arn_is_broken(self):
         facts = KeyFacts(
             'ci',
-            in_session=True,
             config={'credential_daemon': 'keys.ci', 'role_arn': 'arn'},
         )
         assert facts.pointer.name is None
@@ -183,7 +179,6 @@ class TestPointer:
     def test_an_sso_profile_without_a_role_is_broken(self):
         facts = KeyFacts(
             'ci',
-            in_session=True,
             config={
                 'sso_session': 'acme',
                 'sso_account_id': '111122223333',
@@ -198,7 +193,6 @@ class TestPointer:
 def facts(config=None, credentials=None, section='profile ci'):
     return KeyFacts(
         'ci',
-        in_session=True,
         config=config,
         credentials=credentials,
         config_headers=1,

@@ -41,14 +41,13 @@ OLD_PAIR = {'aws_access_key_id': 'AKIAOLD', 'aws_secret_access_key': 'old'}
 STAY = (KeysNote.OLD_KEYS_STAY, ('ci', '~/.aws/credentials [ci]'))
 
 
-def facts(config=None, credentials=None, in_session=True, **kwargs):
+def facts(config=None, credentials=None, **kwargs):
     kwargs.setdefault('config_headers', 0 if config is None else 1)
     kwargs.setdefault(
         'config_section', None if config is None else 'profile ci'
     )
     return KeyFacts(
         'ci',
-        in_session=in_session,
         config=config,
         credentials=credentials,
         files=FILES,
@@ -56,7 +55,7 @@ def facts(config=None, credentials=None, in_session=True, **kwargs):
     )
 
 
-NEW = facts(in_session=False)
+NEW = facts()
 
 
 def decide(facts, typed, decision_of, **kwargs):
@@ -326,7 +325,6 @@ def default_facts(section, config=None, credentials=None):
     # The default profile, with one config file section, as written.
     return KeyFacts(
         'default',
-        in_session=True,
         config=config,
         credentials=credentials,
         config_headers=1,
@@ -452,7 +450,6 @@ def section_facts(profile, section, credentials=None):
     # A profile with mfa_serial in one config file section, as written.
     return KeyFacts(
         profile,
-        in_session=True,
         config={'mfa_serial': DEVICE},
         credentials=credentials,
         config_headers=1,

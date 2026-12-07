@@ -63,10 +63,10 @@ class KeyFacts:
     """A profile's sections, each file on its own (not merged): ``config``
     from the config file and ``credentials`` from the shared credentials
     file, each None when that file has no section for the profile.
-    ``in_session`` is whether the session knows the profile at all, and
-    ``config_headers`` how many config file sections name it, such as 2
-    for both ``[default]`` and ``[profile default]``; ``config_section`` is
-    the header of the one that does, as written (such as ``profile dev``).
+    ``config_headers`` is how many config file sections name it, such as
+    2 for both ``[default]`` and ``[profile default]``; ``config_section``
+    is the header of the one that does, as written (such as
+    ``profile dev``).
 
     ``files`` has each file (``CREDENTIALS_FILE``, ``CONFIG_FILE``) as the
     setting is written, so ``~`` shows. ``source_users`` are the other
@@ -75,7 +75,6 @@ class KeyFacts:
     """
 
     profile: str
-    in_session: bool
     config: dict = None
     credentials: dict = None
     config_headers: int = 0
@@ -229,7 +228,7 @@ def read(session, profile_name):
     }
     if profile_name not in session.available_profiles:
         # In neither file: nothing to read.
-        return KeyFacts(profile_name, in_session=False, files=files)
+        return KeyFacts(profile_name, files=files)
     return _from_files(profile_name, files)
 
 
@@ -245,7 +244,6 @@ def _from_files(profile_name, files):
     profiles = loaded['profiles']
     return KeyFacts(
         profile_name,
-        in_session=True,
         config=profiles.get(profile_name),
         credentials=credentials.get(profile_name),
         config_headers=len(headers),

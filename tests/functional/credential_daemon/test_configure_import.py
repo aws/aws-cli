@@ -561,8 +561,8 @@ class TestStopped:
         assert run.err == error(
             "Disk full. The keys for profile 'ci' may not have been stored "
             "in the credential daemon. Imported: 'dev'. Not imported: 'ci'. "
-            'Then run this command again with a CSV of only the rows not '
-            'imported.'
+            'Fix that, then run this command again with a CSV of only the '
+            'rows not imported.'
         )
         assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
         assert read(home, 'config') == (
@@ -717,8 +717,8 @@ class TestFilesFailAfterStores:
         assert run.rc == 253
         assert run.out == STORED_DEV
         assert run.err.endswith(
-            "Imported: 'dev'. Not imported: 'ci'. Then run this command "
-            'again with a CSV of only the rows not imported.\n'
+            "Imported: 'dev'. Not imported: 'ci'. Fix that, then run this "
+            'command again with a CSV of only the rows not imported.\n'
         )
         assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
 
@@ -759,8 +759,8 @@ class TestFilesFailAfterStores:
         assert run.out.startswith("Moved profile 'dev' to files")
         assert run.err.endswith(
             "No space left on device. Imported: 'dev'. Not imported: 'ci'. "
-            'Then run this command again with a CSV of only the rows not '
-            'imported.\n'
+            'Fix that, then run this command again with a CSV of only the '
+            'rows not imported.\n'
         )
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = file\n'

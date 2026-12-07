@@ -11,6 +11,7 @@ from awscli.customizations.credential_daemon.messages import (
     KeysErrorCode,
     keys_error,
     keys_import_files_failed,
+    keys_import_not_pointed,
     keys_import_refused,
     keys_import_same_credential,
     keys_import_stopped,
@@ -253,27 +254,27 @@ class TestImportMessages:
         error = StoreFailed('keys.dev', CredentialDaemonError(error_msg='No.'))
         assert keys_import_stopped(error, 'dev', [], ['dev', 'ci']) == (
             "No. The keys for profile 'dev' may not have been stored in the "
-            "credential daemon. Not imported: 'dev' and 'ci'. Then run this "
-            'command again with a CSV of only the rows not imported.'
+            "credential daemon. Not imported: 'dev' and 'ci'. Fix that, then "
+            'run this command again with a CSV of only the rows not imported.'
         )
 
     def test_stopped_at_the_pointer_write(self):
-        assert keys_import_stopped(
+        assert keys_import_not_pointed(
             OSError('Read-only file system'), 'dev', ['qa'], ['dev', 'ci']
         ) == (
             "The keys for profile 'dev' are in the credential daemon, but the "
             "profile doesn't use them: it couldn't be pointed at them. "
             "Read-only file system. Imported: 'qa'. Not imported: 'dev' and "
-            "'ci'. Then run this command again with a CSV of only the rows "
-            'not imported.'
+            "'ci'. Fix that, then run this command again with a CSV of only "
+            'the rows not imported.'
         )
 
     def test_files_failed(self):
         assert keys_import_files_failed(
             OSError('Disk full'), ['dev'], ['ci']
         ) == (
-            "Disk full. Imported: 'dev'. Not imported: 'ci'. Then run this "
-            'command again with a CSV of only the rows not imported.'
+            "Disk full. Imported: 'dev'. Not imported: 'ci'. Fix that, then "
+            'run this command again with a CSV of only the rows not imported.'
         )
 
     def test_move_kept(self):

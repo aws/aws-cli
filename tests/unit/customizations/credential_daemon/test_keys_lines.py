@@ -284,6 +284,16 @@ class TestImportMessages:
             f"configure --profile {compat_shell_quote('my dev')}."
         )
 
+    def test_move_kept_with_the_keys_in_the_files(self):
+        assert keys_move_kept(
+            'dev', 'keys.\x1bdev', 'No.', '~/.aws/con\x1bfig'
+        ) == (
+            "Profile 'dev' still uses keys.dev in the credential daemon, "
+            "which keeps it: No. The new keys are in the files. Once that's "
+            'fixed, remove credential_daemon = keys.dev from ~/.aws/config '
+            'yourself; keys.dev stays in the credential daemon.'
+        )
+
 
 class TestMoveLines:
     def test_moved(self):

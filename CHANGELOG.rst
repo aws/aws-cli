@@ -2,6 +2,25 @@
 CHANGELOG
 =========
 
+2.43.4
+======
+
+* api-change:``iam``: Updates length limits for IdentityCenterInstanceArn and IdentityStoreArn, and AWS service reference information for identity provider deletion, delegation requests, and agent and workload identity.
+* api-change:``partnercentral-account``: Adds business plan APIs to AWS Partner Central. Partners can create and manage business plans with plan items and attachments, link plan items to opportunities and Demand Generator campaigns, submit plans for AWS review, and choose whether AWS can make changes to their plans.
+* api-change:``sagemaker``: SageMaker Training Plans can now be used with multiple SageMaker resource types
+* api-change:``connect``: Adds RegionalAccessUrl to DescribeInstance replication status summaries for Amazon Connect Global Resiliency instances.
+* api-change:``storagegateway``: Adds LDAPS support for S3 File Gateway connections to Active Directory. Use the new UpdateSMBLdapsSettings API to switch directory traffic to LDAPS and upload your CA certificate bundle. DescribeSMBSettings now returns the LDAP transport and each stored certificate's common name, issuer and expiry.
+* api-change:``groundstation``: Provides ability for customers to specify signal bandwidth in their UplinkSpectrumConfig for their AntennaUplinkConfig. Added dataflowId to DescribeContact, and DescribeContactVersion API calls.
+* api-change:``sts``: AssumeRoleWithWebIdentity no longer requires the RoleSessionName parameter, and now reads optional RoleSessionName and SessionDuration claims from the OpenID Connect identity token, letting an identity provider name and time-limit the session it issues.
+* api-change:``organizations``: This release adds one-time passcode verification for organization invitations. It introduces the ResendOneTimePasscode API and an optional OneTimePasscode parameter for AcceptHandshake.
+* api-change:``redshift-data``: Documentation updates for using the Amazon Redshift Data API on Amazon Redshift Serverless with express configuration
+* api-change:``chime-sdk-voice``: Amazon Chime SDK Voice Connector write operations now list ConflictException as a possible error when concurrent updates to the same Voice Connector conflict.
+* api-change:``pcs``: Change API Reference Documentation for JobSubmitPlugin name
+* api-change:``cloudhsmv2``: Add PENDING ROLLBACK as a possible CloudHSM Cluster state
+* api-change:``workspaces``: Adds an optional AgenticManagementMode to agentic persona configurations, so customers can choose whether Amazon or the customer manages the agent on WorkSpaces created from them. If omitted, the persona configuration is Amazon managed.
+* api-change:``assurance``: Minor formatting updates - no functional change
+
+
 2.43.3
 ======
 

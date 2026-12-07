@@ -82,7 +82,43 @@ class TestTypedFrom:
         result = typed(new_values, section)
         assert result.kind is TypedKind.TEMP
         assert result.temporary
-        assert result.files_complete
+
+    @pytest.mark.parametrize(
+        'new_values',
+        [
+            {
+                'aws_access_key_id': TEMP_KEY_ID,
+                'aws_secret_access_key': SECRET,
+            },
+            {
+                'aws_access_key_id': KEY_ID,
+                'aws_secret_access_key': SECRET,
+                'aws_session_token': 'token',
+            },
+        ],
+    )
+    def test_temporary_keys_typed_as_a_pair_complete_the_files(
+        self, new_values
+    ):
+        assert typed(new_values).files_complete
+
+    @pytest.mark.parametrize(
+        'new_values,section',
+        [
+            ({'aws_secret_access_key': SECRET}, KeySection(TEMP_KEY_ID)),
+            ({'aws_secret_access_key': SECRET}, KeySection(KEY_ID, 'token')),
+            ({'aws_session_token': 'token'}, NOTHING),
+            ({'aws_access_key_id': TEMP_KEY_ID}, NOTHING),
+        ],
+    )
+    def test_temporary_keys_without_a_typed_pair_dont_complete_the_files(
+        self, new_values, section
+    ):
+        # Such as only a new session token: the run leaves no pair it
+        # typed, though the profile's keys are temporary once written.
+        result = typed(new_values, section)
+        assert result.kind is TypedKind.TEMP
+        assert not result.files_complete
 
     @pytest.mark.parametrize(
         'new_values,section',

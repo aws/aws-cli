@@ -39,7 +39,8 @@ class Typed:
     ``token`` it typed (None for one it didn't).
 
     ``files_complete`` is whether the run leaves a pair it typed in the
-    files, and ``temporary`` whether the profile's keys, once written, are
+    files: it typed both a key ID and a secret, long-term or temporary.
+    ``temporary`` is whether the profile's keys, once written, are
     temporary.
     """
 
@@ -85,7 +86,10 @@ def typed_from(command, new_values, section):
         key_id=key_id,
         secret=secret,
         token=token,
-        files_complete=kind in (TypedKind.PAIR, TypedKind.TEMP),
+        # Only a run that typed both keys leaves a pair it typed. For
+        # example, only a new session token is TEMP but leaves the
+        # profile's old key ID and secret, so it isn't complete.
+        files_complete=bool(key_id and secret),
         temporary=temporary,
     )
 

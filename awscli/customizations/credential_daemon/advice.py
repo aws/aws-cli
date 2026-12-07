@@ -36,6 +36,7 @@ from awscli.customizations.credential_daemon.model import (
     Source,
     find_credential_row,
 )
+from awscli.customizations.credential_daemon.names import is_cli_keys_row
 from awscli.customizations.credential_daemon.storage.setting import env_raw
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE_ENV_VAR,
@@ -204,7 +205,7 @@ class _Advice:
     def _sign_in_advice(self):
         return sign_in_advice(
             self._profile_name,
-            self._listed_source()[1],
+            self._listed_row()[1],
             self._credential_name,
         )
 
@@ -212,13 +213,18 @@ class _Advice:
         """Whether the credential daemon's list worked, and the
         credential's source from it (None if its row is missing or has
         none). Only a failed credential/get asks."""
+        list_worked, row = self._listed_row()
+        return list_worked, None if row is None else row.source
+
+    def _listed_row(self):
+        """Whether the credential daemon's list worked, and the
+        credential's row from it (None if it's missing)."""
         try:
             rows = self._list_credentials()
         except CredentialDaemonError as e:
             logger.debug('No credential list for the advice: %s', e)
             return False, None
-        row = find_credential_row(rows, self._credential_name)
-        return True, None if row is None else row.source
+        return True, find_credential_row(rows, self._credential_name)
 
     def _list_credentials(self):
         # botocore's provider client has no credential/list. List with a
@@ -233,15 +239,20 @@ class _Advice:
         return lister()
 
 
-def sign_in_advice(profile_name, source, credential_name):
-    """How to get ``profile_name`` working again, by ``source``, the
-    source in its credential's credential/list row (None when the row is
-    missing or doesn't say). ``credential_name`` is the credential the
-    profile names.
+def sign_in_advice(profile_name, row, credential_name):
+    """How to get ``profile_name`` working again, by the source in
+    ``row``, its credential's credential/list row (None when it's
+    missing). ``credential_name`` is the credential the profile names.
 
     The provider's advice and the commands that refuse a credential use
     this one chain, so they name the same command for each source.
     """
+    source = None if row is None else row.source
+    if source == Source.IAM_USER and not is_cli_keys_row(row):
+        # aws configure refuses to replace keys another tool stored, so
+        # the advice can't send the customer there. For example, keys.dev
+        # with no created-by=aws-cli tag.
+        return other_keys_advice(credential_name)
     if source == Source.IAM_USER:
         return keys_advice(profile_name)
     if source == Source.SSO:
@@ -270,6 +281,18 @@ def keys_advice(profile_name):
         f'Run aws configure --profile {command_arg(profile_name)} to enter '
         'its keys again. To use an MFA device with them, set mfa_serial '
         'first.'
+    )
+
+
+def other_keys_advice(credential_name):
+    """How to get a profile working again whose access keys another tool
+    stored in the credential daemon as ``credential_name``: aws configure
+    doesn't replace those, so it's that tool, or a new profile."""
+    name = strip_control_characters(credential_name)
+    return (
+        f"Store the keys again with the tool that stored credential '{name}', "
+        'or run aws configure --profile NEW-NAME to store them in a new '
+        'profile.'
     )
 
 

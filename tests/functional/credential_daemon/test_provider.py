@@ -66,6 +66,7 @@ from awscli.customizations.credential_daemon.client import (
 )
 from awscli.customizations.credential_daemon.messages import START_HINT
 from awscli.customizations.credential_daemon.model import CredentialRow
+from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.testutils import BaseAWSCommandParamsTest, skip_if_windows
 from tests import CLIRunner, HTTPResponse, StubbedSession, mock
 from tests.functional.botocore.test_useragent import (
@@ -1040,28 +1041,42 @@ class TestErrorAdviceByKind:
         )
 
     @pytest.mark.parametrize(
-        'source, advice',
+        'source, tags, advice',
         [
-            ('aws_login', 'Run aws login --profile ci to sign in again.'),
+            ('aws_login', {}, 'Run aws login --profile ci to sign in again.'),
             (
                 'aws_idc_sso',
+                {},
                 "Sign in again with the tool that stored credential 'ci', or "
                 'remove credential_daemon from the profile and run '
                 'aws sso login --profile ci to sign in.',
             ),
             (
                 'aws_iam_user',
+                CLI_TAGS,
                 'Run aws configure --profile ci to enter its keys again. To '
                 'use an MFA device with them, set mfa_serial first.',
+            ),
+            (
+                # Another tool's keys, which aws configure doesn't replace.
+                'aws_iam_user',
+                {},
+                "Store the keys again with the tool that stored credential "
+                "'ci', or run aws configure --profile NEW-NAME to store them "
+                'in a new profile.',
             ),
         ],
     )
     def test_not_found_with_a_listed_source_follows_it(
-        self, fake, aws_dir, no_host_credentials, source, advice
+        self, fake, aws_dir, no_host_credentials, source, tags, advice
     ):
         # Such as keys that were signed out: the list still has the row.
         write_config(aws_dir, self.KEYS_CONFIG)
-        row = [CredentialRow.from_wire({'credential': 'ci', 'source': source})]
+        row = [
+            CredentialRow.from_wire(
+                {'credential': 'ci', 'source': source, 'tags': tags}
+            )
+        ]
         with (
             mock.patch.object(
                 CredentialDaemonClient, 'list_credentials', return_value=row
@@ -2271,8 +2286,10 @@ class TestProfileNamesWithSpacesInCommands:
             client.list_credentials.return_value = []
         else:
             client.list_credentials.return_value = [
+                # The CLI's tags: an aws_iam_user row without them is
+                # another tool's keys, with other advice.
                 CredentialRow.from_wire(
-                    {'credential': 'dev', 'source': source}
+                    {'credential': 'dev', 'source': source, 'tags': CLI_TAGS}
                 )
             ]
         fetcher = CredentialDaemonFetcher(
@@ -2358,8 +2375,10 @@ class TestProfileNamesInMessages:
             None
             if source is None
             else [
+                # The CLI's tags: an aws_iam_user row without them is
+                # another tool's keys, with other advice.
                 CredentialRow.from_wire(
-                    {'credential': 'dev', 'source': source}
+                    {'credential': 'dev', 'source': source, 'tags': CLI_TAGS}
                 )
             ]
         )
@@ -2418,8 +2437,10 @@ class TestProfileNamesInMessages:
             None
             if source is None
             else [
+                # The CLI's tags: an aws_iam_user row without them is
+                # another tool's keys, with other advice.
                 CredentialRow.from_wire(
-                    {'credential': 'dev', 'source': source}
+                    {'credential': 'dev', 'source': source, 'tags': CLI_TAGS}
                 )
             ]
         )

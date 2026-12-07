@@ -15,6 +15,7 @@ from awscli.customizations.configure.credential_daemon_mfa import (
     _format_expiry,
 )
 from awscli.customizations.credential_daemon.model import CredentialRow
+from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.customizations.exceptions import (
     ConfigurationError,
     ParamValidationError,
@@ -32,8 +33,15 @@ class StubClient:
     """A credential daemon client whose login sends ``steps`` and records
     the answers."""
 
-    def __init__(self, source='aws_iam_user', steps=None, login_error=None):
+    def __init__(
+        self,
+        source='aws_iam_user',
+        steps=None,
+        login_error=None,
+        tags=CLI_TAGS,
+    ):
         self._source = source
+        self._tags = tags
         self._steps = (
             [{'type': 'mfa_required', 'serial': DEVICE}]
             if steps is None
@@ -49,7 +57,11 @@ class StubClient:
     def list_credentials(self):
         return [
             CredentialRow.from_wire(
-                {'credential': 'keys.dev', 'source': self._source}
+                {
+                    'credential': 'keys.dev',
+                    'source': self._source,
+                    'tags': self._tags,
+                }
             )
         ]
 
@@ -177,6 +189,50 @@ class TestStart:
         # The daemon's step, kept as the cause for --debug, has no control
         # characters.
         assert '\x1b' not in str(e.value.__cause__)
+
+    def test_another_sign_in_on_another_tools_keys_names_that_tool(self):
+        # aws configure doesn't replace keys another tool stored, so the
+        # advice doesn't send the customer there.
+        client = StubClient(steps=[{'type': 'authorize_url'}], tags={})
+        with pytest.raises(ConfigurationError) as e:
+            start(client)
+        assert str(e.value) == (
+            'mfa-login starts MFA sessions only for access keys in the '
+            'credential daemon. Store the keys again with the tool that '
+            "stored credential 'keys.dev', or run aws configure --profile "
+            'NEW-NAME to store them in a new profile.'
+        )
+
+    @pytest.mark.parametrize(
+        'tags, advice',
+        [
+            (
+                CLI_TAGS,
+                'To use MFA, run aws configure set mfa_serial DEVICE-ARN '
+                '--profile dev, then aws configure --profile dev to enter '
+                'its keys again.',
+            ),
+            (
+                # aws configure doesn't replace keys another tool stored.
+                {},
+                'To use MFA, store them again with an MFA device using the '
+                "tool that stored credential 'keys.dev', or run aws configure "
+                'set mfa_serial DEVICE-ARN --profile NEW-NAME, then aws '
+                'configure --profile NEW-NAME to store them in a new profile.',
+            ),
+        ],
+    )
+    def test_keys_without_a_device_name_who_can_store_them_again(
+        self, tags, advice
+    ):
+        # The credential daemon returns at once, asking for no code.
+        client = StubClient(steps=[], tags=tags)
+        with pytest.raises(ConfigurationError) as e:
+            start(client)
+        assert str(e.value) == (
+            "The access keys for profile 'dev' were stored without an MFA "
+            f"device, so there's no MFA session to start. {advice}"
+        )
 
     def test_a_row_without_a_source_is_refused(self):
         client = StubClient(source=None)

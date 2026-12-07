@@ -18,6 +18,7 @@ if not hasattr(socket, 'AF_UNIX'):
 from botocore.credentials import ContainerProvider, InstanceMetadataProvider
 from botocore.exceptions import CredentialDaemonReauthRequiredError
 
+from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.testutils import create_clidriver
 from tests import mock
 from tests.functional.credential_daemon.advice_helpers import cli_session
@@ -272,7 +273,7 @@ class TestRefusals:
         assert 'credential/login' not in methods(fake)
 
     def test_keys_without_a_device(self, fake, aws_dir, daemon_env, capsys):
-        fake.seed('keys.dev', kind=KIND_IAM_USER)
+        fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
         write(aws_dir, DEV + f'mfa_serial = {DEVICE}\n')
         rc, typed = mfa_login('--profile', 'dev')
         assert rc == 253

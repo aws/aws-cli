@@ -35,6 +35,7 @@ from awscli.customizations.credential_daemon.model import (
     Source,
     find_credential_row,
 )
+from awscli.customizations.credential_daemon.names import is_cli_keys_row
 from awscli.customizations.credential_daemon.storage.lines import (
     command_arg,
 )
@@ -121,9 +122,7 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
             # session: the credential daemon's login would start that
             # sign-in, which this command doesn't show. The advice names
             # the command for the source the row says.
-            raise ConfigurationError(
-                _not_keys_message(profile, row.source, name)
-            )
+            raise ConfigurationError(_not_keys_message(profile, row, name))
         answer = _CodeAnswer(profile, serial_number, get_mfa_token)
         try:
             with daemon_down_is_configuration_error():
@@ -134,7 +133,7 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
             # The row says access keys, so the advice is the one for keys,
             # whatever sign-in the credential daemon started.
             raise ConfigurationError(
-                _not_keys_message(profile, row.source, name)
+                _not_keys_message(profile, row, name)
             ) from e
         except CredentialDaemonCredentialNotFoundError as e:
             # Removed since the listing.
@@ -154,7 +153,7 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
             # stored by 'aws configure --profile dev' before mfa_serial was
             # set: setting mfa_serial now changes only the config, since the
             # device is fixed when the keys are stored.
-            raise ConfigurationError(_no_device_message(profile))
+            raise ConfigurationError(_no_device_message(profile, row, name))
         self._report_session(profile, name)
         return 0
 
@@ -363,23 +362,37 @@ def _not_found_message(profile, name):
     )
 
 
-def _not_keys_message(profile, source, name):
-    advice = sign_in_advice(profile, source, name)
+def _not_keys_message(profile, row, name):
+    advice = sign_in_advice(profile, row, name)
     return (
         'mfa-login starts MFA sessions only for access keys in the '
         f'{CREDENTIAL_DAEMON}. {advice}'
     )
 
 
-def _no_device_message(profile):
+def _no_device_message(profile, row, name):
     # The device is fixed when the keys are stored, so it's set first, then
     # aws configure replaces the keys with it.
     shown = strip_control_characters(profile)
-    return (
+    start = (
         f"The access keys for profile '{shown}' were stored without an MFA "
-        "device, so there's no MFA session to start. To use MFA, run aws "
-        'configure set mfa_serial DEVICE-ARN --profile '
-        f'{command_arg(profile)}, then aws configure --profile '
+        "device, so there's no MFA session to start."
+    )
+    if not is_cli_keys_row(row):
+        # aws configure refuses to replace keys another tool stored, so the
+        # advice can't send the customer there. For example, keys.dev with
+        # no created-by=aws-cli tag. A new profile gets the device from its
+        # own mfa_serial, so that's set first.
+        return (
+            f'{start} To use MFA, store them again with an MFA device using '
+            'the tool that stored credential '
+            f"'{strip_control_characters(name)}', or run aws configure set "
+            'mfa_serial DEVICE-ARN --profile NEW-NAME, then aws configure '
+            '--profile NEW-NAME to store them in a new profile.'
+        )
+    return (
+        f'{start} To use MFA, run aws configure set mfa_serial DEVICE-ARN '
+        f'--profile {command_arg(profile)}, then aws configure --profile '
         f'{command_arg(profile)} to enter its keys again.'
     )
 

@@ -85,6 +85,8 @@ class LoginCommand(BasicCommand):
         'apply.'
     )
     EXAMPLES = BasicCommand.FROM_FILE()
+    # Sent as the OIDC prompt parameter on the authorize request.
+    AUTHORIZE_PROMPT = None
     ARG_TABLE = [
         {
             'name': 'remote',
@@ -199,6 +201,7 @@ class LoginCommand(BasicCommand):
             parsed_args=parsed_args,
             parsed_globals=parsed_globals,
             choice=choice,
+            authorize_prompt=self.AUTHORIZE_PROMPT,
         )
         backend = self._sign_in_backend(request)
         backend.check(profile_name, self.NAME)
@@ -518,14 +521,11 @@ class FilesSignIn(SignInBackend):
         self,
         session,
         token_loader,
-        authorize_prompt=None,
         storage=None,
         config_writer=None,
     ):
         self._session = session
         self._token_loader = token_loader
-        # Sent as the OIDC prompt parameter on the authorize request.
-        self._authorize_prompt = authorize_prompt
         self._config_writer = config_writer or ConfigFileWriter()
         self._storage = storage or CredentialStorage(session)
 
@@ -583,14 +583,14 @@ class FilesSignIn(SignInBackend):
                     open_browser=open_browser_with_original_ld_path
                 ),
                 private_key=private_key,
-                prompt=self._authorize_prompt,
+                prompt=request.authorize_prompt,
             )
         else:  # Cross-Device
             token_fetcher = CrossDeviceLoginTokenFetcher(
                 client=client,
                 on_pending_authorization=PrintOnlyHandler(),
                 private_key=private_key,
-                prompt=self._authorize_prompt,
+                prompt=request.authorize_prompt,
             )
 
         # Execute the browser flow, and the initial call to the token endpoint

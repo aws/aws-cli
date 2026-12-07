@@ -155,6 +155,30 @@ def _run_git(*args):
     return result.stdout.strip(), 0
 
 
+def working_tree_state():
+    """The git working tree of the current directory, as ``(branch, changes)``.
+
+    ``branch`` is the checked-out branch, or None on a detached HEAD.
+    ``changes`` is how many entries ``git status`` lists: modified, deleted
+    and untracked files, with those that .gitignore excludes left out.
+
+    Returns None when that cannot be told: not a git repository, git missing
+    or too slow. A caller treats None as "unknown", never as an error.
+    """
+    try:
+        inside, rc = _run_git('rev-parse', '--is-inside-work-tree')
+        if rc != 0 or inside != 'true':
+            return None
+        branch, branch_rc = _run_git('symbolic-ref', '--short', '-q', 'HEAD')
+        status, status_rc = _run_git('status', '--porcelain')
+    except AmplifyError:
+        return None
+    if status_rc != 0:
+        return None
+    changes = len((status or '').splitlines())
+    return (branch if branch_rc == 0 else None), changes
+
+
 def _arrow_key_menu(prompt, items):
     """Render a single-select menu and return the selected index.
 

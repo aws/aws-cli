@@ -35,7 +35,13 @@ def clean_env(monkeypatch, tmp_path_factory):
     """No developer environment, and no real ~/.aws, in any test."""
     for name in CLEARED_ENV_VARS:
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv('HOME', str(tmp_path_factory.mktemp('home')))
+    set_home(monkeypatch, tmp_path_factory.mktemp('home'))
+
+
+def set_home(monkeypatch, path):
+    monkeypatch.setenv('HOME', str(path))
+    # Windows finds ~ from USERPROFILE, not HOME.
+    monkeypatch.setenv('USERPROFILE', str(path))
 
 
 @pytest.fixture
@@ -58,7 +64,7 @@ def aws_dir(tmp_path, monkeypatch):
     # No real ~/.aws. HOME is a folder of its own, so the paths the
     # messages show are the full ones.
     (tmp_path / 'home').mkdir()
-    monkeypatch.setenv('HOME', str(tmp_path / 'home'))
+    set_home(monkeypatch, tmp_path / 'home')
     monkeypatch.setenv('AWS_CONFIG_FILE', str(tmp_path / 'config'))
     monkeypatch.setenv(
         'AWS_SHARED_CREDENTIALS_FILE', str(tmp_path / 'credentials')
@@ -72,7 +78,7 @@ def aws_dir(tmp_path, monkeypatch):
 def home_aws_dir(tmp_path, monkeypatch):
     """~/.aws, with the files named the way a customer writes them, so the
     messages show them with ~."""
-    monkeypatch.setenv('HOME', str(tmp_path))
+    set_home(monkeypatch, tmp_path)
     monkeypatch.setenv('AWS_CONFIG_FILE', '~/.aws/config')
     monkeypatch.setenv('AWS_SHARED_CREDENTIALS_FILE', '~/.aws/credentials')
     home_aws_dir = tmp_path / '.aws'

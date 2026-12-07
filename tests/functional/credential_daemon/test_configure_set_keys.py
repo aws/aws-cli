@@ -1,6 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import ntpath
 import sys
 from argparse import Namespace
 
@@ -30,6 +31,13 @@ def home(home_aws_dir, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     (home_aws_dir / 'credentials').chmod(0o600)
     return home_aws_dir
+
+
+def test_home_is_the_test_folder_on_windows_too(home):
+    # ntpath expands ~ as Windows does, on any OS.
+    assert ntpath.normpath(
+        ntpath.expanduser('~/.aws/credentials')
+    ) == ntpath.normpath(str(home / 'credentials'))
 
 
 def files(home):

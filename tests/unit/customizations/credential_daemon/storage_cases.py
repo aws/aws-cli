@@ -1240,10 +1240,12 @@ T3_CASES = [
             command=SIGNUP,
             daemon=RUNNING,
         ),
-        Expected(storage=FILE, source=DEFAULT, daemon_called=False),
+        Expected(storage=FILE, source=DEFAULT, daemon_called=True),
         note=(
-            'Not refused: today signup uses files with no message on any '
-            'profile, and never reads the settings.'
+            'Not refused: signup uses files with no message on any '
+            'profile, and never reads the settings. Its credential_daemon '
+            'is checked for access keys, as aws login checks it on its '
+            'files path.'
         ),
     ),
     Case(

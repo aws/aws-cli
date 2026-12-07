@@ -699,10 +699,10 @@ def container_config_fingerprint(container_name):
     }
 
 
-def container_checkout(container_name, env_name):
-    """The checkout `container_name` was started from: `env_name` (the host app
-    dir `local run` passes) in its environment, or None when it has none or
-    cannot be read."""
+def container_env(container_name, env_name):
+    """`env_name` in the environment `container_name` was started with, such as
+    the checkout it was started from (the host app dir `local run` passes), or
+    None when it has none or cannot be read."""
     if not runtime_path():
         return None
     result = subprocess.run(

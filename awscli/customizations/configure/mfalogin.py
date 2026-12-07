@@ -149,7 +149,9 @@ class ConfigureMFALoginCommand(BasicCommand):
             target_profile = self._prompter.get_value(
                 target_profile, 'Profile to update'
             )
-        # Both --update-profile and a name typed at the prompt end here.
+        # A name typed at the prompt is checked here. --update-profile was
+        # checked before any prompt (_run_main), and is checked again here
+        # with the same result.
         self._credential_daemon.refuse_shadowed_target(target_profile)
         return target_profile
 
@@ -244,6 +246,16 @@ class ConfigureMFALoginCommand(BasicCommand):
         )
         if rc is not None:
             return rc
+        # A named --update-profile is checked before any prompt, so a
+        # refused target fails before the code is typed. For example, with
+        # credential_daemon = keys.ci in [profile ci], 'aws configure
+        # mfa-login --update-profile ci' fails with no prompt, rather than
+        # after a code that can't be used. A name typed at the "Profile to
+        # update" prompt is checked in _get_target_profile.
+        if parsed_args.update_profile:
+            self._credential_daemon.refuse_shadowed_target(
+                parsed_args.update_profile
+            )
 
         duration_seconds = parsed_args.duration_seconds
 

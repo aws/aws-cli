@@ -560,6 +560,30 @@ class TestFilesFlow:
             )
         assert sts.called is (rc == 0)
 
+    def test_a_refused_update_profile_fails_before_the_code_prompt(
+        self, fake, aws_dir, daemon_env, sts
+    ):
+        write(
+            aws_dir,
+            FILES_SOURCE + '[profile ci]\ncredential_daemon = keys.ci\n',
+            SRC_KEYS,
+        )
+        rc, typed = mfa_login('--profile', 'src', '--update-profile', 'ci')
+        assert rc == 253
+        typed.assert_not_called()
+        sts.assert_not_called()
+
+    def test_a_refused_update_profile_fails_before_the_prompt_for_keys(
+        self, fake, aws_dir, daemon_env, sts
+    ):
+        # No credentials at all: upstream would ask for keys and the code.
+        write(aws_dir, '[profile ci]\ncredential_daemon = keys.ci\n')
+        with no_host_credentials():
+            rc, typed = mfa_login('--update-profile', 'ci')
+        assert rc == 253
+        typed.assert_not_called()
+        sts.assert_not_called()
+
 
 def test_help_text_is_unchanged_for_duration_seconds():
     # --duration-seconds has no argparse default now; its help never named

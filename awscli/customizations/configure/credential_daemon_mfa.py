@@ -179,8 +179,8 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
             raise ConfigurationError(str(e)) from e
         if wins:
             # For example, with credential_daemon = keys.ci in [profile
-            # ci], 'aws configure mfa-login --update-profile ci' fails after
-            # the code prompt and before the STS call: the credential
+            # ci], 'aws configure mfa-login --update-profile ci' fails
+            # before any prompt and before the STS call: the credential
             # provider uses the credential daemon for ci, so temporary keys
             # in ~/.aws/credentials would never be used.
             raise ConfigurationError(

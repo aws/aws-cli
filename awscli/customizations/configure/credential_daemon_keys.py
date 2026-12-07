@@ -14,6 +14,7 @@ from botocore.exceptions import (
     CredentialDaemonError,
 )
 
+from awscli.customizations.configure import profile_to_section
 from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
 )
@@ -208,6 +209,15 @@ def typed_keys_action(facts):
         # [profile default] with mfa_serial: the session reads only the
         # last, while aws configure writes to the first, so the stored
         # keys would have a pointer nothing reads. Files, as before.
+        return KeepFiles()
+    if facts.config_section not in (None, profile_to_section(facts.profile)):
+        # One section the session reads as the profile, but not the one
+        # aws configure writes to, such as [profile default] for the
+        # default profile, [profile  ci] (two spaces) or [profiles ci] for
+        # ci, or [profile "my dev"] for 'my dev' (aws configure writes
+        # [profile 'my dev']). A store would add that section after it
+        # with credential_daemon, and the session, reading only the last,
+        # would lose mfa_serial. Files, as before.
         return KeepFiles()
     config = facts.config or {}
     device = facts.mfa_serial

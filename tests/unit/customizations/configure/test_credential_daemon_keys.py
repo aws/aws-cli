@@ -96,6 +96,49 @@ class TestTypedKeysAction:
     def test_a_profile_the_session_knows_with_no_section_keeps_files(self):
         assert typed_keys_action(facts()) == KeepFiles()
 
+    @pytest.mark.parametrize(
+        'profile,section',
+        [
+            ('default', 'default'),
+            ('ci', 'profile ci'),
+            ('my dev', "profile 'my dev'"),
+        ],
+    )
+    def test_the_section_aws_configure_writes_stays_new(
+        self, profile, section
+    ):
+        action = typed_keys_action(
+            KeyFacts(
+                profile,
+                in_session=True,
+                config={'mfa_serial': DEVICE},
+                config_headers=1,
+                config_section=section,
+            )
+        )
+        assert action == StoreNew(mfa_device=DEVICE)
+
+    @pytest.mark.parametrize(
+        'profile,section',
+        [
+            ('default', 'profile default'),
+            ('ci', 'profile  ci'),
+            ('ci', 'profiles ci'),
+            ('my dev', 'profile "my dev"'),
+        ],
+    )
+    def test_another_section_header_keeps_files(self, profile, section):
+        action = typed_keys_action(
+            KeyFacts(
+                profile,
+                in_session=True,
+                config={'mfa_serial': DEVICE},
+                config_headers=1,
+                config_section=section,
+            )
+        )
+        assert action == KeepFiles()
+
 
 @pytest.fixture
 def aws_files(tmp_path, monkeypatch):
@@ -118,6 +161,7 @@ class TestRead:
             config={'mfa_serial': DEVICE},
             credentials={'region': 'us-west-2'},
             config_headers=1,
+            config_section='profile ci',
         )
         assert result.mfa_serial == DEVICE
 
@@ -142,6 +186,14 @@ class TestRead:
         )
         result = profile_keys.read(botocore.session.Session(), 'default')
         assert result.config_headers == 2
+        assert result.config_section is None
+        assert typed_keys_action(result) == KeepFiles()
+
+    def test_the_header_is_read_as_written(self, aws_files):
+        config, _ = aws_files
+        config.write_text(f'[profile  ci]\nmfa_serial = {DEVICE}\n')
+        result = profile_keys.read(botocore.session.Session(), 'ci')
+        assert result.config_section == 'profile  ci'
         assert typed_keys_action(result) == KeepFiles()
 
     def test_a_path_with_a_variable_is_expanded(self, aws_files, monkeypatch):

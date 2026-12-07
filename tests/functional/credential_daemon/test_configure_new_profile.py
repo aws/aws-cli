@@ -30,7 +30,11 @@ from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
 from awscli.customizations.credential_daemon.messages import PREVIEW_NOTICE
-from awscli.customizations.credential_daemon.names import CLI_TAGS
+from awscli.customizations.credential_daemon.names import (
+    CLI_TAGS,
+    KEYS_TAG,
+    tagged_credential_name,
+)
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
@@ -591,13 +595,53 @@ class TestMFADevice:
         assert provider(fake)['mfa_serial'] == DEVICE
         assert provider(fake)['region'] == 'eu-west-1'
 
-    @pytest.mark.parametrize('header', ['default', 'profile default'])
-    def test_the_default_profile_reads_its_mfa_serial(
-        self, fake, home, header
-    ):
-        write(home, 'config', f'[{header}]\nmfa_serial = {DEVICE}\n')
+    def test_the_default_profile_reads_its_mfa_serial(self, fake, home):
+        write(home, 'config', f'[default]\nmfa_serial = {DEVICE}\n')
         configure(fake, profile=None, answer=True, **new_keys())
         assert fake.credential('keys.default').mfa_serial == DEVICE
+        assert read(home, 'config') == (
+            f'[default]\nmfa_serial = {DEVICE}\n'
+            'credential_storage = daemon\n'
+            'credential_daemon = keys.default\n'
+        )
+
+    def test_a_quoted_profile_name_reads_its_mfa_serial(self, fake, home):
+        # aws configure writes a name with a space as [profile 'my dev'],
+        # so that section gets credential_daemon and keeps mfa_serial.
+        write(home, 'config', f"[profile 'my dev']\nmfa_serial = {DEVICE}\n")
+        configure(fake, profile='my dev', answer=True, **new_keys())
+        name = tagged_credential_name(KEYS_TAG, 'my dev')
+        assert fake.credential(name).mfa_serial == DEVICE
+        assert read(home, 'config') == (
+            f"[profile 'my dev']\nmfa_serial = {DEVICE}\n"
+            'credential_storage = daemon\n'
+            f'credential_daemon = {name}\n'
+        )
+
+    @pytest.mark.parametrize(
+        'header,profile',
+        [
+            ('profile default', None),
+            ('profile  ci', 'ci'),
+            ('profiles ci', 'ci'),
+            ('profile "my dev"', 'my dev'),
+        ],
+    )
+    def test_a_section_aws_configure_would_not_edit_keeps_files(
+        self, fake, home, header, profile
+    ):
+        # The session reads each of these as the profile's section, but
+        # aws configure writes to [default], [profile ci] or
+        # [profile 'my dev'], so a store would add that section after it
+        # with credential_daemon, and the session, reading only the last,
+        # would lose mfa_serial. Files, as before.
+        config = f'[{header}]\nmfa_serial = {DEVICE}\n'
+        write(home, 'config', config)
+        ask = configure(fake, profile=profile, answer=True, **new_keys())
+        ask.assert_not_called()
+        assert fake.calls == []
+        assert SECRET_KEY in read(home, 'credentials')
+        assert 'credential_daemon' not in read(home, 'config')
 
     def test_an_invalid_storage_variable_is_refused(self, fake, home):
         # The profile is new, so the variable decides, as for a profile in

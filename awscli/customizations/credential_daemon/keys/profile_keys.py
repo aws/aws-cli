@@ -43,13 +43,16 @@ class KeyFacts:
     file, each None when that file has no section for the profile.
     ``in_session`` is whether the session knows the profile at all, and
     ``config_headers`` how many config file sections name it, such as 2
-    for both ``[default]`` and ``[profile default]``."""
+    for both ``[default]`` and ``[profile default]``; ``config_section`` is
+    the header of the one that does, as written (such as ``profile dev``).
+    """
 
     profile: str
     in_session: bool
     config: dict = None
     credentials: dict = None
     config_headers: int = 0
+    config_section: str = None
 
     @property
     def mfa_serial(self):
@@ -80,6 +83,7 @@ def read(session, profile_name):
         config=build_profile_map(config)['profiles'].get(profile_name),
         credentials=credentials.get(profile_name),
         config_headers=len(headers),
+        config_section=headers[0] if len(headers) == 1 else None,
     )
 
 

@@ -45,15 +45,9 @@ fn main() -> ExitCode {
     #[cfg(unix)]
     let _ = cli_core::startup::install_sigpipe_handler();
     let status = invocation::run().unwrap_or_else(|error| {
-        use cli_core::cli_error::{Category, CommandFailure};
-        let failure = CommandFailure {
-            message: error.to_string().into_bytes(),
-            ..CommandFailure::new(Category::General)
-        };
-        let _ = cli_core::cli_error::render_command_failure(
+        let _ = cli_core::cli_error::render_startup_failure(
             &mut cli_core::output::TextStream::new(io::stderr().lock()),
-            &failure,
-            Default::default(),
+            error.to_string().as_bytes(),
         );
         1
     });

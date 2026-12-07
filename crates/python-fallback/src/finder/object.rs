@@ -154,6 +154,11 @@ pub(super) fn args(args: *mut PyObject, format: &CStr) -> PyResult<[Owned; 3]> {
     }
 }
 
+pub(super) fn overrides() -> &'static cli_data::Overrides {
+    // SAFETY: every entrypoint holds the GIL and the overrides are static.
+    unsafe { super::STATE.overrides }
+}
+
 pub(super) fn view() -> PyResult<pyload::View<'static>> {
     // SAFETY: every entrypoint holds the GIL and the view borrows static immutable bytes.
     unsafe { super::STATE.view }.or_else(|| runtime_error(c"zippy: payload not loaded"))

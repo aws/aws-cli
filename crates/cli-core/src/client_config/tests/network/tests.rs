@@ -225,7 +225,7 @@ impl Bundles {
             command,
             directory: &self.directory,
             platform,
-            embedded_trust: true,
+            installation: crate::installation::Installation::EMBEDDED,
         })
     }
 }

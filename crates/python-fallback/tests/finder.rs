@@ -5,6 +5,7 @@ mod fixture;
 #[path = "finder/support.rs"]
 mod support;
 
+use cli_data::Overrides;
 use python_fallback::{ffi as py, finder};
 use std::error::Error;
 use std::ffi::CString;
@@ -42,13 +43,14 @@ fn child() -> Result<(), Box<dyn Error>> {
     support::run(assertions::MISSING_PAYLOAD)?;
     // SAFETY: this process owns the initialized interpreter's GIL throughout the harness.
     unsafe {
-        assert!(!finder::install_payload(b"ZIPPY003"));
+        assert!(!finder::install_payload(b"ZIPPY003", &Overrides::EMPTY));
         support::expect_exception(py::PyExc_RuntimeError);
     }
     let payload = fixture::payload()?;
     install(payload);
     support::expected(20, payload.len())?;
     support::run(assertions::ASSERTIONS)?;
+    overrides(payload)?;
     edge_cases()?;
     reinstall()?;
     support::run_in_subinterpreter(assertions::SUBINTERPRETER)?;
@@ -82,6 +84,51 @@ fn expect_init_allocation_failures_release_module() -> Result<(), Box<dyn Error>
     Err("every module initialization failed an allocation".into())
 }
 
+fn overrides(payload: &'static [u8]) -> Result<(), Box<dyn Error>> {
+    let scratch = ScratchInstall::new()?;
+    let data = Box::leak(Box::new(cli_data::InstallData::load(
+        &scratch.executable(),
+        true,
+    )?));
+    // SAFETY: the harness holds the GIL; the leaked data lives for the process.
+    assert!(unsafe { finder::install_payload(payload, data.overrides()) });
+    support::expect_clear();
+    support::run(assertions::OVERRIDE_ASSERTIONS)?;
+    install(payload);
+    support::run(assertions::NO_OVERRIDE_ASSERTIONS)
+}
+
+struct ScratchInstall {
+    root: std::path::PathBuf,
+}
+
+impl ScratchInstall {
+    fn new() -> std::io::Result<Self> {
+        let root =
+            std::env::temp_dir().join(format!("aws-python-finder-install-{}", std::process::id()));
+        let install = Self { root };
+        let overrides = install
+            .root
+            .join("bin")
+            .join("aws-cli-data")
+            .join("overrides");
+        std::fs::create_dir_all(&overrides)?;
+        std::fs::write(install.executable(), b"")?;
+        std::fs::write(overrides.join("partitions.json"), br#"{"replaced": true}"#)?;
+        Ok(install)
+    }
+
+    fn executable(&self) -> std::path::PathBuf {
+        self.root.join("bin").join("aws")
+    }
+}
+
+impl Drop for ScratchInstall {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
 fn edge_cases() -> Result<(), Box<dyn Error>> {
     install(fixture::edges()?);
     support::run(assertions::EDGES)?;
@@ -109,7 +156,7 @@ fn expect_file_allocation_failure_propagates() -> Result<(), Box<dyn Error>> {
 
 fn install(payload: &'static [u8]) {
     // SAFETY: fixture owners retain their bytes for process lifetime; the harness holds the GIL.
-    assert!(unsafe { finder::install_payload(payload) });
+    assert!(unsafe { finder::install_payload(payload, &Overrides::EMPTY) });
     support::expect_clear();
 }
 
@@ -120,7 +167,10 @@ fn reinstall() -> Result<(), Box<dyn Error>> {
     support::run(assertions::REPLACEMENT_ASSERTIONS)?;
     // SAFETY: the harness owns the GIL; a malformed payload must preserve the previous view.
     unsafe {
-        assert!(!finder::install_payload(b"not-a-payload"));
+        assert!(!finder::install_payload(
+            b"not-a-payload",
+            &Overrides::EMPTY
+        ));
         support::expect_exception(py::PyExc_RuntimeError);
     }
     support::run(assertions::REJECTED_REINSTALL_ASSERTIONS)?;
@@ -134,7 +184,7 @@ fn failed_setup_reinstall() -> Result<(), Box<dyn Error>> {
     let other = fixture::alternate();
     // SAFETY: the harness owns the GIL; invalid meta_path makes finder setup fail.
     unsafe {
-        assert!(!finder::install_payload(other));
+        assert!(!finder::install_payload(other, &Overrides::EMPTY));
         assert!(!py::PyErr_Occurred().is_null());
         py::PyErr_Clear();
     }

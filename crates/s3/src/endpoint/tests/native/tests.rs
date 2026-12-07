@@ -298,7 +298,7 @@ fn refused_requests_retain_the_independent_client_endpoint() -> TestResult {
         ),
     ];
     for (region, bucket, options, url) in cases {
-        let error = expect_rule_error(resolve(view, region, Some(bucket), options)?)?;
+        let error = expect_rule_error(resolve(models(view), region, Some(bucket), options)?)?;
         assert_eq!(error.client_url.as_deref(), Some(url));
     }
     Ok(())
@@ -469,7 +469,7 @@ fn configured_endpoint_validation_precedes_request_rule_errors() -> TestResult {
         ),
     ] {
         assert!(matches!(
-            resolve(view, region, Some(bucket), options),
+            resolve(models(view), region, Some(bucket), options),
             Err(EndpointError::InvalidEndpoint)
         ));
     }
@@ -506,7 +506,7 @@ fn request_rule_errors_keep_the_target_translation_and_precedence() -> TestResul
             "A custom endpoint cannot be combined with S3 Accelerate",
         ),
     ] {
-        let resolved = resolve(view, "us-east-1", Some("bucket.with.dots"), options)?;
+        let resolved = resolve(models(view), "us-east-1", Some("bucket.with.dots"), options)?;
         assert_eq!(expect_rule_error(resolved)?.message, expected);
     }
     Ok(())
@@ -539,7 +539,7 @@ fn configured_resolution(
         .collect();
     let files = awscli_config::ParsedFiles::parse(Default::default());
     resolve_configured(
-        view,
+        models(view),
         &env,
         &files,
         region,
@@ -889,7 +889,7 @@ fn no_configured_region_resolves_botocore_s_global_endpoint() -> TestResult {
             .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
             .collect();
         let resolved = expect_endpoint(resolve_configured(
-            view,
+            models(view),
             &env,
             &files,
             "us-east-1",
@@ -988,7 +988,7 @@ fn redirect_recipes_exist_only_for_supported_buckets() -> TestResult {
         "bucket--usw2-az1--x-s3",
         "arn:aws:s3:us-west-2:123456789012:accesspoint/ap",
     ] {
-        let resolved = resolve(view, "us-west-2", Some(bucket), Options::default());
+        let resolved = resolve(models(view), "us-west-2", Some(bucket), Options::default());
         assert!(
             !matches!(
                 resolved,

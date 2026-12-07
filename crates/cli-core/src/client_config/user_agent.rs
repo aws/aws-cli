@@ -360,10 +360,12 @@ pub fn agentic_caller_features<E: EnvMap>(env: &E) -> Features {
 /// it under `AWS_CLI_SESSION_ID_DISABLED`. The distribution, which upstream
 /// appends after the installer, is [`render`]'s own argument.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Extras {
+pub struct Extras<'a> {
     /// `md/installer#<source>`: `get_distribution_source()`, which is `other`
     /// when no install metadata file exists.
-    pub installer: &'static str,
+    pub installer: &'a str,
+    /// After the distribution, where the embedded CLI adds them.
+    pub metadata: &'a [String],
     /// `md/prompt#<mode>`: the mode the driver runs under. Native runs only
     /// when the resolved auto-prompt mode is `off` or `on-partial`, and
     /// upstream's first `on-partial` pass reports `off` too, so native always
@@ -387,7 +389,7 @@ pub struct Inputs<'a> {
     /// `sdk_ua_app_id`; `None` or empty omits `app/`.
     pub app_id: Option<&'a [u8]>,
     /// The session-level components that end the header.
-    pub extras: Extras,
+    pub extras: Extras<'a>,
 }
 
 pub(super) fn resolve<E: EnvMap>(
@@ -410,6 +412,8 @@ pub(super) fn resolve<E: EnvMap>(
         inputs.globals.profile.as_deref(),
     );
     config.agentic_callers = agentic_caller_features(inputs.env);
+    config.distribution_source = inputs.installation.distribution_source.to_owned();
+    config.user_agent_metadata = inputs.installation.user_agent_metadata.to_vec();
     Ok(())
 }
 pub fn sanitize(value: &str, allow_hash: bool) -> String {
@@ -524,6 +528,9 @@ fn append_extras(parts: &mut Vec<String>, extras: &Extras, distribution: Option<
             "md/distrib#{}{version}",
             sanitize(&distro.id, true)
         ));
+    }
+    for name in extras.metadata {
+        parts.push(component("md", name, None));
     }
     parts.push(component("md", "prompt", Some(extras.prompt)));
     parts.push(component("md", "command", Some(extras.command)));

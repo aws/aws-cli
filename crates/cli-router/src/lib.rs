@@ -71,11 +71,7 @@ pub struct Configuration<'a, E: EnvMap> {
     /// (`shared_config::boto_config_supplies_credentials`). The entrypoint
     /// reads the host's files; tests state the answer.
     pub boto_config_credentials: bool,
-    /// Whether the payload embeds botocore's CA bundle, which a native
-    /// client then trusts when nothing configures another
-    /// ([`client_config::Inputs::embedded_trust`]). The entrypoint asks the
-    /// payload; tests state the answer.
-    pub embedded_trust: bool,
+    pub installation: cli_core::installation::Installation<'a>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NativeLineage {
@@ -365,7 +361,7 @@ fn route_admitted<E: EnvMap>(
             command: client_command,
             directory,
             platform: client_config::Platform::default(),
-            embedded_trust: config.embedded_trust,
+            installation: config.installation,
         },
         probe,
     );

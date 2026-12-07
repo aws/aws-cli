@@ -1,6 +1,7 @@
 #[path = "exit_status/cases.rs"]
 mod cases;
 
+use cli_data as _;
 use pyload as _;
 use python_fallback::{configuration, exit_status, ffi, helpers};
 use std::ffi::{CStr, CString};

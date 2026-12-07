@@ -405,6 +405,16 @@ GENERATED_SESSION_NAME: Final = re.compile(
 SESSION_EPOCH_PLACEHOLDER: Final = b"<epoch>"
 UNEXPECTED_REQUEST_BODY: Final = "unexpected request"
 STS_NAMESPACE: Final = "https://sts.amazonaws.com/doc/2011-06-15/"
+CALLER_IDENTITY: Final = """\
+<GetCallerIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
+  <GetCallerIdentityResult>
+    <Arn>arn:aws:iam::123456789012:user/blackbox</Arn>
+    <UserId>AIDABLACKBOX</UserId>
+    <Account>123456789012</Account>
+  </GetCallerIdentityResult>
+  <ResponseMetadata><RequestId>blackbox</RequestId></ResponseMetadata>
+</GetCallerIdentityResponse>
+"""
 SSO_TOKEN_CACHE: Final = Path(".aws/sso/cache")
 LOGIN_TOKEN_CACHE: Final = Path(".aws/login/cache")
 CLI_CACHE: Final = Path(".aws/cli/cache")

@@ -149,6 +149,7 @@ pub struct CommandContext<'a, E: EnvMap> {
     pub globals: &'a Globals,
     pub directory: &'a Path,
     pub payload: &'a [u8],
+    pub partitions: Option<&'a [u8]>,
     pub client: &'a crate::client_config::ClientConfig,
 }
 

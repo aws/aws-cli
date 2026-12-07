@@ -43,7 +43,7 @@ fn evaluate(args: &[&str], env: &impl EnvMap, files: &ParsedFiles) -> Verdict {
             env,
             shared_files: files,
             boto_config_credentials: false,
-            embedded_trust: true,
+            installation: cli_core::installation::Installation::EMBEDDED,
         },
     )
 }
@@ -83,7 +83,7 @@ mod os {
                 env: &BTreeMap::new(),
                 shared_files: &files(""),
                 boto_config_credentials: false,
-                embedded_trust: true,
+                installation: cli_core::installation::Installation::EMBEDDED,
             },
         )
     }
@@ -1406,7 +1406,7 @@ fn bound_values_preserve_raw_namespace() {
             env: &BTreeMap::new(),
             shared_files: &files(""),
             boto_config_credentials: false,
-            embedded_trust: true,
+            installation: cli_core::installation::Installation::EMBEDDED,
         },
     ) else {
         panic!()
@@ -1662,7 +1662,7 @@ fn configured_fallback_preserves_original_argv() {
                 env: &BTreeMap::new(),
                 shared_files: &files("[default]\ncli_history = enabled\n"),
                 boto_config_credentials: false,
-                embedded_trust: true,
+                installation: cli_core::installation::Installation::EMBEDDED,
             }
         ),
         Verdict::Python(PythonReason::HistoryEnabled)
@@ -1806,7 +1806,7 @@ fn expect_with_paramfiles(paramfiles: &dyn unpack::Paramfiles, argv: &[&str], ex
             env: &BTreeMap::new(),
             shared_files: &files(""),
             boto_config_credentials: false,
-            embedded_trust: true,
+            installation: cli_core::installation::Installation::EMBEDDED,
         },
     );
     match expected {
@@ -2324,7 +2324,7 @@ fn evaluate_locked(
             env: &BTreeMap::new(),
             shared_files: files,
             boto_config_credentials: false,
-            embedded_trust: true,
+            installation: cli_core::installation::Installation::EMBEDDED,
         },
         || platform,
         acquire_process_lock,

@@ -79,14 +79,42 @@ fn compressed_bundle_breaks_the_packer_invariant() {
     let _ = find(&payload);
 }
 
+fn client_trust(
+    trust: cli_core::client_config::Trust,
+    source: cli_core::client_config::Source,
+    payload: &[u8],
+) -> crt::runtime::Trust {
+    use cli_core::client_config::{ClientConfig, Command, Resolved};
+    let client = ClientConfig {
+        trust: Resolved::new(trust, source),
+        ..ClientConfig::new(Command::Ls)
+    };
+    let env = std::collections::BTreeMap::<String, String>::new();
+    let files = awscli_config::ParsedFiles::parse(Default::default());
+    let globals = cli_core::command::Globals::default();
+    let context = cli_core::command::CommandContext {
+        env: &env,
+        shared_files: &files,
+        globals: &globals,
+        client: &client,
+        directory: std::path::Path::new("/"),
+        payload,
+        partitions: None,
+    };
+    let mut options = super::super::client_options(&client, false);
+    super::super::default_ca(&context, &mut options);
+    options.trust
+}
+
 #[test]
 #[cfg_attr(
     miri,
     ignore = "opens a file without blocking, which Miri does not support"
 )]
 fn only_an_embedded_trust_takes_the_payload_bundle() {
-    use cli_core::client_config::{ClientConfig, Command, Resolved, Source, Trust};
+    use cli_core::client_config::{Source, Trust};
     let pem = b"-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
+    let installed = b"-----BEGIN CERTIFICATE-----\nBBBB\n-----END CERTIFICATE-----\n";
     let with = testing::blob(
         &[testing::entry(ENTRY_NAME, pem, flags::RESOURCE)],
         false,
@@ -99,9 +127,10 @@ fn only_an_embedded_trust_takes_the_payload_bundle() {
         path: "ca.pem".into(),
         setting: "AWS_CA_BUNDLE",
     };
-    let env = std::collections::BTreeMap::<String, String>::new();
-    let files = awscli_config::ParsedFiles::parse(Default::default());
-    let globals = cli_core::command::Globals::default();
+    let replacement = || Trust::Installed {
+        path: "/opt/aws/aws-cli-data/overrides/cacert.pem".into(),
+        pem: installed[..].into(),
+    };
     for (trust, source, payload, expected) in [
         (
             Trust::Platform,
@@ -122,26 +151,29 @@ fn only_an_embedded_trust_takes_the_payload_bundle() {
             crt::runtime::Trust::Platform,
         ),
         (
+            replacement(),
+            Source::Default,
+            &with,
+            crt::runtime::Trust::Pem(installed.to_vec()),
+        ),
+        (
+            replacement(),
+            Source::Default,
+            &without,
+            crt::runtime::Trust::Pem(installed.to_vec()),
+        ),
+        (
             Trust::File("ca.pem".into()),
             Source::Env("AWS_CA_BUNDLE"),
             &with,
             file,
         ),
     ] {
-        let client = ClientConfig {
-            trust: Resolved::new(trust, source),
-            ..ClientConfig::new(Command::Ls)
-        };
-        let context = cli_core::command::CommandContext {
-            env: &env,
-            shared_files: &files,
-            globals: &globals,
-            client: &client,
-            directory: std::path::Path::new("/"),
-            payload,
-        };
-        let mut options = super::super::client_options(&client, false);
-        super::super::embedded_ca(&context, &mut options);
-        assert_eq!(options.trust, expected, "{:?}", client.trust);
+        let described = format!("{trust:?}");
+        assert_eq!(
+            client_trust(trust, source, payload),
+            expected,
+            "{described}"
+        );
     }
 }

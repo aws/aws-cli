@@ -16,7 +16,12 @@ from pathlib import Path
 import pytest
 from localstub import AsyncHTTPTestServer, HTTPResponse
 
-from credhelpers import credential_runtime, run_command, write_config
+from credhelpers import (
+    CALLER_IDENTITY,
+    credential_runtime,
+    run_command,
+    write_config,
+)
 from tests.blackbox.utils import run_cli, xml_response
 
 MARKER = "zippy-planted"
@@ -24,16 +29,6 @@ PLANTED_SERVICE = "zippyplanted"
 PLANTED_API_VERSION = "2020-01-01"
 # Newer than any STS API version the CLI ships.
 FUTURE_STS_API_VERSION = "9999-01-01"
-CALLER_IDENTITY = """\
-<GetCallerIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
-  <GetCallerIdentityResult>
-    <Arn>arn:aws:iam::123456789012:user/blackbox</Arn>
-    <UserId>AIDABLACKBOX</UserId>
-    <Account>123456789012</Account>
-  </GetCallerIdentityResult>
-  <ResponseMetadata><RequestId>blackbox</RequestId></ResponseMetadata>
-</GetCallerIdentityResponse>
-"""
 # A CLI plugin, loaded from outside the working directory, that imports a
 # botocore submodule the CLI does not ship.
 PROBE_PLUGIN = """\
@@ -61,6 +56,14 @@ def planted(tmp_path: Path) -> Path:
     write_planted_service(cwd / "awscli/data", url)
     write_json(cwd / "sts" / FUTURE_STS_API_VERSION / "service-2.json", {})
     write_json(cwd / "data/metadata.json", {"distribution_source": MARKER})
+    # The install data beside an executable run from here: a planted
+    # distribution source would change the User-Agent, and a planted
+    # override the CLI does not read would stop it.
+    write_json(
+        cwd / "aws-cli-data/metadata.json",
+        {"distribution_source": MARKER, "user_agent_metadata": [MARKER]},
+    )
+    write_json(cwd / "aws-cli-data/overrides/zippy-planted.json", {})
     vendored = cwd / "__ZIPPY_VENDORED__/awscli.botocore"
     vendored.mkdir(parents=True)
     (vendored / "zippy_planted.py").write_text(f"print({MARKER!r})\n")

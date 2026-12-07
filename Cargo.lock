@@ -16,6 +16,7 @@ dependencies = [
  "awscli-config",
  "build-support",
  "cli-core",
+ "cli-data",
  "cli-router",
  "crt",
  "crt-sys",
@@ -63,7 +64,17 @@ version = "0.1.0"
 dependencies = [
  "awscli-argparse",
  "awscli-config",
+ "cli-data",
  "libc",
+]
+
+[[package]]
+name = "cli-data"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -218,6 +229,7 @@ name = "python-fallback"
 version = "0.1.0"
 dependencies = [
  "build-support",
+ "cli-data",
  "pyload",
 ]
 

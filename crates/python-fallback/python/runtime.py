@@ -183,8 +183,17 @@ _atexit.register(_wait_for_crt_shutdown)
 
 
 _ZIPPY_CACERT_PATH = "<zippy:cacert>"
-_cacert_pem_bytes = _zippy_finder.get_data("awscli/botocore/cacert.pem")
-_cacert_bytes = _cacert_pem_bytes.decode("ascii")
+# The embedded bundle has no path, so it is read from the payload through
+# the sentinel; a replacement is read from its path.
+_installed_ca_bundle = sys._zippy_ca_bundle
+del sys._zippy_ca_bundle
+if _installed_ca_bundle is None:
+    _default_ca_bundle = _ZIPPY_CACERT_PATH
+    _cacert_pem_bytes = _zippy_finder.get_data("awscli/botocore/cacert.pem")
+    _cacert_bytes = _cacert_pem_bytes.decode("ascii")
+else:
+    _default_ca_bundle = os.fsdecode(_installed_ca_bundle)
+    _cacert_pem_bytes = _cacert_bytes = None
 
 import ssl as _ssl_mod
 _orig_load_verify = _ssl_mod.SSLContext.load_verify_locations
@@ -220,12 +229,13 @@ awscli.TopLevelImportAliasFinder._TARGET_FINDERS = ["_zippy_finder.Finder"]
 awscli.TopLevelImportAliasFinder.add_alias_finder(sys.meta_path)
 
 
-# ---- Embedded CA bundle as botocore's default ----
+# ---- Embedded or replacement CA bundle as botocore's default ----
 # botocore resolves a client's CA bundle as --ca-bundle, then the ca_bundle
 # chain (AWS_CA_BUNDLE, then the profile's ca_bundle), then
 # REQUESTS_CA_BUNDLE, then its own DEFAULT_CA_BUNDLE (endpoint.py
-# _get_verify_value, httpsession.get_cert_path). Making the sentinel that
-# last default, rather than a value anywhere in the chain, keeps every
+# _get_verify_value, httpsession.get_cert_path). Making the default bundle,
+# the sentinel or the replacement's path, that last default, rather than a
+# value anywhere in the chain, keeps every
 # setting in upstream's order and leaves a blank one to
 # botocore's own error. httpsession.where() reads the global when it is
 # called; customizations/s3/factory.py copies it when it is imported, which
@@ -237,7 +247,7 @@ import botocore.httpsession as _httpsession
 
 
 def _install_default_ca_bundle(httpsession_module):
-    httpsession_module.DEFAULT_CA_BUNDLE = _ZIPPY_CACERT_PATH
+    httpsession_module.DEFAULT_CA_BUNDLE = _default_ca_bundle
 
 
 _install_default_ca_bundle(_httpsession)
@@ -1219,6 +1229,44 @@ def _zippy_set_user_agent_for_session(session):
 
 
 _clidriver._set_user_agent_for_session = _zippy_set_user_agent_for_session
+
+
+# ---- Install metadata beside the executable ----
+# Upstream reads install.json and metadata.json beside the awscli package,
+# which here is a synthetic directory, so the runner publishes what
+# aws-cli-data holds.
+import json as _json
+
+_distribution_source = sys._zippy_distribution_source
+del sys._zippy_distribution_source
+_install_json = sys._zippy_install_json
+del sys._zippy_install_json
+
+
+def _zippy_get_distribution_source():
+    return _distribution_source
+
+
+def _zippy_read_install_json(self):
+    if _install_json is None:
+        return {}
+    return _json.loads(_install_json)
+
+
+def _patch_update_command(update_module):
+    # The module imports get_distribution_source by name.
+    update_module.get_distribution_source = _zippy_get_distribution_source
+    update_module.BaseUpdateCommand._read_install_json = (
+        _zippy_read_install_json
+    )
+
+
+_clidriver.get_distribution_source = _zippy_get_distribution_source
+_AWSCLI_UPDATE = "awscli.customizations.update"
+if _AWSCLI_UPDATE in sys.modules:
+    _patch_update_command(sys.modules[_AWSCLI_UPDATE])
+else:
+    _post_import_hooks[_AWSCLI_UPDATE] = _patch_update_command
 
 
 sys.exit(_clidriver.main())

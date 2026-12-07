@@ -5,12 +5,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from awscli.customizations.credential_daemon.keys import actions
 from awscli.customizations.credential_daemon.keys.actions import (
     KeepFiles,
     Store,
     StoreNew,
     Upstream,
-    keys_action,
     typed_keys_action,
 )
 from awscli.customizations.credential_daemon.keys.profile_keys import (
@@ -138,6 +138,14 @@ class TestTypedKeysAction:
         assert action == KeepFiles()
 
 
+def decide(facts, typed, decision_of):
+    # As the commands run them: keys_mode, the decision for its mode (if
+    # any), then keys_action with that choice.
+    mode = actions.keys_mode(facts, typed)
+    choice = None if mode is None else decision_of(mode)
+    return actions.keys_action(facts, typed, choice)
+
+
 # A decision_of that gives storage and keeps each mode.
 class DecisionOf:
     def __init__(self, storage=Storage.FILE):
@@ -160,19 +168,19 @@ class TestKeysAction:
     )
     def test_anything_but_a_pair_is_upstream_with_no_decision(self, typed):
         decision_of = DecisionOf(Storage.DAEMON)
-        action = keys_action(facts(in_session=False), typed, decision_of)
+        action = decide(facts(in_session=False), typed, decision_of)
         assert action == Upstream()
         assert decision_of.modes == []
 
     def test_a_profile_that_isnt_new_is_upstream_with_no_decision(self):
         decision_of = DecisionOf(Storage.DAEMON)
-        action = keys_action(facts({'region': 'us-west-2'}), PAIR, decision_of)
+        action = decide(facts({'region': 'us-west-2'}), PAIR, decision_of)
         assert action == Upstream()
         assert decision_of.modes == []
 
     def test_daemon_storage_stores_a_new_profile_under_its_keys_name(self):
         decision_of = DecisionOf(Storage.DAEMON)
-        action = keys_action(facts(in_session=False), PAIR, decision_of)
+        action = decide(facts(in_session=False), PAIR, decision_of)
         assert action == Store('keys.ci')
         assert decision_of.modes == [
             Mode(kind=Kind.STATIC_KEYS, may_ask=True, mfa_device=None)
@@ -180,7 +188,7 @@ class TestKeysAction:
 
     def test_the_device_goes_in_the_mode_and_the_store(self):
         decision_of = DecisionOf(Storage.DAEMON)
-        action = keys_action(facts({'mfa_serial': DEVICE}), PAIR, decision_of)
+        action = decide(facts({'mfa_serial': DEVICE}), PAIR, decision_of)
         assert action == Store('keys.ci', DEVICE)
         assert decision_of.modes == [
             Mode(kind=Kind.STATIC_KEYS, may_ask=True, mfa_device=DEVICE)
@@ -188,6 +196,6 @@ class TestKeysAction:
 
     def test_file_storage_is_upstream(self):
         decision_of = DecisionOf(Storage.FILE)
-        action = keys_action(facts(in_session=False), PAIR, decision_of)
+        action = decide(facts(in_session=False), PAIR, decision_of)
         assert action == Upstream()
         assert len(decision_of.modes) == 1

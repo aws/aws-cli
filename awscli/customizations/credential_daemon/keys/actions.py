@@ -32,15 +32,41 @@ class Store:
     device: str = None
 
 
-def keys_action(facts, typed, decision_of):
+def keys_mode(facts, typed):
+    """The storage ``Mode`` to decide for ``typed`` (``typed.Typed``) for
+    the profile whose files say ``facts`` (``profile_keys.KeyFacts``), or
+    None when the outcome doesn't depend on the profile's storage."""
+    route = _route(facts, typed)
+    return route.mode if isinstance(route, _Decide) else None
+
+
+def keys_action(facts, typed, choice):
     """What to do with ``typed`` (``typed.Typed``) for the profile whose
     files say ``facts`` (``profile_keys.KeyFacts``): ``Upstream`` or
     ``Store``.
 
-    ``decision_of(mode)`` gives the profile's storage for the command's
-    ``Mode``: the decision the profile has, or the storage question's
-    answer. It's called only when the outcome depends on it.
+    ``choice`` is the profile's storage for ``keys_mode``'s ``Mode``: the
+    decision the profile has, or the storage question's answer. It's None
+    when ``keys_mode`` is None, and isn't read then.
     """
+    route = _route(facts, typed)
+    if not isinstance(route, _Decide):
+        return route
+    return route.then(choice)
+
+
+@dataclass(frozen=True)
+class _Decide:
+    """The outcome depends on the profile's storage for ``mode``:
+    ``then(choice)`` gives it."""
+
+    mode: Mode
+    then: object
+
+
+def _route(facts, typed):
+    # The checks before the storage decision, shared by keys_mode and
+    # keys_action so both take the same path: an action, or _Decide.
     if typed.kind is TypedKind.NONE:
         # Such as only a new region: nothing about keys to decide.
         return Upstream()
@@ -57,11 +83,16 @@ def keys_action(facts, typed, decision_of):
     mode = Mode(
         kind=Kind.STATIC_KEYS, may_ask=True, mfa_device=action.mfa_device
     )
-    if decision_of(mode).storage is not Storage.DAEMON:
-        return Upstream()
-    return Store(
-        tagged_credential_name(KEYS_TAG, facts.profile), action.mfa_device
-    )
+
+    def then(choice):
+        if choice.storage is not Storage.DAEMON:
+            return Upstream()
+        return Store(
+            tagged_credential_name(KEYS_TAG, facts.profile),
+            action.mfa_device,
+        )
+
+    return _Decide(mode, then)
 
 
 @dataclass(frozen=True)

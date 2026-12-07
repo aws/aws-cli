@@ -11,6 +11,7 @@ from awscli.customizations.credential_daemon.keys import profile_keys
 from awscli.customizations.credential_daemon.keys.actions import (
     Store,
     keys_action,
+    keys_mode,
 )
 from awscli.customizations.credential_daemon.keys.store import (
     KeysStore,
@@ -45,7 +46,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
 
         Returns None when aws configure writes the files as before, with
         nothing decided: no long-term pair was typed, or the profile isn't
-        new (``actions.keys_action``). Else a ``Saved``, whose ``values`` go
+        new (``actions.keys_mode``). Else a ``Saved``, whose ``values`` go
         into the profile's config write. When the keys went to the
         credential daemon (``Saved.name``), aws configure leaves them out
         of the files.
@@ -62,15 +63,12 @@ class TypedKeys(CredentialDaemonCommandSupport):
         )
         if typed.kind is TypedKind.NONE:
             return None
-        chosen = _Chosen(self._storage, profile_name)
-        action = keys_action(
-            profile_keys.read(self._session, profile_name), typed, chosen
-        )
-        if chosen.choice is None:
+        facts = profile_keys.read(self._session, profile_name)
+        choice = self._choice(profile_name, keys_mode(facts, typed))
+        action = keys_action(facts, typed, choice)
+        if choice is None:
             return None
-        saved = Saved(
-            chosen.choice, self._storage.values_for_write(chosen.choice)
-        )
+        saved = Saved(choice, self._storage.values_for_write(choice))
         if isinstance(action, Store):
             # The keys are stored before the config write, and stay stored
             # if the store is interrupted or that write fails. For example,
@@ -95,6 +93,15 @@ class TypedKeys(CredentialDaemonCommandSupport):
             saved.name = action.name
         return saved
 
+    def _choice(self, profile_name, mode):
+        # The profile's storage for ``mode``: its decision, else the
+        # storage question's answer. None when there's no mode, so nothing
+        # is asked when the outcome doesn't depend on it.
+        if mode is None:
+            return None
+        decision = self._storage.decision_for(profile_name, mode)
+        return self._storage.choose(decision)
+
     def after_write(self, saved):
         """After the config write: what the customer is told."""
         if saved is None:
@@ -105,22 +112,6 @@ class TypedKeys(CredentialDaemonCommandSupport):
         saved_line = self._storage.saved_line(saved.choice)
         if saved_line is not None:
             uni_print(f'{saved_line}\n')
-
-
-class _Chosen:
-    """``decision_of`` for ``keys_action``: the profile's decision for the
-    mode, then ``CredentialStorage.choose``, which asks the storage
-    question when nothing decided. Keeps the ``choice``."""
-
-    def __init__(self, storage, profile_name):
-        self._storage = storage
-        self._profile_name = profile_name
-        self.choice = None
-
-    def __call__(self, mode):
-        decision = self._storage.decision_for(self._profile_name, mode)
-        self.choice = self._storage.choose(decision)
-        return self.choice
 
 
 class Saved:

@@ -49,7 +49,7 @@ from awscli.customizations.credential_daemon.hint import (
     print_keys_install_hint,
 )
 from awscli.customizations.credential_daemon.keys.profile_keys import (
-    KeySection,
+    key_section,
 )
 from awscli.customizations.credential_daemon.keys.typed import (
     CONFIGURE,
@@ -244,10 +244,13 @@ class ConfigureCommand(BasicCommand):
         if new_values:
             region = self._resolve_configured_region(new_values)
             profile = self._session.profile
-            # Whether the profile's keys are temporary once written: the
-            # typed values over the profile's current ones.
-            typed = typed_from(CONFIGURE, new_values, KeySection.of(config))
-            saved = self._keys.save(profile, new_values, region)
+            # Built once and passed to save(), so the storage decision and
+            # the install hint (typed.temporary, the typed values over the
+            # profile's current ones) read the same Typed.
+            typed = typed_from(
+                CONFIGURE, new_values, key_section(self._session, profile)
+            )
+            saved = self._keys.save(profile, typed, region)
             if saved is not None and saved.name is not None:
                 # The keys are in the credential daemon now, so nothing
                 # goes to ~/.aws/credentials.

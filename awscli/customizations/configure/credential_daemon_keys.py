@@ -17,11 +17,7 @@ from awscli.customizations.credential_daemon.keys.store import (
     KeysStore,
     KeysStoreError,
 )
-from awscli.customizations.credential_daemon.keys.typed import (
-    CONFIGURE,
-    TypedKind,
-    typed_from,
-)
+from awscli.customizations.credential_daemon.keys.typed import TypedKind
 from awscli.customizations.credential_daemon.messages import keys_error
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
@@ -41,26 +37,18 @@ class TypedKeys(CredentialDaemonCommandSupport):
         super().__init__(session, client)
         self._storage = storage or CredentialStorage(session)
 
-    def save(self, profile_name, new_values, region):
+    def save(self, profile_name, typed, region):
         """Decide where the typed keys go, before any file is written.
 
-        Returns None when aws configure writes the files as before, with
-        nothing decided: no long-term pair was typed, or the profile isn't
-        new (``actions.keys_mode``). Else a ``Saved``, whose ``values`` go
-        into the profile's config write. When the keys went to the
-        credential daemon (``Saved.name``), aws configure leaves them out
-        of the files.
+        ``typed`` (``typed.Typed``) is what the run typed, built once by
+        aws configure. Returns None when aws configure writes the files as
+        before, with nothing decided: no long-term pair was typed, or the
+        profile isn't new (``actions.keys_mode``). Else a ``Saved``, whose
+        ``values`` go into the profile's config write. When the keys went
+        to the credential daemon (``Saved.name``), aws configure leaves
+        them out of the files.
         """
         profile_name = profile_or_default(profile_name)
-        # The typed keys, with their kind judged against the profile's key
-        # ID and token as the session reads them. aws configure's install
-        # hint builds its own Typed from the profile it read, so a run
-        # builds two.
-        typed = typed_from(
-            CONFIGURE,
-            new_values,
-            profile_keys.key_section(self._session, profile_name),
-        )
         if typed.kind is TypedKind.NONE:
             return None
         facts = profile_keys.read(self._session, profile_name)

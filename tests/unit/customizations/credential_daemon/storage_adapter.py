@@ -30,6 +30,13 @@ from awscli.customizations.configure.credential_daemon_keys import (
 )
 from awscli.customizations.credential_daemon import hint
 from awscli.customizations.credential_daemon.advice import explain_error
+from awscli.customizations.credential_daemon.keys.profile_keys import (
+    key_section,
+)
+from awscli.customizations.credential_daemon.keys.typed import (
+    CONFIGURE,
+    typed_from,
+)
 from awscli.customizations.credential_daemon.messages import (
     raise_if_refused,
 )
@@ -153,7 +160,10 @@ def _prepare(session, storage, inputs):
             'aws_access_key_id': ACCESS_KEY,
             'aws_secret_access_key': SECRET_KEY,
         }
-        saved = keys.save(inputs.profile, new_values, 'us-west-2')
+        typed = typed_from(
+            CONFIGURE, new_values, key_section(session, inputs.profile)
+        )
+        saved = keys.save(inputs.profile, typed, 'us-west-2')
         return None if saved is None else saved.choice
     command = _sign_in_command(inputs)(session, storage=storage)
     port = 80 if inputs.command == c.LOGIN_PORT_REFUSED else None

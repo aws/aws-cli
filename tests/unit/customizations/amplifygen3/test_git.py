@@ -10,6 +10,7 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import io
 import os
 import subprocess
 import unittest
@@ -89,6 +90,19 @@ class TestNormalizeGitUrl(unittest.TestCase):
             normalize_git_url('ssh://git@myhost:2222/org/repo.git'),
             'https://myhost/org/repo.git',
         )
+
+    def test_gitlab_ssh_over_port_443_host_becomes_gitlab_com(self):
+        # altssh.gitlab.com serves SSH only. Its repositories are on
+        # gitlab.com.
+        for url in (
+            'ssh://git@altssh.gitlab.com:443/org/repo.git',
+            'git@AltSSH.GitLab.com:org/repo.git',
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(
+                    normalize_git_url(url),
+                    'https://gitlab.com/org/repo.git',
+                )
 
 
 class TestResolveGitRemote(unittest.TestCase):
@@ -341,7 +355,6 @@ class TestResolveAssetSource(unittest.TestCase):
             'HTTPS://GitLab.com/grp/sub/app',
             'https://gitlab-ci-token:secret@gitlab.com/grp/sub/app.git',
             'https://oauth2:secret@gitlab.com/grp/sub/app.git',
-            'ssh://git@altssh.gitlab.com:443/grp/sub/app.git',
             'git@GitLab.com:grp/sub/app.git',
         ):
             with self.subTest(url=url):
@@ -349,6 +362,67 @@ class TestResolveAssetSource(unittest.TestCase):
                     resolve_asset_source(url)['git_url'],
                     'https://gitlab.com/grp/sub/app',
                 )
+
+    def test_dropped_page_path_is_reported(self):
+        # A page path can name a branch that the production branch
+        # won't follow, so dropping it is not silent.
+        for url, page_path, repository_url in (
+            (
+                'https://github.com/acme/app/tree/main',
+                '/tree/main',
+                'https://github.com/acme/app',
+            ),
+            (
+                'https://github.com/acme/app.git/tree/feature/login',
+                '/tree/feature/login',
+                'https://github.com/acme/app',
+            ),
+            (
+                'https://gitlab.com/grp/sub/app/-/tree/main',
+                '/-/tree/main',
+                'https://gitlab.com/grp/sub/app',
+            ),
+            (
+                'https://gitlab.com/grp/sub/app/-/merge_requests/1',
+                '/-/merge_requests/1',
+                'https://gitlab.com/grp/sub/app',
+            ),
+        ):
+            with self.subTest(url=url):
+                stderr = io.StringIO()
+                with patch('sys.stderr', stderr):
+                    result = resolve_asset_source(url)
+                self.assertEqual(result['git_url'], repository_url)
+                self.assertEqual(
+                    stderr.getvalue(),
+                    f"Warning: ignoring '{page_path}' in the --git URL and "
+                    f'using the repository {repository_url}. To choose the '
+                    'production branch, use --git-branch.\n',
+                )
+
+    def test_no_warning_without_a_page_path(self):
+        for url in (
+            'https://github.com/acme/app',
+            'https://github.com/acme/app/',
+            'https://github.com/acme/app?tab=readme-ov-file',
+            'https://x-access-token:secret@github.com/acme/app.git',
+            'https://gitlab.com/grp/sub/app.git/',
+            'https://gitlab.com/grp/sub/app#readme',
+            'https://bitbucket.org/acme/app/src/main',
+        ):
+            with self.subTest(url=url):
+                stderr = io.StringIO()
+                with patch('sys.stderr', stderr):
+                    resolve_asset_source(url)
+                self.assertEqual(stderr.getvalue(), '')
+
+    def test_gitlab_ssh_over_port_443_remote_is_sent_on_gitlab_com(self):
+        self.assertEqual(
+            resolve_asset_source(
+                'ssh://git@altssh.gitlab.com:443/grp/sub/app.git'
+            )['git_url'],
+            'https://gitlab.com/grp/sub/app.git',
+        )
 
     def test_dot_rewrites_a_gitlab_ci_remote_without_its_token(self):
         # GitLab CI checks a repository out with the job token in the

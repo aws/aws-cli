@@ -63,7 +63,6 @@ from awscli.customizations.amplifygen3.exceptions import (
     ValidationError,
 )
 
-
 __all__ = [
     'CLOUD_PRIVILEGE_NOTE',
     'CloudDbTarget',
@@ -405,8 +404,25 @@ def _conn_args(conn):
     ]
 
 
+def _line_end(client):
+    """How ``client`` ends a line of output. A client in a container is a
+    Linux program, and the runtime passes its bytes through, so ``\\n``. A
+    program on this machine writes its standard output in text mode, so
+    :data:`os.linesep`: ``\\r\\n`` on Windows."""
+    if isinstance(client, pg_container.ContainerClient):
+        return '\n'
+    return os.linesep
+
+
 def _run_client(
-    argv, token, name, stdin=None, env=None, label=None, inherit_stdin=False
+    argv,
+    token,
+    name,
+    stdin=None,
+    env=None,
+    label=None,
+    inherit_stdin=False,
+    line_end='\n',
 ):
     """Run a psql/pg_dump subprocess; return stdout or raise AmplifyError.
 
@@ -415,17 +431,16 @@ def _run_client(
     this process's standard input only with ``inherit_stdin`` (user SQL that
     reads it, :func:`amplifygen3.dbexec_core.sql_reads_stdin`); otherwise
     none, so a container's ``-i`` does not drain an inherited pipe or
-    terminal. ``env`` defaults to :func:`_pg_env`. The error is
-    :func:`amplifygen3.dbexec_core.psql_run_error`'s.
+    terminal. ``env`` defaults to :func:`_pg_env`. stdout comes back as the
+    client wrote it, with only ``line_end`` (:func:`_line_end`) read as a
+    newline (:func:`amplifygen3.dbexec_core.decode_client_output`). The
+    error is :func:`amplifygen3.dbexec_core.psql_run_error`'s.
     """
     try:
-        # UTF-8, not the platform locale, matching the local edge.
         result = subprocess.run(
             argv,
-            input=stdin,
+            input=dbexec_core.encode_client_input(stdin),
             capture_output=True,
-            text=True,
-            encoding='utf-8',
             env=env or _pg_env(token),
             stdin=(
                 subprocess.DEVNULL
@@ -437,6 +452,8 @@ def _run_client(
         raise AmplifyError(
             f'Failed to run {label or f"{name} at {argv[0]}"}: {e}',
         ) from e
+    # UTF-8, not the platform locale, matching the local edge.
+    dbexec_core.decode_client_output(result, line_end)
     error = dbexec_core.psql_run_error(result, stdin, name)
     if error is None:
         return result.stdout
@@ -572,6 +589,7 @@ def run_sql(psql, conn, sql, psql_args=None, user_sql=False):
         inherit_stdin=(
             user_sql and stdin is None and dbexec_core.sql_reads_stdin(sql)
         ),
+        line_end=_line_end(psql),
     )
 
 
@@ -592,6 +610,7 @@ def run_pg_dump(pg_dump, conn, dump_args):
         'pg_dump',
         env=env,
         label=client_label(pg_dump, 'pg_dump'),
+        line_end=_line_end(pg_dump),
     )
 
 

@@ -15,6 +15,7 @@ import base64
 import contextlib
 import io
 import json
+import os
 import re
 import unittest
 from pathlib import Path
@@ -182,6 +183,43 @@ class TestPsqlRunError(unittest.TestCase):
             self._error(1, stdout=None, stderr=None, name="pg_dump"),
             "pg_dump failed",
         )
+
+
+class TestClientInputAndOutput(unittest.TestCase):
+    """The db edges run psql and pg_dump without text mode: these encode
+    what the client reads and decode what it writes."""
+
+    def _decoded(self, stdout=b"", stderr=b"", line_end="\n"):
+        proc = SimpleNamespace(returncode=0, stdout=stdout, stderr=stderr)
+        dbexec_core.decode_client_output(proc, line_end)
+        return proc
+
+    def test_stdout_keeps_every_carriage_return(self):
+        self.assertEqual(
+            self._decoded(b"caf\xc3\xa9 a\rb\r\nc\n").stdout,
+            "caf\u00e9 a\rb\r\nc\n",
+        )
+
+    def test_only_a_text_mode_line_end_reads_as_a_newline(self):
+        # A C runtime in text mode (Windows) writes each newline as \r\n and a
+        # lone \r as is, so a \r before a newline comes out as \r\r\n.
+        self.assertEqual(
+            self._decoded(b"a\rb\r\r\nc\r\n", line_end="\r\n").stdout,
+            "a\rb\r\nc\n",
+        )
+
+    def test_stderr_reads_as_text_mode_read_it(self):
+        self.assertEqual(
+            self._decoded(stderr=b"one\r\ntwo\rthree\n").stderr,
+            "one\ntwo\nthree\n",
+        )
+
+    def test_input_is_utf8_with_each_newline_as_the_line_separator(self):
+        self.assertEqual(
+            dbexec_core.encode_client_input("\u00e9\nb\n"),
+            f"\u00e9{os.linesep}b{os.linesep}".encode(),
+        )
+        self.assertIsNone(dbexec_core.encode_client_input(None))
 
 
 class TestIsPrivilegeError(unittest.TestCase):

@@ -29,6 +29,7 @@ import base64
 import csv as _csv
 import io
 import json
+import os
 import re
 import secrets
 import sys
@@ -154,6 +155,38 @@ def psql_run_error(proc, stdin, name="psql"):
     if stdin is not None and PSQL_STDIN_READ not in (proc.stderr or ""):
         return STDIN_UNREAD_MESSAGE
     return None
+
+
+def encode_client_input(text):
+    """The bytes a psql or pg_dump run reads on its standard input for
+    ``text``, such as a :func:`psql_stdin_script`; None for None.
+
+    UTF-8, with each newline written as :data:`os.linesep`, the bytes a
+    text-mode ``subprocess.run`` writes.
+    """
+    if text is None:
+        return None
+    return text.replace("\n", os.linesep).encode("utf-8")
+
+
+def decode_client_output(proc, line_end="\n"):
+    r"""Decode, in place, the output of ``proc``: a psql or pg_dump run
+    whose stdout and stderr were captured as bytes.
+
+    Both are UTF-8. stdout keeps every carriage return the client wrote:
+    psql and pg_dump write a CR in a value, a function body or a view as is,
+    and a text-mode ``subprocess.run`` would turn it into a newline.
+    ``line_end`` is how the client ends a line. For a client whose C runtime
+    writes in text mode (a program on Windows) it is ``"\r\n"``, and only
+    that pair reads as ``"\n"``. stderr is read only for its messages, so
+    there ``"\r\n"`` and ``"\r"`` read as ``"\n"``, as in text mode.
+    """
+    stdout = proc.stdout.decode("utf-8")
+    if line_end != "\n":
+        stdout = stdout.replace(line_end, "\n")
+    proc.stdout = stdout
+    stderr = proc.stderr.decode("utf-8")
+    proc.stderr = stderr.replace("\r\n", "\n").replace("\r", "\n")
 
 
 # The SQLSTATE Postgres sends when the session's role lacks a privilege or does

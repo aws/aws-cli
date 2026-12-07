@@ -139,27 +139,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         if typed.kind is TypedKind.NONE:
             return None
         store = KeysStore(self.client())
-        names = profile_keys.CredentialNames(
-            store.rows,
-            lambda name: profiles_naming(self._session, name, profile_name),
-        )
-        facts = profile_keys.read(self._session, profile_name, names)
-        choice = None
-        try:
-            choice = self._choice(profile_name, keys_mode(facts, typed))
-            action = keys_action(facts, typed, choice)
-        except KeysStoreError as e:
-            # The credential daemon's list, for a profile in it or a store,
-            # didn't work: nothing is written.
-            if facts.pointer.name is not None and isinstance(
-                e.error, CredentialDaemonUnsupportedPlatformError
-            ):
-                # Such as Windows, for a profile with credential_daemon:
-                # the refusal names the profile and how to use files, as
-                # other commands' do. The list is only read after the
-                # decision for such a profile, so choice is set.
-                raise self.unavailable_here(choice.decision) from e
-            raise ConfigurationError(keys_error(e, profile_name)) from e
+        facts, choice, action = self._decide(store, profile_name, typed)
         if isinstance(action, Refuse):
             # Before anything is sent or written.
             raise ConfigurationError(keys_error(action, profile_name))
@@ -194,6 +174,43 @@ class TypedKeys(CredentialDaemonCommandSupport):
             self._store(store, action, typed, region, profile_name)
             saved.name = action.name
         return saved
+
+    def _decide(
+        self,
+        store,
+        profile_name,
+        typed,
+        may_ask=True,
+    ):
+        """Returns ``profile_name``'s facts, its storage choice (None when
+        the outcome doesn't depend on it) and its ``keys_action``.
+        ``may_ask`` is whether the storage question may be asked."""
+        names = profile_keys.CredentialNames(
+            store.rows,
+            lambda name: profiles_naming(self._session, name, profile_name),
+        )
+        facts = profile_keys.read(self._session, profile_name, names)
+        choice = None
+        try:
+            mode = keys_mode(facts, typed)
+            choice = self._choice(profile_name, mode, may_ask)
+            return (
+                facts,
+                choice,
+                keys_action(facts, typed, choice),
+            )
+        except KeysStoreError as e:
+            # The credential daemon's list, for a profile in it or a store,
+            # didn't work: nothing is stored or written.
+            if facts.pointer.name is not None and isinstance(
+                e.error, CredentialDaemonUnsupportedPlatformError
+            ):
+                # Such as Windows, for a profile with credential_daemon:
+                # the refusal names the profile and how to use files, as
+                # other commands' do. The list is only read after the
+                # decision for such a profile, so choice is set.
+                raise self.unavailable_here(choice.decision) from e
+            raise ConfigurationError(keys_error(e, profile_name)) from e
 
     def _choice(self, profile_name, mode, may_ask=True):
         # The profile's storage for ``mode``: its decision, else the
@@ -794,24 +811,9 @@ class KeysImport(TypedKeys):
             {ACCESS_KEY_ID_KEY: key_id, SECRET_ACCESS_KEY_KEY: secret},
             profile_keys.key_section(self._session, profile),
         )
-        names = profile_keys.CredentialNames(
-            store.rows,
-            lambda name: profiles_naming(self._session, name, profile),
-        )
-        facts = profile_keys.read(self._session, profile, names)
-        choice = None
-        try:
-            mode = keys_mode(facts, typed)
-            choice = self._choice(profile, mode, may_ask=False)
-            action = keys_action(facts, typed, choice)
-        except KeysStoreError as e:
-            # The credential daemon's list didn't work: nothing is stored
-            # or written for any row.
-            if facts.pointer.name is not None and isinstance(
-                e.error, CredentialDaemonUnsupportedPlatformError
-            ):
-                raise self.unavailable_here(choice.decision) from e
-            raise ConfigurationError(keys_error(e, profile)) from e
+        # A list that doesn't work stops the whole CSV: nothing is stored
+        # or written for any row.
+        facts, _, action = self._decide(store, profile, typed, may_ask=False)
         row = _ImportRow(credential, profile, typed, facts, action)
         if isinstance(action, Refuse):
             row.refusal = keys_error(action, profile)

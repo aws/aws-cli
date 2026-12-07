@@ -710,6 +710,147 @@
             "expect": {
                 "error": "FIPS endpoints are not available for ACME operations"
             }
+        },
+        {
+            "documentation": "ACM-INVENTORY standard endpoint for us-east-1",
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "ServiceType": "ACM-INVENTORY"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://acm-inventory.us-east-1.api.aws"
+                }
+            }
+        },
+        {
+            "documentation": "ACM-INVENTORY standard endpoint for us-west-2",
+            "params": {
+                "Region": "us-west-2",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "ServiceType": "ACM-INVENTORY"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://acm-inventory.us-west-2.api.aws"
+                }
+            }
+        },
+        {
+            "documentation": "ACM-INVENTORY with DualStack enabled for us-east-1",
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": true,
+                "ServiceType": "ACM-INVENTORY"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://acm-inventory.us-east-1.api.aws"
+                }
+            }
+        },
+        {
+            "documentation": "ACM-INVENTORY FIPS endpoint for us-east-1",
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": true,
+                "UseDualStack": false,
+                "ServiceType": "ACM-INVENTORY"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://acm-inventory-fips.us-east-1.api.aws"
+                }
+            }
+        },
+        {
+            "documentation": "ACM-INVENTORY FIPS with DualStack enabled for us-east-1",
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": true,
+                "UseDualStack": true,
+                "ServiceType": "ACM-INVENTORY"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://acm-inventory-fips.us-east-1.api.aws"
+                }
+            }
+        },
+        {
+            "documentation": "ACM-INVENTORY custom endpoint",
+            "params": {
+                "Region": "us-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "ServiceType": "ACM-INVENTORY",
+                "Endpoint": "https://custom.example.com"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://custom.example.com"
+                }
+            }
+        },
+        {
+            "documentation": "ACM-INVENTORY standard endpoint for us-gov-west-1",
+            "params": {
+                "Region": "us-gov-west-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "ServiceType": "ACM-INVENTORY"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://acm-inventory.us-gov-west-1.api.aws"
+                }
+            }
+        },
+        {
+            "documentation": "ACM-INVENTORY standard endpoint for cn-north-1",
+            "params": {
+                "Region": "cn-north-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "ServiceType": "ACM-INVENTORY"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://acm-inventory.cn-north-1.api.amazonwebservices.com.cn"
+                }
+            }
+        },
+        {
+            "documentation": "ACM-INVENTORY FIPS endpoint for us-gov-west-1",
+            "params": {
+                "Region": "us-gov-west-1",
+                "UseFIPS": true,
+                "UseDualStack": false,
+                "ServiceType": "ACM-INVENTORY"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://acm-inventory-fips.us-gov-west-1.api.aws"
+                }
+            }
+        },
+        {
+            "documentation": "ACM-INVENTORY standard endpoint for us-iso-east-1",
+            "params": {
+                "Region": "us-iso-east-1",
+                "UseFIPS": false,
+                "UseDualStack": false,
+                "ServiceType": "ACM-INVENTORY"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://acm-inventory.us-iso-east-1.api.aws.ic.gov"
+                }
+            }
         }
     ]
 }

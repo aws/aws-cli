@@ -160,6 +160,25 @@
       "documentation":"<p>Creates a legal hold on a recovery point (backup). A legal hold is a restraint on altering or deleting a backup until an authorized user cancels the legal hold. Any actions to delete or disassociate a recovery point will fail with an error if one or more active legal holds are on the recovery point.</p>",
       "idempotent":true
     },
+    "CreateLocalBackupVault":{
+      "name":"CreateLocalBackupVault",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/local-backup-vaults/{backupVaultName}"
+      },
+      "input":{"shape":"CreateLocalBackupVaultInput"},
+      "output":{"shape":"CreateLocalBackupVaultOutput"},
+      "errors":[
+        {"shape":"AlreadyExistsException"},
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"MissingParameterValueException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ServiceUnavailableException"}
+      ],
+      "documentation":"<p>Creates a local backup vault for a backup appliance. A local backup vault represents, in the Amazon Web Services Cloud, the backup storage on a backup appliance that runs in your own environment. Recovery points in a local backup vault are stored on the appliance.</p> <p>Resources that you register with a backup appliance always back up to the appliance's local backup vault. To store those recovery points in the Amazon Web Services Cloud, copy them to a backup vault or a logically air-gapped backup vault.</p> <p>Each backup appliance can have one local backup vault. A local backup vault must be encrypted with a customer managed KMS key, and you can't change the key after you create the vault.</p> <note> <p>Do not include sensitive data, such as passport numbers, in the name of a backup vault.</p> </note>",
+      "idempotent":true
+    },
     "CreateLogicallyAirGappedBackupVault":{
       "name":"CreateLogicallyAirGappedBackupVault",
       "http":{
@@ -338,7 +357,8 @@
         {"shape":"InvalidParameterValueException"},
         {"shape":"MissingParameterValueException"},
         {"shape":"ServiceUnavailableException"},
-        {"shape":"InvalidRequestException"}
+        {"shape":"InvalidRequestException"},
+        {"shape":"ConflictException"}
       ],
       "documentation":"<p>Deletes the backup vault identified by its name. A vault can be deleted only if it is empty.</p>",
       "idempotent":true
@@ -2101,7 +2121,7 @@
         },
         "VaultType":{
           "shape":"string",
-          "documentation":"<p>The type of backup vault where the recovery point is stored. Valid values are <code>BACKUP_VAULT</code> for standard backup vaults and <code>LOGICALLY_AIR_GAPPED_BACKUP_VAULT</code> for logically air-gapped vaults.</p>"
+          "documentation":"<p>The type of backup vault where the recovery point is stored. Valid values are <code>BACKUP_VAULT</code> for standard backup vaults, <code>LOGICALLY_AIR_GAPPED_BACKUP_VAULT</code> for logically air-gapped vaults, and <code>LOCAL_BACKUP_VAULT</code> for local backup vaults on a backup appliance.</p>"
         },
         "VaultLockState":{
           "shape":"string",
@@ -2480,6 +2500,10 @@
         "ScanActions":{
           "shape":"ScanActions",
           "documentation":"<p>Contains your scanning configuration for the backup rule and includes the malware scanner, and scan mode of either full or incremental.</p>"
+        },
+        "LocalBackupConfiguration":{
+          "shape":"LocalBackupConfiguration",
+          "documentation":"<p>Contains the backup settings for resources that you register with a backup appliance. These settings apply only to registered resources, which always back up to the local backup vault of their appliance. For other resources, Backup ignores this setting.</p>"
         }
       },
       "documentation":"<p>Specifies a scheduled task used to back up a selection of resources.</p>"
@@ -2542,6 +2566,10 @@
         "ScanActions":{
           "shape":"ScanActions",
           "documentation":"<p>Contains your scanning configuration for the backup rule and includes the malware scanner, and scan mode of either full or incremental.</p>"
+        },
+        "LocalBackupConfiguration":{
+          "shape":"LocalBackupConfiguration",
+          "documentation":"<p>Contains the backup settings for resources that you register with a backup appliance. These settings apply only to registered resources, which always back up to the local backup vault of their appliance. For other resources, Backup ignores this setting.</p> <p>If you don't specify this setting, local backups are copied to the target backup vault of the rule and are retained in the local backup vault for the number of days in the rule's <code>Lifecycle</code>. For snapshot backups, Backup also deletes a local backup earlier if a newer backup of the same resource exists in the local backup vault and the copy to the target backup vault has completed successfully.</p>"
         }
       },
       "documentation":"<p>Specifies a scheduled task used to back up a selection of resources.</p>"
@@ -2660,6 +2688,11 @@
         "EKS_BACKUP_OBJECT_FAILED",
         "EKS_RESTORE_MODIFICATION_SUCCESS",
         "EKS_RESTORE_MODIFICATION_FAILED",
+        "LOG_BACKUP_PENDING",
+        "LOG_BACKUP_CAPTURING",
+        "LOG_BACKUP_NOT_CAPTURING",
+        "LOG_BACKUP_UNKNOWN",
+        "LOG_BACKUP_RANGE_BREAK",
         "ACCESS_POINT_AVAILABLE",
         "ACCESS_POINT_CREATION_FAILED",
         "ACCESS_POINT_DELETED",
@@ -2730,6 +2763,10 @@
         "EncryptionKeyType":{
           "shape":"EncryptionKeyType",
           "documentation":"<p>The type of encryption key used for the backup vault. Valid values are CUSTOMER_MANAGED_KMS_KEY for customer-managed keys or Amazon Web Services_OWNED_KMS_KEY for Amazon Web Services-owned keys.</p>"
+        },
+        "ApplianceArn":{
+          "shape":"ARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the backup appliance that the local backup vault is associated with. This value is returned only for local backup vaults.</p>"
         }
       },
       "documentation":"<p>Contains metadata about a backup vault.</p>"
@@ -3397,6 +3434,56 @@
         }
       }
     },
+    "CreateLocalBackupVaultInput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "BackupVaultName",
+        "EncryptionKeyArn"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"string",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the backup appliance to associate with the local backup vault. The appliance must be activated and exist in the same account and Region. You cannot create a local backup vault for an appliance that is pending activation or being deleted.</p>"
+        },
+        "BackupVaultName":{
+          "shape":"BackupVaultName",
+          "documentation":"<p>The name of the local backup vault. The local backup vault represents, in the Amazon Web Services Cloud, the backup storage on the backup appliance. Recovery points in a local backup vault are stored on the appliance, not in the Amazon Web Services Cloud. Backup vault names are unique to the account used to create them and the Amazon Web Services Region where they are created. They consist of letters, numbers, and hyphens.</p>",
+          "location":"uri",
+          "locationName":"backupVaultName"
+        },
+        "BackupVaultTags":{
+          "shape":"Tags",
+          "documentation":"<p>The tags to assign to the local backup vault.</p>"
+        },
+        "EncryptionKeyArn":{
+          "shape":"ARN",
+          "documentation":"<p>The ARN of the customer managed KMS key that is used to encrypt backups in the local backup vault; for example, <code>arn:aws:kms:us-west-2:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab</code>.</p> <p>A local backup vault can't use an Amazon Web Services owned key. You can't change the key after the vault is created.</p>"
+        },
+        "CreatorRequestId":{
+          "shape":"string",
+          "documentation":"<p>A unique string that identifies the request and allows failed requests to be retried without the risk of running the operation twice. This parameter is optional.</p> <p>If used, this parameter must contain 1 to 50 alphanumeric or '-_.' characters.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateLocalBackupVaultOutput":{
+      "type":"structure",
+      "members":{
+        "BackupVaultName":{
+          "shape":"BackupVaultName",
+          "documentation":"<p>The name of the local backup vault. Backup vault names are unique to the account used to create them and the Region where they are created.</p>"
+        },
+        "BackupVaultArn":{
+          "shape":"ARN",
+          "documentation":"<p>An Amazon Resource Name (ARN) that uniquely identifies the local backup vault; for example, <code>arn:aws:backup:us-east-1:123456789012:backup-vault:aBackupVault</code>.</p>"
+        },
+        "CreationDate":{
+          "shape":"timestamp",
+          "documentation":"<p>The date and time when the local backup vault was created.</p> <p>This value is in Unix format, Coordinated Universal Time (UTC), and accurate to milliseconds. For example, the value 1516925490.087 represents Friday, January 26, 2018 12:11:30.087 AM.</p>"
+        }
+      }
+    },
     "CreateLogicallyAirGappedBackupVaultInput":{
       "type":"structure",
       "required":[
@@ -4032,7 +4119,7 @@
         },
         "VaultType":{
           "shape":"string",
-          "documentation":"<p>The type of backup vault where the recovery point is stored. Valid values are <code>BACKUP_VAULT</code> for standard backup vaults and <code>LOGICALLY_AIR_GAPPED_BACKUP_VAULT</code> for logically air-gapped vaults.</p>"
+          "documentation":"<p>The type of backup vault where the recovery point is stored. Valid values are <code>BACKUP_VAULT</code> for standard backup vaults, <code>LOGICALLY_AIR_GAPPED_BACKUP_VAULT</code> for logically air-gapped vaults, and <code>LOCAL_BACKUP_VAULT</code> for local backup vaults on a backup appliance.</p>"
         },
         "VaultLockState":{
           "shape":"string",
@@ -4137,6 +4224,10 @@
         "MessageCategory":{
           "shape":"string",
           "documentation":"<p>The job count for the specified message category.</p> <p>Example strings may include <code>AccessDenied</code>, <code>SUCCESS</code>, <code>AGGREGATE_ALL</code>, and <code>INVALIDPARAMETERS</code>. View <a href=\"https://docs.aws.amazon.com/aws-backup/latest/devguide/monitoring.html\">Monitoring</a> for a list of accepted MessageCategory strings.</p>"
+        },
+        "JobStatusCode":{
+          "shape":"string",
+          "documentation":"<p>A code that gives more detail about the progress of a running backup job. For example, for log backups of resources that you register with a backup appliance, this code shows the log capture status of the job.</p>"
         }
       }
     },
@@ -4228,6 +4319,10 @@
         "EncryptionKeyType":{
           "shape":"EncryptionKeyType",
           "documentation":"<p>The type of encryption key used for the backup vault. Valid values are CUSTOMER_MANAGED_KMS_KEY for customer-managed keys or Amazon Web Services_OWNED_KMS_KEY for Amazon Web Services-owned keys.</p>"
+        },
+        "ApplianceArn":{
+          "shape":"ARN",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the backup appliance that the local backup vault is associated with. This value is returned only for local backup vaults.</p>"
         }
       }
     },
@@ -5183,6 +5278,10 @@
         "BackupVaultEvents":{
           "shape":"BackupVaultEvents",
           "documentation":"<p>An array of events that indicate the status of jobs to back up resources to the backup vault.</p>"
+        },
+        "ReportsInS3":{
+          "shape":"ReportsInS3Configuration",
+          "documentation":"<p>The configuration that Backup uses to deliver file-level error reports for jobs in this local backup vault to an Amazon S3 bucket. This value is returned only for local backup vaults that have reports configured.</p>"
         }
       }
     },
@@ -5837,14 +5936,17 @@
         },
         "DeleteAfterEvent":{
           "shape":"LifecycleDeleteAfterEvent",
-          "documentation":"<p>The event after which a recovery point is deleted. A recovery point with both <code>DeleteAfterDays</code> and <code>DeleteAfterEvent</code> will delete after whichever condition is satisfied first. Not valid as an input.</p>"
+          "documentation":"<p>The event after which a recovery point is deleted. A recovery point with both <code>DeleteAfterDays</code> and <code>DeleteAfterEvent</code> will delete after whichever condition is satisfied first. Not valid as an input.</p> <p>Valid values: <code>DELETE_AFTER_COPY</code> | <code>DELETE_AFTER_NEXT_BACKUP</code>.</p>"
         }
       },
       "documentation":"<p>Specifies the time period, in days, before a recovery point transitions to cold storage or is deleted.</p> <p>Backups transitioned to cold storage must be stored in cold storage for a minimum of 90 days. Therefore, on the console, the retention setting must be 90 days greater than the transition to cold after days setting. The transition to cold after days setting can't be changed after a backup has been transitioned to cold.</p> <p>Resource types that can transition to cold storage are listed in the <a href=\"https://docs.aws.amazon.com/aws-backup/latest/devguide/backup-feature-availability.html#features-by-resource\">Feature availability by resource</a> table. Backup ignores this expression for other resource types.</p> <p>To remove the existing lifecycle and retention periods and keep your recovery points indefinitely, specify -1 for <code>MoveToColdStorageAfterDays</code> and <code>DeleteAfterDays</code>.</p>"
     },
     "LifecycleDeleteAfterEvent":{
       "type":"string",
-      "enum":["DELETE_AFTER_COPY"]
+      "enum":[
+        "DELETE_AFTER_COPY",
+        "DELETE_AFTER_NEXT_BACKUP"
+      ]
     },
     "LimitExceededException":{
       "type":"structure",
@@ -7546,6 +7648,25 @@
         }
       }
     },
+    "LocalBackupConfiguration":{
+      "type":"structure",
+      "required":["DeleteAfterDays"],
+      "members":{
+        "BackupToLocalVaultOnly":{
+          "shape":"Boolean",
+          "documentation":"<p>If the value is true, Backup stores backups only in the local backup vault of the appliance and doesn't copy them to the target backup vault of the backup rule. The default is false.</p>"
+        },
+        "DeleteAfterDays":{
+          "shape":"Long",
+          "documentation":"<p>The number of days after creation that a backup in the local backup vault is deleted. This retention period applies only to the local backup, not to its copies in other backup vaults.</p>"
+        },
+        "DeleteAfterNextBackup":{
+          "shape":"Boolean",
+          "documentation":"<p>If the value is true, Backup deletes a backup in the local backup vault only when both of the following are true: a newer backup of the same resource exists in the same local backup vault, and the scheduled copy of the backup to the target backup vault has completed successfully. If <code>BackupToLocalVaultOnly</code> is true, there is no copy, so only the first condition applies. The backup is also deleted when the <code>DeleteAfterDays</code> retention period ends, whichever happens first.</p> <p>This setting applies only to snapshot backups. Log backups follow the <code>DeleteAfterDays</code> retention period.</p>"
+        }
+      },
+      "documentation":"<p>Specifies how Backup handles backups of resources that you register with a backup appliance. Backups of these resources are stored in the local backup vault of the appliance. By default, Backup then copies each backup to the target backup vault of the backup rule.</p> <p>Retention that you set here applies only to the backup in the local backup vault. It doesn't apply to copies in other vaults. Local backup vaults don't support cold storage.</p>"
+    },
     "Long":{"type":"long"},
     "MalwareScanner":{
       "type":"string",
@@ -7718,6 +7839,10 @@
         "BackupVaultEvents":{
           "shape":"BackupVaultEvents",
           "documentation":"<p>An array of events that indicate the status of jobs to back up resources to the backup vault. For the list of supported events, common use cases, and code samples, see <a href=\"https://docs.aws.amazon.com/aws-backup/latest/devguide/backup-notifications.html\">Notification options with Backup</a>.</p>"
+        },
+        "ReportsInS3":{
+          "shape":"ReportsInS3Configuration",
+          "documentation":"<p>The configuration for delivering file-level error reports to an Amazon S3 bucket. A file-level error report lists the individual files that Backup could not back up or restore during a job.</p> <p>This parameter is supported only for local backup vaults.</p>"
         }
       }
     },
@@ -8196,6 +8321,33 @@
         }
       },
       "documentation":"<p>Contains detailed information about a report setting.</p>"
+    },
+    "ReportsInS3Configuration":{
+      "type":"structure",
+      "required":[
+        "BucketName",
+        "ExpectedBucketOwner",
+        "ResourceTypes"
+      ],
+      "members":{
+        "BucketName":{
+          "shape":"S3BucketName",
+          "documentation":"<p>The name of the Amazon S3 bucket that receives the reports.</p> <p>The name must be between 3 and 63 characters and can contain only lowercase letters, numbers, periods (.), and hyphens (-).</p>"
+        },
+        "KeyPrefix":{
+          "shape":"S3KeyPrefix",
+          "documentation":"<p>The prefix that Backup adds to the object key of each report. If not specified, there is no prefix.</p> <p>The prefix can be up to 200 characters and can contain letters, numbers, and the characters ! - _ . * ' ( ) /.</p>"
+        },
+        "ExpectedBucketOwner":{
+          "shape":"AccountId",
+          "documentation":"<p>The 12-digit account ID of the owner of the Amazon S3 bucket. The account must be your own account or an account in the same organization in Amazon Web Services Organizations. If the bucket is owned by a different account, Backup doesn't deliver the report.</p>"
+        },
+        "ResourceTypes":{
+          "shape":"ResourceTypes",
+          "documentation":"<p>The resource types to deliver file-level error reports for. Specify at least one resource type, and specify each resource type only once. Each resource type must support file-level error reports.</p> <p>To get the resource types available in your account, use the <code>GetSupportedResourceTypes</code> API.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about where Backup delivers file-level error reports for jobs in a local backup vault, and which resource types the reports cover.</p>"
     },
     "RequesterComment":{
       "type":"string",
@@ -8896,6 +9048,17 @@
         "SNAPSHOTS",
         "CONTINUOUS_AND_SNAPSHOTS"
       ]
+    },
+    "S3BucketName":{
+      "type":"string",
+      "max":63,
+      "min":3,
+      "pattern":"^[a-z0-9]+([.\\-][a-z0-9]+)*$"
+    },
+    "S3KeyPrefix":{
+      "type":"string",
+      "max":200,
+      "min":0
     },
     "ScanAction":{
       "type":"structure",
@@ -10167,7 +10330,8 @@
       "enum":[
         "BACKUP_VAULT",
         "LOGICALLY_AIR_GAPPED_BACKUP_VAULT",
-        "RESTORE_ACCESS_BACKUP_VAULT"
+        "RESTORE_ACCESS_BACKUP_VAULT",
+        "LOCAL_BACKUP_VAULT"
       ]
     },
     "WindowMinutes":{"type":"long"},

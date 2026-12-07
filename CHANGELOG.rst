@@ -2,6 +2,128 @@
 CHANGELOG
 =========
 
+2.43.3
+======
+
+* api-change:``efs``: We are changing the encryption controls for new file systems to always create encrypted file systems. Starting in December 2026, all new file systems created will be encrypted.
+* api-change:``quicksight``: Adds support for new capability configurations.
+* api-change:``marketplace-catalog``: This release enhances the ListEntities API to support new filter value of Amend for TargetAgreementIntent for the Offer entity type.
+* api-change:``invoicing``: Add Zip as an AWS-supported 3rd party procurement portal.
+* api-change:``wickr``: Adds support for tagging AWS Wickr networks through the Wickr Admin SDK, including tag-on-create and operations to add, remove, and list resource tags.
+* api-change:``customer-profiles``: Amazon Connect Customer Profiles now supports domain replication for Amazon Connect Global Resiliency. Use CreateDomainReplicaDefinition, GetDomainReplicaDefinition, UpdateDomainReplicaDefinition, and ListDomainReplicaDefinitions to replicate a domain's configuration to the paired Region.
+* api-change:``connecthealth``: Documentation update for EncounterContext.unstructuredContext. The description now covers its two uses, background context the service uses to generate the clinical documentation after the session, and the optional periodontal exam setup block for real-time periodontal chart events (preview).
+* api-change:``connect``: Updating workspace visibility in docs for end customer workspace launch
+* api-change:``appfabric``: Documentation update release for AWS service
+* api-change:``controlcatalog``: Documentation update release for AWS service
+* api-change:``partnercentral-analytics``: This release adds the Partner Central Analytics API. AWS Partners can create and manage data subscriptions that deliver Partner Central analytics datasets to an Amazon S3 bucket they own.
+* api-change:``marketplace-reporting``: This release adds data subscription APIs to Marketplace Reporting. Sellers can create and manage subscriptions that deliver their marketplace reporting datasets to an Amazon S3 bucket they own.
+* api-change:``groundstation``: Documentation update release for AWS service
+* bugfix:HTTP: Fixes a regression where a non-streaming response with fewer bytes than its ``Content-Length`` was accepted as complete instead of being retried. A connection dropped while reading such a response could cause a command to succeed with missing or empty output.
+* api-change:``medical-imaging``: Documentation update release for AWS service
+* bugfix:amplifygen3: Fix amplifygen3 telemetry TLS verification for Linux installer builds
+* api-change:``medialive``: AWS Elemental MediaLive adds a visibility mask (Vmask) profile with presets for Irdeto AB watermarking on CMAF Ingest and MediaPackage v2 outputs, adds frequency mode and initial offset controls to the Custom profile, and adds support for Dolby Vision profile 8.4 (HLG) in H.265 outputs.
+* api-change:``application-insights``: Documentation update release for AWS service
+
+
+2.43.2
+======
+
+* api-change:``rds``: Adding support for AuroraPostgreSQL Integrations with S3Tables, Aurora Branching, Aurora DB Cluster Groups, and Aurora Data groups.
+* enhancement:agent-toolkit: ``aws configure agent-toolkit`` now configures the AWS MCP server in the configured region when it is one of the regions the AWS MCP server is available in (``us-east-1``, ``us-west-2``, ``ap-northeast-1``, ``ap-southeast-1``, ``ap-southeast-2``, ``eu-central-1``, ``eu-west-1``, ``eu-west-2``), and falls back to ``us-east-1`` otherwise.
+* bugfix:TLS: Refresh the vendored CA bundle to remove expired root certificates and add roots from the current certifi release that were missing.
+* api-change:``networkmanager``: Add new API operations for AWS Ops Agent for Networking, a networking specialist that runs inside AWS DevOps Agent to help you investigate and troubleshoot AWS networking issues. The new operations surface network security findings, look into network resources, manage network scope, and more.
+* api-change:``devops-agent``: AWS DevOps Agent adds Agent Space constellations, letting you link Agent Spaces as lead, member, dependency, or consumer so their agents can coordinate investigations across teams.
+
+
+2.43.1
+======
+
+* api-change:``assurance``: Released on December 1, 2026, this SDK introduces AWS Assurance, a new continuous compliance and audit readiness service
+* api-change:``continuum``: Adds Continuum for Software Supply Chain APIs to check open source packages against known malicious packages and your own policies, and to manage those policies and their exceptions.
+* api-change:``sts``: Adds support for agent and workload identity (preview). AWS services can attest workloads and obtain verified identities for them from AWS STS. These identities are carried into role sessions, can be used to request JWT-SVIDs and X.509-SVIDs, and can be referenced in IAM policy conditions.
+* api-change:``budgets``: AI Cost Governance - Account-level and user-based cost budgets
+* api-change:``redshift-serverless``: Added support for Amazon Redshift Serverless with express configuration. Use GetExpressConfiguration and UpdateExpressConfiguration to manage its settings, and CreateRoleAssociation, DeleteRoleAssociation, and ListRoleAssociations to grant system-defined roles.
+* api-change:``context``: Initial release of AWS Context. AWS Context helps agents understand how your business works. It connects to your data where it lives, maps what it means, and gets smarter every time agents and experts use it.
+* api-change:``ce``: Cost Explorer adds dimensions for, IAM center user, IAM principal and IAM Identity Center group, and an estimated contracted cost metric.
+* api-change:``agent-registry-control``: Adds QuarantineRegisteredWorkload and UnquarantineRegisteredWorkload, registry record visibility, account-scoped auto-detection, auto-detection of Amazon Quick agents, AWS DevOps Agent agent spaces and Amazon EKS deployments with workload identity template ARN, and publisher associations on records.
+* api-change:``eks``: Adds workload identity support for EKS Pod Identity associations. Use the new workloadIdentityConfig field to give each workload a SPIFFE ID in addition to its IAM role permissions. The SPIFFE ID is delivered in the workload's AWS credentials, or as an X.509 certificate or JWT.
+* api-change:``acm-pca``: AWS Private CA adds a service-affiliated usage mode for CAs that only issues certificates to an affiliated AWS service. Today, we support AWS IAM for agents and workloads (in preview), which includes APIs to replicate a CA to multiple Regions and list CA replicas.
+* api-change:``bedrock-agentcore-control``: Amazon Bedrock AgentCore adds IAM for agents support in Gateway and Runtime, third-party guardrail providers in Policy, and a quarantineStatus field in Runtime.
+* api-change:``iam``: Adds support for agent and workload identity (preview). New APIs let you create and manage workload identity providers, workload identity templates and their attestation policies, outbound signers, and tags, and turn on organization-level resources.
+* api-change:``athena``: Amazon Athena, powered by DuckDB, is now in preview. Applications can submit DuckDB queries to new or existing workgroups and get results in Apache Arrow format with the new GetQueryResultStream API. The AWS SDKs for Athena now use the REST-JSON format.
+
+
+2.43.0
+======
+
+* feature:amplifygen3: Add ``amplifygen3`` commands for building and deploying web applications to the Amplify platform.
+* api-change:``wafv2``: AWS WAFv2 added support for associating AWS WAFv2 web ACLs with AWS Amplify Gen 3 apps. You can now use AssociateWebACL, DisassociateWebACL, GetWebACLForResource, and ListResourcesForWebACL to protect your Amplify Gen 3 apps with AWS WAFv2.
+* api-change:``bedrock-agent``: Adds support for identity-enhanced retrieval in Amazon Bedrock Knowledge Bases. CreateKnowledgeBase and UpdateKnowledgeBase now accept userContextModeForRetrieval and trustedIdentitySources to control which end-user identity is used for document access filtering.
+* api-change:``drs``: AWS Elastic Disaster Recovery now supports Amazon EC2 source servers with Amazon EBS Multi-AZ volumes. After the volumes fail over to a standby instance in another Availability Zone, the same source server keeps replicating. DescribeSourceServers returns the new multiAzEnabledType field.
+* api-change:``ec2``: Amazon EBS now supports multi-AZ volumes that synchronously replicate writes across two AZs, with RPO 0 and sub-10-second failover. New Adaptive Volumes (gp3a, io2a) charge only for data stored, not provisioned size, so you can size for growth. Adds TRIM support for all volume types.
+* api-change:``compute-optimizer``: This release adds Amazon EBS gp3a and io2a volume types to Compute Optimizer EBS volume and idle recommendations, and adds the VolumeConsumedBytes utilization metric to EBS recommendation and export APIs.
+* api-change:``lakeformation``: AWS Lake Formation introduces AnalyzeAccess to inspect effective permissions, contributing grants, and restrictions on rows, columns, and cells. PutDataLakeSettings now support identity provider settings to configure trusted external accounts, organizations, and organizational units.
+* api-change:``mgn``: Adds support for the gp3a and io2a EBS volume types in launch configuration templates and launch configuration defaults.
+* api-change:``amplifygen3``: Release of AWS Amplify - reimagined service provides webapp hosting, database, and user sign-in.
+* api-change:``dlm``: Amazon Data Lifecycle Manager now supports MultiAvailabilityZone policies for Amazon EBS Multi-AZ volumes. One policy per Region automatically snapshots every Multi-AZ volume every 15 minutes and keeps the latest snapshot, with optional cross-Region copy for disaster recovery.
+
+
+2.42.7
+======
+
+* api-change:``bedrock-agentcore``: Amazon Bedrock AgentCore payments now supports traditional commerce. Your shopping agent or app can take buyer-approved payments through your own Payment Service Provider, with AgentCore handling credentials, buyer approval, and the audit trail.
+* api-change:``customer-profiles``: Amazon Connect Customer Profiles now supports PredictiveIntent, AI-powered model delivering four real-time customer intent Web Session Summary, Price Sensitivity, Upgrade,Upsell Propensity, and Last Search Intent enabling personalized customer interactions.
+* api-change:``ecr``: ECR Pull Through Cache Support for ECR Public release
+* api-change:``quicksight``: This release adds Kiro identity propagation support for AWS Quick customers using IAM Identity Center
+* api-change:``sagemaker``: Amazon SageMaker Studio - UI-based, evaluation-driven model optimization platform
+* api-change:``ecr-public``: ECR Public now supports premium content.
+* api-change:``bedrock-agentcore-control``: Amazon Bedrock AgentCore payments now supports traditional commerce. Your shopping agent or app can take buyer-approved payments through your own Payment Service Provider, with AgentCore handling credentials, buyer approval, and the audit trail. The CPU configurations for Runtime now have x86
+* api-change:``qconnect``: Adding support for Context reuse
+* api-change:``cloudformation``: AWS CloudFormation ListHookResults adds a HookCategory filter. MANAGED for results from Hooks managed by AWS, CUSTOM for all other Hooks. ListTypes adds the AWS MANAGED category to list Hooks managed by Amazon (Type HOOK, Visibility PUBLIC).
+* api-change:``connect``: This is the combined reInvent release for Amazon Connect.
+
+
+2.42.6
+======
+
+* api-change:``appmonetization``: Initial release of AWS AppMonetization, a service that helps developers charge for applications built on AWS. Define pricing plans and usage metrics, record usage, check entitlements, manage subscriptions and checkout, and view revenue, usage, and infrastructure cost analytics.
+* api-change:``cloudextensions``: Initial release of Cloud Extensions. Cloud Extensions extends AWS service capabilities by running logic that AWS builds and maintains directly in your compute environments. See documentation for more information.
+* api-change:``emr``: Added support for EMR system tables, which automatically capture your usage data in Amazon S3 Tables, making it available for observability, usage analysis, and audit use cases.
+* api-change:``s3files``: Amazon S3 file systems supports mounting from outside your virtual private cloud (VPC).
+* api-change:``backup-external``: AWS Backup adds support for on-premises and self-managed workloads.
+* api-change:``workspaces``: Amazon WorkSpaces adds agentic WorkSpaces - WorkSpaces with a built-in AI agent that you configure with models, MCP connectors, contexts, and enforced policies
+* api-change:``mwaa-serverless``: Add support of Onbehalf of scheduling
+* api-change:``backup``: AWS Backup adds support for on-premises and self-managed workloads.
+* api-change:``acm``: AWS Certificate Manager (ACM) now offers ACM plans, Essentials and Pro. With Certificate inventory for organizations and Certificate actions for organizations, you can view and manage certificates across your AWS organization.
+* api-change:``glue``: This release adds support for data lineage in AWS Glue, support for managing operational system tables for Glue ETL, support for synchronizing federated catalog metadata with AWS Glue Data Catalog using the configured connection and support for the new auto-discovery APIs for the Glue Data Catalog.
+* api-change:``credentialbroker``: Initial release of AWS IAM CredentialBroker Data Plane API reference, which enables your applications and agents on AWS to securely access external systems through OAuth access tokens and API keys, including on behalf of users, without storing long-lived secrets in code.
+* api-change:``credentialbroker-control``: Initial release of AWS IAM CredentialBroker API reference, which enables you to create and configure credential broker resources that enable your applications and agents on AWS to securely access external systems through OAuth access tokens and API keys, without storing long-lived secrets in code.
+* api-change:``s3``: Added S3 API GetPart allowing users to retrieve individual parts of in-progress and complete multipart uploads. Also introduced bucket default storage classes for users to change bucket default to intelligent tiering, and apply to all new objects stored in the bucket.
+* api-change:``s3control``: DIRECTORY USER and DIRECTORY GROUP grantees in S3 Access Grants now accept usernames and group names in addition to the user and group IDs provided by AWS IAM Identity Center. This release also adds the ATTRIBUTE grantee type, so you can grant access based on identity provider runtime claims.
+* api-change:``emr-containers``: This feature adds more states to the virtual cluster as well as stateDetails and failureReason fields to communicate errors
+* api-change:``efs``: Amazon EFS file systems supports mounting from outside your virtual private cloud (VPC).
+* api-change:``redshift``: Added support for trusted identity propagation for IAM federation and AWS IAM Identity Center federation access path.
+* api-change:``cloudwatchomni``: Amazon CloudWatch Omni adds SLOs, agent and application evaluation experiments, and lookup tables. It also introduces a preview of Observations for anomaly monitoring, in-service feedback, and an operation to create the IAM roles required before setting up a space in an organization member account.
+* api-change:``networkmanager``: This release adds Amazon VPC SSE connect, which connects your AWS Transit Gateway or AWS Cloud WAN network to a Security Service Edge (SSE) provider. Use the new SSE connect operations to create and manage SSE connects and their attachments.
+* api-change:``redshift-serverless``: Added support for trusted identity propagation for IAM federation and AWS IAM Identity Center federation access path.
+* api-change:``s3tables``: Adds support for S3 Tables metrics in S3 Storage Lens and adds support for direct streaming ingestion with PutRows
+* api-change:``appconfigcloudextension``: Initial release of SDK for Cloud Extension support
+* enhancement:``s3``: Add ``--upload-id`` and ``--part-number`` to ``s3 presign`` to generate pre-signed URLs for retrieving a single part of a multipart upload with the ``GetPart`` operation
+* api-change:``ec2``: This release adds APIs to support Virtual Edge Network and Transit Gateway SSE connect attachment integration
+
+
+2.42.5
+======
+
+* api-change:``rds``: Aurora PostgreSQL and Aurora MySQL now let you delete a DB cluster and all its instances in a single API call or console action, without deleting each instance first. Cluster deletion also completes faster.
+* api-change:``es``: Catalog APIs for Optimized engine domains
+* api-change:``marketplace-agreement``: This release adds per-Region pricing to AWS Marketplace usage-based pricing terms. Rate card items can now include Region-specific price overrides. When a Regional price is present for an AWS Region, it replaces the default price for that dimension.
+* api-change:``cloudwatch``: CloudWatch OTel enrichment supports a free basic option and a paid tag enrichment option, using the EnableTagEnrichment flag. Set it to true (default) to enrich vended metrics with resource ARN and tag labels for PromQL queries. Set it to false to get the free basic option without resource tags.
+* enhancement:agent-toolkit: Update the AWS MCP server configuration to use ``mcp-proxy-for-aws-cli@latest``.
+* api-change:``opensearch``: Catalog APIs for Optimized engine domains
+* api-change:``neptune-graph``: Adds support for Graph Sessions, a new offering backed by on-demand ephemeral compute.
+
+
 2.42.4
 ======
 

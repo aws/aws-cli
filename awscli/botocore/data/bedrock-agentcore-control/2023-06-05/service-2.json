@@ -590,6 +590,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ConflictException"},
         {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
@@ -3389,6 +3390,7 @@
       "input":{"shape":"UpdatePolicyEngineRequest"},
       "output":{"shape":"UpdatePolicyEngineResponse"},
       "errors":[
+        {"shape":"ServiceQuotaExceededException"},
         {"shape":"AccessDeniedException"},
         {"shape":"ValidationException"},
         {"shape":"ConflictException"},
@@ -3664,14 +3666,14 @@
         },
         "kmsKeyArn":{
           "shape":"KmsKeyArn",
-          "documentation":"<p>Specifies the Amazon Resource Name (ARN) of the customer managed AWS KMS key that you use to encrypt new Agent Insights. This field is required when <code>mode</code> is <code>CUSTOMER_MANAGED_KMS</code> and cannot be specified when <code>mode</code> is <code>AWS_OWNED_KMS_KEY</code>.</p>"
+          "documentation":"<p>Specifies the Amazon Resource Name (ARN) of the customer managed Amazon Web Services KMS key that you use to encrypt new Agent Insights. This field is required when <code>mode</code> is <code>CUSTOMER_MANAGED_KMS</code> and cannot be specified when <code>mode</code> is <code>AWS_OWNED_KMS_KEY</code>.</p>"
         }
       },
       "documentation":"<p>Contains the encryption mode and key configuration used to encrypt new Agent Insights in an Agent Insight Store.</p>"
     },
     "AgentInsightStoreEncryptionMode":{
       "type":"string",
-      "documentation":"<p>Specifies the encryption mode used to protect new Agent Insights. Valid values:</p> <dl> <dt>AWS_OWNED_KMS_KEY</dt> <dd> <p>Uses an AWS owned key.</p> </dd> <dt>CUSTOMER_MANAGED_KMS</dt> <dd> <p>Uses a customer managed AWS Key Management Service (AWS KMS) key.</p> </dd> </dl>",
+      "documentation":"<p>Specifies the encryption mode used to protect new Agent Insights. Valid values:</p> <dl> <dt>AWS_OWNED_KMS_KEY</dt> <dd> <p>Uses an Amazon Web Services owned key.</p> </dd> <dt>CUSTOMER_MANAGED_KMS</dt> <dd> <p>Uses a customer managed Amazon Web Services Key Management Service (Amazon Web Services KMS) key.</p> </dd> </dl>",
       "enum":[
         "AWS_OWNED_KMS_KEY",
         "CUSTOMER_MANAGED_KMS"
@@ -3800,6 +3802,14 @@
       },
       "documentation":"<p>Contains information about an agent runtime. An agent runtime is the execution environment for a Amazon Bedrock AgentCore Agent.</p>"
     },
+    "AgentRuntimeArchitecture":{
+      "type":"string",
+      "documentation":"<p>The CPU architecture the AgentCore Runtime runs on. Immutable after creation. The X86_64 architecture is supported only with Runtime platform version V2.</p>",
+      "enum":[
+        "ARM64",
+        "X86_64"
+      ]
+    },
     "AgentRuntimeArn":{
       "type":"string",
       "pattern":"arn:aws(-[^:]+)?:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:runtime/[a-zA-Z][a-zA-Z0-9_]{0,47}-[a-zA-Z0-9]{10}"
@@ -3905,6 +3915,15 @@
     "AgentRuntimeName":{
       "type":"string",
       "pattern":"[a-zA-Z][a-zA-Z0-9_]{0,47}"
+    },
+    "AgentRuntimeQuarantineStatus":{
+      "type":"string",
+      "documentation":"<p>The quarantine status of an AgentCore Runtime or endpoint.</p>",
+      "enum":[
+        "QUARANTINING",
+        "QUARANTINED",
+        "UNQUARANTINING"
+      ]
     },
     "AgentRuntimeStatus":{
       "type":"string",
@@ -4070,6 +4089,116 @@
         }
       },
       "documentation":"<p>The configuration that restricts which workloads in the request's identity chain are allowed to invoke the target, identified by their hosting environments and workload identities. At launch, this is supported only for AgentCore Runtime targets, and the allowed workloads are AgentCore Gateways.</p>"
+    },
+    "AmazonPayConfigurationInput":{
+      "type":"structure",
+      "required":[
+        "merchantId",
+        "storeId",
+        "environment",
+        "amazonPayRegion"
+      ],
+      "members":{
+        "merchantId":{
+          "shape":"AmazonPayMerchantIdType",
+          "documentation":"<p>Amazon Pay merchant ID (Seller ID) of the merchant account.</p>"
+        },
+        "storeId":{
+          "shape":"AmazonPayStoreIdType",
+          "documentation":"<p>Amazon Pay client store ID of the merchant's store.</p>"
+        },
+        "authorizationToken":{
+          "shape":"DefaultAmazonPayAuthorizationTokenType",
+          "documentation":"<p>Inline MWSAuthToken or delegated authorization token (MANAGED). Mutually exclusive with authorizationTokenConfig. AgentCore stores it as given and exchanges an MWSAuthToken at vend.</p>"
+        },
+        "authorizationTokenSource":{
+          "shape":"SecretSourceType",
+          "documentation":"<p>Where the authorization token is stored: MANAGED by AgentCore or EXTERNAL in your Secrets Manager secret.</p>"
+        },
+        "authorizationTokenConfig":{
+          "shape":"SecretReference",
+          "documentation":"<p>Reference to your Secrets Manager secret that holds the authorization token (EXTERNAL). Mutually exclusive with authorizationToken.</p>"
+        },
+        "environment":{
+          "shape":"AmazonPayEnvironmentType",
+          "documentation":"<p>Amazon Pay environment: LIVE or SANDBOX.</p>"
+        },
+        "amazonPayRegion":{
+          "shape":"AmazonPayRegionType",
+          "documentation":"<p>The Amazon Pay region the merchant's authorization token belongs to (NA or EU). AgentCore uses it to pick the Amazon Pay API host and the x-amz-pay-region value.</p>"
+        }
+      },
+      "documentation":"<p>Amazon Pay configuration - AgentCore is a hosted Solution Provider (SP). The merchant grants SP access in Seller Central out of band, then shares merchantId, storeId, and authorizationToken: either the MWSAuthToken (amzn.mws.) from the grant, or the delegated token from the V2 authorization-token exchange. The vend exchanges an MWSAuthToken with the AgentCore Payments live SP key, signs each call (AMZN-PAY-RSASSA-PSS-V2) with the SP KMS key named on the vend request, and sends the delegated token in the X-Amz-Pay-AuthToken header. https://developer.amazon.com/docs/amazon-pay-registration/token-exchange.html</p>"
+    },
+    "AmazonPayConfigurationOutput":{
+      "type":"structure",
+      "required":[
+        "merchantId",
+        "storeId",
+        "authorizationTokenArn",
+        "environment"
+      ],
+      "members":{
+        "merchantId":{
+          "shape":"AmazonPayMerchantIdType",
+          "documentation":"<p>Amazon Pay merchant ID (Seller ID) of the merchant account.</p>"
+        },
+        "storeId":{
+          "shape":"AmazonPayStoreIdType",
+          "documentation":"<p>Amazon Pay client store ID of the merchant's store.</p>"
+        },
+        "authorizationTokenArn":{
+          "shape":"Secret",
+          "documentation":"<p>ARN of the secret that holds the authorization token.</p>"
+        },
+        "authorizationTokenJsonKey":{
+          "shape":"SecretJsonKeyType",
+          "documentation":"<p>JSON key of the authorization token inside the secret value, for an EXTERNAL secret.</p>"
+        },
+        "authorizationTokenSource":{
+          "shape":"SecretSourceType",
+          "documentation":"<p>Where the authorization token is stored: MANAGED by AgentCore or EXTERNAL in your Secrets Manager secret.</p>"
+        },
+        "environment":{
+          "shape":"AmazonPayEnvironmentType",
+          "documentation":"<p>Amazon Pay environment: LIVE or SANDBOX.</p>"
+        },
+        "amazonPayRegion":{
+          "shape":"AmazonPayRegionType",
+          "documentation":"<p>The Amazon Pay region the merchant's authorization token belongs to (NA or EU).</p>"
+        }
+      },
+      "documentation":"<p>Amazon Pay configuration output with secret ARNs. No SP key pair (service-owned) and no raw token value.</p>"
+    },
+    "AmazonPayEnvironmentType":{
+      "type":"string",
+      "documentation":"<p>Amazon Pay API environment. LIVE for production (pay-api.amazon.com) and SANDBOX for test (pay-api.amazon.com/sandbox). The mode is not encoded in the delegated token, so the merchant declares it.</p>",
+      "enum":[
+        "LIVE",
+        "SANDBOX"
+      ]
+    },
+    "AmazonPayMerchantIdType":{
+      "type":"string",
+      "documentation":"<p>Amazon Pay Seller ID (merchant id), e.g. A2CS37CHRBZC8W. Non-sensitive, stored as a plain attribute on the provider record.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[A-Z0-9]+"
+    },
+    "AmazonPayRegionType":{
+      "type":"string",
+      "documentation":"<p>Amazon Pay region. Picks the API host and the x-amz-pay-region value.</p>",
+      "enum":[
+        "NA",
+        "EU"
+      ]
+    },
+    "AmazonPayStoreIdType":{
+      "type":"string",
+      "documentation":"<p>Amazon Pay client store id, e.g. amzn1.application-oa2-client.<hex>. Non-sensitive, stored as a plain attribute. The merchant shares this as the &quot;client store Id&quot;; the model keeps a single storeId field for it.</p>",
+      "max":128,
+      "min":1,
+      "pattern":"[a-zA-Z0-9._-]+"
     },
     "ApiGatewayTargetConfiguration":{
       "type":"structure",
@@ -4367,10 +4496,10 @@
       "members":{
         "iamRoleArn":{
           "shape":"RoleArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of the AWS Marketplace service-linked role in the account that owns the payment manager. The service sets this value when it creates the connector.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Web Services Marketplace service-linked role in the account that owns the payment manager. The service sets this value when it creates the connector.</p>"
         }
       },
-      "documentation":"<p>The configuration for an AWS Billing payment connector. Payments made through an AWS Billing payment connector are charged to the AWS account that owns the payment manager, and appear on that account's AWS bill as AWS Marketplace charges.</p>"
+      "documentation":"<p>The configuration for an Amazon Web Services Billing payment connector. Payments made through an Amazon Web Services Billing payment connector are charged to the Amazon Web Services account that owns the payment manager, and appear on that account's Amazon Web Services bill as Amazon Web Services Marketplace charges.</p>"
     },
     "BatchPutGatewayRateLimitsRequest":{
       "type":"structure",
@@ -5912,6 +6041,24 @@
       "type":"string",
       "enum":["MEMORY_RECORDS"]
     },
+    "CpuConfiguration":{
+      "type":"structure",
+      "required":["architecture"],
+      "members":{
+        "architecture":{
+          "shape":"AgentRuntimeArchitecture",
+          "documentation":"<p>The CPU architecture for the AgentCore Runtime.</p>"
+        }
+      },
+      "documentation":"<p>The CPU configuration for an AgentCore Runtime.</p>"
+    },
+    "CpuConfigurations":{
+      "type":"list",
+      "member":{"shape":"CpuConfiguration"},
+      "documentation":"<p>A list of CPU configurations for the AgentCore Runtime. The list can contain at most one entry. Supported only with Runtime platform version V2.</p>",
+      "max":1,
+      "min":0
+    },
     "CpuOptions":{
       "type":"structure",
       "members":{
@@ -6063,6 +6210,10 @@
           "shape":"CapacityProviderConfiguration",
           "documentation":"<p>The capacity provider configuration for the AgentCore Runtime. Use a capacity provider to run the AgentCore Runtime on the Instances compute type, which provisions Amazon Web Services managed compute in your account.</p>"
         },
+        "cpuConfigurations":{
+          "shape":"CpuConfigurations",
+          "documentation":"<p>The CPU configurations for the AgentCore Runtime. Defaults to a single ARM64 configuration when omitted. At most one entry is permitted. Immutable after creation. Supported only with Runtime platform version V2.</p>"
+        },
         "tags":{
           "shape":"TagsMap",
           "documentation":"<p>A map of tag keys and values to assign to the agent runtime. Tags enable you to categorize your resources in different ways, for example, by purpose, owner, or environment.</p>"
@@ -6078,6 +6229,10 @@
         "resourceConfigurations":{
           "shape":"ResourceConfigurations",
           "documentation":"<p>The resource configurations for the AgentCore Runtime, such as the minimum amount of memory to allocate to the runtime. You can specify at most one resource configuration.</p>"
+        },
+        "workloadIdentityTemplateArn":{
+          "shape":"WorkloadIdentityTemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of a workload identity template that gives the AgentCore Runtime an identity, so that the agent's AWS calls carry that identity. The template must be in your own account or owned by your organization, and you need the <code>iam:PassWorkloadIdentityTemplate</code> permission to pass it. Supported only on a runtime that uses platform version V2 or the Instances compute type. Agent and workload identity is in preview.</p>"
         }
       }
     },
@@ -6098,6 +6253,10 @@
         "workloadIdentityDetails":{
           "shape":"WorkloadIdentityDetails",
           "documentation":"<p>The workload identity details for the AgentCore Runtime.</p>"
+        },
+        "workloadIdentityTemplateArn":{
+          "shape":"WorkloadIdentityTemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the workload identity template that the AgentCore Runtime uses.</p>"
         },
         "agentRuntimeId":{
           "shape":"AgentRuntimeId",
@@ -6942,6 +7101,10 @@
         "domainOverride":{
           "shape":"DomainOverride",
           "documentation":"<p>The public domain names that the gateway advertises in its OAuth discovery URLs instead of the inbound Host header. Specify this when clients reach the gateway through your own proxy or custom domain.</p>"
+        },
+        "workloadIdentityTemplateArn":{
+          "shape":"WorkloadIdentityTemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM workload identity template for the gateway. The template defines the workload identity format of the gateway and grants permission for the gateway to render the workload identity.</p>"
         }
       }
     },
@@ -7048,6 +7211,10 @@
         "domainOverride":{
           "shape":"DomainOverride",
           "documentation":"<p>The public domain names that the gateway advertises in its OAuth discovery URLs instead of the inbound Host header.</p>"
+        },
+        "workloadIdentityTemplateArn":{
+          "shape":"WorkloadIdentityTemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM workload identity template for the gateway. The template defines the workload identity format of the gateway and grants permission for the gateway to render the workload identity.</p>"
         }
       }
     },
@@ -7669,7 +7836,7 @@
         },
         "credentialProviderConfigurations":{
           "shape":"CredentialsProviderConfigurations",
-          "documentation":"<p>The credential provider configurations for the payment connector. These configurations specify how the connector authenticates with the payment provider.</p> <p>For an <code>AwsBilling</code> payment connector, omit this parameter or specify an empty list. The service uses the AWS Marketplace service-linked role in your account, which must exist before you create the connector, and you must have permission to call <code>iam:GetRole</code> on it.</p>"
+          "documentation":"<p>The credential provider configurations for the payment connector. These configurations specify how the connector authenticates with the payment provider.</p> <p>For an <code>AwsBilling</code> payment connector, omit this parameter or specify an empty list. The service uses the Amazon Web Services Marketplace service-linked role in your account, which must exist before you create the connector, and you must have permission to call <code>iam:GetRole</code> on it.</p>"
         },
         "provisionMode":{
           "shape":"PaymentConnectorProvisionMode",
@@ -7900,6 +8067,10 @@
         "tags":{
           "shape":"TagsMap",
           "documentation":"<p>A map of tag keys and values to assign to an AgentCore Policy. Tags enable you to categorize your resources in different ways, for example, by purpose, owner, or environment.</p>"
+        },
+        "policyInformationProviderConfiguration":{
+          "shape":"CreatePolicyInformationProviderConfigurations",
+          "documentation":"<p>The third-party guardrail providers to register on the policy engine, keyed by provider ID. After you register a provider, the policies in the policy engine can call its checks in a guardrails condition block (<code>when guardrails</code> or <code>unless guardrails</code>). Valid provider IDs:</p> <dl> <dt>CheckPoint</dt> <dd> <p>Check Point AI Guardrails</p> </dd> <dt>Netskope</dt> <dd> <p>Netskope AI Guardrails</p> </dd> <dt>PromptSecurity</dt> <dd> <p>Prompt Security</p> </dd> <dt>Rubrik</dt> <dd> <p>Rubrik Agent Cloud</p> </dd> <dt>Zscaler</dt> <dd> <p>Zscaler AI Guard</p> </dd> </dl> <p>For more information about each provider, see <a href=\"https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-third-party-guardrails.html#policy-3p-supported-providers\">Supported providers</a>. Amazon Bedrock Guardrails (<code>BedrockGuardrails</code>) is a built-in provider on every policy engine. You can't include it in this map.</p>"
         }
       }
     },
@@ -7950,8 +8121,34 @@
         "statusReasons":{
           "shape":"PolicyStatusReasons",
           "documentation":"<p>Additional information about the policy engine status. This provides details about any failures or the current state of the policy engine creation process.</p>"
+        },
+        "policyInformationProviderConfiguration":{
+          "shape":"PolicyInformationProviderConfigurations",
+          "documentation":"<p>The guardrail providers registered on the new policy engine, keyed by provider ID. They include the third-party providers from the request and the built-in <code>BedrockGuardrails</code> provider.</p>"
         }
       }
+    },
+    "CreatePolicyInformationProviderConfiguration":{
+      "type":"structure",
+      "required":["credentialProvider"],
+      "members":{
+        "credentialProvider":{
+          "shape":"PolicyInformationProviderCredentialProvider",
+          "documentation":"<p>The credential provider that the policy engine uses to call the provider. Specify the API key credential provider in AgentCore Identity that stores your provider API key.</p>"
+        },
+        "url":{
+          "shape":"PolicyInformationProviderUrl",
+          "documentation":"<p>The URL of your provider endpoint. If you omit it, <code>CheckPoint</code>, <code>PromptSecurity</code>, and <code>Zscaler</code> use their default URL. Netskope and Rubrik have no default URL, so you must specify it. The URL must use HTTPS and must not include a port. Its host name must match the provider:</p> <dl> <dt>CheckPoint</dt> <dd> <p> <code>https://api.lakera.ai</code>, which is also the default.</p> </dd> <dt>Netskope</dt> <dd> <p>The API URL of your Netskope tenant, <code>https://<i>tenant</i>.goskope.com/api/v2</code>. Required.</p> </dd> <dt>PromptSecurity</dt> <dd> <p>The regional host name of your Prompt Security tenant, <code>https://<i>region</i>.prompt.security</code>. The default is <code>https://useast.prompt.security</code>.</p> </dd> <dt>Rubrik</dt> <dd> <p>The moderation webhook URL of your Rubrik Agent Cloud tenant, on a host name such as <code>webhooks.air-prod.predibase.com</code>. Required.</p> </dd> <dt>Zscaler</dt> <dd> <p> <code>https://api.zseclipse.net</code>, which is the default, or a regional host name such as <code>https://api.us1.zseclipse.net</code>.</p> </dd> </dl>"
+        }
+      },
+      "documentation":"<p>Specifies a third-party guardrail provider to register when you create a policy engine. It includes the API key credential provider that stores your provider API key and, optionally, the URL of your provider endpoint.</p>"
+    },
+    "CreatePolicyInformationProviderConfigurations":{
+      "type":"map",
+      "key":{"shape":"PolicyInformationProviderTemplateId"},
+      "value":{"shape":"CreatePolicyInformationProviderConfiguration"},
+      "max":7,
+      "min":1
     },
     "CreatePolicyRequest":{
       "type":"structure",
@@ -8214,6 +8411,10 @@
         "iamCredentialProvider":{
           "shape":"IamCredentialProvider",
           "documentation":"<p>The IAM credential provider. This provider uses IAM authentication with SigV4 signing to access the target endpoint.</p>"
+        },
+        "svidCredentialProvider":{
+          "shape":"SvidCredentialProvider",
+          "documentation":"<p>The JSON Web Token SVID (JWT-SVID) credential provider. This provider uses a JWT-SVID to authenticate with the target endpoint.</p>"
         }
       },
       "documentation":"<p>A credential provider for gateway authentication. This structure contains the configuration for authenticating with the target endpoint.</p>",
@@ -8263,7 +8464,8 @@
         "OAUTH",
         "API_KEY",
         "CALLER_IAM_CREDENTIALS",
-        "JWT_PASSTHROUGH"
+        "JWT_PASSTHROUGH",
+        "JWT_SVID"
       ]
     },
     "CredentialProviderVendorType":{
@@ -8318,12 +8520,15 @@
           "shape":"PaymentCredentialProviderConfiguration",
           "documentation":"<p>The credential provider configuration for a Stripe Privy payment connector.</p>"
         },
+        "stripe":{"shape":"PaymentCredentialProviderConfiguration"},
+        "payPal":{"shape":"PaymentCredentialProviderConfiguration"},
+        "amazonPay":{"shape":"PaymentCredentialProviderConfiguration"},
         "awsBilling":{
           "shape":"AwsBillingConnectorConfiguration",
-          "documentation":"<p>The configuration for an AWS Billing payment connector. The service sets this configuration when it creates the connector and returns it in responses. Don't specify it when you create an AWS Billing payment connector.</p>"
+          "documentation":"<p>The configuration for an Amazon Web Services Billing payment connector. The service sets this configuration when it creates the connector and returns it in responses. Don't specify it when you create an Amazon Web Services Billing payment connector.</p>"
         }
       },
-      "documentation":"<p>The configuration for a payment connector. Specifies the payment provider type and either its associated credential provider or, for an AWS Billing payment connector, its billing configuration.</p>",
+      "documentation":"<p>The configuration for a payment connector. Specifies the payment provider type and either its associated credential provider or, for an Amazon Web Services Billing payment connector, its billing configuration.</p>",
       "union":true
     },
     "CredentialsProviderConfigurations":{
@@ -8883,6 +9088,14 @@
       },
       "exception":true
     },
+    "DefaultAmazonPayAuthorizationTokenType":{
+      "type":"string",
+      "documentation":"<p>Amazon Pay delegated authorization token, or empty when the token is stored in your own secret.</p>",
+      "max":8192,
+      "min":0,
+      "pattern":"[A-Za-z0-9+/=._\\-]*",
+      "sensitive":true
+    },
     "DefaultApiKeyType":{
       "type":"string",
       "max":65536,
@@ -8914,6 +9127,13 @@
       "pattern":"[a-zA-Z0-9+/=\\-_\\s]*",
       "sensitive":true
     },
+    "DefaultPayPalClientSecretType":{
+      "type":"string",
+      "max":512,
+      "min":0,
+      "pattern":"[A-Za-z0-9+/=\\-_]*",
+      "sensitive":true
+    },
     "DefaultStripePrivyAppSecretType":{
       "type":"string",
       "max":2048,
@@ -8926,6 +9146,13 @@
       "max":2048,
       "min":0,
       "pattern":"(wallet-auth:)?[a-zA-Z0-9+/=\\-_\\s]*",
+      "sensitive":true
+    },
+    "DefaultStripeRestrictedKeyType":{
+      "type":"string",
+      "max":512,
+      "min":0,
+      "pattern":"[a-zA-Z0-9_]*",
       "sensitive":true
     },
     "Definition":{
@@ -9876,6 +10103,10 @@
         "statusReasons":{
           "shape":"PolicyStatusReasons",
           "documentation":"<p>Additional information about the deletion status. This provides details about the deletion process or any issues that may have occurred.</p>"
+        },
+        "policyInformationProviderConfiguration":{
+          "shape":"PolicyInformationProviderConfigurations",
+          "documentation":"<p>The guardrail providers that were registered on the deleted policy engine, keyed by provider ID.</p>"
         }
       }
     },
@@ -11693,6 +11924,10 @@
         "protocolType":{
           "shape":"GatewayProtocolType",
           "documentation":"<p>The protocol type used by the gateway.</p>"
+        },
+        "workloadIdentityTemplateArn":{
+          "shape":"WorkloadIdentityTemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM workload identity template for the gateway. The template defines the workload identity format of the gateway and grants permission for the gateway to render the workload identity.</p>"
         }
       },
       "documentation":"<p>Contains summary information about a gateway.</p>"
@@ -11918,6 +12153,10 @@
         "id":{
           "shape":"AgentRuntimeEndpointId",
           "documentation":"<p>The unique identifier of the AgentCore Runtime endpoint.</p>"
+        },
+        "quarantineStatus":{
+          "shape":"AgentRuntimeQuarantineStatus",
+          "documentation":"<p>The quarantine status of the AgentCore Runtime endpoint. This field is present only when the endpoint is quarantined or its quarantine is being applied. Use GetAgentRuntime for the runtime's quarantine status.</p>"
         }
       }
     },
@@ -12009,6 +12248,10 @@
           "shape":"WorkloadIdentityDetails",
           "documentation":"<p>The workload identity details for the AgentCore Runtime.</p>"
         },
+        "workloadIdentityTemplateArn":{
+          "shape":"WorkloadIdentityTemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the workload identity template that the AgentCore Runtime uses, if any. A runtime that uses a template doesn't have an AgentCore Identity workload identity, so <code>workloadIdentityDetails</code> isn't returned for it.</p>"
+        },
         "agentRuntimeArtifact":{
           "shape":"AgentRuntimeArtifact",
           "documentation":"<p>The artifact of the AgentCore Runtime.</p>"
@@ -12052,6 +12295,14 @@
         "resourceConfigurations":{
           "shape":"ResourceConfigurations",
           "documentation":"<p>The resource configurations for the AgentCore Runtime.</p>"
+        },
+        "cpuConfigurations":{
+          "shape":"CpuConfigurations",
+          "documentation":"<p>The CPU configurations for the AgentCore Runtime.</p>"
+        },
+        "quarantineStatus":{
+          "shape":"AgentRuntimeQuarantineStatus",
+          "documentation":"<p>The quarantine status of the AgentCore Runtime. This field is present only when the runtime is quarantined or its quarantine is being applied or lifted. A quarantined AgentCore Runtime can't be invoked.</p>"
         }
       }
     },
@@ -12979,6 +13230,10 @@
         "domainOverride":{
           "shape":"DomainOverride",
           "documentation":"<p>The public domain names that the gateway advertises in its OAuth discovery URLs instead of the inbound Host header.</p>"
+        },
+        "workloadIdentityTemplateArn":{
+          "shape":"WorkloadIdentityTemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM workload identity template for the gateway. The template defines the workload identity format of the gateway and grants permission for the gateway to render the workload identity.</p>"
         }
       }
     },
@@ -13671,6 +13926,10 @@
         "statusReasons":{
           "shape":"PolicyStatusReasons",
           "documentation":"<p>Additional information about the policy engine status. This provides details about any failures or the current state of the policy engine.</p>"
+        },
+        "policyInformationProviderConfiguration":{
+          "shape":"PolicyInformationProviderConfigurations",
+          "documentation":"<p>The guardrail providers registered on the policy engine, keyed by provider ID, including the built-in <code>BedrockGuardrails</code> provider. For each provider, the entry shows the credential provider, the URL through which the policy engine calls the provider, the provider settings, and the checks that the provider offers.</p>"
         }
       }
     },
@@ -16304,6 +16563,17 @@
       "pattern":"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]"
     },
     "IssuerUrlType":{"type":"string"},
+    "JWTSvidAudience":{
+      "type":"string",
+      "max":1000,
+      "min":1
+    },
+    "JWTSvidAudienceList":{
+      "type":"list",
+      "member":{"shape":"JWTSvidAudience"},
+      "max":1,
+      "min":1
+    },
     "KeyType":{
       "type":"string",
       "enum":[
@@ -19981,6 +20251,81 @@
       },
       "documentation":"<p>The configuration for an HTTP passthrough target. A passthrough target forwards requests directly to an external HTTP endpoint.</p>"
     },
+    "PayPalClientIdType":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"[A-Za-z0-9_-]+"
+    },
+    "PayPalConfigurationInput":{
+      "type":"structure",
+      "required":[
+        "clientId",
+        "environment"
+      ],
+      "members":{
+        "clientId":{
+          "shape":"PayPalClientIdType",
+          "documentation":"<p>PayPal REST app client ID.</p>"
+        },
+        "clientSecret":{
+          "shape":"DefaultPayPalClientSecretType",
+          "documentation":"<p>Inline client secret. AgentCore stores it for you (clientSecretSource MANAGED). Mutually exclusive with clientSecretConfig.</p>"
+        },
+        "clientSecretSource":{
+          "shape":"SecretSourceType",
+          "documentation":"<p>Where the client secret is stored: MANAGED (inline) or EXTERNAL (Secrets Manager reference).</p>"
+        },
+        "clientSecretConfig":{
+          "shape":"SecretReference",
+          "documentation":"<p>Reference to your Secrets Manager secret that holds the client secret (EXTERNAL). Mutually exclusive with clientSecret.</p>"
+        },
+        "environment":{
+          "shape":"PayPalEnvironmentType",
+          "documentation":"<p>PayPal environment: LIVE or SANDBOX.</p>"
+        }
+      },
+      "documentation":"<p>PayPal configuration - the merchant's own PayPal REST app (clientId/clientSecret created in the PayPal Developer Dashboard). AgentCore mints a short-lived OAuth2 access token from these credentials when you request a token. https://developer.paypal.com/api/rest/</p>"
+    },
+    "PayPalConfigurationOutput":{
+      "type":"structure",
+      "required":[
+        "clientId",
+        "clientSecretArn",
+        "environment"
+      ],
+      "members":{
+        "clientId":{
+          "shape":"PayPalClientIdType",
+          "documentation":"<p>PayPal REST app client ID.</p>"
+        },
+        "clientSecretArn":{
+          "shape":"Secret",
+          "documentation":"<p>ARN of the secret that holds the client secret.</p>"
+        },
+        "clientSecretJsonKey":{
+          "shape":"SecretJsonKeyType",
+          "documentation":"<p>The key within the Secrets Manager secret's JSON payload that holds the client secret. Present only when the secret stores the value under a named key rather than as the whole payload.</p>"
+        },
+        "clientSecretSource":{
+          "shape":"SecretSourceType",
+          "documentation":"<p>Where the client secret is stored: MANAGED (inline) or EXTERNAL (Secrets Manager reference).</p>"
+        },
+        "environment":{
+          "shape":"PayPalEnvironmentType",
+          "documentation":"<p>PayPal environment: LIVE or SANDBOX.</p>"
+        }
+      },
+      "documentation":"<p>PayPal configuration output with secret ARNs</p>"
+    },
+    "PayPalEnvironmentType":{
+      "type":"string",
+      "documentation":"<p>PayPal API environment. LIVE for production (api-m.paypal.com), SANDBOX for test (api-m.sandbox.paypal.com).</p>",
+      "enum":[
+        "LIVE",
+        "SANDBOX"
+      ]
+    },
     "PaymentConnectorAuthorizationUrl":{
       "type":"string",
       "max":4096,
@@ -20069,6 +20414,9 @@
       "enum":[
         "CoinbaseCDP",
         "StripePrivy",
+        "Stripe",
+        "PayPal",
+        "AmazonPay",
         "AwsBilling"
       ]
     },
@@ -20080,7 +20428,7 @@
     },
     "PaymentCredentialProviderArnType":{
       "type":"string",
-      "pattern":"arn:(aws|aws-us-gov):acps:[A-Za-z0-9-]{1,64}:[0-9]{12}:token-vault/[a-zA-Z0-9-.]+/paymentcredentialprovider/[a-zA-Z0-9-.]+"
+      "pattern":"arn:(aws|aws-us-gov|aws-cn|aws-iso|aws-iso-b|aws-iso-e|aws-iso-f|aws-eusc):acps:[A-Za-z0-9-]{1,64}:[0-9]{12}:token-vault/[a-zA-Z0-9-.]+/paymentcredentialprovider/[a-zA-Z0-9-.]+"
     },
     "PaymentCredentialProviderConfiguration":{
       "type":"structure",
@@ -20131,7 +20479,10 @@
       "documentation":"<p>Supported vendor types for payment providers using non-standard auth protocols.</p>",
       "enum":[
         "CoinbaseCDP",
-        "StripePrivy"
+        "StripePrivy",
+        "Stripe",
+        "PayPal",
+        "AmazonPay"
       ]
     },
     "PaymentCredentialProviders":{
@@ -20237,6 +20588,18 @@
         "stripePrivyConfiguration":{
           "shape":"StripePrivyConfigurationInput",
           "documentation":"<p>The Stripe Privy configuration.</p>"
+        },
+        "stripeConfiguration":{
+          "shape":"StripeConfigurationInput",
+          "documentation":"<p>Configuration for a Stripe payment credential provider.</p>"
+        },
+        "payPalConfiguration":{
+          "shape":"PayPalConfigurationInput",
+          "documentation":"<p>Configuration for a PayPal payment credential provider.</p>"
+        },
+        "amazonPayConfiguration":{
+          "shape":"AmazonPayConfigurationInput",
+          "documentation":"<p>Configuration for an Amazon Pay payment credential provider.</p>"
         }
       },
       "documentation":"<p>Provider configuration input — contains secrets for creation and update. Varies by vendor type.</p>",
@@ -20252,6 +20615,18 @@
         "stripePrivyConfiguration":{
           "shape":"StripePrivyConfigurationOutput",
           "documentation":"<p>The Stripe Privy configuration.</p>"
+        },
+        "stripeConfiguration":{
+          "shape":"StripeConfigurationOutput",
+          "documentation":"<p>Configuration of a Stripe payment credential provider.</p>"
+        },
+        "payPalConfiguration":{
+          "shape":"PayPalConfigurationOutput",
+          "documentation":"<p>Configuration of a PayPal payment credential provider.</p>"
+        },
+        "amazonPayConfiguration":{
+          "shape":"AmazonPayConfigurationOutput",
+          "documentation":"<p>Configuration of an Amazon Pay payment credential provider.</p>"
         }
       },
       "documentation":"<p>Provider configuration output — no raw secrets, only ARNs. Varies by vendor type.</p>",
@@ -20364,8 +20739,8 @@
     },
     "PolicyArn":{
       "type":"string",
-      "max":203,
-      "min":96,
+      "max":202,
+      "min":95,
       "pattern":"arn:aws[-a-z]{0,7}:bedrock-agentcore:[a-z0-9-]{9,15}:[0-9]{12}:policy-engine/[a-zA-Z][a-zA-Z0-9-_]{0,47}-[a-zA-Z0-9_]{10}/policy/[a-zA-Z][a-zA-Z0-9-_]{0,47}-[a-zA-Z0-9_]{10}"
     },
     "PolicyDefinition":{
@@ -20434,14 +20809,18 @@
         "statusReasons":{
           "shape":"PolicyStatusReasons",
           "documentation":"<p>Additional information about the policy engine status. This provides details about any failures or the current state of the policy engine lifecycle.</p>"
+        },
+        "policyInformationProviderConfiguration":{
+          "shape":"PolicyInformationProviderConfigurations",
+          "documentation":"<p>The guardrail providers registered on this policy engine, keyed by provider ID, including the built-in <code>BedrockGuardrails</code> provider.</p>"
         }
       },
       "documentation":"<p>Represents a policy engine resource within the AgentCore Policy system. Policy engines serve as containers for grouping related policies and provide the execution context for policy evaluation and management. Each policy engine can be associated with one Gateway (one engine per Gateway), where it intercepts all agent tool calls and evaluates them against the contained policies before allowing tools to execute. The policy engine maintains the Cedar schema generated from the Gateway's tool manifest, ensuring that policies are validated against the actual tools and parameters available. Policy engines support two enforcement modes that can be configured when associating with a Gateway: log-only mode for testing (evaluates decisions without blocking) and enforce mode for production (actively allows or denies based on policy evaluation).</p>"
     },
     "PolicyEngineArn":{
       "type":"string",
-      "max":136,
-      "min":76,
+      "max":135,
+      "min":75,
       "pattern":"arn:aws[-a-z]{0,7}:bedrock-agentcore:[a-z0-9-]{9,15}:[0-9]{12}:policy-engine/[a-zA-Z][a-zA-Z0-9-_]{0,47}-[a-zA-Z0-9_]{10}"
     },
     "PolicyEngineName":{
@@ -20575,8 +20954,8 @@
     },
     "PolicyGenerationArn":{
       "type":"string",
-      "max":210,
-      "min":103,
+      "max":213,
+      "min":106,
       "pattern":"arn:aws[-a-z]{0,7}:bedrock-agentcore:[a-z0-9-]{9,15}:[0-9]{12}:policy-engine/[a-zA-Z][a-zA-Z0-9-_]{0,47}-[a-zA-Z0-9_]{10}/policy-generation/[a-zA-Z][a-zA-Z0-9-_]{0,47}-[a-zA-Z0-9_]{10}"
     },
     "PolicyGenerationAsset":{
@@ -20703,6 +21082,223 @@
       "member":{"shape":"PolicyGeneration"},
       "max":100,
       "min":0
+    },
+    "PolicyInformationProviderApiKeyCredentialProvider":{
+      "type":"structure",
+      "required":["arn"],
+      "members":{
+        "arn":{
+          "shape":"ApiKeyCredentialProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the API key credential provider in AgentCore Identity that stores your provider API key.</p>"
+        }
+      },
+      "documentation":"<p>Identifies the API key credential provider in AgentCore Identity that stores the API key for a third-party guardrail provider.</p>"
+    },
+    "PolicyInformationProviderCapabilities":{
+      "type":"map",
+      "key":{"shape":"PolicyInformationProviderCapabilityName"},
+      "value":{"shape":"PolicyInformationProviderCapability"},
+      "max":20,
+      "min":0
+    },
+    "PolicyInformationProviderCapability":{
+      "type":"structure",
+      "required":[
+        "argumentTypes",
+        "outputType"
+      ],
+      "members":{
+        "argumentTypes":{
+          "shape":"PolicyInformationProviderParameterTypes",
+          "documentation":"<p>The types of the arguments that the check takes, in order. For example, <code>CheckPoint::Custom</code> takes a profile name as a string, followed by the content to assess as a set.</p>"
+        },
+        "outputType":{
+          "shape":"PolicyInformationProviderParameterType",
+          "documentation":"<p>The type of the result that the check returns.</p>"
+        },
+        "availableMethods":{
+          "shape":"PolicyInformationProviderMethods",
+          "documentation":"<p>The methods that you can call on the result of the check, keyed by method name. For example, <code>CheckPoint::Custom</code> offers <code>allowed</code>, and checks with categories offer aggregations such as <code>maxConfidenceScore</code> and <code>count</code>.</p>"
+        }
+      },
+      "documentation":"<p>Describes a check that a guardrail provider offers: the arguments that it takes, the type of its result, and the methods that you can call on the result.</p>"
+    },
+    "PolicyInformationProviderCapabilityName":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":"[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)+"
+    },
+    "PolicyInformationProviderConfiguration":{
+      "type":"structure",
+      "required":[
+        "credentialProvider",
+        "url",
+        "settings",
+        "providerCapabilities"
+      ],
+      "members":{
+        "credentialProvider":{
+          "shape":"PolicyInformationProviderCredentialProvider",
+          "documentation":"<p>The credential provider that the policy engine uses to call the provider. It is one of the following:</p> <ul> <li> <p>For a third-party provider, the API key credential provider that stores your provider API key.</p> </li> <li> <p>For the built-in <code>BedrockGuardrails</code> provider, IAM. The policy engine calls Amazon Bedrock Guardrails with Amazon Web Services credentials instead of a credential provider.</p> </li> </ul>"
+        },
+        "url":{
+          "shape":"PolicyInformationProviderUrl",
+          "documentation":"<p>The URL through which the policy engine calls the provider. If you didn't specify a URL, the policy engine uses the provider's default URL.</p>"
+        },
+        "settings":{
+          "shape":"PolicyInformationProviderSettings",
+          "documentation":"<p>The provider settings, keyed by setting name, including <code>windowSize</code>. You can't change these settings.</p>"
+        },
+        "providerCapabilities":{
+          "shape":"PolicyInformationProviderCapabilities",
+          "documentation":"<p>The checks that the provider offers, keyed by check name, such as <code>CheckPoint::PromptAttack</code>. Policies call these checks in a guardrails condition block.</p>"
+        }
+      },
+      "documentation":"<p>Describes a guardrail provider registered on a policy engine. It includes the credential provider, the URL through which the policy engine calls the provider, the provider settings, and the checks that the provider offers.</p>"
+    },
+    "PolicyInformationProviderConfigurations":{
+      "type":"map",
+      "key":{"shape":"PolicyInformationProviderTemplateId"},
+      "value":{"shape":"PolicyInformationProviderConfiguration"},
+      "max":7,
+      "min":0
+    },
+    "PolicyInformationProviderCredentialProvider":{
+      "type":"structure",
+      "members":{
+        "apiKey":{
+          "shape":"PolicyInformationProviderApiKeyCredentialProvider",
+          "documentation":"<p>An API key credential provider in AgentCore Identity that stores your provider API key. Use it for every third-party provider.</p>"
+        },
+        "iam":{
+          "shape":"PolicyInformationProviderIamCredentials",
+          "documentation":"<p>The policy engine calls the provider with Amazon Web Services credentials instead of a credential provider. Only the built-in <code>BedrockGuardrails</code> provider reports this value, and you can't specify it in a request.</p>"
+        }
+      },
+      "documentation":"<p>Specifies the credential provider that a policy engine uses to call a guardrail provider.</p>",
+      "union":true
+    },
+    "PolicyInformationProviderFields":{
+      "type":"map",
+      "key":{"shape":"String"},
+      "value":{"shape":"PolicyInformationProviderParameterType"},
+      "max":35,
+      "min":0
+    },
+    "PolicyInformationProviderIamCredentials":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Represents the IAM credential type, which only the built-in <code>BedrockGuardrails</code> provider uses. The structure has no fields because the policy engine calls the provider with Amazon Web Services credentials instead of a credential provider.</p>"
+    },
+    "PolicyInformationProviderMethod":{
+      "type":"structure",
+      "required":[
+        "inputType",
+        "argumentTypes",
+        "outputType"
+      ],
+      "members":{
+        "inputType":{
+          "shape":"PolicyInformationProviderParameterType",
+          "documentation":"<p>The type of the value that the method is called on.</p>"
+        },
+        "argumentTypes":{
+          "shape":"PolicyInformationProviderParameterTypes",
+          "documentation":"<p>The types of the arguments that the method takes, in order. The list is empty when the method takes no arguments.</p>"
+        },
+        "outputType":{
+          "shape":"PolicyInformationProviderParameterType",
+          "documentation":"<p>The type of the value that the method returns.</p>"
+        }
+      },
+      "documentation":"<p>Describes a method that you can call on the result of a guardrail check. Methods include <code>allowed</code>, which reports whether a profile check allows the content, and the aggregations <code>maxConfidenceScore</code>, <code>minConfidenceScore</code>, <code>count</code>, and <code>categories</code>. For more information, see <a href=\"https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-third-party-guardrails-policies.html#policy-3p-aggregations\">Aggregations</a>.</p>"
+    },
+    "PolicyInformationProviderMethodName":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"[A-Za-z_][A-Za-z0-9_]*"
+    },
+    "PolicyInformationProviderMethods":{
+      "type":"map",
+      "key":{"shape":"PolicyInformationProviderMethodName"},
+      "value":{"shape":"PolicyInformationProviderMethod"},
+      "max":20,
+      "min":0
+    },
+    "PolicyInformationProviderParameterType":{
+      "type":"structure",
+      "required":["parameterType"],
+      "members":{
+        "parameterType":{
+          "shape":"PolicyInformationProviderParameterTypeName",
+          "documentation":"<p>The kind of value. Valid values:</p> <dl> <dt>string</dt> <dd> <p>A string.</p> </dd> <dt>integer</dt> <dd> <p>An integer.</p> </dd> <dt>long</dt> <dd> <p>A long integer.</p> </dd> <dt>bool</dt> <dd> <p>A Boolean value.</p> </dd> <dt>decimal</dt> <dd> <p>A decimal number.</p> </dd> <dt>set</dt> <dd> <p>A set of values of the type in <code>items</code>.</p> </dd> <dt>record</dt> <dd> <p>A record with the fields in <code>fields</code>.</p> </dd> </dl>",
+          "locationName":"paramType"
+        },
+        "items":{
+          "shape":"PolicyInformationProviderParameterType",
+          "documentation":"<p>The type of the elements, when <code>parameterType</code> is <code>set</code>.</p>"
+        },
+        "fields":{
+          "shape":"PolicyInformationProviderFields",
+          "documentation":"<p>The fields and their types, keyed by field name, when <code>parameterType</code> is <code>record</code>.</p>"
+        },
+        "required":{
+          "shape":"PolicyInformationProviderRequiredFields",
+          "documentation":"<p>The names of the fields that are always present, when <code>parameterType</code> is <code>record</code>.</p>"
+        }
+      },
+      "documentation":"<p>Describes the type of an argument or result of a guardrail check or method.</p>"
+    },
+    "PolicyInformationProviderParameterTypeName":{
+      "type":"string",
+      "enum":[
+        "string",
+        "integer",
+        "long",
+        "bool",
+        "decimal",
+        "set",
+        "record"
+      ]
+    },
+    "PolicyInformationProviderParameterTypes":{
+      "type":"list",
+      "member":{"shape":"PolicyInformationProviderParameterType"},
+      "max":20,
+      "min":0
+    },
+    "PolicyInformationProviderRequiredFields":{
+      "type":"list",
+      "member":{"shape":"String"},
+      "max":35,
+      "min":0
+    },
+    "PolicyInformationProviderSettingName":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z][A-Za-z0-9]*"
+    },
+    "PolicyInformationProviderSettings":{
+      "type":"map",
+      "key":{"shape":"PolicyInformationProviderSettingName"},
+      "value":{"shape":"Document"},
+      "max":10,
+      "min":0
+    },
+    "PolicyInformationProviderTemplateId":{
+      "type":"string",
+      "max":48,
+      "min":1,
+      "pattern":"[A-Za-z][A-Za-z0-9_]*"
+    },
+    "PolicyInformationProviderUrl":{
+      "type":"string",
+      "max":2048,
+      "min":1,
+      "pattern":"https://(?:[A-Za-z0-9.-]+|\\[[0-9A-Fa-f:.]+\\])(?::[0-9]+)?(?:[/?#]\\S*)?"
     },
     "PolicyName":{
       "type":"string",
@@ -21865,11 +22461,11 @@
         },
         "s3BucketOwner":{
           "shape":"S3BucketMountConfigurationS3BucketOwnerString",
-          "documentation":"<p>The AWS account ID that must own the bucket. If you omit it, the bucket must be owned by the account that owns the AgentCore Runtime.</p>"
+          "documentation":"<p>The Amazon Web Services account ID that must own the bucket. If you omit it, the bucket must be owned by the account that owns the AgentCore Runtime.</p>"
         },
         "s3BucketRegion":{
           "shape":"S3BucketMountConfigurationS3BucketRegionString",
-          "documentation":"<p>The AWS Region of the S3 bucket. If you omit it, the bucket must be in the same Region as the AgentCore Runtime.</p>"
+          "documentation":"<p>The Amazon Web Services Region of the S3 bucket. If you omit it, the bucket must be in the same Region as the AgentCore Runtime.</p>"
         }
       },
       "documentation":"<p>Mounts an Amazon S3 bucket in the AgentCore Runtime with Mountpoint for Amazon S3. Files under the mount path map to objects in the bucket.</p>"
@@ -22186,6 +22782,7 @@
     },
     "SecretJsonKeyType":{
       "type":"string",
+      "documentation":"<p>JSON key inside a Secrets Manager secret value.</p>",
       "max":128,
       "min":1
     },
@@ -22976,6 +23573,61 @@
       },
       "documentation":"<p>Validation for STRING fields.</p>"
     },
+    "StripeConfigurationInput":{
+      "type":"structure",
+      "members":{
+        "restrictedKey":{
+          "shape":"DefaultStripeRestrictedKeyType",
+          "documentation":"<p>The restricted key value, supplied inline. Use this when AgentCore should own the secret (MANAGED): the service stores the value in a service-linked Secrets Manager secret. Mutually exclusive with restrictedKeyConfig.</p>"
+        },
+        "restrictedKeySource":{
+          "shape":"SecretSourceType",
+          "documentation":"<p>Who owns the Secrets Manager secret: MANAGED for AgentCore, EXTERNAL for the merchant. Optional — supply restrictedKey inline and MANAGED is implied, matching CoinbaseCDP and StripePrivy.</p>"
+        },
+        "restrictedKeyConfig":{
+          "shape":"SecretReference",
+          "documentation":"<p>Secrets Manager reference to a restricted key the merchant owns (EXTERNAL). Preferred over restrictedKey: the value never travels through this API, so it stays out of the CloudTrail request body and out of shell history. Mutually exclusive with restrictedKey.</p>"
+        },
+        "publishableKey":{
+          "shape":"StripePublishableKeyType",
+          "documentation":"<p>Stripe publishable key (pk_live_* or pk_test_*). Optional. Public by Stripe's design, so it is stored as a plain attribute on the provider record, never in Secrets Manager. Its mode must match the restricted key's (pk_test_ with rk_test_, pk_live_ with rk_live_).</p>"
+        }
+      },
+      "documentation":"<p>Stripe configuration - a restricted key the merchant creates in the Stripe Dashboard. Stripe documents these as restricted API keys: https://docs.stripe.com/keys/restricted-api-keys</p> <p>The key is supplied only as a Secrets Manager reference. AgentCore accepts a restricted key (<code>rk_live_*</code> or <code>rk_test_*</code>) and rejects a secret key (<code>sk_*</code>) or a publishable key (<code>pk_*</code>). Rotate by pointing restrictedKeyConfig at a new secret version.</p>"
+    },
+    "StripeConfigurationOutput":{
+      "type":"structure",
+      "required":["restrictedKeyArn"],
+      "members":{
+        "restrictedKeyArn":{
+          "shape":"Secret",
+          "documentation":"<p>Secrets Manager ARN of the restricted key. Always present: a MANUAL provider either points at the merchant's own secret (EXTERNAL) or at the service-linked secret AgentCore wrote (MANAGED).</p>"
+        },
+        "restrictedKeyJsonKey":{
+          "shape":"SecretJsonKeyType",
+          "documentation":"<p>The key within the Secrets Manager secret's JSON payload that holds the restricted key. Present only when the secret stores the value under a named key rather than as the whole payload.</p>"
+        },
+        "restrictedKeySource":{
+          "shape":"SecretSourceType",
+          "documentation":"<p>Where the restricted key is stored: MANAGED (inline) or EXTERNAL (Secrets Manager reference).</p>"
+        },
+        "connectedAccountId":{
+          "shape":"StripeConnectedAccountIdType",
+          "documentation":"<p>The Stripe account the restricted key belongs to.</p> <p>Reserved, and not populated yet: resolving it needs a Stripe GET /v1/account call the service does not make. Treat it as server-written and immutable — no request member sets it, and an update carries the stored value forward untouched. The check that a rotated key still belongs to the same Stripe account is NOT implemented, so do not rely on this field as a control.</p>"
+        },
+        "publishableKey":{
+          "shape":"StripePublishableKeyType",
+          "documentation":"<p>Stripe publishable key stored on the provider record. Present only when the merchant supplied one at create/update. Public by design, so it is echoed in plaintext, not as a secret ARN.</p>"
+        }
+      },
+      "documentation":"<p>Stripe configuration output with secret ARNs Stripe configuration output for a MANUAL provider.</p> <p>Scoped to MANUAL on purpose. A QUICK_CREATE provider holds an OAuth access and refresh token and no restricted key, so it needs its own output shape rather than reusing this one — sharing it would leave a caller unable to tell which credential members to expect, since neither shape carries a mode discriminator.</p>"
+    },
+    "StripeConnectedAccountIdType":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"acct_[a-zA-Z0-9]+"
+    },
     "StripePrivyAppIdType":{
       "type":"string",
       "max":512,
@@ -23067,6 +23719,13 @@
         }
       },
       "documentation":"<p>Stripe Privy configuration output with secret ARNs.</p>"
+    },
+    "StripePublishableKeyType":{
+      "type":"string",
+      "documentation":"<p>Stripe publishable key (pk_live_* or pk_test_*). Not @sensitive: a publishable key is public by Stripe's design and is sent to browsers to initialize the Payment Element.</p>",
+      "max":512,
+      "min":1,
+      "pattern":"pk_(live|test)_[A-Za-z0-9]+"
     },
     "SubmitRegistryRecordForApprovalRequest":{
       "type":"structure",
@@ -23235,6 +23894,27 @@
         }
       },
       "documentation":"<p>Input for summary override consolidation configuration in a memory strategy.</p>"
+    },
+    "SvidCredentialProvider":{
+      "type":"structure",
+      "members":{
+        "audiences":{
+          "shape":"JWTSvidAudienceList",
+          "documentation":"<p>The intended recipient of the web identity token. This value populates the <code>aud</code> claim in the JWT and should identify the service or application that will validate and use the token. The external service should verify this claim to ensure the token was intended for their use. Currently, you can specify only one audience.</p>"
+        },
+        "signingAlgorithm":{
+          "shape":"SvidSigningAlgorithm",
+          "documentation":"<p>The cryptographic algorithm to use for signing the JSON Web Token (JWT). Valid values:</p> <ul> <li> <p> <code>RS256</code> - RSA with SHA-256</p> </li> <li> <p> <code>ES384</code> - ECDSA using the P-384 curve with SHA-384</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>A JSON Web Token SVID (JWT-SVID) credential provider for gateway authentication. This structure contains the configuration for authenticating with the target endpoint using a JWT-SVID that represents the gateway's workload identity, scoped to the audience that you specify.</p>"
+    },
+    "SvidSigningAlgorithm":{
+      "type":"string",
+      "enum":[
+        "RS256",
+        "ES384"
+      ]
     },
     "SynchronizationConfiguration":{
       "type":"structure",
@@ -24156,6 +24836,14 @@
           "shape":"ClientToken",
           "documentation":"<p>A unique, case-sensitive identifier to ensure idempotency of the request.</p>",
           "idempotencyToken":true
+        },
+        "cpuConfigurations":{
+          "shape":"CpuConfigurations",
+          "documentation":"<p>The CPU configurations for the AgentCore Runtime. Immutable after creation. Supported only with Runtime platform version V2.</p>"
+        },
+        "workloadIdentityTemplateArn":{
+          "shape":"WorkloadIdentityTemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of a workload identity template to replace the runtime's current template. You can change the template only on a runtime that was created with one; a runtime created without a template can't have one added. Omit this field to keep the runtime's current template. The new template must be in your own account or owned by your organization, and you need the <code>iam:PassWorkloadIdentityTemplate</code> permission to pass it.</p>"
         }
       }
     },
@@ -24181,6 +24869,10 @@
         "workloadIdentityDetails":{
           "shape":"WorkloadIdentityDetails",
           "documentation":"<p>The workload identity details for the updated AgentCore Runtime.</p>"
+        },
+        "workloadIdentityTemplateArn":{
+          "shape":"WorkloadIdentityTemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the workload identity template that the updated AgentCore Runtime uses.</p>"
         },
         "agentRuntimeVersion":{
           "shape":"AgentRuntimeVersion",
@@ -24806,6 +25498,10 @@
         "domainOverride":{
           "shape":"DomainOverride",
           "documentation":"<p>The updated public domain names that the gateway advertises in its OAuth discovery URLs instead of the inbound Host header. Specify this when clients reach the gateway through your own proxy or custom domain.</p>"
+        },
+        "workloadIdentityTemplateArn":{
+          "shape":"WorkloadIdentityTemplateArn",
+          "documentation":"<p>The updated Amazon Resource Name (ARN) of the IAM workload identity template for the gateway. The template defines the workload identity format of the gateway and grants permission for the gateway to render the workload identity.</p>"
         }
       }
     },
@@ -24909,6 +25605,10 @@
         "domainOverride":{
           "shape":"DomainOverride",
           "documentation":"<p>The public domain names that the gateway advertises in its OAuth discovery URLs instead of the inbound Host header.</p>"
+        },
+        "workloadIdentityTemplateArn":{
+          "shape":"WorkloadIdentityTemplateArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM workload identity template for the gateway. The template defines the workload identity format of the gateway and grants permission for the gateway to render the workload identity.</p>"
         }
       }
     },
@@ -25733,6 +26433,10 @@
         "description":{
           "shape":"UpdatedDescription",
           "documentation":"<p>The new description for the policy engine.</p>"
+        },
+        "policyInformationProviderConfiguration":{
+          "shape":"UpdatePolicyInformationProviderConfigurations",
+          "documentation":"<p>Specifies the changes to make to the third-party guardrail providers registered on the policy engine, keyed by provider ID. Only the providers and fields that you include change. For each provider ID, do one of the following:</p> <ul> <li> <p>To register the provider or change its configuration, set the <code>providerConfiguration</code> field of the entry.</p> </li> <li> <p>To remove the provider from the policy engine, send an empty object as the entry. You can't remove a provider while a policy in the policy engine depends on it.</p> </li> </ul> <p>Valid provider IDs are <code>CheckPoint</code>, <code>Netskope</code>, <code>PromptSecurity</code>, <code>Rubrik</code>, and <code>Zscaler</code>. You can't include the built-in <code>BedrockGuardrails</code> provider in this map.</p>"
         }
       }
     },
@@ -25783,8 +26487,33 @@
         "statusReasons":{
           "shape":"PolicyStatusReasons",
           "documentation":"<p>Additional information about the update status.</p>"
+        },
+        "policyInformationProviderConfiguration":{
+          "shape":"PolicyInformationProviderConfigurations",
+          "documentation":"<p>The guardrail providers registered on the policy engine after the update, keyed by provider ID, including the built-in <code>BedrockGuardrails</code> provider.</p>"
         }
       }
+    },
+    "UpdatePolicyInformationProviderConfiguration":{
+      "type":"structure",
+      "members":{
+        "credentialProvider":{
+          "shape":"PolicyInformationProviderCredentialProvider",
+          "documentation":"<p>The credential provider that the policy engine uses to call the provider. Specify the API key credential provider in AgentCore Identity that stores your provider API key.</p>"
+        },
+        "url":{
+          "shape":"UpdatedPolicyInformationProviderUrl",
+          "documentation":"<p>The provider URL to set. For a provider with a default URL (<code>CheckPoint</code>, <code>PromptSecurity</code>, or <code>Zscaler</code>), send an empty object to return to the default URL.</p>"
+        }
+      },
+      "documentation":"<p>Specifies the configuration fields to change for a third-party guardrail provider. Fields that you omit keep their current values. To register a provider that isn't on the policy engine yet, specify <code>credentialProvider</code> in this object.</p>"
+    },
+    "UpdatePolicyInformationProviderConfigurations":{
+      "type":"map",
+      "key":{"shape":"PolicyInformationProviderTemplateId"},
+      "value":{"shape":"UpdatedPolicyInformationProviderConfiguration"},
+      "max":7,
+      "min":1
     },
     "UpdatePolicyRequest":{
       "type":"structure",
@@ -26361,6 +27090,26 @@
       },
       "documentation":"<p>Individual MCP descriptor fields that can be updated independently.</p>"
     },
+    "UpdatedPolicyInformationProviderConfiguration":{
+      "type":"structure",
+      "members":{
+        "providerConfiguration":{
+          "shape":"UpdatePolicyInformationProviderConfiguration",
+          "documentation":"<p>The configuration fields to set for the provider. Omit this field to remove the provider from the policy engine.</p>"
+        }
+      },
+      "documentation":"<p>An update to one third-party guardrail provider on a policy engine. To register the provider or change its configuration, set the <code>providerConfiguration</code> field of this object. To remove the provider from the policy engine, send an empty object.</p>"
+    },
+    "UpdatedPolicyInformationProviderUrl":{
+      "type":"structure",
+      "members":{
+        "optionalValue":{
+          "shape":"PolicyInformationProviderUrl",
+          "documentation":"<p>The URL of your provider endpoint. For a provider with a default URL (<code>CheckPoint</code>, <code>PromptSecurity</code>, or <code>Zscaler</code>), omit this field to return to the default URL. The URL must use HTTPS and must not include a port, and its host name must match the provider:</p> <dl> <dt>CheckPoint</dt> <dd> <p> <code>api.lakera.ai</code> </p> </dd> <dt>Netskope</dt> <dd> <p>A subdomain of <code>goskope.com</code> </p> </dd> <dt>PromptSecurity</dt> <dd> <p>A subdomain of <code>prompt.security</code> </p> </dd> <dt>Rubrik</dt> <dd> <p>A Rubrik Agent Cloud webhook host name, such as <code>webhooks.air-prod.predibase.com</code> </p> </dd> <dt>Zscaler</dt> <dd> <p> <code>api.zseclipse.net</code> or a regional host name such as <code>api.us1.zseclipse.net</code> </p> </dd> </dl>"
+        }
+      },
+      "documentation":"<p>A new URL for a third-party guardrail provider. For a provider with a default URL (<code>CheckPoint</code>, <code>PromptSecurity</code>, or <code>Zscaler</code>), send an empty object to return to the default URL.</p>"
+    },
     "UpdatedServerDefinition":{
       "type":"structure",
       "members":{
@@ -26845,6 +27594,12 @@
       "max":255,
       "min":3,
       "pattern":"[A-Za-z0-9_.-]+"
+    },
+    "WorkloadIdentityTemplateArn":{
+      "type":"string",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws(-[^:]+)?:iam::([0-9]{12}|o-[a-z0-9]{10,32}):workload-identity-template/[a-zA-Z0-9_+=,.@/-]+"
     },
     "WorkloadIdentityType":{
       "type":"structure",

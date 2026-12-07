@@ -32,6 +32,26 @@
       ],
       "documentation":"<p>Attaches one or more LF-tags to an existing resource.</p>"
     },
+    "AnalyzeAccess":{
+      "name":"AnalyzeAccess",
+      "http":{
+        "method":"POST",
+        "requestUri":"/AnalyzeAccess"
+      },
+      "input":{"shape":"AnalyzeAccessRequest"},
+      "output":{"shape":"AnalyzeAccessResponse"},
+      "errors":[
+        {"shape":"InvalidInputException"},
+        {"shape":"EntityNotFoundException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"GlueEncryptionException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"FederationSourceException"},
+        {"shape":"FederationSourceRetryableException"}
+      ],
+      "documentation":"<p>Returns the effective access of a principal on a resource, and the Lake Formation permissions and row-level security policies that contributed to it.</p>"
+    },
     "AssumeDecoratedRoleWithSAML":{
       "name":"AssumeDecoratedRoleWithSAML",
       "http":{
@@ -1246,6 +1266,63 @@
     }
   },
   "shapes":{
+    "AccessContribution":{
+      "type":"structure",
+      "members":{
+        "Principal":{
+          "shape":"DataLakePrincipal",
+          "documentation":"<p>The principal that the permission was granted to.</p>"
+        },
+        "Resource":{
+          "shape":"Resource",
+          "documentation":"<p>The resource that the permission was granted on.</p>"
+        },
+        "Actions":{
+          "shape":"PermissionList",
+          "documentation":"<p>The permissions that contributed to the principal's access.</p>"
+        },
+        "IssuingSource":{
+          "shape":"ValueString",
+          "documentation":"<p>How the permission applies to the principal, for example <code>Explicitly Granted</code> or <code>Data Lake Administrator</code>.</p>"
+        },
+        "Condition":{
+          "shape":"Condition",
+          "documentation":"<p>The condition of the permission.</p>"
+        }
+      },
+      "documentation":"<p>A permission that contributed to a principal's access.</p>"
+    },
+    "AccessContributionList":{
+      "type":"list",
+      "member":{"shape":"AccessContribution"},
+      "documentation":"<p>A list of <code>AccessContribution</code> structures.</p>"
+    },
+    "AccessDecision":{
+      "type":"structure",
+      "members":{
+        "Principal":{
+          "shape":"DataLakePrincipal",
+          "documentation":"<p>The principal.</p>"
+        },
+        "AuthorizedActions":{
+          "shape":"PermissionList",
+          "documentation":"<p>The actions the principal is authorized to perform on the resource.</p>"
+        },
+        "SelectActionDetails":{
+          "shape":"SelectActionDetails",
+          "documentation":"<p>Details about the principal's <code>SELECT</code> access on the table.</p>"
+        },
+        "ContributingGrants":{
+          "shape":"AccessContributionList",
+          "documentation":"<p>The permissions that contributed to the principal's access.</p>"
+        },
+        "ContributingRLSPolicies":{
+          "shape":"RLSContributionList",
+          "documentation":"<p>The row-level security policies that filter the principal's rows.</p>"
+        }
+      },
+      "documentation":"<p>A principal's effective access on a resource.</p>"
+    },
     "AccessDeniedException":{
       "type":"structure",
       "members":{
@@ -1344,6 +1421,47 @@
       "documentation":"<p>A resource to be created or added already exists.</p>",
       "exception":true
     },
+    "AnalyzeAccessGroupList":{
+      "type":"list",
+      "member":{"shape":"ValueString"},
+      "documentation":"<p>A list that contains the ARN of one IAM role.</p>",
+      "max":1,
+      "min":1
+    },
+    "AnalyzeAccessRequest":{
+      "type":"structure",
+      "required":[
+        "Principal",
+        "Resource"
+      ],
+      "members":{
+        "Principal":{
+          "shape":"DataLakePrincipal",
+          "documentation":"<p>The principal whose access to analyze.</p>"
+        },
+        "Groups":{
+          "shape":"AnalyzeAccessGroupList",
+          "documentation":"<p>For an IAM Identity Center principal, the Amazon Resource Name (ARN) of the Identity and Access Management (IAM) role that its session uses. Only one role is supported.</p>"
+        },
+        "ContextAttributes":{
+          "shape":"ContextAttributesList",
+          "documentation":"<p>Attributes that override the principal's attributes for the analysis. You can specify up to 50 attributes. If you don't specify any, the analysis uses the principal's existing attributes.</p>"
+        },
+        "Resource":{
+          "shape":"Resource",
+          "documentation":"<p>The resource on which to analyze access.</p>"
+        }
+      }
+    },
+    "AnalyzeAccessResponse":{
+      "type":"structure",
+      "members":{
+        "AccessDecision":{
+          "shape":"AccessDecision",
+          "documentation":"<p>The principal's access on the resource.</p>"
+        }
+      }
+    },
     "AnyResource":{
       "type":"structure",
       "required":["ResourceType"],
@@ -1361,7 +1479,10 @@
     },
     "AnyResourceSupportedTypes":{
       "type":"string",
-      "enum":["TABLE"]
+      "enum":[
+        "TABLE",
+        "ALL"
+      ]
     },
     "ApplicationArn":{"type":"string"},
     "ApplicationStatus":{
@@ -1599,6 +1720,25 @@
       },
       "documentation":"<p>A structure for the catalog object.</p>"
     },
+    "CellFilter":{
+      "type":"structure",
+      "members":{
+        "ColumnName":{
+          "shape":"NameString",
+          "documentation":"<p>The name of the column.</p>"
+        },
+        "RowFilterExpression":{
+          "shape":"PredicateString",
+          "documentation":"<p>The filter expression for the column.</p>"
+        }
+      },
+      "documentation":"<p>A row filter that applies to a column.</p>"
+    },
+    "CellFilters":{
+      "type":"list",
+      "member":{"shape":"CellFilter"},
+      "documentation":"<p>A list of <code>CellFilter</code> structures.</p>"
+    },
     "Column":{
       "type":"structure",
       "required":["Name"],
@@ -1723,6 +1863,47 @@
       },
       "documentation":"<p>Multiple resources exist with the same Amazon S3 location</p>",
       "exception":true
+    },
+    "ContextAttribute":{
+      "type":"structure",
+      "members":{
+        "Key":{
+          "shape":"ContextAttributeKey",
+          "documentation":"<p>The key of the attribute.</p>"
+        },
+        "Value":{
+          "shape":"ContextAttributeValue",
+          "documentation":"<p>The value of the attribute.</p>"
+        },
+        "ProviderType":{
+          "shape":"ContextAttributeProviderType",
+          "documentation":"<p>The source of the attribute: <code>IAM</code> for IAM principal tags or <code>IDP</code> for identity provider claims.</p>"
+        }
+      },
+      "documentation":"<p>An attribute used to analyze a principal's access.</p>"
+    },
+    "ContextAttributeKey":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "ContextAttributeProviderType":{
+      "type":"string",
+      "enum":[
+        "IAM",
+        "IDP"
+      ]
+    },
+    "ContextAttributeValue":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "ContextAttributesList":{
+      "type":"list",
+      "member":{"shape":"ContextAttribute"},
+      "documentation":"<p>A list of <code>ContextAttribute</code> structures.</p>",
+      "max":50
     },
     "ContextKey":{
       "type":"string",
@@ -2040,6 +2221,10 @@
         "AuthorizedSessionTagValueList":{
           "shape":"AuthorizedSessionTagValueList",
           "documentation":"<p>Lake Formation relies on a privileged process secured by Amazon EMR or the third party integrator to tag the user's role while assuming it. Lake Formation will publish the acceptable key-value pair, for example key = \"LakeFormationTrustedCaller\" and value = \"TRUE\" and the third party integrator must properly tag the temporary security credentials that will be used to call Lake Formation's administrative APIs.</p>"
+        },
+        "IdpSettings":{
+          "shape":"IdpSettings",
+          "documentation":"<p>Use these settings to control access for a session with a propagated identity from an external identity provider (IdP).</p> <p>If you omit <code>IdpSettings</code> from a <code>PutDataLakeSettings</code> request, Lake Formation preserves your stored IdP settings.</p>"
         }
       },
       "documentation":"<p>A structure representing a list of Lake Formation principals designated as data lake administrators and lists of principal permission entries for default create database and default create table permissions.</p>"
@@ -2494,6 +2679,44 @@
         }
       },
       "documentation":"<p>Configuration for enabling external data filtering for third-party applications to access data managed by Lake Formation .</p>"
+    },
+    "FederationSourceErrorCode":{
+      "type":"string",
+      "enum":[
+        "AccessDeniedException",
+        "ThrottlingException",
+        "InvalidInputException",
+        "InvalidResponseException",
+        "EntityNotFoundException",
+        "OperationNotSupportedException",
+        "InternalServiceException"
+      ]
+    },
+    "FederationSourceException":{
+      "type":"structure",
+      "members":{
+        "FederationSourceErrorCode":{
+          "shape":"FederationSourceErrorCode",
+          "documentation":"<p>The error code that the federation source returned, such as <code>AccessDeniedException</code> or <code>ThrottlingException</code>.</p>"
+        },
+        "Message":{
+          "shape":"MessageString",
+          "documentation":"<p>A message describing the problem.</p>"
+        }
+      },
+      "documentation":"<p>A generic exception encapsulating exceptions from the federation source that are not actionable by query engines.</p>",
+      "exception":true
+    },
+    "FederationSourceRetryableException":{
+      "type":"structure",
+      "members":{
+        "Message":{
+          "shape":"MessageString",
+          "documentation":"<p>The error message that the federation source returned, which describes why the request failed.</p>"
+        }
+      },
+      "documentation":"<p>The federation source failed. This failure might be temporary. Retry the request.</p>",
+      "exception":true
     },
     "FieldNameString":{
       "type":"string",
@@ -3226,6 +3449,27 @@
     },
     "IdentityCenterInstanceArn":{"type":"string"},
     "IdentityString":{"type":"string"},
+    "IdpScopeList":{
+      "type":"list",
+      "member":{"shape":"DataLakePrincipal"},
+      "documentation":"<p>This list identifies the trusted external accounts for <code>IdpSettings.Scope</code>. See <code>Scope</code> for supported entry types and restrictions.</p>",
+      "max":100,
+      "min":0
+    },
+    "IdpSettings":{
+      "type":"structure",
+      "members":{
+        "Scope":{
+          "shape":"IdpScopeList",
+          "documentation":"<p>Use this list to identify trusted external accounts whose IAM roles carry a propagated identity. This trust applies when sessions use permissions that your account issues. Omit a scope entry for IAM roles in your own account.</p> <p>You can include up to 100 unique entries. Each <code>DataLakePrincipalIdentifier</code> must contain one of the following:</p> <ul> <li> <p>An Amazon Web Services account ID - Identifies a single account.</p> </li> <li> <p>An organization ARN - Identifies the accounts in an organization.</p> </li> <li> <p>An organizational unit (OU) ARN - Identifies the accounts in an OU.</p> </li> </ul> <p>For new organization or OU entries, specify your own organization or one of its OUs.</p> <p>To replace the stored scope, supply a list in <code>PutDataLakeSettings</code>. To preserve the stored scope, omit <code>Scope</code>. To clear the scope, supply an empty list.</p>"
+        },
+        "UseIAMRoleGrants":{
+          "shape":"NullableBoolean",
+          "documentation":"<p>Specifies whether Lake Formation includes IAM role permissions when authorizing a session with a propagated identity. This setting applies to permissions that your account grants to the session's IAM role.</p> <p>You can specify the following values:</p> <ul> <li> <p> <code>true</code> (default) - Lake Formation combines applicable permissions for the session's IAM role with permissions applicable to the propagated identity.</p> </li> <li> <p> <code>false</code> - Lake Formation excludes the IAM role permissions and continues to evaluate permissions applicable to the propagated identity.</p> </li> </ul> <p>Lake Formation uses the setting of the account that issues each grant. If a producer account grants permissions directly to a consumer account's IAM role, Lake Formation uses the producer's setting. If the consumer account re-grants permissions to that IAM role, Lake Formation uses the consumer's setting.</p> <p>To keep the stored value, omit <code>UseIAMRoleGrants</code> from your <code>PutDataLakeSettings</code> request. Lake Formation preserves <code>Scope</code> unless you also supply that field.</p>"
+        }
+      },
+      "documentation":"<p>This structure contains settings for a session with a propagated identity from an external IdP. It includes <code>Scope</code> and <code>UseIAMRoleGrants</code>.</p> <p>You can update the fields independently with <code>PutDataLakeSettings</code>. If you omit a field, Lake Formation preserves its stored value.</p> <p>If you have not stored IdP settings, <code>GetDataLakeSettings</code> omits <code>IdpSettings</code>. Lake Formation uses an empty <code>Scope</code> and <code>true</code> for <code>UseIAMRoleGrants</code> as defaults.</p>"
+    },
     "Integer":{
       "type":"integer",
       "box":true
@@ -4127,6 +4371,37 @@
       ]
     },
     "RAMResourceShareArn":{"type":"string"},
+    "RLSContribution":{
+      "type":"structure",
+      "members":{
+        "Principal":{
+          "shape":"DataLakePrincipal",
+          "documentation":"<p>The principal that the policy is attached to.</p>"
+        },
+        "Resource":{
+          "shape":"Resource",
+          "documentation":"<p>The resource that the policy is attached to.</p>"
+        },
+        "PolicyName":{
+          "shape":"ValueString",
+          "documentation":"<p>The name of the row-level security policy.</p>"
+        },
+        "IssuingSource":{
+          "shape":"ValueString",
+          "documentation":"<p>How the policy applies to the principal, for example <code>Explicitly Attached</code>.</p>"
+        },
+        "Condition":{
+          "shape":"Condition",
+          "documentation":"<p>The condition of the attachment.</p>"
+        }
+      },
+      "documentation":"<p>A row-level security policy attached to a principal.</p>"
+    },
+    "RLSContributionList":{
+      "type":"list",
+      "member":{"shape":"RLSContribution"},
+      "documentation":"<p>A list of <code>RLSContribution</code> structures.</p>"
+    },
     "RLSPolicy":{
       "type":"structure",
       "members":{
@@ -4606,6 +4881,24 @@
       }
     },
     "SecretAccessKeyString":{"type":"string"},
+    "SelectActionDetails":{
+      "type":"structure",
+      "members":{
+        "AuthorizedColumns":{
+          "shape":"ColumnNames",
+          "documentation":"<p>The columns the principal can access. Present only when access is limited to some columns.</p>"
+        },
+        "RowFilter":{
+          "shape":"RowFilter",
+          "documentation":"<p>The row filter that applies to the principal's access. Present only when access is limited to some rows.</p>"
+        },
+        "CellFilters":{
+          "shape":"CellFilters",
+          "documentation":"<p>The row filter that applies to each column. Present only when different row filters apply to different columns.</p>"
+        }
+      },
+      "documentation":"<p>Details about a principal's <code>SELECT</code> access on a table.</p>"
+    },
     "ServiceAuthorization":{
       "type":"string",
       "documentation":"<p>Authorization status for service integrations. Specify a value of <code>ENABLED</code> or <code>DISABLED</code>.</p>",

@@ -1,0 +1,3897 @@
+{
+  "version":"2.0",
+  "metadata":{
+    "apiVersion":"2026-01-01",
+    "auth":["aws.auth#sigv4"],
+    "endpointPrefix":"backup-external",
+    "protocol":"rest-json",
+    "protocols":["rest-json"],
+    "serviceFullName":"AWS Backup External",
+    "serviceId":"Backup External",
+    "signatureVersion":"v4",
+    "signingName":"backup-external",
+    "uid":"backup-external-2026-01-01"
+  },
+  "operations":{
+    "AssociateDisk":{
+      "name":"AssociateDisk",
+      "http":{
+        "method":"POST",
+        "requestUri":"/appliances/appliance/{ApplianceArn}/node/{NodeArn}/associate-disk",
+        "responseCode":201
+      },
+      "input":{"shape":"AssociateDiskInput"},
+      "output":{"shape":"AssociateDiskOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Associates a disk with the specified appliance node for data or metadata storage.</p>"
+    },
+    "CreateAppliance":{
+      "name":"CreateAppliance",
+      "http":{
+        "method":"POST",
+        "requestUri":"/appliances/appliance",
+        "responseCode":201
+      },
+      "input":{"shape":"CreateApplianceInput"},
+      "output":{"shape":"CreateApplianceOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Creates an appliance with the specified network configuration and returns its activation information.</p>",
+      "idempotent":true
+    },
+    "CreateResourceProvider":{
+      "name":"CreateResourceProvider",
+      "http":{
+        "method":"POST",
+        "requestUri":"/resources/providers",
+        "responseCode":201
+      },
+      "input":{"shape":"CreateResourceProviderInput"},
+      "output":{"shape":"CreateResourceProviderOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Creates a resource provider on the specified appliance with configuration for the provider and its resource targets.</p>",
+      "idempotent":true
+    },
+    "DeleteAppliance":{
+      "name":"DeleteAppliance",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/appliances/appliance/{ApplianceArn}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteApplianceInput"},
+      "output":{"shape":"DeleteApplianceOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Deletes the specified appliance.</p>",
+      "idempotent":true
+    },
+    "DeleteNode":{
+      "name":"DeleteNode",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/appliances/appliance/{ApplianceArn}/node/{NodeArn}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteNodeInput"},
+      "output":{"shape":"DeleteNodeOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Deletes the specified node from an appliance.</p>",
+      "idempotent":true
+    },
+    "DeleteResourceProvider":{
+      "name":"DeleteResourceProvider",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/resources/providers/{Arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteResourceProviderInput"},
+      "output":{"shape":"DeleteResourceProviderOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Deletes the specified resource provider.</p>",
+      "idempotent":true
+    },
+    "DeleteResourceTarget":{
+      "name":"DeleteResourceTarget",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/resources/targets/{Arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteResourceTargetInput"},
+      "output":{"shape":"DeleteResourceTargetOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Deletes the specified resource target.</p>",
+      "idempotent":true
+    },
+    "GetActivationCredentials":{
+      "name":"GetActivationCredentials",
+      "http":{
+        "method":"GET",
+        "requestUri":"/appliances/activation-credentials/{ApplianceArn}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetActivationCredentialsInput"},
+      "output":{"shape":"GetActivationCredentialsOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns activation credentials and image information for the specified appliance.</p>",
+      "readonly":true
+    },
+    "GetAgentDownload":{
+      "name":"GetAgentDownload",
+      "http":{
+        "method":"GET",
+        "requestUri":"/appliances/appliance/{ApplianceArn}/agent",
+        "responseCode":200
+      },
+      "input":{"shape":"GetAgentDownloadInput"},
+      "output":{"shape":"GetAgentDownloadOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the agent installer download URL and version for the specified appliance and platform.</p>",
+      "readonly":true
+    },
+    "GetAgentUpgradeSettings":{
+      "name":"GetAgentUpgradeSettings",
+      "http":{
+        "method":"GET",
+        "requestUri":"/appliances/appliance/{ApplianceArn}/agent-upgrade-settings",
+        "responseCode":200
+      },
+      "input":{"shape":"GetAgentUpgradeSettingsInput"},
+      "output":{"shape":"GetAgentUpgradeSettingsOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Retrieves the current auto-upgrade settings for an appliance.</p>",
+      "readonly":true
+    },
+    "GetAppliance":{
+      "name":"GetAppliance",
+      "http":{
+        "method":"GET",
+        "requestUri":"/appliances/appliance/{ApplianceArn}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetApplianceInput"},
+      "output":{"shape":"GetApplianceOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the configuration and status of the specified appliance. To retrieve the nodes belonging to the appliance, use ListNodes.</p>",
+      "readonly":true
+    },
+    "GetApplianceSizingRecommendation":{
+      "name":"GetApplianceSizingRecommendation",
+      "http":{
+        "method":"POST",
+        "requestUri":"/appliances/sizing-recommendation",
+        "responseCode":200
+      },
+      "input":{"shape":"GetApplianceSizingRecommendationInput"},
+      "output":{"shape":"GetApplianceSizingRecommendationOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns appliance sizing recommendations for the specified workloads and projection period.</p>",
+      "readonly":true
+    },
+    "GetNode":{
+      "name":"GetNode",
+      "http":{
+        "method":"GET",
+        "requestUri":"/appliances/appliance/{ApplianceArn}/node/{NodeArn}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetNodeInput"},
+      "output":{"shape":"GetNodeOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns information about the specified appliance node.</p>",
+      "readonly":true
+    },
+    "GetResourceProvider":{
+      "name":"GetResourceProvider",
+      "http":{
+        "method":"GET",
+        "requestUri":"/resources/providers/{Arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetResourceProviderInput"},
+      "output":{"shape":"GetResourceProviderOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns configuration, metadata, and status information for the specified resource provider.</p>",
+      "readonly":true
+    },
+    "GetResourceTarget":{
+      "name":"GetResourceTarget",
+      "http":{
+        "method":"GET",
+        "requestUri":"/resources/targets/{Arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetResourceTargetInput"},
+      "output":{"shape":"GetResourceTargetOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns configuration, metadata, and status information for the specified resource target.</p>",
+      "readonly":true
+    },
+    "ListAppliances":{
+      "name":"ListAppliances",
+      "http":{
+        "method":"GET",
+        "requestUri":"/appliances/appliance",
+        "responseCode":200
+      },
+      "input":{"shape":"ListAppliancesInput"},
+      "output":{"shape":"ListAppliancesOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns a list of appliances. Use the pagination token to retrieve additional results.</p>",
+      "readonly":true
+    },
+    "ListDisks":{
+      "name":"ListDisks",
+      "http":{
+        "method":"GET",
+        "requestUri":"/appliances/appliance/{ApplianceArn}/node/{NodeArn}/disks",
+        "responseCode":200
+      },
+      "input":{"shape":"ListDisksInput"},
+      "output":{"shape":"ListDisksOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns a list of disks attached to the specified appliance node. Use the pagination token to retrieve additional results.</p>",
+      "readonly":true
+    },
+    "ListNodes":{
+      "name":"ListNodes",
+      "http":{
+        "method":"GET",
+        "requestUri":"/appliances/appliance/{ApplianceArn}/nodes",
+        "responseCode":200
+      },
+      "input":{"shape":"ListNodesInput"},
+      "output":{"shape":"ListNodesOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns a list of nodes belonging to the specified appliance. Use the pagination token to retrieve additional results.</p>",
+      "readonly":true
+    },
+    "ListResourceProviders":{
+      "name":"ListResourceProviders",
+      "http":{
+        "method":"GET",
+        "requestUri":"/resources/providers",
+        "responseCode":200
+      },
+      "input":{"shape":"ListResourceProvidersInput"},
+      "output":{"shape":"ListResourceProvidersOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns a list of resource providers, optionally filtered by appliance or provider type. Use the pagination token to retrieve additional results.</p>",
+      "readonly":true
+    },
+    "ListResourceTargets":{
+      "name":"ListResourceTargets",
+      "http":{
+        "method":"GET",
+        "requestUri":"/resources/targets",
+        "responseCode":200
+      },
+      "input":{"shape":"ListResourceTargetsInput"},
+      "output":{"shape":"ListResourceTargetsOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns a list of resource targets, optionally filtered by resource provider or target type. Use the pagination token to retrieve additional results.</p>",
+      "readonly":true
+    },
+    "ListTags":{
+      "name":"ListTags",
+      "http":{
+        "method":"GET",
+        "requestUri":"/tags/{ResourceArn}",
+        "responseCode":200
+      },
+      "input":{"shape":"ListTagsInput"},
+      "output":{"shape":"ListTagsOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Returns the tags associated with the specified resource.</p>",
+      "readonly":true
+    },
+    "PutAgentUpgradeSettings":{
+      "name":"PutAgentUpgradeSettings",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/appliances/appliance/{ApplianceArn}/agent-upgrade-settings",
+        "responseCode":200
+      },
+      "input":{"shape":"PutAgentUpgradeSettingsInput"},
+      "output":{"shape":"PutAgentUpgradeSettingsOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Configures per-appliance daily auto-upgrade settings.</p> <p>When <code>EnableAutoUpgrade</code> is true, <code>StartHourUtc</code> and <code>EndHourUtc</code> are required and define the daily UTC window during which the appliance may be upgraded automatically. The upgrade fires once daily at a random time within the configured window.</p> <p>Validation rules:</p> <ul> <li>If EnableAutoUpgrade=true, StartHourUtc and EndHourUtc MUST both be provided.</li> <li>If EnableAutoUpgrade=false, StartHourUtc and EndHourUtc are ignored.</li> <li>Wrap-around is supported (e.g., StartHourUtc=22, EndHourUtc=4 means 10pm-4am UTC).</li> <li>Window must be ≥1 hour (StartHourUtc != EndHourUtc).</li> </ul>",
+      "idempotent":true
+    },
+    "StartResourceProviderAgentUpgrade":{
+      "name":"StartResourceProviderAgentUpgrade",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/resources/providers/{Arn}/agent-upgrade",
+        "responseCode":200
+      },
+      "input":{"shape":"StartResourceProviderAgentUpgradeInput"},
+      "output":{"shape":"StartResourceProviderAgentUpgradeOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Starts an agent upgrade for the specified resource provider. Returns the date and time that the upgrade started.</p>",
+      "idempotent":true
+    },
+    "StartResourceProviderMigration":{
+      "name":"StartResourceProviderMigration",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/resources/providers/{Arn}/migrate",
+        "responseCode":200
+      },
+      "input":{"shape":"StartResourceProviderMigrationInput"},
+      "output":{"shape":"StartResourceProviderMigrationOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Starts migration of the specified resource provider to another appliance. Returns the date and time that migration started.</p>",
+      "idempotent":true
+    },
+    "StartResourceProviderSync":{
+      "name":"StartResourceProviderSync",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/resources/providers/{Arn}/sync",
+        "responseCode":200
+      },
+      "input":{"shape":"StartResourceProviderSyncInput"},
+      "output":{"shape":"StartResourceProviderSyncOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Starts synchronization of the resource targets for the specified resource provider. Returns the date and time that synchronization started.</p>",
+      "idempotent":true
+    },
+    "TagResource":{
+      "name":"TagResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/tags/{ResourceArn}/add",
+        "responseCode":200
+      },
+      "input":{"shape":"TagResourceInput"},
+      "output":{"shape":"TagResourceOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Adds or updates tags on the specified resource.</p>",
+      "idempotent":true
+    },
+    "UntagResource":{
+      "name":"UntagResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/tags/{ResourceArn}/remove",
+        "responseCode":200
+      },
+      "input":{"shape":"UntagResourceInput"},
+      "output":{"shape":"UntagResourceOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Removes the specified tags from a resource.</p>",
+      "idempotent":true
+    },
+    "UpdateAppliance":{
+      "name":"UpdateAppliance",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/appliances/appliance/{ApplianceArn}",
+        "responseCode":200
+      },
+      "input":{"shape":"UpdateApplianceInput"},
+      "output":{"shape":"UpdateApplianceOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates the name, configuration, or operation mode of the specified appliance.</p>",
+      "idempotent":true
+    },
+    "UpdateResourceProvider":{
+      "name":"UpdateResourceProvider",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/resources/providers/{Arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"UpdateResourceProviderInput"},
+      "output":{"shape":"UpdateResourceProviderOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates the configuration of the specified resource provider.</p>",
+      "idempotent":true
+    },
+    "UpdateResourceTarget":{
+      "name":"UpdateResourceTarget",
+      "http":{
+        "method":"PATCH",
+        "requestUri":"/resources/targets/{Arn}",
+        "responseCode":200
+      },
+      "input":{"shape":"UpdateResourceTargetInput"},
+      "output":{"shape":"UpdateResourceTargetOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Updates the name or backup configuration of the specified resource target.</p>",
+      "idempotent":true
+    },
+    "VerifyNodes":{
+      "name":"VerifyNodes",
+      "http":{
+        "method":"POST",
+        "requestUri":"/appliances/node/verify-nodes",
+        "responseCode":200
+      },
+      "input":{"shape":"VerifyNodesInput"},
+      "output":{"shape":"VerifyNodesOutput"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Verifies the specified nodes, which must have a status of <code>PENDING_VERIFICATION</code>, so that they can be added to the appliance. Returns the updated management status of each node.</p>"
+    }
+  },
+  "shapes":{
+    "AccessDeniedException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{"shape":"String"}
+      },
+      "documentation":"<p>The request was denied because you do not have permission to perform the requested operation.</p>",
+      "error":{
+        "httpStatusCode":403,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "AgentPlatform":{
+      "type":"string",
+      "enum":[
+        "WINDOWS",
+        "LINUX_RPM",
+        "LINUX_SUSE_RPM",
+        "LINUX_DEB",
+        "LINUX_SCRIPT"
+      ]
+    },
+    "ApplianceArn":{
+      "type":"string",
+      "max":256,
+      "min":0,
+      "pattern":"arn:aws[a-z0-9-]{0,30}:backup-external:[a-z0-9-]{1,30}:[0-9]{12}:appliance:[a-zA-Z0-9-]{36}"
+    },
+    "ApplianceEnvironmentType":{
+      "type":"string",
+      "enum":[
+        "EC2",
+        "VMWARE"
+      ]
+    },
+    "ApplianceHealthStatus":{
+      "type":"string",
+      "enum":[
+        "UNKNOWN",
+        "HEALTHY",
+        "WARNING",
+        "CRITICAL"
+      ]
+    },
+    "ApplianceListMember":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "ApplianceName",
+        "EnvironmentType",
+        "ApplianceManagementStatus",
+        "ApplianceOperationMode",
+        "CreatedAt"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>"
+        },
+        "ApplianceName":{
+          "shape":"String",
+          "documentation":"<p>The name of the appliance.</p>"
+        },
+        "EnvironmentType":{
+          "shape":"ApplianceEnvironmentType",
+          "documentation":"<p>The environment in which the appliance runs.</p>"
+        },
+        "ApplianceManagementStatus":{
+          "shape":"ApplianceManagementStatus",
+          "documentation":"<p>The management status of the appliance.</p>"
+        },
+        "ApplianceOperationMode":{
+          "shape":"ApplianceOperationMode",
+          "documentation":"<p>The operation mode of the appliance.</p>"
+        },
+        "HealthStatus":{
+          "shape":"ApplianceHealthStatus",
+          "documentation":"<p>The health status of the appliance.</p>"
+        },
+        "Notifications":{
+          "shape":"NotificationList",
+          "documentation":"<p>The notifications for the appliance.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the appliance was created.</p>"
+        },
+        "DeletedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the appliance was deleted.</p>"
+        },
+        "PatchedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the appliance was last patched.</p>"
+        }
+      },
+      "documentation":"<p>Contains summary information about an appliance.</p>"
+    },
+    "ApplianceListMemberList":{
+      "type":"list",
+      "member":{"shape":"ApplianceListMember"}
+    },
+    "ApplianceManagementStatus":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "AVAILABLE",
+        "DELETING",
+        "DELETED",
+        "UPDATING",
+        "DELETE_FAILED",
+        "DISCONNECTED",
+        "SUSPENDED"
+      ]
+    },
+    "ApplianceNetworkConfigurationForCreate":{
+      "type":"structure",
+      "required":[
+        "SubnetGateway",
+        "SubnetMask",
+        "DnsServers",
+        "NtpServers"
+      ],
+      "members":{
+        "SubnetGateway":{
+          "shape":"String",
+          "documentation":"<p>The subnet gateway for the appliance.</p>"
+        },
+        "SubnetMask":{
+          "shape":"String",
+          "documentation":"<p>The subnet mask for the appliance.</p>"
+        },
+        "DnsServers":{
+          "shape":"StringList",
+          "documentation":"<p>The Domain Name System (DNS) servers for the appliance.</p>"
+        },
+        "NtpServers":{
+          "shape":"StringList",
+          "documentation":"<p>The Network Time Protocol (NTP) servers for the appliance.</p>"
+        },
+        "DomainName":{
+          "shape":"String",
+          "documentation":"<p>The domain name for the appliance.</p>"
+        },
+        "SearchDomains":{
+          "shape":"StringList",
+          "documentation":"<p>The domain search list for the appliance.</p>"
+        }
+      },
+      "documentation":"<p>The network configuration for creating an appliance.</p>"
+    },
+    "ApplianceNetworkConfigurationForGetAppliance":{
+      "type":"structure",
+      "required":[
+        "SubnetGateway",
+        "SubnetMask"
+      ],
+      "members":{
+        "DomainName":{
+          "shape":"String",
+          "documentation":"<p>The domain name for the appliance.</p>"
+        },
+        "SearchDomains":{
+          "shape":"StringList",
+          "documentation":"<p>The domain search list for the appliance.</p>"
+        },
+        "DnsServers":{
+          "shape":"StringList",
+          "documentation":"<p>The Domain Name System (DNS) servers for the appliance.</p>"
+        },
+        "NtpServers":{
+          "shape":"StringList",
+          "documentation":"<p>The Network Time Protocol (NTP) servers for the appliance.</p>"
+        },
+        "SubnetGateway":{
+          "shape":"String",
+          "documentation":"<p>The subnet gateway for the appliance.</p>"
+        },
+        "SubnetMask":{
+          "shape":"String",
+          "documentation":"<p>The subnet mask for the appliance.</p>"
+        }
+      },
+      "documentation":"<p>The network configuration of an appliance.</p>"
+    },
+    "ApplianceNetworkConfigurationForUpdate":{
+      "type":"structure",
+      "members":{
+        "DomainName":{
+          "shape":"String",
+          "documentation":"<p>The domain name for the appliance.</p>"
+        },
+        "SearchDomains":{
+          "shape":"StringList",
+          "documentation":"<p>The domain search list for the appliance.</p>"
+        },
+        "DnsServers":{
+          "shape":"StringList",
+          "documentation":"<p>The Domain Name System (DNS) servers for the appliance.</p>"
+        },
+        "NtpServers":{
+          "shape":"StringList",
+          "documentation":"<p>The Network Time Protocol (NTP) servers for the appliance.</p>"
+        }
+      },
+      "documentation":"<p>The network configuration to update for an appliance.</p>"
+    },
+    "ApplianceNodeListMember":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "NodeArn",
+        "IpAddress",
+        "EnvironmentType",
+        "NodeManagementStatus",
+        "CreatedAt"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>"
+        },
+        "NodeArn":{
+          "shape":"NodeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance node.</p>"
+        },
+        "IpAddress":{
+          "shape":"String",
+          "documentation":"<p>The IP address of the appliance node.</p>"
+        },
+        "EnvironmentType":{
+          "shape":"ApplianceEnvironmentType",
+          "documentation":"<p>The environment in which the appliance runs.</p>"
+        },
+        "NodeManagementStatus":{
+          "shape":"NodeManagementStatus",
+          "documentation":"<p>The management status of the appliance node.</p>"
+        },
+        "HealthStatus":{
+          "shape":"NodeHealthStatus",
+          "documentation":"<p>The health status of the appliance node.</p>"
+        },
+        "Notifications":{
+          "shape":"NotificationList",
+          "documentation":"<p>The notifications for the appliance node.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the appliance node was created.</p>"
+        },
+        "DeletedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the appliance node was deleted.</p>"
+        },
+        "SoftwareVersion":{
+          "shape":"String",
+          "documentation":"<p>The software version of the appliance node.</p>"
+        }
+      },
+      "documentation":"<p>Contains summary information about an appliance node.</p>"
+    },
+    "ApplianceNodeListMemberList":{
+      "type":"list",
+      "member":{"shape":"ApplianceNodeListMember"}
+    },
+    "ApplianceOperationMode":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "RUNNING",
+        "PAUSED"
+      ]
+    },
+    "ApplianceOperationModeForUpdate":{
+      "type":"string",
+      "documentation":"<p>The operation mode an appliance can be set to. <code>PENDING</code> is absent because it is reached only while an appliance is being brought up, and cannot be requested.</p>",
+      "enum":[
+        "RUNNING",
+        "PAUSED"
+      ]
+    },
+    "AssociateDiskInput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "NodeArn",
+        "DiskIdentifier",
+        "DiskType"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>",
+          "location":"uri",
+          "locationName":"ApplianceArn"
+        },
+        "NodeArn":{
+          "shape":"NodeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance node.</p>",
+          "location":"uri",
+          "locationName":"NodeArn"
+        },
+        "DiskIdentifier":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the disk attached to the appliance node.</p>"
+        },
+        "DiskType":{
+          "shape":"DiskType",
+          "documentation":"<p>The type of storage provided by the disk.</p>"
+        }
+      }
+    },
+    "AssociateDiskOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "AwsTagMap":{
+      "type":"map",
+      "key":{"shape":"TagKey"},
+      "value":{"shape":"TagValue"},
+      "max":200,
+      "min":0
+    },
+    "Boolean":{
+      "type":"boolean",
+      "box":true
+    },
+    "ClientToken":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[!-~]+"
+    },
+    "ConflictException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{"shape":"String"}
+      },
+      "documentation":"<p>The request conflicts with the current state of the specified resource.</p>",
+      "error":{
+        "httpStatusCode":409,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "CreateApplianceInput":{
+      "type":"structure",
+      "required":[
+        "ApplianceName",
+        "EnvironmentType",
+        "ApplianceIamRoleArn",
+        "NodeFaultTolerance",
+        "NetworkConfiguration"
+      ],
+      "members":{
+        "ApplianceName":{
+          "shape":"String",
+          "documentation":"<p>The name of the appliance.</p>"
+        },
+        "EnvironmentType":{
+          "shape":"ApplianceEnvironmentType",
+          "documentation":"<p>The environment in which the appliance runs.</p>"
+        },
+        "ApplianceIamRoleArn":{
+          "shape":"RoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the AWS Identity and Access Management (IAM) role used by the appliance.</p>"
+        },
+        "NodeFaultTolerance":{
+          "shape":"Integer",
+          "documentation":"<p>The number of node failures that the appliance can tolerate.</p>"
+        },
+        "NetworkConfiguration":{
+          "shape":"ApplianceNetworkConfigurationForCreate",
+          "documentation":"<p>The network configuration of the appliance.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the request is idempotent.</p>",
+          "idempotencyToken":true
+        },
+        "Tags":{
+          "shape":"AwsTagMap",
+          "documentation":"<p>The tags to associate with the appliance.</p>"
+        }
+      }
+    },
+    "CreateApplianceOutput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "CreatedAt",
+        "ActivationToken",
+        "ActivationTokenExpiresAt"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the appliance was created.</p>"
+        },
+        "Image":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The appliance image to deploy: the Amazon Machine Image (AMI) ID for an <code>EC2</code> appliance, or the URL to download the Open Virtual Appliance (OVA) image for a <code>VMWARE</code> appliance.</p>"
+        },
+        "AwsOvaImageRootCertificateDownloadUrl":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The URL to download the root certificate for the appliance's Open Virtual Appliance (OVA) image.</p>"
+        },
+        "ActivationToken":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The token used to activate the appliance.</p>"
+        },
+        "ActivationTokenExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the activation token expires.</p>"
+        }
+      }
+    },
+    "CreateResourceProviderInput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "ProviderConfiguration",
+        "ProviderType",
+        "TargetConfiguration"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>"
+        },
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the request is idempotent.</p>",
+          "idempotencyToken":true
+        },
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the resource provider.</p>"
+        },
+        "ProviderConfiguration":{
+          "shape":"ResourceProviderConfiguration",
+          "documentation":"<p>The configuration of the resource provider.</p>"
+        },
+        "ProviderType":{
+          "shape":"ResourceProviderType",
+          "documentation":"<p>The type of resource provider.</p>"
+        },
+        "SecretConfigurationArn":{
+          "shape":"SecretConfigurationArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the AWS Secrets Manager secret used to access the resource provider.</p>"
+        },
+        "Tags":{
+          "shape":"AwsTagMap",
+          "documentation":"<p>The tags to associate with the resource provider.</p>"
+        },
+        "TargetConfiguration":{
+          "shape":"ResourceTargetConfigurations",
+          "documentation":"<p>The default backup configurations for the resource provider's resource targets, by target type.</p>"
+        },
+        "TargetTagsOnCreate":{
+          "shape":"ResourceTargetTagsOnCreate",
+          "documentation":"<p>The tags to apply when the resource provider's resource targets are created.</p>"
+        },
+        "TargetTagKeysToSync":{
+          "shape":"ResourceTargetTagKeyToSyncList",
+          "documentation":"<p>The tag keys whose values are synchronized from external resources to their resource targets.</p>"
+        },
+        "AutoDeleteNotFoundTargetsAfterDays":{
+          "shape":"CreateResourceProviderInputAutoDeleteNotFoundTargetsAfterDaysInteger",
+          "documentation":"<p>The number of days after which resource targets with a status of <code>NOT_FOUND</code> are automatically deleted.</p>"
+        }
+      }
+    },
+    "CreateResourceProviderInputAutoDeleteNotFoundTargetsAfterDaysInteger":{
+      "type":"integer",
+      "box":true,
+      "min":0
+    },
+    "CreateResourceProviderOutput":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"ResourceProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource provider.</p>"
+        }
+      }
+    },
+    "DeleteApplianceInput":{
+      "type":"structure",
+      "required":["ApplianceArn"],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>",
+          "location":"uri",
+          "locationName":"ApplianceArn"
+        },
+        "Force":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to delete the appliance without waiting for the appliance to confirm the deletion. You can force deletion only when the appliance management status is <code>DISCONNECTED</code> or <code>DELETE_FAILED</code>.</p>",
+          "location":"querystring",
+          "locationName":"force"
+        }
+      }
+    },
+    "DeleteApplianceOutput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "ApplianceManagementStatus"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>"
+        },
+        "ApplianceManagementStatus":{
+          "shape":"ApplianceManagementStatus",
+          "documentation":"<p>The management status of the appliance.</p>"
+        }
+      }
+    },
+    "DeleteNodeInput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "NodeArn"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>",
+          "location":"uri",
+          "locationName":"ApplianceArn"
+        },
+        "NodeArn":{
+          "shape":"NodeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance node.</p>",
+          "location":"uri",
+          "locationName":"NodeArn"
+        }
+      }
+    },
+    "DeleteNodeOutput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "NodeArn",
+        "NodeManagementStatus"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>"
+        },
+        "NodeArn":{
+          "shape":"NodeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance node.</p>"
+        },
+        "NodeManagementStatus":{
+          "shape":"NodeManagementStatus",
+          "documentation":"<p>The management status of the appliance node.</p>"
+        }
+      }
+    },
+    "DeleteResourceProviderInput":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"ResourceProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource provider.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        }
+      }
+    },
+    "DeleteResourceProviderOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "DeleteResourceTargetInput":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"ResourceTargetArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource target.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        }
+      }
+    },
+    "DeleteResourceTargetOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "DiskStatus":{
+      "type":"string",
+      "enum":[
+        "AVAILABLE",
+        "ASSOCIATED"
+      ]
+    },
+    "DiskSummaryList":{
+      "type":"list",
+      "member":{"shape":"ListDisksDiskSummary"}
+    },
+    "DiskType":{
+      "type":"string",
+      "enum":[
+        "DATA",
+        "METADATA"
+      ]
+    },
+    "Double":{
+      "type":"double",
+      "box":true
+    },
+    "Endpoint":{
+      "type":"string",
+      "documentation":"<p>A network endpoint used to connect to a resource — can be an IP address, hostname, or FQDN. IPv6 addresses are unbracketed. Ports are not allowed. Max length of 253 as per RFC 1035.</p>",
+      "max":253,
+      "min":1,
+      "pattern":"[a-zA-Z0-9._:-]+"
+    },
+    "GetActivationCredentialsInput":{
+      "type":"structure",
+      "required":["ApplianceArn"],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>",
+          "location":"uri",
+          "locationName":"ApplianceArn"
+        }
+      }
+    },
+    "GetActivationCredentialsOutput":{
+      "type":"structure",
+      "required":[
+        "ActivationTokenExpiresAt",
+        "ActivationToken"
+      ],
+      "members":{
+        "Image":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The appliance image to deploy: the Amazon Machine Image (AMI) ID for an <code>EC2</code> appliance, or the URL to download the Open Virtual Appliance (OVA) image for a <code>VMWARE</code> appliance.</p>"
+        },
+        "AwsOvaImageRootCertificateDownloadUrl":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The URL to download the root certificate for the appliance's Open Virtual Appliance (OVA) image.</p>"
+        },
+        "ActivationTokenExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the activation token expires.</p>"
+        },
+        "ActivationToken":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The token used to activate the appliance.</p>"
+        }
+      }
+    },
+    "GetAgentDownloadInput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "Platform"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>",
+          "location":"uri",
+          "locationName":"ApplianceArn"
+        },
+        "Platform":{
+          "shape":"AgentPlatform",
+          "documentation":"<p>The platform and installation format for the agent download.</p>",
+          "location":"querystring",
+          "locationName":"platform"
+        }
+      }
+    },
+    "GetAgentDownloadOutput":{
+      "type":"structure",
+      "required":[
+        "AgentDownloadUrl",
+        "AgentVersion"
+      ],
+      "members":{
+        "AgentDownloadUrl":{
+          "shape":"SensitiveString",
+          "documentation":"<p>The URL to download the agent installer.</p>"
+        },
+        "AgentVersion":{
+          "shape":"String",
+          "documentation":"<p>The version of the agent available for download.</p>"
+        },
+        "SigningCertificateDownloadUrl":{
+          "shape":"SensitiveString",
+          "documentation":"<p>Public URL of the certificate that signed the installer.</p>"
+        },
+        "AgentCertificateBundleDownloadUrl":{
+          "shape":"SensitiveString",
+          "documentation":"<p>Presigned URL for this appliance's agent certificate bundle, passed to the agent installer. Valid for 15 minutes.</p>"
+        }
+      }
+    },
+    "GetAgentUpgradeSettingsInput":{
+      "type":"structure",
+      "required":["ApplianceArn"],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>",
+          "location":"uri",
+          "locationName":"ApplianceArn"
+        }
+      }
+    },
+    "GetAgentUpgradeSettingsOutput":{
+      "type":"structure",
+      "required":["EnableAutoUpgrade"],
+      "members":{
+        "EnableAutoUpgrade":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether automatic agent upgrades are enabled for the appliance.</p>"
+        },
+        "StartHourUtc":{"shape":"HourOfDayUtc"},
+        "EndHourUtc":{"shape":"HourOfDayUtc"}
+      }
+    },
+    "GetApplianceInput":{
+      "type":"structure",
+      "required":["ApplianceArn"],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>",
+          "location":"uri",
+          "locationName":"ApplianceArn"
+        }
+      }
+    },
+    "GetApplianceOutput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "ApplianceName",
+        "EnvironmentType",
+        "ApplianceIamRoleArn",
+        "NodeFaultTolerance",
+        "NetworkConfiguration",
+        "ApplianceManagementStatus",
+        "ApplianceOperationMode",
+        "CreatedAt"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>"
+        },
+        "ApplianceName":{
+          "shape":"String",
+          "documentation":"<p>The name of the appliance.</p>"
+        },
+        "EnvironmentType":{
+          "shape":"ApplianceEnvironmentType",
+          "documentation":"<p>The environment in which the appliance runs.</p>"
+        },
+        "ApplianceIamRoleArn":{
+          "shape":"RoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the AWS Identity and Access Management (IAM) role used by the appliance.</p>"
+        },
+        "NodeFaultTolerance":{
+          "shape":"Integer",
+          "documentation":"<p>The number of node failures that the appliance can tolerate.</p>"
+        },
+        "NetworkConfiguration":{
+          "shape":"ApplianceNetworkConfigurationForGetAppliance",
+          "documentation":"<p>The network configuration of the appliance.</p>"
+        },
+        "ApplianceManagementStatus":{
+          "shape":"ApplianceManagementStatus",
+          "documentation":"<p>The management status of the appliance.</p>"
+        },
+        "ApplianceOperationMode":{
+          "shape":"ApplianceOperationMode",
+          "documentation":"<p>The operation mode of the appliance.</p>"
+        },
+        "HealthStatus":{
+          "shape":"ApplianceHealthStatus",
+          "documentation":"<p>The health status of the appliance.</p>"
+        },
+        "Notifications":{
+          "shape":"NotificationList",
+          "documentation":"<p>The notifications for the appliance.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the appliance was created.</p>"
+        },
+        "DeletedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the appliance was deleted.</p>"
+        },
+        "PatchedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the appliance was last patched.</p>"
+        },
+        "SoftwareVersion":{
+          "shape":"String",
+          "documentation":"<p>The software version of the appliance.</p>"
+        },
+        "Tags":{
+          "shape":"AwsTagMap",
+          "documentation":"<p>The tags associated with the resource.</p>"
+        }
+      }
+    },
+    "GetApplianceSizingRecommendationInput":{
+      "type":"structure",
+      "required":[
+        "Workloads",
+        "ProjectionYears",
+        "NodeType"
+      ],
+      "members":{
+        "Workloads":{
+          "shape":"SizingWorkloadList",
+          "documentation":"<p>The workloads for which to calculate appliance sizing recommendations.</p>"
+        },
+        "ProjectionYears":{
+          "shape":"GetApplianceSizingRecommendationInputProjectionYearsInteger",
+          "documentation":"<p>The number of years for which to calculate appliance sizing projections.</p>"
+        },
+        "NodeFaultTolerance":{
+          "shape":"GetApplianceSizingRecommendationInputNodeFaultToleranceInteger",
+          "documentation":"<p>The number of node failures that the appliance can tolerate.</p>"
+        },
+        "NodeType":{
+          "shape":"SizingNodeType",
+          "documentation":"<p>The type of appliance node to use in the sizing calculation.</p>"
+        }
+      }
+    },
+    "GetApplianceSizingRecommendationInputNodeFaultToleranceInteger":{
+      "type":"integer",
+      "box":true,
+      "max":2,
+      "min":1
+    },
+    "GetApplianceSizingRecommendationInputProjectionYearsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":5,
+      "min":1
+    },
+    "GetApplianceSizingRecommendationOutput":{
+      "type":"structure",
+      "required":["Projections"],
+      "members":{
+        "Projections":{
+          "shape":"SizingProjectionList",
+          "documentation":"<p>The yearly appliance sizing projections for the specified workloads.</p>"
+        }
+      }
+    },
+    "GetNodeInput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "NodeArn"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>",
+          "location":"uri",
+          "locationName":"ApplianceArn"
+        },
+        "NodeArn":{
+          "shape":"NodeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance node.</p>",
+          "location":"uri",
+          "locationName":"NodeArn"
+        }
+      }
+    },
+    "GetNodeOutput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "NodeArn",
+        "IpAddress",
+        "EnvironmentType",
+        "NodeManagementStatus",
+        "CreatedAt"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>"
+        },
+        "NodeArn":{
+          "shape":"NodeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance node.</p>"
+        },
+        "IpAddress":{
+          "shape":"String",
+          "documentation":"<p>The IP address of the appliance node.</p>"
+        },
+        "EnvironmentType":{
+          "shape":"ApplianceEnvironmentType",
+          "documentation":"<p>The environment in which the appliance runs.</p>"
+        },
+        "NodeManagementStatus":{
+          "shape":"NodeManagementStatus",
+          "documentation":"<p>The management status of the appliance node.</p>"
+        },
+        "HealthStatus":{
+          "shape":"NodeHealthStatus",
+          "documentation":"<p>The health status of the appliance node.</p>"
+        },
+        "Notifications":{
+          "shape":"NotificationList",
+          "documentation":"<p>The notifications for the appliance node.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the appliance node was created.</p>"
+        },
+        "DeletedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the appliance node was deleted.</p>"
+        },
+        "SoftwareVersion":{
+          "shape":"String",
+          "documentation":"<p>The software version of the appliance node.</p>"
+        },
+        "Tags":{
+          "shape":"AwsTagMap",
+          "documentation":"<p>The tags associated with the resource.</p>"
+        }
+      }
+    },
+    "GetResourceProviderInput":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"ResourceProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource provider.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        }
+      }
+    },
+    "GetResourceProviderOutput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "Arn",
+        "CreatedAt",
+        "ProviderConfiguration",
+        "ProviderType",
+        "Status",
+        "TargetConfiguration"
+      ],
+      "members":{
+        "AgentComplianceStatus":{
+          "shape":"ResourceProviderAgentComplianceStatus",
+          "documentation":"<p>The compliance status of the resource provider's agent version.</p>"
+        },
+        "AgentUpgradeStatus":{
+          "shape":"ResourceProviderAgentUpgradeStatus",
+          "documentation":"<p>The status of the resource provider's agent upgrade.</p>"
+        },
+        "AgentUpgradeStatusMessage":{
+          "shape":"String",
+          "documentation":"<p>The message describing the status of the resource provider's agent upgrade.</p>"
+        },
+        "AgentVersionCurrent":{
+          "shape":"String",
+          "documentation":"<p>The current version of the resource provider's agent.</p>"
+        },
+        "AgentVersionLatest":{
+          "shape":"String",
+          "documentation":"<p>The latest version of the agent available for the resource provider.</p>"
+        },
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>"
+        },
+        "Arn":{
+          "shape":"ResourceProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource provider.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource provider was created.</p>"
+        },
+        "LastSyncStartedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource provider's most recent synchronization started.</p>"
+        },
+        "LastSyncCompletedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource provider's most recent synchronization completed.</p>"
+        },
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the resource provider.</p>"
+        },
+        "ProviderConfiguration":{
+          "shape":"ResourceProviderConfiguration",
+          "documentation":"<p>The configuration of the resource provider.</p>"
+        },
+        "ProviderMetadata":{
+          "shape":"ResourceProviderMetadata",
+          "documentation":"<p>The metadata describing the resource provider.</p>"
+        },
+        "ProviderType":{
+          "shape":"ResourceProviderType",
+          "documentation":"<p>The type of resource provider.</p>"
+        },
+        "SecretConfigurationArn":{
+          "shape":"SecretConfigurationArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the AWS Secrets Manager secret used to access the resource provider.</p>"
+        },
+        "Status":{
+          "shape":"ResourceProviderStatus",
+          "documentation":"<p>The status of the resource provider.</p>"
+        },
+        "StatusMessage":{
+          "shape":"String",
+          "documentation":"<p>The message describing the status of the resource provider.</p>"
+        },
+        "TargetConfiguration":{
+          "shape":"ResourceTargetConfigurations",
+          "documentation":"<p>The default backup configurations for the resource provider's resource targets, by target type.</p>"
+        },
+        "TargetTagsOnCreate":{
+          "shape":"ResourceTargetTagsOnCreate",
+          "documentation":"<p>The tags to apply when the resource provider's resource targets are created.</p>"
+        },
+        "TargetTagKeysToSync":{
+          "shape":"ResourceTargetTagKeyToSyncList",
+          "documentation":"<p>The tag keys whose values are synchronized from external resources to their resource targets.</p>"
+        },
+        "AutoDeleteNotFoundTargetsAfterDays":{
+          "shape":"Integer",
+          "documentation":"<p>The number of days after which resource targets with a status of <code>NOT_FOUND</code> are automatically deleted.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource provider was last updated.</p>"
+        }
+      }
+    },
+    "GetResourceTargetInput":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"ResourceTargetArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource target.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        }
+      }
+    },
+    "GetResourceTargetOutput":{
+      "type":"structure",
+      "required":[
+        "Arn",
+        "CreatedAt",
+        "ProviderArn",
+        "ProviderType",
+        "Status",
+        "TargetConfigurationSource",
+        "TargetType"
+      ],
+      "members":{
+        "Arn":{
+          "shape":"ResourceTargetArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource target.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource target was created.</p>"
+        },
+        "ExternalIdentifier":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the resource target in the external system.</p>"
+        },
+        "ExternalName":{
+          "shape":"String",
+          "documentation":"<p>The name of the resource target in the external system.</p>"
+        },
+        "LastSyncedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource target was last synchronized with its resource provider.</p>"
+        },
+        "Name":{
+          "shape":"String",
+          "documentation":"<p>The name of the resource target.</p>"
+        },
+        "ProviderArn":{
+          "shape":"ResourceProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource target's provider.</p>"
+        },
+        "ProviderType":{
+          "shape":"ResourceProviderType",
+          "documentation":"<p>The type of resource provider.</p>"
+        },
+        "Status":{
+          "shape":"ResourceTargetStatus",
+          "documentation":"<p>The status of the resource target.</p>"
+        },
+        "StatusMessage":{
+          "shape":"String",
+          "documentation":"<p>The message describing the status of the resource target.</p>"
+        },
+        "TargetConfiguration":{
+          "shape":"ResourceTargetConfiguration",
+          "documentation":"<p>The backup configuration for the resource target.</p>"
+        },
+        "TargetConfigurationSource":{
+          "shape":"ResourceTargetConfigurationSource",
+          "documentation":"<p>The source of the resource target's backup configuration.</p>"
+        },
+        "TargetMetadata":{
+          "shape":"ResourceTargetMetadata",
+          "documentation":"<p>The metadata describing the resource target.</p>"
+        },
+        "TargetType":{
+          "shape":"ResourceTargetType",
+          "documentation":"<p>The type of resource target.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource target was last updated.</p>"
+        }
+      }
+    },
+    "HostName":{
+      "type":"string",
+      "documentation":"<p>Hostname of a machine — either an unqualified short name (e.g., &quot;host-01&quot;) or a fully qualified domain name (FQDN, e.g., &quot;host-01.example.com&quot;). Max length of 253 as per RFC 1035.</p>",
+      "max":253,
+      "min":1,
+      "pattern":"[a-zA-Z0-9._-]+"
+    },
+    "HourOfDayUtc":{
+      "type":"integer",
+      "documentation":"<p>Hour of day in UTC (0-23 inclusive).</p>",
+      "box":true,
+      "max":23,
+      "min":0
+    },
+    "Integer":{
+      "type":"integer",
+      "box":true
+    },
+    "InternalServerException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{"shape":"String"}
+      },
+      "documentation":"<p>The request failed because of an internal server error.</p>",
+      "error":{"httpStatusCode":500},
+      "exception":true,
+      "fault":true,
+      "retryable":{"throttling":false}
+    },
+    "ListAppliancesInput":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"ListAppliancesInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return in a single response.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call to retrieve the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListAppliancesInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListAppliancesOutput":{
+      "type":"structure",
+      "required":["Appliances"],
+      "members":{
+        "Appliances":{
+          "shape":"ApplianceListMemberList",
+          "documentation":"<p>The list of appliance summaries.</p>"
+        },
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>The token to use to retrieve the next page of results. If there are no additional results, this value is not returned.</p>"
+        }
+      }
+    },
+    "ListDisksDiskSummary":{
+      "type":"structure",
+      "required":[
+        "DiskIdentifier",
+        "DevicePath",
+        "SizeInBytes",
+        "Status"
+      ],
+      "members":{
+        "DiskIdentifier":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the disk attached to the appliance node.</p>"
+        },
+        "DevicePath":{
+          "shape":"String",
+          "documentation":"<p>The device path of the disk on the appliance node.</p>"
+        },
+        "SizeInBytes":{
+          "shape":"Long",
+          "documentation":"<p>The size of the disk, in bytes.</p>"
+        },
+        "Status":{
+          "shape":"DiskStatus",
+          "documentation":"<p>The association status of the disk.</p>"
+        },
+        "AssociatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the disk was associated with the appliance node.</p>"
+        },
+        "DiskType":{
+          "shape":"DiskType",
+          "documentation":"<p>The type of storage provided by the disk.</p>"
+        }
+      },
+      "documentation":"<p>Contains information about a disk attached to an appliance node.</p>"
+    },
+    "ListDisksInput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "NodeArn"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>",
+          "location":"uri",
+          "locationName":"ApplianceArn"
+        },
+        "NodeArn":{
+          "shape":"NodeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance node.</p>",
+          "location":"uri",
+          "locationName":"NodeArn"
+        },
+        "MaxResults":{
+          "shape":"Integer",
+          "documentation":"<p>The maximum number of results to return in a single response.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call to retrieve the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListDisksOutput":{
+      "type":"structure",
+      "required":["Disks"],
+      "members":{
+        "Disks":{
+          "shape":"DiskSummaryList",
+          "documentation":"<p>The list of disks attached to the appliance node.</p>"
+        },
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>The token to use to retrieve the next page of results. If there are no additional results, this value is not returned.</p>"
+        }
+      }
+    },
+    "ListNodesInput":{
+      "type":"structure",
+      "required":["ApplianceArn"],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>",
+          "location":"uri",
+          "locationName":"ApplianceArn"
+        },
+        "MaxResults":{
+          "shape":"ListNodesInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return in a single response.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call to retrieve the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListNodesInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListNodesOutput":{
+      "type":"structure",
+      "required":["Nodes"],
+      "members":{
+        "Nodes":{
+          "shape":"ApplianceNodeListMemberList",
+          "documentation":"<p>The list of nodes belonging to the appliance.</p>"
+        },
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>The token to use to retrieve the next page of results. If there are no additional results, this value is not returned.</p>"
+        }
+      }
+    },
+    "ListResourceProvidersInput":{
+      "type":"structure",
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance by which to filter the results.</p>",
+          "location":"querystring",
+          "locationName":"applianceArn"
+        },
+        "MaxResults":{
+          "shape":"ListResourceProvidersInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return in a single response.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call to retrieve the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        },
+        "ResourceProviderType":{
+          "shape":"ResourceProviderType",
+          "documentation":"<p>The resource provider type by which to filter the results.</p>",
+          "location":"querystring",
+          "locationName":"resourceProviderType"
+        }
+      }
+    },
+    "ListResourceProvidersInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListResourceProvidersOutput":{
+      "type":"structure",
+      "required":["Items"],
+      "members":{
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>The token to use to retrieve the next page of results. If there are no additional results, this value is not returned.</p>"
+        },
+        "Items":{
+          "shape":"ResourceProviderList",
+          "documentation":"<p>The list of resource provider summaries.</p>"
+        }
+      }
+    },
+    "ListResourceTargetsInput":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"ListResourceTargetsInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return in a single response.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token returned by a previous call to retrieve the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        },
+        "ResourceProviderArn":{
+          "shape":"ResourceProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource provider by which to filter the results.</p>",
+          "location":"querystring",
+          "locationName":"resourceProviderArn"
+        },
+        "ResourceTargetType":{
+          "shape":"ResourceTargetType",
+          "documentation":"<p>The resource target type by which to filter the results.</p>",
+          "location":"querystring",
+          "locationName":"resourceTargetType"
+        }
+      }
+    },
+    "ListResourceTargetsInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListResourceTargetsOutput":{
+      "type":"structure",
+      "required":["Items"],
+      "members":{
+        "Items":{
+          "shape":"ResourceTargetList",
+          "documentation":"<p>The list of resource target summaries.</p>"
+        },
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>The token to use to retrieve the next page of results. If there are no additional results, this value is not returned.</p>"
+        }
+      }
+    },
+    "ListTagsInput":{
+      "type":"structure",
+      "required":["ResourceArn"],
+      "members":{
+        "ResourceArn":{
+          "shape":"TaggableResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource.</p>",
+          "location":"uri",
+          "locationName":"ResourceArn"
+        }
+      }
+    },
+    "ListTagsOutput":{
+      "type":"structure",
+      "required":["Tags"],
+      "members":{
+        "Tags":{
+          "shape":"AwsTagMap",
+          "documentation":"<p>The tags associated with the resource.</p>"
+        }
+      }
+    },
+    "Long":{
+      "type":"long",
+      "box":true
+    },
+    "MoId":{
+      "type":"string",
+      "documentation":"<p>VMware managed object ID (e.g., <code>host-1</code>, <code>vm-1</code>, etc.)</p>",
+      "max":32,
+      "min":1,
+      "pattern":"[a-zA-Z0-9-]+"
+    },
+    "MssqlDatabaseRecoveryModel":{
+      "type":"string",
+      "enum":[
+        "SIMPLE",
+        "FULL",
+        "BULK_LOGGED"
+      ]
+    },
+    "NasProtocol":{
+      "type":"string",
+      "enum":[
+        "NFS_3",
+        "NFS_4_1",
+        "SMB"
+      ]
+    },
+    "NextToken":{
+      "type":"string",
+      "max":5000,
+      "min":1,
+      "pattern":"[!-~]+"
+    },
+    "NodeArn":{
+      "type":"string",
+      "max":256,
+      "min":0,
+      "pattern":"arn:aws[a-z0-9-]{0,30}:backup-external:[a-z0-9-]{1,30}:[0-9]{12}:appliance-node:[a-zA-Z0-9-]{36}"
+    },
+    "NodeArnList":{
+      "type":"list",
+      "member":{"shape":"NodeArn"}
+    },
+    "NodeHealthStatus":{
+      "type":"string",
+      "enum":[
+        "UNKNOWN",
+        "HEALTHY",
+        "WARNING",
+        "CRITICAL"
+      ]
+    },
+    "NodeManagementStatus":{
+      "type":"string",
+      "enum":[
+        "PENDING_VERIFICATION",
+        "PENDING_NODE_ADDITION",
+        "AVAILABLE",
+        "FAILED",
+        "UPDATING",
+        "DELETING",
+        "DELETED"
+      ]
+    },
+    "Notification":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"NotificationMessageString",
+          "documentation":"<p>The notification message.</p>"
+        }
+      },
+      "documentation":"<p>Contains a notification about an appliance or node.</p>"
+    },
+    "NotificationList":{
+      "type":"list",
+      "member":{"shape":"Notification"},
+      "max":50,
+      "min":0
+    },
+    "NotificationMessageString":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "PutAgentUpgradeSettingsInput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "EnableAutoUpgrade"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>",
+          "location":"uri",
+          "locationName":"ApplianceArn"
+        },
+        "EnableAutoUpgrade":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether automatic agent upgrades are enabled for the appliance.</p>"
+        },
+        "StartHourUtc":{"shape":"HourOfDayUtc"},
+        "EndHourUtc":{"shape":"HourOfDayUtc"}
+      }
+    },
+    "PutAgentUpgradeSettingsOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "ResourceName":{
+      "type":"string",
+      "max":64,
+      "min":0,
+      "pattern":"[\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*"
+    },
+    "ResourceNotFoundException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{"shape":"String"}
+      },
+      "documentation":"<p>The specified resource was not found.</p>",
+      "error":{
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ResourceProviderAgentComplianceStatus":{
+      "type":"string",
+      "enum":[
+        "NON_COMPLIANT",
+        "UP_TO_DATE",
+        "UPGRADE_AVAILABLE"
+      ]
+    },
+    "ResourceProviderAgentUpgradeStatus":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "RUNNING",
+        "COMPLETED",
+        "FAILED"
+      ]
+    },
+    "ResourceProviderArn":{
+      "type":"string",
+      "max":256,
+      "min":0,
+      "pattern":"arn:aws[a-z0-9-]{0,30}:backup-external:[a-z0-9-]{1,30}:[0-9]{12}:resource-provider:[a-z0-9-]{1,30}/[a-z0-9]{1,36}"
+    },
+    "ResourceProviderConfiguration":{
+      "type":"structure",
+      "members":{
+        "MssqlServer":{
+          "shape":"ResourceProviderConfigurationForMssqlServer",
+          "documentation":"<p>The configuration for a Microsoft SQL Server.</p>"
+        },
+        "NasShare":{
+          "shape":"ResourceProviderConfigurationForNasShare",
+          "documentation":"<p>The configuration for a network-attached storage (NAS) share.</p>"
+        },
+        "OracledbServer":{
+          "shape":"ResourceProviderConfigurationForOracledbServer",
+          "documentation":"<p>The configuration for an Oracle database server.</p>"
+        },
+        "OracledbCluster":{
+          "shape":"ResourceProviderConfigurationForOracledbCluster",
+          "documentation":"<p>The configuration for an Oracle database cluster.</p>"
+        },
+        "ServerHost":{
+          "shape":"ResourceProviderConfigurationForServerHost",
+          "documentation":"<p>The configuration for a server host.</p>"
+        },
+        "VmwareEsxi":{
+          "shape":"ResourceProviderConfigurationForVmwareEsxi",
+          "documentation":"<p>The configuration for a VMware ESXi host.</p>"
+        },
+        "VmwareVcenter":{
+          "shape":"ResourceProviderConfigurationForVmwareVcenter",
+          "documentation":"<p>The configuration for a VMware vCenter Server.</p>"
+        }
+      },
+      "documentation":"<p>The configuration for a resource provider, according to its type.</p>",
+      "union":true
+    },
+    "ResourceProviderConfigurationForMssqlServer":{
+      "type":"structure",
+      "required":["Endpoint"],
+      "members":{
+        "Endpoint":{"shape":"Endpoint"}
+      },
+      "documentation":"<p>The configuration for a Microsoft SQL Server.</p>"
+    },
+    "ResourceProviderConfigurationForNasShare":{
+      "type":"structure",
+      "required":[
+        "SharePath",
+        "Protocol"
+      ],
+      "members":{
+        "SharePath":{
+          "shape":"ResourceProviderConfigurationForNasShareSharePathString",
+          "documentation":"<p>NAS share path (e.g., &quot;10.0.0.1:/nfs_share&quot; or &quot;//10.0.0.1/smb_share&quot;).</p>"
+        },
+        "Protocol":{
+          "shape":"NasProtocol",
+          "documentation":"<p>The network protocol used to access the network-attached storage (NAS) share.</p>"
+        }
+      },
+      "documentation":"<p>The configuration for a network-attached storage (NAS) share.</p>"
+    },
+    "ResourceProviderConfigurationForNasShareSharePathString":{
+      "type":"string",
+      "max":512,
+      "min":1
+    },
+    "ResourceProviderConfigurationForOracledbCluster":{
+      "type":"structure",
+      "required":["Endpoint"],
+      "members":{
+        "AlternativeEndpoint":{
+          "shape":"Endpoint",
+          "documentation":"<p>Alternative endpoint used if the SCAN endpoint is not directly reachable.</p>"
+        },
+        "Endpoint":{
+          "shape":"Endpoint",
+          "documentation":"<p>SCAN endpoint used to connect to the cluster.</p>"
+        }
+      },
+      "documentation":"<p>The configuration for an Oracle database cluster.</p>"
+    },
+    "ResourceProviderConfigurationForOracledbServer":{
+      "type":"structure",
+      "required":["Endpoint"],
+      "members":{
+        "Endpoint":{"shape":"Endpoint"}
+      },
+      "documentation":"<p>The configuration for an Oracle database server.</p>"
+    },
+    "ResourceProviderConfigurationForServerHost":{
+      "type":"structure",
+      "required":["Endpoint"],
+      "members":{
+        "Endpoint":{"shape":"Endpoint"}
+      },
+      "documentation":"<p>The configuration for a server host.</p>"
+    },
+    "ResourceProviderConfigurationForVmwareEsxi":{
+      "type":"structure",
+      "required":["Endpoint"],
+      "members":{
+        "Endpoint":{"shape":"Endpoint"},
+        "MaxConcurrentStreamsPerDatastore":{
+          "shape":"ResourceProviderConfigurationForVmwareEsxiMaxConcurrentStreamsPerDatastoreInteger",
+          "documentation":"<p>Maximum number of concurrent backup streams per datastore.</p>"
+        },
+        "MinFreeDatastoreSpaceForBackupPercentage":{
+          "shape":"ResourceProviderConfigurationForVmwareEsxiMinFreeDatastoreSpaceForBackupPercentageDouble",
+          "documentation":"<p>Minimum percentage of free datastore space required for a backup to proceed. Only one of percentage or GB may be passed.</p>"
+        },
+        "MinFreeDatastoreSpaceForBackupGB":{
+          "shape":"ResourceProviderConfigurationForVmwareEsxiMinFreeDatastoreSpaceForBackupGBDouble",
+          "documentation":"<p>Minimum GB of free datastore space required for a backup to proceed. Only one of percentage or GB may be passed.</p>"
+        }
+      },
+      "documentation":"<p>The configuration for a VMware ESXi host.</p>"
+    },
+    "ResourceProviderConfigurationForVmwareEsxiMaxConcurrentStreamsPerDatastoreInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
+    },
+    "ResourceProviderConfigurationForVmwareEsxiMinFreeDatastoreSpaceForBackupGBDouble":{
+      "type":"double",
+      "box":true,
+      "min":0
+    },
+    "ResourceProviderConfigurationForVmwareEsxiMinFreeDatastoreSpaceForBackupPercentageDouble":{
+      "type":"double",
+      "box":true,
+      "max":100,
+      "min":0
+    },
+    "ResourceProviderConfigurationForVmwareVcenter":{
+      "type":"structure",
+      "required":["Endpoint"],
+      "members":{
+        "Endpoint":{"shape":"Endpoint"},
+        "MaxConcurrentStreamsPerDatastore":{
+          "shape":"ResourceProviderConfigurationForVmwareVcenterMaxConcurrentStreamsPerDatastoreInteger",
+          "documentation":"<p>Maximum number of concurrent backup streams per datastore.</p>"
+        },
+        "MinFreeDatastoreSpaceForBackupPercentage":{
+          "shape":"ResourceProviderConfigurationForVmwareVcenterMinFreeDatastoreSpaceForBackupPercentageDouble",
+          "documentation":"<p>Minimum percentage of free datastore space required for a backup to proceed. Only one of percentage or GB may be passed.</p>"
+        },
+        "MinFreeDatastoreSpaceForBackupGB":{
+          "shape":"ResourceProviderConfigurationForVmwareVcenterMinFreeDatastoreSpaceForBackupGBDouble",
+          "documentation":"<p>Minimum GB of free datastore space required for a backup to proceed. Only one of percentage or GB may be passed.</p>"
+        },
+        "MaxConcurrentVmBackups":{
+          "shape":"ResourceProviderConfigurationForVmwareVcenterMaxConcurrentVmBackupsInteger",
+          "documentation":"<p>Maximum number of VMs that can be backed up concurrently from a vCenter.</p>"
+        }
+      },
+      "documentation":"<p>The configuration for a VMware vCenter Server.</p>"
+    },
+    "ResourceProviderConfigurationForVmwareVcenterMaxConcurrentStreamsPerDatastoreInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
+    },
+    "ResourceProviderConfigurationForVmwareVcenterMaxConcurrentVmBackupsInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
+    },
+    "ResourceProviderConfigurationForVmwareVcenterMinFreeDatastoreSpaceForBackupGBDouble":{
+      "type":"double",
+      "box":true,
+      "min":0
+    },
+    "ResourceProviderConfigurationForVmwareVcenterMinFreeDatastoreSpaceForBackupPercentageDouble":{
+      "type":"double",
+      "box":true,
+      "max":100,
+      "min":0
+    },
+    "ResourceProviderList":{
+      "type":"list",
+      "member":{"shape":"ResourceProviderListItem"}
+    },
+    "ResourceProviderListItem":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "Arn",
+        "CreatedAt",
+        "ProviderType",
+        "Status"
+      ],
+      "members":{
+        "AgentComplianceStatus":{
+          "shape":"ResourceProviderAgentComplianceStatus",
+          "documentation":"<p>The compliance status of the resource provider's agent version.</p>"
+        },
+        "AgentUpgradeStatus":{
+          "shape":"ResourceProviderAgentUpgradeStatus",
+          "documentation":"<p>The status of the resource provider's agent upgrade.</p>"
+        },
+        "AgentUpgradeStatusMessage":{
+          "shape":"String",
+          "documentation":"<p>The message describing the status of the resource provider's agent upgrade.</p>"
+        },
+        "AgentVersionCurrent":{
+          "shape":"String",
+          "documentation":"<p>The current version of the resource provider's agent.</p>"
+        },
+        "AgentVersionLatest":{
+          "shape":"String",
+          "documentation":"<p>The latest version of the agent available for the resource provider.</p>"
+        },
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>"
+        },
+        "Arn":{
+          "shape":"ResourceProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource provider.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource provider was created.</p>"
+        },
+        "LastSyncStartedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource provider's most recent synchronization started.</p>"
+        },
+        "LastSyncCompletedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource provider's most recent synchronization completed.</p>"
+        },
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the resource provider.</p>"
+        },
+        "ProviderType":{
+          "shape":"ResourceProviderType",
+          "documentation":"<p>The type of resource provider.</p>"
+        },
+        "SecretConfigurationArn":{
+          "shape":"SecretConfigurationArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the AWS Secrets Manager secret used to access the resource provider.</p>"
+        },
+        "Status":{
+          "shape":"ResourceProviderStatus",
+          "documentation":"<p>The status of the resource provider.</p>"
+        },
+        "StatusMessage":{
+          "shape":"String",
+          "documentation":"<p>The message describing the status of the resource provider.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource provider was last updated.</p>"
+        }
+      },
+      "documentation":"<p>Contains summary information about a resource provider.</p>"
+    },
+    "ResourceProviderMetadata":{
+      "type":"structure",
+      "members":{
+        "MssqlServer":{
+          "shape":"ResourceProviderMetadataForMssqlServer",
+          "documentation":"<p>The metadata for a Microsoft SQL Server.</p>"
+        },
+        "NasShare":{
+          "shape":"ResourceProviderMetadataForNasShare",
+          "documentation":"<p>The metadata for a network-attached storage (NAS) share.</p>"
+        },
+        "OracledbServer":{
+          "shape":"ResourceProviderMetadataForOracledbServer",
+          "documentation":"<p>The metadata for an Oracle database server.</p>"
+        },
+        "OracledbCluster":{
+          "shape":"ResourceProviderMetadataForOracledbCluster",
+          "documentation":"<p>The metadata for an Oracle database cluster.</p>"
+        },
+        "ServerHost":{
+          "shape":"ResourceProviderMetadataForServerHost",
+          "documentation":"<p>The metadata for a server host.</p>"
+        },
+        "VmwareEsxi":{
+          "shape":"ResourceProviderMetadataForVmwareEsxi",
+          "documentation":"<p>The metadata for a VMware ESXi host.</p>"
+        },
+        "VmwareVcenter":{
+          "shape":"ResourceProviderMetadataForVmwareVcenter",
+          "documentation":"<p>The metadata for a VMware vCenter Server.</p>"
+        }
+      },
+      "documentation":"<p>Contains metadata about a resource provider, according to its type.</p>",
+      "union":true
+    },
+    "ResourceProviderMetadataForMssqlServer":{
+      "type":"structure",
+      "members":{
+        "DatabaseCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of databases on the resource provider.</p>"
+        },
+        "InstanceCount":{
+          "shape":"ResourceProviderMetadataForMssqlServerInstanceCountInteger",
+          "documentation":"<p>The number of Microsoft SQL Server instances on the resource provider.</p>"
+        },
+        "OsName":{
+          "shape":"String",
+          "documentation":"<p>The name of the operating system on the resource provider.</p>"
+        },
+        "OsType":{
+          "shape":"String",
+          "documentation":"<p>The type of operating system on the resource provider.</p>"
+        }
+      },
+      "documentation":"<p>Contains metadata about a Microsoft SQL Server.</p>"
+    },
+    "ResourceProviderMetadataForMssqlServerInstanceCountInteger":{
+      "type":"integer",
+      "box":true,
+      "min":0
+    },
+    "ResourceProviderMetadataForNasShare":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Contains metadata about a network-attached storage (NAS) share.</p>"
+    },
+    "ResourceProviderMetadataForOracledbCluster":{
+      "type":"structure",
+      "members":{
+        "ClusterNodeCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of nodes in the Oracle database cluster.</p>"
+        },
+        "DatabaseCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of databases on the resource provider.</p>"
+        }
+      },
+      "documentation":"<p>Contains metadata about an Oracle database cluster.</p>"
+    },
+    "ResourceProviderMetadataForOracledbServer":{
+      "type":"structure",
+      "members":{
+        "DatabaseCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of databases on the resource provider.</p>"
+        },
+        "OsName":{
+          "shape":"String",
+          "documentation":"<p>The name of the operating system on the resource provider.</p>"
+        },
+        "SoftwareVersion":{
+          "shape":"String",
+          "documentation":"<p>The software version of the Oracle database.</p>"
+        }
+      },
+      "documentation":"<p>Contains metadata about an Oracle database server.</p>"
+    },
+    "ResourceProviderMetadataForServerHost":{
+      "type":"structure",
+      "members":{
+        "LogicalSizeInBytes":{
+          "shape":"Long",
+          "documentation":"<p>The logical size of the server host, in bytes.</p>"
+        },
+        "OsName":{
+          "shape":"String",
+          "documentation":"<p>The name of the operating system on the resource provider.</p>"
+        },
+        "OsType":{
+          "shape":"String",
+          "documentation":"<p>The type of operating system on the resource provider.</p>"
+        }
+      },
+      "documentation":"<p>Contains metadata about a server host.</p>"
+    },
+    "ResourceProviderMetadataForVmwareEsxi":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Contains metadata about a VMware ESXi host.</p>"
+    },
+    "ResourceProviderMetadataForVmwareVcenter":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Contains metadata about a VMware vCenter Server.</p>"
+    },
+    "ResourceProviderStatus":{
+      "type":"string",
+      "enum":[
+        "DELETING",
+        "DELETION_FAILED",
+        "MIGRATING",
+        "MIGRATION_FAILED",
+        "SYNCING",
+        "SYNC_COMPLETED",
+        "SYNC_FAILED"
+      ]
+    },
+    "ResourceProviderType":{
+      "type":"string",
+      "enum":[
+        "MSSQL_SERVER",
+        "NAS_SHARE",
+        "ORACLEDB_SERVER",
+        "ORACLEDB_CLUSTER",
+        "SERVER_HOST",
+        "VMWARE_ESXI",
+        "VMWARE_VCENTER"
+      ]
+    },
+    "ResourceTargetArn":{
+      "type":"string",
+      "max":256,
+      "min":0,
+      "pattern":"arn:aws[a-z0-9-]{0,30}:backup-external:[a-z0-9-]{1,30}:[0-9]{12}:resource-target:[a-z0-9-]{1,30}/[a-z0-9]{1,36}"
+    },
+    "ResourceTargetConfiguration":{
+      "type":"structure",
+      "members":{
+        "MssqlDatabase":{
+          "shape":"ResourceTargetConfigurationForMssqlDatabase",
+          "documentation":"<p>The backup configuration for a Microsoft SQL Server database.</p>"
+        },
+        "NasFilesystem":{
+          "shape":"ResourceTargetConfigurationForNasFilesystem",
+          "documentation":"<p>The backup configuration for a network-attached storage (NAS) filesystem.</p>"
+        },
+        "OracledbDatabase":{
+          "shape":"ResourceTargetConfigurationForOracledbDatabase",
+          "documentation":"<p>The backup configuration for an Oracle database.</p>"
+        },
+        "ServerFilesystem":{
+          "shape":"ResourceTargetConfigurationForServerFilesystem",
+          "documentation":"<p>The backup configuration for a server filesystem.</p>"
+        },
+        "VmwareVm":{
+          "shape":"ResourceTargetConfigurationForVmwareVm",
+          "documentation":"<p>The backup configuration for a VMware virtual machine.</p>"
+        }
+      },
+      "documentation":"<p>The backup configuration for a resource target, according to its type.</p>",
+      "union":true
+    },
+    "ResourceTargetConfigurationForMssqlDatabase":{
+      "type":"structure",
+      "required":[
+        "FullBackupAfterDays",
+        "IsCopyOnlyFull"
+      ],
+      "members":{
+        "FullBackupAfterDays":{
+          "shape":"ResourceTargetConfigurationForMssqlDatabaseFullBackupAfterDaysInteger",
+          "documentation":"<p>A required threshold, in days, that decides whether a backup job takes a full or an incremental backup. When an on-demand or scheduled backup job runs, the job takes a full backup if the target's most recent full backup is older than this many days; otherwise it takes an incremental backup, falling back to a full backup if an incremental is not possible.</p>"
+        },
+        "FullBackupAfterScheduleExpression":{
+          "shape":"ResourceTargetConfigurationForMssqlDatabaseFullBackupAfterScheduleExpressionString",
+          "documentation":"<p>An optional schedule expression that decides whether a backup job takes a full or an incremental backup. When a backup job runs, the job takes a full backup if none has been taken since the most recent point this expression matched. It is evaluated alongside <code>FullBackupAfterDays</code>; if either matches, a full backup is taken. This is not a backup schedule and does not start backup jobs. Only cron expressions are supported. Example: <code>cron(0 3 ? * SUN *)</code> for every Sunday at 03:00 UTC.</p>"
+        },
+        "BackupStreamCount":{
+          "shape":"ResourceTargetConfigurationForMssqlDatabaseBackupStreamCountInteger",
+          "documentation":"<p>Number of parallel streams to use for the backup.</p>"
+        },
+        "IsCopyOnlyFull":{
+          "shape":"Boolean",
+          "documentation":"<p>Whether to take a copy-only backup, which does not disturb the normal backup sequence (it does not reset the differential base or truncate the transaction log). Used during migration from another backup solution.</p>"
+        },
+        "LogBackupFrequencyInMinutes":{
+          "shape":"ResourceTargetConfigurationForMssqlDatabaseLogBackupFrequencyInMinutesInteger",
+          "documentation":"<p>If log backup is enabled, the frequency for log backup in minutes</p>"
+        }
+      },
+      "documentation":"<p>The backup configuration for a Microsoft SQL Server database.</p>"
+    },
+    "ResourceTargetConfigurationForMssqlDatabaseBackupStreamCountInteger":{
+      "type":"integer",
+      "box":true,
+      "max":8,
+      "min":1
+    },
+    "ResourceTargetConfigurationForMssqlDatabaseFullBackupAfterDaysInteger":{
+      "type":"integer",
+      "box":true,
+      "max":31,
+      "min":1
+    },
+    "ResourceTargetConfigurationForMssqlDatabaseFullBackupAfterScheduleExpressionString":{
+      "type":"string",
+      "max":50,
+      "min":1,
+      "pattern":"cron\\([^()]+\\)"
+    },
+    "ResourceTargetConfigurationForMssqlDatabaseLogBackupFrequencyInMinutesInteger":{
+      "type":"integer",
+      "box":true,
+      "max":1440,
+      "min":15
+    },
+    "ResourceTargetConfigurationForNasFilesystem":{
+      "type":"structure",
+      "required":["AllowUnencryptedDataTransfer"],
+      "members":{
+        "AllowUnencryptedDataTransfer":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether unencrypted data transfer is allowed for the network-attached storage (NAS) filesystem.</p>"
+        }
+      },
+      "documentation":"<p>The backup configuration for a network-attached storage (NAS) filesystem.</p>"
+    },
+    "ResourceTargetConfigurationForOracledbDatabase":{
+      "type":"structure",
+      "required":["FullBackupAfterDays"],
+      "members":{
+        "FullBackupAfterDays":{
+          "shape":"ResourceTargetConfigurationForOracledbDatabaseFullBackupAfterDaysInteger",
+          "documentation":"<p>A required threshold, in days, that decides whether a backup job takes a full or an incremental backup. When an on-demand or scheduled backup job runs, the job takes a full backup if the target's most recent full backup is older than this many days; otherwise it takes an incremental backup, falling back to a full backup if an incremental is not possible.</p>"
+        },
+        "FullBackupAfterScheduleExpression":{
+          "shape":"ResourceTargetConfigurationForOracledbDatabaseFullBackupAfterScheduleExpressionString",
+          "documentation":"<p>An optional schedule expression that decides whether a backup job takes a full or an incremental backup. When a backup job runs, the job takes a full backup if none has been taken since the most recent point this expression matched. It is evaluated alongside <code>FullBackupAfterDays</code>; if either matches, a full backup is taken. This is not a backup schedule and does not start backup jobs. Only cron expressions are supported. Example: <code>cron(0 3 ? * SUN *)</code> for every Sunday at 03:00 UTC.</p>"
+        },
+        "BackupChannelCount":{
+          "shape":"ResourceTargetConfigurationForOracledbDatabaseBackupChannelCountInteger",
+          "documentation":"<p>The number of backup channels to use for the Oracle database.</p>"
+        },
+        "BackupNodeHostName":{
+          "shape":"HostName",
+          "documentation":"<p>Hostname of the node to use as the backup leader.</p>"
+        },
+        "LogBackupFrequencyInMinutes":{
+          "shape":"ResourceTargetConfigurationForOracledbDatabaseLogBackupFrequencyInMinutesInteger",
+          "documentation":"<p>If log backup is enabled, the frequency for log backup in minutes</p>"
+        },
+        "LogRetentionOnHostInHours":{
+          "shape":"ResourceTargetConfigurationForOracledbDatabaseLogRetentionOnHostInHoursInteger",
+          "documentation":"<p>The log retention period for the host in hours.</p>"
+        }
+      },
+      "documentation":"<p>The backup configuration for an Oracle database.</p>"
+    },
+    "ResourceTargetConfigurationForOracledbDatabaseBackupChannelCountInteger":{
+      "type":"integer",
+      "box":true,
+      "max":255,
+      "min":1
+    },
+    "ResourceTargetConfigurationForOracledbDatabaseFullBackupAfterDaysInteger":{
+      "type":"integer",
+      "box":true,
+      "max":31,
+      "min":1
+    },
+    "ResourceTargetConfigurationForOracledbDatabaseFullBackupAfterScheduleExpressionString":{
+      "type":"string",
+      "max":50,
+      "min":1,
+      "pattern":"cron\\([^()]+\\)"
+    },
+    "ResourceTargetConfigurationForOracledbDatabaseLogBackupFrequencyInMinutesInteger":{
+      "type":"integer",
+      "box":true,
+      "max":1440,
+      "min":15
+    },
+    "ResourceTargetConfigurationForOracledbDatabaseLogRetentionOnHostInHoursInteger":{
+      "type":"integer",
+      "box":true,
+      "min":0
+    },
+    "ResourceTargetConfigurationForServerFilesystem":{
+      "type":"structure",
+      "members":{
+        "BackupConsistency":{"shape":"ServerFilesystemBackupConsistency"},
+        "PostBackupScript":{"shape":"ServerFilesystemPostBackupScript"},
+        "PreBackupScript":{"shape":"ServerFilesystemPreBackupScript"}
+      },
+      "documentation":"<p>The backup configuration for a server filesystem.</p>"
+    },
+    "ResourceTargetConfigurationForVmwareVm":{
+      "type":"structure",
+      "members":{
+        "BackupConsistency":{
+          "shape":"VmwareVmBackupConsistency",
+          "documentation":"<p>The consistency behavior for the VMware virtual machine backup.</p>"
+        }
+      },
+      "documentation":"<p>The backup configuration for a VMware virtual machine.</p>"
+    },
+    "ResourceTargetConfigurationSource":{
+      "type":"string",
+      "enum":[
+        "PROVIDER",
+        "TARGET"
+      ]
+    },
+    "ResourceTargetConfigurations":{
+      "type":"structure",
+      "members":{
+        "MssqlDatabase":{
+          "shape":"ResourceTargetConfigurationForMssqlDatabase",
+          "documentation":"<p>The default backup configuration for a Microsoft SQL Server database.</p>"
+        },
+        "NasFilesystem":{
+          "shape":"ResourceTargetConfigurationForNasFilesystem",
+          "documentation":"<p>The default backup configuration for a network-attached storage (NAS) filesystem.</p>"
+        },
+        "OracledbDatabase":{
+          "shape":"ResourceTargetConfigurationForOracledbDatabase",
+          "documentation":"<p>The default backup configuration for an Oracle database.</p>"
+        },
+        "ServerFilesystem":{
+          "shape":"ResourceTargetConfigurationForServerFilesystem",
+          "documentation":"<p>The default backup configuration for a server filesystem.</p>"
+        },
+        "VmwareVm":{
+          "shape":"ResourceTargetConfigurationForVmwareVm",
+          "documentation":"<p>The default backup configuration for a VMware virtual machine.</p>"
+        }
+      },
+      "documentation":"<p>The default backup configurations for resource targets associated with a resource provider, by target type.</p>"
+    },
+    "ResourceTargetList":{
+      "type":"list",
+      "member":{"shape":"ResourceTargetListItem"}
+    },
+    "ResourceTargetListItem":{
+      "type":"structure",
+      "required":[
+        "Arn",
+        "CreatedAt",
+        "ProviderArn",
+        "ProviderType",
+        "Status",
+        "TargetType"
+      ],
+      "members":{
+        "Arn":{
+          "shape":"ResourceTargetArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource target.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource target was created.</p>"
+        },
+        "ExternalIdentifier":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the resource target in the external system.</p>"
+        },
+        "ExternalName":{
+          "shape":"String",
+          "documentation":"<p>The name of the resource target in the external system.</p>"
+        },
+        "LastSyncedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource target was last synchronized with its resource provider.</p>"
+        },
+        "Name":{
+          "shape":"String",
+          "documentation":"<p>The name of the resource target.</p>"
+        },
+        "ProviderArn":{
+          "shape":"ResourceProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource target's provider.</p>"
+        },
+        "ProviderType":{
+          "shape":"ResourceProviderType",
+          "documentation":"<p>The type of resource provider.</p>"
+        },
+        "Status":{
+          "shape":"ResourceTargetStatus",
+          "documentation":"<p>The status of the resource target.</p>"
+        },
+        "StatusMessage":{
+          "shape":"String",
+          "documentation":"<p>The message describing the status of the resource target.</p>"
+        },
+        "TargetType":{
+          "shape":"ResourceTargetType",
+          "documentation":"<p>The type of resource target.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource target was last updated.</p>"
+        }
+      },
+      "documentation":"<p>Contains summary information about a resource target.</p>"
+    },
+    "ResourceTargetMetadata":{
+      "type":"structure",
+      "members":{
+        "MssqlDatabase":{
+          "shape":"ResourceTargetMetadataForMssqlDatabase",
+          "documentation":"<p>The metadata for a Microsoft SQL Server database.</p>"
+        },
+        "NasFilesystem":{
+          "shape":"ResourceTargetMetadataForNasFilesystem",
+          "documentation":"<p>The metadata for a network-attached storage (NAS) filesystem.</p>"
+        },
+        "OracledbDatabase":{
+          "shape":"ResourceTargetMetadataForOracledbDatabase",
+          "documentation":"<p>The metadata for an Oracle database.</p>"
+        },
+        "ServerFilesystem":{
+          "shape":"ResourceTargetMetadataForServerFilesystem",
+          "documentation":"<p>The metadata for a server filesystem.</p>"
+        },
+        "VmwareVm":{
+          "shape":"ResourceTargetMetadataForVmwareVm",
+          "documentation":"<p>The metadata for a VMware virtual machine.</p>"
+        }
+      },
+      "documentation":"<p>Contains metadata about a resource target, according to its type.</p>",
+      "union":true
+    },
+    "ResourceTargetMetadataForMssqlDatabase":{
+      "type":"structure",
+      "members":{
+        "CompatibilityLevel":{
+          "shape":"String",
+          "documentation":"<p>The compatibility level of the Microsoft SQL Server database.</p>"
+        },
+        "DatabaseName":{
+          "shape":"String",
+          "documentation":"<p>The name of the database.</p>"
+        },
+        "DatabaseIdentifier":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the database.</p>"
+        },
+        "FilestreamStatus":{
+          "shape":"String",
+          "documentation":"<p>The FILESTREAM status of the Microsoft SQL Server database.</p>"
+        },
+        "InstanceName":{
+          "shape":"String",
+          "documentation":"<p>The name of the Microsoft SQL Server instance that contains the database.</p>"
+        },
+        "IsSystemDb":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the database is a system database.</p>"
+        },
+        "LogicalSizeInBytes":{
+          "shape":"Long",
+          "documentation":"<p>The logical size of the database, in bytes.</p>"
+        },
+        "RecoveryModel":{
+          "shape":"MssqlDatabaseRecoveryModel",
+          "documentation":"<p>The recovery model of the Microsoft SQL Server database.</p>"
+        },
+        "SoftwareVersion":{
+          "shape":"String",
+          "documentation":"<p>The software version of Microsoft SQL Server.</p>"
+        },
+        "TransparentDataEncryptionEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether transparent data encryption is enabled for the database.</p>"
+        }
+      },
+      "documentation":"<p>Contains metadata about a Microsoft SQL Server database.</p>"
+    },
+    "ResourceTargetMetadataForNasFilesystem":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Contains metadata about a network-attached storage (NAS) filesystem.</p>"
+    },
+    "ResourceTargetMetadataForOracledbDatabase":{
+      "type":"structure",
+      "members":{
+        "DatabaseName":{
+          "shape":"String",
+          "documentation":"<p>The name of the database.</p>"
+        },
+        "DatabaseIdentifier":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the database.</p>"
+        },
+        "LogicalSizeInBytes":{
+          "shape":"Long",
+          "documentation":"<p>The logical size of the database, in bytes.</p>"
+        },
+        "SoftwareVersion":{
+          "shape":"String",
+          "documentation":"<p>The software version of the Oracle database.</p>"
+        },
+        "TransparentDataEncryptionEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether transparent data encryption is enabled for the database.</p>"
+        }
+      },
+      "documentation":"<p>Contains metadata about an Oracle database.</p>"
+    },
+    "ResourceTargetMetadataForServerFilesystem":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Contains metadata about a server filesystem.</p>"
+    },
+    "ResourceTargetMetadataForVmwareVm":{
+      "type":"structure",
+      "members":{
+        "GuestOsType":{
+          "shape":"String",
+          "documentation":"<p>The type of guest operating system on the virtual machine.</p>"
+        },
+        "IpAddress":{
+          "shape":"String",
+          "documentation":"<p>The IP address of the virtual machine.</p>"
+        },
+        "LogicalSizeInBytes":{
+          "shape":"Long",
+          "documentation":"<p>The logical size of the virtual machine, in bytes.</p>"
+        },
+        "ResourcePoolPath":{
+          "shape":"String",
+          "documentation":"<p>The path of the resource pool that contains the virtual machine.</p>"
+        },
+        "VirtualHardwareVersion":{
+          "shape":"String",
+          "documentation":"<p>The virtual hardware version of the virtual machine.</p>"
+        },
+        "VmFolderPath":{
+          "shape":"String",
+          "documentation":"<p>The path of the folder that contains the virtual machine.</p>"
+        },
+        "VmName":{
+          "shape":"String",
+          "documentation":"<p>The name of the virtual machine.</p>"
+        },
+        "VmMoId":{"shape":"MoId"},
+        "VmwareToolsStatus":{
+          "shape":"String",
+          "documentation":"<p>The status of VMware Tools on the virtual machine.</p>"
+        }
+      },
+      "documentation":"<p>Contains metadata about a VMware virtual machine.</p>"
+    },
+    "ResourceTargetStatus":{
+      "type":"string",
+      "enum":[
+        "AVAILABLE",
+        "UNAVAILABLE",
+        "NOT_FOUND",
+        "DELETING",
+        "MIGRATING"
+      ]
+    },
+    "ResourceTargetTagKeyToSync":{
+      "type":"string",
+      "max":100,
+      "min":1,
+      "pattern":"[\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*"
+    },
+    "ResourceTargetTagKeyToSyncList":{
+      "type":"list",
+      "member":{"shape":"ResourceTargetTagKeyToSync"},
+      "max":10,
+      "min":0
+    },
+    "ResourceTargetTagsOnCreate":{
+      "type":"map",
+      "key":{"shape":"TagKey"},
+      "value":{"shape":"TagValue"},
+      "max":10,
+      "min":0
+    },
+    "ResourceTargetType":{
+      "type":"string",
+      "enum":[
+        "MSSQL_DATABASE",
+        "NAS_FILESYSTEM",
+        "ORACLEDB_DATABASE",
+        "SERVER_FILESYSTEM",
+        "VMWARE_VM"
+      ]
+    },
+    "RoleArn":{
+      "type":"string",
+      "max":256,
+      "min":0,
+      "pattern":"arn:aws[a-z0-9-]{0,30}:iam::[0-9]{12}:role/[a-zA-Z0-9+=,.@_/-]+"
+    },
+    "SecretConfigurationArn":{
+      "type":"string",
+      "max":1024,
+      "min":1,
+      "pattern":"arn:aws[a-z0-9-]{0,30}:secretsmanager:[a-z0-9-]{1,30}:[0-9]{12}:secret:[a-zA-Z0-9/_+=.@-]{1,512}"
+    },
+    "SensitiveString":{
+      "type":"string",
+      "sensitive":true
+    },
+    "ServerFilesystemBackupConsistency":{
+      "type":"string",
+      "documentation":"<p>Backup consistency behavior for a server filesystem backup. CRASH_CONSISTENT_* is only applicable to Windows servers.</p>",
+      "enum":[
+        "NON_CONSISTENT",
+        "CRASH_CONSISTENT",
+        "CRASH_CONSISTENT_FALLBACK_TO_NON_CONSISTENT"
+      ]
+    },
+    "ServerFilesystemBackupScriptPath":{
+      "type":"string",
+      "documentation":"<p>A relative path to a script within the <code>user_scripts</code> folder in the agent installation directory on the server.</p>",
+      "max":256,
+      "min":1,
+      "sensitive":true
+    },
+    "ServerFilesystemPostBackupScript":{
+      "type":"structure",
+      "required":["ScriptPath"],
+      "members":{
+        "ScriptParams":{
+          "shape":"StringMax256",
+          "documentation":"<p>The parameters to pass to the backup script.</p>"
+        },
+        "ScriptPath":{"shape":"ServerFilesystemBackupScriptPath"},
+        "TimeoutInMinutes":{
+          "shape":"ServerFilesystemPostBackupScriptTimeoutInMinutesInteger",
+          "documentation":"<p>The timeout for the backup script, in minutes.</p>"
+        }
+      },
+      "documentation":"<p>Script to run after a backup.</p>",
+      "sensitive":true
+    },
+    "ServerFilesystemPostBackupScriptTimeoutInMinutesInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
+    },
+    "ServerFilesystemPreBackupScript":{
+      "type":"structure",
+      "required":[
+        "ContinueBackupOnScriptFailure",
+        "ScriptPath"
+      ],
+      "members":{
+        "ContinueBackupOnScriptFailure":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to continue the backup if the pre-backup script fails.</p>"
+        },
+        "ScriptParams":{
+          "shape":"StringMax256",
+          "documentation":"<p>The parameters to pass to the backup script.</p>"
+        },
+        "ScriptPath":{"shape":"ServerFilesystemBackupScriptPath"},
+        "TimeoutInMinutes":{
+          "shape":"ServerFilesystemPreBackupScriptTimeoutInMinutesInteger",
+          "documentation":"<p>The timeout for the backup script, in minutes.</p>"
+        }
+      },
+      "documentation":"<p>Script to run before a backup.</p>",
+      "sensitive":true
+    },
+    "ServerFilesystemPreBackupScriptTimeoutInMinutesInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
+    },
+    "ServiceQuotaExceededException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{"shape":"String"},
+        "ResourceType":{
+          "shape":"ServiceQuotaResourceType",
+          "documentation":"<p>Type of the resource that ResourceId identifies.</p>"
+        },
+        "ResourceId":{
+          "shape":"String",
+          "documentation":"<p>Identifier of the resource the quota is counted within. For a per-account quota, the account ID.</p>"
+        },
+        "ServiceCode":{
+          "shape":"String",
+          "documentation":"<p>Service code of the originating service.</p>"
+        }
+      },
+      "documentation":"<p>The request would exceed a service quota.</p>",
+      "error":{
+        "httpStatusCode":402,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ServiceQuotaResourceType":{
+      "type":"string",
+      "documentation":"<p>Types of resource a ServiceQuotaExceededException's ResourceId can identify.</p>",
+      "enum":["ACCOUNT"]
+    },
+    "SizingBackupConfiguration":{
+      "type":"structure",
+      "members":{
+        "VmwareVm":{
+          "shape":"SizingStandardBackupConfiguration",
+          "documentation":"<p>The backup configuration for a VMware virtual machine workload.</p>"
+        },
+        "MssqlDatabase":{
+          "shape":"SizingDatabaseBackupConfiguration",
+          "documentation":"<p>The backup configuration for a Microsoft SQL Server database workload.</p>"
+        },
+        "OracleDatabase":{
+          "shape":"SizingDatabaseBackupConfiguration",
+          "documentation":"<p>The backup configuration for an Oracle database workload.</p>"
+        },
+        "Nas":{
+          "shape":"SizingNasBackupConfiguration",
+          "documentation":"<p>The backup configuration for a network-attached storage (NAS) workload.</p>"
+        },
+        "PhysicalServer":{
+          "shape":"SizingStandardBackupConfiguration",
+          "documentation":"<p>The backup configuration for a physical server workload.</p>"
+        }
+      },
+      "documentation":"<p>The backup configuration for a workload used to calculate appliance sizing recommendations.</p>",
+      "union":true
+    },
+    "SizingBackupRule":{
+      "type":"structure",
+      "members":{
+        "Frequency":{
+          "shape":"SizingBackupRuleFrequencyInteger",
+          "documentation":"<p>The interval between backups, in the units specified by <code>FrequencyUnit</code>. Specify <code>Frequency</code> and <code>FrequencyUnit</code> together.</p>"
+        },
+        "FrequencyUnit":{
+          "shape":"SizingIntervalUnit",
+          "documentation":"<p>The unit of the backup frequency specified by <code>Frequency</code>.</p>"
+        },
+        "DeleteAfterDays":{
+          "shape":"SizingBackupRuleDeleteAfterDaysLong",
+          "documentation":"<p>The backup retention period used in the sizing calculation, in days.</p>"
+        },
+        "EnableContinuousBackup":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether continuous backup is included in the sizing calculation.</p>"
+        },
+        "LogBackupFrequencyInMinutes":{
+          "shape":"SizingBackupRuleLogBackupFrequencyInMinutesInteger",
+          "documentation":"<p>The interval between log backups used in the sizing calculation, in minutes.</p>"
+        }
+      },
+      "documentation":"<p>Describes a backup rule used to calculate appliance sizing recommendations.</p>"
+    },
+    "SizingBackupRuleDeleteAfterDaysLong":{
+      "type":"long",
+      "box":true,
+      "max":36500,
+      "min":1
+    },
+    "SizingBackupRuleFrequencyInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
+    },
+    "SizingBackupRuleLogBackupFrequencyInMinutesInteger":{
+      "type":"integer",
+      "box":true,
+      "max":1440,
+      "min":15
+    },
+    "SizingDatabaseBackupConfiguration":{
+      "type":"structure",
+      "required":[
+        "BackupRules",
+        "FullBackupAfterDays"
+      ],
+      "members":{
+        "BackupRules":{
+          "shape":"SizingDatabaseBackupConfigurationBackupRulesList",
+          "documentation":"<p>The backup rules used in the sizing calculation.</p>"
+        },
+        "FullBackupAfterDays":{
+          "shape":"SizingDatabaseBackupConfigurationFullBackupAfterDaysInteger",
+          "documentation":"<p>The full backup threshold used in the sizing calculation, in days.</p>"
+        },
+        "LogChangeRatePercent":{
+          "shape":"SizingDatabaseBackupConfigurationLogChangeRatePercentDouble",
+          "documentation":"<p>The amount of transaction log data that the database generates each day, as a percentage of the database size. Required when a backup rule has <code>EnableContinuousBackup</code> set to <code>true</code>, and not allowed otherwise.</p>"
+        }
+      },
+      "documentation":"<p>The database backup configuration used to calculate appliance sizing recommendations.</p>"
+    },
+    "SizingDatabaseBackupConfigurationBackupRulesList":{
+      "type":"list",
+      "member":{"shape":"SizingBackupRule"},
+      "max":5,
+      "min":1
+    },
+    "SizingDatabaseBackupConfigurationFullBackupAfterDaysInteger":{
+      "type":"integer",
+      "box":true,
+      "max":31,
+      "min":1
+    },
+    "SizingDatabaseBackupConfigurationLogChangeRatePercentDouble":{
+      "type":"double",
+      "box":true,
+      "max":1000,
+      "min":0
+    },
+    "SizingIntervalUnit":{
+      "type":"string",
+      "enum":[
+        "HOURS",
+        "DAYS",
+        "WEEKS",
+        "MONTHS",
+        "YEARS"
+      ]
+    },
+    "SizingNasBackupConfiguration":{
+      "type":"structure",
+      "required":[
+        "DataProfile",
+        "InitialFileCountInMillions",
+        "BackupRules"
+      ],
+      "members":{
+        "DataProfile":{
+          "shape":"SizingNasDataProfile",
+          "documentation":"<p>The data profile of the network-attached storage (NAS) workload used in the sizing calculation.</p>"
+        },
+        "InitialFileCountInMillions":{
+          "shape":"SizingNasBackupConfigurationInitialFileCountInMillionsDouble",
+          "documentation":"<p>The initial number of files in the network-attached storage (NAS) workload, in millions.</p>"
+        },
+        "BackupRules":{
+          "shape":"SizingNasBackupConfigurationBackupRulesList",
+          "documentation":"<p>The backup rules used in the sizing calculation.</p>"
+        }
+      },
+      "documentation":"<p>The network-attached storage (NAS) backup configuration used to calculate appliance sizing recommendations.</p>"
+    },
+    "SizingNasBackupConfigurationBackupRulesList":{
+      "type":"list",
+      "member":{"shape":"SizingBackupRule"},
+      "max":5,
+      "min":1
+    },
+    "SizingNasBackupConfigurationInitialFileCountInMillionsDouble":{
+      "type":"double",
+      "box":true,
+      "max":100000,
+      "min":0
+    },
+    "SizingNasDataProfile":{
+      "type":"string",
+      "enum":[
+        "STANDARD",
+        "STRUCTURED",
+        "NON_DEDUPABLE"
+      ]
+    },
+    "SizingNodeType":{
+      "type":"string",
+      "enum":[
+        "EC2",
+        "VMWARE"
+      ]
+    },
+    "SizingProjection":{
+      "type":"structure",
+      "required":[
+        "Year",
+        "RequiredNodeCount",
+        "DataStorageSizeTiBPerNode",
+        "MetadataStorageSizeTiBPerNode"
+      ],
+      "members":{
+        "Year":{
+          "shape":"Integer",
+          "documentation":"<p>The year of the projection period that this projection describes, numbered from 1 to the value of <code>ProjectionYears</code>.</p>"
+        },
+        "RequiredNodeCount":{
+          "shape":"Long",
+          "documentation":"<p>The recommended number of appliance nodes for the projection year.</p>"
+        },
+        "DataStorageSizeTiBPerNode":{
+          "shape":"Double",
+          "documentation":"<p>The recommended data storage capacity per node, in tebibytes (TiB).</p>"
+        },
+        "MetadataStorageSizeTiBPerNode":{
+          "shape":"Double",
+          "documentation":"<p>The recommended metadata storage capacity per node, in tebibytes (TiB).</p>"
+        }
+      },
+      "documentation":"<p>Contains the recommended node count and storage capacity for one year of a sizing projection.</p>"
+    },
+    "SizingProjectionList":{
+      "type":"list",
+      "member":{"shape":"SizingProjection"},
+      "max":5,
+      "min":1
+    },
+    "SizingStandardBackupConfiguration":{
+      "type":"structure",
+      "required":["BackupRules"],
+      "members":{
+        "BackupRules":{
+          "shape":"SizingStandardBackupConfigurationBackupRulesList",
+          "documentation":"<p>The backup rules used in the sizing calculation.</p>"
+        }
+      },
+      "documentation":"<p>The backup configuration for a virtual machine or physical server workload used for appliance sizing.</p>"
+    },
+    "SizingStandardBackupConfigurationBackupRulesList":{
+      "type":"list",
+      "member":{"shape":"SizingBackupRule"},
+      "max":5,
+      "min":1
+    },
+    "SizingWorkload":{
+      "type":"structure",
+      "required":[
+        "InitialSizeTiB",
+        "ChangeRatePercent",
+        "AnnualGrowthRatePercent",
+        "BackupConfiguration"
+      ],
+      "members":{
+        "InitialSizeTiB":{
+          "shape":"SizingWorkloadInitialSizeTiBDouble",
+          "documentation":"<p>The initial size of the workload, in tebibytes (TiB).</p>"
+        },
+        "ChangeRatePercent":{
+          "shape":"SizingWorkloadChangeRatePercentDouble",
+          "documentation":"<p>The percentage of the workload's data that changes each day.</p>"
+        },
+        "AnnualGrowthRatePercent":{
+          "shape":"SizingWorkloadAnnualGrowthRatePercentDouble",
+          "documentation":"<p>The annual growth rate of the workload, as a percentage.</p>"
+        },
+        "CompletionWindowMinutes":{
+          "shape":"SizingWorkloadCompletionWindowMinutesInteger",
+          "documentation":"<p>The backup completion window for the workload, in minutes.</p>"
+        },
+        "EnableCopyToCloud":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether copying backups to the cloud is included in the sizing calculation.</p>"
+        },
+        "BackupConfiguration":{
+          "shape":"SizingBackupConfiguration",
+          "documentation":"<p>The backup configuration for the workload used in the sizing calculation.</p>"
+        }
+      },
+      "documentation":"<p>Describes a workload used to calculate appliance sizing recommendations.</p>"
+    },
+    "SizingWorkloadAnnualGrowthRatePercentDouble":{
+      "type":"double",
+      "box":true,
+      "max":500,
+      "min":0
+    },
+    "SizingWorkloadChangeRatePercentDouble":{
+      "type":"double",
+      "box":true,
+      "max":100,
+      "min":0
+    },
+    "SizingWorkloadCompletionWindowMinutesInteger":{
+      "type":"integer",
+      "box":true,
+      "max":52560000,
+      "min":120
+    },
+    "SizingWorkloadInitialSizeTiBDouble":{
+      "type":"double",
+      "box":true,
+      "max":100000,
+      "min":0
+    },
+    "SizingWorkloadList":{
+      "type":"list",
+      "member":{"shape":"SizingWorkload"},
+      "max":500,
+      "min":1
+    },
+    "StartResourceProviderAgentUpgradeInput":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"ResourceProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource provider.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        }
+      }
+    },
+    "StartResourceProviderAgentUpgradeOutput":{
+      "type":"structure",
+      "members":{
+        "UpgradeStartedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the resource provider's agent upgrade started.</p>"
+        }
+      }
+    },
+    "StartResourceProviderMigrationInput":{
+      "type":"structure",
+      "required":[
+        "Arn",
+        "DestinationApplianceArn"
+      ],
+      "members":{
+        "Arn":{
+          "shape":"ResourceProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource provider.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        },
+        "DestinationApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance to which the resource provider is migrated.</p>"
+        }
+      }
+    },
+    "StartResourceProviderMigrationOutput":{
+      "type":"structure",
+      "members":{
+        "MigrationStartedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that migration of the resource provider started.</p>"
+        }
+      }
+    },
+    "StartResourceProviderSyncInput":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"ResourceProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource provider.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        }
+      }
+    },
+    "StartResourceProviderSyncOutput":{
+      "type":"structure",
+      "members":{
+        "SyncStartedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that synchronization of the resource provider's resource targets started.</p>"
+        }
+      }
+    },
+    "String":{"type":"string"},
+    "StringList":{
+      "type":"list",
+      "member":{"shape":"String"}
+    },
+    "StringMax256":{
+      "type":"string",
+      "max":256,
+      "min":0
+    },
+    "TagKey":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"[\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*"
+    },
+    "TagKeyList":{
+      "type":"list",
+      "member":{"shape":"TagKey"},
+      "max":200,
+      "min":0
+    },
+    "TagResourceInput":{
+      "type":"structure",
+      "required":[
+        "ResourceArn",
+        "Tags"
+      ],
+      "members":{
+        "ResourceArn":{
+          "shape":"TaggableResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource.</p>",
+          "location":"uri",
+          "locationName":"ResourceArn"
+        },
+        "Tags":{
+          "shape":"AwsTagMap",
+          "documentation":"<p>The tags to add or update on the resource.</p>"
+        }
+      }
+    },
+    "TagResourceOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "TagValue":{
+      "type":"string",
+      "max":256,
+      "min":0,
+      "pattern":"[\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*"
+    },
+    "TaggableResourceArn":{
+      "type":"string",
+      "max":256,
+      "min":0,
+      "pattern":"arn:aws[a-z0-9-]{0,30}:backup-external:[a-z0-9-]{1,30}:[0-9]{12}:[a-zA-Z0-9-]{1,32}[:/][a-zA-Z0-9_.:/-]{1,128}"
+    },
+    "ThrottlingException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{"shape":"String"}
+      },
+      "documentation":"<p>The request was denied because the request rate is too high.</p>",
+      "error":{
+        "httpStatusCode":429,
+        "senderFault":true
+      },
+      "exception":true,
+      "retryable":{"throttling":true}
+    },
+    "Timestamp":{"type":"timestamp"},
+    "UntagResourceInput":{
+      "type":"structure",
+      "required":[
+        "ResourceArn",
+        "TagKeys"
+      ],
+      "members":{
+        "ResourceArn":{
+          "shape":"TaggableResourceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource.</p>",
+          "location":"uri",
+          "locationName":"ResourceArn"
+        },
+        "TagKeys":{
+          "shape":"TagKeyList",
+          "documentation":"<p>The keys of the tags to remove from the resource.</p>"
+        }
+      }
+    },
+    "UntagResourceOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "UpdateApplianceInput":{
+      "type":"structure",
+      "required":["ApplianceArn"],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>",
+          "location":"uri",
+          "locationName":"ApplianceArn"
+        },
+        "ApplianceName":{
+          "shape":"String",
+          "documentation":"<p>The name of the appliance.</p>"
+        },
+        "ApplianceIamRoleArn":{
+          "shape":"RoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the AWS Identity and Access Management (IAM) role used by the appliance.</p>"
+        },
+        "NodeFaultTolerance":{
+          "shape":"Integer",
+          "documentation":"<p>The number of node failures that the appliance can tolerate.</p>"
+        },
+        "NetworkConfiguration":{
+          "shape":"ApplianceNetworkConfigurationForUpdate",
+          "documentation":"<p>The network configuration of the appliance.</p>"
+        },
+        "ApplianceOperationMode":{
+          "shape":"ApplianceOperationModeForUpdate",
+          "documentation":"<p>The operation mode of the appliance.</p>"
+        }
+      }
+    },
+    "UpdateApplianceOutput":{
+      "type":"structure",
+      "required":["ApplianceArn"],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>"
+        },
+        "ApplianceName":{
+          "shape":"String",
+          "documentation":"<p>The name of the appliance.</p>"
+        },
+        "ApplianceOperationMode":{
+          "shape":"ApplianceOperationMode",
+          "documentation":"<p>The operation mode of the appliance.</p>"
+        }
+      }
+    },
+    "UpdateResourceProviderInput":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"ResourceProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource provider.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        },
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the resource provider.</p>"
+        },
+        "ProviderConfiguration":{
+          "shape":"ResourceProviderConfiguration",
+          "documentation":"<p>The configuration of the resource provider.</p>"
+        },
+        "SecretConfigurationArn":{
+          "shape":"SecretConfigurationArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the AWS Secrets Manager secret used to access the resource provider.</p>"
+        },
+        "TargetConfiguration":{
+          "shape":"ResourceTargetConfigurations",
+          "documentation":"<p>The default backup configurations for the resource provider's resource targets, by target type.</p>"
+        },
+        "TargetTagsOnCreate":{
+          "shape":"ResourceTargetTagsOnCreate",
+          "documentation":"<p>The tags to apply when the resource provider's resource targets are created.</p>"
+        },
+        "TargetTagKeysToSync":{
+          "shape":"ResourceTargetTagKeyToSyncList",
+          "documentation":"<p>The tag keys whose values are synchronized from external resources to their resource targets.</p>"
+        },
+        "AutoDeleteNotFoundTargetsAfterDays":{
+          "shape":"UpdateResourceProviderInputAutoDeleteNotFoundTargetsAfterDaysInteger",
+          "documentation":"<p>The number of days after which resource targets with a status of <code>NOT_FOUND</code> are automatically deleted. Specify <code>-1</code> to disable automatic deletion.</p>"
+        }
+      }
+    },
+    "UpdateResourceProviderInputAutoDeleteNotFoundTargetsAfterDaysInteger":{
+      "type":"integer",
+      "box":true,
+      "min":-1
+    },
+    "UpdateResourceProviderOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "UpdateResourceTargetInput":{
+      "type":"structure",
+      "required":["Arn"],
+      "members":{
+        "Arn":{
+          "shape":"ResourceTargetArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the resource target.</p>",
+          "location":"uri",
+          "locationName":"Arn"
+        },
+        "Name":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the resource target.</p>"
+        },
+        "TargetConfiguration":{
+          "shape":"ResourceTargetConfiguration",
+          "documentation":"<p>The backup configuration for the resource target.</p>"
+        },
+        "TargetConfigurationSource":{
+          "shape":"ResourceTargetConfigurationSource",
+          "documentation":"<p>The source of the resource target's backup configuration.</p>"
+        }
+      }
+    },
+    "UpdateResourceTargetOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "ValidationException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{"shape":"String"}
+      },
+      "documentation":"<p>The request contains invalid parameters.</p>",
+      "error":{
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "VerifiedApplianceNodeList":{
+      "type":"list",
+      "member":{"shape":"VerifiedApplianceNodeListMember"}
+    },
+    "VerifiedApplianceNodeListMember":{
+      "type":"structure",
+      "required":[
+        "NodeArn",
+        "NodeManagementStatus"
+      ],
+      "members":{
+        "NodeArn":{
+          "shape":"NodeArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance node.</p>"
+        },
+        "NodeManagementStatus":{
+          "shape":"NodeManagementStatus",
+          "documentation":"<p>The management status of the appliance node.</p>"
+        }
+      },
+      "documentation":"<p>Contains the management status of a verified appliance node.</p>"
+    },
+    "VerifyNodesInput":{
+      "type":"structure",
+      "required":[
+        "ApplianceArn",
+        "NodeArns"
+      ],
+      "members":{
+        "ApplianceArn":{
+          "shape":"ApplianceArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the appliance.</p>"
+        },
+        "NodeArns":{
+          "shape":"NodeArnList",
+          "documentation":"<p>The Amazon Resource Names (ARNs) of the appliance nodes to verify.</p>"
+        }
+      }
+    },
+    "VerifyNodesOutput":{
+      "type":"structure",
+      "required":["VerifiedNodes"],
+      "members":{
+        "VerifiedNodes":{
+          "shape":"VerifiedApplianceNodeList",
+          "documentation":"<p>The verification results for the specified appliance nodes.</p>"
+        }
+      }
+    },
+    "VmwareVmBackupConsistency":{
+      "type":"string",
+      "enum":[
+        "APP_CONSISTENT_FALLBACK_TO_CRASH_CONSISTENT",
+        "APP_CONSISTENT",
+        "CRASH_CONSISTENT"
+      ]
+    }
+  },
+  "documentation":"<p>Provides operations to manage appliances, resource providers, and resource targets in AWS Backup External.</p>"
+}

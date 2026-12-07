@@ -7493,7 +7493,7 @@
         "JpegXsInputSpecification": {
           "shape": "JpegXsInputSpecification",
           "locationName": "jpegXsInputSpecification",
-          "documentation": "Specification of JPEG XS inputs for this channel"
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video in an MPEG-2 transport stream. Such a channel uses this specification instead of inputSpecification, and every input attached to it is a MEDIACONNECT or MEDIACONNECT_ROUTER input."
         }
       },
       "documentation": "Placeholder documentation for Channel"
@@ -7664,7 +7664,7 @@
         "JpegXsInputSpecification": {
           "shape": "JpegXsInputSpecification",
           "locationName": "jpegXsInputSpecification",
-          "documentation": "Specification of JPEG XS inputs for this channel"
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video. Such a channel uses this specification instead of inputSpecification."
         }
       },
       "documentation": "Placeholder documentation for ChannelSummary"
@@ -7859,7 +7859,7 @@
         "JpegXsInputSpecification": {
           "shape": "JpegXsInputSpecification",
           "locationName": "jpegXsInputSpecification",
-          "documentation": "Specification of JPEG XS inputs for this channel"
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. Set this field instead of inputSpecification when the channel ingests JPEG XS video in an MPEG-2 transport stream. Every input attached to the channel must be a MEDIACONNECT or MEDIACONNECT_ROUTER input. You can't set this field together with inputSpecification or cdiInputSpecification, on a MediaLive Anywhere channel, or on a channel that has a multiplex output destination."
         }
       },
       "documentation": "Placeholder documentation for CreateChannel"
@@ -7969,7 +7969,7 @@
         "JpegXsInputSpecification": {
           "shape": "JpegXsInputSpecification",
           "locationName": "jpegXsInputSpecification",
-          "documentation": "Specification of JPEG XS inputs for this channel"
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. Set this field instead of inputSpecification when the channel ingests JPEG XS video in an MPEG-2 transport stream. Every input attached to the channel must be a MEDIACONNECT or MEDIACONNECT_ROUTER input. You can't set this field together with inputSpecification or cdiInputSpecification, on a MediaLive Anywhere channel, or on a channel that has a multiplex output destination."
         }
       },
       "documentation": "A request to create a channel"
@@ -8622,7 +8622,7 @@
         "JpegXsInputSpecification": {
           "shape": "JpegXsInputSpecification",
           "locationName": "jpegXsInputSpecification",
-          "documentation": "Specification of JPEG XS inputs for this channel"
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video in an MPEG-2 transport stream. Such a channel uses this specification instead of inputSpecification, and every input attached to it is a MEDIACONNECT or MEDIACONNECT_ROUTER input."
         }
       },
       "documentation": "Placeholder documentation for DeleteChannelResponse"
@@ -9107,7 +9107,7 @@
         "JpegXsInputSpecification": {
           "shape": "JpegXsInputSpecification",
           "locationName": "jpegXsInputSpecification",
-          "documentation": "Specification of JPEG XS inputs for this channel"
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video in an MPEG-2 transport stream. Such a channel uses this specification instead of inputSpecification, and every input attached to it is a MEDIACONNECT or MEDIACONNECT_ROUTER input."
         }
       },
       "documentation": "Placeholder documentation for DescribeChannelResponse"
@@ -11635,6 +11635,10 @@
         "Hlg2020Settings": {
           "shape": "Hlg2020Settings",
           "locationName": "hlg2020Settings"
+        },
+        "DolbyVision84Settings": {
+          "shape": "DolbyVision84Settings",
+          "locationName": "dolbyVision84Settings"
         }
       },
       "documentation": "H265 Color Space Settings"
@@ -11759,7 +11763,7 @@
         "AlternativeTransferFunction": {
           "shape": "H265AlternativeTransferFunction",
           "locationName": "alternativeTransferFunction",
-          "documentation": "Whether or not EML should insert an Alternative Transfer Function SEI message to support backwards compatibility with non-HDR decoders and displays."
+          "documentation": "When video uses HLG color space, whether to support backward compatibility with SDR decoders and displays.\n- 'insert': support SDR backward compatibility. Writes the VUI transferCharacteristics to 14 (BT.2020 10-bit) and emits an Alternative Transfer Characteristics SEI carrying preferredTransferCharacteristics=18.\n- 'omit' (the default): do not support SDR backward compatibility. Write the VUI transferCharacteristics to 18 (HLG) and do not insert such SEI.\nFor Dolby Vision 8.4 this field also sets Chroma Location following H.265 (2018-02)"
         },
         "Bitrate": {
           "shape": "__integerMin100000Max40000000",
@@ -18264,7 +18268,7 @@
         "JpegXsInputSpecification": {
           "shape": "JpegXsInputSpecification",
           "locationName": "jpegXsInputSpecification",
-          "documentation": "Specification of JPEG XS inputs for this channel"
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video in an MPEG-2 transport stream. Such a channel uses this specification instead of inputSpecification, and every input attached to it is a MEDIACONNECT or MEDIACONNECT_ROUTER input."
         }
       },
       "documentation": "Placeholder documentation for StartChannelResponse"
@@ -18708,7 +18712,7 @@
         "JpegXsInputSpecification": {
           "shape": "JpegXsInputSpecification",
           "locationName": "jpegXsInputSpecification",
-          "documentation": "Specification of JPEG XS inputs for this channel"
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video in an MPEG-2 transport stream. Such a channel uses this specification instead of inputSpecification, and every input attached to it is a MEDIACONNECT or MEDIACONNECT_ROUTER input."
         }
       },
       "documentation": "Placeholder documentation for StopChannelResponse"
@@ -19409,7 +19413,7 @@
         "JpegXsInputSpecification": {
           "shape": "JpegXsInputSpecification",
           "locationName": "jpegXsInputSpecification",
-          "documentation": "Specification of JPEG XS inputs for this channel"
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. Set this field instead of inputSpecification when the channel ingests JPEG XS video in an MPEG-2 transport stream. Every input attached to the channel must be a MEDIACONNECT or MEDIACONNECT_ROUTER input. You can't set this field together with inputSpecification or cdiInputSpecification, on a MediaLive Anywhere channel, or on a channel that has a multiplex output destination. To switch an existing channel between inputSpecification and jpegXsInputSpecification, stop the channel first."
         }
       },
       "documentation": "Placeholder documentation for UpdateChannel"
@@ -19559,7 +19563,7 @@
         "JpegXsInputSpecification": {
           "shape": "JpegXsInputSpecification",
           "locationName": "jpegXsInputSpecification",
-          "documentation": "Specification of JPEG XS inputs for this channel"
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. Set this field instead of inputSpecification when the channel ingests JPEG XS video in an MPEG-2 transport stream. Every input attached to the channel must be a MEDIACONNECT or MEDIACONNECT_ROUTER input. You can't set this field together with inputSpecification or cdiInputSpecification, on a MediaLive Anywhere channel, or on a channel that has a multiplex output destination. To switch an existing channel between inputSpecification and jpegXsInputSpecification, stop the channel first."
         }
       },
       "documentation": "A request to update a channel.",
@@ -21432,7 +21436,7 @@
         "JpegXsInputSpecification": {
           "shape": "JpegXsInputSpecification",
           "locationName": "jpegXsInputSpecification",
-          "documentation": "Specification of JPEG XS inputs for this channel"
+          "documentation": "Specification of the JPEG XS (TR-07) input for this channel. This field is present only on a channel that ingests JPEG XS video in an MPEG-2 transport stream. Such a channel uses this specification instead of inputSpecification, and every input attached to it is a MEDIACONNECT or MEDIACONNECT_ROUTER input."
         }
       },
       "documentation": "Placeholder documentation for RestartChannelPipelinesResponse"
@@ -31111,20 +31115,30 @@
         "EmbeddingFrequency": {
           "shape": "__double",
           "locationName": "embeddingFrequency",
-          "documentation": "The frequency with which watermarks will be embedded, in milliseconds."
+          "documentation": "The frequency at which watermarks will be embedded\nWhen frequencyMode is milliseconds, this field represents milliseconds\nWhen frequencyMode is frames or periodical, this field represents a frame count\nWhen frequencyMode is none, watermarking is disabled and this field will have no effect\nSee the documentation for frequencyMode for more detail about how these values are used.\nIt is recommended that this setting results in at least one watermarked frame per GOP."
         },
         "SceneCut": {
           "shape": "__doubleMinNegative1Max5",
           "locationName": "sceneCut",
-          "documentation": "The number of frames after scene-cut to embed the watermark."
+          "documentation": "The number of frames after scene-cut to embed the watermark.\nSet to -1 to disable watermarking by scene-cut detection."
         },
         "TargetPsnr": {
           "shape": "__doubleMin32Max46",
           "locationName": "targetPsnr",
           "documentation": "The target PSNR of the watermarked frame"
+        },
+        "FrequencyMode": {
+          "shape": "AbWatermarkingFrequencyMode",
+          "locationName": "frequencyMode",
+          "documentation": "The frequency mode to use with the embeddingFrequency and initialOffset parameters. Default is milliseconds.\n'none' - Periodic watermarking is disabled\n'periodical' - The embeddingFrequency parameter specifies a regular distance (in frames) between embedded watermarks. It guarantees that each Nth frame is watermarked\n'frames' - The embeddingFrequency parameter specifies the maximum interval between embedded watermarks in frames. At least one frame will be watermarked during the specified period.\n'milliseconds' - The embeddingFrequency parameter specifies the maximum interval between embedded watermarks in milliseconds. At least one frame will be watermarked during the specified period."
+        },
+        "InitialOffset": {
+          "shape": "__integerMinNegative1",
+          "locationName": "initialOffset",
+          "documentation": "The initial offset for the first embedded watermark (in frames).\nThis parameter is used for periodic watermarking only when frequencyMode is either \"periodical\" or \"frames\".\nThe offset value cannot exceed the value of the embeddingFrequency parameter.\nSet this paramter to -1 if there are no particular preferences."
         }
       },
-      "documentation": "The vendor-specified custom profile options",
+      "documentation": "Choose this profile when watermark robustness and detectability are your top priority. Provides direct control over embedding strength (PSNR) and frequency.",
       "required": [
         "SceneCut",
         "EmbeddingFrequency",
@@ -31140,7 +31154,8 @@
         "DEFAULT",
         "HQ",
         "MEZZANINE",
-        "ROBUST"
+        "ROBUST",
+        "VMASK"
       ]
     },
     "CmafIngestAbWatermarkerIrdetoSettings": {
@@ -31185,6 +31200,11 @@
           "shape": "AbWatermarkerIdLength",
           "locationName": "watermarkIdLength",
           "documentation": "The number of bits that compose the watermarking identifier to be embedded."
+        },
+        "VmaskProfile": {
+          "shape": "AbWatermarkingVmaskProfile",
+          "locationName": "vmaskProfile",
+          "documentation": "The vendor-provided visibility mask profile values. Used when profile is set to \"vmask\".\nVmask provides content-adaptive embedding that masks out frame areas where the watermark\nmay become visible."
         }
       },
       "documentation": "A/B Watermarker settings for CMAF Ingest output groups.",
@@ -31246,6 +31266,11 @@
           "shape": "AbWatermarkerIdLength",
           "locationName": "watermarkIdLength",
           "documentation": "The number of bits that compose the watermarking identifier to be embedded."
+        },
+        "VmaskProfile": {
+          "shape": "AbWatermarkingVmaskProfile",
+          "locationName": "vmaskProfile",
+          "documentation": "The vendor-provided visibility mask profile values. Used when profile is set to \"vmask\".\nVmask provides content-adaptive embedding that masks out frame areas where the watermark\nmay become visible."
         }
       },
       "documentation": "A/B Watermarker settings for MediaPackage V2 output groups.",
@@ -31405,14 +31430,14 @@
     },
     "JpegXsInputMaximumBitrate": {
       "type": "string",
-      "documentation": "Maximum JPEG XS input bitrate in megabits per second",
+      "documentation": "The maximum bitrate of a JPEG XS input, in megabits per second. MAX_500_MBPS is 500 Mbps.",
       "enum": [
         "MAX_500_MBPS"
       ]
     },
     "JpegXsInputResolution": {
       "type": "string",
-      "documentation": "Maximum JPEG XS input resolution; HD is 720 to 1080 lines of vertical resolution",
+      "documentation": "The maximum resolution of a JPEG XS input. HD is 720 to 1080 lines of vertical resolution.",
       "enum": [
         "HD"
       ]
@@ -31423,20 +31448,20 @@
         "Codec": {
           "shape": "InputCodec",
           "locationName": "codec",
-          "documentation": "Input codec. Must be JPEGXS."
+          "documentation": "The input codec. The only valid value is JPEGXS."
         },
         "MaximumBitrate": {
           "shape": "JpegXsInputMaximumBitrate",
           "locationName": "maximumBitrate",
-          "documentation": "Maximum JPEG XS input bitrate"
+          "documentation": "The maximum input bitrate. The only valid value is MAX_500_MBPS."
         },
         "Resolution": {
           "shape": "JpegXsInputResolution",
           "locationName": "resolution",
-          "documentation": "Maximum JPEG XS input resolution"
+          "documentation": "The maximum input resolution. The only valid value is HD."
         }
       },
-      "documentation": "Specification of the JPEG XS input for this channel. Use instead of inputSpecification when the input codec is JPEG XS."
+      "documentation": "Specification of the JPEG XS (TR-07) input for a channel. Use this specification instead of InputSpecification for a channel that ingests JPEG XS video in an MPEG-2 transport stream from MEDIACONNECT or MEDIACONNECT_ROUTER inputs. All three fields are required, and each field has one valid value."
     },
     "EmbeddedModeType": {
       "type": "string",
@@ -31466,6 +31491,98 @@
     "__integerMin1Max63": {
       "type": "integer",
       "documentation": "Placeholder documentation for __integerMin1Max63"
+    },
+    "AbWatermarkingFrequencyMode": {
+      "type": "string",
+      "documentation": "The frequency mode for watermark embedding.\nControls how embedding_frequency and initial_offset parameters are interpreted.",
+      "enum": [
+        "FRAMES",
+        "MILLISECONDS",
+        "NONE",
+        "PERIODICAL"
+      ]
+    },
+    "AbWatermarkingVmaskPreset": {
+      "type": "string",
+      "documentation": "Preset for the visibility mask mode.",
+      "enum": [
+        "CUSTOM",
+        "LIGHT",
+        "MEDIUM",
+        "STRONG"
+      ]
+    },
+    "AbWatermarkingVmaskProfile": {
+      "type": "structure",
+      "members": {
+        "EmbeddingFrequency": {
+          "shape": "__double",
+          "locationName": "embeddingFrequency",
+          "documentation": "The frequency at which watermarks will be embedded\nWhen frequencyMode is milliseconds, this field represents milliseconds\nWhen frequencyMode is frames or periodical, this field represents a frame count\nWhen frequencyMode is none, watermarking is disabled and this field will have no effect\nSee the documentation for frequencyMode for more detail about how these values are used.\nIt is recommended that this setting results in at least one watermarked frame per GOP."
+        },
+        "FrequencyMode": {
+          "shape": "AbWatermarkingFrequencyMode",
+          "locationName": "frequencyMode",
+          "documentation": "The frequency mode to use with the embeddingFrequency and initialOffset parameters. Default is milliseconds.\n'none' - Periodic watermarking is disabled\n'periodical' - The embeddingFrequency parameter specifies a regular distance (in frames) between embedded watermarks. It guarantees that each Nth frame is watermarked\n'frames' - The embeddingFrequency parameter specifies the maximum interval between embedded watermarks in frames. At least one frame will be watermarked during the specified period.\n'milliseconds' - The embeddingFrequency parameter specifies the maximum interval between embedded watermarks in milliseconds. At least one frame will be watermarked during the specified period."
+        },
+        "InitialOffset": {
+          "shape": "__integerMinNegative1",
+          "locationName": "initialOffset",
+          "documentation": "The initial offset for the first embedded watermark (in frames).\nThis parameter is used for periodic watermarking only when frequencyMode is either \"periodical\" or \"frames\".\nThe offset value cannot exceed the value of the embeddingFrequency parameter.\nSet this paramter to -1 if there are no particular preferences."
+        },
+        "Preset": {
+          "shape": "AbWatermarkingVmaskPreset",
+          "locationName": "preset",
+          "documentation": "The visibility mask preset. When set to \"custom\", the psnrLf, psnrHf, and strength\nvalues are used directly. Other presets use predefined PSNR and strength values."
+        },
+        "PsnrHf": {
+          "shape": "__doubleMin34Max40",
+          "locationName": "psnrHf",
+          "documentation": "The base PSNR value for high-frequency embedding.\nControls watermark strength in textured/detailed areas of the frame.\nThis value is required when preset is set to \"custom\""
+        },
+        "PsnrLf": {
+          "shape": "__doubleMin40Max48",
+          "locationName": "psnrLf",
+          "documentation": "The base PSNR value for low-frequency embedding.\nControls watermark strength in smooth/flat areas of the frame.\nThis value is required when preset is set to \"custom\""
+        },
+        "SceneCut": {
+          "shape": "__doubleMinNegative1Max5",
+          "locationName": "sceneCut",
+          "documentation": "The number of frames after scene-cut to embed the watermark.\nSet to -1 to disable watermarking by scene-cut detection."
+        },
+        "Strength": {
+          "shape": "__doubleMin1Max10",
+          "locationName": "strength",
+          "documentation": "The visibility mask strength.\nHigher values provide stronger masking of the watermark in visually sensitive regions.\nThis value is required when preset is set to \"custom\""
+        }
+      },
+      "documentation": "Choose this profile when preserving video fidelity is your top priority. Offers content-aware watermark placement with fine-grained control over visibility.",
+      "required": [
+        "Preset",
+        "SceneCut",
+        "EmbeddingFrequency"
+      ]
+    },
+    "DolbyVision84Settings": {
+      "type": "structure",
+      "members": {},
+      "documentation": "Dolby Vision Profile 8.4 is the HLG-based variant of Dolby Vision Profile 8.\nTwo signaling forms exist, depending on whether or not to support SDR backward compatibility, selected by the `alternative_transfer_function` field in H265Settings."
+    },
+    "__doubleMin1Max10": {
+      "type": "double",
+      "documentation": "Placeholder documentation for __doubleMin1Max10"
+    },
+    "__doubleMin34Max40": {
+      "type": "double",
+      "documentation": "Placeholder documentation for __doubleMin34Max40"
+    },
+    "__doubleMin40Max48": {
+      "type": "double",
+      "documentation": "Placeholder documentation for __doubleMin40Max48"
+    },
+    "__integerMinNegative1": {
+      "type": "integer",
+      "documentation": "Placeholder documentation for __integerMinNegative1"
     }
   },
   "documentation": "API for AWS Elemental MediaLive"

@@ -124,6 +124,10 @@ def register_removals(event_handler):
         remove_commands=['start-medical-scribe-listening-session'],
     )
     cmd_remover.remove(
+        on_event='building-command-table.context',
+        remove_commands=['agentic-retrieve-stream'],
+    )
+    cmd_remover.remove(
         on_event='building-command-table.devops-agent',
         remove_commands=['send-message'],
     )
@@ -134,6 +138,10 @@ def register_removals(event_handler):
     cmd_remover.remove(
         on_event='building-command-table.healthlake',
         remove_commands=['update-profile-with-agent'],
+    )
+    cmd_remover.remove(
+        on_event='building-command-table.assurance',
+        remove_commands=['chat'],
     )
 
 

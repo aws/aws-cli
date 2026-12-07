@@ -3770,6 +3770,14 @@
           "shape":"StorageConfiguration",
           "documentation":"<p>Contains details about the configuration of the vector database used for the knowledge base.</p>"
         },
+        "userContextModeForRetrieval":{
+          "shape":"UserContextModeForRetrieval",
+          "documentation":"<p>Specifies the end-user identity that you want the knowledge base to use to filter retrieval results by document access controls. If you don't specify a value, the knowledge base uses <code>API_INPUT_ONLY</code>.</p>"
+        },
+        "trustedIdentitySources":{
+          "shape":"TrustedIdentitySources",
+          "documentation":"<p>Specifies up to 5 identity sources that you want the knowledge base to trust for identity-enhanced sessions. An identity source is an AWS IAM Identity Center identity store or an AWS Identity and Access Management (IAM) identity provider.</p> <p>By default, the knowledge base trusts sessions from an identity store or identity provider in your account. Use this list to also trust identity sources in other accounts. The list applies only when <code>userContextModeForRetrieval</code> isn't <code>API_INPUT_ONLY</code>.</p>"
+        },
         "tags":{
           "shape":"TagsMap",
           "documentation":"<p>Specify the key-value pairs for the tags that you want to attach to your knowledge base in this object.</p>"
@@ -7251,6 +7259,20 @@
       "type":"string",
       "pattern":"[0-9a-zA-Z]{10}"
     },
+    "IdentityProviderArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of an AWS Identity and Access Management (IAM) Security Assertion Markup Language (SAML) or OpenID Connect (OIDC) identity provider.</p>",
+      "max":512,
+      "min":20,
+      "pattern":"arn:aws(-cn|-us-gov|-eusc|-iso(-[b-f])?)?:iam::[0-9]{12}:(saml|oidc)-provider/.+"
+    },
+    "IdentityStoreArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of an AWS IAM Identity Center identity store.</p>",
+      "max":256,
+      "min":62,
+      "pattern":"arn:aws(-[a-z]{1,5}){0,3}:identitystore::[0-9]{12}:identitystore/(d-[0-9a-f]{10}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
+    },
     "ImageExtractionConfiguration":{
       "type":"structure",
       "required":["imageExtractionStatus"],
@@ -7800,6 +7822,14 @@
         "metadataConfigurations":{
           "shape":"MetadataConfigurations",
           "documentation":"<p>The custom metadata field configurations of the knowledge base. Each configuration specifies whether its field is searchable (<code>ENABLED</code> or <code>DISABLED</code>).</p> <p>If the update fails, the knowledge base status becomes <code>UPDATE_UNSUCCESSFUL</code>, the field configurations revert to their previous values, and <code>failureReasons</code> describes the cause. You can retry the update from <code>UPDATE_UNSUCCESSFUL</code>.</p>"
+        },
+        "userContextModeForRetrieval":{
+          "shape":"UserContextModeForRetrieval",
+          "documentation":"<p>The end-user identity that your knowledge base uses to filter retrieval results by document access controls.</p>"
+        },
+        "trustedIdentitySources":{
+          "shape":"TrustedIdentitySources",
+          "documentation":"<p>The identity sources that your knowledge base trusts for identity-enhanced sessions, in addition to identity sources in your account.</p>"
         }
       },
       "documentation":"<p>Contains information about a knowledge base.</p>"
@@ -12098,6 +12128,28 @@
       "max":1,
       "min":1
     },
+    "TrustedIdentitySource":{
+      "type":"structure",
+      "members":{
+        "identityStoreArn":{
+          "shape":"IdentityStoreArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of an AWS IAM Identity Center identity store. The knowledge base trusts sessions whose user comes from this identity store.</p>"
+        },
+        "identityProviderArn":{
+          "shape":"IdentityProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of an AWS Identity and Access Management (IAM) Security Assertion Markup Language (SAML) or OpenID Connect (OIDC) identity provider. The knowledge base trusts sessions that are federated through this identity provider.</p>"
+        }
+      },
+      "documentation":"<p>An identity source that you want a knowledge base to trust for identity-enhanced sessions. Specify exactly one of <code>identityStoreArn</code> or <code>identityProviderArn</code>.</p>",
+      "union":true
+    },
+    "TrustedIdentitySources":{
+      "type":"list",
+      "member":{"shape":"TrustedIdentitySource"},
+      "documentation":"<p>A list of up to 5 identity sources that you want a knowledge base to trust. Each identity source can appear only once.</p>",
+      "max":5,
+      "min":0
+    },
     "Type":{
       "type":"string",
       "enum":[
@@ -12849,6 +12901,14 @@
         "metadataConfigurations":{
           "shape":"MetadataConfigurations",
           "documentation":"<p>Specifies up to 30 custom metadata field configurations for a managed knowledge base.</p> <p>The list that you specify replaces the existing configurations. The update removes any configuration that you leave out, and its field is no longer searchable. An empty list removes all configurations. If you don't specify a list, the existing configurations don't change.</p>"
+        },
+        "userContextModeForRetrieval":{
+          "shape":"UserContextModeForRetrieval",
+          "documentation":"<p>Specifies the end-user identity that you want the knowledge base to use to filter retrieval results by document access controls. If you don't specify a value, the knowledge base keeps its current value.</p>"
+        },
+        "trustedIdentitySources":{
+          "shape":"TrustedIdentitySources",
+          "documentation":"<p>Specifies up to 5 identity sources that you want the knowledge base to trust for identity-enhanced sessions. An identity source is an AWS IAM Identity Center identity store or an AWS Identity and Access Management (IAM) identity provider.</p> <p>The list that you specify replaces the existing list. To remove all identity sources, specify an empty list. If you don't specify a list, the knowledge base keeps its current identity sources.</p>"
         }
       }
     },
@@ -13040,6 +13100,15 @@
       "max":86,
       "min":61,
       "sensitive":true
+    },
+    "UserContextModeForRetrieval":{
+      "type":"string",
+      "documentation":"<p>Specifies the end-user identity that a knowledge base uses to filter retrieval results by document access controls. Valid values:</p> <ul> <li> <p> <code>API_INPUT_ONLY</code> – The knowledge base uses only the user context in the request. This is the default.</p> </li> <li> <p> <code>IDENTITY_ENHANCED_SESSION_ELSE_API_INPUT</code> – The knowledge base uses the user identity from a trusted identity-enhanced session. If you also include a user context in the request, it must match the session identity. Otherwise, the request fails with a validation error. If you don't make the request with an identity-enhanced session, the knowledge base uses the user context in the request.</p> </li> <li> <p> <code>IDENTITY_ENHANCED_SESSION</code> – The knowledge base uses only the user identity from a trusted identity-enhanced session and ignores any user context in the request.</p> </li> </ul>",
+      "enum":[
+        "API_INPUT_ONLY",
+        "IDENTITY_ENHANCED_SESSION_ELSE_API_INPUT",
+        "IDENTITY_ENHANCED_SESSION"
+      ]
     },
     "ValidateFlowDefinitionRequest":{
       "type":"structure",

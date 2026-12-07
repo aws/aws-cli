@@ -229,7 +229,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Returns the suppliers configured for a specified procurement portal, including supplier identifiers and associated metadata. For faster, more reliable responses, use pagination.</p>",
+      "documentation":"<p>Returns the allowlisted suppliers for a specified procurement portal, including supplier identifiers and associated metadata. Use this operation to select a supplier identifier for every portal except Coupa. For faster, more reliable responses, use pagination.</p>",
       "readonly":true
     },
     "ListProcurementPortals":{
@@ -642,13 +642,17 @@
           "shape":"BasicStringWithoutSpace",
           "documentation":"<p>The unique identifier for the buyer in the procurement portal. </p>"
         },
+        "EinvoiceDeliveryEmail":{
+          "shape":"EmailString",
+          "documentation":"<p>The production email address that receives customer invoices for Zip.</p>"
+        },
         "SupplierDomain":{
           "shape":"SupplierDomain",
           "documentation":"<p>The domain identifier for the supplier in the procurement portal.</p>"
         },
         "SupplierIdentifier":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The unique identifier for the supplier in the procurement portal.</p>"
+          "documentation":"<p>Specifies the supplier identifier in the procurement portal. The value depends on the portal:</p> <ul> <li> <p>For Coupa, specify a free-form value.</p> </li> <li> <p>For all other portals, call <code>ListProcurementPortals</code> to get the portal identifier, and then call <code>ListProcurementPortalSuppliers</code>. Use the exact <code>SupplierIdentifier</code> that the operation returns for the appropriate environment.</p> </li> </ul>"
         },
         "Selector":{"shape":"ProcurementPortalPreferenceSelector"},
         "ProcurementPortalSharedSecret":{
@@ -677,11 +681,11 @@
         },
         "MarketplacePunchOutEnabled":{
           "shape":"Boolean",
-          "documentation":"<p>Defaults to false if not provided.</p>"
+          "documentation":"<p>Specifies whether Amazon Web Services Marketplace PunchOut is enabled for this procurement portal connection. The default value is false.</p>"
         },
         "MarketplacePunchOutPreference":{
           "shape":"MarketplacePunchOutPreference",
-          "documentation":"<p>Required for Coupa when MarketplacePunchOutEnabled is true.</p>"
+          "documentation":"<p>The configuration for Amazon Web Services Marketplace PunchOut. This member is required for Coupa when <code>MarketplacePunchOutEnabled</code> is <code>true</code>.</p>"
         },
         "Contacts":{
           "shape":"Contacts",
@@ -887,7 +891,7 @@
         },
         "Protocol":{
           "shape":"Protocol",
-          "documentation":"<p>The communication protocol to use for e-invoice delivery.</p>"
+          "documentation":"<p>The communication protocol to use for e-invoice delivery. The value depends on the portal:</p> <ul> <li> <p>For Zip, use Universal Business Language (<code>UBL</code>).</p> </li> <li> <p>For all other procurement portals, use commerce eXtensible Markup Language (cXML).</p> </li> </ul>"
         },
         "PurchaseOrderDataSources":{
           "shape":"PurchaseOrderDataSources",
@@ -915,7 +919,8 @@
       "type":"string",
       "max":1024,
       "min":1,
-      "pattern":"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}"
+      "pattern":"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}",
+      "sensitive":true
     },
     "Entity":{
       "type":"structure",
@@ -1340,7 +1345,9 @@
       "enum":[
         "INVOICE",
         "CREDIT_MEMO",
-        "PAYMENT_RECEIPT"
+        "PAYMENT_RECEIPT",
+        "SETTLEMENT_STATEMENT",
+        "SETTLEMENT_STATEMENT_CREDIT"
       ]
     },
     "InvoiceUnit":{
@@ -1612,7 +1619,7 @@
           "documentation":"<p>The URL that buyers are redirected to for approval requests in the procurement portal. This is only supported for Coupa. When provided together with the procurement portal instance endpoint, its host must match the host of that endpoint.</p>"
         }
       },
-      "documentation":"<p>Represents the Marketplace PunchOut configuration for a procurement portal preference.</p>"
+      "documentation":"<p>Represents the Amazon Web Services Marketplace PunchOut configuration for a procurement portal preference.</p>"
     },
     "MaxResults":{
       "type":"integer",
@@ -1679,7 +1686,8 @@
       "type":"string",
       "enum":[
         "SAP_BUSINESS_NETWORK",
-        "COUPA"
+        "COUPA",
+        "ZIP"
       ]
     },
     "ProcurementPortalPreference":{
@@ -1719,13 +1727,17 @@
           "shape":"BasicStringWithoutSpace",
           "documentation":"<p>The unique identifier for the buyer in the procurement portal.</p>"
         },
+        "EinvoiceDeliveryEmail":{
+          "shape":"EmailString",
+          "documentation":"<p>The production email address that receives customer invoices for Zip.</p>"
+        },
         "SupplierDomain":{
           "shape":"SupplierDomain",
           "documentation":"<p>The domain identifier for the supplier in the procurement portal.</p>"
         },
         "SupplierIdentifier":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The unique identifier for the supplier in the procurement portal.</p>"
+          "documentation":"<p>The supplier identifier in the procurement portal.</p>"
         },
         "Selector":{"shape":"ProcurementPortalPreferenceSelector"},
         "ProcurementPortalSharedSecret":{
@@ -1758,11 +1770,11 @@
         },
         "MarketplacePunchOutEnabled":{
           "shape":"Boolean",
-          "documentation":"<p>Indicates whether Marketplace PunchOut is enabled for this procurement portal preference. Defaults to <code>false</code>.</p>"
+          "documentation":"<p>Indicates whether Amazon Web Services Marketplace PunchOut is enabled for this procurement portal preference. Defaults to <code>false</code>.</p>"
         },
         "MarketplacePunchOutPreference":{
           "shape":"MarketplacePunchOutPreference",
-          "documentation":"<p>The Marketplace PunchOut configuration for this procurement portal preference. This is present when <code>MarketplacePunchOutEnabled</code> is <code>true</code>.</p>"
+          "documentation":"<p>The Amazon Web Services Marketplace PunchOut configuration for this procurement portal preference. This is present when <code>MarketplacePunchOutEnabled</code> is <code>true</code>.</p>"
         },
         "Contacts":{
           "shape":"Contacts",
@@ -1878,7 +1890,7 @@
         },
         "SupplierIdentifier":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The unique identifier for the supplier in the procurement portal.</p>"
+          "documentation":"<p>The supplier identifier in the procurement portal.</p>"
         },
         "Selector":{"shape":"ProcurementPortalPreferenceSelector"},
         "EinvoiceDeliveryEnabled":{
@@ -1891,7 +1903,7 @@
         },
         "MarketplacePunchOutEnabled":{
           "shape":"Boolean",
-          "documentation":"<p>Indicates whether Marketplace PunchOut is enabled for this procurement portal preference. Defaults to <code>false</code>.</p>"
+          "documentation":"<p>Indicates whether Amazon Web Services Marketplace PunchOut is enabled for this procurement portal preference. Defaults to <code>false</code>.</p>"
         },
         "EinvoiceDeliveryPreferenceStatus":{
           "shape":"ProcurementPortalPreferenceStatus",
@@ -1930,7 +1942,7 @@
       "members":{
         "SupplierIdentifier":{
           "shape":"SupplierIdString",
-          "documentation":"<p>The unique identifier of the supplier within the procurement portal.</p>"
+          "documentation":"<p>The allowlisted supplier identifier in the procurement portal. Use this exact value as the <code>SupplierIdentifier</code> when you create the procurement portal preference.</p>"
         },
         "SellerOfRecord":{
           "shape":"BasicStringWithoutSpace",
@@ -1961,7 +1973,10 @@
     },
     "Protocol":{
       "type":"string",
-      "enum":["CXML"]
+      "enum":[
+        "CXML",
+        "UBL"
+      ]
     },
     "PurchaseOrderDataSource":{
       "type":"structure",
@@ -2028,11 +2043,11 @@
         },
         "MarketplacePunchOutEnabled":{
           "shape":"Boolean",
-          "documentation":"<p>Whether Marketplace PunchOut is enabled for this connection. Defaults to false if not provided.</p>"
+          "documentation":"<p>Specifies whether Amazon Web Services Marketplace PunchOut is enabled for this connection. The default value is false.</p>"
         },
         "MarketplacePunchOutPreference":{
           "shape":"MarketplacePunchOutPreference",
-          "documentation":"<p>Configuration for Marketplace PunchOut. Required when MarketplacePunchOutEnabled is true.</p>"
+          "documentation":"<p>The configuration for Amazon Web Services Marketplace PunchOut. This member is required for Coupa when <code>MarketplacePunchOutEnabled</code> is <code>true</code>.</p>"
         },
         "Contacts":{
           "shape":"Contacts",
@@ -2354,7 +2369,7 @@
         },
         "SupplierIdentifier":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The unique identifier for the supplier in the test environment of the procurement portal.</p>"
+          "documentation":"<p>Specifies the supplier identifier in the test environment of the procurement portal.</p>"
         },
         "ProcurementPortalSharedSecret":{
           "shape":"BasicStringWithoutSpace",
@@ -2367,6 +2382,10 @@
         "PurchaseOrderRetrievalEndpoint":{
           "shape":"BasicStringWithoutSpace",
           "documentation":"<p>The endpoint URL used for retrieving purchase orders in the test environment.</p>"
+        },
+        "EinvoiceDeliveryEmail":{
+          "shape":"EmailString",
+          "documentation":"<p>The test environment email address that receives customer invoices for Zip.</p>"
         }
       },
       "documentation":"<p>Contains configuration settings for testing the procurement portal integration in a non-production environment.</p>"
@@ -2394,7 +2413,7 @@
         },
         "SupplierIdentifier":{
           "shape":"BasicStringWithoutSpace",
-          "documentation":"<p>The unique identifier to use for the supplier in the test environment.</p>"
+          "documentation":"<p>Specifies the supplier identifier in the test environment. The value depends on the portal:</p> <ul> <li> <p>For Coupa, specify a free-form value.</p> </li> <li> <p>For all other portals, use the exact <code>SupplierIdentifier</code> that <code>ListProcurementPortalSuppliers</code> returns for the test environment.</p> </li> </ul>"
         },
         "ProcurementPortalSharedSecret":{
           "shape":"BasicStringWithoutSpace",
@@ -2403,6 +2422,10 @@
         "ProcurementPortalInstanceEndpoint":{
           "shape":"BasicStringWithoutSpace",
           "documentation":"<p>The endpoint URL where e-invoices will be delivered in the test environment.</p>"
+        },
+        "EinvoiceDeliveryEmail":{
+          "shape":"EmailString",
+          "documentation":"<p>The test environment email address that receives customer invoices for Zip.</p>"
         }
       },
       "documentation":"<p>Input parameters for configuring test environment preferences for a procurement portal.</p>"

@@ -1,0 +1,599 @@
+{
+  "version":"2.0",
+  "metadata":{
+    "apiVersion":"2026-07-01",
+    "auth":["aws.auth#sigv4"],
+    "endpointPrefix":"credentialbroker",
+    "protocol":"rest-json",
+    "protocols":["rest-json"],
+    "serviceFullName":"AWS IAM CredentialBroker",
+    "serviceId":"CredentialBroker",
+    "signatureVersion":"v4",
+    "signingName":"credentialbroker",
+    "uid":"credentialbroker-2026-07-01"
+  },
+  "operations":{
+    "CompleteOAuthSessionBinding":{
+      "name":"CompleteOAuthSessionBinding",
+      "http":{
+        "method":"POST",
+        "requestUri":"/CompleteOAuthSessionBinding",
+        "responseCode":200
+      },
+      "input":{"shape":"CompleteOAuthSessionBindingRequest"},
+      "output":{"shape":"CompleteOAuthSessionBindingResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ServiceUnavailableException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Completes a consent session. Call this from the handler at your session-binding URL, over a session carrying the same end-user identity that started the flow. On a match the broker obtains the token and holds it for later retrieval. On a mismatch it fails with AccessDeniedException and reason SESSION_BINDING_IDENTITY_MISMATCH, and no token is kept.</p>"
+    },
+    "GetApiKey":{
+      "name":"GetApiKey",
+      "http":{
+        "method":"POST",
+        "requestUri":"/GetApiKey",
+        "responseCode":200
+      },
+      "input":{"shape":"GetApiKeyRequest"},
+      "output":{"shape":"GetApiKeyResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Retrieves the API key held by an API key credential provider. The broker reads the key from the AWS Secrets Manager secret the provider was configured with and returns it, so your workload does not need its own access to that secret.</p>",
+      "readonly":true
+    },
+    "GetOAuthToken":{
+      "name":"GetOAuthToken",
+      "http":{
+        "method":"POST",
+        "requestUri":"/oauth2/token",
+        "responseCode":200
+      },
+      "input":{"shape":"GetOAuthTokenRequest"},
+      "output":{"shape":"GetOAuthTokenResponse"},
+      "errors":[
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ServiceUnavailableException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Retrieves an OAuth access token from a credential provider. The broker authenticates to the provider's authorization server with the client credentials configured on the provider, obtains a token, and returns it — so your workload never handles the provider's client secret.</p> <p>The broker caches the access token it obtains until that token expires, or for up to one hour when the token's own lifetime is longer than an hour. A call made while a cached token is still valid returns that token instead of requesting a new one; set <code>forceAuthentication</code> to bypass the cache and force a fresh request to the authorization server.</p> <p>The grant type you name must be one the provider allows. CLIENT_CREDENTIALS returns a token representing the workload itself; TOKEN_EXCHANGE returns a token that preserves the identity of the caller the workload is acting for; AUTHORIZATION_CODE returns a token representing an end user who granted consent, and requires a consent session that user has already completed, named in <code>sessionUri</code>; JWT_AUTHORIZATION_GRANT presents a signed JWT as the grant, so no client secret is sent on the token request. Of the supported vendors, only Microsoft Entra ID accepts this grant today: Entra implements on-behalf-of delegation with the RFC 7523 JWT bearer grant (<code>urn:ietf:params:oauth:grant-type:jwt-bearer</code>), where other authorization servers use RFC 8693 token exchange.</p>"
+    },
+    "StartOAuthSession":{
+      "name":"StartOAuthSession",
+      "http":{
+        "method":"POST",
+        "requestUri":"/StartOAuthSession",
+        "responseCode":200
+      },
+      "input":{"shape":"StartOAuthSessionRequest"},
+      "output":{"shape":"StartOAuthSessionResponse"},
+      "errors":[
+        {"shape":"ThrottlingException"},
+        {"shape":"ServiceUnavailableException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Starts a consent session so an end user can authorize the broker to obtain tokens on their behalf. Returns a URL to send the user's browser to, and a handle identifying the session.</p> <p>Call this when GetOAuthToken returns no token for a provider that requires user consent. When a valid token is already available, this returns it directly and no consent is needed.</p> <p>The operation is not idempotent and takes no idempotency token: it is an OAuth consent-flow step rather than durable resource creation. A replayed session is rejected by <code>CompleteOAuthSessionBinding</code> with <code>SESSION_STATE_CONFLICT</code>.</p>"
+    }
+  },
+  "shapes":{
+    "AccessDeniedException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{"shape":"String"},
+        "reason":{"shape":"AccessDeniedReason"}
+      },
+      "documentation":"<p>The caller is not authorized to perform the request, or a resource the request depends on refused access. <code>reason</code> distinguishes a denial by this service from a denial reported by a dependency the caller configured, such as a customer-owned secret, KMS key, or external identity provider, which usually points at a permission or configuration fix outside this API.</p>",
+      "error":{
+        "httpStatusCode":403,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "AccessDeniedReason":{
+      "type":"string",
+      "documentation":"<p>Identifies what denied the request. New values may be added over time, so treat an unrecognized value as a generic authorization failure and rely on <code>message</code> for detail.</p>",
+      "enum":[
+        "SECRET_ACCESS_DENIED",
+        "IDENTITY_CENTER_ACCESS_DENIED",
+        "KMS_KEY_ACCESS_DENIED",
+        "IDENTITY_CENTER_GRANT_MISSING",
+        "IDENTITY_CENTER_SESSION_EXPIRED",
+        "EXTERNAL_IDP_INVALID_REQUEST",
+        "EXTERNAL_IDP_INVALID_CLIENT",
+        "EXTERNAL_IDP_UNAUTHORIZED_CLIENT",
+        "EXTERNAL_IDP_INVALID_GRANT",
+        "EXTERNAL_IDP_UNSUPPORTED_GRANT_TYPE",
+        "EXTERNAL_IDP_INVALID_SCOPE",
+        "EXTERNAL_IDP_INVALID_TARGET",
+        "EXTERNAL_IDP_REQUEST_DENIED",
+        "IDENTITY_CENTER_SESSION_ACCESS_DENIED",
+        "SESSION_BINDING_IDENTITY_MISMATCH",
+        "SUBJECT_TOKEN_MISSING"
+      ]
+    },
+    "AccessToken":{
+      "type":"string",
+      "max":131072,
+      "min":1,
+      "sensitive":true
+    },
+    "ApiKey":{
+      "type":"string",
+      "documentation":"<p>An API key a credential provider presents to a third party. Write-only on the control plane: supply it when creating or updating a provider and the service stores it in AWS Secrets Manager, where reads return only the ARN of the secret holding it.</p>",
+      "max":65536,
+      "min":1,
+      "sensitive":true
+    },
+    "AudienceValue":{
+      "type":"string",
+      "max":2048,
+      "min":1
+    },
+    "Audiences":{
+      "type":"list",
+      "member":{"shape":"AudienceValue"},
+      "max":10,
+      "min":0
+    },
+    "AuthorizationUrl":{
+      "type":"string",
+      "max":8192,
+      "min":1,
+      "pattern":"https://[^\\s]+"
+    },
+    "Boolean":{
+      "type":"boolean",
+      "box":true
+    },
+    "CompleteOAuthSessionBindingRequest":{
+      "type":"structure",
+      "required":["sessionUri"],
+      "members":{
+        "sessionUri":{
+          "shape":"SessionUri",
+          "documentation":"<p>The session handle from StartOAuthSession.</p>"
+        }
+      }
+    },
+    "CompleteOAuthSessionBindingResponse":{
+      "type":"structure",
+      "required":["sessionUri"],
+      "members":{
+        "sessionUri":{
+          "shape":"SessionUri",
+          "documentation":"<p>Echoes the bound session handle.</p>"
+        }
+      }
+    },
+    "ConflictException":{
+      "type":"structure",
+      "required":[
+        "message",
+        "reason"
+      ],
+      "members":{
+        "message":{"shape":"String"},
+        "resourceId":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the resource the request conflicted with, when the service attributes the conflict to a single resource.</p>"
+        },
+        "resourceType":{
+          "shape":"String",
+          "documentation":"<p>The type of the resource named by <code>resourceId</code>, when present.</p>"
+        },
+        "reason":{"shape":"ConflictExceptionReason"}
+      },
+      "documentation":"<p>The request conflicts with the current state of the resource. Nothing was changed. Depending on <code>reason</code>, the request may succeed if retried once the resource reaches a settled state, or it may require different input (for example a name that is not already taken).</p>",
+      "error":{
+        "httpStatusCode":409,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ConflictExceptionReason":{
+      "type":"string",
+      "documentation":"<p>Identifies the kind of state conflict that caused the request to be rejected. New values may be added over time, so treat an unrecognized value as a generic conflict and rely on <code>message</code>.</p>",
+      "enum":[
+        "RESOURCE_ALREADY_EXISTS",
+        "CONCURRENT_MODIFICATION",
+        "RESOURCE_STATE_CONFLICT",
+        "KEY_TRANSITION_IN_PROGRESS",
+        "SESSION_STATE_CONFLICT"
+      ]
+    },
+    "CredentialProviderArn":{
+      "type":"string",
+      "documentation":"<p>Amazon Resource Name of a credential provider. Service-generated and stable for the life of the provider. The ARN embeds the parent pool, so it identifies the provider on its own without a separate pool identifier. Use it in IAM policies and anywhere an operation accepts a credential provider identifier.</p>",
+      "pattern":"arn:(aws|aws-us-gov|aws-cn|aws-iso|aws-iso-b|aws-iso-e|aws-iso-f|aws-eusc):credentialbroker:[a-z0-9-]{1,64}:[0-9]{12}:credentialproviderpool/[a-z0-9]{1,64}/credentialprovider/[a-z0-9]{1,64}"
+    },
+    "CustomParameterKey":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":"[a-zA-Z0-9_.-]+"
+    },
+    "CustomParameterValue":{
+      "type":"string",
+      "max":2048,
+      "min":1,
+      "sensitive":true
+    },
+    "CustomParameters":{
+      "type":"map",
+      "key":{"shape":"CustomParameterKey"},
+      "value":{"shape":"CustomParameterValue"},
+      "max":20,
+      "min":0
+    },
+    "CustomState":{
+      "type":"string",
+      "max":2048,
+      "min":1,
+      "sensitive":true
+    },
+    "GetApiKeyRequest":{
+      "type":"structure",
+      "required":["credentialProviderArn"],
+      "members":{
+        "credentialProviderArn":{
+          "shape":"CredentialProviderArn",
+          "documentation":"<p>Amazon Resource Name of the credential provider to obtain the key from. The provider must be an API key provider and must be READY.</p>"
+        }
+      }
+    },
+    "GetApiKeyResponse":{
+      "type":"structure",
+      "required":["apiKey"],
+      "members":{
+        "apiKey":{
+          "shape":"ApiKey",
+          "documentation":"<p>The API key. Present it to the third-party API however that API expects, commonly a header or query parameter.</p>"
+        }
+      }
+    },
+    "GetOAuthTokenRequest":{
+      "type":"structure",
+      "required":[
+        "credentialProviderArn",
+        "grantType"
+      ],
+      "members":{
+        "credentialProviderArn":{
+          "shape":"CredentialProviderArn",
+          "documentation":"<p>Amazon Resource Name of the credential provider to obtain the token from. The provider must be an OAuth provider and must be READY.</p>"
+        },
+        "grantType":{
+          "shape":"GrantType",
+          "documentation":"<p>How the token is obtained. Must be one of the grant types the provider allows; a grant the provider does not allow is rejected.</p>"
+        },
+        "scopes":{
+          "shape":"Scopes",
+          "documentation":"<p>The OAuth scopes to request from the authorization server.</p>"
+        },
+        "resources":{
+          "shape":"Resources",
+          "documentation":"<p>Resource indicators (RFC 8707) naming the APIs this token is for. Omit unless the authorization server requires them.</p>"
+        },
+        "audiences":{
+          "shape":"Audiences",
+          "documentation":"<p>Audience values (RFC 8693) naming the intended recipients of this token. Omit unless the authorization server requires them.</p>"
+        },
+        "customParameters":{
+          "shape":"CustomParameters",
+          "documentation":"<p>Extra parameters to include in the request to the authorization server, for vendor extensions. Added to the standard OAuth parameters; they never override them.</p>"
+        },
+        "forceAuthentication":{
+          "shape":"Boolean",
+          "documentation":"<p>Request a new token from the authorization server even when the broker already holds a valid one for this provider. Defaults to false, which returns the held token when one is available.</p>"
+        },
+        "sessionUri":{
+          "shape":"SessionUri",
+          "documentation":"<p>Return the token obtained for a consent session that a user has already completed. Supply the handle returned when the session was started.</p>"
+        }
+      }
+    },
+    "GetOAuthTokenResponse":{
+      "type":"structure",
+      "members":{
+        "accessToken":{
+          "shape":"AccessToken",
+          "documentation":"<p>The access token. Present it to the third-party API as a bearer credential.</p>"
+        },
+        "expiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>When the access token expires. Absent when the authorization server does not report an expiry, in which case the token's lifetime is whatever that server applies.</p>"
+        },
+        "sessionStatus":{
+          "shape":"SessionStatus",
+          "documentation":"<p>Status of the consent session named in the request, so a repeated call can tell whether the user has finished granting consent.</p>"
+        }
+      }
+    },
+    "GrantType":{
+      "type":"string",
+      "documentation":"<p>An OAuth 2.0 grant type. A credential provider declares the grant types it is allowed to use when it is created, and a token request names the grant to use for that call. Requesting a grant the provider does not allow is rejected.</p>",
+      "enum":[
+        "CLIENT_CREDENTIALS",
+        "TOKEN_EXCHANGE",
+        "JWT_AUTHORIZATION_GRANT",
+        "AUTHORIZATION_CODE"
+      ]
+    },
+    "Integer":{
+      "type":"integer",
+      "box":true
+    },
+    "InternalServerException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{"shape":"String"},
+        "retryAfterSeconds":{
+          "shape":"Integer",
+          "documentation":"<p>The number of seconds to wait before retrying. If this field is absent, retry with exponential backoff.</p>",
+          "location":"header",
+          "locationName":"Retry-After"
+        }
+      },
+      "documentation":"<p>The request failed because of an unexpected error in the service. Whether the request took effect is undefined, so for a create or update, read the resource back before retrying. Retryable: the same request may succeed later.</p>",
+      "error":{"httpStatusCode":500},
+      "exception":true,
+      "fault":true,
+      "retryable":{"throttling":false}
+    },
+    "ResourceNotFoundException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{"shape":"String"},
+        "resourceId":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the resource that could not be found, echoed from the request.</p>"
+        },
+        "resourceType":{
+          "shape":"String",
+          "documentation":"<p>The type of the resource named by <code>resourceId</code>, when present.</p>"
+        }
+      },
+      "documentation":"<p>The requested resource does not exist, or the caller is not permitted to know that it exists. A resource that was deleted, or that is still being created, can also be reported this way.</p>",
+      "error":{
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ResourceValue":{
+      "type":"string",
+      "max":2048,
+      "min":1
+    },
+    "Resources":{
+      "type":"list",
+      "member":{"shape":"ResourceValue"},
+      "max":10,
+      "min":0
+    },
+    "ScopeValue":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "Scopes":{
+      "type":"list",
+      "member":{"shape":"ScopeValue"},
+      "max":20,
+      "min":1
+    },
+    "ServiceQuotaExceededException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{"shape":"String"},
+        "resourceId":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the resource whose quota was exceeded, when the quota applies to a specific resource rather than the account.</p>"
+        },
+        "resourceType":{
+          "shape":"String",
+          "documentation":"<p>The type of the resource named by <code>resourceId</code>, when present.</p>"
+        },
+        "serviceCode":{
+          "shape":"String",
+          "documentation":"<p>The Service Quotas requirement that identifies the originating service.</p>"
+        },
+        "quotaCode":{
+          "shape":"String",
+          "documentation":"<p>The Service Quotas requirement that identifies the originating quota.</p>"
+        }
+      },
+      "documentation":"<p>The request would exceed a service quota, so it was rejected and nothing was created or changed. Delete resources that are no longer needed, or request a quota increase in Service Quotas using <code>serviceCode</code> and <code>quotaCode</code>, then retry.</p>",
+      "error":{
+        "httpStatusCode":402,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ServiceUnavailableException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{"shape":"String"},
+        "retryAfterSeconds":{
+          "shape":"Integer",
+          "documentation":"<p>The number of seconds to wait before retrying. If this field is absent, retry with exponential backoff.</p>",
+          "location":"header",
+          "locationName":"Retry-After"
+        }
+      },
+      "documentation":"<p>A downstream dependency the broker relies on is temporarily unavailable, notably the customer's external IdP token/discovery endpoint (upstream 5xx, <code>server_error</code>, or <code>temporarily_unavailable</code>). Retryable: the same request may succeed later.</p>",
+      "error":{"httpStatusCode":503},
+      "exception":true,
+      "fault":true,
+      "retryable":{"throttling":false}
+    },
+    "SessionBindingUrl":{
+      "type":"string",
+      "documentation":"<p>A return URL on your own domain that the end user's browser is sent to once they finish granting consent. Register the URLs a provider accepts when you create or update it; a request that starts a consent session must then name one of them.</p> <p>Must use https, except for a loopback host (localhost, 127.0.0.0/8, or [::1]), where http is also accepted. A port is optional and is matched exactly, so a client listening on a loopback port must register that port.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"https?://(\\[[0-9A-Fa-f:]+\\]|[^\\s:/?#\\[\\]]+)(:[0-9]+)?(/[^\\s]*)?"
+    },
+    "SessionStatus":{
+      "type":"string",
+      "enum":[
+        "IN_PROGRESS",
+        "COMPLETED",
+        "FAILED"
+      ]
+    },
+    "SessionUri":{
+      "type":"string",
+      "max":1024,
+      "min":1,
+      "pattern":"urn:ietf:params:oauth:request_uri:[a-zA-Z0-9-._~]+"
+    },
+    "StartOAuthSessionRequest":{
+      "type":"structure",
+      "required":[
+        "credentialProviderArn",
+        "sessionBindingUrl"
+      ],
+      "members":{
+        "credentialProviderArn":{
+          "shape":"CredentialProviderArn",
+          "documentation":"<p>Amazon Resource Name of the credential provider the user is granting consent for.</p>"
+        },
+        "scopes":{
+          "shape":"Scopes",
+          "documentation":"<p>The OAuth scopes to request from the authorization server.</p>"
+        },
+        "sessionBindingUrl":{
+          "shape":"SessionBindingUrl",
+          "documentation":"<p>The URL the end user's browser is returned to once they have responded to the consent prompt. Must match one of the session-binding URLs allowed on the provider.</p>"
+        },
+        "resources":{
+          "shape":"Resources",
+          "documentation":"<p>Resource indicators (RFC 8707) naming the APIs this token is for. Omit unless the authorization server requires them.</p>"
+        },
+        "audiences":{
+          "shape":"Audiences",
+          "documentation":"<p>Audience values (RFC 8693) naming the intended recipients of this token. Omit unless the authorization server requires them.</p>"
+        },
+        "customParameters":{
+          "shape":"CustomParameters",
+          "documentation":"<p>Extra parameters to include in the request to the authorization server, for vendor extensions. Added to the standard OAuth parameters; they never override them.</p>"
+        },
+        "customState":{
+          "shape":"CustomState",
+          "documentation":"<p>An opaque string of your own that is sent back to your session-binding URL unchanged. Use it to tie the response to the request you issued, so your handler can reject a response it did not initiate.</p>"
+        }
+      }
+    },
+    "StartOAuthSessionResponse":{
+      "type":"structure",
+      "members":{
+        "authorizationUrl":{
+          "shape":"AuthorizationUrl",
+          "documentation":"<p>The URL to send the end user's browser to so they can grant consent. Present only when consent is required; absent when a token was available and is returned instead.</p>"
+        },
+        "sessionUri":{
+          "shape":"SessionUri",
+          "documentation":"<p>Opaque handle to the pending consent session. Present only when interactive consent is required (absent when accessToken is returned).</p>"
+        },
+        "sessionStatus":{
+          "shape":"SessionStatus",
+          "documentation":"<p>Status of the session (IN_PROGRESS when consent is required).</p>"
+        },
+        "accessToken":{
+          "shape":"AccessToken",
+          "documentation":"<p>Present only when a valid token already existed (no consent needed).</p>"
+        },
+        "expiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>Expiry of accessToken when returned.</p>"
+        }
+      }
+    },
+    "String":{"type":"string"},
+    "ThrottlingException":{
+      "type":"structure",
+      "required":["message"],
+      "members":{
+        "message":{"shape":"String"},
+        "retryAfterSeconds":{
+          "shape":"Integer",
+          "documentation":"<p>The number of seconds to wait before retrying. If this field is absent, retry with exponential backoff.</p>",
+          "location":"header",
+          "locationName":"Retry-After"
+        }
+      },
+      "documentation":"<p>The request was denied because the caller exceeded a request rate limit. Nothing was changed. Retry with exponential backoff, honoring <code>retryAfterSeconds</code> when it is present.</p>",
+      "error":{
+        "httpStatusCode":429,
+        "senderFault":true
+      },
+      "exception":true,
+      "retryable":{"throttling":true}
+    },
+    "Timestamp":{"type":"timestamp"},
+    "ValidationException":{
+      "type":"structure",
+      "required":[
+        "message",
+        "reason"
+      ],
+      "members":{
+        "message":{"shape":"String"},
+        "reason":{"shape":"ValidationExceptionReason"}
+      },
+      "documentation":"<p>The request is not valid. The request was rejected before any change was made, so it is safe to correct the input and retry. Use <code>reason</code> to branch in code and <code>message</code> for the human-readable detail of which field or combination of fields was at fault.</p>",
+      "error":{
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
+    "ValidationExceptionReason":{
+      "type":"string",
+      "documentation":"<p>Identifies which validation check a request failed. New values may be added over time, so treat an unrecognized value as a generic validation failure and rely on <code>message</code> for detail.</p>",
+      "enum":[
+        "MISSING_REQUIRED_FIELD",
+        "INVALID_FIELD_VALUE",
+        "INVALID_SECRET_REFERENCE",
+        "FIELD_COMBINATION_INVALID",
+        "UNSUPPORTED_CONFIGURATION",
+        "IMMUTABLE_FIELD_CHANGE",
+        "IDEMPOTENT_PARAMETER_MISMATCH",
+        "INVALID_IDENTITY_CENTER_INSTANCE_REFERENCE",
+        "KMS_KEY_NOT_FOUND",
+        "KMS_KEY_DISABLED",
+        "KMS_KEY_INVALID_STATE",
+        "KMS_KEY_INVALID_USAGE",
+        "INVALID_DISCOVERY_METADATA",
+        "INVALID_IDP_RESPONSE",
+        "SESSION_BINDING_URL_NOT_ALLOWED",
+        "GRANT_TYPE_NOT_ALLOWED",
+        "EXTERNAL_IDP_UNAVAILABLE"
+      ]
+    }
+  },
+  "documentation":"<p><fullname>AWS IAM CredentialBroker</fullname> <p>AWS IAM CredentialBroker manages credentials that your workloads use to call non-AWS parties. A workload presents its AWS IAM credentials, and the broker returns a credential obtained from the third party — exchanging and refreshing it against the authorization server on the workload's behalf — so the workload never holds the third party's long-lived secrets. Credential providers are configured with the AWS IAM CredentialBroker Control API. The operations here retrieve credentials from a provider that already exists.</p></p>"
+}

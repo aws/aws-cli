@@ -1,0 +1,61 @@
+{
+  "version" : 2,
+  "waiters" : {
+    "CredentialProviderDeleted" : {
+      "description" : "Poll until an async delete removes the provider.",
+      "delay" : 2,
+      "maxAttempts" : 60,
+      "operation" : "GetCredentialProvider",
+      "acceptors" : [ {
+        "matcher" : "error",
+        "state" : "success",
+        "expected" : "ResourceNotFoundException"
+      } ]
+    },
+    "CredentialProviderPoolDeleted" : {
+      "description" : "Poll until an async delete removes the pool.",
+      "delay" : 2,
+      "maxAttempts" : 60,
+      "operation" : "GetCredentialProviderPool",
+      "acceptors" : [ {
+        "matcher" : "error",
+        "state" : "success",
+        "expected" : "ResourceNotFoundException"
+      } ]
+    },
+    "CredentialProviderPoolReady" : {
+      "description" : "Poll until an async create or update reaches a terminal lifecycle state.",
+      "delay" : 2,
+      "maxAttempts" : 60,
+      "operation" : "GetCredentialProviderPool",
+      "acceptors" : [ {
+        "matcher" : "path",
+        "argument" : "status",
+        "state" : "success",
+        "expected" : "READY"
+      }, {
+        "matcher" : "path",
+        "argument" : "status",
+        "state" : "failure",
+        "expected" : "FAILED"
+      } ]
+    },
+    "CredentialProviderReady" : {
+      "description" : "Poll until an async create or update reaches a terminal lifecycle state.",
+      "delay" : 2,
+      "maxAttempts" : 60,
+      "operation" : "GetCredentialProvider",
+      "acceptors" : [ {
+        "matcher" : "path",
+        "argument" : "status",
+        "state" : "success",
+        "expected" : "READY"
+      }, {
+        "matcher" : "path",
+        "argument" : "status",
+        "state" : "failure",
+        "expected" : "FAILED"
+      } ]
+    }
+  }
+}

@@ -175,10 +175,31 @@ PLUGIN_REGISTRY = {
             'register_modify_put_configuration_recorder',
         )
     ],
+    'building-argument-table.context.execute-sql': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
+    'building-argument-table.context.get-curation-policy': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
+    'building-argument-table.context.get-ontology': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
+    'building-argument-table.context.search-agent-context': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
     'building-argument-table.controltower.create-landing-zone': [
         ('awscli.customizations.argrename', 'register_arg_renames')
     ],
     'building-argument-table.controltower.update-landing-zone': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
+    'building-argument-table.customer-profiles.create-domain-replica-definition': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
+    'building-argument-table.customer-profiles.get-domain-replica-definition': [
+        ('awscli.customizations.argrename', 'register_arg_renames')
+    ],
+    'building-argument-table.customer-profiles.update-domain-replica-definition': [
         ('awscli.customizations.argrename', 'register_arg_renames')
     ],
     'building-argument-table.datapipeline.*': [
@@ -553,6 +574,9 @@ PLUGIN_REGISTRY = {
             'register_agent_toolkit_commands',
         )
     ],
+    'building-command-table.assurance': [
+        ('awscli.customizations.removals', 'register_removals')
+    ],
     'building-command-table.bedrock-agent-runtime': [
         ('awscli.customizations.removals', 'register_removals')
     ],
@@ -600,6 +624,9 @@ PLUGIN_REGISTRY = {
         ('awscli.customizations.wizard.commands', 'register_wizard_commands')
     ],
     'building-command-table.connecthealth': [
+        ('awscli.customizations.removals', 'register_removals')
+    ],
+    'building-command-table.context': [
         ('awscli.customizations.removals', 'register_removals')
     ],
     'building-command-table.datapipeline': [
@@ -702,6 +729,10 @@ PLUGIN_REGISTRY = {
         ('awscli.customizations.devcommands', 'register_dev_commands'),
         ('awscli.customizations.login', 'register_login_cmds'),
         ('awscli.customizations.update', 'register_update_command'),
+        (
+            'awscli.customizations.amplifygen3.amplify_command',
+            'register_amplify_command',
+        ),
     ],
     'building-command-table.polly': [
         ('awscli.customizations.removals', 'register_removals')
@@ -962,5 +993,12 @@ MAIN_COMMAND_TABLE_OPS: list[
         CommandTableOp.RENAME,
         'eventbridgev2',
         'eventsv2',
+    ),
+    (CommandTableOp.RENAME, 'amplifygen3', 'amplifygen3-api'),
+    (
+        CommandTableOp.ADD,
+        'amplifygen3',
+        'awscli.customizations.amplifygen3.amplify_command',
+        'AmplifyCommand',
     ),
 ]

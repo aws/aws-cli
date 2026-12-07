@@ -3792,6 +3792,79 @@
       "type":"string",
       "pattern":"(text/(plain|html|csv))|(application/(pdf|vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document))|(application/x\\.wisdom-json;source=(salesforce|servicenow|zendesk))"
     },
+    "ContextConfiguration":{
+      "type":"structure",
+      "required":["entries"],
+      "members":{
+        "entries":{
+          "shape":"ContextConfigurationList",
+          "documentation":"<p>The context sources for the AI Agent. You can configure between 1 and 20 context sources.</p>"
+        },
+        "maxMergedContextCharacters":{
+          "shape":"MaxMergedContextCharacters",
+          "documentation":"<p>Maximum size in characters of the merged context. Absent means the service merged-context default of 150000 characters applies</p>"
+        }
+      },
+      "documentation":"<p>Agent-level context configuration: the set of context sources plus list-level settings such as the merged context size cap.</p>"
+    },
+    "ContextConfigurationEntry":{
+      "type":"structure",
+      "required":[
+        "destinationConfiguration",
+        "dataConfiguration"
+      ],
+      "members":{
+        "destinationConfiguration":{
+          "shape":"DestinationConfiguration",
+          "documentation":"<p>The destination that this hydrated context is written to.</p>"
+        },
+        "dataConfiguration":{
+          "shape":"DataConfiguration",
+          "documentation":"<p>The timing and the fulfillment method for this context source.</p>"
+        }
+      },
+      "documentation":"<p>A single self-contained context source: its destination, fulfillment timing, and fulfillment.</p>"
+    },
+    "ContextConfigurationList":{
+      "type":"list",
+      "member":{"shape":"ContextConfigurationEntry"},
+      "max":20,
+      "min":1
+    },
+    "ContextDataDestinationConfiguration":{
+      "type":"structure",
+      "required":["key"],
+      "members":{
+        "key":{
+          "shape":"ContextDataDestinationKey",
+          "documentation":"<p>The SessionData system-variable name this context is written under.</p>"
+        }
+      },
+      "documentation":"<p>The destination configuration for context that is written to session data.</p>"
+    },
+    "ContextDataDestinationKey":{
+      "type":"string",
+      "pattern":"[A-Za-z0-9_]{1,64}",
+      "sensitive":true
+    },
+    "ContextFulfillmentConfiguration":{
+      "type":"structure",
+      "members":{
+        "dataRequestFulfillmentConfiguration":{
+          "shape":"DataRequestFulfillmentConfiguration",
+          "documentation":"<p>1P fulfillment via the system-provided context-fetch API.</p>"
+        }
+      },
+      "documentation":"<p>How the context is fetched.</p>",
+      "union":true
+    },
+    "ContextFulfillmentTiming":{
+      "type":"string",
+      "enum":[
+        "SESSION_INITIALIZATION",
+        "BEFORE_EACH_TURN"
+      ]
+    },
     "ConversationContext":{
       "type":"structure",
       "required":["selfServiceConversationHistory"],
@@ -4949,6 +5022,24 @@
       },
       "documentation":"<p>The customer profile attributes that are used with the message template.</p>"
     },
+    "DataConfiguration":{
+      "type":"structure",
+      "required":[
+        "contextFulfillmentTiming",
+        "contextFulfillmentConfiguration"
+      ],
+      "members":{
+        "contextFulfillmentTiming":{
+          "shape":"ContextFulfillmentTiming",
+          "documentation":"<p>When the context is hydrated. Context can be hydrated once when the session is initialized, or before each turn.</p>"
+        },
+        "contextFulfillmentConfiguration":{
+          "shape":"ContextFulfillmentConfiguration",
+          "documentation":"<p>How the context is fetched.</p>"
+        }
+      },
+      "documentation":"<p>The timing and the fulfillment method for a context source.</p>"
+    },
     "DataDetails":{
       "type":"structure",
       "members":{
@@ -5023,6 +5114,31 @@
       },
       "documentation":"<p>Reference data.</p>",
       "union":true
+    },
+    "DataRequestFulfillmentConfiguration":{
+      "type":"structure",
+      "required":["dataRequestType"],
+      "members":{
+        "dataRequestType":{
+          "shape":"DataRequestType",
+          "documentation":"<p>The data source that the context is fetched from.</p>"
+        },
+        "maxSingleContextCharacters":{
+          "shape":"MaxSingleContextCharacters",
+          "documentation":"<p>Maximum size in characters of this context when it is referenced individually in the prompt. Absent means the service per-context default of 100000 characters applies</p>"
+        }
+      },
+      "documentation":"<p>The fulfillment configuration for context that is fetched by the system-provided context fetch API.</p>"
+    },
+    "DataRequestType":{
+      "type":"string",
+      "documentation":"<p>The 1P data source to fetch</p>",
+      "enum":[
+        "CUSTOMER_PROFILE",
+        "CASES",
+        "EMAIL",
+        "TASK"
+      ]
     },
     "DataSummary":{
       "type":"structure",
@@ -5518,6 +5634,39 @@
       "max":255,
       "min":1,
       "pattern":"[a-zA-Z0-9\\s_.,-]+.*"
+    },
+    "DestinationConfiguration":{
+      "type":"structure",
+      "required":[
+        "destinationType",
+        "destination"
+      ],
+      "members":{
+        "destinationType":{
+          "shape":"DestinationType",
+          "documentation":"<p>The type of destination that the hydrated context is written to.</p>"
+        },
+        "destination":{
+          "shape":"DestinationTypeConfiguration",
+          "documentation":"<p>The destination that the hydrated context is written to.</p>"
+        }
+      },
+      "documentation":"<p>Where hydrated context is written.</p>"
+    },
+    "DestinationType":{
+      "type":"string",
+      "enum":["CONTEXT_DATA"]
+    },
+    "DestinationTypeConfiguration":{
+      "type":"structure",
+      "members":{
+        "contextData":{
+          "shape":"ContextDataDestinationConfiguration",
+          "documentation":"<p>The configuration for context that is written to session data.</p>"
+        }
+      },
+      "documentation":"<p>A union that specifies where hydrated context is written. Specify exactly one member.</p>",
+      "union":true
     },
     "Document":{
       "type":"structure",
@@ -8306,10 +8455,22 @@
       },
       "documentation":"<p>The configuration for the <code>MANUAL_SEARCH</code> AI Agent type.</p>"
     },
+    "MaxMergedContextCharacters":{
+      "type":"integer",
+      "box":true,
+      "max":200000,
+      "min":1
+    },
     "MaxResults":{
       "type":"integer",
       "box":true,
       "max":100,
+      "min":1
+    },
+    "MaxSingleContextCharacters":{
+      "type":"integer",
+      "box":true,
+      "max":150000,
       "min":1
     },
     "MaxTokensToSample":{
@@ -9288,6 +9449,10 @@
         "toolConfigurations":{
           "shape":"ToolConfigurationList",
           "documentation":"<p>The tool configurations used by the Orchestration AI Agent.</p>"
+        },
+        "contextConfiguration":{
+          "shape":"ContextConfiguration",
+          "documentation":"<p>The context sources that are hydrated before the reasoning loop runs.</p>"
         },
         "multiAgentConfigurations":{
           "shape":"MultiAgentConfigurationList",

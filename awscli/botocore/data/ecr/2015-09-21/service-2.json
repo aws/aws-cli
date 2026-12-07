@@ -1399,7 +1399,7 @@
         },
         "upstreamRegistryUrl":{
           "shape":"Url",
-          "documentation":"<p>The registry URL of the upstream public registry to use as the source for the pull through cache rule. The following is the syntax to use for each supported upstream registry.</p> <ul> <li> <p>Amazon ECR (<code>ecr</code>) – <code>&lt;accountId&gt;.dkr.ecr.&lt;region&gt;.amazonaws.com</code> </p> </li> <li> <p>Amazon ECR Public (<code>ecr-public</code>) – <code>public.ecr.aws</code> </p> </li> <li> <p>Docker Hub (<code>docker-hub</code>) – <code>registry-1.docker.io</code> </p> </li> <li> <p>GitHub Container Registry (<code>github-container-registry</code>) – <code>ghcr.io</code> </p> </li> <li> <p>GitLab Container Registry (<code>gitlab-container-registry</code>) – <code>registry.gitlab.com</code> </p> </li> <li> <p>Kubernetes (<code>k8s</code>) – <code>registry.k8s.io</code> </p> </li> <li> <p>Microsoft Azure Container Registry (<code>azure-container-registry</code>) – <code>&lt;custom&gt;.azurecr.io</code> </p> </li> <li> <p>Quay (<code>quay</code>) – <code>quay.io</code> </p> </li> </ul>"
+          "documentation":"<p>The registry URL of the upstream public registry to use as the source for the pull through cache rule. The following is the syntax to use for each supported upstream registry.</p> <ul> <li> <p>Amazon ECR (<code>ecr</code>) – <code>&lt;accountId&gt;.dkr.ecr.&lt;region&gt;.amazonaws.com</code> </p> </li> <li> <p>Amazon ECR Public (<code>ecr-public</code>) – <code>public.ecr.aws</code> </p> </li> <li> <p>Amazon ECR Public Premium (<code>ecr-public-premium</code>) – <code>ecr-premium.aws.com</code>, the registry endpoint for Amazon ECR Public Premium images</p> </li> <li> <p>Docker Hub (<code>docker-hub</code>) – <code>registry-1.docker.io</code> </p> </li> <li> <p>GitHub Container Registry (<code>github-container-registry</code>) – <code>ghcr.io</code> </p> </li> <li> <p>GitLab Container Registry (<code>gitlab-container-registry</code>) – <code>registry.gitlab.com</code> </p> </li> <li> <p>Kubernetes (<code>k8s</code>) – <code>registry.k8s.io</code> </p> </li> <li> <p>Microsoft Azure Container Registry (<code>azure-container-registry</code>) – <code>&lt;custom&gt;.azurecr.io</code> </p> </li> <li> <p>Quay (<code>quay</code>) – <code>quay.io</code> </p> </li> </ul>"
         },
         "registryId":{
           "shape":"RegistryId",
@@ -1411,11 +1411,15 @@
         },
         "credentialArn":{
           "shape":"CredentialArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Web Services Secrets Manager secret that identifies the credentials to authenticate to the upstream registry.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Web Services Secrets Manager secret that identifies the credentials to authenticate to the upstream registry. You can't use this parameter with the Amazon ECR Public Premium upstream registry.</p>"
         },
         "customRoleArn":{
           "shape":"CustomRoleArn",
-          "documentation":"<p>Amazon Resource Name (ARN) of the IAM role to be assumed by Amazon ECR to authenticate to the ECR upstream registry. This role must be in the same account as the registry that you are configuring.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role that Amazon ECR assumes to authenticate to the upstream registry. This role must be in the same account as the registry that you are configuring.</p> <p>For an Amazon ECR Public Premium upstream registry, specify this role together with <code>upstreamRoleArn</code>. If you specify neither role, Amazon ECR uses its service-linked role.</p>"
+        },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role in the <code>aws</code> partition that Amazon ECR assumes through <code>customRoleArn</code> to authenticate to the Amazon ECR Public Premium upstream registry. You can use this parameter only for the Amazon ECR Public Premium upstream registry, and it requires <code>customRoleArn</code>.</p>"
         },
         "upstreamRepositoryPrefix":{
           "shape":"PullThroughCacheRuleRepositoryPrefix",
@@ -1453,6 +1457,10 @@
         "customRoleArn":{
           "shape":"CustomRoleArn",
           "documentation":"<p>The ARN of the IAM role associated with the pull through cache rule.</p>"
+        },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The ARN of the IAM role that Amazon ECR assumes to authenticate to the Amazon ECR Public Premium upstream registry.</p>"
         },
         "upstreamRepositoryPrefix":{
           "shape":"PullThroughCacheRuleRepositoryPrefix",
@@ -1722,6 +1730,10 @@
         "customRoleArn":{
           "shape":"CustomRoleArn",
           "documentation":"<p>The ARN of the IAM role associated with the pull through cache rule.</p>"
+        },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The ARN of the IAM role that Amazon ECR assumes to authenticate to the Amazon ECR Public Premium upstream registry.</p>"
         },
         "upstreamRepositoryPrefix":{
           "shape":"PullThroughCacheRuleRepositoryPrefix",
@@ -3868,6 +3880,10 @@
           "shape":"CustomRoleArn",
           "documentation":"<p>The ARN of the IAM role associated with the pull through cache rule.</p>"
         },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The ARN of the IAM role that Amazon ECR assumes to authenticate to the Amazon ECR Public Premium upstream registry.</p>"
+        },
         "upstreamRepositoryPrefix":{
           "shape":"PullThroughCacheRuleRepositoryPrefix",
           "documentation":"<p>The upstream repository prefix associated with the pull through cache rule.</p>"
@@ -5539,11 +5555,15 @@
         },
         "credentialArn":{
           "shape":"CredentialArn",
-          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Web Services Secrets Manager secret that identifies the credentials to authenticate to the upstream registry.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the Amazon Web Services Secrets Manager secret that identifies the credentials to authenticate to the upstream registry. You can't use this parameter with the Amazon ECR Public Premium upstream registry.</p>"
         },
         "customRoleArn":{
           "shape":"CustomRoleArn",
-          "documentation":"<p>Amazon Resource Name (ARN) of the IAM role to be assumed by Amazon ECR to authenticate to the ECR upstream registry. This role must be in the same account as the registry that you are configuring.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role that Amazon ECR assumes to authenticate to the upstream registry. This role must be in the same account as the registry that you are configuring.</p> <p>For an Amazon ECR Public Premium upstream registry, specify this role together with <code>upstreamRoleArn</code>. If you specify neither role, Amazon ECR uses its service-linked role.</p>"
+        },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the IAM role in the <code>aws</code> partition that Amazon ECR assumes through <code>customRoleArn</code> to authenticate to the Amazon ECR Public Premium upstream registry. You can use this parameter only for the Amazon ECR Public Premium upstream registry, and it requires <code>customRoleArn</code>. If you omit both <code>customRoleArn</code> and <code>upstreamRoleArn</code>, Amazon ECR uses its service-linked role.</p>"
         }
       }
     },
@@ -5569,6 +5589,10 @@
         "customRoleArn":{
           "shape":"CustomRoleArn",
           "documentation":"<p>The ARN of the IAM role associated with the pull through cache rule.</p>"
+        },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The ARN of the IAM role that Amazon ECR assumes to authenticate to the Amazon ECR Public Premium upstream registry.</p>"
         },
         "upstreamRepositoryPrefix":{
           "shape":"PullThroughCacheRuleRepositoryPrefix",
@@ -5710,6 +5734,7 @@
       "enum":[
         "ecr",
         "ecr-public",
+        "ecr-public-premium",
         "quay",
         "k8s",
         "docker-hub",
@@ -5756,6 +5781,10 @@
         "customRoleArn":{
           "shape":"CustomRoleArn",
           "documentation":"<p>The ARN of the IAM role associated with the pull through cache rule.</p>"
+        },
+        "upstreamRoleArn":{
+          "shape":"CustomRoleArn",
+          "documentation":"<p>The ARN of the IAM role that Amazon ECR assumes to authenticate to the Amazon ECR Public Premium upstream registry.</p>"
         },
         "upstreamRepositoryPrefix":{
           "shape":"PullThroughCacheRuleRepositoryPrefix",

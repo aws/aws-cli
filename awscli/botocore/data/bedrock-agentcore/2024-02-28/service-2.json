@@ -13,6 +13,26 @@
     "uid":"bedrock-agentcore-2024-02-28"
   },
   "operations":{
+    "AuthorizePaymentIntent":{
+      "name":"AuthorizePaymentIntent",
+      "http":{
+        "method":"POST",
+        "requestUri":"/payments/authorizePaymentIntent",
+        "responseCode":200
+      },
+      "input":{"shape":"AuthorizePaymentIntentRequest"},
+      "output":{"shape":"AuthorizePaymentIntentResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Authorize a payment intent with its stored payment connector.</p> <p>Completes provider authorization and transitions the intent to AUTHORIZED (captureStrategy=FUTURE — funds held) or CAPTURED (captureStrategy=INSTANT — funds captured). For Stripe this is a server-side verify of the browser-confirmed authorization; for PayPal/Amazon Pay it is a mandatory server call that produces the authorization/charge-permission.</p> <p>The partnerCallbackResult varies by partner:</p> <ul> <li>Stripe: not required (confirmed client-side)</li> <li>PayPal: not required</li> <li>Amazon Pay: amazonCheckoutSessionId (required)</li> </ul> <p>Authentication: IAM or OAuth</p>",
+      "idempotent":true
+    },
     "BatchCreateMemoryRecords":{
       "name":"BatchCreateMemoryRecords",
       "http":{
@@ -71,6 +91,46 @@
       ],
       "documentation":"<p>Updates multiple memory records with custom content in a single batch operation within the specified memory.</p>"
     },
+    "CancelPaymentIntent":{
+      "name":"CancelPaymentIntent",
+      "http":{
+        "method":"POST",
+        "requestUri":"/payments/cancelPaymentIntent",
+        "responseCode":200
+      },
+      "input":{"shape":"CancelPaymentIntentRequest"},
+      "output":{"shape":"CancelPaymentIntentResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Cancel a payment intent.</p> <p>Cancels an intent that has not been captured: a pre-authorization intent is abandoned (CANCELLED), and an authorized (held) intent has its authorization released / voided. Terminal intents (CAPTURED, FAILED, already CANCELLED) cannot be cancelled.</p> <p>Authentication: IAM or OAuth</p>",
+      "idempotent":true
+    },
+    "CapturePaymentIntent":{
+      "name":"CapturePaymentIntent",
+      "http":{
+        "method":"POST",
+        "requestUri":"/payments/capturePaymentIntent",
+        "responseCode":200
+      },
+      "input":{"shape":"CapturePaymentIntentRequest"},
+      "output":{"shape":"CapturePaymentIntentResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Capture previously-authorized funds for a payment intent (FUTURE capture strategy).</p> <p>Settles funds held at Authorize using the intent's partnerAuthorizationReference. Transitions the intent to CAPTURED (full/final) or PARTIALLY_CAPTURED. Not used for INSTANT intents (already captured at Authorize). Supported for Stripe and PayPal.</p> <p>If the provider accepts the capture but has not settled it yet (e.g. PayPal capture status PENDING), the capture is returned with status CAPTURE_PENDING, it is not counted in the intent's capturedAmount, and the intent status is unchanged. Do not retry with a new clientToken: the capture already exists at the provider. Any later CapturePaymentIntent call first refreshes pending captures, and GetPaymentIntent lists them.</p> <p>Authentication: IAM or OAuth</p>",
+      "idempotent":true
+    },
     "CompleteResourceTokenAuth":{
       "name":"CompleteResourceTokenAuth",
       "http":{
@@ -109,6 +169,26 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Creates an A/B test for comparing agent configurations. A/B tests split traffic between a control variant and a treatment variant through a gateway, then evaluate performance using online evaluation configurations to determine which variant performs better.</p>"
+    },
+    "CreateBuyerApprovalUrl":{
+      "name":"CreateBuyerApprovalUrl",
+      "http":{
+        "method":"POST",
+        "requestUri":"/payments/createBuyerApprovalUrl",
+        "responseCode":201
+      },
+      "input":{"shape":"CreateBuyerApprovalUrlRequest"},
+      "output":{"shape":"CreateBuyerApprovalUrlResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Create an opaque URL for collecting buyer approval of the current PaymentIntent version.</p> <p>Authentication: IAM or OAuth</p>",
+      "idempotent":true
     },
     "CreateEvent":{
       "name":"CreateEvent",
@@ -152,6 +232,27 @@
         {"shape":"SubscriptionRequiredException"}
       ],
       "documentation":"<p>Create a new payment instrument for a connector.</p>",
+      "idempotent":true
+    },
+    "CreatePaymentIntent":{
+      "name":"CreatePaymentIntent",
+      "http":{
+        "method":"POST",
+        "requestUri":"/payments/createPaymentIntent",
+        "responseCode":201
+      },
+      "input":{"shape":"CreatePaymentIntentRequest"},
+      "output":{"shape":"CreatePaymentIntentResponse"},
+      "errors":[
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Create a new payment intent.</p> <p>A payment intent represents a customer's intention to make a payment. It captures the checkout details (line items, total amount, return URL) and serves as the entry point for the traditional payment flow before a specific connector is selected.</p> <p>Authentication: IAM or OAuth</p>",
       "idempotent":true
     },
     "CreatePaymentSession":{
@@ -595,6 +696,25 @@
       "documentation":"<p>Get the balance of a payment instrument.</p>",
       "readonly":true
     },
+    "GetPaymentIntent":{
+      "name":"GetPaymentIntent",
+      "http":{
+        "method":"POST",
+        "requestUri":"/payments/getPaymentIntent",
+        "responseCode":200
+      },
+      "input":{"shape":"GetPaymentIntentRequest"},
+      "output":{"shape":"GetPaymentIntentResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Get a payment intent by ID.</p> <p>Returns the full payment intent record from the database.</p> <p>Authentication: IAM or OAuth</p>",
+      "readonly":true
+    },
     "GetPaymentSession":{
       "name":"GetPaymentSession",
       "http":{
@@ -768,6 +888,26 @@
         {"shape":"ResourceNotFoundException"}
       ],
       "documentation":"<p>Submits content directly for ingestion to generate long-term memory records in a AgentCore Memory resource.</p> <p>To use this operation, you must have the <code>bedrock-agentcore:IngestData</code> permission.</p>",
+      "idempotent":true
+    },
+    "InitiatePaymentIntent":{
+      "name":"InitiatePaymentIntent",
+      "http":{
+        "method":"POST",
+        "requestUri":"/payments/initiatePaymentIntent",
+        "responseCode":200
+      },
+      "input":{"shape":"InitiatePaymentIntentRequest"},
+      "output":{"shape":"InitiatePaymentIntentResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"ConflictException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Initiate the approved payment intent with its stored payment connector.</p> <p>Creates a partner-side payment session only after Buyer Approval is confirmed for the current PaymentIntent version. The connector is selected at CreatePaymentIntent and loaded by the service.</p> <p>Authentication: IAM or OAuth</p>",
       "idempotent":true
     },
     "InvokeAgentRuntime":{
@@ -1968,7 +2108,7 @@
       ],
       "members":{
         "value":{
-          "shape":"String",
+          "shape":"AmountValue",
           "documentation":"<p>The numeric value of the amount.</p>"
         },
         "currency":{
@@ -1977,6 +2117,21 @@
         }
       },
       "documentation":"<p>Represents a monetary amount with a currency.</p>"
+    },
+    "AmountMode":{
+      "type":"string",
+      "documentation":"<p>How to interpret the checkout amount for a payment intent. EXACT charges the exact totalAmount (default, immediate buyer-present purchase). UPTO treats totalAmount as a ceiling: off-session charges accumulate up to it, and the service rejects any charge that would take the total above it. Used by the save-and-reuse standing-instruction flow.</p>",
+      "enum":[
+        "EXACT",
+        "UPTO"
+      ]
+    },
+    "AmountValue":{
+      "type":"string",
+      "documentation":"<p>The numeric value of a monetary amount, as a plain decimal string. Bounded to what the service can persist: DynamoDB stores a Number with at most 38 significant digits and rejects anything longer, so an unbounded value fails at the write with a 400 rather than at the API boundary. At most 18 integer digits and 18 decimal places keeps every accepted value inside that limit. Scientific notation is not accepted.</p> <p>This shape is shared by request and response amounts, so it is deliberately no tighter than the storage limit — the per-operation decimal-place and maximum-value rules callers must satisfy are enforced by the service on the request path only.</p>",
+      "max":40,
+      "min":1,
+      "pattern":"-?(0|[1-9][0-9]{0,17})(\\.[0-9]{1,18})?"
     },
     "ApiKeyArn":{
       "type":"string",
@@ -2001,6 +2156,60 @@
       "type":"string",
       "min":1,
       "sensitive":true
+    },
+    "AuthorizePaymentIntentRequest":{
+      "type":"structure",
+      "required":[
+        "paymentManagerArn",
+        "paymentIntentId"
+      ],
+      "members":{
+        "userId":{
+          "shape":"UserId",
+          "documentation":"<p>The user ID associated with this payment intent.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-User-Id"
+        },
+        "agentName":{
+          "shape":"PaymentAgentName",
+          "documentation":"<p>The agent name associated with this request, used for observability.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-Agent-Name"
+        },
+        "paymentManagerArn":{
+          "shape":"PaymentManagerArn",
+          "documentation":"<p>The ARN of the payment manager that owns this payment intent.</p>"
+        },
+        "paymentIntentId":{
+          "shape":"PaymentIntentId",
+          "documentation":"<p>The ID of the payment intent to authorize (must be in INITIATED status).</p>"
+        },
+        "partnerCallbackResult":{
+          "shape":"PartnerCallbackResult",
+          "documentation":"<p>Optional callback result returned by the payment partner after browser interaction. Stripe and PayPal do not require it in the current flow; Amazon Pay uses it.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>Idempotency token to ensure request uniqueness.</p>",
+          "idempotencyToken":true
+        }
+      },
+      "documentation":"<p>Request structure for authorizing a payment intent</p>"
+    },
+    "AuthorizePaymentIntentResponse":{
+      "type":"structure",
+      "required":["paymentIntent"],
+      "members":{
+        "paymentIntent":{
+          "shape":"PaymentIntent",
+          "documentation":"<p>The updated payment intent (status AUTHORIZED for FUTURE, CAPTURED for INSTANT). For INSTANT, if the provider accepted the capture but has not settled it (capture status CAPTURE_PENDING), the intent stays INITIATED; call AuthorizePaymentIntent again to refresh it. Its partnerAuthorizationReference carries the provider authorization reference.</p>"
+        },
+        "capture":{
+          "shape":"Capture",
+          "documentation":"<p>The capture created when captureStrategy=INSTANT (funds captured at authorization).</p>"
+        }
+      },
+      "documentation":"<p>Response structure for authorizing a payment intent</p>"
     },
     "AutomationStream":{
       "type":"structure",
@@ -2059,11 +2268,11 @@
           "documentation":"<p>The agent's public key for Demonstrating Proof of Possession (DPoP), as described in RFC 9449. If you specify a key, the payment token is bound to it, and the seller can verify that the token is presented by the holder of the matching private key. If you don't specify a key, the payment token isn't bound to a key.</p>"
         }
       },
-      "documentation":"<p>Optional settings for an AWS Billing payment.</p>"
+      "documentation":"<p>Optional settings for an Amazon Web Services Billing payment.</p>"
     },
     "AwsBillingPaymentToken":{
       "type":"string",
-      "documentation":"<p>A payment token for an AWS Billing payment.</p>",
+      "documentation":"<p>A payment token for an Amazon Web Services Billing payment.</p>",
       "max":65536,
       "min":1,
       "sensitive":true
@@ -2081,14 +2290,14 @@
         },
         "payload":{
           "shape":"PaymentDocument",
-          "documentation":"<p>The seller's x402 payment requirement for AWS Billing, passed unchanged as a JSON object. The service reads the seller-signed quote token from <code>extra.quoteToken</code> and returns a <code>ValidationException</code> if it is missing or invalid. Any change to the quote token invalidates its signature.</p>"
+          "documentation":"<p>The seller's x402 payment requirement for Amazon Web Services Billing, passed unchanged as a JSON object. The service reads the seller-signed quote token from <code>extra.quoteToken</code> and returns a <code>ValidationException</code> if it is missing or invalid. Any change to the quote token invalidates its signature.</p>"
         },
         "options":{
           "shape":"AwsBillingPaymentOptions",
-          "documentation":"<p>Optional settings for the AWS Billing payment.</p>"
+          "documentation":"<p>Optional settings for the Amazon Web Services Billing payment.</p>"
         }
       },
-      "documentation":"<p>The input for an AWS Billing x402 payment. The payment pays an AWS Marketplace seller's x402 (HTTP 402) payment requirement and is billed to the AWS account that owns the payment manager, through the payment manager's AWS Billing payment connector.</p>"
+      "documentation":"<p>The input for an Amazon Web Services Billing x402 payment. The payment pays an Amazon Web Services Marketplace seller's x402 (HTTP 402) payment requirement and is billed to the Amazon Web Services account that owns the payment manager, through the payment manager's Amazon Web Services Billing payment connector.</p>"
     },
     "AwsBillingX402PaymentOutput":{
       "type":"structure",
@@ -2106,7 +2315,7 @@
           "documentation":"<p>The payment token, a signed JSON Web Token (JWT). Include it when you retry your request to the seller. Treat the payment token as a credential: don't log or share it.</p>"
         }
       },
-      "documentation":"<p>The output of an AWS Billing x402 payment.</p>"
+      "documentation":"<p>The output of an Amazon Web Services Billing x402 payment.</p>"
     },
     "BasicAuth":{
       "type":"structure",
@@ -2642,6 +2851,76 @@
       "max":512,
       "min":10
     },
+    "BuyerApprovalParentOrigin":{
+      "type":"string",
+      "documentation":"<p>Exact parent origin permitted to embed the Buyer Approval widget.</p>",
+      "max":2048,
+      "min":1
+    },
+    "BuyerApprovalStatus":{
+      "type":"string",
+      "documentation":"<p>Buyer Approval state for the current PaymentIntent version.</p>",
+      "enum":[
+        "BUYER_APPROVAL_REQUIRED",
+        "BUYER_APPROVAL_IN_PROGRESS",
+        "BUYER_APPROVAL_CONFIRMED",
+        "BUYER_APPROVAL_REJECTED",
+        "BUYER_APPROVAL_EXPIRED"
+      ]
+    },
+    "BuyerApprovalUrl":{
+      "type":"string",
+      "documentation":"<p>Opaque URL used to launch Buyer Approval.</p>",
+      "max":4096,
+      "min":1,
+      "sensitive":true
+    },
+    "CancelPaymentIntentRequest":{
+      "type":"structure",
+      "required":[
+        "paymentManagerArn",
+        "paymentIntentId"
+      ],
+      "members":{
+        "userId":{
+          "shape":"UserId",
+          "documentation":"<p>The user ID associated with this payment intent.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-User-Id"
+        },
+        "agentName":{
+          "shape":"PaymentAgentName",
+          "documentation":"<p>The agent name associated with this request, used for observability.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-Agent-Name"
+        },
+        "paymentManagerArn":{
+          "shape":"PaymentManagerArn",
+          "documentation":"<p>The ARN of the payment manager that owns this payment intent.</p>"
+        },
+        "paymentIntentId":{
+          "shape":"PaymentIntentId",
+          "documentation":"<p>The ID of the payment intent to cancel.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>Idempotency token to ensure request uniqueness.</p>",
+          "idempotencyToken":true
+        }
+      },
+      "documentation":"<p>Request structure for cancelling a payment intent</p>"
+    },
+    "CancelPaymentIntentResponse":{
+      "type":"structure",
+      "required":["paymentIntent"],
+      "members":{
+        "paymentIntent":{
+          "shape":"PaymentIntent",
+          "documentation":"<p>The updated payment intent (status CANCELLED).</p>"
+        }
+      },
+      "documentation":"<p>Response structure for cancelling a payment intent</p>"
+    },
     "CapacityProviderArn":{
       "type":"string",
       "pattern":"arn:aws(-[^:]+)?:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:capacity-provider/[a-zA-Z][a-zA-Z0-9_]{0,47}-[a-zA-Z0-9]{10}"
@@ -2662,6 +2941,132 @@
         "Deleting",
         "Deleted",
         "Stopped"
+      ]
+    },
+    "Capture":{
+      "type":"structure",
+      "required":[
+        "captureId",
+        "captureAmount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "captureId":{
+          "shape":"CaptureId",
+          "documentation":"<p>The AgentCore identifier for this capture.</p>"
+        },
+        "captureAmount":{
+          "shape":"PaymentIntentAmount",
+          "documentation":"<p>The amount captured.</p>"
+        },
+        "status":{
+          "shape":"CaptureStatus",
+          "documentation":"<p>The status of this capture.</p>"
+        },
+        "partnerCaptureReference":{
+          "shape":"PartnerCaptureReference",
+          "documentation":"<p>The provider capture reference (Stripe the pi/charge, PayPal/Amazon Pay capture id).</p>"
+        },
+        "createdAt":{
+          "shape":"DateTimestamp",
+          "documentation":"<p>The timestamp when this capture was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"DateTimestamp",
+          "documentation":"<p>The timestamp when this capture was last updated.</p>"
+        }
+      },
+      "documentation":"<p>A capture of previously-authorized funds against a payment intent. Created by CapturePaymentIntent (FUTURE) or at Authorize (INSTANT).</p>"
+    },
+    "CaptureId":{
+      "type":"string",
+      "documentation":"<p>AgentCore identifier for a capture (child of a payment intent).</p>",
+      "max":23,
+      "min":23,
+      "pattern":"capture-[0-9a-zA-Z-]{15}"
+    },
+    "CaptureList":{
+      "type":"list",
+      "member":{"shape":"Capture"},
+      "documentation":"<p>List of captures against a payment intent.</p>",
+      "max":100,
+      "min":0
+    },
+    "CapturePaymentIntentRequest":{
+      "type":"structure",
+      "required":[
+        "paymentManagerArn",
+        "paymentIntentId"
+      ],
+      "members":{
+        "userId":{
+          "shape":"UserId",
+          "documentation":"<p>The user ID associated with this payment intent.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-User-Id"
+        },
+        "agentName":{
+          "shape":"PaymentAgentName",
+          "documentation":"<p>The agent name associated with this request, used for observability.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-Agent-Name"
+        },
+        "paymentManagerArn":{
+          "shape":"PaymentManagerArn",
+          "documentation":"<p>The ARN of the payment manager that owns this payment intent.</p>"
+        },
+        "paymentIntentId":{
+          "shape":"PaymentIntentId",
+          "documentation":"<p>The ID of the payment intent to capture (must be in AUTHORIZED or PARTIALLY_CAPTURED status).</p>"
+        },
+        "captureAmount":{
+          "shape":"PaymentIntentAmount",
+          "documentation":"<p>The amount to capture. Omit to capture the remaining authorized amount.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>Idempotency token identifying this capture. AWS SDKs and the CLI generate one automatically.</p> <p>An intent can be captured more than once (partial captures), so the service cannot tell a retry from a new capture on its own: the token is what makes them distinguishable. Reuse the same clientToken when retrying the same capture (the original result is returned and the provider is not charged again); a new clientToken always requests a new capture.</p>",
+          "idempotencyToken":true
+        }
+      },
+      "documentation":"<p>Request structure for capturing a payment intent</p>"
+    },
+    "CapturePaymentIntentResponse":{
+      "type":"structure",
+      "required":[
+        "paymentIntent",
+        "capture"
+      ],
+      "members":{
+        "paymentIntent":{
+          "shape":"PaymentIntent",
+          "documentation":"<p>The updated payment intent (status CAPTURED or PARTIALLY_CAPTURED; capturedAmount rolled up).</p>"
+        },
+        "capture":{
+          "shape":"Capture",
+          "documentation":"<p>The capture that was created.</p>"
+        }
+      },
+      "documentation":"<p>Response structure for capturing a payment intent</p>"
+    },
+    "CaptureStatus":{
+      "type":"string",
+      "documentation":"<p>The status of a capture.</p>",
+      "enum":[
+        "CAPTURE_PENDING",
+        "CAPTURED",
+        "FAILED"
+      ]
+    },
+    "CaptureStrategy":{
+      "type":"string",
+      "documentation":"<p>Capture timing strategy for a payment intent. INSTANT captures funds at authorization FUTURE holds funds for a later CapturePaymentIntent. SETUP saves a payment method with no charge (save-and-reuse). The service starts a Stripe-hosted Checkout Session in setup mode; later CapturePaymentIntent calls charge the saved method off-session, one or more times, until the charges total the UPTO ceiling. SETUP is supported for Stripe connectors only.</p>",
+      "enum":[
+        "INSTANT",
+        "FUTURE",
+        "SETUP"
       ]
     },
     "Certificate":{
@@ -3435,6 +3840,74 @@
         }
       }
     },
+    "CreateBuyerApprovalUrlRequest":{
+      "type":"structure",
+      "required":[
+        "paymentManagerArn",
+        "paymentIntentId",
+        "parentOrigin"
+      ],
+      "members":{
+        "userId":{
+          "shape":"UserId",
+          "documentation":"<p>The user ID associated with this payment intent.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-User-Id"
+        },
+        "agentName":{
+          "shape":"PaymentAgentName",
+          "documentation":"<p>The agent name associated with this request, used for observability.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-Agent-Name"
+        },
+        "paymentManagerArn":{
+          "shape":"PaymentManagerArn",
+          "documentation":"<p>The ARN of the payment manager that owns this payment intent.</p>"
+        },
+        "paymentIntentId":{
+          "shape":"PaymentIntentId",
+          "documentation":"<p>The ID of the payment intent whose current version requires approval.</p>"
+        },
+        "parentOrigin":{
+          "shape":"BuyerApprovalParentOrigin",
+          "documentation":"<p>The exact origin that is permitted to embed the Buyer Approval widget.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>Idempotency token used to replay the original created URL response.</p>",
+          "idempotencyToken":true
+        }
+      },
+      "documentation":"<p>Request structure for creating a Buyer Approval URL.</p>"
+    },
+    "CreateBuyerApprovalUrlResponse":{
+      "type":"structure",
+      "required":[
+        "paymentIntentId",
+        "paymentIntentVersion",
+        "buyerApprovalUrl",
+        "expiresAt"
+      ],
+      "members":{
+        "paymentIntentId":{
+          "shape":"PaymentIntentId",
+          "documentation":"<p>The ID of the payment intent the buyer approval URL is for.</p>"
+        },
+        "paymentIntentVersion":{
+          "shape":"PaymentIntentVersion",
+          "documentation":"<p>The version of the payment intent that the buyer approves through this URL.</p>"
+        },
+        "buyerApprovalUrl":{
+          "shape":"BuyerApprovalUrl",
+          "documentation":"<p>The URL that opens buyer approval for the payment intent.</p>"
+        },
+        "expiresAt":{
+          "shape":"DateTimestamp",
+          "documentation":"<p>Deadline for the first redemption of this URL.</p>"
+        }
+      },
+      "documentation":"<p>Response structure containing the opaque Buyer Approval URL.</p>"
+    },
     "CreateEventInput":{
       "type":"structure",
       "required":[
@@ -3554,6 +4027,62 @@
         }
       },
       "documentation":"<p>Response structure for creating a payment instrument.</p>"
+    },
+    "CreatePaymentIntentRequest":{
+      "type":"structure",
+      "required":[
+        "paymentManagerArn",
+        "paymentConnectorId",
+        "checkoutDetails",
+        "captureStrategy"
+      ],
+      "members":{
+        "userId":{
+          "shape":"UserId",
+          "documentation":"<p>The user ID associated with this payment intent.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-User-Id"
+        },
+        "agentName":{
+          "shape":"PaymentAgentName",
+          "documentation":"<p>The agent name associated with this request, used for observability.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-Agent-Name"
+        },
+        "paymentManagerArn":{
+          "shape":"PaymentManagerArn",
+          "documentation":"<p>The ARN of the payment manager that owns this payment intent.</p>"
+        },
+        "paymentConnectorId":{
+          "shape":"PaymentConnectorId",
+          "documentation":"<p>The connector used for this payment intent.</p>"
+        },
+        "checkoutDetails":{
+          "shape":"PaymentIntentCheckoutDetails",
+          "documentation":"<p>The checkout details for this payment intent including line items and total amount.</p>"
+        },
+        "captureStrategy":{
+          "shape":"CaptureStrategy",
+          "documentation":"<p>The capture timing strategy (INSTANT | FUTURE).</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>Idempotency token to ensure request uniqueness.</p>",
+          "idempotencyToken":true
+        }
+      },
+      "documentation":"<p>Request structure for creating a payment intent</p>"
+    },
+    "CreatePaymentIntentResponse":{
+      "type":"structure",
+      "required":["paymentIntent"],
+      "members":{
+        "paymentIntent":{
+          "shape":"PaymentIntent",
+          "documentation":"<p>The payment intent that you created.</p>"
+        }
+      },
+      "documentation":"<p>Response structure for creating a payment intent</p>"
     },
     "CreatePaymentSessionRequest":{
       "type":"structure",
@@ -6423,6 +6952,47 @@
       },
       "documentation":"<p>Response structure for getting a payment instrument.</p>"
     },
+    "GetPaymentIntentRequest":{
+      "type":"structure",
+      "required":[
+        "paymentManagerArn",
+        "paymentIntentId"
+      ],
+      "members":{
+        "userId":{
+          "shape":"UserId",
+          "documentation":"<p>The user ID associated with this payment intent.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-User-Id"
+        },
+        "agentName":{
+          "shape":"PaymentAgentName",
+          "documentation":"<p>The agent name associated with this request, used for observability.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-Agent-Name"
+        },
+        "paymentManagerArn":{
+          "shape":"PaymentManagerArn",
+          "documentation":"<p>The ARN of the payment manager that owns this payment intent.</p>"
+        },
+        "paymentIntentId":{
+          "shape":"PaymentIntentId",
+          "documentation":"<p>The ID of the payment intent to retrieve.</p>"
+        }
+      },
+      "documentation":"<p>Request structure for getting a payment intent</p>"
+    },
+    "GetPaymentIntentResponse":{
+      "type":"structure",
+      "required":["paymentIntent"],
+      "members":{
+        "paymentIntent":{
+          "shape":"PaymentIntent",
+          "documentation":"<p>The requested payment intent.</p>"
+        }
+      },
+      "documentation":"<p>Response structure for getting a payment intent</p>"
+    },
     "GetPaymentSessionRequest":{
       "type":"structure",
       "required":[
@@ -8061,6 +8631,74 @@
       },
       "documentation":"<p>A single content payload item to ingest. A payload item contains either conversational or JSON content.</p>",
       "union":true
+    },
+    "InitiatePaymentIntentRequest":{
+      "type":"structure",
+      "required":[
+        "paymentManagerArn",
+        "paymentIntentId"
+      ],
+      "members":{
+        "userId":{
+          "shape":"UserId",
+          "documentation":"<p>The user ID associated with this payment intent.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-User-Id"
+        },
+        "agentName":{
+          "shape":"PaymentAgentName",
+          "documentation":"<p>The agent name associated with this request, used for observability.</p>",
+          "location":"header",
+          "locationName":"X-Amzn-Bedrock-AgentCore-Payments-Agent-Name"
+        },
+        "paymentManagerArn":{
+          "shape":"PaymentManagerArn",
+          "documentation":"<p>The ARN of the payment manager that owns this payment intent.</p>"
+        },
+        "paymentIntentId":{
+          "shape":"PaymentIntentId",
+          "documentation":"<p>The ID of the payment intent to initiate.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>Idempotency token to ensure request uniqueness.</p>",
+          "idempotencyToken":true
+        }
+      },
+      "documentation":"<p>Request structure for initiating a payment intent with a connector</p>"
+    },
+    "InitiatePaymentIntentResponse":{
+      "type":"structure",
+      "required":[
+        "paymentManagerArn",
+        "paymentConnectorId",
+        "paymentIntentId",
+        "partnerIntentReference",
+        "partnerIntentData"
+      ],
+      "members":{
+        "paymentManagerArn":{
+          "shape":"PaymentManagerArn",
+          "documentation":"<p>The ARN of the payment manager.</p>"
+        },
+        "paymentConnectorId":{
+          "shape":"PaymentConnectorId",
+          "documentation":"<p>The ID of the payment connector that was initiated.</p>"
+        },
+        "paymentIntentId":{
+          "shape":"PaymentIntentId",
+          "documentation":"<p>The ID of the payment intent that was initiated.</p>"
+        },
+        "partnerIntentReference":{
+          "shape":"PartnerIntentReference",
+          "documentation":"<p>The partner reference identifier needed for frontend rendering.</p>"
+        },
+        "partnerIntentData":{
+          "shape":"PartnerIntentData",
+          "documentation":"<p>Partner intent data needed for frontend rendering (stringified JSON or encrypted string). For the SETUP capture strategy (save-and-reuse), this carries the Stripe-hosted Checkout Session URL the buyer opens to save a payment method with no charge — the setup Checkout Session is created here, during InitiatePaymentIntent, not at CreatePaymentIntent.</p>"
+        }
+      },
+      "documentation":"<p>Response structure for initiating a payment intent</p>"
     },
     "InlineContent":{
       "type":"string",
@@ -10427,6 +11065,33 @@
       "min":1,
       "pattern":"[a-zA-Z0-9][a-zA-Z0-9-_]*"
     },
+    "Merchant":{
+      "type":"structure",
+      "required":["name"],
+      "members":{
+        "name":{
+          "shape":"MerchantName",
+          "documentation":"<p>The merchant name. The widget shows it to the buyer on the Trusted Surface.</p>"
+        },
+        "website":{
+          "shape":"MerchantWebsite",
+          "documentation":"<p>The optional website URL. The widget shows it so the buyer can confirm the payee.</p>"
+        }
+      },
+      "documentation":"<p>A merchant (payee) that receives the payment. Copied into the Payment Mandate <code>payee</code> from trusted server state when the buyer confirms; the agent does not supply it at authorization.</p>"
+    },
+    "MerchantName":{
+      "type":"string",
+      "documentation":"<p>The merchant (payee) name. Shown to the buyer on the Trusted Surface.</p>",
+      "max":256,
+      "min":1
+    },
+    "MerchantWebsite":{
+      "type":"string",
+      "documentation":"<p>The merchant (payee) website URL. Shown so the buyer can confirm the payee.</p>",
+      "max":2048,
+      "min":1
+    },
     "MessageMetadata":{
       "type":"structure",
       "required":[
@@ -11009,10 +11674,89 @@
       "union":true
     },
     "PaginationToken":{"type":"string"},
+    "PartnerAuthorizationReference":{
+      "type":"string",
+      "documentation":"<p>Provider authorization reference produced at Authorize and consumed by CapturePaymentIntent (Stripe pi_, PayPal authorization_id, Amazon Pay chargeId).</p>",
+      "max":512,
+      "min":1
+    },
+    "PartnerCallbackResult":{
+      "type":"string",
+      "documentation":"<p>Callback result returned by the payment partner after user selection. Content varies by partner (e.g., Amazon Pay checkoutSessionId).</p>",
+      "max":4096,
+      "min":1,
+      "sensitive":true
+    },
+    "PartnerCaptureReference":{
+      "type":"string",
+      "documentation":"<p>Provider capture reference (Stripe pi/charge, PayPal capture id, Amazon Pay capture id).</p>",
+      "max":512,
+      "min":1
+    },
+    "PartnerIntentData":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Partner intent data needed for frontend rendering. Structured JSON document from the partner. Sensitive: may carry a buyer-facing secret such as a Stripe PaymentIntent client secret.</p>",
+      "document":true,
+      "sensitive":true
+    },
+    "PartnerIntentReference":{
+      "type":"string",
+      "documentation":"<p>The partner's reference identifier for the intent, needed for frontend rendering.</p>",
+      "max":512,
+      "min":1
+    },
     "PathPattern":{
       "type":"string",
       "max":500,
       "min":1
+    },
+    "PayPalBearerTokenType":{
+      "type":"string",
+      "max":8192,
+      "min":1,
+      "sensitive":true
+    },
+    "PayPalEnvironmentType":{
+      "type":"string",
+      "documentation":"<p>PayPal API environment. LIVE for production (api-m.paypal.com), SANDBOX for test (api-m.sandbox.paypal.com).</p>",
+      "enum":[
+        "LIVE",
+        "SANDBOX"
+      ]
+    },
+    "PayPalScopeType":{
+      "type":"string",
+      "max":2048,
+      "min":0
+    },
+    "PayPalTokenRequestInput":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>PayPal token request. Takes no parameters. The service mints a short-lived OAuth2 bearer from the credential provider's PayPal client ID and client secret.</p>"
+    },
+    "PayPalTokenResponseOutput":{
+      "type":"structure",
+      "required":["bearerToken"],
+      "members":{
+        "bearerToken":{
+          "shape":"PayPalBearerTokenType",
+          "documentation":"<p>Bearer credential for the Authorization header. A short-lived OAuth2 access token minted from the merchant's clientId/clientSecret. The caller applies it as <code>Authorization: Bearer &lt;bearerToken&gt;</code>.</p>"
+        },
+        "tokenExpiry":{
+          "shape":"Long",
+          "documentation":"<p>Unix timestamp (seconds) when the bearer token expires.</p>"
+        },
+        "scope":{
+          "shape":"PayPalScopeType",
+          "documentation":"<p>Space-delimited OAuth2 scopes granted to the token, when PayPal returns them.</p>"
+        },
+        "environment":{
+          "shape":"PayPalEnvironmentType",
+          "documentation":"<p>The provider's PayPal environment. The bearer is valid only against this environment's API: https://api-m.paypal.com for LIVE, https://api-m.sandbox.paypal.com for SANDBOX.</p>"
+        }
+      },
+      "documentation":"<p>PayPal token response carrying the short-lived OAuth2 bearer and the environment it is valid in.</p>"
     },
     "PayloadType":{
       "type":"structure",
@@ -11049,7 +11793,7 @@
       "type":"string",
       "max":211,
       "min":12,
-      "pattern":"([0-9a-z][-]?){1,100}-[0-9a-z]{10}"
+      "pattern":"([0-9a-z_][-]?){1,100}-[0-9a-z]{10}"
     },
     "PaymentDocument":{
       "type":"structure",
@@ -11078,7 +11822,7 @@
         "mpp":{"shape":"MppPaymentInput"},
         "awsBillingX402":{
           "shape":"AwsBillingX402PaymentInput",
-          "documentation":"<p>Input for an AWS Billing x402 payment, which pays an AWS Marketplace seller's quote and charges it to the AWS account that owns the payment manager.</p>"
+          "documentation":"<p>Input for an Amazon Web Services Billing x402 payment, which pays an Amazon Web Services Marketplace seller's quote and charges it to the Amazon Web Services account that owns the payment manager.</p>"
         }
       },
       "documentation":"<p>The payment input details, which vary by payment type.</p>",
@@ -11222,6 +11966,230 @@
       "documentation":"<p>The type of payment instrument.</p>",
       "enum":["EMBEDDED_CRYPTO_WALLET"]
     },
+    "PaymentIntent":{
+      "type":"structure",
+      "required":[
+        "paymentIntentId",
+        "paymentManagerArn",
+        "version",
+        "buyerApprovalStatus",
+        "paymentConnectorId",
+        "checkoutDetails",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "paymentIntentId":{
+          "shape":"PaymentIntentId",
+          "documentation":"<p>The unique identifier for this payment intent.</p>"
+        },
+        "paymentManagerArn":{
+          "shape":"PaymentManagerArn",
+          "documentation":"<p>The ARN of the payment manager that owns this payment intent.</p>"
+        },
+        "version":{
+          "shape":"PaymentIntentVersion",
+          "documentation":"<p>The immutable version represented by this response.</p>"
+        },
+        "buyerApprovalStatus":{
+          "shape":"BuyerApprovalStatus",
+          "documentation":"<p>Buyer Approval state for the current PaymentIntent version.</p>"
+        },
+        "paymentConnectorId":{
+          "shape":"PaymentConnectorId",
+          "documentation":"<p>The single connector selected when this payment intent was created.</p>"
+        },
+        "checkoutDetails":{
+          "shape":"PaymentIntentCheckoutDetails",
+          "documentation":"<p>The checkout details for this payment intent.</p>"
+        },
+        "status":{
+          "shape":"PaymentIntentStatus",
+          "documentation":"<p>The current status of this payment intent.</p>"
+        },
+        "captureStrategy":{
+          "shape":"CaptureStrategy",
+          "documentation":"<p>The capture timing strategy for this intent (INSTANT | FUTURE). Set at CreatePaymentIntent.</p>"
+        },
+        "authorizedAmount":{
+          "shape":"PaymentIntentAmount",
+          "documentation":"<p>The amount held at Authorize (for FUTURE); normally equal to checkoutDetails.totalAmount.</p>"
+        },
+        "capturedAmount":{
+          "shape":"PaymentIntentAmount",
+          "documentation":"<p>The cumulative amount captured across all captures (aggregate roll-up).</p>"
+        },
+        "partnerIntentReference":{
+          "shape":"PartnerIntentReference",
+          "documentation":"<p>The PSP session reference created by InitiatePaymentIntent.</p>"
+        },
+        "partnerAuthorizationReference":{
+          "shape":"PartnerAuthorizationReference",
+          "documentation":"<p>The provider authorization reference produced at Authorize (Stripe pi_, PayPal authorization_id, Amazon Pay chargeId). Consumed by CapturePaymentIntent and CancelPaymentIntent.</p>"
+        },
+        "captures":{
+          "shape":"CaptureList",
+          "documentation":"<p>The captures created against this intent (populated on Get). Empty until first capture.</p>"
+        },
+        "createdAt":{
+          "shape":"DateTimestamp",
+          "documentation":"<p>The timestamp when this payment intent was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"DateTimestamp",
+          "documentation":"<p>The timestamp when this payment intent was last updated.</p>"
+        }
+      },
+      "documentation":"<p>Represents a payment intent</p>"
+    },
+    "PaymentIntentAmount":{
+      "type":"structure",
+      "required":[
+        "value",
+        "currency"
+      ],
+      "members":{
+        "value":{
+          "shape":"AmountValue",
+          "documentation":"<p>The numeric value of the amount.</p>"
+        },
+        "currency":{
+          "shape":"PaymentIntentCurrency",
+          "documentation":"<p>The currency code for this amount.</p>"
+        }
+      },
+      "documentation":"<p>Money amount with currency for payment intents, captures, and the mandates and buyer approvals that bind to them. Separate from <code>Amount</code>, which payment sessions use, so the currencies supported for traditional commerce can grow without widening session budgets.</p>"
+    },
+    "PaymentIntentAmountBreakdown":{
+      "type":"structure",
+      "members":{
+        "shipping":{
+          "shape":"PaymentIntentAmount",
+          "documentation":"<p>The shipping charge for the order.</p>"
+        },
+        "tax":{
+          "shape":"PaymentIntentAmount",
+          "documentation":"<p>The tax charged on the order.</p>"
+        },
+        "discount":{
+          "shape":"PaymentIntentAmount",
+          "documentation":"<p>The discount applied to the order, as a positive amount that is subtracted from the total.</p>"
+        }
+      },
+      "documentation":"<p>The non-item parts of a payment intent's total. Each amount is optional, must be zero or more, and must be in the same currency as <code>totalAmount</code>.</p>"
+    },
+    "PaymentIntentCheckoutDetails":{
+      "type":"structure",
+      "required":[
+        "totalAmount",
+        "merchant"
+      ],
+      "members":{
+        "lineItems":{
+          "shape":"PaymentLineItems",
+          "documentation":"<p>The line items included in this payment intent. When present, the service requires the sum of <code>amount</code> × <code>quantity</code> across them, plus <code>amountBreakdown.shipping</code> and <code>amountBreakdown.tax</code>, minus <code>amountBreakdown.discount</code>, to equal <code>totalAmount</code>, or, for a SETUP intent whose <code>totalAmount</code> is an UPTO ceiling, not to exceed it.</p>"
+        },
+        "totalAmount":{
+          "shape":"PaymentIntentAmount",
+          "documentation":"<p>The total amount for this payment intent.</p>"
+        },
+        "amountBreakdown":{
+          "shape":"PaymentIntentAmountBreakdown",
+          "documentation":"<p>The shipping, tax and discount that make up <code>totalAmount</code> alongside the line items. Optional; absent means none of them apply.</p>"
+        },
+        "amountMode":{
+          "shape":"AmountMode",
+          "documentation":"<p>How to interpret totalAmount. EXACT (default) charges totalAmount exactly. UPTO treats totalAmount as a ceiling for the save-and-reuse flow: off-session charges accumulate up to it, and the service rejects any charge that would take the total above it. Optional; absent means EXACT, so existing callers are unaffected.</p>"
+        },
+        "returnUrl":{
+          "shape":"ReturnUrl",
+          "documentation":"<p>The URL to redirect to after payment selection.</p>"
+        },
+        "referenceId":{
+          "shape":"ReferenceId",
+          "documentation":"<p>The merchant's reference identifier. The service sends it to the payment provider. Optional.</p>"
+        },
+        "merchant":{
+          "shape":"Merchant",
+          "documentation":"<p>The merchant (payee) that receives this payment. The service copies it into the Payment Mandate <code>payee</code> when the buyer confirms, so the payee is trusted server state — the agent does not supply it at authorization.</p>"
+        }
+      },
+      "documentation":"<p>Checkout details for a payment intent</p>"
+    },
+    "PaymentIntentCurrency":{
+      "type":"string",
+      "documentation":"<p>Currency codes supported for payment intents. The charge currency must be one the merchant's payment partner account accepts.</p>",
+      "enum":[
+        "USD",
+        "EUR"
+      ]
+    },
+    "PaymentIntentId":{
+      "type":"string",
+      "max":30,
+      "min":30,
+      "pattern":"payment-intent-[0-9a-zA-Z-]{15}"
+    },
+    "PaymentIntentStatus":{
+      "type":"string",
+      "documentation":"<p>The status of a payment intent</p>",
+      "enum":[
+        "CREATED",
+        "INITIATED",
+        "AUTHORIZED",
+        "PARTIALLY_CAPTURED",
+        "CAPTURED",
+        "FAILED",
+        "CANCELLED",
+        "SAVE_PENDING",
+        "SAVED",
+        "SAVE_FAILED",
+        "REAUTH_REQUIRED",
+        "PAYMENT_DECLINED"
+      ]
+    },
+    "PaymentIntentVersion":{
+      "type":"integer",
+      "documentation":"<p>Immutable business version of a PaymentIntent.</p>",
+      "box":true,
+      "min":1
+    },
+    "PaymentLineItem":{
+      "type":"structure",
+      "required":[
+        "sku",
+        "quantity",
+        "amount"
+      ],
+      "members":{
+        "sku":{
+          "shape":"Sku",
+          "documentation":"<p>The SKU identifier for this line item.</p>"
+        },
+        "quantity":{
+          "shape":"PaymentLineItemQuantityInteger",
+          "documentation":"<p>The quantity of this line item. Defaults to 1 if not specified.</p>"
+        },
+        "amount":{
+          "shape":"PaymentIntentAmount",
+          "documentation":"<p>The unit price of one item. The line total is <code>amount</code> × <code>quantity</code>.</p>"
+        }
+      },
+      "documentation":"<p>A line item in a payment intent</p>"
+    },
+    "PaymentLineItemQuantityInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
+    },
+    "PaymentLineItems":{
+      "type":"list",
+      "member":{"shape":"PaymentLineItem"},
+      "documentation":"<p>List of line items in a payment intent</p>",
+      "max":100,
+      "min":0
+    },
     "PaymentManagerArn":{
       "type":"string",
       "max":2048,
@@ -11238,7 +12206,7 @@
         "mpp":{"shape":"MppPaymentOutput"},
         "awsBillingX402":{
           "shape":"AwsBillingX402PaymentOutput",
-          "documentation":"<p>Output from an AWS Billing x402 payment.</p>"
+          "documentation":"<p>Output from an Amazon Web Services Billing x402 payment.</p>"
         }
       },
       "documentation":"<p>The payment output details, which vary by payment type.</p>",
@@ -11374,6 +12342,14 @@
         "stripePrivyTokenRequest":{
           "shape":"StripePrivyTokenRequestInput",
           "documentation":"<p>The Stripe Privy token request.</p>"
+        },
+        "stripeTokenRequest":{
+          "shape":"StripeTokenRequestInput",
+          "documentation":"<p>Request for the Stripe restricted key that the credential provider stores.</p>"
+        },
+        "payPalTokenRequest":{
+          "shape":"PayPalTokenRequestInput",
+          "documentation":"<p>Request for a short-lived PayPal OAuth2 access token.</p>"
         }
       },
       "documentation":"<p>Vendor-specific token request configuration.</p>",
@@ -11389,6 +12365,14 @@
         "stripePrivyTokenResponse":{
           "shape":"StripePrivyTokenResponseOutput",
           "documentation":"<p>The Stripe Privy token response.</p>"
+        },
+        "stripeTokenResponse":{
+          "shape":"StripeTokenResponseOutput",
+          "documentation":"<p>The Stripe restricted key that the credential provider stores.</p>"
+        },
+        "payPalTokenResponse":{
+          "shape":"PayPalTokenResponseOutput",
+          "documentation":"<p>The short-lived PayPal OAuth2 access token and the environment it is valid in.</p>"
         }
       },
       "documentation":"<p>Vendor-specific token response configuration.</p>",
@@ -11480,7 +12464,7 @@
         },
         "paymentInstrumentId":{
           "shape":"PaymentInstrumentId",
-          "documentation":"<p>The ID of the payment instrument to use. For the <code>CRYPTO_X402</code> and <code>MPP</code> payment types, specify the ID of a payment instrument that you created. For the <code>AWS_BILLING_X402</code> payment type, specify the service-managed instrument ID <code>aws.agentcorepayments.awsbilling.v1</code>. You don't create this instrument; it's available for any payment manager that has an AWS Billing payment connector.</p>"
+          "documentation":"<p>The ID of the payment instrument to use. For the <code>CRYPTO_X402</code> and <code>MPP</code> payment types, specify the ID of a payment instrument that you created. For the <code>AWS_BILLING_X402</code> payment type, specify the service-managed instrument ID <code>aws.agentcorepayments.awsbilling.v1</code>. You don't create this instrument; it's available for any payment manager that has an Amazon Web Services Billing payment connector.</p>"
         },
         "paymentType":{
           "shape":"PaymentType",
@@ -11621,7 +12605,7 @@
         },
         "publishedBefore":{
           "shape":"DateTimestamp",
-          "documentation":"<p>The latest publication time of the results, inclusive. A date without a time, such as one passed to the AWS CLI, means midnight UTC. To include a whole day, use the last second of that day, for example <code>2026-01-31T23:59:59Z</code>.</p>"
+          "documentation":"<p>The latest publication time of the results, inclusive. A date without a time, such as one passed to the Amazon Web Services CLI, means midnight UTC. To include a whole day, use the last second of that day, for example <code>2026-01-31T23:59:59Z</code>.</p>"
         }
       },
       "documentation":"<p>A publication time range for the results. Both bounds are optional, and both are inclusive. If <code>publishedAfter</code> is later than <code>publishedBefore</code>, the request fails with a <code>ValidationException</code>.</p>"
@@ -11983,6 +12967,12 @@
       },
       "documentation":"<p>A summary of what redaction found in a dataset generation. It contains counts only, never the masked data.</p>"
     },
+    "ReferenceId":{
+      "type":"string",
+      "documentation":"<p>The merchant's reference identifier for a payment intent, such as an order number. Some payment providers, such as PayPal, reject an identifier already used for a completed or voided payment.</p>",
+      "max":127,
+      "min":1
+    },
     "RegistryArn":{
       "type":"string",
       "max":2048,
@@ -12291,6 +13281,12 @@
       },
       "exception":true,
       "retryable":{"throttling":false}
+    },
+    "ReturnUrl":{
+      "type":"string",
+      "documentation":"<p>URL for redirecting the end user after payment selection.</p>",
+      "max":2048,
+      "min":1
     },
     "RightExpression":{
       "type":"structure",
@@ -12993,6 +13989,12 @@
         }
       },
       "documentation":"<p> The skill markdown definition for agent skills descriptors.</p>"
+    },
+    "Sku":{
+      "type":"string",
+      "documentation":"<p>SKU identifier for a line item in a payment intent.</p>",
+      "max":256,
+      "min":1
     },
     "Span":{
       "type":"structure",
@@ -13802,6 +14804,12 @@
       "max":5,
       "min":1
     },
+    "StripeBearerTokenType":{
+      "type":"string",
+      "max":8192,
+      "min":1,
+      "sensitive":true
+    },
     "StripePrivyAppIdType":{
       "type":"string",
       "max":512,
@@ -13890,6 +14898,33 @@
         }
       },
       "documentation":"<p>Stripe Privy token response containing appId, basicAuthToken, and optionally authorizationSignature.</p>"
+    },
+    "StripePublishableKeyType":{
+      "type":"string",
+      "documentation":"<p>Stripe publishable key (pk_live_* or pk_test_*). Not @sensitive: a publishable key is public by Stripe's design and is sent to browsers to initialize the Payment Element.</p>",
+      "max":512,
+      "min":1,
+      "pattern":"pk_(live|test)_[A-Za-z0-9]+"
+    },
+    "StripeTokenRequestInput":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Stripe token request. Intentionally empty: the vend takes no parameters.</p> <p>The member exists because paymentTokenRequest is @required and a union needs exactly one member set, so a Stripe caller has to select this one. Nothing about the request varies the result.</p> <p>No requestPath: unlike Coinbase and Privy, Stripe is a bearer partner, so the declared path cannot constrain anything. A signature is valid only over the call it was computed for; a restricted key is not, and the caller can send it to any path Stripe accepts. What limits a restricted key is the scope the merchant set on it in the Stripe Dashboard.</p> <p>No requestHost: there is a single Stripe host, api.stripe.com, in live and test mode alike, and the mode comes from the key rather than from the caller.</p>"
+    },
+    "StripeTokenResponseOutput":{
+      "type":"structure",
+      "required":["bearerToken"],
+      "members":{
+        "bearerToken":{
+          "shape":"StripeBearerTokenType",
+          "documentation":"<p>Bearer credential for the Authorization header. A merchant-created restricted key (rk_live_* or rk_test_*) for a MANUAL connector. The caller applies it as <code>Authorization: Bearer &lt;bearerToken&gt;</code>.</p>"
+        },
+        "publishableKey":{
+          "shape":"StripePublishableKeyType",
+          "documentation":"<p>Stripe publishable key (pk_live_* or pk_test_*). Present only when one is stored on the provider. Public by design, so the caller returns it to the browser for the Payment Element.</p>"
+        }
+      },
+      "documentation":"<p>Stripe token response carrying the bearer credential for the Authorization header.</p> <p>One member, because that is all a bearer partner needs. A MANUAL restricted key does not expire and only the merchant can revoke it, so there is no expiry to report. Task 06's QUICK_CREATE tokens do expire; adding an optional expiry member then is additive and breaks no client.</p>"
     },
     "SubscriptionRequiredException":{
       "type":"structure",

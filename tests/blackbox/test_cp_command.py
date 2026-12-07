@@ -11,8 +11,6 @@ from localstub.server import (
     DropConnection,
     FaultyTransmission,
     HTTPResponse,
-    ImmediateTransmission,
-    TruncateBody,
 )
 
 from tests.blackbox.s3_assertions import (
@@ -6644,20 +6642,25 @@ async def test_streaming_download_retries_on_truncated_response(
     causes the CLI to pause reading, S3 times out the idle connection,
     and the CLI sees EOF before reading all expected bytes. botocore
     raises IncompleteReadError, which s3transfer catches and retries.
+
+    The first attempt for the first range is truncated. Its bytes are
+    written to stdout immediately because they start at offset 0. The
+    retry resends the range from offset 0, so its first chunk overlaps
+    the bytes already written. The output must keep the truncated
+    attempt's bytes and append only the unseen bytes from the retry.
     """
     total_size = 10 * 1024 * 1024
     part_size = 8 * 1024 * 1024
-    remainder = total_size - part_size
     part1_body = b"A" * part_size
-    part2_body = b"B" * remainder
+    part2_body = b"B" * (total_size - part_size)
+    # The truncated attempt sends different bytes than the retry, so the
+    # output shows which attempt each byte came from.
+    truncated_body = b"C" * 5
 
-    # Track per-range GET attempts to truncate only the first attempt
-    # for whichever range arrives second.
-    get_count = 0
-    truncate_next_get = False
+    part1_attempts = 0
 
     def range_aware_handler(ctx):
-        nonlocal get_count, truncate_next_get
+        nonlocal part1_attempts
         req = ctx.request
         if req.method == "HEAD":
             return head_object_response(
@@ -6668,37 +6671,27 @@ async def test_streaming_download_retries_on_truncated_response(
                 },
             )
         range_hdr = req.headers.get("range", "")
-        get_count += 1
-        if range_hdr.startswith("bytes=0-") or (not range_hdr):
+        if range_hdr.startswith("bytes=0-"):
             body, cr = part1_body, f"bytes 0-{part_size - 1}/{total_size}"
+            part1_attempts += 1
+            if part1_attempts == 1:
+                # Declare the full Content-Length but send only a few
+                # bytes, then close the connection. The client sees EOF
+                # early and raises IncompleteReadError.
+                return HTTPResponse.raw(
+                    truncated_body,
+                    status=200,
+                    headers={
+                        "Content-Length": str(len(body)),
+                        "Content-Range": cr,
+                        "ETag": '"foo-1"',
+                        "Accept-Ranges": "bytes",
+                        "Connection": "close",
+                    },
+                )
         else:
-            body, cr = part2_body, f"bytes {part_size}-{total_size - 1}/{total_size}"
-        if get_count == 1:
-            # First GET completes normally; arm truncation for the next.
-            truncate_next_get = True
-            return get_object_response(
-                body,
-                **{
-                    "Accept-Ranges": "bytes",
-                    "Content-Type": "binary/octet-stream",
-                    "Content-Range": cr,
-                },
-            )
-        if truncate_next_get:
-            # Second GET: truncate to trigger IncompleteReadError + retry.
-            truncate_next_get = False
-            return HTTPResponse.raw(
-                body,
-                status=200,
-                headers={
-                    "Content-Length": str(len(body)),
-                    "Content-Range": cr,
-                    "ETag": '"foo-1"',
-                    "Accept-Ranges": "bytes",
-                    "Connection": "close",
-                },
-            )
-        # Third GET (retry): full response.
+            body = part2_body
+            cr = f"bytes {part_size}-{total_size - 1}/{total_size}"
         return get_object_response(
             body,
             **{
@@ -6712,33 +6705,32 @@ async def test_streaming_download_retries_on_truncated_response(
         server,
         proxy,
     ):
-        config_path = aws_config({"default": {"s3": "\n  preferred_transfer_client = classic"}})
+        config_path = aws_config(
+            {"default": {"s3": "\n  preferred_transfer_client = classic"}}
+        )
         env = cli_env(proxy)
         env["AWS_CONFIG_FILE"] = config_path
         server.handler = range_aware_handler
-
-        async def arm_truncation_at_right_time():
-            # HeadObject
-            await server.next_request()
-            # First GET: normal
-            await server.next_request()
-            # Second GET: truncate it
-            server.set_transmission_strategy(FaultyTransmission([TruncateBody(5)]))
-            await server.next_request()
-            # Retry GET: normal
-            server.set_transmission_strategy(ImmediateTransmission())
-
-        (stdout, stderr, rc), _ = await asyncio.gather(
-            run_cli(
-                aws_cli,
-                ["s3", "cp", "s3://bucket/key.txt", "-"],
-                env,
-            ),
-            arm_truncation_at_right_time(),
+        stdout, stderr, rc = await run_cli(
+            aws_cli,
+            ["s3", "cp", "s3://bucket/key.txt", "-"],
+            env,
         )
 
     assert rc == 0, stderr.decode()
     assert len(server.requests) == 4, format_requests(server)
+    ranges = [r.headers.get("range") for r in server.requests[1:]]
+    assert sorted(ranges) == sorted(
+        [
+            f"bytes=0-{part_size - 1}",
+            f"bytes=0-{part_size - 1}",
+            f"bytes={part_size}-",
+        ]
+    ), format_requests(server)
+    assert len(stdout) == total_size
+    assert stdout == (
+        truncated_body + part1_body[len(truncated_body) :] + part2_body
+    )
 
 
 @pytest.mark.asyncio

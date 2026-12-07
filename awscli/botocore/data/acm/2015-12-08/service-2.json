@@ -185,6 +185,48 @@
         "ServiceType":{"value":"ACM"}
       }
     },
+    "DeleteMemberCertificate":{
+      "name":"DeleteMemberCertificate",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteMemberCertificateInput"},
+      "output":{"shape":"DeleteMemberCertificateOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Deletes an AWS Certificate Manager (ACM) certificate in a member account of the caller's organization. ACM applies the rules of its DeleteCertificate operation, including when it cannot delete a certificate. For details, see DeleteCertificate in the AWS Certificate Manager API Reference.</p> <p>The caller must be the organization's management account or its delegated administrator, Certificate actions for organizations must be on, and the call must be made in the organization's home Region. For every check and error, see RenewMemberCertificate.</p>",
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
+      }
+    },
+    "DeleteMemberCertificateAuthority":{
+      "name":"DeleteMemberCertificateAuthority",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteMemberCertificateAuthorityInput"},
+      "output":{"shape":"DeleteMemberCertificateAuthorityOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Deletes a private certificate authority (CA) in a member account of the caller's organization. AWS Private Certificate Authority (AWS Private CA) applies the rules of its DeleteCertificateAuthority operation, including which CA states can be deleted and how long a deleted CA can be restored. For details, see DeleteCertificateAuthority in the AWS Private CA API Reference.</p> <p>The caller must be the organization's management account or its delegated administrator, Certificate actions for organizations must be on, and the call must be made in the organization's home Region. For every check and error, see UpdateMemberCertificateAuthority.</p>",
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
+      }
+    },
     "DescribeAcmeAccount":{
       "name":"DescribeAcmeAccount",
       "http":{
@@ -363,6 +405,46 @@
         "ServiceType":{"value":"ACM"}
       }
     },
+    "GetInventoryConfiguration":{
+      "name":"GetInventoryConfiguration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetInventoryConfigurationInput"},
+      "output":{"shape":"GetInventoryConfigurationOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Returns the organization's configuration for Certificate inventory for organizations. The certificate inventory is the set of certificates observed in the organization's accounts. The configuration says which Regions and accounts are collected, how long data is kept, and whether collection is on. It also shows how far setup has progressed, the organization's AWS Certificate Manager (ACM) plan (Essentials or Pro), and whether Certificate actions for organizations are on. Certificate actions are the operations that act on certificates and certificate authorities in the organization's member accounts.</p> <p>The caller must be the organization's management account or its delegated administrator. If the caller's account is not in an organization, or the caller is neither of these accounts, the operation returns AccessDeniedException. The message names the unmet condition. Before the first PutInventoryConfiguration call, the operation returns ResourceNotFoundException.</p>",
+      "readonly":true,
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
+      }
+    },
+    "GetInventoryInsights":{
+      "name":"GetInventoryInsights",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetInventoryInsightsInput"},
+      "output":{"shape":"GetInventoryInsightsOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Returns certificate counts from Certificate inventory for organizations, broken down by the requested aggregates. The certificate inventory is the set of certificates observed in the organization's accounts. An aggregate groups the count by one property, such as Region or key algorithm. Every aggregate except EXPIRY_WINDOW is ranked: it lists groups largest first and omits empty groups.</p> <p>The counts are precomputed, so the response and each aggregate result carry their own UpdatedAt, which can be earlier than the request. For a count under any other filter, use SearchInventory, whose TotalCount is computed at query time.</p> <p>Each aggregate is computed on its own, so one aggregate can be FAILED while the others are COMPLETE. Before the first PutInventoryConfiguration call, and while ProvisioningStatus is ENABLING, the counts might not be computed yet. Until they are, CertificateCount is 0 and UpdatedAt is absent. Ranked aggregates are COMPLETE with an empty Groups list. EXPIRY_WINDOW is FAILED until the first daily EXPIRY_WINDOW computation has run. While Status is DISABLED, retained data is served until retention removes it.</p> <p>The caller must be the organization's management account or its delegated administrator. If the caller's account is not in an organization, or the caller is neither of these accounts, the operation returns AccessDeniedException. The message names the unmet condition. GetInventoryInsights does not return ResourceNotFoundException. Before the first PutInventoryConfiguration call, only the management account can call it; a delegated administrator receives AccessDeniedException.</p> <p>A repeated aggregate returns ValidationException. An entry that selects no aggregate, or more than one, also returns ValidationException.</p>",
+      "readonly":true,
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
+      }
+    },
     "ImportCertificate":{
       "name":"ImportCertificate",
       "http":{
@@ -507,6 +589,69 @@
         "ServiceType":{"value":"ACM"}
       }
     },
+    "ListInventoryFindings":{
+      "name":"ListInventoryFindings",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListInventoryFindingsInput"},
+      "output":{"shape":"ListInventoryFindingsOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Lists the open findings for one certificate. Returns one page of findings and the total number of findings.</p> <p>A finding says that a certificate series has a problem you can fix, and how severe it is. A series is the set of certificates that one AWS Certificate Manager (ACM) certificate holds across renewals and reimports. A certificate's findings are the open findings of every series in which it is a current certificate. A rule that passes or does not apply produces no finding, so a certificate with no problems returns an empty list.</p> <p>Findings are sorted by severity, highest first, and then by RuleId in alphabetical order. Ties are broken in a fixed order that is unique to each finding, so paging returns every finding at least once. A finding can change while you page, for example when its severity rises. Then it is returned again, with its new values, at the top of a later page. Its FindingId does not change, so you can replace the copy you already have.</p> <p>To read the next page, repeat the request with the NextToken from the previous response. Keep the same CertificateIdentifier and Severity. A NextToken from a request with a different CertificateIdentifier or Severity returns ValidationException.</p> <p>Every response also reports the certificate's HighestFindingSeverity. It is NOT_EVALUATED until the certificate's findings have been evaluated.</p> <p>The caller must be the organization's management account or its delegated administrator. If the caller's account is not in an organization, or the caller is neither of these accounts, the operation returns AccessDeniedException. The message names the unmet condition.</p> <p>The operation returns ResourceNotFoundException in two cases, each with its own message:</p> <ul> <li>The inventory is not configured: no PutInventoryConfiguration call has run.</li> <li>The inventory has no certificate with the identifier.</li> </ul> <p>Do not match on the message to tell the cases apart. GetInventoryConfiguration says whether the inventory is configured.</p> <p>Before the first PutInventoryConfiguration call, only the management account can call it; a delegated administrator receives AccessDeniedException.</p>",
+      "readonly":true,
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
+      }
+    },
+    "ListInventoryRelatedResources":{
+      "name":"ListInventoryRelatedResources",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListInventoryRelatedResourcesInput"},
+      "output":{"shape":"ListInventoryRelatedResourcesOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Lists the resources that one certificate maps to: AWS Certificate Manager certificates, AWS Private Certificate Authority (AWS Private CA) certificates, and AWS Private CA certificate authorities. Returns one page of related resources and the total number of related resources.</p> <p>Related resources are sorted by ResourceArn, in ascending order. To read the next page, repeat the request with the NextToken from the previous response and the same CertificateIdentifier. A NextToken from a request for a different certificate returns ValidationException.</p> <p>The caller must be the organization's management account or its delegated administrator. If the caller's account is not in an organization, or the caller is neither of these accounts, the operation returns AccessDeniedException. The message names the unmet condition.</p> <p>The operation returns ResourceNotFoundException before the first PutInventoryConfiguration call. Until then, only the management account can call it; a delegated administrator receives AccessDeniedException. It also returns ResourceNotFoundException when the inventory has no certificate with the identifier.</p>",
+      "readonly":true,
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
+      }
+    },
+    "ListInventoryUsages":{
+      "name":"ListInventoryUsages",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListInventoryUsagesInput"},
+      "output":{"shape":"ListInventoryUsagesOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Lists the places where one certificate was observed in use, such as load balancers and Amazon CloudFront distributions. Returns one page of usages and the total number of usages.</p> <p>Usages are sorted by target, in ascending order. To read the next page, repeat the request with the NextToken from the previous response and the same CertificateIdentifier. A NextToken from a request for a different certificate returns ValidationException.</p> <p>The caller must be the organization's management account or its delegated administrator. If the caller's account is not in an organization, or the caller is neither of these accounts, the operation returns AccessDeniedException. The message names the unmet condition.</p> <p>The operation returns ResourceNotFoundException before the first PutInventoryConfiguration call. Until then, only the management account can call it; a delegated administrator receives AccessDeniedException. It also returns ResourceNotFoundException when the inventory has no certificate with the identifier.</p>",
+      "readonly":true,
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
+      }
+    },
     "ListTagsForCertificate":{
       "name":"ListTagsForCertificate",
       "http":{
@@ -561,6 +706,26 @@
         "ServiceType":{"value":"ACM"}
       }
     },
+    "PutInventoryConfiguration":{
+      "name":"PutInventoryConfiguration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"PutInventoryConfigurationInput"},
+      "output":{"shape":"PutInventoryConfigurationOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Sets the organization's configuration for Certificate inventory for organizations, and returns it. The certificate inventory is the set of certificates observed in the organization's accounts.</p> <p>The first call with Status ENABLED creates the configuration. The Region of that call becomes the home Region, and later calls must be made there. Setup in the organization's accounts continues after the call returns. To follow it, read ProvisioningStatus with GetInventoryConfiguration.</p> <p>The caller must be the organization's management account or its delegated administrator in AWS Organizations. Otherwise, the operation returns AccessDeniedException. The first call starts the organization's AWS Certificate Manager (ACM) plan (Essentials or Pro), so only the management account can make it. A delegated administrator can make later calls as soon as it is registered.</p> <p>The call does not require that AWS Organizations trusted access is on, that all features are enabled in the organization, or that a delegated administrator is registered. Setup requires them. If a requirement is not met, GetInventoryConfiguration shows ProvisioningStatus FAILED, with a reason code and a message.</p> <p>The operation returns ConflictException for these calls:</p> <ul> <li>A first call with Status DISABLED.</li> <li>A call from a Region other than the home Region.</li> <li>A call while a previous change is still being set up, unless it repeats the stored configuration.</li> </ul> <p>DataRetentionDays is not kept when you omit it. A call without it sets retention to 90 days, even if a different value is stored.</p> <p>LifecycleManagement turns Certificate actions for organizations on or off. Certificate actions are the operations that act on certificates and certificate authorities in the organization's member accounts. Omit LifecycleManagement to keep the stored value. The first call can turn certificate actions on, and no registered delegated administrator is needed. Status DISABLED also turns certificate actions off. Turning them on while Status is DISABLED returns ValidationException. To follow setup in the member accounts, read LifecycleManagement.ProvisioningStatus with GetInventoryConfiguration.</p> <p>ExpiryNotification sets certificate expiry notifications. Omit it to keep the stored setting, or set Enabled to false to turn notifications off. With Enabled true, Channel and TopicArn are required. The topic must be a standard (non-FIFO) Amazon SNS topic in the management account and the home Region. It must also be in the partition of the endpoint you call. Otherwise, the operation returns ValidationException. Each save with Enabled true verifies the topic again after the call returns. To follow it, read LastDeliveryStatus with GetInventoryConfiguration.</p> <p>A call that repeats the stored configuration returns it, even while a previous change is still being set up. To retry a failed setup, repeat the call with Status ENABLED after ProvisioningStatus is FAILED. With ExpiryNotification Enabled true, a repeated call also verifies the topic again.</p> <p>InventoryTier names the organization's ACM plan: Essentials or Pro. It is optional. Omit it to keep the current plan. While the organization has no plan, such as on the first call, a call with Status ENABLED must name one. Otherwise, it returns ValidationException. With Status ENABLED, the named plan is the plan to subscribe to. The first plan and a higher plan take effect immediately. A lower plan takes effect at the end of the billing period.</p> <p>With Status DISABLED, InventoryTier is ignored. Certificate actions turn off immediately. The plan ends at the end of the billing period, and collection stays on until then. Repeating the DISABLED call before then does not change the plan again. If the organization has no plan, a DISABLED call turns collection off immediately.</p> <p>Until the plan ends, a Status ENABLED call that omits InventoryTier leaves the end in place. To read the scheduled end, use InventoryTierConfiguration.ScheduledChange in GetInventoryConfiguration. A call that names the ending plan returns ConflictException. A call that names the other plan replaces the scheduled end with that plan. A scheduled downgrade cannot be taken back either. While one is scheduled, a call that names the plan in effect returns ConflictException.</p> <p>Only the management account can start, change, or end the plan. A delegated administrator call that would do so returns AccessDeniedException. A delegated administrator call succeeds when it omits InventoryTier or names the plan last requested. While the plan is scheduled to end, there is no requested plan, so a delegated administrator call that names any plan returns AccessDeniedException. The response does not include the plan. Read InventoryTierConfiguration with GetInventoryConfiguration, which can take a few seconds to show a change.</p>",
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
+      }
+    },
     "RemoveTagsFromCertificate":{
       "name":"RemoveTagsFromCertificate",
       "http":{
@@ -598,6 +763,27 @@
       "documentation":"<p>Renews an <a href=\"https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html\">eligible ACM certificate</a>. In order to renew your Amazon Web Services Private CA certificates with ACM, you must first <a href=\"https://docs.aws.amazon.com/privateca/latest/userguide/assign-permissions.html#PcaPermissions\">grant the ACM service principal permission to do so</a>. For more information, see <a href=\"https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html\">Testing Managed Renewal</a> in the ACM User Guide.</p>",
       "staticContextParams":{
         "ServiceType":{"value":"ACM"}
+      }
+    },
+    "RenewMemberCertificate":{
+      "name":"RenewMemberCertificate",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RenewMemberCertificateInput"},
+      "output":{"shape":"RenewMemberCertificateOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Renews an AWS Certificate Manager (ACM) certificate in a member account of the caller's organization. ACM applies the rules of its RenewCertificate operation, including which certificates it can renew. For details, see RenewCertificate in the AWS Certificate Manager API Reference.</p> <p>The caller must be the organization's management account or its delegated administrator. The operation acts in the member account and Region that the certificate ARN names. It returns AccessDeniedException in these cases, and, except where noted, the message names the unmet condition:</p> <ul> <li>The caller's account is not in an organization, or the organization is not active in AWS Certificate Manager.</li> <li>The caller is neither the management account nor the delegated administrator.</li> <li>The certificate is in the caller's own account. Call the ACM operation in that account instead.</li> <li>The organization has no certificate inventory configuration.</li> <li>Certificate actions for organizations are turned off. Certificate actions are the operations that act on certificates and certificate authorities in member accounts. Turn them on with LifecycleManagement in PutInventoryConfiguration.</li> <li>The certificate's Region is outside the RegionalScope of the configuration.</li> <li>The certificate's account is not an active member of the organization, or is outside the AccountScope of the configuration.</li> <li>The Regions enabled for the certificate's account are not recorded yet.</li> <li>AWS Certificate Manager is not authorized to act in the certificate's account, because the account is not in the organization or access setup there has not finished.</li> </ul> <p>If member operations are not available in the Region you call, the operation returns AccessDeniedException with the message Unauthorized, before any of the checks above. An ARN that is malformed, does not name an ACM certificate, is in another partition, or names an unknown Region also returns AccessDeniedException with the message Unauthorized. A call outside the organization's home Region returns ResourceNotFoundException, and the message names the home Region. A certificate ARN whose Region is not enabled for its account, or where ACM is not available, returns ValidationException. A certificate ARN that is too long for the operation to act on, even within the length limit of CertificateArn, also returns ValidationException.</p> <p>Errors that ACM returns in the member account are returned as these errors:</p> <ul> <li>ResourceNotFoundException: ACM did not find the certificate.</li> <li>ConflictException: ACM reports a conflict, such as a certificate state that does not allow the change.</li> <li>ValidationException: ACM rejects the request, or reports that a quota is reached.</li> <li>ThrottlingException: ACM throttles the call.</li> </ul> <p>Any other error returns InternalServerException.</p>",
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
       }
     },
     "RequestCertificate":{
@@ -639,6 +825,27 @@
       "documentation":"<p>Resends the email that requests domain ownership validation. The domain owner or an authorized representative must approve the ACM certificate before it can be issued. The certificate can be approved by clicking a link in the mail to navigate to the Amazon certificate approval website and then clicking <b>I Approve</b>. However, the validation email can be blocked by spam filters. Therefore, if you do not receive the original mail, you can request that the mail be resent within 72 hours of requesting the ACM certificate. If more than 72 hours have elapsed since your original request or since your last attempt to resend validation mail, you must request a new certificate. For more information about setting up your contact email addresses, see <a href=\"https://docs.aws.amazon.com/acm/latest/userguide/setup-email.html\">Configure Email for your Domain</a>. </p>",
       "staticContextParams":{
         "ServiceType":{"value":"ACM"}
+      }
+    },
+    "RestoreMemberCertificateAuthority":{
+      "name":"RestoreMemberCertificateAuthority",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RestoreMemberCertificateAuthorityInput"},
+      "output":{"shape":"RestoreMemberCertificateAuthorityOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Restores a deleted private certificate authority (CA) in a member account of the caller's organization. AWS Private Certificate Authority (AWS Private CA) applies the rules of its RestoreCertificateAuthority operation, including which CAs can be restored and until when. For details, see RestoreCertificateAuthority in the AWS Private CA API Reference.</p> <p>The caller must be the organization's management account or its delegated administrator, Certificate actions for organizations must be on, and the call must be made in the organization's home Region. For every check and error, see UpdateMemberCertificateAuthority.</p>",
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
       }
     },
     "RevokeAcmeAccount":{
@@ -705,6 +912,48 @@
         "ServiceType":{"value":"ACM"}
       }
     },
+    "RevokeMemberCertificate":{
+      "name":"RevokeMemberCertificate",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RevokeMemberCertificateInput"},
+      "output":{"shape":"RevokeMemberCertificateOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Revokes an AWS Certificate Manager (ACM) certificate in a member account of the caller's organization, and returns the ARN of the revoked certificate. ACM applies the rules of its RevokeCertificate operation, including which certificates it can revoke. For details, see RevokeCertificate in the AWS Certificate Manager API Reference.</p> <p>The caller must be the organization's management account or its delegated administrator, Certificate actions for organizations must be on, and the call must be made in the organization's home Region. For every check and error, see RenewMemberCertificate.</p>",
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
+      }
+    },
+    "RevokeMemberIssuedCertificate":{
+      "name":"RevokeMemberIssuedCertificate",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RevokeMemberIssuedCertificateInput"},
+      "output":{"shape":"RevokeMemberIssuedCertificateOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Revokes a certificate that a private certificate authority (CA) in a member account of the caller's organization issued. AWS Private Certificate Authority (AWS Private CA) applies the rules of its RevokeCertificate operation, including which certificates it can revoke. For details, see RevokeCertificate in the AWS Private CA API Reference.</p> <p>The caller must be the organization's management account or its delegated administrator, Certificate actions for organizations must be on, and the call must be made in the organization's home Region. For every check and error, see UpdateMemberCertificateAuthority.</p>",
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
+      }
+    },
     "SearchCertificates":{
       "name":"SearchCertificates",
       "http":{
@@ -721,6 +970,27 @@
       "documentation":"<p>Retrieves a list of certificates matching search criteria. You can filter certificates by X.509 attributes and ACM specific properties like certificate status, type and renewal eligibility. This operation provides more flexible filtering than <a>ListCertificates</a> by supporting complex filter statements.</p>",
       "staticContextParams":{
         "ServiceType":{"value":"ACM"}
+      }
+    },
+    "SearchInventory":{
+      "name":"SearchInventory",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"SearchInventoryInput"},
+      "output":{"shape":"SearchInventoryOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Searches Certificate inventory for organizations and returns one page of certificates, with the number that match. The certificate inventory is the set of certificates observed in the organization's accounts.</p> <p>Filter combines typed predicates with And, Or, and Not. Omit it to search every certificate. These limits apply:</p> <ul> <li>An And or Or list holds 1 to 15 statements.</li> <li>Statements nest at most 3 levels deep. Filter itself is level 1, and each statement inside an And, Or, or Not is one level deeper. For example, an And of Not statements that each hold a predicate is 3 levels deep.</li> <li>A filter holds at most 20 predicates in total.</li> </ul> <p>Results are sorted by NotAfter, latest first, unless SortBy and SortOrder say otherwise. To read the next page, repeat the request with the NextToken from the previous response. Keep the same Filter, SortBy, and SortOrder. A NextToken from a search with a different Filter, SortBy, or SortOrder returns ValidationException.</p> <p>The caller must be the organization's management account or its delegated administrator. If the caller's account is not in an organization, or the caller is neither of these accounts, the operation returns AccessDeniedException. The message names the unmet condition. Before the first PutInventoryConfiguration call, the operation returns ResourceNotFoundException. Until then, only the management account can call it; a delegated administrator receives AccessDeniedException.</p>",
+      "readonly":true,
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
       }
     },
     "TagResource":{
@@ -817,6 +1087,48 @@
       "staticContextParams":{
         "ServiceType":{"value":"ACM"}
       }
+    },
+    "UpdateMemberCertificateAuthority":{
+      "name":"UpdateMemberCertificateAuthority",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateMemberCertificateAuthorityInput"},
+      "output":{"shape":"UpdateMemberCertificateAuthorityOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Updates the status or the revocation configuration of a private certificate authority (CA) in a member account of the caller's organization. AWS Private Certificate Authority (AWS Private CA) applies the rules of its UpdateCertificateAuthority operation, including which status changes and revocation settings it accepts. For details, see UpdateCertificateAuthority in the AWS Private CA API Reference.</p> <p>A parameter you omit is not sent to AWS Private CA, so that setting is unchanged. AWS Private CA writes CRLs to the Amazon S3 bucket named by S3BucketName in its own CrlConfiguration, which you set with AWS Private CA in the member account.</p> <p>The caller must be the organization's management account or its delegated administrator. The operation acts in the member account and Region that the certificate authority ARN names. It returns AccessDeniedException in these cases, and, except where noted, the message names the unmet condition:</p> <ul> <li>The caller's account is not in an organization, or the organization is not active in AWS Certificate Manager.</li> <li>The caller is neither the management account nor the delegated administrator.</li> <li>The certificate authority is in the caller's own account. Call the AWS Private CA operation in that account instead.</li> <li>The organization has no certificate inventory configuration.</li> <li>Certificate actions for organizations are turned off. Certificate actions are the operations that act on certificates and certificate authorities in member accounts. Turn them on with LifecycleManagement in PutInventoryConfiguration.</li> <li>The certificate authority's Region is outside the RegionalScope of the configuration.</li> <li>The certificate authority's account is not an active member of the organization, or is outside the AccountScope of the configuration.</li> <li>The Regions enabled for the certificate authority's account are not recorded yet.</li> <li>AWS Certificate Manager is not authorized to act in the certificate authority's account, because the account is not in the organization or access setup there has not finished.</li> </ul> <p>If member operations are not available in the Region you call, the operation returns AccessDeniedException with the message Unauthorized, before any of the checks above. An ARN that is malformed, does not name an AWS Private CA certificate authority, is in another partition, or names an unknown Region also returns AccessDeniedException with the message Unauthorized. A call outside the organization's home Region returns ResourceNotFoundException, and the message names the home Region. A certificate authority ARN whose Region is not enabled for its account, or where AWS Private CA is not available, returns ValidationException. A certificate authority ARN that is too long for the operation to act on, even within the length limit of CertificateAuthorityArn, also returns ValidationException.</p> <p>Errors that AWS Private CA returns in the member account are returned as these errors:</p> <ul> <li>ResourceNotFoundException: AWS Private CA did not find the certificate authority.</li> <li>ConflictException: AWS Private CA reports a conflict, such as a certificate authority state that does not allow the change.</li> <li>ValidationException: AWS Private CA rejects the request, or reports that a quota is reached.</li> <li>ThrottlingException: AWS Private CA throttles the call.</li> </ul> <p>Any other error returns InternalServerException.</p>",
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
+      }
+    },
+    "UpdateMemberCertificateOptions":{
+      "name":"UpdateMemberCertificateOptions",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateMemberCertificateOptionsInput"},
+      "output":{"shape":"UpdateMemberCertificateOptionsOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ValidationException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Updates the options of an AWS Certificate Manager (ACM) certificate in a member account of the caller's organization. ACM applies the rules of its UpdateCertificateOptions operation, including which options can change after a certificate is created. For details, see UpdateCertificateOptions in the AWS Certificate Manager API Reference.</p> <p>An option you omit is not sent to ACM, so it is unchanged. A request that sets neither Export nor ValidationMethod returns ValidationException.</p> <p>The caller must be the organization's management account or its delegated administrator, Certificate actions for organizations must be on, and the call must be made in the organization's home Region. For every check and error, see RenewMemberCertificate.</p>",
+      "staticContextParams":{
+        "ServiceType":{"value":"ACM-INVENTORY"}
+      }
     }
   },
   "shapes":{
@@ -827,6 +1139,96 @@
       },
       "documentation":"<p>You do not have access required to perform this action.</p>",
       "exception":true
+    },
+    "AccountId":{
+      "type":"string",
+      "documentation":"<p>A 12-digit AWS account ID, such as 111122223333.</p>",
+      "max":12,
+      "min":12,
+      "pattern":"[0-9]{12}"
+    },
+    "AccountIdList":{
+      "type":"list",
+      "member":{"shape":"AccountId"},
+      "documentation":"<p>Account IDs, up to 500, each at most once.</p>",
+      "max":500,
+      "min":0
+    },
+    "AccountScope":{
+      "type":"structure",
+      "required":["Mode"],
+      "members":{
+        "Mode":{
+          "shape":"AccountScopeMode",
+          "documentation":"<p>How AccountIds and OrganizationalUnitIds are applied.</p>"
+        },
+        "OrganizationalUnitIds":{
+          "shape":"OrganizationalUnitIdList",
+          "documentation":"<p>The organizational units to include or exclude.</p>"
+        },
+        "AccountIds":{
+          "shape":"AccountIdList",
+          "documentation":"<p>The accounts to include or exclude.</p>"
+        }
+      },
+      "documentation":"<p>The accounts to collect from, selected by account ID, by organizational unit, or both. When Mode is INCLUDE or EXCLUDE, AccountIds or OrganizationalUnitIds must list at least one ID. An empty list counts as absent.</p>"
+    },
+    "AccountScopeMode":{
+      "type":"string",
+      "documentation":"<p>How the account and organizational unit lists are applied. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ALL_ACCOUNTS",
+        "INCLUDE",
+        "EXCLUDE"
+      ]
+    },
+    "AcmCertificateArnMatch":{
+      "type":"string",
+      "documentation":"<p>Which certificates of an ACM certificate a search matches. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "CURRENT",
+        "ANY"
+      ]
+    },
+    "AcmCertificateArnPredicate":{
+      "type":"structure",
+      "required":[
+        "Value",
+        "Match"
+      ],
+      "members":{
+        "Value":{
+          "shape":"MemberCertificateArn",
+          "documentation":"<p>The ARN of the ACM certificate.</p>"
+        },
+        "Match":{
+          "shape":"AcmCertificateArnMatch",
+          "documentation":"<p>Which of the ACM certificate's certificates to match.</p>"
+        }
+      },
+      "documentation":"<p>An ACM certificate ARN, and which of its certificates to match. An ACM certificate holds one certificate at a time, and a renewal or reimport replaces it.</p> <ul> <li>CURRENT matches the certificate it holds now. This is the one ListInventoryRelatedResources reports with AssociationStatus CURRENT.</li> <li>ANY matches every certificate it has held, including the current one.</li> </ul> <p>Both reflect the inventory as of its last update of each certificate. An ARN the inventory has not collected matches nothing.</p>"
+    },
+    "AcmCertificateExport":{
+      "type":"string",
+      "documentation":"<p>Whether a certificate can be exported. For what each value means, see CertificateExport in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "AcmCertificateKeyPairOrigin":{
+      "type":"string",
+      "documentation":"<p>Where a certificate's key pair came from. For what each value means, see CertificateKeyPairOrigin in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "AWS_MANAGED",
+        "ACME",
+        "CUSTOMER_PROVIDED"
+      ]
+    },
+    "AcmCertificateManagedBy":{
+      "type":"string",
+      "documentation":"<p>The service that manages a certificate. For what each value means, see CertificateManagedBy in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":["CLOUDFRONT"]
     },
     "AcmCertificateMetadata":{
       "type":"structure",
@@ -960,6 +1362,311 @@
       },
       "documentation":"<p>Filters certificates by ACM metadata.</p>",
       "union":true
+    },
+    "AcmCertificateOptions":{
+      "type":"structure",
+      "members":{
+        "Export":{
+          "shape":"AcmCertificateExport",
+          "documentation":"<p>Whether the certificate can be exported. ACM decides whether this value can change. For details, see CertificateOptions in the AWS Certificate Manager API Reference.</p>"
+        },
+        "ValidationMethod":{
+          "shape":"AcmValidationMethod",
+          "documentation":"<p>How ACM validates that the certificate's owner controls its domains.</p>"
+        }
+      },
+      "documentation":"<p>The certificate options a member operation can set: the Export and ValidationMethod options of the ACM CertificateOptions type. The ACM certificate transparency logging preference is not included. For details, see CertificateOptions in the AWS Certificate Manager API Reference.</p>"
+    },
+    "AcmCertificateStatus":{
+      "type":"string",
+      "documentation":"<p>Where an AWS Certificate Manager (ACM) certificate is in its lifecycle. For what each value means, see CertificateStatus in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "PENDING_VALIDATION",
+        "ISSUED",
+        "INACTIVE",
+        "EXPIRED",
+        "VALIDATION_TIMED_OUT",
+        "REVOKED",
+        "FAILED"
+      ]
+    },
+    "AcmCertificateType":{
+      "type":"string",
+      "documentation":"<p>How AWS Certificate Manager (ACM) holds a certificate. For what each value means, see CertificateType in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "IMPORTED",
+        "AMAZON_ISSUED",
+        "PRIVATE"
+      ]
+    },
+    "AcmFailureReason":{
+      "type":"string",
+      "documentation":"<p>Why an AWS Certificate Manager (ACM) renewal failed, as ACM reports it in RenewalSummary.RenewalStatusReason. For what each value means, see FailureReason in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "NO_AVAILABLE_CONTACTS",
+        "ADDITIONAL_VERIFICATION_REQUIRED",
+        "DOMAIN_NOT_ALLOWED",
+        "INVALID_PUBLIC_DOMAIN",
+        "DOMAIN_VALIDATION_DENIED",
+        "CAA_ERROR",
+        "PCA_LIMIT_EXCEEDED",
+        "PCA_INVALID_ARN",
+        "PCA_INVALID_STATE",
+        "PCA_REQUEST_FAILED",
+        "PCA_NAME_CONSTRAINTS_VALIDATION",
+        "PCA_RESOURCE_NOT_FOUND",
+        "PCA_INVALID_ARGS",
+        "PCA_INVALID_DURATION",
+        "PCA_ACCESS_DENIED",
+        "SLR_NOT_FOUND",
+        "OTHER"
+      ]
+    },
+    "AcmMetadataCertificate":{
+      "type":"structure",
+      "required":["UpdatedAt"],
+      "members":{
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>When the inventory last read this from ACM, in UTC. This is the inventory's time, not a time ACM reports. The UpdatedAt members of RenewalSummary and UpdateSummary are times ACM reports.</p>"
+        },
+        "DomainName":{
+          "shape":"InventoryDomainName",
+          "documentation":"<p>ACM DomainName: the certificate's primary domain name.</p>"
+        },
+        "Serial":{
+          "shape":"CertificateSerialNumber",
+          "documentation":"<p>ACM Serial: the serial number of the certificate the ACM certificate holds.</p>"
+        },
+        "NotAfter":{
+          "shape":"Timestamp",
+          "documentation":"<p>ACM NotAfter: the end of the validity period of the certificate the ACM certificate holds.</p>"
+        },
+        "Status":{
+          "shape":"AcmCertificateStatus",
+          "documentation":"<p>ACM Status: where the certificate is in its lifecycle. Some values might never appear here, because the inventory records only the certificates it tracks.</p>"
+        },
+        "Type":{
+          "shape":"AcmCertificateType",
+          "documentation":"<p>ACM Type: how ACM holds the certificate.</p>"
+        },
+        "InUseByCount":{
+          "shape":"AcmMetadataCertificateInUseByCountLong",
+          "documentation":"<p>The number of AWS resources in the InUseBy list in ACM for this certificate, when the inventory last read it (see UpdatedAt). For the resources the inventory observed, use ListInventoryUsages. The two can differ.</p>"
+        },
+        "RenewalEligibility":{
+          "shape":"AcmRenewalEligibility",
+          "documentation":"<p>ACM RenewalEligibility: whether ACM can renew the certificate.</p>"
+        },
+        "RenewalSummary":{
+          "shape":"AcmRenewalSummary",
+          "documentation":"<p>ACM RenewalSummary, without its domain validation details. Present only when ACM reports a renewal.</p>"
+        },
+        "Options":{
+          "shape":"AcmMetadataCertificateOptions",
+          "documentation":"<p>ACM Options: the export and validation options.</p>"
+        },
+        "UpdateSummary":{
+          "shape":"AcmUpdateSummary",
+          "documentation":"<p>ACM UpdateSummary, without its domain validation details. It is the last requested change to the certificate, such as a new validation method. Present only when ACM reports one.</p>"
+        },
+        "CertificateKeyPairOrigin":{
+          "shape":"AcmCertificateKeyPairOrigin",
+          "documentation":"<p>ACM CertificateKeyPairOrigin: where the certificate's key pair came from.</p>"
+        },
+        "ManagedBy":{
+          "shape":"AcmCertificateManagedBy",
+          "documentation":"<p>ACM ManagedBy: the service that manages the certificate. Absent when no service manages it.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>ACM CreatedAt: when the certificate was requested from ACM. Absent when ACM did not return it.</p>"
+        },
+        "IssuedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>ACM IssuedAt: when ACM issued the certificate. Present only when Type is AMAZON_ISSUED.</p>"
+        },
+        "ImportedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>ACM ImportedAt: when the certificate was imported. Present only when Type is IMPORTED.</p>"
+        },
+        "RevokedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>ACM RevokedAt: when the certificate was revoked. Present only when Status is REVOKED.</p>"
+        },
+        "RevocationReason":{
+          "shape":"AcmMetadataRevocationReason",
+          "documentation":"<p>ACM RevocationReason. Present only when Status is REVOKED.</p>"
+        },
+        "CertificateAuthorityArn":{
+          "shape":"InventoryCertificateAuthorityArn",
+          "documentation":"<p>ACM CertificateAuthorityArn: the AWS Private Certificate Authority (AWS Private CA) certificate authority that issued the certificate. Present only when Type is PRIVATE.</p>"
+        },
+        "AcmeEndpointArn":{
+          "shape":"InventoryAcmeEndpointArn",
+          "documentation":"<p>The ACME endpoint ARN the certificate was issued through, when ACM issued it through ACME. Absent otherwise.</p>"
+        },
+        "AcmeAccountId":{
+          "shape":"InventoryAcmeAccountId",
+          "documentation":"<p>The ACME account that requested the certificate, when ACM issued it through ACME. Absent otherwise.</p>"
+        }
+      },
+      "documentation":"<p>What DescribeCertificate in AWS Certificate Manager (ACM) reported for an ACM certificate when the inventory read it. Members keep the names ACM uses in CertificateDetail. A member is absent when ACM did not report it in that read.</p> <p>Three members are named UpdatedAt. This structure's UpdatedAt is when the inventory read it. RenewalSummary.UpdatedAt and UpdateSummary.UpdatedAt are the times ACM reports for the renewal and the update.</p>"
+    },
+    "AcmMetadataCertificateExport":{
+      "type":"string",
+      "documentation":"<p>Whether a certificate can be exported. For what each value means, see CertificateExport in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "AcmMetadataCertificateInUseByCountLong":{
+      "type":"long",
+      "box":true,
+      "min":0
+    },
+    "AcmMetadataCertificateOptions":{
+      "type":"structure",
+      "members":{
+        "Export":{
+          "shape":"AcmMetadataCertificateExport",
+          "documentation":"<p>ACM Export: whether the certificate can be exported.</p>"
+        },
+        "ValidationMethod":{
+          "shape":"AcmMetadataValidationMethod",
+          "documentation":"<p>ACM ValidationMethod: how domain ownership is validated.</p>"
+        }
+      },
+      "documentation":"<p>ACM Options: the certificate's export and validation options.</p>"
+    },
+    "AcmMetadataRevocationReason":{
+      "type":"string",
+      "documentation":"<p>Why a certificate was revoked. For what each value means, see RevocationReason in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "UNSPECIFIED",
+        "KEY_COMPROMISE",
+        "CA_COMPROMISE",
+        "AFFILIATION_CHANGED",
+        "SUPERCEDED",
+        "SUPERSEDED",
+        "CESSATION_OF_OPERATION",
+        "CERTIFICATE_HOLD",
+        "REMOVE_FROM_CRL",
+        "PRIVILEGE_WITHDRAWN",
+        "A_A_COMPROMISE"
+      ]
+    },
+    "AcmMetadataValidationMethod":{
+      "type":"string",
+      "documentation":"<p>How AWS Certificate Manager (ACM) validates domain ownership. For what each value means, see ValidationMethod in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "EMAIL",
+        "DNS",
+        "HTTP"
+      ]
+    },
+    "AcmRenewalEligibility":{
+      "type":"string",
+      "documentation":"<p>Whether AWS Certificate Manager (ACM) can renew a certificate. For what each value means, see RenewalEligibility in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ELIGIBLE",
+        "INELIGIBLE"
+      ]
+    },
+    "AcmRenewalStatus":{
+      "type":"string",
+      "documentation":"<p>Where an AWS Certificate Manager (ACM) renewal is. For what each value means, see RenewalStatus in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "PENDING_AUTO_RENEWAL",
+        "PENDING_VALIDATION",
+        "SUCCESS",
+        "FAILED"
+      ]
+    },
+    "AcmRenewalSummary":{
+      "type":"structure",
+      "required":[
+        "RenewalStatus",
+        "UpdatedAt"
+      ],
+      "members":{
+        "RenewalStatus":{
+          "shape":"AcmRenewalStatus",
+          "documentation":"<p>ACM RenewalStatus: where the renewal is.</p>"
+        },
+        "RenewalStatusReason":{
+          "shape":"AcmFailureReason",
+          "documentation":"<p>ACM RenewalStatusReason: why the renewal failed. Present only when ACM reports one.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>ACM UpdatedAt: when the renewal status last changed, as ACM reports it. This is the time ACM reports, not when the inventory read it.</p>"
+        }
+      },
+      "documentation":"<p>ACM RenewalSummary, without its domain validation details.</p>"
+    },
+    "AcmRevocationReason":{
+      "type":"string",
+      "documentation":"<p>Why a certificate is revoked. For what each value means, see RevocationReason in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "UNSPECIFIED",
+        "KEY_COMPROMISE",
+        "CA_COMPROMISE",
+        "AFFILIATION_CHANGED",
+        "SUPERCEDED",
+        "SUPERSEDED",
+        "CESSATION_OF_OPERATION",
+        "CERTIFICATE_HOLD",
+        "REMOVE_FROM_CRL",
+        "PRIVILEGE_WITHDRAWN",
+        "A_A_COMPROMISE"
+      ]
+    },
+    "AcmUpdateStatus":{
+      "type":"string",
+      "documentation":"<p>Where an AWS Certificate Manager (ACM) update is. For what each value means, see UpdateStatus in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "PENDING_DOMAIN_VALIDATION",
+        "SUCCESS",
+        "FAILED"
+      ]
+    },
+    "AcmUpdateSummary":{
+      "type":"structure",
+      "members":{
+        "Status":{
+          "shape":"AcmUpdateStatus",
+          "documentation":"<p>ACM Status: where the update is.</p>"
+        },
+        "Type":{
+          "shape":"AcmUpdateType",
+          "documentation":"<p>ACM Type: what the update changes.</p>"
+        },
+        "RequestedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>ACM RequestedAt: when the update was requested.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>ACM UpdatedAt: when the update's status last changed, as ACM reports it. This is the time ACM reports, not when the inventory read it.</p>"
+        }
+      },
+      "documentation":"<p>ACM UpdateSummary, without its domain validation details.</p>"
+    },
+    "AcmUpdateType":{
+      "type":"string",
+      "documentation":"<p>What an AWS Certificate Manager (ACM) update changes. For what each value means, see UpdateType in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":["DOMAIN_VALIDATION_METHOD"]
+    },
+    "AcmValidationMethod":{
+      "type":"string",
+      "documentation":"<p>How AWS Certificate Manager (ACM) validates domain ownership. For what each value means, see ValidationMethod in the AWS Certificate Manager API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "EMAIL",
+        "DNS",
+        "HTTP"
+      ]
     },
     "AcmeAccount":{
       "type":"structure",
@@ -1380,6 +2087,58 @@
         }
       }
     },
+    "AgentAutomationDetail":{
+      "type":"structure",
+      "required":["CertificateArn"],
+      "members":{
+        "CertificateArn":{
+          "shape":"InventoryAcmCertificateArn",
+          "documentation":"<p>The ACM certificate ARN the provider keeps renewed.</p>"
+        }
+      },
+      "documentation":"<p>What a provider reported about a certificate it keeps renewed.</p>"
+    },
+    "AgentDiscoveryDetail":{
+      "type":"structure",
+      "required":["Port"],
+      "members":{
+        "Port":{
+          "shape":"AgentDiscoveryDetailPortInteger",
+          "documentation":"<p>The TCP or UDP port the certificate was observed on.</p>"
+        },
+        "ServerName":{
+          "shape":"AgentDiscoveryDetailServerNameString",
+          "documentation":"<p>The Server Name Indication (SNI) server name the certificate was served for, when the provider reported one.</p>"
+        }
+      },
+      "documentation":"<p>What a provider's discovery scan observed about a served certificate.</p>"
+    },
+    "AgentDiscoveryDetailPortInteger":{
+      "type":"integer",
+      "box":true,
+      "max":65535,
+      "min":1
+    },
+    "AgentDiscoveryDetailServerNameString":{
+      "type":"string",
+      "max":255,
+      "min":1
+    },
+    "AgentUsageDetail":{
+      "type":"structure",
+      "members":{
+        "Discovery":{
+          "shape":"AgentDiscoveryDetail",
+          "documentation":"<p>A usage the provider observed while it scanned a host for served certificates.</p>"
+        },
+        "Automation":{
+          "shape":"AgentAutomationDetail",
+          "documentation":"<p>A usage the provider reported while it renewed one configured certificate.</p>"
+        }
+      },
+      "documentation":"<p>Detail about a usage that a provider reported. Exactly one member is set.</p>",
+      "union":true
+    },
     "Arn":{
       "type":"string",
       "max":2048,
@@ -1620,6 +2379,20 @@
       "max":15,
       "min":1
     },
+    "CertificateHealthSeverity":{
+      "type":"string",
+      "documentation":"<p>A certificate's health. A series is the set of certificates that one ACM certificate holds across renewals and reimports. The value is the highest severity among the open findings of the series in which the certificate is a current certificate. Other values say why the certificate has no open findings, or that its findings have not been evaluated yet. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "CRITICAL",
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "INFORMATIONAL",
+        "HEALTHY",
+        "NOT_APPLICABLE",
+        "NOT_EVALUATED"
+      ]
+    },
     "CertificateKeyPairOrigin":{
       "type":"string",
       "documentation":"<p>The origin of the certificate's key pair.</p>",
@@ -1694,6 +2467,12 @@
       "type":"list",
       "member":{"shape":"CertificateSearchResult"},
       "documentation":"<p>A list of <code>CertificateSearchResult</code> objects.</p>"
+    },
+    "CertificateSerialNumber":{
+      "type":"string",
+      "documentation":"<p>A certificate's serial number in colon-separated hexadecimal, such as 79:3f:0d:5b:6a:04:12:5e:2c:9c:fb:52:37:35:98:fe.</p>",
+      "max":128,
+      "min":0
     },
     "CertificateStatus":{
       "type":"string",
@@ -1878,6 +2657,13 @@
       "member":{"shape":"String"},
       "sensitive":true
     },
+    "ContentHashIdentifier":{
+      "type":"string",
+      "documentation":"<p>An opaque identifier for a certificate in the inventory, 1 to 64 lowercase letters and digits, such as 3f8a2c1d9b7e6f504a3c2b1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e91. Do not parse it or build one.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z0-9]{1,64}"
+    },
     "CoralAvailabilityThrottledResource":{"type":"string"},
     "CoralAvailabilityThrottlingReason":{"type":"string"},
     "CreateAcmeDomainValidationRequest":{
@@ -2061,6 +2847,44 @@
           "documentation":"<p>String that contains the ARN of the ACM certificate to be deleted. This must be of the form:</p> <p> <code>arn:aws:acm:region:123456789012:certificate/12345678-1234-1234-1234-123456789012</code> </p> <p>For more information about ARNs, see <a href=\"https://docs.aws.amazon.com/general/latest/gr/aws-arns-and-namespaces.html\">Amazon Resource Names (ARNs)</a>.</p>"
         }
       }
+    },
+    "DeleteMemberCertificateAuthorityInput":{
+      "type":"structure",
+      "required":["CertificateAuthorityArn"],
+      "members":{
+        "CertificateAuthorityArn":{
+          "shape":"MemberCertificateAuthorityArn",
+          "documentation":"<p>The ARN of the certificate authority to delete.</p>"
+        },
+        "PermanentDeletionTimeInDays":{
+          "shape":"DeleteMemberCertificateAuthorityInputPermanentDeletionTimeInDaysInteger",
+          "documentation":"<p>How many days the deleted certificate authority can be restored, 7 to 30. If you omit it, AWS Private Certificate Authority (AWS Private CA) applies its default; see DeleteCertificateAuthority in the AWS Private CA API Reference.</p>"
+        }
+      }
+    },
+    "DeleteMemberCertificateAuthorityInputPermanentDeletionTimeInDaysInteger":{
+      "type":"integer",
+      "box":true,
+      "max":30,
+      "min":7
+    },
+    "DeleteMemberCertificateAuthorityOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "DeleteMemberCertificateInput":{
+      "type":"structure",
+      "required":["CertificateArn"],
+      "members":{
+        "CertificateArn":{
+          "shape":"MemberCertificateArn",
+          "documentation":"<p>The ARN of the certificate to delete.</p>"
+        }
+      }
+    },
+    "DeleteMemberCertificateOutput":{
+      "type":"structure",
+      "members":{}
     },
     "DescribeAcmeAccountRequest":{
       "type":"structure",
@@ -2305,6 +3129,15 @@
       "max":100,
       "min":1
     },
+    "DomainMatch":{
+      "type":"string",
+      "documentation":"<p>How a domain name is matched. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "EQUALS",
+        "IN_DOMAIN",
+        "CONTAINS"
+      ]
+    },
     "DomainName":{
       "type":"string",
       "max":253,
@@ -2316,6 +3149,24 @@
       "max":253,
       "min":1,
       "pattern":"(\\*\\.)?(((?!-)[A-Za-z0-9-]{0,62}[A-Za-z0-9])\\.)+((?!-)[A-Za-z0-9-]{1,62}[A-Za-z0-9])"
+    },
+    "DomainPredicate":{
+      "type":"structure",
+      "required":[
+        "Value",
+        "Match"
+      ],
+      "members":{
+        "Value":{
+          "shape":"InventoryDomainName",
+          "documentation":"<p>The domain name, 1 to 253 characters. For CONTAINS, part of a name, 3 to 253 characters: letters, digits, hyphens, and dots, optionally after a leading <code>*.</code>.</p>"
+        },
+        "Match":{
+          "shape":"DomainMatch",
+          "documentation":"<p>How to match the domain name.</p>"
+        }
+      },
+      "documentation":"<p>A domain name and how to match it.</p> <ul> <li>EQUALS matches the name exactly.</li> <li>IN_DOMAIN matches the name and every name under it, at label boundaries. For example, example.com matches www.example.com but not notexample.com.</li> <li>CONTAINS matches every name that contains the value anywhere. For example, example matches www.example.com and notexample.org.</li> </ul> <p>An asterisk is always matched literally. For example, *.example.com does not match www.example.com.</p>"
     },
     "DomainScope":{
       "type":"structure",
@@ -2643,6 +3494,94 @@
       },
       "documentation":"<p>This structure can be used in the <a>ListCertificates</a> action to filter the output of the certificate list. </p>"
     },
+    "FindingCount":{
+      "type":"long",
+      "documentation":"<p>A number of findings.</p>",
+      "box":true,
+      "min":0
+    },
+    "FindingCounts":{
+      "type":"structure",
+      "required":[
+        "Critical",
+        "High",
+        "Medium",
+        "Low",
+        "Informational"
+      ],
+      "members":{
+        "Critical":{
+          "shape":"FindingCount",
+          "documentation":"<p>Open findings of critical severity.</p>"
+        },
+        "High":{
+          "shape":"FindingCount",
+          "documentation":"<p>Open findings of high severity.</p>"
+        },
+        "Medium":{
+          "shape":"FindingCount",
+          "documentation":"<p>Open findings of medium severity.</p>"
+        },
+        "Low":{
+          "shape":"FindingCount",
+          "documentation":"<p>Open findings of low severity.</p>"
+        },
+        "Informational":{
+          "shape":"FindingCount",
+          "documentation":"<p>Open findings of informational severity.</p>"
+        }
+      },
+      "documentation":"<p>Counts of a certificate's open findings by severity.</p>"
+    },
+    "FindingId":{
+      "type":"string",
+      "documentation":"<p>An opaque identifier of a finding: 1 to 64 lowercase ASCII letters and digits.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[a-z0-9]+"
+    },
+    "FindingReason":{
+      "type":"string",
+      "documentation":"<p>Why a rule with more than one cause fired. A series is the set of certificates that one ACM certificate holds across renewals and reimports; its current certificates are the ones it holds now. Only NO_USAGE_EVIDENCE has more than one cause. It returns USAGE_NOT_OBSERVABLE, EXPIRED_NOT_IN_USE, or NOT_IN_USE. NO_VALID_CERTIFICATE, ACM_RENEWAL_OVERDUE, EXPIRING_SOON, and EXPIRED_CERTIFICATE_IN_USE return no reason. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "USAGE_NOT_OBSERVABLE",
+        "EXPIRED_NOT_IN_USE",
+        "NOT_IN_USE"
+      ]
+    },
+    "FindingRuleId":{
+      "type":"string",
+      "documentation":"<p>The rule that produced a finding. A series is the set of certificates that one ACM certificate holds across renewals and reimports; its current certificates are the ones it holds now. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "NO_VALID_CERTIFICATE",
+        "ACM_RENEWAL_OVERDUE",
+        "EXPIRING_SOON",
+        "NO_USAGE_EVIDENCE",
+        "EXPIRED_CERTIFICATE_IN_USE"
+      ]
+    },
+    "FindingScope":{
+      "type":"structure",
+      "members":{
+        "Series":{
+          "shape":"SeriesFindingContext",
+          "documentation":"<p>The ACM certificate ARN, account, and Region of the series the rule evaluated. A series is the set of certificates that one ACM certificate holds across renewals and reimports.</p>"
+        }
+      },
+      "documentation":"<p>What a rule evaluated. Exactly one member is set. Members can be added; clients must accept members they do not know.</p>",
+      "union":true
+    },
+    "FindingSeverity":{
+      "type":"string",
+      "documentation":"<p>How severe a finding is. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "CRITICAL",
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "INFORMATIONAL"
+      ]
+    },
     "GeneralName":{
       "type":"structure",
       "members":{
@@ -2738,6 +3677,51 @@
         }
       }
     },
+    "GetInventoryConfigurationInput":{
+      "type":"structure",
+      "members":{}
+    },
+    "GetInventoryConfigurationOutput":{
+      "type":"structure",
+      "required":["Configuration"],
+      "members":{
+        "Configuration":{
+          "shape":"InventoryConfiguration",
+          "documentation":"<p>The organization's inventory configuration.</p>"
+        }
+      }
+    },
+    "GetInventoryInsightsInput":{
+      "type":"structure",
+      "required":["RequestedAggregates"],
+      "members":{
+        "RequestedAggregates":{
+          "shape":"InventoryAggregateRequestList",
+          "documentation":"<p>The aggregates to return, 0 to 25 entries. CertificateCount is always returned and needs no entry, so an empty list returns CertificateCount with an empty Aggregates list. Each aggregate can appear at most once. A repeated aggregate, or an aggregate the service does not support, returns ValidationException.</p>"
+        }
+      }
+    },
+    "GetInventoryInsightsOutput":{
+      "type":"structure",
+      "required":[
+        "CertificateCount",
+        "Aggregates"
+      ],
+      "members":{
+        "CertificateCount":{
+          "shape":"Long",
+          "documentation":"<p>The number of certificates in the organization's inventory.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>When CertificateCount was last recomputed, in UTC. Absent when the organization's counts have not been computed yet.</p>"
+        },
+        "Aggregates":{
+          "shape":"InventoryAggregateResultList",
+          "documentation":"<p>One result for each requested aggregate, in request order.</p>"
+        }
+      }
+    },
     "HostedZoneId":{
       "type":"string",
       "max":32,
@@ -2763,6 +3747,13 @@
       "max":32,
       "min":1,
       "pattern":"\\w+"
+    },
+    "IdentityIdentifierList":{
+      "type":"list",
+      "member":{"shape":"String"},
+      "documentation":"<p>Names a certificate identifies, up to 100.</p>",
+      "max":100,
+      "min":0
     },
     "ImportCertificateRequest":{
       "type":"structure",
@@ -2805,6 +3796,10 @@
     "InUseList":{
       "type":"list",
       "member":{"shape":"String"}
+    },
+    "Integer":{
+      "type":"integer",
+      "box":true
     },
     "InternalServerException":{
       "type":"structure",
@@ -2864,6 +3859,965 @@
       "documentation":"<p>One or both of the values that make up the key-value pair is not valid. For example, you cannot specify a tag value that begins with <code>aws:</code>.</p>",
       "exception":true
     },
+    "InventoryAccountId":{
+      "type":"string",
+      "documentation":"<p>A 12-digit AWS account ID, such as 444455556666.</p>",
+      "max":12,
+      "min":12,
+      "pattern":"[0-9]{12}"
+    },
+    "InventoryAcmCertificateArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an ACM certificate, such as arn:aws:acm:us-west-2:111122223333:certificate/1a2b3c4d-5678-90ab-cdef-EXAMPLE11111.</p>",
+      "max":2048,
+      "min":20,
+      "pattern":"arn:[\\w+=/,.@-]+:acm:[\\w+=/,.@-]*:[0-9]{12}:certificate/.+"
+    },
+    "InventoryAcmeAccountId":{
+      "type":"string",
+      "documentation":"<p>The ID of the ACME account that requested an ACME certificate. This identifies an ACME account, not an AWS account.</p>",
+      "max":256,
+      "min":1
+    },
+    "InventoryAcmeEndpointArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of the ACME endpoint an ACME certificate was issued through, as ACM reports it in DescribeCertificate, in the form <code>arn:&lt;partition&gt;:acm:&lt;region&gt;:&lt;account-id&gt;:acme-endpoint/&lt;endpoint-id&gt;</code>.</p>",
+      "max":2048,
+      "min":1,
+      "pattern":"arn:[\\w+=/,.@-]+:acm:[\\w+=/,.@-]*:[0-9]{12}:acme-endpoint/.+"
+    },
+    "InventoryAggregate":{
+      "type":"string",
+      "documentation":"<p>The aggregates GetInventoryInsights can return. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "EXPIRY_WINDOW",
+        "ISSUANCE_TYPE",
+        "REGION",
+        "IN_USE",
+        "KEY_ALGORITHM",
+        "HIGHEST_FINDING_SEVERITY"
+      ]
+    },
+    "InventoryAggregateGroup":{
+      "type":"structure",
+      "required":["Count"],
+      "members":{
+        "Value":{
+          "shape":"InventoryAggregateGroupValueString",
+          "documentation":"<p>The group key for a ranked aggregate:</p> <ul> <li>ISSUANCE_TYPE: the IssuanceType value.</li> <li>REGION: the Region code.</li> <li>IN_USE: &quot;true&quot; or &quot;false&quot;.</li> <li>KEY_ALGORITHM: the InventoryKeyAlgorithm value.</li> <li>HIGHEST_FINDING_SEVERITY: the CertificateHealthSeverity value.</li> </ul> <p>Absent for EXPIRY_WINDOW. Clients must accept values they do not know. 1 to 256 characters.</p>"
+        },
+        "Count":{
+          "shape":"Long",
+          "documentation":"<p>The number of certificates in the group.</p>"
+        },
+        "MinDays":{
+          "shape":"Integer",
+          "documentation":"<p>Inclusive lower bound, in whole days remaining. Absent on the expired EXPIRY_WINDOW group, which has MaxDays -1.</p>"
+        },
+        "MaxDays":{
+          "shape":"Integer",
+          "documentation":"<p>Inclusive upper bound, in whole days remaining. On the expired EXPIRY_WINDOW group, it is -1. This means the certificate had already expired: its NotAfter is before the result's UpdatedAt. That group has no MinDays. -1 is the only negative value. Absent on the 91 or more group.</p>"
+        }
+      },
+      "documentation":"<p>A group in an aggregate result. For EXPIRY_WINDOW, Value is absent, and MinDays and MaxDays bound the window. The expired group has MaxDays -1 and no MinDays. The 91 or more group has MinDays 91 and no MaxDays. For ranked aggregates, MinDays and MaxDays are absent.</p>"
+    },
+    "InventoryAggregateGroupList":{
+      "type":"list",
+      "member":{"shape":"InventoryAggregateGroup"},
+      "documentation":"<p>The groups of one aggregate, at most 100.</p>",
+      "max":100,
+      "min":0
+    },
+    "InventoryAggregateGroupValueString":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "InventoryAggregateRequest":{
+      "type":"structure",
+      "members":{
+        "ExpiryWindow":{
+          "shape":"InventoryExpiryWindowOptions",
+          "documentation":"<p>Requests expiry-window groups.</p>"
+        },
+        "IssuanceType":{
+          "shape":"InventoryIssuanceTypeOptions",
+          "documentation":"<p>Requests issuance-type groups.</p>"
+        },
+        "Region":{
+          "shape":"InventoryRegionOptions",
+          "documentation":"<p>Requests Region groups.</p>"
+        },
+        "InUse":{
+          "shape":"InventoryInUseOptions",
+          "documentation":"<p>Requests usage-presence groups.</p>"
+        },
+        "KeyAlgorithm":{
+          "shape":"InventoryKeyAlgorithmOptions",
+          "documentation":"<p>Requests key-algorithm groups.</p>"
+        },
+        "HighestFindingSeverity":{
+          "shape":"InventoryHighestFindingSeverityOptions",
+          "documentation":"<p>Requests groups by the highest severity among each certificate's open findings. Certificates whose findings have not been evaluated are counted in a NOT_EVALUATED group, so the groups sum to CertificateCount.</p>"
+        }
+      },
+      "documentation":"<p>Selects one aggregate and carries its options. Only HighestFindingSeverity takes options. Each member returns the InventoryAggregateResult with the matching Aggregate:</p> <ul> <li>ExpiryWindow: EXPIRY_WINDOW</li> <li>IssuanceType: ISSUANCE_TYPE</li> <li>Region: REGION</li> <li>InUse: IN_USE</li> <li>KeyAlgorithm: KEY_ALGORITHM</li> <li>HighestFindingSeverity: HIGHEST_FINDING_SEVERITY</li> </ul>",
+      "union":true
+    },
+    "InventoryAggregateRequestList":{
+      "type":"list",
+      "member":{"shape":"InventoryAggregateRequest"},
+      "documentation":"<p>The aggregate requests, 0 to 25 entries, each aggregate at most once.</p>",
+      "max":25,
+      "min":0
+    },
+    "InventoryAggregateResult":{
+      "type":"structure",
+      "required":[
+        "Aggregate",
+        "Status"
+      ],
+      "members":{
+        "Aggregate":{
+          "shape":"InventoryAggregate",
+          "documentation":"<p>The aggregate this result reports.</p>"
+        },
+        "Status":{
+          "shape":"InventoryAggregateStatus",
+          "documentation":"<p>COMPLETE results include Groups; FAILED results omit them.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>When this aggregate's counts were last recomputed, in UTC. EXPIRY_WINDOW measures days remaining from this time. Absent when Status is FAILED, or when the organization's counts have not been computed yet.</p>"
+        },
+        "Groups":{
+          "shape":"InventoryAggregateGroupList",
+          "documentation":"<p>Present only when Status is COMPLETE. Can be empty for a ranked aggregate.</p>"
+        },
+        "OtherCount":{
+          "shape":"Long",
+          "documentation":"<p>The total count of certificates in ranked groups beyond the 100 returned. Absent when every group was returned.</p>"
+        },
+        "CertificateTypeGroups":{
+          "shape":"InventoryCertificateTypeGroupList",
+          "documentation":"<p>The severity groups of each certificate type. Present only on a COMPLETE HIGHEST_FINDING_SEVERITY result requested with GroupBy CERTIFICATE_TYPE. Groups still holds the severity groups of all certificate types. A certificate type with no certificates is omitted. The rest are ordered alphabetically by CertificateType value.</p>"
+        }
+      },
+      "documentation":"<p>One requested aggregate and its groups.</p> <p>EXPIRY_WINDOW always returns its six fixed groups, including groups with a count of 0. They are ordered from expired to 91 or more days.</p> <p>ISSUANCE_TYPE, REGION, IN_USE, KEY_ALGORITHM, and HIGHEST_FINDING_SEVERITY are ranked aggregates. A ranked aggregate omits groups with a count of 0. It orders groups by Count, descending, and then by Value, ascending. It returns at most 100 groups, and OtherCount carries the remainder.</p>"
+    },
+    "InventoryAggregateResultList":{
+      "type":"list",
+      "member":{"shape":"InventoryAggregateResult"},
+      "documentation":"<p>One result per requested aggregate, at most 25.</p>",
+      "max":25,
+      "min":0
+    },
+    "InventoryAggregateStatus":{
+      "type":"string",
+      "documentation":"<p>Whether an aggregate result holds counts. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "COMPLETE",
+        "FAILED"
+      ]
+    },
+    "InventoryAssociationStatus":{
+      "type":"string",
+      "documentation":"<p>Whether an ACM certificate still holds a certificate. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "CURRENT",
+        "REPLACED"
+      ]
+    },
+    "InventoryBoolean":{
+      "type":"boolean",
+      "documentation":"<p>A true or false value.</p>",
+      "box":true
+    },
+    "InventoryCertificate":{
+      "type":"structure",
+      "required":[
+        "Identifier",
+        "MaterialType",
+        "Validity",
+        "Identity",
+        "UsageCount"
+      ],
+      "members":{
+        "Identifier":{
+          "shape":"ContentHashIdentifier",
+          "documentation":"<p>The certificate's identifier in the inventory.</p>"
+        },
+        "MaterialType":{
+          "shape":"MaterialType",
+          "documentation":"<p>The kind of certificate.</p>"
+        },
+        "Validity":{
+          "shape":"ValidityWindow",
+          "documentation":"<p>When the certificate is valid.</p>"
+        },
+        "Identity":{
+          "shape":"InventoryCertificateIdentity",
+          "documentation":"<p>Who or what the certificate identifies.</p>"
+        },
+        "UsageCount":{
+          "shape":"Long",
+          "documentation":"<p>How many places the certificate was observed in use, counted when the certificate was last collected. It can lag the TotalCount of ListInventoryUsages. It can also differ from InUseByCount in a related ACM certificate's metadata. InUseByCount is the length of the InUseBy list in ACM when the inventory last read it, not what the inventory observed.</p>"
+        },
+        "FindingCounts":{
+          "shape":"FindingCounts",
+          "documentation":"<p>Counts of open findings by severity. Absent until findings have been evaluated for this certificate.</p>"
+        },
+        "X509Details":{
+          "shape":"InventoryX509Details",
+          "documentation":"<p>Details of an X.509 certificate. Present when MaterialType is X509_CERTIFICATE.</p>"
+        },
+        "HighestFindingSeverity":{
+          "shape":"CertificateHealthSeverity",
+          "documentation":"<p>The certificate's health. CRITICAL to INFORMATIONAL is the highest severity among the open findings of the series in which the certificate is a current certificate. HEALTHY means rules apply and none has an open finding. NOT_APPLICABLE means no rule applies to the certificate. NOT_EVALUATED means its findings have not been evaluated yet. SearchInventory returns it for every certificate.</p>"
+        },
+        "RelatedResourceCount":{
+          "shape":"InventoryCertificateRelatedResourceCountLong",
+          "documentation":"<p>How many related resources the certificate has. These are the ACM certificates, AWS Private Certificate Authority (AWS Private CA) certificates, and AWS Private CA certificate authorities that ListInventoryRelatedResources lists for it. It is a whole number, 0 or more, with no upper bound. 0 means the certificate has none. It is counted each time the inventory updates the certificate, so it can lag the TotalCount of ListInventoryRelatedResources until the next update. Absent when it has not been counted for this certificate.</p>"
+        }
+      },
+      "documentation":"<p>One certificate observed in the organization's accounts. This is a record of what was observed, not an AWS resource.</p>"
+    },
+    "InventoryCertificateAuthorityArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an AWS Private Certificate Authority (AWS Private CA) certificate authority, such as arn:aws:acm-pca:us-west-2:111122223333:certificate-authority/12345678-1234-1234-1234-123456789012.</p>",
+      "max":200,
+      "min":5,
+      "pattern":"arn:[\\w+=/,.@-]+:acm-pca:[\\w+=/,.@-]*:[0-9]+:[\\w+=,.@-]+(/[\\w+=,.@-]+)*"
+    },
+    "InventoryCertificateIdentity":{
+      "type":"structure",
+      "required":["Identifiers"],
+      "members":{
+        "Subject":{
+          "shape":"String",
+          "documentation":"<p>The subject distinguished name. Absent for a certificate without a subject.</p>"
+        },
+        "Identifiers":{
+          "shape":"IdentityIdentifierList",
+          "documentation":"<p>The names the certificate identifies, such as its DNS subject alternative names. Holds at most the first 100 names. HasAdditionalIdentifiers says whether there are more. For every name, see SubjectAlternativeNames in the certificate's X509Details.</p>"
+        },
+        "HasAdditionalIdentifiers":{
+          "shape":"InventoryBoolean",
+          "documentation":"<p>Whether the certificate has more identifiers than are returned in Identifiers. If true, only the first 100 are returned. If false, Identifiers holds them all.</p>"
+        }
+      },
+      "documentation":"<p>Who or what a certificate identifies.</p>"
+    },
+    "InventoryCertificateList":{
+      "type":"list",
+      "member":{"shape":"InventoryCertificate"},
+      "documentation":"<p>Certificates, up to 100.</p>",
+      "max":100,
+      "min":0
+    },
+    "InventoryCertificateRelatedResourceCountLong":{
+      "type":"long",
+      "box":true,
+      "min":0
+    },
+    "InventoryCertificateType":{
+      "type":"string",
+      "documentation":"<p>What kind of certificate a certificate is, for grouping counts. A certificate has exactly one type. If more than one type applies, the first in this order takes precedence: IMPORTED, ACME, PUBLIC_TLS, PRIVATE_TLS, then OTHER. For example, a certificate exported from ACM and imported again is IMPORTED. An ACME-managed ACM certificate is ACME, never PUBLIC_TLS. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "PUBLIC_TLS",
+        "PRIVATE_TLS",
+        "ACME",
+        "IMPORTED",
+        "OTHER"
+      ]
+    },
+    "InventoryCertificateTypeGroup":{
+      "type":"structure",
+      "required":[
+        "CertificateType",
+        "CertificateCount",
+        "Groups"
+      ],
+      "members":{
+        "CertificateType":{
+          "shape":"InventoryCertificateType",
+          "documentation":"<p>The certificate type these groups count.</p>"
+        },
+        "CertificateCount":{
+          "shape":"Long",
+          "documentation":"<p>The number of certificates of this type in the organization's inventory, evaluated or not. It comes from the same precomputed counts as GetInventoryInsightsOutput.CertificateCount.</p>"
+        },
+        "Groups":{
+          "shape":"InventoryAggregateGroupList",
+          "documentation":"<p>The severity groups of this certificate type, with the CertificateHealthSeverity value as each group's Value.</p>"
+        }
+      },
+      "documentation":"<p>The HIGHEST_FINDING_SEVERITY groups of one certificate type. They are ranked like the aggregate's own groups. Groups with a count of 0 are omitted, and the rest are ordered by Count, descending, and then by Value, ascending. The NOT_EVALUATED group counts this type's certificates whose findings have not been evaluated yet. This is CertificateCount minus the type's evaluated groups, so the groups sum to CertificateCount.</p>"
+    },
+    "InventoryCertificateTypeGroupList":{
+      "type":"list",
+      "member":{"shape":"InventoryCertificateTypeGroup"},
+      "documentation":"<p>One entry per certificate type, at most 100.</p>",
+      "max":100,
+      "min":0
+    },
+    "InventoryConfiguration":{
+      "type":"structure",
+      "required":[
+        "RegionalScope",
+        "AccountScope",
+        "DataRetentionDays",
+        "Status",
+        "ProvisioningStatus",
+        "HomeRegion",
+        "LifecycleManagement",
+        "ExpiryNotification"
+      ],
+      "members":{
+        "RegionalScope":{
+          "shape":"RegionalScope",
+          "documentation":"<p>The Regions collected from.</p>"
+        },
+        "AccountScope":{
+          "shape":"AccountScope",
+          "documentation":"<p>The accounts collected from.</p>"
+        },
+        "DataRetentionDays":{
+          "shape":"Integer",
+          "documentation":"<p>How many days inventory data is kept.</p>"
+        },
+        "Status":{
+          "shape":"InventoryStatus",
+          "documentation":"<p>Whether collection is on. After a DISABLED request while the organization has an ACM plan, Status stays ENABLED until the plan ends at the end of the billing period.</p>"
+        },
+        "ProvisioningStatus":{
+          "shape":"ProvisioningStatus",
+          "documentation":"<p>How far setup of the current configuration has progressed in the organization's accounts.</p>"
+        },
+        "ProvisioningStatusReason":{
+          "shape":"ProvisioningStatusReason",
+          "documentation":"<p>Why setup failed. Present only when ProvisioningStatus is FAILED.</p>"
+        },
+        "HomeRegion":{
+          "shape":"Region",
+          "documentation":"<p>The home Region: the Region where the configuration is managed. It is the Region of the first PutInventoryConfiguration call.</p>"
+        },
+        "LifecycleManagement":{
+          "shape":"LifecycleManagementConfiguration",
+          "documentation":"<p>The state of Certificate actions for organizations. Certificate actions are the operations that act on certificates and certificate authorities in the organization's member accounts, such as RenewMemberCertificate. Status is DISABLED until certificate actions are first turned on.</p>"
+        },
+        "ExpiryNotification":{
+          "shape":"InventoryExpiryNotification",
+          "documentation":"<p>Certificate expiry notifications as stored. Until they are configured, Enabled is false, LeadTimeDays is 7, and Frequency is ONCE.</p>"
+        },
+        "LastDeliveryStatus":{
+          "shape":"InventoryNotificationDeliveryStatus",
+          "documentation":"<p>The latest verification or delivery outcome for ExpiryNotification. Absent while inventory Status is DISABLED or notifications are off.</p>"
+        },
+        "InventoryTierConfiguration":{
+          "shape":"InventoryTierConfiguration",
+          "documentation":"<p>The organization's ACM plan. Present while the organization has a plan or one is being applied, and while a scheduled change is pending. Absent when the organization has no plan. Only GetInventoryConfiguration returns it. PutInventoryConfiguration never does.</p>"
+        }
+      },
+      "documentation":"<p>The organization's inventory configuration.</p>"
+    },
+    "InventoryDomainName":{
+      "type":"string",
+      "documentation":"<p>A domain name of 1 to 253 characters, such as example.com, with at most one leading <code>*.</code> label. For CONTAINS, it is part of a name, such as example, of at least 3 characters. A shorter CONTAINS value is rejected. EQUALS and IN_DOMAIN accept a 1-character name.</p>",
+      "max":253,
+      "min":1
+    },
+    "InventoryExpiryNotification":{
+      "type":"structure",
+      "members":{
+        "Enabled":{
+          "shape":"InventoryBoolean",
+          "documentation":"<p>Whether notifications are sent. Defaults to false. When true, Channel and TopicArn are required.</p>"
+        },
+        "Channel":{
+          "shape":"InventoryNotificationChannel",
+          "documentation":"<p>Where notifications are delivered. Set together with TopicArn.</p>"
+        },
+        "TopicArn":{
+          "shape":"InventoryNotificationTopicArn",
+          "documentation":"<p>The Amazon SNS topic to publish to. Set together with Channel.</p>"
+        },
+        "LeadTimeDays":{
+          "shape":"InventoryExpiryNotificationLeadTimeDaysInteger",
+          "documentation":"<p>Days before NotAfter that notifications start: 7, 30, 60, or 90. Defaults to 7.</p>"
+        },
+        "Frequency":{
+          "shape":"InventoryNotificationFrequency",
+          "documentation":"<p>How often a notification is sent for a certificate within LeadTimeDays. Defaults to ONCE.</p>"
+        }
+      },
+      "documentation":"<p>Certificate expiry notifications for the organization. A notification is sent at the chosen Frequency for each certificate that is not expired or revoked and whose NotAfter is within LeadTimeDays.</p> <p>With Enabled true, the topic must be a standard (non-FIFO) Amazon SNS topic in the management account and the home Region. It must also be in the partition of the endpoint you call. PutInventoryConfiguration checks only the ARN. Each save with Enabled true verifies the topic again after the call returns. Nothing is delivered until LastDeliveryStatus is VERIFIED.</p> <p>Notifications are sent only while inventory Status is ENABLED. The setting is returned as saved.</p>"
+    },
+    "InventoryExpiryNotificationLeadTimeDaysInteger":{
+      "type":"integer",
+      "box":true,
+      "max":90,
+      "min":7
+    },
+    "InventoryExpiryWindowOptions":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Options for the EXPIRY_WINDOW aggregate. This aggregate has no options.</p>"
+    },
+    "InventoryFilterPredicate":{
+      "type":"structure",
+      "members":{
+        "Identifier":{
+          "shape":"ContentHashIdentifier",
+          "documentation":"<p>Matches one certificate by its identifier. Used alone, it looks up a single certificate.</p>"
+        },
+        "MaterialType":{
+          "shape":"MaterialType",
+          "documentation":"<p>Matches the certificate's material type.</p>"
+        },
+        "AccountId":{
+          "shape":"InventoryAccountId",
+          "documentation":"<p>Matches certificates with a related resource in this account. An account outside the organization matches nothing. When you combine it with Region, the account and the Region can come from different related resources.</p>"
+        },
+        "Region":{
+          "shape":"InventoryRegion",
+          "documentation":"<p>Matches certificates with a related resource in this Region. When you combine it with AccountId, the account and the Region can come from different related resources.</p>"
+        },
+        "IssuanceType":{
+          "shape":"IssuanceType",
+          "documentation":"<p>Matches the certificate's X509Details.IssuanceType, not the issuance type of a related resource.</p>"
+        },
+        "KeyAlgorithm":{
+          "shape":"InventoryKeyAlgorithm",
+          "documentation":"<p>Matches the certificate's key algorithm.</p>"
+        },
+        "UsageStatus":{
+          "shape":"InventoryUsageStatus",
+          "documentation":"<p>IN_USE matches certificates observed in use; NOT_IN_USE matches certificates with no observed usages.</p>"
+        },
+        "Issuer":{
+          "shape":"InventoryIssuerDn",
+          "documentation":"<p>Matches the certificate's X509Details.Issuer distinguished name exactly, including case. It does not match a certificate authority ARN. To match part of the name, use IssuerWords.</p>"
+        },
+        "Domain":{
+          "shape":"DomainPredicate",
+          "documentation":"<p>Matches the certificate's DNS subject alternative names and subject common name, without regard to case.</p>"
+        },
+        "NotAfter":{
+          "shape":"InventoryTimeRange",
+          "documentation":"<p>Matches certificates whose NotAfter falls in the range.</p>"
+        },
+        "RelatedResourceType":{
+          "shape":"RelatedResourceType",
+          "documentation":"<p>Matches certificates with a related resource of this type. Usage targets, such as load balancers, are not related resources.</p>"
+        },
+        "HighestFindingSeverity":{
+          "shape":"CertificateHealthSeverity",
+          "documentation":"<p>Matches the certificate's HighestFindingSeverity. NOT_EVALUATED matches exactly the certificates whose findings have not been evaluated yet.</p>"
+        },
+        "AcmCertificateArn":{
+          "shape":"AcmCertificateArnPredicate",
+          "documentation":"<p>Matches certificates by the ARN of a related ACM certificate. It can match the certificate the ACM certificate holds now, or every certificate it has held. The ARN is compared exactly, case included, as ACM reports it.</p>"
+        },
+        "PcaCertificateArn":{
+          "shape":"PrivateCaCertificateArn",
+          "documentation":"<p>Matches the certificate that AWS Private Certificate Authority (AWS Private CA) issued with this certificate ARN. The ARN is compared exactly, case included, as AWS Private CA reports it.</p>"
+        },
+        "PcaCertificateAuthorityArn":{
+          "shape":"PrivateCaCertificateAuthorityArnPredicate",
+          "documentation":"<p>Matches certificates by the ARN of a related AWS Private CA certificate authority. It can match the certificates the certificate authority issued, or its own certificate. The ARN is compared exactly, case included, as AWS Private CA reports it.</p>"
+        },
+        "IssuerWords":{
+          "shape":"InventoryIssuerDn",
+          "documentation":"<p>Matches certificates whose X509Details.Issuer distinguished name contains every word of the value. Words can be in any order, and case does not matter.</p> <p>Words are split the same way the inventory splits the issuer name: at spaces and at punctuation, such as commas, equals signs, and hyphens. Letters joined by a period, a colon, or an apostrophe stay one word, such as example.com, x:y, or l'exemple. Each Chinese, Japanese, or Korean (CJK) ideograph is a separate word.</p> <p>Each word must match a whole word of the name. For example, amazon rsa and O=Amazon both match CN=Amazon RSA 2048 M03,O=Amazon,C=US, but amaz does not.</p> <p>The value must hold at least one letter or digit, and at most 64 words. The IssuerWords values of one filter can hold at most 512 words in total. Some characters, such as emoji, symbols, and ideographs, each count as one word toward these limits. IssuerWords does not match a certificate authority ARN.</p>"
+        },
+        "SignatureAlgorithm":{
+          "shape":"InventorySignatureAlgorithm",
+          "documentation":"<p>Matches the certificate's X509Details.SignatureAlgorithm, such as SHA256WITHRSA. The value is a free string, not a closed list. It is compared in uppercase as a whole value, so sha256WithRSA matches SHA256WITHRSA, but SHA256 matches nothing. Leading and trailing whitespace is ignored. A certificate with no recorded signature algorithm matches no value.</p>"
+        }
+      },
+      "documentation":"<p>One condition on a certificate. Set exactly one member.</p>",
+      "union":true
+    },
+    "InventoryFilterStatement":{
+      "type":"structure",
+      "members":{
+        "And":{
+          "shape":"InventoryFilterStatementList",
+          "documentation":"<p>Matches certificates that match every statement.</p>"
+        },
+        "Or":{
+          "shape":"InventoryFilterStatementList",
+          "documentation":"<p>Matches certificates that match at least one statement.</p>"
+        },
+        "Not":{
+          "shape":"InventoryFilterStatement",
+          "documentation":"<p>Matches certificates that do not match the statement.</p>"
+        },
+        "Filter":{
+          "shape":"InventoryFilterPredicate",
+          "documentation":"<p>Matches certificates that match the predicate.</p>"
+        }
+      },
+      "documentation":"<p>A filter: one predicate, or And, Or, or Not over other statements. Set exactly one member. An And or Or list holds 1 to 15 statements. Statements nest at most 3 levels deep, and a filter holds at most 20 predicates in total. The request's Filter is level 1. Each statement inside an And, Or, or Not is one level deeper. For example, an And of Not statements that each hold a predicate is 3 levels deep.</p>",
+      "union":true
+    },
+    "InventoryFilterStatementList":{
+      "type":"list",
+      "member":{"shape":"InventoryFilterStatement"},
+      "documentation":"<p>Filter statements, 1 to 15.</p>",
+      "max":15,
+      "min":1
+    },
+    "InventoryFinding":{
+      "type":"structure",
+      "required":[
+        "FindingId",
+        "CertificateIdentifier",
+        "RuleId",
+        "Severity",
+        "Scope",
+        "EvaluatedAt"
+      ],
+      "members":{
+        "FindingId":{
+          "shape":"FindingId",
+          "documentation":"<p>Identifies the finding. It stays the same for the same rule and the same evaluated subject, across evaluations and pages. Use it to recognize a finding that is returned again. It is opaque: do not parse it or build one.</p>"
+        },
+        "CertificateIdentifier":{
+          "shape":"ContentHashIdentifier",
+          "documentation":"<p>The identifier of the certificate whose findings were requested.</p>"
+        },
+        "RuleId":{
+          "shape":"FindingRuleId",
+          "documentation":"<p>The rule that produced the finding.</p>"
+        },
+        "Severity":{
+          "shape":"FindingSeverity",
+          "documentation":"<p>How severe the finding is.</p>"
+        },
+        "Scope":{
+          "shape":"FindingScope",
+          "documentation":"<p>What the rule evaluated.</p>"
+        },
+        "Reason":{
+          "shape":"FindingReason",
+          "documentation":"<p>Why the rule fired, for a rule with more than one cause. FindingReason lists which rules return which reasons. Absent for a rule with one cause.</p>"
+        },
+        "Expected":{
+          "shape":"InventoryFindingExpectedString",
+          "documentation":"<p>What the rule requires, up to 1,024 characters. Absent when the rule does not describe it.</p>"
+        },
+        "Actual":{
+          "shape":"InventoryFindingActualString",
+          "documentation":"<p>What the rule found, up to 1,024 characters. Absent when the rule does not describe it.</p>"
+        },
+        "Remediation":{
+          "shape":"InventoryFindingRemediationString",
+          "documentation":"<p>How to resolve the finding, up to 1,024 characters. Absent when the rule does not describe it.</p>"
+        },
+        "EvaluatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>When the finding was opened or its content last changed, to the second. A change in severity counts as a change in content. Evaluating an unchanged finding again does not change this time.</p>"
+        }
+      },
+      "documentation":"<p>One open finding: a problem a rule found in what it evaluated. Only open findings are returned, so a finding has no status.</p>"
+    },
+    "InventoryFindingActualString":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "InventoryFindingExpectedString":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "InventoryFindingList":{
+      "type":"list",
+      "member":{"shape":"InventoryFinding"},
+      "documentation":"<p>Findings, up to 100.</p>",
+      "max":100,
+      "min":0
+    },
+    "InventoryFindingRemediationString":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "InventoryHighestFindingSeverityGroupBy":{
+      "type":"string",
+      "documentation":"<p>The second breakdown a HIGHEST_FINDING_SEVERITY aggregate can return. Values can be added; clients must accept values they do not know.</p>",
+      "enum":["CERTIFICATE_TYPE"]
+    },
+    "InventoryHighestFindingSeverityOptions":{
+      "type":"structure",
+      "members":{
+        "GroupBy":{
+          "shape":"InventoryHighestFindingSeverityGroupBy",
+          "documentation":"<p>Adds a second breakdown to the result. CERTIFICATE_TYPE returns the severity groups of each certificate type, in CertificateTypeGroups. These come from the same precomputed counts as Groups. The result is FAILED until the organization's per-type counts have first been computed. If you omit it, the result has only the severity groups.</p>"
+        }
+      },
+      "documentation":"<p>Options for the HIGHEST_FINDING_SEVERITY aggregate.</p>"
+    },
+    "InventoryInUseOptions":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Options for the IN_USE aggregate. This aggregate has no options.</p>"
+    },
+    "InventoryIssuanceTypeOptions":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Options for the ISSUANCE_TYPE aggregate. This aggregate has no options.</p>"
+    },
+    "InventoryIssuerDn":{
+      "type":"string",
+      "documentation":"<p>An issuer distinguished name, 1 to 1,024 characters, such as CN=Amazon RSA 2048 M03,O=Amazon,C=US.</p>",
+      "max":1024,
+      "min":1
+    },
+    "InventoryKeyAlgorithm":{
+      "type":"string",
+      "documentation":"<p>The algorithm of a certificate's public key. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "RSA_1024",
+        "RSA_2048",
+        "RSA_3072",
+        "RSA_4096",
+        "EC_prime256v1",
+        "EC_secp384r1",
+        "EC_secp521r1",
+        "ED25519",
+        "ED448",
+        "OTHER"
+      ]
+    },
+    "InventoryKeyAlgorithmOptions":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Options for the KEY_ALGORITHM aggregate. This aggregate has no options.</p>"
+    },
+    "InventoryNotificationChannel":{
+      "type":"string",
+      "documentation":"<p>Where expiry notifications are delivered. Values can be added; clients must accept values they do not know.</p>",
+      "enum":["SNS"]
+    },
+    "InventoryNotificationDeliveryStatus":{
+      "type":"structure",
+      "required":["Status"],
+      "members":{
+        "Status":{
+          "shape":"InventoryNotificationDeliveryStatusCode",
+          "documentation":"<p>The latest outcome.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>When Status last changed. Can be absent while PENDING_VERIFICATION.</p>"
+        },
+        "Message":{
+          "shape":"InventoryNotificationDeliveryStatusMessageString",
+          "documentation":"<p>Why verification or delivery failed. Present only for VERIFICATION_FAILED and DELIVERY_FAILED.</p>"
+        }
+      },
+      "documentation":"<p>The latest verification or delivery outcome for the configured topic.</p>"
+    },
+    "InventoryNotificationDeliveryStatusCode":{
+      "type":"string",
+      "documentation":"<p>The verification or delivery outcome for the configured topic. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "PENDING_VERIFICATION",
+        "VERIFIED",
+        "VERIFICATION_FAILED",
+        "DELIVERED",
+        "DELIVERY_FAILED"
+      ]
+    },
+    "InventoryNotificationDeliveryStatusMessageString":{
+      "type":"string",
+      "max":1024,
+      "min":0
+    },
+    "InventoryNotificationFrequency":{
+      "type":"string",
+      "documentation":"<p>How often a notification is sent for a certificate within LeadTimeDays. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ONCE",
+        "DAILY",
+        "WEEKLY"
+      ]
+    },
+    "InventoryNotificationTopicArn":{
+      "type":"string",
+      "documentation":"<p>An Amazon SNS topic ARN, such as arn:aws:sns:us-east-1:111122223333:cert-expiry. The ARN of a FIFO topic (a name ending in .fifo) matches the pattern. It can be stored while Enabled is false, but it is rejected with Enabled true.</p>",
+      "max":1024,
+      "min":1,
+      "pattern":"arn:aws(-[a-z]+)*:sns:[a-z]{2,}(-[a-z]+)+-[0-9]+:[0-9]{12}:([A-Za-z0-9_-]{1,256}|[A-Za-z0-9_-]{1,251}\\.fifo)"
+    },
+    "InventoryRegion":{
+      "type":"string",
+      "documentation":"<p>An AWS Region code, such as us-west-2.</p>",
+      "max":32,
+      "min":1,
+      "pattern":"[a-z]{2,4}(-[a-z]+)+-[0-9]+"
+    },
+    "InventoryRegionOptions":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>Options for the REGION aggregate. This aggregate has no options.</p>"
+    },
+    "InventoryRelatedResource":{
+      "type":"structure",
+      "required":[
+        "ResourceType",
+        "ResourceArn"
+      ],
+      "members":{
+        "ResourceType":{
+          "shape":"RelatedResourceType",
+          "documentation":"<p>The type of the resource.</p>"
+        },
+        "ResourceArn":{
+          "shape":"ResourceArn",
+          "documentation":"<p>The resource's ARN.</p>"
+        },
+        "IssuanceType":{
+          "shape":"IssuanceType",
+          "documentation":"<p>How AWS Certificate Manager holds the certificate. Present only for ACM_CERTIFICATE.</p>"
+        },
+        "AssociationStatus":{
+          "shape":"InventoryAssociationStatus",
+          "documentation":"<p>Whether the ACM certificate still holds this certificate. Present only for ACM_CERTIFICATE.</p>"
+        },
+        "Metadata":{
+          "shape":"InventoryRelatedResourceMetadata",
+          "documentation":"<p>What AWS Certificate Manager (ACM) or AWS Private Certificate Authority (AWS Private CA) reported for the resource named by ResourceArn, when the inventory last read it. The metadata's UpdatedAt says when.</p> <p>It describes that resource, not necessarily this certificate. After a renewal or reimport (AssociationStatus REPLACED), an ACM certificate's metadata describes the certificate it holds now.</p> <p>It is a stored copy, not a live read, and can be as old as the inventory's last read of the resource. Before you act on it, read ACM or AWS Private CA in the owning account. Absent when the inventory holds no read of the resource. Always absent for PCA_CERTIFICATE.</p>"
+        }
+      },
+      "documentation":"<p>An AWS Certificate Manager or AWS Private Certificate Authority (AWS Private CA) resource that a certificate maps to.</p>"
+    },
+    "InventoryRelatedResourceList":{
+      "type":"list",
+      "member":{"shape":"InventoryRelatedResource"},
+      "documentation":"<p>Related resources, up to 100.</p>",
+      "max":100,
+      "min":0
+    },
+    "InventoryRelatedResourceMetadata":{
+      "type":"structure",
+      "members":{
+        "AcmCertificate":{
+          "shape":"AcmMetadataCertificate",
+          "documentation":"<p>Metadata of an ACM_CERTIFICATE, from ACM DescribeCertificate.</p>"
+        },
+        "PcaCertificateAuthority":{
+          "shape":"PrivateCaMetadataCertificateAuthority",
+          "documentation":"<p>Metadata of a PCA_CERTIFICATE_AUTHORITY, from AWS Private Certificate Authority (AWS Private CA) DescribeCertificateAuthority.</p>"
+        }
+      },
+      "documentation":"<p>Metadata for a related resource. Exactly one member is set. The service sets the member that matches the resource's ResourceType:</p> <ul> <li>AcmCertificate for ACM_CERTIFICATE.</li> <li>PcaCertificateAuthority for PCA_CERTIFICATE_AUTHORITY.</li> </ul> <p>Members can be added; clients must accept members they do not know.</p>",
+      "union":true
+    },
+    "InventorySignatureAlgorithm":{
+      "type":"string",
+      "documentation":"<p>A certificate signature algorithm name, 1 to 128 characters, such as SHA256WITHRSA or SHA384WITHECDSA.</p>",
+      "max":128,
+      "min":1
+    },
+    "InventorySortOrder":{
+      "type":"string",
+      "documentation":"<p>The direction search results are sorted in. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ASCENDING",
+        "DESCENDING"
+      ]
+    },
+    "InventoryStatus":{
+      "type":"string",
+      "documentation":"<p>Whether collection is on. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "InventoryTier":{
+      "type":"string",
+      "documentation":"<p>An AWS Certificate Manager (ACM) plan. This API calls the ACM plan the inventory tier. An organization with no ACM plan has no InventoryTierConfiguration. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ESSENTIALS",
+        "PRO"
+      ]
+    },
+    "InventoryTierConfiguration":{
+      "type":"structure",
+      "required":[
+        "Tier",
+        "Status"
+      ],
+      "members":{
+        "Tier":{
+          "shape":"InventoryTier",
+          "documentation":"<p>The plan in effect, or, while Status is PENDING, the plan being applied.</p>"
+        },
+        "Status":{
+          "shape":"InventoryTierStatus",
+          "documentation":"<p>PENDING while a requested plan is not yet in effect, usually for a few seconds after PutInventoryConfiguration. ACTIVE after the plan takes effect. A scheduled downgrade or end of the plan shows as ACTIVE with a ScheduledChange.</p>"
+        },
+        "ScheduledChange":{
+          "shape":"InventoryTierScheduledChange",
+          "documentation":"<p>A change that is scheduled but not yet in effect: a move to a lower plan, or the end of the plan. Absent when no change is scheduled.</p>"
+        }
+      },
+      "documentation":"<p>The organization's ACM plan, whether it is in effect yet, and any scheduled change to it.</p>"
+    },
+    "InventoryTierScheduledChange":{
+      "type":"structure",
+      "required":["EffectiveAt"],
+      "members":{
+        "Tier":{
+          "shape":"InventoryTier",
+          "documentation":"<p>The lower plan that takes effect. Absent when the plan ends with no plan to follow.</p>"
+        },
+        "EffectiveAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>When the change takes effect.</p>"
+        }
+      },
+      "documentation":"<p>A scheduled change to the ACM plan: a move to a lower plan, or the end of the plan. A move to a higher plan takes effect immediately, so it is never scheduled.</p>"
+    },
+    "InventoryTierStatus":{
+      "type":"string",
+      "documentation":"<p>Whether a requested ACM plan is in effect. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "PENDING",
+        "ACTIVE"
+      ]
+    },
+    "InventoryTimeRange":{
+      "type":"structure",
+      "members":{
+        "After":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start of the range, included.</p>"
+        },
+        "Before":{
+          "shape":"Timestamp",
+          "documentation":"<p>The end of the range, excluded. Must be later than After.</p>"
+        }
+      },
+      "documentation":"<p>A time range that includes After and excludes Before. Set at least one of them.</p>"
+    },
+    "InventoryUsage":{
+      "type":"structure",
+      "required":[
+        "CertificateIdentifier",
+        "Target",
+        "LastObservedAt"
+      ],
+      "members":{
+        "CertificateIdentifier":{
+          "shape":"ContentHashIdentifier",
+          "documentation":"<p>The identifier of the certificate in use.</p>"
+        },
+        "Target":{
+          "shape":"UsageTarget",
+          "documentation":"<p>Where the certificate is used.</p>"
+        },
+        "LastObservedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>When the certificate was last observed at the target, to the second.</p>"
+        },
+        "AccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The account that holds the target. Absent when it is not known.</p>"
+        },
+        "Region":{
+          "shape":"Region",
+          "documentation":"<p>The Region of the target. Absent for a global resource, such as an Amazon CloudFront distribution, and when it is not known.</p>"
+        },
+        "AgentReported":{
+          "shape":"AgentUsageDetail",
+          "documentation":"<p>Detail about a usage that a provider reported. Absent for a usage that AWS Certificate Manager (ACM) reports.</p>"
+        }
+      },
+      "documentation":"<p>One place where a certificate was observed in use. This is a record of what was observed, not an AWS resource.</p>"
+    },
+    "InventoryUsageList":{
+      "type":"list",
+      "member":{"shape":"InventoryUsage"},
+      "documentation":"<p>Usages, up to 100.</p>",
+      "max":100,
+      "min":0
+    },
+    "InventoryUsageStatus":{
+      "type":"string",
+      "documentation":"<p>Whether a certificate was observed in use, as counted when it was last collected. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "IN_USE",
+        "NOT_IN_USE"
+      ]
+    },
+    "InventoryX509Details":{
+      "type":"structure",
+      "required":[
+        "Issuer",
+        "SerialNumber",
+        "NotBefore",
+        "NotAfter",
+        "SubjectAlternativeNames",
+        "KeyAlgorithm",
+        "IssuanceType"
+      ],
+      "members":{
+        "Issuer":{
+          "shape":"String",
+          "documentation":"<p>The issuer distinguished name, exactly as in the certificate.</p>"
+        },
+        "SerialNumber":{
+          "shape":"String",
+          "documentation":"<p>The serial number. Its format is not guaranteed: compare it, but do not parse it. Its format can differ from the format ACM or AWS Private CA reports for the same certificate.</p>"
+        },
+        "NotBefore":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start of the validity period.</p>"
+        },
+        "NotAfter":{
+          "shape":"Timestamp",
+          "documentation":"<p>The end of the validity period.</p>"
+        },
+        "SubjectAlternativeNames":{
+          "shape":"SubjectAlternativeNameList",
+          "documentation":"<p>The subject alternative names.</p>"
+        },
+        "KeyAlgorithm":{
+          "shape":"InventoryKeyAlgorithm",
+          "documentation":"<p>The algorithm of the certificate's public key.</p>"
+        },
+        "IssuanceType":{
+          "shape":"IssuanceType",
+          "documentation":"<p>How the certificate was issued or brought into AWS.</p>"
+        },
+        "SignatureAlgorithm":{
+          "shape":"String",
+          "documentation":"<p>The algorithm the issuer used to sign the certificate, as read from the certificate, such as SHA256WITHRSA or SHA384WITHECDSA. The values are not a closed list. Certificates from any issuer can use any signature algorithm, and new algorithms are added over time. Absent when the algorithm was not recorded.</p>"
+        },
+        "KeySizeBits":{
+          "shape":"KeySizeBits",
+          "documentation":"<p>The size of the public key in bits.</p>"
+        }
+      },
+      "documentation":"<p>Details of an X.509 certificate.</p>"
+    },
+    "IssuanceType":{
+      "type":"string",
+      "documentation":"<p>How a certificate was issued or brought into AWS. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "AMAZON_ISSUED",
+        "PRIVATE_CA_ISSUED",
+        "IMPORTED",
+        "EXTERNAL",
+        "PRIVATE_CA_DIRECT"
+      ]
+    },
     "KeyAlgorithm":{
       "type":"string",
       "enum":[
@@ -2879,6 +4833,12 @@
     "KeyAlgorithmList":{
       "type":"list",
       "member":{"shape":"KeyAlgorithm"}
+    },
+    "KeySizeBits":{
+      "type":"integer",
+      "documentation":"<p>A key size in bits.</p>",
+      "box":true,
+      "min":1
     },
     "KeyUsage":{
       "type":"structure",
@@ -2917,6 +4877,47 @@
     "KeyUsageNames":{
       "type":"list",
       "member":{"shape":"KeyUsageName"}
+    },
+    "LifecycleManagement":{
+      "type":"structure",
+      "required":["Status"],
+      "members":{
+        "Status":{
+          "shape":"LifecycleManagementStatus",
+          "documentation":"<p>ENABLED turns Certificate actions for organizations on. DISABLED turns them off.</p>"
+        }
+      },
+      "documentation":"<p>Turns Certificate actions for organizations on or off. Certificate actions are the operations that act on certificates and certificate authorities in the organization's member accounts. To turn them on, inventory Status must be ENABLED. Turning them on starts setting up the access the service needs in every member account. Setup requires AWS Organizations trusted access; if it is off, setup fails and LifecycleManagement.ProvisioningStatus is FAILED.</p>"
+    },
+    "LifecycleManagementConfiguration":{
+      "type":"structure",
+      "required":[
+        "Status",
+        "ProvisioningStatus"
+      ],
+      "members":{
+        "Status":{
+          "shape":"LifecycleManagementStatus",
+          "documentation":"<p>Whether Certificate actions for organizations are on. Certificate actions are the operations that act on certificates and certificate authorities in the organization's member accounts, such as RenewMemberCertificate. DISABLED until they are first turned on.</p>"
+        },
+        "ProvisioningStatus":{
+          "shape":"ProvisioningStatus",
+          "documentation":"<p>How far setup of Certificate actions for organizations has progressed in the organization's member accounts.</p>"
+        },
+        "ProvisioningStatusReason":{
+          "shape":"ProvisioningStatusReason",
+          "documentation":"<p>Why setup failed. Present only when ProvisioningStatus is FAILED.</p>"
+        }
+      },
+      "documentation":"<p>Whether Certificate actions for organizations are on, and how far their setup has progressed. Certificate actions are the operations that act on certificates and certificate authorities in the organization's member accounts, such as RenewMemberCertificate.</p>"
+    },
+    "LifecycleManagementStatus":{
+      "type":"string",
+      "documentation":"<p>Whether Certificate actions for organizations are on. Certificate actions are the operations that act on certificates and certificate authorities in the organization's member accounts, such as RenewMemberCertificate. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
     },
     "LimitExceededException":{
       "type":"structure",
@@ -3150,6 +5151,180 @@
         }
       }
     },
+    "ListInventoryFindingsInput":{
+      "type":"structure",
+      "required":["CertificateIdentifier"],
+      "members":{
+        "CertificateIdentifier":{
+          "shape":"ContentHashIdentifier",
+          "documentation":"<p>The identifier of the certificate whose findings to list, as SearchInventory returns it.</p>"
+        },
+        "Severity":{
+          "shape":"FindingSeverity",
+          "documentation":"<p>Return only findings of this severity. Omit it to return findings of every severity.</p>"
+        },
+        "MaxResults":{
+          "shape":"ListInventoryFindingsInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of findings to return, 1 to 100. Defaults to 25.</p>"
+        },
+        "NextToken":{
+          "shape":"ListInventoryFindingsInputNextTokenString",
+          "documentation":"<p>The NextToken from the previous response, to read the next page.</p>"
+        }
+      }
+    },
+    "ListInventoryFindingsInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListInventoryFindingsInputNextTokenString":{
+      "type":"string",
+      "max":2048,
+      "min":1
+    },
+    "ListInventoryFindingsOutput":{
+      "type":"structure",
+      "required":[
+        "Findings",
+        "HighestFindingSeverity",
+        "TotalCount",
+        "TotalCountRelation"
+      ],
+      "members":{
+        "Findings":{
+          "shape":"InventoryFindingList",
+          "documentation":"<p>The findings on this page. They are sorted by severity, highest first, then by RuleId in alphabetical order, then in an order unique to each finding. A later page can start with findings that changed since the first page was returned. A changed finding that sorts before the position the NextToken records is returned again once, with its new values.</p>"
+        },
+        "HighestFindingSeverity":{
+          "shape":"CertificateHealthSeverity",
+          "documentation":"<p>The certificate's health, as SearchInventory reports it. It is the highest severity among the certificate's open findings, HEALTHY, or NOT_APPLICABLE. It is NOT_EVALUATED when the certificate's findings have not been evaluated yet.</p>"
+        },
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>Pass this value as NextToken to read the next page. Absent on the last page. The token is opaque; do not parse or build one. A later page also returns any finding that changed after the first page was returned.</p>"
+        },
+        "TotalCount":{
+          "shape":"Long",
+          "documentation":"<p>How many findings match in total, not only on this page. Counted when each page is read, so it can change between pages if the inventory changes.</p>"
+        },
+        "TotalCountRelation":{
+          "shape":"TotalCountRelation",
+          "documentation":"<p>Whether TotalCount is exact or a lower bound.</p>"
+        }
+      }
+    },
+    "ListInventoryRelatedResourcesInput":{
+      "type":"structure",
+      "required":["CertificateIdentifier"],
+      "members":{
+        "CertificateIdentifier":{
+          "shape":"ContentHashIdentifier",
+          "documentation":"<p>The identifier of the certificate whose related resources to list, as SearchInventory returns it.</p>"
+        },
+        "MaxResults":{
+          "shape":"ListInventoryRelatedResourcesInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of related resources to return, 1 to 100. Defaults to 25.</p>"
+        },
+        "NextToken":{
+          "shape":"ListInventoryRelatedResourcesInputNextTokenString",
+          "documentation":"<p>The NextToken from the previous response, to read the next page.</p>"
+        }
+      }
+    },
+    "ListInventoryRelatedResourcesInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListInventoryRelatedResourcesInputNextTokenString":{
+      "type":"string",
+      "max":2048,
+      "min":1
+    },
+    "ListInventoryRelatedResourcesOutput":{
+      "type":"structure",
+      "required":[
+        "RelatedResources",
+        "TotalCount",
+        "TotalCountRelation"
+      ],
+      "members":{
+        "RelatedResources":{
+          "shape":"InventoryRelatedResourceList",
+          "documentation":"<p>The related resources on this page, sorted by ResourceArn in ascending order.</p>"
+        },
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>Pass this value as NextToken to read the next page. Absent on the last page.</p>"
+        },
+        "TotalCount":{
+          "shape":"Long",
+          "documentation":"<p>How many related resources the certificate has in total, not only on this page. Counted when each page is read, so it can change between pages if the inventory changes.</p>"
+        },
+        "TotalCountRelation":{
+          "shape":"TotalCountRelation",
+          "documentation":"<p>Whether TotalCount is exact or a lower bound.</p>"
+        }
+      }
+    },
+    "ListInventoryUsagesInput":{
+      "type":"structure",
+      "required":["CertificateIdentifier"],
+      "members":{
+        "CertificateIdentifier":{
+          "shape":"ContentHashIdentifier",
+          "documentation":"<p>The identifier of the certificate whose usages to list, as SearchInventory returns it.</p>"
+        },
+        "MaxResults":{
+          "shape":"ListInventoryUsagesInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of usages to return, 1 to 100. Defaults to 25.</p>"
+        },
+        "NextToken":{
+          "shape":"ListInventoryUsagesInputNextTokenString",
+          "documentation":"<p>The NextToken from the previous response, to read the next page.</p>"
+        }
+      }
+    },
+    "ListInventoryUsagesInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListInventoryUsagesInputNextTokenString":{
+      "type":"string",
+      "max":2048,
+      "min":1
+    },
+    "ListInventoryUsagesOutput":{
+      "type":"structure",
+      "required":[
+        "Usages",
+        "TotalCount",
+        "TotalCountRelation"
+      ],
+      "members":{
+        "Usages":{
+          "shape":"InventoryUsageList",
+          "documentation":"<p>The usages on this page, sorted by target in ascending order.</p>"
+        },
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>Pass this value as NextToken to read the next page. Absent on the last page.</p>"
+        },
+        "TotalCount":{
+          "shape":"Long",
+          "documentation":"<p>How many usages the certificate has in total, not only on this page. Counted when each page is read, so it can change between pages if the inventory changes.</p>"
+        },
+        "TotalCountRelation":{
+          "shape":"TotalCountRelation",
+          "documentation":"<p>Whether TotalCount is exact or a lower bound.</p>"
+        }
+      }
+    },
     "ListTagsForCertificateRequest":{
       "type":"structure",
       "required":["CertificateArn"],
@@ -3188,15 +5363,38 @@
         }
       }
     },
+    "Long":{
+      "type":"long",
+      "box":true
+    },
     "MacKey":{
       "type":"string",
       "sensitive":true
+    },
+    "MaterialType":{
+      "type":"string",
+      "documentation":"<p>The kind of certificate material. Values can be added; clients must accept values they do not know.</p>",
+      "enum":["X509_CERTIFICATE"]
     },
     "MaxItems":{
       "type":"integer",
       "box":true,
       "max":1000,
       "min":1
+    },
+    "MemberCertificateArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an ACM certificate in a member account of the caller's organization, such as arn:aws:acm:us-west-2:444455556666:certificate/1a2b3c4d-5678-90ab-cdef-EXAMPLE22222. The Region and account in the ARN determine where the operation runs, so both must be present.</p>",
+      "max":2048,
+      "min":20,
+      "pattern":"arn:[\\w+=/,.@-]+:acm:[\\w+=/,.@-]*:[0-9]+:[\\w+=,.@-]+(/[\\w+=,.@-]+)*"
+    },
+    "MemberCertificateAuthorityArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an AWS Private Certificate Authority (AWS Private CA) certificate authority in a member account of the caller's organization, such as arn:aws:acm-pca:us-west-2:444455556666:certificate-authority/12345678-1234-1234-1234-123456789012. The Region and account in the ARN determine where the operation runs, so both must be present.</p>",
+      "max":200,
+      "min":5,
+      "pattern":"arn:[\\w+=/,.@-]+:acm-pca:[\\w+=/,.@-]*:[0-9]+:[\\w+=,.@-]+(/[\\w+=,.@-]+)*"
     },
     "NextToken":{
       "type":"string",
@@ -3207,6 +5405,20 @@
     "NullableBoolean":{
       "type":"boolean",
       "box":true
+    },
+    "OrganizationalUnitId":{
+      "type":"string",
+      "documentation":"<p>An organizational unit ID, such as ou-ab12-cd34ef56.</p>",
+      "max":68,
+      "min":16,
+      "pattern":"ou-[0-9a-z]{4,32}-[a-z0-9]{8,32}"
+    },
+    "OrganizationalUnitIdList":{
+      "type":"list",
+      "member":{"shape":"OrganizationalUnitId"},
+      "documentation":"<p>Organizational unit IDs, up to 100, each at most once.</p>",
+      "max":100,
+      "min":0
     },
     "OtherName":{
       "type":"structure",
@@ -3265,6 +5477,280 @@
       "type":"string",
       "enum":["DNS_PREVALIDATION"]
     },
+    "PrivateCaBoolean":{
+      "type":"boolean",
+      "documentation":"<p>A true or false setting in the AWS Private Certificate Authority (AWS Private CA) revocation configuration.</p>",
+      "box":true
+    },
+    "PrivateCaCertificateArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of a certificate that AWS Private Certificate Authority (AWS Private CA) issued, such as arn:aws:acm-pca:us-west-2:111122223333:certificate-authority/12345678-1234-1234-1234-123456789012/certificate/0123456789abcdef0123456789abcdef.</p>",
+      "max":200,
+      "min":5,
+      "pattern":"arn:[\\w+=/,.@-]+:acm-pca:[\\w+=/,.@-]*:[0-9]+:certificate-authority/[\\w+=,.@-]+/certificate/[\\w+=,.@-]+"
+    },
+    "PrivateCaCertificateAuthorityArnPredicate":{
+      "type":"structure",
+      "required":[
+        "Value",
+        "Relationship"
+      ],
+      "members":{
+        "Value":{
+          "shape":"InventoryCertificateAuthorityArn",
+          "documentation":"<p>The ARN of the AWS Private CA certificate authority.</p>"
+        },
+        "Relationship":{
+          "shape":"PrivateCaCertificateAuthorityRelationship",
+          "documentation":"<p>How a matching certificate relates to the certificate authority.</p>"
+        }
+      },
+      "documentation":"<p>An AWS Private Certificate Authority (AWS Private CA) certificate authority ARN and how certificates relate to it. ISSUED_BY matches the certificates the certificate authority issued. CA_CERTIFICATE matches the certificate authority's own certificate. Both reflect the inventory as of its last update of each certificate. An ARN the inventory has not collected matches nothing.</p>"
+    },
+    "PrivateCaCertificateAuthorityRelationship":{
+      "type":"string",
+      "documentation":"<p>How a certificate relates to an AWS Private Certificate Authority (AWS Private CA) certificate authority. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ISSUED_BY",
+        "CA_CERTIFICATE"
+      ]
+    },
+    "PrivateCaCertificateAuthorityStatus":{
+      "type":"string",
+      "documentation":"<p>The status of a certificate authority. For what each value means, see CertificateAuthorityStatus in the AWS Private Certificate Authority API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "CREATING",
+        "PENDING_CERTIFICATE",
+        "ACTIVE",
+        "DELETED",
+        "DISABLED",
+        "EXPIRED",
+        "FAILED"
+      ]
+    },
+    "PrivateCaCertificateAuthorityType":{
+      "type":"string",
+      "documentation":"<p>Whether a certificate authority is a root or a subordinate. For what each value means, see CertificateAuthorityType in the AWS Private Certificate Authority API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ROOT",
+        "SUBORDINATE"
+      ]
+    },
+    "PrivateCaCertificateAuthorityUsageMode":{
+      "type":"string",
+      "documentation":"<p>What certificates a certificate authority issues. For what each value means, see CertificateAuthorityUsageMode in the AWS Private Certificate Authority API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "GENERAL_PURPOSE",
+        "SHORT_LIVED_CERTIFICATE"
+      ]
+    },
+    "PrivateCaCrlConfiguration":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"PrivateCaBoolean",
+          "documentation":"<p>Whether the certificate authority publishes a CRL.</p>"
+        },
+        "ExpirationInDays":{
+          "shape":"PrivateCaCrlConfigurationExpirationInDaysInteger",
+          "documentation":"<p>How many days a published CRL is valid, 1 to 5,000.</p>"
+        },
+        "CustomCname":{
+          "shape":"PrivateCaCrlConfigurationCustomCnameString",
+          "documentation":"<p>A DNS name that certificates name as the CRL distribution point in place of the Amazon S3 bucket's name.</p>"
+        },
+        "S3ObjectAcl":{
+          "shape":"PrivateCaS3ObjectAcl",
+          "documentation":"<p>Who can read the CRL object in the Amazon S3 bucket.</p>"
+        },
+        "CrlDistributionPointExtensionConfiguration":{
+          "shape":"PrivateCaCrlDistributionPointExtensionConfiguration",
+          "documentation":"<p>Whether certificates the certificate authority issues name the CRL distribution point.</p>"
+        },
+        "CrlType":{
+          "shape":"PrivateCaCrlType",
+          "documentation":"<p>Whether the certificate authority publishes one complete CRL or partitioned CRLs.</p>"
+        },
+        "CustomPath":{
+          "shape":"PrivateCaCrlConfigurationCustomPathString",
+          "documentation":"<p>The path of the CRL in the Amazon S3 bucket.</p>"
+        }
+      },
+      "documentation":"<p>A certificate authority's certificate revocation list (CRL), as in the CrlConfiguration type of AWS Private Certificate Authority (AWS Private CA). For details, see CrlConfiguration in the AWS Private CA API Reference. AWS Private CA writes CRLs to the Amazon S3 bucket named by S3BucketName in its own CrlConfiguration, which you set with AWS Private CA in the member account.</p>"
+    },
+    "PrivateCaCrlConfigurationCustomCnameString":{
+      "type":"string",
+      "max":253,
+      "min":0,
+      "pattern":"[-a-zA-Z0-9;/?:@&=+$,%_.!~*()']*"
+    },
+    "PrivateCaCrlConfigurationCustomPathString":{
+      "type":"string",
+      "max":253,
+      "min":0,
+      "pattern":"(/|[-a-zA-Z0-9;?:@&=+$,%_.!~*()']+(/[-a-zA-Z0-9;?:@&=+$,%_.!~*()']+)*)"
+    },
+    "PrivateCaCrlConfigurationExpirationInDaysInteger":{
+      "type":"integer",
+      "box":true,
+      "max":5000,
+      "min":1
+    },
+    "PrivateCaCrlDistributionPointExtensionConfiguration":{
+      "type":"structure",
+      "required":["OmitExtension"],
+      "members":{
+        "OmitExtension":{
+          "shape":"PrivateCaBoolean",
+          "documentation":"<p>When true, certificates the certificate authority issues leave out the CRL distribution point extension.</p>"
+        }
+      },
+      "documentation":"<p>Whether issued certificates name the CRL distribution point, as in the CrlDistributionPointExtensionConfiguration type of AWS Private Certificate Authority (AWS Private CA).</p>"
+    },
+    "PrivateCaCrlType":{
+      "type":"string",
+      "documentation":"<p>Whether a certificate authority publishes one CRL or several. For what each value means, see CrlType in the AWS Private Certificate Authority API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "COMPLETE",
+        "PARTITIONED"
+      ]
+    },
+    "PrivateCaKeyStorageSecurityStandard":{
+      "type":"string",
+      "documentation":"<p>How a certificate authority's private key is stored. For what each value means, see KeyStorageSecurityStandard in the AWS Private Certificate Authority API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "FIPS_140_2_LEVEL_2_OR_HIGHER",
+        "FIPS_140_2_LEVEL_3_OR_HIGHER",
+        "CCPC_LEVEL_1_OR_HIGHER"
+      ]
+    },
+    "PrivateCaMetadataCertificateAuthority":{
+      "type":"structure",
+      "required":["UpdatedAt"],
+      "members":{
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>When the inventory last read this from AWS Private CA, in UTC. This is the inventory's time, not a time AWS Private CA reports.</p>"
+        },
+        "Status":{
+          "shape":"PrivateCaMetadataCertificateAuthorityStatus",
+          "documentation":"<p>AWS Private CA Status: where the certificate authority is in its lifecycle. Some values might never appear here, because the inventory records only the certificate authorities it tracks.</p>"
+        },
+        "Type":{
+          "shape":"PrivateCaCertificateAuthorityType",
+          "documentation":"<p>AWS Private CA Type: root or subordinate.</p>"
+        },
+        "UsageMode":{
+          "shape":"PrivateCaCertificateAuthorityUsageMode",
+          "documentation":"<p>AWS Private CA UsageMode: what certificates the certificate authority issues.</p>"
+        },
+        "KeyStorageSecurityStandard":{
+          "shape":"PrivateCaKeyStorageSecurityStandard",
+          "documentation":"<p>AWS Private CA KeyStorageSecurityStandard: how the certificate authority's private key is stored.</p>"
+        },
+        "Serial":{
+          "shape":"PrivateCaMetadataCertificateAuthoritySerialString",
+          "documentation":"<p>AWS Private CA Serial: the serial number of the certificate authority's certificate, as AWS Private CA reports it.</p>"
+        },
+        "NotBefore":{
+          "shape":"Timestamp",
+          "documentation":"<p>AWS Private CA NotBefore: the start of the validity period of the certificate authority's certificate.</p>"
+        },
+        "NotAfter":{
+          "shape":"Timestamp",
+          "documentation":"<p>AWS Private CA NotAfter: the end of the validity period of the certificate authority's certificate.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>AWS Private CA CreatedAt: when the certificate authority was created.</p>"
+        },
+        "LastStateChangeAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>AWS Private CA LastStateChangeAt: when the certificate authority's Status last changed.</p>"
+        },
+        "RestorableUntil":{
+          "shape":"Timestamp",
+          "documentation":"<p>AWS Private CA RestorableUntil: until when a deleted certificate authority can be restored. Present only when Status is DELETED.</p>"
+        }
+      },
+      "documentation":"<p>What AWS Private Certificate Authority (AWS Private CA) DescribeCertificateAuthority reported for a certificate authority when the inventory read it. Members keep the names AWS Private CA uses in CertificateAuthority. A member is absent when AWS Private CA did not report it in that read.</p>"
+    },
+    "PrivateCaMetadataCertificateAuthoritySerialString":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "PrivateCaMetadataCertificateAuthorityStatus":{
+      "type":"string",
+      "documentation":"<p>Where a certificate authority is in its lifecycle. For what each value means, see CertificateAuthorityStatus in the AWS Private Certificate Authority API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "CREATING",
+        "PENDING_CERTIFICATE",
+        "ACTIVE",
+        "DELETED",
+        "DISABLED",
+        "EXPIRED",
+        "FAILED"
+      ]
+    },
+    "PrivateCaOcspConfiguration":{
+      "type":"structure",
+      "required":["Enabled"],
+      "members":{
+        "Enabled":{
+          "shape":"PrivateCaBoolean",
+          "documentation":"<p>Whether the certificate authority answers OCSP requests.</p>"
+        },
+        "OcspCustomCname":{
+          "shape":"PrivateCaOcspConfigurationOcspCustomCnameString",
+          "documentation":"<p>A DNS name that certificates name as the OCSP responder in place of the AWS Private CA endpoint.</p>"
+        }
+      },
+      "documentation":"<p>A certificate authority's Online Certificate Status Protocol (OCSP) support, as in the OcspConfiguration type of AWS Private Certificate Authority (AWS Private CA). For details, see OcspConfiguration in the AWS Private CA API Reference.</p>"
+    },
+    "PrivateCaOcspConfigurationOcspCustomCnameString":{
+      "type":"string",
+      "max":253,
+      "min":0,
+      "pattern":"[-a-zA-Z0-9;/?:@&=+$,%_.!~*()']*"
+    },
+    "PrivateCaRevocationConfiguration":{
+      "type":"structure",
+      "members":{
+        "CrlConfiguration":{
+          "shape":"PrivateCaCrlConfiguration",
+          "documentation":"<p>The certificate revocation list (CRL) the certificate authority maintains, if any.</p>"
+        },
+        "OcspConfiguration":{
+          "shape":"PrivateCaOcspConfiguration",
+          "documentation":"<p>The Online Certificate Status Protocol (OCSP) support the certificate authority provides, if any.</p>"
+        }
+      },
+      "documentation":"<p>How a certificate authority publishes revocation information, as in the RevocationConfiguration type of AWS Private Certificate Authority (AWS Private CA). For details, see RevocationConfiguration in the AWS Private CA API Reference.</p>"
+    },
+    "PrivateCaRevocationReason":{
+      "type":"string",
+      "documentation":"<p>Why a certificate is revoked. For what each value means, see RevocationReason in the AWS Private Certificate Authority API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "UNSPECIFIED",
+        "KEY_COMPROMISE",
+        "CERTIFICATE_AUTHORITY_COMPROMISE",
+        "AFFILIATION_CHANGED",
+        "SUPERSEDED",
+        "CESSATION_OF_OPERATION",
+        "PRIVILEGE_WITHDRAWN",
+        "A_A_COMPROMISE"
+      ]
+    },
+    "PrivateCaS3ObjectAcl":{
+      "type":"string",
+      "documentation":"<p>Who can read the CRL object in its Amazon S3 bucket. For what each value means, see S3ObjectAcl in the AWS Private Certificate Authority API Reference. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "PUBLIC_READ",
+        "BUCKET_OWNER_FULL_CONTROL"
+      ]
+    },
     "PrivateKey":{
       "type":"string",
       "max":524288,
@@ -3277,6 +5763,40 @@
       "max":8192,
       "min":1,
       "sensitive":true
+    },
+    "ProvisioningStatus":{
+      "type":"string",
+      "documentation":"<p>How far setup of a feature has progressed across the organization's accounts. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ENABLING",
+        "ENABLED",
+        "DISABLING",
+        "DISABLED",
+        "FAILED"
+      ]
+    },
+    "ProvisioningStatusReason":{
+      "type":"structure",
+      "required":["Code"],
+      "members":{
+        "Code":{
+          "shape":"ProvisioningStatusReasonCode",
+          "documentation":"<p>The cause, as a code.</p>"
+        },
+        "Message":{
+          "shape":"String",
+          "documentation":"<p>The cause and what to do about it, for a person to read.</p>"
+        }
+      },
+      "documentation":"<p>Why provisioning failed.</p>"
+    },
+    "ProvisioningStatusReasonCode":{
+      "type":"string",
+      "documentation":"<p>The cause of a provisioning failure. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "TRUSTED_ACCESS_DISABLED",
+        "INTERNAL_FAILURE"
+      ]
     },
     "PublicCertificateAuthority":{
       "type":"structure",
@@ -3314,9 +5834,110 @@
         }
       }
     },
+    "PutInventoryConfigurationInput":{
+      "type":"structure",
+      "required":[
+        "RegionalScope",
+        "AccountScope",
+        "Status"
+      ],
+      "members":{
+        "RegionalScope":{
+          "shape":"RegionalScope",
+          "documentation":"<p>The Regions to collect from.</p>"
+        },
+        "AccountScope":{
+          "shape":"AccountScope",
+          "documentation":"<p>The accounts to collect from.</p>"
+        },
+        "DataRetentionDays":{
+          "shape":"PutInventoryConfigurationInputDataRetentionDaysInteger",
+          "documentation":"<p>How many days inventory data is kept, 90 to 365. When omitted, retention is set to 90 days, even if a different value is stored.</p>"
+        },
+        "Status":{
+          "shape":"InventoryStatus",
+          "documentation":"<p>ENABLED turns collection on. DISABLED turns collection off and keeps an existing configuration.</p> <p>If the organization has an ACM plan, DISABLED instead ends the plan at the end of the billing period. Collection stays on until then, and the configuration's Status stays ENABLED. To see when the plan ends, read InventoryTierConfiguration.ScheduledChange with GetInventoryConfiguration. Certificate actions for organizations still turn off immediately. Without a plan, DISABLED turns collection off immediately.</p> <p>DISABLED cannot create the organization's first configuration.</p>"
+        },
+        "LifecycleManagement":{
+          "shape":"LifecycleManagement",
+          "documentation":"<p>Turns Certificate actions for organizations on or off. Certificate actions are the operations that act on certificates and certificate authorities in the organization's member accounts, such as RenewMemberCertificate. Omit it to keep the stored value.</p>"
+        },
+        "ExpiryNotification":{
+          "shape":"InventoryExpiryNotification",
+          "documentation":"<p>Certificate expiry notifications. Omit it to keep the stored setting. Set Enabled to false to turn notifications off. Members you leave out of ExpiryNotification take their defaults.</p>"
+        },
+        "InventoryTier":{
+          "shape":"InventoryTier",
+          "documentation":"<p>The organization's ACM plan: Essentials or Pro. This API calls the ACM plan the inventory tier. Omit it to keep the current plan. With Status ENABLED, this is the plan to subscribe to. While the organization has no plan, such as on the first call, a call with Status ENABLED must name one. Otherwise, it returns ValidationException. With Status DISABLED, it is ignored, and the plan ends at the end of the billing period.</p> <p>Only the organization's management account can start, change, or end the plan. A delegated administrator call that would do so returns AccessDeniedException, even when its IAM policy allows the action. PutInventoryConfiguration never returns the plan.</p> <p>A template or script that always sends the same plan undoes a plan set another way. For example, it changes an upgrade made in the console back to the plan it sends. To leave the plan as it is, omit InventoryTier.</p>"
+        }
+      }
+    },
+    "PutInventoryConfigurationInputDataRetentionDaysInteger":{
+      "type":"integer",
+      "box":true,
+      "max":365,
+      "min":90
+    },
+    "PutInventoryConfigurationOutput":{
+      "type":"structure",
+      "required":["Configuration"],
+      "members":{
+        "Configuration":{
+          "shape":"InventoryConfiguration",
+          "documentation":"<p>The configuration as stored.</p>"
+        }
+      }
+    },
     "RecordType":{
       "type":"string",
       "enum":["CNAME"]
+    },
+    "Region":{
+      "type":"string",
+      "documentation":"<p>An AWS Region code, such as us-west-2.</p>",
+      "max":32,
+      "min":6,
+      "pattern":"[a-z]{2,4}(-[a-z]+)+-[0-9]+"
+    },
+    "RegionList":{
+      "type":"list",
+      "member":{"shape":"Region"},
+      "documentation":"<p>Regions, 1 to 100, each at most once.</p>",
+      "max":100,
+      "min":1
+    },
+    "RegionalScope":{
+      "type":"structure",
+      "required":["Mode"],
+      "members":{
+        "Mode":{
+          "shape":"RegionalScopeMode",
+          "documentation":"<p>How the Regions list is applied.</p>"
+        },
+        "Regions":{
+          "shape":"RegionList",
+          "documentation":"<p>The Regions to include or exclude. Required when Mode is INCLUDE or EXCLUDE, and not allowed when Mode is ALL_REGIONS.</p>"
+        }
+      },
+      "documentation":"<p>The Regions to collect from.</p>"
+    },
+    "RegionalScopeMode":{
+      "type":"string",
+      "documentation":"<p>How the Regions list is applied. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ALL_REGIONS",
+        "INCLUDE",
+        "EXCLUDE"
+      ]
+    },
+    "RelatedResourceType":{
+      "type":"string",
+      "documentation":"<p>The type of an AWS Certificate Manager (ACM) or AWS Private Certificate Authority (AWS Private CA) resource that a certificate maps to. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "ACM_CERTIFICATE",
+        "PCA_CERTIFICATE",
+        "PCA_CERTIFICATE_AUTHORITY"
+      ]
     },
     "RemoveTagsFromCertificateRequest":{
       "type":"structure",
@@ -3344,6 +5965,20 @@
           "documentation":"<p>String that contains the ARN of the ACM certificate to be renewed. This must be of the form:</p> <p> <code>arn:aws:acm:region:123456789012:certificate/12345678-1234-1234-1234-123456789012</code> </p> <p>For more information about ARNs, see <a href=\"https://docs.aws.amazon.com/general/latest/gr/aws-arns-and-namespaces.html\">Amazon Resource Names (ARNs)</a>.</p>"
         }
       }
+    },
+    "RenewMemberCertificateInput":{
+      "type":"structure",
+      "required":["CertificateArn"],
+      "members":{
+        "CertificateArn":{
+          "shape":"MemberCertificateArn",
+          "documentation":"<p>The ARN of the certificate to renew.</p>"
+        }
+      }
+    },
+    "RenewMemberCertificateOutput":{
+      "type":"structure",
+      "members":{}
     },
     "RenewalEligibility":{
       "type":"string",
@@ -3481,6 +6116,31 @@
         }
       }
     },
+    "ResourceArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an AWS resource, such as arn:aws:acm:us-west-2:111122223333:certificate/1a2b3c4d-5678-90ab-cdef-EXAMPLE11111.</p>",
+      "max":2048,
+      "min":11,
+      "pattern":"arn:[a-z0-9-]+:[a-z0-9-]+:[^:]*:[^:]*:.+"
+    },
+    "ResourceIdentifier":{
+      "type":"structure",
+      "required":[
+        "ResourceType",
+        "Value"
+      ],
+      "members":{
+        "ResourceType":{
+          "shape":"UsageTargetResourceType",
+          "documentation":"<p>The type of the target.</p>"
+        },
+        "Value":{
+          "shape":"String",
+          "documentation":"<p>The target's identifier, such as a host name.</p>"
+        }
+      },
+      "documentation":"<p>A target without an ARN, named by its type and identifier.</p>"
+    },
     "ResourceInUseException":{
       "type":"structure",
       "members":{
@@ -3519,6 +6179,20 @@
         }
       },
       "documentation":"<p>Contains a DNS record value that you can use to validate ownership or control of a domain. This is used by the <a>DescribeCertificate</a> action. </p>"
+    },
+    "RestoreMemberCertificateAuthorityInput":{
+      "type":"structure",
+      "required":["CertificateAuthorityArn"],
+      "members":{
+        "CertificateAuthorityArn":{
+          "shape":"MemberCertificateAuthorityArn",
+          "documentation":"<p>The ARN of the certificate authority to restore.</p>"
+        }
+      }
+    },
+    "RestoreMemberCertificateAuthorityOutput":{
+      "type":"structure",
+      "members":{}
     },
     "RevocationReason":{
       "type":"string",
@@ -3588,6 +6262,58 @@
           "documentation":"<p>The Amazon Resource Name (ARN) of the public or private certificate that was revoked.</p>"
         }
       }
+    },
+    "RevokeMemberCertificateInput":{
+      "type":"structure",
+      "required":[
+        "CertificateArn",
+        "RevocationReason"
+      ],
+      "members":{
+        "CertificateArn":{
+          "shape":"MemberCertificateArn",
+          "documentation":"<p>The ARN of the certificate to revoke.</p>"
+        },
+        "RevocationReason":{
+          "shape":"AcmRevocationReason",
+          "documentation":"<p>Why the certificate is revoked.</p>"
+        }
+      }
+    },
+    "RevokeMemberCertificateOutput":{
+      "type":"structure",
+      "members":{
+        "CertificateArn":{
+          "shape":"MemberCertificateArn",
+          "documentation":"<p>The ARN of the revoked certificate, as ACM returns it.</p>"
+        }
+      }
+    },
+    "RevokeMemberIssuedCertificateInput":{
+      "type":"structure",
+      "required":[
+        "CertificateAuthorityArn",
+        "CertificateSerial",
+        "RevocationReason"
+      ],
+      "members":{
+        "CertificateAuthorityArn":{
+          "shape":"MemberCertificateAuthorityArn",
+          "documentation":"<p>The ARN of the certificate authority that issued the certificate.</p>"
+        },
+        "CertificateSerial":{
+          "shape":"CertificateSerialNumber",
+          "documentation":"<p>The serial number of the certificate to revoke.</p>"
+        },
+        "RevocationReason":{
+          "shape":"PrivateCaRevocationReason",
+          "documentation":"<p>Why the certificate is revoked.</p>"
+        }
+      }
+    },
+    "RevokeMemberIssuedCertificateOutput":{
+      "type":"structure",
+      "members":{}
     },
     "RoleArn":{
       "type":"string",
@@ -3683,6 +6409,68 @@
         "DESCENDING"
       ]
     },
+    "SearchInventoryInput":{
+      "type":"structure",
+      "members":{
+        "Filter":{
+          "shape":"InventoryFilterStatement",
+          "documentation":"<p>Which certificates to return. Omit it to return every certificate.</p>"
+        },
+        "SortBy":{
+          "shape":"SortField",
+          "documentation":"<p>The field to sort by. Defaults to NOT_AFTER.</p>"
+        },
+        "SortOrder":{
+          "shape":"InventorySortOrder",
+          "documentation":"<p>The sort direction. Defaults to DESCENDING.</p>"
+        },
+        "MaxResults":{
+          "shape":"SearchInventoryInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of certificates to return, 1 to 100. Defaults to 25.</p>"
+        },
+        "NextToken":{
+          "shape":"SearchInventoryInputNextTokenString",
+          "documentation":"<p>The NextToken from the previous response, to read the next page.</p>"
+        }
+      }
+    },
+    "SearchInventoryInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "SearchInventoryInputNextTokenString":{
+      "type":"string",
+      "max":2048,
+      "min":1
+    },
+    "SearchInventoryOutput":{
+      "type":"structure",
+      "required":[
+        "Certificates",
+        "TotalCount",
+        "TotalCountRelation"
+      ],
+      "members":{
+        "Certificates":{
+          "shape":"InventoryCertificateList",
+          "documentation":"<p>The certificates on this page, in the requested order.</p>"
+        },
+        "NextToken":{
+          "shape":"String",
+          "documentation":"<p>Pass this value as NextToken to read the next page. Absent on the last page.</p>"
+        },
+        "TotalCount":{
+          "shape":"Long",
+          "documentation":"<p>How many certificates match the filter in total, not only on this page. Counted when each page is read, so it can change between pages if the inventory changes.</p>"
+        },
+        "TotalCountRelation":{
+          "shape":"TotalCountRelation",
+          "documentation":"<p>Whether TotalCount is exact or a lower bound.</p>"
+        }
+      }
+    },
     "SearchMaxResults":{
       "type":"integer",
       "box":true,
@@ -3694,6 +6482,29 @@
       "max":59,
       "min":2,
       "pattern":"[0-9a-f]{2}(:[0-9a-f]{2}){1,19}"
+    },
+    "SeriesFindingContext":{
+      "type":"structure",
+      "required":[
+        "CertificateArn",
+        "AccountId",
+        "Region"
+      ],
+      "members":{
+        "CertificateArn":{
+          "shape":"MemberCertificateArn",
+          "documentation":"<p>The ARN of the ACM certificate.</p>"
+        },
+        "AccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The account that holds the ACM certificate.</p>"
+        },
+        "Region":{
+          "shape":"Region",
+          "documentation":"<p>The Region of the ACM certificate.</p>"
+        }
+      },
+      "documentation":"<p>The ACM certificate a finding was evaluated on.</p>"
     },
     "ServiceErrorMessage":{"type":"string"},
     "ServiceQuotaExceededException":{
@@ -3707,6 +6518,17 @@
     "SortBy":{
       "type":"string",
       "enum":["CREATED_AT"]
+    },
+    "SortField":{
+      "type":"string",
+      "documentation":"<p>The field search results are sorted by. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "NOT_AFTER",
+        "NOT_BEFORE",
+        "USAGE_COUNT",
+        "SUBJECT",
+        "HIGHEST_FINDING_SEVERITY"
+      ]
     },
     "SortOrder":{
       "type":"string",
@@ -3726,6 +6548,13 @@
       },
       "documentation":"<p>Filters certificates by subject alternative name attributes.</p>",
       "union":true
+    },
+    "SubjectAlternativeNameList":{
+      "type":"list",
+      "member":{"shape":"String"},
+      "documentation":"<p>Subject alternative names, up to 1,000.</p>",
+      "max":1000,
+      "min":0
     },
     "SubjectFilter":{
       "type":"structure",
@@ -3864,6 +6693,14 @@
       "documentation":"<p>The request contains too many tags. Try the request again with fewer tags.</p>",
       "exception":true
     },
+    "TotalCountRelation":{
+      "type":"string",
+      "documentation":"<p>Whether a total count is exact or a lower bound. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "EXACT",
+        "AT_LEAST"
+      ]
+    },
     "UntagResourceRequest":{
       "type":"structure",
       "required":[
@@ -3934,6 +6771,49 @@
         }
       }
     },
+    "UpdateMemberCertificateAuthorityInput":{
+      "type":"structure",
+      "required":["CertificateAuthorityArn"],
+      "members":{
+        "CertificateAuthorityArn":{
+          "shape":"MemberCertificateAuthorityArn",
+          "documentation":"<p>The ARN of the certificate authority to update.</p>"
+        },
+        "Status":{
+          "shape":"PrivateCaCertificateAuthorityStatus",
+          "documentation":"<p>The status to set. If you omit it, the status is unchanged. AWS Private Certificate Authority (AWS Private CA) decides which values it accepts; see UpdateCertificateAuthority in the AWS Private CA API Reference.</p>"
+        },
+        "RevocationConfiguration":{
+          "shape":"PrivateCaRevocationConfiguration",
+          "documentation":"<p>The revocation configuration to set. If you omit it, the configuration is unchanged.</p>"
+        }
+      }
+    },
+    "UpdateMemberCertificateAuthorityOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "UpdateMemberCertificateOptionsInput":{
+      "type":"structure",
+      "required":[
+        "CertificateArn",
+        "Options"
+      ],
+      "members":{
+        "CertificateArn":{
+          "shape":"MemberCertificateArn",
+          "documentation":"<p>The ARN of the certificate to update.</p>"
+        },
+        "Options":{
+          "shape":"AcmCertificateOptions",
+          "documentation":"<p>The options to set. Set at least one. An option you omit is not sent to ACM, so it is unchanged.</p>"
+        }
+      }
+    },
+    "UpdateMemberCertificateOptionsOutput":{
+      "type":"structure",
+      "members":{}
+    },
     "UpdateStatus":{
       "type":"string",
       "documentation":"<p>The status of a certificate update. Possible values:</p> <ul> <li> <p> <code>PENDING_DOMAIN_VALIDATION</code> – The update is waiting for domain validation to complete.</p> </li> <li> <p> <code>SUCCESS</code> – The update completed successfully.</p> </li> <li> <p> <code>FAILED</code> – The update failed.</p> </li> </ul>",
@@ -3973,6 +6853,29 @@
       "type":"string",
       "documentation":"<p>The type of certificate update. Valid values:</p> <ul> <li> <p> <code>DOMAIN_VALIDATION_METHOD</code> – A change to the domain validation method for the certificate.</p> </li> </ul>",
       "enum":["DOMAIN_VALIDATION_METHOD"]
+    },
+    "UsageTarget":{
+      "type":"structure",
+      "members":{
+        "Arn":{
+          "shape":"ResourceArn",
+          "documentation":"<p>The ARN of the resource the certificate is attached to, such as a load balancer.</p>"
+        },
+        "ResourceIdentifier":{
+          "shape":"ResourceIdentifier",
+          "documentation":"<p>The type and identifier of a target that has no ARN.</p>"
+        }
+      },
+      "documentation":"<p>Where a certificate is used. Exactly one member is set.</p>",
+      "union":true
+    },
+    "UsageTargetResourceType":{
+      "type":"string",
+      "documentation":"<p>The type of a usage target that has no ARN. Values can be added; clients must accept values they do not know.</p>",
+      "enum":[
+        "HOST",
+        "EKS_POD"
+      ]
     },
     "ValidationChallenge":{
       "type":"structure",
@@ -4021,6 +6924,24 @@
         "DNS",
         "HTTP"
       ]
+    },
+    "ValidityWindow":{
+      "type":"structure",
+      "required":[
+        "NotBefore",
+        "NotAfter"
+      ],
+      "members":{
+        "NotBefore":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start of the validity period.</p>"
+        },
+        "NotAfter":{
+          "shape":"Timestamp",
+          "documentation":"<p>The end of the validity period.</p>"
+        }
+      },
+      "documentation":"<p>When a certificate is valid.</p>"
     },
     "X509AttributeFilter":{
       "type":"structure",
@@ -4107,7 +7028,7 @@
   "documentation":"<p><fullname>Certificate Manager</fullname> <p>You can use Certificate Manager (ACM) to manage SSL/TLS certificates for your Amazon Web Services-based websites and applications. For more information about using ACM, see the <a href=\"https://docs.aws.amazon.com/acm/latest/userguide/\">Certificate Manager User Guide</a>.</p></p>",
   "clientContextParams":{
     "ServiceType":{
-      "documentation":"The service type: ACM or ACM-ACME. Injected via @staticContextParams.",
+      "documentation":"The service type: ACM, ACM-ACME or ACM-INVENTORY. Injected via @staticContextParams.",
       "type":"string"
     }
   }

@@ -3244,6 +3244,10 @@
         "remoteagentsigv4": {
           "shape": "RegisteredRemoteAgentSigV4Details",
           "documentation": "<p>Remote A2A agent-specific service details (SigV4 auth).</p>"
+        },
+        "agentspace": {
+          "shape": "RegisteredAgentSpaceServiceDetails",
+          "documentation": "<p>The registered AgentSpace service details. This member is present when the associated or registered service is of type AgentSpace.</p>"
         }
       },
       "documentation": "<p>Union of service-specific details for different service types.</p>",
@@ -3308,6 +3312,38 @@
       },
       "documentation": "<p>Represents a complete AgentSpace with all its properties, timestamps, encryption settings, and unique identifier.</p>"
     },
+    "AgentSpaceArn": {
+      "type": "string",
+      "max": 255,
+      "min": 1,
+      "pattern": "arn:(aws|aws-cn|aws-us-gov):aidevops:[a-z0-9-]+:\\d{12}:agentspace/[a-z0-9-]+"
+    },
+    "AgentSpaceConfiguration": {
+      "type": "structure",
+      "required": [
+        "targetAgentSpaceArn",
+        "relationshipType"
+      ],
+      "members": {
+        "targetAgentSpaceArn": {
+          "shape": "AgentSpaceArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the target AgentSpace resource to associate.</p>"
+        },
+        "relationshipType": {
+          "shape": "AgentSpaceRelationshipType",
+          "documentation": "<p>The type of relationship to establish with the target AgentSpace.</p>"
+        },
+        "targetAgentSpaceName": {
+          "shape": "AgentSpaceName",
+          "documentation": "<p>The name of the target AgentSpace resource.</p>"
+        },
+        "targetAgentSpaceDescription": {
+          "shape": "Description",
+          "documentation": "<p>The description of the target AgentSpace resource.</p>"
+        }
+      },
+      "documentation": "<p>Configuration for linking this AgentSpace to another AgentSpace. Specify the target AgentSpace and the type of relationship to establish.</p>"
+    },
     "AgentSpaceId": {
       "type": "string",
       "documentation": "<p>Unique identifier for an agent space (allows alphanumeric characters and hyphens; 1-64 characters)</p>",
@@ -3350,6 +3386,28 @@
       "documentation": "<p>The preferences configured on an agent space, keyed by preference key. Each key must be a recognized preference key; unrecognized keys are rejected.</p>",
       "max": 25,
       "min": 0
+    },
+    "AgentSpaceRelationshipType": {
+      "type": "string",
+      "enum": [
+        "lead",
+        "member",
+        "dependency",
+        "consumer"
+      ]
+    },
+    "AgentSpaceServiceDetails": {
+      "type": "structure",
+      "required": [
+        "assumableRoleArn"
+      ],
+      "members": {
+        "assumableRoleArn": {
+          "shape": "RoleArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the IAM role that AWS DevOps Agent assumes as this AgentSpace's identity when it calls linked AgentSpaces.</p>"
+        }
+      },
+      "documentation": "<p>Contains the service details for an AgentSpace integration, including the role that AWS DevOps Agent assumes as this AgentSpace's identity when it calls linked AgentSpaces.</p>"
     },
     "ApiKeyValue": {
       "type": "string",
@@ -8376,7 +8434,8 @@
         "azureidentity",
         "mcpserversigv4",
         "remoteagent",
-        "remoteagentsigv4"
+        "remoteagentsigv4",
+        "agentspace"
       ]
     },
     "Priority": {
@@ -8800,6 +8859,19 @@
         }
       },
       "documentation": "<p>Output containing the service ID and any additional steps required for registration.</p>"
+    },
+    "RegisteredAgentSpaceServiceDetails": {
+      "type": "structure",
+      "required": [
+        "assumableRoleArn"
+      ],
+      "members": {
+        "assumableRoleArn": {
+          "shape": "RoleArn",
+          "documentation": "<p>The Amazon Resource Name (ARN) of the IAM role that AWS DevOps Agent assumes as this AgentSpace's identity when it calls linked AgentSpaces.</p>"
+        }
+      },
+      "documentation": "<p>Contains the configuration details for a service of type AgentSpace that has been registered.</p>"
     },
     "RegisteredAzureDevOpsServiceDetails": {
       "type": "structure",
@@ -9974,7 +10046,8 @@
         "azureidentity",
         "mcpserversigv4",
         "remoteagent",
-        "remoteagentsigv4"
+        "remoteagentsigv4",
+        "agentspace"
       ]
     },
     "ServiceConfiguration": {
@@ -10064,6 +10137,10 @@
           "shape": "MSTeamsConfiguration",
           "documentation": "<p>The configuration for connecting a Microsoft Teams team to the DevOps Agent service.</p>"
         },
+        "agentspace": {
+          "shape": "AgentSpaceConfiguration",
+          "documentation": "<p>The configuration for a service of type AgentSpace. Specify this configuration when associating or registering another AgentSpace as a service.</p>"
+        },
         "releaseManagement": {
           "shape": "ReleaseManagementConfiguration",
           "documentation": "<p>Release management network environment configuration</p>"
@@ -10130,6 +10207,10 @@
         "remoteagentsigv4": {
           "shape": "RemoteAgentSigV4ServiceDetails",
           "documentation": "<p>Remote A2A agent service details (SigV4 auth).</p>"
+        },
+        "agentspace": {
+          "shape": "AgentSpaceServiceDetails",
+          "documentation": "<p>The service-specific configuration details to use when registering a service of type AgentSpace.</p>"
         }
       },
       "documentation": "<p>Union of service-specific configuration details for service registration.</p>",

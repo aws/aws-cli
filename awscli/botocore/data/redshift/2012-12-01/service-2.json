@@ -998,7 +998,7 @@
         "shape":"AccountAttributeList",
         "resultWrapper":"DescribeAccountAttributesResult"
       },
-      "documentation":"<p>Returns a list of attributes attached to an account</p>"
+      "documentation":"<p>Returns the attributes and account-level settings of your Amazon Redshift account, grouped by functional area.</p>"
     },
     "DescribeAuthenticationProfiles":{
       "name":"DescribeAuthenticationProfiles",
@@ -1933,6 +1933,23 @@
       ],
       "documentation":"<p>List the Amazon Redshift Advisor recommendations for one or multiple Amazon Redshift clusters in an Amazon Web Services account.</p>"
     },
+    "ModifyAccountAttributes":{
+      "name":"ModifyAccountAttributes",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ModifyAccountAttributesMessage"},
+      "output":{
+        "shape":"ModifyAccountAttributesResult",
+        "resultWrapper":"ModifyAccountAttributesResult"
+      },
+      "errors":[
+        {"shape":"UnsupportedOperationFault"},
+        {"shape":"UnauthorizedOperation"}
+      ],
+      "documentation":"<p>Modifies the account-level settings for Amazon Redshift in the current Amazon Web Services Region. Account-level settings are the default for provisioned clusters and Redshift Serverless namespaces in the Region that don't override them.</p>"
+    },
     "ModifyAquaConfiguration":{
       "name":"ModifyAquaConfiguration",
       "http":{
@@ -2763,8 +2780,47 @@
         "AccountAttributes":{
           "shape":"AttributeList",
           "documentation":"<p>A list of attributes assigned to an account.</p>"
+        },
+        "IdentityConfiguration":{
+          "shape":"AccountIdentityConfiguration",
+          "documentation":"<p>The account-level identity configuration. Account-level settings are the default for provisioned clusters and Redshift Serverless namespaces in the Region that don't override them.</p>"
         }
       }
+    },
+    "AccountIdentityConfiguration":{
+      "type":"structure",
+      "members":{
+        "IdentityFederation":{
+          "shape":"AccountIdentityFederation",
+          "documentation":"<p>The account-level identity federation setting, which controls how a TIP for IAM federated user's login is handled.</p>"
+        },
+        "SystemRolesFederation":{
+          "shape":"AccountSystemRolesFederation",
+          "documentation":"<p>The account-level system roles federation setting, which controls the Amazon Redshift system-defined roles that an identity provider (IdP) group can grant.</p>"
+        }
+      },
+      "documentation":"<p>The account-level identity configuration for Amazon Redshift in the current Amazon Web Services Region. These settings are the default for provisioned clusters and Redshift Serverless namespaces in the Region that don't override them.</p>"
+    },
+    "AccountIdentityFederation":{
+      "type":"structure",
+      "required":["Mode"],
+      "members":{
+        "Mode":{
+          "shape":"IdentityFederationValue",
+          "documentation":"<p>The identity federation mode for the account, which determines how a TIP for IAM federated user's login is handled. This is the default mode for provisioned clusters and Redshift Serverless namespaces in the Region that don't override it.</p> <p>Default: <code>DEFAULT</code> </p> <p>Valid values are:</p> <ul> <li> <p> <code>DEFAULT</code> – Preserves existing IAM role-based access and records the IAM federated user's subject in <a href=\"https://docs.aws.amazon.com/redshift/latest/dg/r_STL_CONNECTION_LOG.html\">STL_CONNECTION_LOG</a>. If the IAM role has no database user, the federated user logs in as the database user with the same name, which is created if it doesn't exist. The login fails if that database user exists but is not enabled for federation. Does not associate IdP groups with database roles.</p> </li> <li> <p> <code>FEDERATED</code> – Logs the IAM federated user in as the database user with the same name, or creates that user if none exists. Does not associate IdP groups with database roles.</p> </li> <li> <p> <code>FEDERATED_WITH_GROUPS</code> – Everything in <code>FEDERATED</code>. In addition, associates each IdP group with the existing database role with the same name. Associates a group with a system-defined role only if the system roles federation setting allows it.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The account-level identity federation setting for Amazon Redshift in the current Amazon Web Services Region, which controls how a TIP for IAM federated user's login is handled. This is the default for provisioned clusters and Redshift Serverless namespaces in the Region that don't override it.</p>"
+    },
+    "AccountSystemRolesFederation":{
+      "type":"structure",
+      "members":{
+        "Roles":{
+          "shape":"SystemRoleNameList",
+          "documentation":"<p>The Amazon Redshift system-defined roles that an identity provider (IdP) group can grant to a TIP for IAM federated user with groups. An empty list means no system-defined roles. For the available roles, see <a href=\"https://docs.aws.amazon.com/redshift/latest/dg/r_roles-default.html\">System-defined roles</a> in the Amazon Redshift Database Developer Guide.</p> <p>Default: no system-defined roles</p>"
+        }
+      },
+      "documentation":"<p>The account-level system roles federation setting for Amazon Redshift in the current Amazon Web Services Region, which controls the Amazon Redshift system-defined roles that an identity provider (IdP) group can grant to a TIP for IAM federated user with groups. This is the default for provisioned clusters and Redshift Serverless namespaces in the Region that don't override it.</p>"
     },
     "AccountWithRestoreAccess":{
       "type":"structure",
@@ -3305,6 +3361,10 @@
         "ClusterIdentifier":{
           "shape":"String",
           "documentation":"<p>The unique identifier of the cluster.</p>"
+        },
+        "IdentityConfiguration":{
+          "shape":"IdentityConfiguration",
+          "documentation":"<p>The identity configuration of the cluster.</p>"
         },
         "NodeType":{
           "shape":"String",
@@ -4492,6 +4552,10 @@
         "ExtraComputeForAutomaticOptimization":{
           "shape":"BooleanOptional",
           "documentation":"<p>If <code>true</code>, allocates additional compute resources for running automatic optimization operations.</p> <p>Default: false</p>"
+        },
+        "IdentityConfiguration":{
+          "shape":"IdentityConfiguration",
+          "documentation":"<p>The identity configuration for the cluster.</p>"
         }
       },
       "documentation":"<p/>"
@@ -7804,6 +7868,42 @@
       "min":1,
       "pattern":"[\\w+=,.@-]+"
     },
+    "IdentityConfiguration":{
+      "type":"structure",
+      "members":{
+        "IdentityFederation":{
+          "shape":"IdentityFederationSetting",
+          "documentation":"<p>The identity federation setting for the cluster, which controls how a TIP for IAM federated user's login is handled.</p>"
+        },
+        "SystemRolesFederation":{
+          "shape":"SystemRolesFederationSetting",
+          "documentation":"<p>The system roles federation setting for the cluster, which controls the Amazon Redshift system-defined roles that an identity provider (IdP) group can grant.</p>"
+        }
+      },
+      "documentation":"<p>The identity configuration of a cluster.</p>"
+    },
+    "IdentityFederationSetting":{
+      "type":"structure",
+      "members":{
+        "Mode":{
+          "shape":"IdentityFederationValue",
+          "documentation":"<p>The identity federation mode for the cluster, which determines how a TIP for IAM federated user's login is handled.</p> <p>Valid values are:</p> <ul> <li> <p> <code>DEFAULT</code> – Preserves existing IAM role-based access and records the IAM federated user's subject in <a href=\"https://docs.aws.amazon.com/redshift/latest/dg/r_STL_CONNECTION_LOG.html\">STL_CONNECTION_LOG</a>. If the IAM role has no database user, the federated user logs in as the database user with the same name, which is created if it doesn't exist. The login fails if that database user exists but is not enabled for federation. Does not associate IdP groups with database roles.</p> </li> <li> <p> <code>FEDERATED</code> – Logs the IAM federated user in as the database user with the same name, or creates that user if none exists. Does not associate IdP groups with database roles.</p> </li> <li> <p> <code>FEDERATED_WITH_GROUPS</code> – Everything in <code>FEDERATED</code>. In addition, associates each IdP group with the existing database role with the same name. Associates a group with a system-defined role only if the system roles federation setting allows it.</p> </li> </ul>"
+        },
+        "Inherited":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Whether the identity federation mode is inherited from the account. If <code>false</code>, the account-level mode is overridden for this cluster.</p>"
+        }
+      },
+      "documentation":"<p>The identity federation setting for a cluster, which controls how a TIP for IAM federated user's login is handled, and whether it is inherited from the account.</p>"
+    },
+    "IdentityFederationValue":{
+      "type":"string",
+      "enum":[
+        "DEFAULT",
+        "FEDERATED",
+        "FEDERATED_WITH_GROUPS"
+      ]
+    },
     "IdentityNamespaceString":{
       "type":"string",
       "max":127,
@@ -8668,6 +8768,26 @@
         "high-performance"
       ]
     },
+    "ModifyAccountAttributesMessage":{
+      "type":"structure",
+      "members":{
+        "IdentityConfiguration":{
+          "shape":"AccountIdentityConfiguration",
+          "documentation":"<p>The identity configuration to apply to the account.</p>"
+        }
+      },
+      "documentation":"<p>The account-level settings to change.</p>"
+    },
+    "ModifyAccountAttributesResult":{
+      "type":"structure",
+      "members":{
+        "IdentityConfiguration":{
+          "shape":"AccountIdentityConfiguration",
+          "documentation":"<p>The account's identity configuration after the change.</p>"
+        }
+      },
+      "documentation":"<p>The account-level settings after the change.</p>"
+    },
     "ModifyAquaInputMessage":{
       "type":"structure",
       "required":["ClusterIdentifier"],
@@ -8839,7 +8959,7 @@
         },
         "MasterUserPassword":{
           "shape":"SensitiveString",
-          "documentation":"<p>The new password for the cluster admin user. This change is asynchronously applied as soon as possible. Between the time of the request and the completion of the request, the <code>MasterUserPassword</code> element exists in the <code>PendingModifiedValues</code> element of the operation response. </p> <p>You can't use <code>MasterUserPassword</code> if <code>ManageMasterPassword</code> is <code>true</code>.</p> <note> <p>Operations never return the password, so this operation provides a way to regain access to the admin user account for a cluster if the password is lost.</p> </note> <p>Default: Uses existing setting.</p> <p>Constraints:</p> <ul> <li> <p>Must be between 8 and 64 characters in length.</p> </li> <li> <p>Must contain at least one uppercase letter.</p> </li> <li> <p>Must contain at least one lowercase letter.</p> </li> <li> <p>Must contain one number.</p> </li> <li> <p>Can be any printable ASCII character (ASCII code 33-126) except <code>'</code> (single quote), <code>\"</code> (double quote), <code>\\</code>, <code>/</code>, or <code>@</code>.</p> </li> </ul>"
+          "documentation":"<p>The new password for the cluster admin user. This change is asynchronously applied as soon as possible. Between the time of the request and the completion of the request, the <code>MasterUserPassword</code> element exists in the <code>PendingModifiedValues</code> element of the operation response. </p> <p>You can't use <code>MasterUserPassword</code> if <code>ManageMasterPassword</code> is <code>true</code>.</p> <p>If your admin user account is locked, this operation also unlocks your account and resets the failed-login counter. This option is available only when account lockout security is enabled for the cluster.</p> <note> <p>Operations never return the password, so this operation provides a way to regain access to the admin user account for a cluster if the password is lost.</p> </note> <p>Default: Uses existing setting.</p> <p>Constraints:</p> <ul> <li> <p>Must be between 8 and 64 characters in length.</p> </li> <li> <p>Must contain at least one uppercase letter.</p> </li> <li> <p>Must contain at least one lowercase letter.</p> </li> <li> <p>Must contain one number.</p> </li> <li> <p>Can be any printable ASCII character (ASCII code 33-126) except <code>'</code> (single quote), <code>\"</code> (double quote), <code>\\</code>, <code>/</code>, or <code>@</code>.</p> </li> </ul>"
         },
         "ClusterParameterGroupName":{
           "shape":"String",
@@ -8932,6 +9052,10 @@
         "ExtraComputeForAutomaticOptimization":{
           "shape":"BooleanOptional",
           "documentation":"<p>If <code>true</code>, allocates additional compute resources for running automatic optimization operations.</p> <p>Default: false</p>"
+        },
+        "IdentityConfiguration":{
+          "shape":"IdentityConfiguration",
+          "documentation":"<p>The identity configuration for the cluster.</p>"
         }
       },
       "documentation":"<p/>"
@@ -10908,6 +11032,10 @@
         "RedshiftIdcApplicationArn":{
           "shape":"String",
           "documentation":"<p>The Amazon Resource Name (ARN) of the IAM Identity Center application used for enabling Amazon Web Services IAM Identity Center trusted identity propagation on a cluster enabled with Amazon Redshift federated permissions.</p>"
+        },
+        "IdentityConfiguration":{
+          "shape":"IdentityConfiguration",
+          "documentation":"<p>The identity configuration for the restored cluster.</p>"
         }
       },
       "documentation":"<p/>"
@@ -12105,6 +12233,35 @@
         "shape":"SupportedPlatform",
         "locationName":"SupportedPlatform"
       }
+    },
+    "SystemRoleName":{
+      "type":"string",
+      "documentation":"<p>An Amazon Redshift system-defined role name.</p>",
+      "max":64,
+      "min":1
+    },
+    "SystemRoleNameList":{
+      "type":"list",
+      "member":{
+        "shape":"SystemRoleName",
+        "locationName":"SystemRoleName"
+      },
+      "documentation":"<p>The Amazon Redshift system-defined roles that an identity provider (IdP) group can grant to a TIP for IAM federated user with groups.</p>",
+      "max":20
+    },
+    "SystemRolesFederationSetting":{
+      "type":"structure",
+      "members":{
+        "Roles":{
+          "shape":"SystemRoleNameList",
+          "documentation":"<p>The Amazon Redshift system-defined roles that an IdP group can grant to a TIP for IAM federated user with groups. An empty list means no system-defined roles. For the available roles, see <a href=\"https://docs.aws.amazon.com/redshift/latest/dg/r_roles-default.html\">System-defined roles</a> in the Amazon Redshift Database Developer Guide.</p>"
+        },
+        "Inherited":{
+          "shape":"BooleanOptional",
+          "documentation":"<p>Whether the system roles federation setting is inherited from the account. If <code>false</code>, the account-level setting is overridden for this cluster.</p>"
+        }
+      },
+      "documentation":"<p>The system roles federation setting for a cluster, which controls the Amazon Redshift system-defined roles that an identity provider (IdP) group can grant to a TIP for IAM federated user with groups, and whether it is inherited from the account.</p>"
     },
     "TStamp":{"type":"timestamp"},
     "TableLimitExceededFault":{

@@ -480,7 +480,14 @@ class BasicDocHandler(OperationDocumentEventHandler):
                 option_str = f"{argument.cli_name} <value> [<value>...]"
             else:
                 option_str = f'{argument.cli_name} <value>'
-            if not (argument.required or argument.positional_arg):
+            # Honor _DOCUMENT_AS_REQUIRED like the parent handler in
+            # clidocs.py does, so a flag documented as [required] under
+            # OPTIONS is not also shown as optional in the synopsis.
+            if not (
+                argument.required
+                or argument.positional_arg
+                or getattr(argument, '_DOCUMENT_AS_REQUIRED', False)
+            ):
                 option_str = f'[{option_str}]'
             doc.writeln(f'{option_str}')
 

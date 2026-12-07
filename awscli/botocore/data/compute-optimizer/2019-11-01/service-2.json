@@ -1112,7 +1112,8 @@
         "VolumeReadBytesPerSecond",
         "VolumeWriteBytesPerSecond",
         "VolumeIOPSExceeded",
-        "VolumeThroughputExceeded"
+        "VolumeThroughputExceeded",
+        "VolumeConsumedBytes"
       ]
     },
     "EBSSavingsEstimationMode":{
@@ -1152,7 +1153,7 @@
       "members":{
         "name":{
           "shape":"EBSMetricName",
-          "documentation":"<p>The name of the utilization metric.</p> <p>The following utilization metrics are available:</p> <ul> <li> <p> <code>VolumeReadOpsPerSecond</code> - The completed read operations per second from the volume in a specified period of time.</p> <p>Unit: Count</p> </li> <li> <p> <code>VolumeWriteOpsPerSecond</code> - The completed write operations per second to the volume in a specified period of time.</p> <p>Unit: Count</p> </li> <li> <p> <code>VolumeReadBytesPerSecond</code> - The bytes read per second from the volume in a specified period of time.</p> <p>Unit: Bytes</p> </li> <li> <p> <code>VolumeWriteBytesPerSecond</code> - The bytes written to the volume in a specified period of time.</p> <p>Unit: Bytes</p> </li> <li> <p> <code>VolumeIOPSExceeded</code> - Indicates whether the volume's provisioned IOPS performance was exceeded in a specified period of time. A value of <code>1</code> means the provisioned IOPS were exceeded; a value of <code>0</code> means they were not.</p> <p>Unit: None</p> </li> <li> <p> <code>VolumeThroughputExceeded</code> - Indicates whether the volume's provisioned throughput performance was exceeded in a specified period of time. A value of <code>1</code> means the provisioned throughput was exceeded; a value of <code>0</code> means it was not.</p> <p>Unit: None</p> </li> </ul>"
+          "documentation":"<p>The name of the utilization metric.</p> <p>The following utilization metrics are available:</p> <ul> <li> <p> <code>VolumeReadOpsPerSecond</code> - The completed read operations per second from the volume in a specified period of time.</p> <p>Unit: Count</p> </li> <li> <p> <code>VolumeWriteOpsPerSecond</code> - The completed write operations per second to the volume in a specified period of time.</p> <p>Unit: Count</p> </li> <li> <p> <code>VolumeReadBytesPerSecond</code> - The bytes read per second from the volume in a specified period of time.</p> <p>Unit: Bytes</p> </li> <li> <p> <code>VolumeWriteBytesPerSecond</code> - The bytes written to the volume in a specified period of time.</p> <p>Unit: Bytes</p> </li> <li> <p> <code>VolumeIOPSExceeded</code> - Indicates whether the volume's provisioned IOPS performance was exceeded in a specified period of time. A value of <code>1</code> means the provisioned IOPS were exceeded; a value of <code>0</code> means they were not.</p> <p>Unit: None</p> </li> <li> <p> <code>VolumeThroughputExceeded</code> - Indicates whether the volume's provisioned throughput performance was exceeded in a specified period of time. A value of <code>1</code> means the provisioned throughput was exceeded; a value of <code>0</code> means it was not.</p> <p>Unit: None</p> </li> <li> <p> <code>VolumeConsumedBytes</code> - The peak bytes consumed on the volume in a specified period of time.</p> <p>Unit: Bytes</p> </li> </ul>"
         },
         "statistic":{
           "shape":"MetricStatistic",
@@ -2083,7 +2084,8 @@
         "UtilizationMetricsDatabaseConnectionsSum",
         "Finding",
         "FindingDescription",
-        "Tags"
+        "Tags",
+        "UtilizationMetricsVolumeConsumedBytesMaximum"
       ]
     },
     "ExportableIdleFields":{
@@ -2371,7 +2373,8 @@
         "RecommendationOptionsSavingsOpportunityAfterDiscountsPercentage",
         "RecommendationOptionsEstimatedMonthlySavingsCurrencyAfterDiscounts",
         "RecommendationOptionsEstimatedMonthlySavingsValueAfterDiscounts",
-        "EffectiveRecommendationPreferencesLookBackPeriod"
+        "EffectiveRecommendationPreferencesLookBackPeriod",
+        "UtilizationMetricsVolumeConsumedBytesMaximum"
       ]
     },
     "ExportableVolumeFields":{
@@ -3262,7 +3265,8 @@
         "GetTypeCmds",
         "SetTypeCmds",
         "ElastiCacheProcessingUnits",
-        "CurrConnections"
+        "CurrConnections",
+        "VolumeConsumedBytes"
       ]
     },
     "IdleRecommendation":{
@@ -5539,7 +5543,7 @@
       "members":{
         "volumeType":{
           "shape":"VolumeType",
-          "documentation":"<p>The volume type.</p> <p>The volume types can be the following:</p> <ul> <li> <p>General Purpose SSD <code>gp2</code> and <code>gp3</code> </p> </li> <li> <p>Provisioned IOPS SSD <code>io1</code>, <code>io2</code>, and <code>io2 Block Express</code> </p> </li> <li> <p>Throughput Optimized HDD <code>st1</code> </p> </li> <li> <p>Cold HDD <code>sc1</code> </p> </li> <li> <p>Magnetic volumes <code>standard</code> </p> </li> </ul>"
+          "documentation":"<p>The volume type.</p> <p>The volume types can be the following:</p> <ul> <li> <p>General Purpose SSD <code>gp2</code>, <code>gp3</code>, and <code>gp3a</code> </p> </li> <li> <p>Provisioned IOPS SSD <code>io1</code>, <code>io2</code>, <code>io2 Block Express</code>, and <code>io2a</code> </p> </li> <li> <p>Throughput Optimized HDD <code>st1</code> </p> </li> <li> <p>Cold HDD <code>sc1</code> </p> </li> <li> <p>Magnetic volumes <code>standard</code> </p> </li> </ul>"
         },
         "volumeSize":{
           "shape":"VolumeSize",
@@ -5585,7 +5589,7 @@
         },
         "finding":{
           "shape":"EBSFinding",
-          "documentation":"<p>The finding classification of the volume.</p> <p>Findings for volumes include:</p> <ul> <li> <p> <b> <code>NotOptimized</code> </b>—A volume is considered not optimized when Compute Optimizer identifies a recommendation that can provide better performance for your workload.</p> </li> <li> <p> <b> <code>Optimized</code> </b>—An volume is considered optimized when Compute Optimizer determines that the volume is correctly provisioned to run your workload based on the chosen volume type. For optimized resources, Compute Optimizer might recommend a new generation volume type.</p> </li> </ul>"
+          "documentation":"<p>The finding classification of the volume.</p> <p>Findings for volumes include:</p> <ul> <li> <p> <code>NotOptimized</code> - A volume is considered not optimized when Compute Optimizer identifies a recommendation that can provide better performance or cost for your workload. If the top recommendation for a volume is <code>gp3a</code> or <code>io2a</code>, the finding is <code>NotOptimized</code>.</p> </li> <li> <p> <b> <code>Optimized</code> </b>—An volume is considered optimized when Compute Optimizer determines that the volume is correctly provisioned to run your workload based on the chosen volume type. For optimized resources, Compute Optimizer might recommend a new generation volume type.</p> </li> </ul>"
         },
         "utilizationMetrics":{
           "shape":"EBSUtilizationMetrics",

@@ -1374,6 +1374,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InternalServiceException"},
         {"shape":"InvalidInputException"},
+        {"shape":"ConflictException"},
         {"shape":"ConcurrentModificationException"},
         {"shape":"ThrottlingException"}
       ],
@@ -1554,7 +1555,7 @@
         {"shape":"InvalidInputException"},
         {"shape":"ConditionCheckFailureException"}
       ],
-      "documentation":"<p>Deletes a specified policy.</p>"
+      "documentation":"<p>Deletes a specified policy.</p> <p>To restrict who can delete the Data Catalog resource policy, use a <code>Deny</code> statement for <code>glue:DeleteResourcePolicy</code> in an identity-based policy or a service control policy (SCP), not in the Data Catalog resource policy. This prevents a resource policy from blocking its own removal.</p>"
     },
     "DeleteSchema":{
       "name":"DeleteSchema",
@@ -1933,6 +1934,22 @@
         {"shape":"FederationSourceRetryableException"}
       ],
       "documentation":"<p>The name of the Catalog to retrieve. This should be all lowercase.</p>"
+    },
+    "GetCatalogDiscovery":{
+      "name":"GetCatalogDiscovery",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetCatalogDiscoveryInput"},
+      "output":{"shape":"GetCatalogDiscoveryOutput"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Retrieves the catalog discovery mode for the Glue Data Catalog in your account, and any problems with the last change to it.</p>",
+      "readonly":true
     },
     "GetCatalogImportStatus":{
       "name":"GetCatalogImportStatus",
@@ -2651,6 +2668,24 @@
       ],
       "documentation":"<p>Retrieves all current job definitions.</p>"
     },
+    "GetLineageNode":{
+      "name":"GetLineageNode",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetLineageNodeRequest"},
+      "output":{"shape":"GetLineageNodeResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"EntityNotFoundException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"InvalidInputException"}
+      ],
+      "documentation":"<p>Retrieves a lineage node from the Glue Data Catalog, with the nodes immediately upstream and downstream of it. A node represents one dataset or one run in the lineage graph.</p>",
+      "readonly":true
+    },
     "GetMLTaskRun":{
       "name":"GetMLTaskRun",
       "http":{
@@ -3052,6 +3087,23 @@
       ],
       "documentation":"<p>Retrieves the system logs for an interactive session.</p>",
       "readonly":true
+    },
+    "GetSystemTable":{
+      "name":"GetSystemTable",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetSystemTableRequest"},
+      "output":{"shape":"GetSystemTableResponse"},
+      "errors":[
+        {"shape":"InvalidInputException"},
+        {"shape":"OperationNotSupportedException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"InternalServiceException"}
+      ],
+      "documentation":"<p>Retrieves the status and configuration of a single Glue system table for the account in the current Region.</p>"
     },
     "GetTable":{
       "name":"GetTable",
@@ -3956,6 +4008,24 @@
       ],
       "documentation":"<p>Modifies a Zero-ETL integration in the caller's account.</p>"
     },
+    "PostLineageEvent":{
+      "name":"PostLineageEvent",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"PostLineageEventRequest"},
+      "output":{"shape":"PostLineageEventResponse"},
+      "errors":[
+        {"shape":"AccessDeniedException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"InvalidInputException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ConflictException"},
+        {"shape":"ResourceNumberLimitExceededException"}
+      ],
+      "documentation":"<p>Publishes a lineage event to the Glue Data Catalog. The event describes a run and the datasets that it reads and writes. Glue uses the event to build the lineage graph that you retrieve with <code>GetLineageNode</code>.</p>"
+    },
     "PublishDataQualityResultV2":{
       "name":"PublishDataQualityResultV2",
       "http":{
@@ -4009,6 +4079,24 @@
         {"shape":"ThrottlingException"}
       ],
       "documentation":"<p>Attaches a form to an asset or an iterable form item in Glue Data Catalog. If an attachment with the same name already exists, it is overwritten.</p>"
+    },
+    "PutCatalogDiscovery":{
+      "name":"PutCatalogDiscovery",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"PutCatalogDiscoveryInput"},
+      "output":{"shape":"PutCatalogDiscoveryOutput"},
+      "errors":[
+        {"shape":"InvalidInputException"},
+        {"shape":"ConflictException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"InternalServiceException"},
+        {"shape":"ThrottlingException"}
+      ],
+      "documentation":"<p>Turns business context and search on or off for the Glue Data Catalog in your account. Set <code>Mode</code> to <code>OPTED_IN</code> to turn it on, or to <code>OPTED_OUT</code> to turn it off.</p> <p>A call with the mode that is already set has no effect, unless the last change failed. In that case the call runs the change again. If an earlier change is still in progress, the call fails with a <code>ConflictException</code>.</p>",
+      "idempotent":true
     },
     "PutDataCatalogEncryptionSettings":{
       "name":"PutDataCatalogEncryptionSettings",
@@ -5227,6 +5315,26 @@
       ],
       "documentation":"<p>Synchronizes a job to the source control repository. This operation takes the job artifacts from the Glue internal stores and makes a commit to the remote repository that is configured on the job.</p> <p>This API supports optional parameters which take in the repository information.</p>"
     },
+    "UpdateSystemTable":{
+      "name":"UpdateSystemTable",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateSystemTableRequest"},
+      "output":{"shape":"UpdateSystemTableResponse"},
+      "errors":[
+        {"shape":"InvalidInputException"},
+        {"shape":"ConcurrentModificationException"},
+        {"shape":"ResourceNumberLimitExceededException"},
+        {"shape":"OperationNotSupportedException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"OperationTimeoutException"},
+        {"shape":"InternalServiceException"}
+      ],
+      "documentation":"<p>Updates the status of a single Glue system table for the account in the current Region. Provisioning happens asynchronously; use <code>GetSystemTable</code> to retrieve the resulting state of the table.</p>"
+    },
     "UpdateTable":{
       "name":"UpdateTable",
       "http":{
@@ -5916,6 +6024,25 @@
       },
       "documentation":"<p>The export setting and current export state for asset metadata.</p>"
     },
+    "AssetsSyncConfiguration":{
+      "type":"structure",
+      "required":["Status"],
+      "members":{
+        "Status":{
+          "shape":"SyncStatus",
+          "documentation":"<p>Whether assets synchronization is <code>ENABLED</code> or <code>DISABLED</code>.</p>"
+        },
+        "RefreshIntervalMinutes":{
+          "shape":"SyncRefreshIntervalMinutes",
+          "documentation":"<p>How often assets are synchronized, in minutes. The minimum is 1440 (one day) and the maximum is 10080 (seven days).</p>"
+        },
+        "ManagedCrawlerDetails":{
+          "shape":"ManagedCrawlerDetails",
+          "documentation":"<p>Details of the managed crawler that performs assets synchronization.</p>"
+        }
+      },
+      "documentation":"<p>Configuration for synchronizing assets from the external data source.</p>"
+    },
     "AssociateGlossaryTermsRequest":{
       "type":"structure",
       "required":[
@@ -6090,6 +6217,10 @@
           "shape":"KmsKeyArn",
           "documentation":"<p>The Amazon Resource Name (ARN) of the KMS key used to encrypt sensitive authentication information. This key is used to protect credentials and other sensitive data stored within the authentication configuration.</p>"
         },
+        "CredentialBrokerProperties":{
+          "shape":"CredentialBrokerProperties",
+          "documentation":"<p>Credential broker settings used to obtain OAuth tokens for this connection.</p>"
+        },
         "OAuth2Properties":{
           "shape":"OAuth2Properties",
           "documentation":"<p>The properties for OAuth2 authentication.</p>"
@@ -6115,6 +6246,10 @@
         "KmsKeyArn":{
           "shape":"KmsKeyArn",
           "documentation":"<p>The ARN of the KMS key used to encrypt the connection. Only taken an as input in the request and stored in the Secret Manager.</p>"
+        },
+        "CredentialBrokerProperties":{
+          "shape":"CredentialBrokerProperties",
+          "documentation":"<p>Credential broker settings used to obtain OAuth tokens for this connection.</p>"
         },
         "BasicAuthenticationCredentials":{
           "shape":"BasicAuthenticationCredentials",
@@ -7569,6 +7704,41 @@
         }
       },
       "documentation":"<p>Specifies a Delta Lake data source that is registered in the Glue Data Catalog.</p>"
+    },
+    "CatalogDiscoveryError":{
+      "type":"structure",
+      "members":{
+        "ErrorCode":{
+          "shape":"CatalogDiscoveryErrorCode",
+          "documentation":"<p>The code that identifies the problem.</p>"
+        },
+        "ErrorMessage":{
+          "shape":"CatalogDiscoveryErrorMessage",
+          "documentation":"<p>A description of the problem.</p>"
+        }
+      },
+      "documentation":"<p>A problem with a change to the catalog discovery mode.</p>"
+    },
+    "CatalogDiscoveryErrorCode":{
+      "type":"string",
+      "max":128
+    },
+    "CatalogDiscoveryErrorMessage":{
+      "type":"string",
+      "max":1024
+    },
+    "CatalogDiscoveryErrors":{
+      "type":"list",
+      "member":{"shape":"CatalogDiscoveryError"},
+      "max":25
+    },
+    "CatalogDiscoveryMode":{
+      "type":"string",
+      "documentation":"<p>Whether business context and search is turned on for a Data Catalog.</p>",
+      "enum":[
+        "OPTED_IN",
+        "OPTED_OUT"
+      ]
     },
     "CatalogEncryptionMode":{
       "type":"string",
@@ -9147,6 +9317,11 @@
       "min":1,
       "pattern":"[a-zA-Z0-9_.-]+"
     },
+    "ConfigurationKey":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
     "ConfigurationMap":{
       "type":"map",
       "key":{"shape":"NameString"},
@@ -9180,6 +9355,11 @@
         "catalog",
         "table"
       ]
+    },
+    "ConfigurationValue":{
+      "type":"string",
+      "max":16384,
+      "min":1
     },
     "ConflictException":{
       "type":"structure",
@@ -10048,7 +10228,7 @@
           "documentation":"<p>The date and time on which the crawl ended.</p>"
         },
         "Summary":{
-          "shape":"NameString",
+          "shape":"CrawlerHistorySummary",
           "documentation":"<p>A run summary for the specific crawl in JSON. Contains the catalog tables and partitions that were added, updated, or deleted.</p>"
         },
         "ErrorMessage":{
@@ -10086,6 +10266,12 @@
         "FAILED",
         "STOPPED"
       ]
+    },
+    "CrawlerHistorySummary":{
+      "type":"string",
+      "max":1024,
+      "min":1,
+      "pattern":"[\\u0020-\\uD7FF\\uE000-\\uFFFD\\uD800\\uDC00-\\uDBFF\\uDFFF\\t]*"
     },
     "CrawlerLineageSettings":{
       "type":"string",
@@ -10132,6 +10318,18 @@
         "TablesDeleted":{
           "shape":"NonNegativeInteger",
           "documentation":"<p>The number of tables deleted by this crawler.</p>"
+        },
+        "AssetsCreated":{
+          "shape":"NonNegativeInteger",
+          "documentation":"<p>The number of assets created by this crawler.</p>"
+        },
+        "AssetsUpdated":{
+          "shape":"NonNegativeInteger",
+          "documentation":"<p>The number of assets updated by this crawler.</p>"
+        },
+        "AssetsDeleted":{
+          "shape":"NonNegativeInteger",
+          "documentation":"<p>The number of assets deleted by this crawler.</p>"
         }
       },
       "documentation":"<p>Metrics for a specified crawler.</p>"
@@ -10166,6 +10364,14 @@
       },
       "documentation":"<p>The specified crawler is not running.</p>",
       "exception":true
+    },
+    "CrawlerProvisioningStatus":{
+      "type":"string",
+      "enum":[
+        "PROVISIONING",
+        "PROVISIONED",
+        "FAILED"
+      ]
     },
     "CrawlerRunningException":{
       "type":"structure",
@@ -10236,6 +10442,10 @@
         "HudiTargets":{
           "shape":"HudiTargetList",
           "documentation":"<p>Specifies Apache Hudi data store targets.</p>"
+        },
+        "LineageTargets":{
+          "shape":"LineageTargetList",
+          "documentation":"<p>Specifies lineage targets.</p>"
         }
       },
       "documentation":"<p>Specifies data stores to crawl.</p>"
@@ -12054,6 +12264,24 @@
     },
     "CreatedAt":{"type":"timestamp"},
     "CreatedTimestamp":{"type":"string"},
+    "CredentialBrokerProperties":{
+      "type":"structure",
+      "members":{
+        "CredentialProviderArn":{
+          "shape":"CredentialProviderArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the credential broker OAuth credential provider used to obtain credentials for this connection.</p>"
+        },
+        "OAuth2GrantType":{
+          "shape":"OAuth2GrantType",
+          "documentation":"<p>The OAuth2 grant type the credential broker uses to obtain tokens. Must be one of <code>CLIENT_CREDENTIALS</code>, <code>TOKEN_EXCHANGE</code>, <code>JWT_BEARER</code>, or <code>AUTHORIZATION_CODE</code>.</p>"
+        },
+        "Scopes":{
+          "shape":"Scopes",
+          "documentation":"<p>The list of OAuth scopes requested from the credential broker. If omitted, the credential provider's default scopes are used.</p>"
+        }
+      },
+      "documentation":"<p>Credential broker settings used to obtain OAuth tokens for a connection.</p>"
+    },
     "CredentialKey":{
       "type":"string",
       "max":128,
@@ -12064,6 +12292,10 @@
       "key":{"shape":"CredentialKey"},
       "value":{"shape":"CredentialValue"},
       "sensitive":true
+    },
+    "CredentialProviderArn":{
+      "type":"string",
+      "pattern":"^arn:aws[a-z0-9-]*:credentialbroker:[a-z0-9-]{1,64}:[0-9]{12}:credentialproviderpool/[a-z0-9]{1,64}/credentialprovider/[a-z0-9]{1,64}$"
     },
     "CredentialValue":{
       "type":"string",
@@ -12859,6 +13091,30 @@
         "ON_DEMAND",
         "EVALUATION_CONFIG"
       ]
+    },
+    "DataQualityExport":{
+      "type":"structure",
+      "members":{
+        "S3TablesExport":{
+          "shape":"ExportSetting",
+          "documentation":"<p>Whether data quality results are exported to S3 Tables. Valid values are <code>ENABLED</code> and <code>DISABLED</code>.</p>"
+        }
+      },
+      "documentation":"<p>The export setting for data quality results.</p>"
+    },
+    "DataQualityExportResult":{
+      "type":"structure",
+      "members":{
+        "S3TablesExport":{
+          "shape":"ExportSetting",
+          "documentation":"<p>Whether data quality results are exported to S3 Tables. Valid values are <code>ENABLED</code> and <code>DISABLED</code>.</p>"
+        },
+        "S3TablesExportState":{
+          "shape":"S3TablesExportState",
+          "documentation":"<p>The current state of the data quality results export to S3 Tables. Data quality results are exported as they are produced, so this export has no <code>ENABLING</code> state.</p>"
+        }
+      },
+      "documentation":"<p>The export setting and current export state for data quality results.</p>"
     },
     "DataQualityFlagsEnabled":{
       "type":"map",
@@ -13982,6 +14238,10 @@
         "ItemId":{
           "shape":"ItemId",
           "documentation":"<p>The identifier of the item within the iterable form, if applicable.</p>"
+        },
+        "AttachmentName":{
+          "shape":"AttachmentName",
+          "documentation":"<p>The name of the attachment that was deleted.</p>"
         }
       }
     },
@@ -16067,6 +16327,10 @@
         "ConnectionType":{
           "shape":"NameString",
           "documentation":"<p>The type of connection used to access the federated catalog, specifying the protocol or method for connection to the external data source.</p>"
+        },
+        "SyncConfiguration":{
+          "shape":"SyncConfiguration",
+          "documentation":"<p>Configuration for synchronizing assets and lineage from the external data source into the federated catalog.</p>"
         }
       },
       "documentation":"<p>A catalog that points to an entity outside the Glue Data Catalog.</p>"
@@ -16663,6 +16927,8 @@
       "documentation":"<p>Specifies configuration properties for a Find Matches task run.</p>"
     },
     "FormContent":{"type":"string"},
+    "FormOutputContent":{"type":"string"},
+    "FormOutputTypeName":{"type":"string"},
     "FormTypeId":{
       "type":"string",
       "max":256,
@@ -16679,6 +16945,10 @@
         "Name":{
           "shape":"FormTypeName",
           "documentation":"<p>The name of the form type.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"UpdatedAt",
+          "documentation":"<p>The timestamp at which the form type was last updated. This value is not returned for built-in form types.</p>"
         }
       },
       "documentation":"<p>A summary of a form type.</p>"
@@ -16908,6 +17178,24 @@
           "documentation":"<p>A continuation token, if not all blueprint runs have been returned.</p>"
         }
       }
+    },
+    "GetCatalogDiscoveryInput":{
+      "type":"structure",
+      "members":{}
+    },
+    "GetCatalogDiscoveryOutput":{
+      "type":"structure",
+      "members":{
+        "Mode":{
+          "shape":"CatalogDiscoveryMode",
+          "documentation":"<p>Whether business context and search is turned on for the Data Catalog. Valid values are <code>OPTED_IN</code> and <code>OPTED_OUT</code>.</p>"
+        },
+        "Errors":{
+          "shape":"CatalogDiscoveryErrors",
+          "documentation":"<p>The problems with the last change to the catalog discovery mode. This includes the work that Glue runs in the background after the change. The list is empty when nothing failed.</p>"
+        }
+      },
+      "documentation":"<p>The catalog discovery mode returned by the <code>GetCatalogDiscovery</code> operation.</p>"
     },
     "GetCatalogImportStatusRequest":{
       "type":"structure",
@@ -17474,6 +17762,14 @@
         "Assets":{
           "shape":"AssetsExportResult",
           "documentation":"<p>The export setting and current export state for asset metadata.</p>"
+        },
+        "Lineage":{
+          "shape":"LineageExportResult",
+          "documentation":"<p>The export setting and current export state for lineage events.</p>"
+        },
+        "DataQuality":{
+          "shape":"DataQualityExportResult",
+          "documentation":"<p>The export setting and current export state for data quality results.</p>"
         }
       },
       "documentation":"<p>The export configuration returned by the <code>GetDataCatalogExportConfiguration</code> operation.</p>"
@@ -18219,6 +18515,10 @@
         "Schema":{
           "shape":"FormTypeSchema",
           "documentation":"<p>The Smithy IDL schema of the form type.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"UpdatedAt",
+          "documentation":"<p>The timestamp at which the form type was last updated. This value is not returned for built-in form types.</p>"
         }
       }
     },
@@ -18246,6 +18546,14 @@
         "Description":{
           "shape":"MetadataDescription",
           "documentation":"<p>The description of the glossary.</p>"
+        },
+        "CreatedAt":{
+          "shape":"CreatedAt",
+          "documentation":"<p>The timestamp at which the glossary was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"UpdatedAt",
+          "documentation":"<p>The timestamp at which the glossary was last updated.</p>"
         }
       }
     },
@@ -18281,6 +18589,14 @@
         "LongDescription":{
           "shape":"GlossaryTermLongDescription",
           "documentation":"<p>The long description of the glossary term.</p>"
+        },
+        "CreatedAt":{
+          "shape":"CreatedAt",
+          "documentation":"<p>The timestamp at which the glossary term was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"UpdatedAt",
+          "documentation":"<p>The timestamp at which the glossary term was last updated.</p>"
         }
       }
     },
@@ -18572,6 +18888,62 @@
           "documentation":"<p>A continuation token, if not all job definitions have yet been returned.</p>"
         }
       }
+    },
+    "GetLineageNodeRequest":{
+      "type":"structure",
+      "required":["Identifier"],
+      "members":{
+        "Identifier":{
+          "shape":"LineageNodeIdentifier",
+          "documentation":"<p>The identifier of the lineage node that you want to get. Both a lineage node identifier and the <code>SourceIdentifier</code> of the lineage node are supported.</p>"
+        }
+      }
+    },
+    "GetLineageNodeResponse":{
+      "type":"structure",
+      "required":[
+        "Id",
+        "TypeName"
+      ],
+      "members":{
+        "Id":{
+          "shape":"LineageNodeId",
+          "documentation":"<p>The ID of the lineage node.</p>"
+        },
+        "TypeName":{
+          "shape":"LineageNodeTypeName",
+          "documentation":"<p>The name of the type of the specified lineage node.</p>"
+        },
+        "SourceIdentifier":{
+          "shape":"LineageNodeSourceIdentifier",
+          "documentation":"<p>The source identifier of the lineage node, such as the ARN of a Data Catalog table.</p>"
+        },
+        "EventTimestamp":{
+          "shape":"LineageEventTimestamp",
+          "documentation":"<p>The timestamp of the event described in the lineage node.</p>"
+        },
+        "Name":{
+          "shape":"LineageNodeName",
+          "documentation":"<p>The name of the lineage node.</p>"
+        },
+        "Description":{
+          "shape":"MetadataDescription",
+          "documentation":"<p>The description of the lineage node.</p>"
+        },
+        "UpstreamNodes":{
+          "shape":"LineageNodeReferenceList",
+          "documentation":"<p>The upstream nodes of the specified lineage node.</p>"
+        },
+        "DownstreamNodes":{
+          "shape":"LineageNodeReferenceList",
+          "documentation":"<p>The downstream nodes of the specified lineage node.</p>"
+        },
+        "FormsOutput":{
+          "shape":"LineageFormList",
+          "documentation":"<p>The metadata of the specified lineage node, as a list of forms.</p>"
+        }
+      },
+      "documentation":"<p>The lineage node returned by the <code>GetLineageNode</code> operation.</p>"
     },
     "GetMLTaskRunRequest":{
       "type":"structure",
@@ -19494,6 +19866,45 @@
         }
       }
     },
+    "GetSystemTableRequest":{
+      "type":"structure",
+      "required":["SystemTableType"],
+      "members":{
+        "SystemTableType":{
+          "shape":"SystemTableType",
+          "documentation":"<p>The type of the system table to retrieve. Valid values are <code>GLUE_JOB_RUNS</code> and <code>GLUE_SESSIONS</code>.</p>"
+        }
+      }
+    },
+    "GetSystemTableResponse":{
+      "type":"structure",
+      "members":{
+        "SystemTableType":{
+          "shape":"SystemTableType",
+          "documentation":"<p>The type of the system table.</p>"
+        },
+        "Status":{
+          "shape":"GenericString",
+          "documentation":"<p>The current status of the system table. Valid values are:</p> <ul> <li> <p> <code>ENABLED</code> – The table has been enabled, but provisioning has not yet started.</p> </li> <li> <p> <code>IN_PROGRESS</code> – The table is being provisioned.</p> </li> <li> <p> <code>ACTIVE</code> – The table is provisioned and data is being published to it.</p> </li> <li> <p> <code>FAILED</code> – Provisioning failed. See <code>StatusDetails</code> for the reason.</p> </li> <li> <p> <code>INACTIVE</code> – The table is no longer receiving data.</p> </li> </ul>"
+        },
+        "TableArn":{
+          "shape":"ArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the system table. This field is not returned until the table has been provisioned.</p>"
+        },
+        "StatusDetails":{
+          "shape":"GenericString",
+          "documentation":"<p>Additional details about the status of the system table, such as the reason for a <code>FAILED</code> status.</p>"
+        },
+        "EncryptionConfiguration":{
+          "shape":"SystemTableEncryptionConfiguration",
+          "documentation":"<p>The encryption configuration of the system table.</p>"
+        },
+        "AdditionalConfiguration":{
+          "shape":"SystemTablesConfigurationMap",
+          "documentation":"<p>A map of additional configuration properties for the system table.</p>"
+        }
+      }
+    },
     "GetTableOptimizerRequest":{
       "type":"structure",
       "required":[
@@ -20280,6 +20691,14 @@
         "Description":{
           "shape":"MetadataDescription",
           "documentation":"<p>The description of the glossary.</p>"
+        },
+        "CreatedAt":{
+          "shape":"CreatedAt",
+          "documentation":"<p>The timestamp at which the glossary was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"UpdatedAt",
+          "documentation":"<p>The timestamp at which the glossary was last updated.</p>"
         }
       },
       "documentation":"<p>A summary of a business glossary.</p>"
@@ -20329,6 +20748,14 @@
         "ShortDescription":{
           "shape":"GlossaryTermShortDescription",
           "documentation":"<p>The short description of the glossary term.</p>"
+        },
+        "CreatedAt":{
+          "shape":"CreatedAt",
+          "documentation":"<p>The timestamp at which the glossary term was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"UpdatedAt",
+          "documentation":"<p>The timestamp at which the glossary term was last updated.</p>"
         }
       },
       "documentation":"<p>A summary of a glossary term.</p>"
@@ -23169,6 +23596,126 @@
       },
       "documentation":"<p>Specifies data lineage configuration settings for the crawler.</p>"
     },
+    "LineageEvent":{
+      "type":"string",
+      "max":300000,
+      "sensitive":true
+    },
+    "LineageEventTimestamp":{"type":"timestamp"},
+    "LineageExport":{
+      "type":"structure",
+      "members":{
+        "S3TablesExport":{
+          "shape":"ExportSetting",
+          "documentation":"<p>Whether lineage events are exported to S3 Tables. Valid values are <code>ENABLED</code> and <code>DISABLED</code>.</p>"
+        }
+      },
+      "documentation":"<p>The export setting for lineage events.</p>"
+    },
+    "LineageExportResult":{
+      "type":"structure",
+      "members":{
+        "S3TablesExport":{
+          "shape":"ExportSetting",
+          "documentation":"<p>Whether lineage events are exported to S3 Tables. Valid values are <code>ENABLED</code> and <code>DISABLED</code>.</p>"
+        },
+        "S3TablesExportState":{
+          "shape":"S3TablesExportState",
+          "documentation":"<p>The current state of the lineage events export to S3 Tables.</p>"
+        }
+      },
+      "documentation":"<p>The export setting and current export state for lineage events.</p>"
+    },
+    "LineageForm":{
+      "type":"structure",
+      "members":{
+        "TypeName":{
+          "shape":"FormOutputTypeName",
+          "documentation":"<p>The name of the metadata form type.</p>"
+        },
+        "Content":{
+          "shape":"FormOutputContent",
+          "documentation":"<p>The content of the metadata form, as a JSON string.</p>"
+        }
+      },
+      "documentation":"<p>The details of a metadata form on a lineage node.</p>"
+    },
+    "LineageFormList":{
+      "type":"list",
+      "member":{"shape":"LineageForm"}
+    },
+    "LineageNodeId":{
+      "type":"string",
+      "max":36,
+      "min":1
+    },
+    "LineageNodeIdentifier":{
+      "type":"string",
+      "max":2150,
+      "min":1
+    },
+    "LineageNodeName":{
+      "type":"string",
+      "max":256
+    },
+    "LineageNodeReference":{
+      "type":"structure",
+      "members":{
+        "Id":{
+          "shape":"LineageNodeId",
+          "documentation":"<p>The ID of the referenced lineage node.</p>"
+        }
+      },
+      "documentation":"<p>A reference to a lineage node, returned in the upstream and downstream node lists. Use its ID with <code>GetLineageNode</code> to retrieve the full node.</p>"
+    },
+    "LineageNodeReferenceList":{
+      "type":"list",
+      "member":{"shape":"LineageNodeReference"},
+      "max":250
+    },
+    "LineageNodeSourceIdentifier":{
+      "type":"string",
+      "max":2150
+    },
+    "LineageNodeTypeName":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "LineageSyncConfiguration":{
+      "type":"structure",
+      "required":["Status"],
+      "members":{
+        "Status":{
+          "shape":"SyncStatus",
+          "documentation":"<p>Whether lineage synchronization is <code>ENABLED</code> or <code>DISABLED</code>.</p>"
+        },
+        "RefreshIntervalMinutes":{
+          "shape":"SyncRefreshIntervalMinutes",
+          "documentation":"<p>How often lineage is synchronized, in minutes. The minimum is 1440 (one day) and the maximum is 10080 (seven days).</p>"
+        },
+        "ManagedCrawlerDetails":{
+          "shape":"ManagedCrawlerDetails",
+          "documentation":"<p>Details of the managed crawler that performs lineage synchronization.</p>"
+        }
+      },
+      "documentation":"<p>Configuration for synchronizing lineage from the external data source.</p>"
+    },
+    "LineageTarget":{
+      "type":"structure",
+      "required":["ConnectionName"],
+      "members":{
+        "ConnectionName":{
+          "shape":"ConnectionName",
+          "documentation":"<p>The name of the connection to use to connect to the lineage source.</p>"
+        }
+      },
+      "documentation":"<p>Specifies a lineage source from which the crawler synchronizes lineage.</p>"
+    },
+    "LineageTargetList":{
+      "type":"list",
+      "member":{"shape":"LineageTarget"}
+    },
     "ListAssetTypesRequest":{
       "type":"structure",
       "members":{
@@ -24510,6 +25057,25 @@
       "type":"string",
       "pattern":"^(Sun|Mon|Tue|Wed|Thu|Fri|Sat):([01]?[0-9]|2[0-3])$"
     },
+    "ManagedCrawlerDetails":{
+      "type":"structure",
+      "required":["Status"],
+      "members":{
+        "CrawlerArn":{
+          "shape":"ResourceArnString",
+          "documentation":"<p>The ARN of the managed crawler.</p>"
+        },
+        "Status":{
+          "shape":"CrawlerProvisioningStatus",
+          "documentation":"<p>The provisioning status of the managed crawler: <code>PROVISIONING</code>, <code>PROVISIONED</code>, or <code>FAILED</code>.</p>"
+        },
+        "Error":{
+          "shape":"ErrorDetail",
+          "documentation":"<p>The error that occurred when provisioning the managed crawler failed.</p>"
+        }
+      },
+      "documentation":"<p>Details of a crawler that Glue creates and manages to synchronize a federated catalog.</p>"
+    },
     "ManyInputs":{
       "type":"list",
       "member":{"shape":"NodeId"},
@@ -25300,7 +25866,8 @@
         "AUTHORIZATION_CODE",
         "CLIENT_CREDENTIALS",
         "JWT_BEARER",
-        "REFRESH_TOKEN"
+        "REFRESH_TOKEN",
+        "TOKEN_EXCHANGE"
       ]
     },
     "OAuth2Properties":{
@@ -26087,6 +26654,21 @@
       "box":true,
       "min":1
     },
+    "PostLineageEventRequest":{
+      "type":"structure",
+      "required":["Event"],
+      "members":{
+        "Event":{
+          "shape":"LineageEvent",
+          "documentation":"<p>The lineage event that you want to post, in OpenLineage format. Supported event types are run events and dataset events.</p>"
+        }
+      }
+    },
+    "PostLineageEventResponse":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The response of the <code>PostLineageEvent</code> operation. The operation returns no data.</p>"
+    },
     "PostgreSQLCatalogSource":{
       "type":"structure",
       "required":[
@@ -26618,11 +27200,38 @@
           "shape":"AttachmentName",
           "documentation":"<p>The name of the attachment.</p>"
         },
+        "Content":{
+          "shape":"FormContent",
+          "documentation":"<p>The JSON content of the form that was attached.</p>"
+        },
         "FormTypeId":{
           "shape":"FormTypeId",
           "documentation":"<p>The identifier of the form type for this attachment.</p>"
         }
       }
+    },
+    "PutCatalogDiscoveryInput":{
+      "type":"structure",
+      "members":{
+        "Mode":{
+          "shape":"CatalogDiscoveryMode",
+          "documentation":"<p>The catalog discovery mode to set. Valid values are <code>OPTED_IN</code> and <code>OPTED_OUT</code>. This field is required.</p>"
+        }
+      }
+    },
+    "PutCatalogDiscoveryOutput":{
+      "type":"structure",
+      "members":{
+        "Mode":{
+          "shape":"CatalogDiscoveryMode",
+          "documentation":"<p>The catalog discovery mode that is set.</p>"
+        },
+        "Errors":{
+          "shape":"CatalogDiscoveryErrors",
+          "documentation":"<p>The problems that occurred while Glue set up the change and that you can fix, such as a missing permission. The mode is still set. After you fix a problem, call <code>PutCatalogDiscovery</code> again with the same mode to run the setup again. The list is empty when nothing failed.</p>"
+        }
+      },
+      "documentation":"<p>The catalog discovery mode returned by the <code>PutCatalogDiscovery</code> operation.</p>"
     },
     "PutDataCatalogEncryptionSettingsRequest":{
       "type":"structure",
@@ -26657,6 +27266,14 @@
         "Assets":{
           "shape":"AssetsExport",
           "documentation":"<p>The export setting for asset metadata. Set <code>S3TablesExport</code> to <code>ENABLED</code> to start exporting asset metadata to S3 Tables, or to <code>DISABLED</code> to stop exporting.</p>"
+        },
+        "Lineage":{
+          "shape":"LineageExport",
+          "documentation":"<p>The export setting for lineage events. Set <code>S3TablesExport</code> to <code>ENABLED</code> to start exporting lineage events to the <code>lineage.events</code> table in the same <code>aws-catalog</code> table bucket and with the same encryption configuration as the catalog metadata export, or to <code>DISABLED</code> to stop exporting.</p>"
+        },
+        "DataQuality":{
+          "shape":"DataQualityExport",
+          "documentation":"<p>The export setting for data quality results. Set <code>S3TablesExport</code> to <code>ENABLED</code> to start exporting Glue Data Quality results to tables in the same <code>aws-catalog</code> table bucket and with the same encryption configuration as the catalog metadata export, or to <code>DISABLED</code> to stop exporting. Results produced before the export is enabled are not exported.</p>"
         }
       }
     },
@@ -26670,6 +27287,14 @@
         "Assets":{
           "shape":"AssetsExport",
           "documentation":"<p>The export setting for asset metadata.</p>"
+        },
+        "Lineage":{
+          "shape":"LineageExport",
+          "documentation":"<p>The export setting for lineage events.</p>"
+        },
+        "DataQuality":{
+          "shape":"DataQualityExport",
+          "documentation":"<p>The export setting for data quality results.</p>"
         }
       },
       "documentation":"<p>The export configuration returned by the <code>PutDataCatalogExportConfiguration</code> operation.</p>"
@@ -29131,6 +29756,17 @@
         "DELETING"
       ]
     },
+    "ScopeValue":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "Scopes":{
+      "type":"list",
+      "member":{"shape":"ScopeValue"},
+      "max":20,
+      "min":1
+    },
     "ScriptLocationString":{
       "type":"string",
       "max":400000
@@ -31416,6 +32052,64 @@
       },
       "documentation":"<p>A structure specifying the dialect and dialect version used by the query engine.</p>"
     },
+    "SyncConfiguration":{
+      "type":"structure",
+      "required":["RoleArn"],
+      "members":{
+        "RoleArn":{
+          "shape":"IAMRoleArn",
+          "documentation":"<p>The ARN of the IAM role that Glue assumes to synchronize the federated catalog.</p>"
+        },
+        "AssetsSyncConfiguration":{
+          "shape":"AssetsSyncConfiguration",
+          "documentation":"<p>Configuration for synchronizing assets, such as databases and tables.</p>"
+        },
+        "LineageSyncConfiguration":{
+          "shape":"LineageSyncConfiguration",
+          "documentation":"<p>Configuration for synchronizing lineage.</p>"
+        }
+      },
+      "documentation":"<p>Configures how a federated catalog is kept in sync with its external data source.</p>"
+    },
+    "SyncRefreshIntervalMinutes":{
+      "type":"integer",
+      "box":true,
+      "max":10080,
+      "min":1440
+    },
+    "SyncStatus":{
+      "type":"string",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "SystemTableEncryptionConfiguration":{
+      "type":"structure",
+      "required":["EncryptionType"],
+      "members":{
+        "EncryptionType":{
+          "shape":"GenericString",
+          "documentation":"<p>The type of encryption to use for the system table. Valid values are <code>SSE_S3</code> and <code>SSE_KMS</code>.</p>"
+        },
+        "KmsKeyArn":{
+          "shape":"ArnString",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the KMS key used to encrypt the system table. This field is required when <code>EncryptionType</code> is <code>SSE_KMS</code>, and must not be specified when <code>EncryptionType</code> is <code>SSE_S3</code>.</p>"
+        }
+      },
+      "documentation":"<p>Specifies the encryption configuration for an Glue system table.</p>"
+    },
+    "SystemTableType":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "SystemTablesConfigurationMap":{
+      "type":"map",
+      "key":{"shape":"ConfigurationKey"},
+      "value":{"shape":"ConfigurationValue"},
+      "max":100
+    },
     "Table":{
       "type":"structure",
       "required":["Name"],
@@ -31530,6 +32224,11 @@
         }
       },
       "documentation":"<p>Represents a collection of related data organized in columns and rows.</p>"
+    },
+    "TableAction":{
+      "type":"string",
+      "max":1024,
+      "min":1
     },
     "TableAttributes":{
       "type":"string",
@@ -33907,6 +34606,35 @@
         }
       }
     },
+    "UpdateSystemTableRequest":{
+      "type":"structure",
+      "required":[
+        "SystemTableType",
+        "Action"
+      ],
+      "members":{
+        "SystemTableType":{
+          "shape":"SystemTableType",
+          "documentation":"<p>The type of the system table to update. Valid values are <code>GLUE_JOB_RUNS</code> and <code>GLUE_SESSIONS</code>.</p>"
+        },
+        "Action":{
+          "shape":"TableAction",
+          "documentation":"<p>The action to perform on the system table. Valid values are <code>ENABLE</code> and <code>DISABLE</code>.</p>"
+        },
+        "EncryptionConfiguration":{
+          "shape":"SystemTableEncryptionConfiguration",
+          "documentation":"<p>The encryption configuration to apply to the system table. This field is valid only when <code>Action</code> is <code>ENABLE</code>. If you don't specify it, the table is encrypted using <code>SSE_S3</code>.</p>"
+        },
+        "AdditionalConfiguration":{
+          "shape":"SystemTablesConfigurationMap",
+          "documentation":"<p>A map of additional configuration properties to apply to the system table.</p>"
+        }
+      }
+    },
+    "UpdateSystemTableResponse":{
+      "type":"structure",
+      "members":{}
+    },
     "UpdateTableOptimizerRequest":{
       "type":"structure",
       "required":[
@@ -34613,7 +35341,17 @@
         "R.1X",
         "R.2X",
         "R.4X",
-        "R.8X"
+        "R.8X",
+        "G.1X.GRAVITON",
+        "G.2X.GRAVITON",
+        "G.4X.GRAVITON",
+        "G.8X.GRAVITON",
+        "G.12X.GRAVITON",
+        "G.16X.GRAVITON",
+        "R.1X.GRAVITON",
+        "R.2X.GRAVITON",
+        "R.4X.GRAVITON",
+        "R.8X.GRAVITON"
       ]
     },
     "Workflow":{

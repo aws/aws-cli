@@ -34,6 +34,7 @@ class ModelIndexer:
         'signup',
         'agent-toolkit',
         'update',
+        'amplifygen3',
     ]
 
     _CREATE_CMD_TABLE = """\

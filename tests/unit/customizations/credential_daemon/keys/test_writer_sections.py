@@ -30,7 +30,19 @@ class TestSectionAsWritten:
         assert written(tmp_path, text) == WrittenSection(
             ('AWS_ACCESS_KEY_ID', 'aws_secret_access_key', 's3'),
             ('region',),
+            ('s3',),
         )
+
+    @pytest.mark.parametrize(
+        'wrapped', ['  rest\n', '  rest==\n', '\n  rest\n', '  # c\n  rest\n']
+    )
+    def test_a_value_on_more_lines_is_continued(self, tmp_path, wrapped):
+        text = f'[dev]\naws_session_token = first\n{wrapped}region = x\n'
+        assert written(tmp_path, text).continued == ('aws_session_token',)
+
+    def test_comments_and_blank_lines_dont_continue(self, tmp_path):
+        text = '[dev]\naws_session_token = t\n\n  # note\nregion = x\n'
+        assert written(tmp_path, text).continued == ()
 
     @pytest.mark.parametrize(
         'text, section',
@@ -84,6 +96,15 @@ class TestLeaves:
         section = WrittenSection(KEYS + ('s3',), ('aws_access_key_id',))
         assert section.leaves(KEYS)
         assert section.not_lowercase(KEYS) == ()
+
+    def test_a_key_whose_value_goes_on_to_another_line(self):
+        # The writer would remove only the key's own line.
+        section = WrittenSection(KEYS, (), ('aws_access_key_id',))
+        assert section.leaves(KEYS)
+
+    def test_other_continued_names_dont_count(self):
+        section = WrittenSection(KEYS + ('s3',), ('region',), ('s3',))
+        assert not section.leaves(KEYS)
 
     def test_other_indented_names_dont_count(self):
         # Such as AWS_ACCESS_KEY_ID under s3 =: the writer leaves it, and

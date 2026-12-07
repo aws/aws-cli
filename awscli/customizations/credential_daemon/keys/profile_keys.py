@@ -284,9 +284,10 @@ def _from_files(profile_name, files, paths, check_writer=True):
 def _uneditable(facts):
     # The file whose section has the pair a store would remove (the used
     # pair, as deletion.plan removes it), if the writer would leave one of
-    # its names: a header it doesn't edit, a name not in lowercase, or a
-    # name on an indented line. The storage question then doesn't say
-    # they'll be removed (deletion.removed_section).
+    # its names or part of a value: a header it doesn't edit, a name not
+    # in lowercase, a name on an indented line, or a value that goes on to
+    # an indented line. The storage question then doesn't say they'll be
+    # removed (deletion.removed_section).
     pair = facts.used_pair
     if pair is None:
         return frozenset()

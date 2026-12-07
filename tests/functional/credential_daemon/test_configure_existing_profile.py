@@ -1424,6 +1424,39 @@ class TestRemovalChecks:
         assert "can't edit that section" in run.err
         assert read(home, 'credentials') == f'  [dev]\n{OLD_PAIR}'
 
+    @pytest.mark.parametrize(
+        'wrapped',
+        [
+            # A line with no =, which the session can't parse once the
+            # key's own line is gone.
+            '  ZXIQoJb3JpZ2lu\n',
+            # A line ending in ==, which the session would read as a
+            # junk option.
+            '  ZXIQoJb3JpZ2lu==\n',
+            # After a blank line, still the token's next line.
+            '\n  ZXIQoJb3JpZ2lu\n',
+        ],
+    )
+    def test_a_wrapped_token_keeps_the_keys(self, fake, home, capsys, wrapped):
+        # The writer removes only the token's own line and would leave the
+        # rest of the token behind.
+        old = f'[dev]\n{OLD_PAIR}aws_session_token = IQoJb3JpZ2lu\n{wrapped}'
+        other = '[other]\nregion = us-west-2\n'
+        write(home, 'credentials', old + other)
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 1
+        # The question doesn't say they'll be removed.
+        assert run.question == QUESTION_START + QUESTION_END
+        assert run.err.endswith(
+            "The old keys in ~/.aws/credentials [dev] couldn't be removed: "
+            "the AWS CLI can't edit that section as it's written. Remove "
+            'them from that section yourself.\n'
+        )
+        assert read(home, 'credentials') == old + other
+        assert Session(profile='other').get_scoped_config() == {
+            'region': 'us-west-2'
+        }
+
     def test_a_source_profile_added_during_the_question_keeps_the_keys(
         self, fake, home, capsys
     ):

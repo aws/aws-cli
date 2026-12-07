@@ -12,20 +12,26 @@ from awscli.customizations.configure.writer import ConfigFileWriter
 @dataclass(frozen=True)
 class WrittenSection:
     """The key names in a section as written: ``names`` on lines of their
-    own, and ``nested`` on indented lines, such as ``region`` under
-    ``s3 =``, or a value's continuation line."""
+    own, ``nested`` on indented lines, such as ``region`` under ``s3 =``,
+    or a value's continuation line, and ``continued``, the ``names`` whose
+    value goes on to an indented line."""
 
     names: tuple
     nested: tuple = ()
+    continued: tuple = ()
 
     def leaves(self, names):
         """Whether removing ``names`` (lowercase) with the writer would
         leave one of them, or edit another line: a name written in another
         case, such as ``AWS_ACCESS_KEY_ID``, which the session reads as the
-        same key but the writer doesn't match, or a name on an indented
-        line, which the writer edits instead of the key's own line."""
-        return bool(self.not_lowercase(names)) or any(
-            name in names for name in self.nested
+        same key but the writer doesn't match, a name on an indented line,
+        which the writer edits instead of the key's own line, or a name
+        whose value goes on to an indented line, which the writer leaves
+        behind."""
+        return (
+            bool(self.not_lowercase(names))
+            or any(name in names for name in self.nested)
+            or any(name in names for name in self.continued)
         )
 
     def not_lowercase(self, names):
@@ -65,7 +71,7 @@ def section_as_written(path, section, writer=None):
     header = configparser.RawConfigParser.SECTCRE.match(line.strip())
     if not line.startswith('[') or header.group('header') != section:
         return None
-    names, nested = [], []
+    names, nested, continued = [], [], []
     for line in contents[start + 1 :]:
         if writer.SECTION_REGEX.search(line) is not None:
             if line[:1].isspace():
@@ -79,11 +85,19 @@ def section_as_written(path, section, writer=None):
                 # the key is dev's, and the writer can't reach it.
                 return None
             break
-        if line.strip().startswith(('#', ';')):
+        if not line.strip() or line.strip().startswith(('#', ';')):
             continue
+        if line[:1].isspace() and names and names[-1] not in continued:
+            # The session reads an indented line as the value's next line,
+            # and the writer removes only the key's own line. For example,
+            # a wrapped token
+            #   aws_session_token = IQoJb3JpZ2lu
+            #     ZXIQoJb3JpZ2lu
+            # would leave ZXIQoJb3JpZ2lu behind.
+            continued.append(names[-1])
         option = writer.OPTION_REGEX.search(line)
         if option is None:
             continue
         name = option.group('option')
         (nested if name[:1].isspace() else names).append(name.strip())
-    return WrittenSection(tuple(names), tuple(nested))
+    return WrittenSection(tuple(names), tuple(nested), tuple(continued))

@@ -131,12 +131,5 @@ def decide(target, mode=Mode()):
     return Decision(target, mode)
 
 
-def files_without_setting(target):
-    """Files for ``target``, decided without reading anything it holds:
-    for a command that always keeps credentials in files, whatever the
-    setting says (``aws signup``)."""
-    return Decision(target, Mode(), Storage.FILE, Source.DEFAULT)
-
-
 def _refused(target, mode, refusal):
     return Decision(target, mode, refusal=refusal)

@@ -92,6 +92,7 @@ from awscli.customizations.login.backends import (
     Leaving,
     SignInBackend,
     SignInResult,
+    creates_account,
 )
 from awscli.customizations.login.utils import (
     LoginType,
@@ -119,6 +120,11 @@ HOME_REGION_FIELD = 'home_region'
 # At most 63 characters, a host label, as botocore requires.
 _REGION_NAME = re.compile(r'(?=.{1,63}$)[a-z0-9]+(?:-[a-z0-9]+)+')
 
+# The aws login provider field that carries the OIDC prompt to Sign-In,
+# such as "create" for aws signup. A working name until the credential
+# daemon defines one.
+PROMPT_FIELD = 'prompt'
+
 
 class CredentialDaemonSignInHandler:
     """Answers the credential daemon's progress messages during a sign-in."""
@@ -128,8 +134,11 @@ class CredentialDaemonSignInHandler:
         remote,
         open_browser=None,
         read_input=None,
+        command='login',
     ):
         self._remote = remote
+        # The command's name, for the --remote error.
+        self._command = command
         self._open_browser = open_browser or open_browser_with_original_ld_path
         self._read_input = read_input or compat_input
 
@@ -139,10 +148,11 @@ class CredentialDaemonSignInHandler:
             if self._remote:
                 # A credential daemon without --remote ignores it and sends a
                 # URL that redirects to this host, so no code would come.
+                command = self._command
                 raise CredentialDaemonProtocolError(
                     error_msg='This version of the credential daemon '
-                    'doesn\'t support \'aws login --remote\'. Update it, or '
-                    'run \'aws login\' without --remote.'
+                    f'doesn\'t support \'aws {command} --remote\'. Update '
+                    f'it, or run \'aws {command}\' without --remote.'
                 )
             self._show_url(progress)
         elif kind == 'authorize_code':
@@ -283,7 +293,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
     def __init__(self, session, storage, client=None):
         super().__init__(session, client=client)
         self._storage = storage
-        # The command's name, for the access-key refusal's message.
+        # The command's name, for its refusals and the --remote error.
         self._command = 'login'
         self._left_in_credential_daemon = False
         # The sign-in this run made, for write_failed() and after_write().
@@ -417,27 +427,16 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         """Sign in to the credential daemon. Returns a ``SignInResult``
         whose values point the profile at the credential."""
         profile_name = request.profile_name
-        region = request.region
         sign_in_type = request.sign_in_type
         redirect_port = request.parsed_args.redirect_port
-        remote = sign_in_type is LoginType.CROSS_DEVICE
         if refuses_redirect_port(redirect_port, sign_in_type):
             raise redirect_port_refused_error()
         profile = self.profile_config(profile_name)
         stored = credential_daemon_value(profile_name, profile)
-        provider = {'type': 'aws_login', 'region': region}
-        if remote:
-            provider['remote'] = True
-        elif redirect_port is not None:
-            # The credential daemon listens for the browser's redirect.
-            provider['callback_port'] = redirect_port
+        provider = self._provider(request)
         client = self.client()
         old_session = profile.get('login_session')
-        # aws login names its credential after who signs in, as it names
-        # session files, so profiles signed in as one identity share it. The
-        # credential daemon picks the name after the sign-in. A name the CLI
-        # didn't make, such as one made with creds, is kept.
-        by_identity = stored is None or stored.startswith(LOGIN_TAG)
+        by_identity = self._naming(stored, request)
         with daemon_down_is_configuration_error():
             rows = self._listed
             self._listed = None
@@ -483,6 +482,40 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             profile_values=values,
             home_region=result_home_region(signed_in.result),
         )
+
+    def _provider(self, request):
+        """The aws login provider for ``request``'s ``credential/bootstrap``."""
+        provider = {'type': 'aws_login', 'region': request.region}
+        if request.sign_in_type is LoginType.CROSS_DEVICE:
+            provider['remote'] = True
+        elif request.parsed_args.redirect_port is not None:
+            # The credential daemon listens for the browser's redirect.
+            provider['callback_port'] = request.parsed_args.redirect_port
+        if request.authorize_prompt is not None:
+            # Sign-In reads it as the OIDC prompt, as the files sign-in
+            # sends it: aws signup sends "create", so the browser opens
+            # account creation instead of sign-in.
+            provider[PROMPT_FIELD] = request.authorize_prompt
+        return provider
+
+    @staticmethod
+    def _naming(stored, request):
+        """Whether the sign-in names its credential after who signs in,
+        rather than signing in to the name the profile stores."""
+        if creates_account(request):
+            # A new account is always another principal than any stored
+            # credential, so signing in to the stored name would be a
+            # replace that the credential daemon holds for approval, and
+            # running signup again after approving would create a second
+            # account. For example, on a profile with credential_daemon =
+            # custom, aws signup signs in to login.111122223333-root and
+            # asks before the profile changes to it.
+            return True
+        # aws login names its credential after who signs in, as it names
+        # session files, so profiles signed in as one identity share it. The
+        # credential daemon picks the name after the sign-in. A name the CLI
+        # didn't make, such as one made with creds, is kept.
+        return stored is None or stored.startswith(LOGIN_TAG)
 
     def _check_new_credential(
         self, client, profile_name, signed_in, old_session
@@ -740,6 +773,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         """
         handler = CredentialDaemonSignInHandler(
             remote=provider.get('remote', False),
+            command=self._command,
         )
         try:
             return client.bootstrap(provider, on_progress=handler, **naming)

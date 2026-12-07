@@ -62,7 +62,7 @@ class Choice:
         return self.decision.mode.kind
 
 
-def _in_a_terminal():
+def in_a_terminal():
     """Whether a person can see the question and answer it: it's written
     to stdout and read from stdin, so both are terminals, as for aws
     configure's region prompt."""
@@ -94,7 +94,7 @@ class CredentialStorage:
         session,
         credential_daemon_client=None,
         environ=None,
-        is_tty=_in_a_terminal,
+        is_tty=in_a_terminal,
         ask=yes_no_choice,
     ):
         self._session = session

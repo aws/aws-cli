@@ -109,6 +109,49 @@ class TestRefusedForAProfileInTheDaemon:
         monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'daemon')
         assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'])
 
+    @pytest.mark.parametrize('key', ['aws_access_key_id', 'aws_session_token'])
+    def test_saved_daemon_with_an_invalid_variable(
+        self, home, capsys, monkeypatch, key
+    ):
+        # A typo in the variable doesn't hide a saved daemon: the keys
+        # would go to the files of a profile tools read from the daemon
+        # once the typo is fixed. Refused with the typo, as aws configure
+        # and aws login refuse it.
+        (home / 'config').write_text(
+            '[profile dev]\ncredential_storage = daemon\n'
+        )
+        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'deamon')
+        before = files(home)
+        rc, err = configure_set(capsys, [key, 'AKIA'], 'dev')
+        assert rc == 253
+        assert err == (
+            '\naws: [ERROR]: An error occurred (Configuration): Invalid '
+            'value "deamon" for AWS_CREDENTIAL_STORAGE. Use "daemon" or '
+            '"file".\n'
+        )
+        assert files(home) == before
+
+    @pytest.mark.parametrize('profile', [None, 'default'])
+    def test_default_profile_saved_daemon_with_an_invalid_variable(
+        self, home, capsys, monkeypatch, profile
+    ):
+        (home / 'config').write_text(
+            '[default]\ncredential_storage = daemon\n'
+        )
+        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'deamon')
+        before = files(home)
+        rc, err = configure_set(capsys, ['aws_access_key_id', 'AKIA'], profile)
+        assert rc == 253
+        assert 'Invalid value "deamon" for AWS_CREDENTIAL_STORAGE' in err
+        assert files(home) == before
+
+    def test_pointer_wins_over_an_invalid_variable(
+        self, home, capsys, monkeypatch
+    ):
+        (home / 'config').write_text(POINTER + 'credential_storage = daemon\n')
+        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'deamon')
+        assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'])
+
     def test_pointer_wins_over_storage_file(self, home, capsys, monkeypatch):
         (home / 'config').write_text(POINTER + 'credential_storage = file\n')
         monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'file')
@@ -177,6 +220,27 @@ class TestWrittenAsBefore:
     )
     def test_profile_not_in_the_daemon(self, home, capsys, config):
         (home / 'config').write_text(config)
+        assert_written(home, capsys, ['aws_access_key_id', 'AKIA'])
+
+    @pytest.mark.parametrize(
+        'config',
+        [
+            '',
+            '[profile dev]\ncredential_storage = file\n',
+            # Tools use the files for an SSO profile with no account and no
+            # role, whatever it saves.
+            '[profile dev]\nsso_session = acme\ncredential_storage = daemon\n',
+            '[profile dev]\ncredential_storage = daemn\n',
+        ],
+    )
+    def test_invalid_variable_without_a_saved_daemon(
+        self, home, capsys, monkeypatch, config
+    ):
+        # The variable alone refuses nothing: aws configure set checks no
+        # setting's value, so a typo in it would otherwise refuse every
+        # files profile in that shell.
+        (home / 'config').write_text(config)
+        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'deamon')
         assert_written(home, capsys, ['aws_access_key_id', 'AKIA'])
 
     def test_variable_file_without_a_pointer(self, home, capsys, monkeypatch):

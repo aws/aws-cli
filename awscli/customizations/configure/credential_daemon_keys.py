@@ -59,6 +59,7 @@ from awscli.customizations.credential_daemon.messages import (
     other_case_reason,
     pointer_not_read_reason,
     profile_subject,
+    raise_if_refused,
     reread_failed_reason,
     still_there_reason,
     two_sections_reason,
@@ -69,6 +70,7 @@ from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
+from awscli.customizations.credential_daemon.storage.decide import decide
 from awscli.customizations.credential_daemon.storage.lines import (
     KeysNote,
     keys_note,
@@ -77,11 +79,15 @@ from awscli.customizations.credential_daemon.storage.lines import (
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_name,
-    decide_profile,
     profile_or_default,
+    read_target,
     refuse_shadowed_write,
 )
-from awscli.customizations.credential_daemon.storage.values import Storage
+from awscli.customizations.credential_daemon.storage.values import (
+    CREDENTIAL_STORAGE,
+    Storage,
+    parse_storage,
+)
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 
@@ -540,8 +546,8 @@ class KeysSet:
         # example, with [profile dev] credential_daemon = keys.dev, aws
         # configure set aws_access_key_id AKIA... --profile dev is refused,
         # and so it is with credential_storage = daemon and no pointer yet.
-        # A profile with no storage setting, or an invalid one, writes as
-        # before: aws configure set checks no setting's value.
+        # A profile with no storage setting, or an invalid saved one, writes
+        # as before: aws configure set checks no setting's value.
         pointer = credential_daemon_name(
             profile_name, self._session.full_config
         )
@@ -561,7 +567,15 @@ class KeysSet:
                     profile_name,
                 )
             )
-        decision = decide_profile(self._session, profile_name)
+        target = read_target(self._session, profile_name)
+        decision = decide(target)
+        if pointer.name is None and _hides_saved_daemon(target, decision):
+            # decide() stops at an invalid variable before it reads the
+            # setting. For example, with credential_storage = daemon in
+            # [profile dev] and AWS_CREDENTIAL_STORAGE=deamon, the key would
+            # go to ~/.aws/credentials, unused once the typo is fixed. So
+            # it's refused with the typo, as aws configure refuses it.
+            raise_if_refused(decision)
         if pointer.name is None and decision.storage is not Storage.DAEMON:
             return
         raise ConfigurationError(
@@ -570,6 +584,18 @@ class KeysSet:
                 profile_name,
             )
         )
+
+
+def _hides_saved_daemon(target, decision):
+    # Whether an invalid AWS_CREDENTIAL_STORAGE refused ``decision`` for a
+    # profile that saves credential_storage = daemon. Tools use the files
+    # for an SSO profile with no account and no role, whatever it saves.
+    if decision.refusal is None or target.env_raw is None:
+        return False
+    if target.saved_raw is None or target.sso_without_role_key is not None:
+        return False
+    saved = parse_storage(target.saved_raw, CREDENTIAL_STORAGE)
+    return saved is Storage.DAEMON
 
 
 class Saved:

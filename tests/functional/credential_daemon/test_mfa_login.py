@@ -30,6 +30,7 @@ from tests.utils.credential_daemon import (
 )
 
 DEVICE = 'arn:aws:iam::111122223333:mfa/dev'
+ENV_KEY_ID = 'AKIAI44QH8DHBEXAMPLE'
 INPUT = 'awscli.customizations.configure.mfalogin.compat_input'
 CREATE_CLIENT = 'botocore.session.Session.create_client'
 DEV = '''
@@ -177,6 +178,25 @@ class TestStartsTheSessionInTheDaemon:
             aws_dir, '[profile dev]\n', '[dev]\ncredential_daemon = keys.dev\n'
         )
         assert mfa_login('--profile', 'dev')[0] == 0
+
+    def test_profile_option_wins_over_env_keys(self, keys, monkeypatch):
+        # --profile makes the credential provider skip AWS_ACCESS_KEY_ID,
+        # so the profile's MFA session in the credential daemon is used.
+        monkeypatch.setenv('AWS_ACCESS_KEY_ID', ENV_KEY_ID)
+        monkeypatch.setenv('AWS_SECRET_ACCESS_KEY', 'env-secret')
+        assert mfa_login('--profile', 'dev')[0] == 0
+        assert 'credential/login' in methods(keys)
+
+    def test_an_empty_env_key_id_doesnt_count(
+        self, fake, aws_dir, daemon_env, monkeypatch
+    ):
+        # The credential provider skips an empty AWS_ACCESS_KEY_ID, so the
+        # profile's credential_daemon is used.
+        fake.seed('keys.dev', kind=KIND_IAM_USER, mfa_serial=DEVICE)
+        write(aws_dir, '[default]\ncredential_daemon = keys.dev\n')
+        monkeypatch.setenv('AWS_ACCESS_KEY_ID', '')
+        assert mfa_login()[0] == 0
+        assert 'credential/login' in methods(fake)
 
 
 class TestRefusals:
@@ -362,6 +382,43 @@ class TestFilesFlow:
         rc, _ = mfa_login('--profile', 'src', '--update-profile', 'tmp')
         assert rc == 0
         assert fake.calls == []
+
+    @pytest.mark.parametrize('aws_profile', [None, 'dev'])
+    def test_env_keys_without_profile_option_use_files(
+        self, fake, aws_dir, daemon_env, sts, monkeypatch, aws_profile
+    ):
+        # Without --profile, the credential provider uses
+        # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY before the profile,
+        # even one with credential_daemon, so they sign the STS call as
+        # before. That holds for [default] and for AWS_PROFILE.
+        section = (
+            'default' if aws_profile is None else f'profile {aws_profile}'
+        )
+        write(aws_dir, f'[{section}]\ncredential_daemon = keys.dev\n')
+        if aws_profile is not None:
+            monkeypatch.setenv('AWS_PROFILE', aws_profile)
+        monkeypatch.setenv('AWS_ACCESS_KEY_ID', ENV_KEY_ID)
+        monkeypatch.setenv('AWS_SECRET_ACCESS_KEY', 'env-secret')
+        fake.stop()
+        rc, _ = mfa_login('--serial-number', DEVICE, '--update-profile', 'tmp')
+        assert rc == 0
+        assert sts.called
+        assert '[tmp]\naws_access_key_id = ASIAIOSFODNN7EXAMPLE' in (
+            (aws_dir / 'credentials').read_text()
+        )
+
+    def test_env_key_id_alone_fails_as_before(
+        self, fake, aws_dir, daemon_env, sts, monkeypatch
+    ):
+        # The credential provider refuses AWS_ACCESS_KEY_ID without
+        # AWS_SECRET_ACCESS_KEY, so the files flow's lookup reports it.
+        write(aws_dir, '[default]\ncredential_daemon = keys.dev\n')
+        monkeypatch.setenv('AWS_ACCESS_KEY_ID', ENV_KEY_ID)
+        rc, typed = mfa_login()
+        assert rc != 0
+        assert fake.calls == []
+        typed.assert_not_called()
+        assert not sts.called
 
     @pytest.mark.parametrize(
         'target_config, message',

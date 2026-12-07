@@ -4,9 +4,11 @@
 
 import datetime
 import logging
+import os
 import sys
 
 from botocore.credential_daemon.text import strip_control_characters
+from botocore.credentials import EnvProvider
 from botocore.exceptions import (
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
@@ -76,7 +78,8 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
     ):
         """Start the MFA session for the command's profile in the
         credential daemon, and return the exit code. Return None when the
-        profile doesn't use the credential daemon, for the files flow.
+        profile doesn't use the credential daemon, or the env keys come
+        first, for the files flow.
 
         ``serial_number`` is --serial-number, or None. ``get_mfa_token()``
         prompts for the code and returns None when none was typed. A
@@ -86,7 +89,7 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
         """
         profile = profile_or_default(self._session.profile)
         name = self._credential_name(profile)
-        if name is None:
+        if self._env_keys_win() or name is None:
             return None
         # --update-profile and --duration-seconds are refused, not
         # ignored. For example, with credential_daemon = keys.dev in
@@ -224,6 +227,20 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
         return parse_storage(
             facts.env_raw, CREDENTIAL_STORAGE_ENV_VAR
         ) is not (Storage.FILE)
+
+    def _env_keys_win(self):
+        """Whether the credential provider uses AWS_ACCESS_KEY_ID before
+        the profile, as it does unless --profile is given."""
+        # For example, with AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY set
+        # and credential_daemon = keys.dev in [default], 'aws configure
+        # mfa-login' signs the STS call with the env keys, as before: an
+        # MFA session in the credential daemon wouldn't be used in that
+        # shell. AWS_PROFILE alone doesn't skip the env keys. The provider
+        # checks only that AWS_ACCESS_KEY_ID isn't empty; the files flow's
+        # lookup reports a missing AWS_SECRET_ACCESS_KEY.
+        if self._session.instance_variables().get('profile') is not None:
+            return False
+        return bool(os.environ.get(EnvProvider.ACCESS_KEY))
 
     def _credential_name(self, profile):
         """The credential the credential provider would use for

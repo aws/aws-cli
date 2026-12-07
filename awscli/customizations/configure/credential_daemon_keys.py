@@ -240,7 +240,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         # the current one while the session reads the real file:
         # credential_daemon = keys.dev and keys.dev stay, the error says
         # where the keys went, and the command exits 1.
-        why = _not_in_files(facts, typed)
+        why, in_files = _not_in_files(facts, typed)
         if why is None:
             values = {
                 '__section__': _config_section(facts),
@@ -255,7 +255,14 @@ class TypedKeys(CredentialDaemonCommandSupport):
                 # the credential daemon, so its copy stays.
                 why = e
         if why is not None:
-            _print_error(keys_move_kept(facts.profile, name, why))
+            # When the new keys are in the file the session reads, such as
+            # with an old aws_security_token left next to them, running aws
+            # configure again with the same keys changes nothing: the
+            # message says to remove credential_daemon by hand instead.
+            config_file = (
+                facts.files[profile_keys.CONFIG_FILE] if in_files else None
+            )
+            _print_error(keys_move_kept(facts.profile, name, why, config_file))
             return 1
         return self._move_to_files(facts, name)
 
@@ -418,13 +425,13 @@ def _config_section(facts):
 
 
 def _not_in_files(facts, typed, keys='the new keys'):
-    # Why the credentials file the session reads doesn't have the keys
-    # just written for the profile (``typed``), or None. ``keys`` names
-    # them in the reason.
+    # Why the keys just written for the profile (``typed``) can't be used
+    # from the files yet, or None, and whether the credentials file the
+    # session reads has them. ``keys`` names them in the reason.
     try:
         now = profile_keys.reread(facts)
     except (ConfigParseError, UnicodeDecodeError) as e:
-        return reread_failed_reason(e)
+        return reread_failed_reason(e), True
     pair = now.used_pair
     if (
         pair is None
@@ -439,8 +446,11 @@ def _not_in_files(facts, typed, keys='the new keys'):
             and pair.values.get(SESSION_TOKEN_KEY) != typed.token
         )
     ):
-        return keys_not_written_reason(
-            *_credentials_files(facts), facts.profile, keys
+        return (
+            keys_not_written_reason(
+                *_credentials_files(facts), facts.profile, keys
+            ),
+            False,
         )
     if typed.kind is TypedKind.PAIR:
         # An old session token next to a new long-term pair, which the
@@ -465,12 +475,15 @@ def _not_in_files(facts, typed, keys='the new keys'):
         )
         token_left = sent != pair.values.get(SESSION_TOKEN_KEY)
     if token_left:
-        return keys_token_left_reason(
-            keys_where(
-                facts.files[profile_keys.CREDENTIALS_FILE], pair.section
-            )
+        return (
+            keys_token_left_reason(
+                keys_where(
+                    facts.files[profile_keys.CREDENTIALS_FILE], pair.section
+                )
+            ),
+            True,
         )
-    return None
+    return None, True
 
 
 def _credentials_files(facts):

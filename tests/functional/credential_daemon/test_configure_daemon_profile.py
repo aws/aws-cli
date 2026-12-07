@@ -37,6 +37,7 @@ from tests.functional.credential_daemon.test_configure_existing_profile import (
     OLD_PAIR,
     POINTER,
     STORED,
+    ReadOnlyWriter,
     bootstraps,
     configure,
     error,
@@ -523,8 +524,9 @@ class TestMoveBackToFiles:
             "Profile 'dev' still uses keys.dev in the credential daemon, "
             'which keeps it: ~/.aws/credentials [dev] also has an old '
             'session token, which would be sent with the new keys. Remove it '
-            'from there. To move it to files, run aws configure --profile '
-            'dev.'
+            "from there. The new keys are in the files. Once that's fixed, "
+            'remove credential_daemon = keys.dev from ~/.aws/config '
+            'yourself; keys.dev stays in the credential daemon.'
         ) in run.err
         assert POINTER in read(home, 'config')
         assert fake.credential('keys.dev') is not None
@@ -585,8 +587,33 @@ class TestMoveBackToFiles:
             "Profile 'dev' still uses keys.dev in the credential daemon, "
             "which keeps it: the AWS CLI couldn't read the files again"
         )
+        assert run.err.endswith(
+            "The new keys are in the files. Once that's fixed, remove "
+            'credential_daemon = keys.dev from ~/.aws/config yourself; '
+            'keys.dev stays in the credential daemon.\n'
+        )
         assert POINTER in read(home, 'config')
         assert fake.credential('keys.dev') is not None
+
+    def test_a_config_file_that_cant_be_written_keeps_the_copy(
+        self, fake, home, capsys
+    ):
+        # The keys are in ~/.aws/credentials, but credential_daemon can't
+        # be removed: running aws configure again with the same keys would
+        # change nothing, so the message doesn't say to.
+        run = configure(fake, capsys, writer=ReadOnlyWriter(), **new_pair())
+        assert run.rc == 1
+        assert run.err == (
+            "Profile 'dev' still uses keys.dev in the credential daemon, "
+            'which keeps it: [Errno 13] Permission denied. The new keys are '
+            "in the files. Once that's fixed, remove credential_daemon = "
+            'keys.dev from ~/.aws/config yourself; keys.dev stays in the '
+            'credential daemon.\n'
+        )
+        assert read(home, 'credentials') == NEW_KEYS_IN_FILES
+        assert POINTER in read(home, 'config')
+        assert fake.credential('keys.dev') is not None
+        assert calls(fake, 'credential/remove') == []
 
     def test_the_default_profile_in_profile_default_moves(
         self, fake, home, capsys

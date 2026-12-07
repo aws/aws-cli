@@ -950,16 +950,28 @@ def keys_pointer_left_error(config_file, name, profile_name):
     )
 
 
-def keys_move_kept(profile_name, name, why):
+def keys_move_kept(profile_name, name, why, config_file=None):
     """A move back to files wrote ``profile_name``'s keys to the files but
     kept the profile on credential ``name``: ``why``, a sentence or an
-    error."""
-    shown = strip_control_characters(profile_name)
+    error. ``config_file``, as the setting shows it, when the credentials
+    file the session reads has the new keys, so only credential_daemon is
+    left to remove; None when it doesn't, so aws configure is run again."""
+    shown = strip_control_characters(name)
+    kept = (
+        f"Profile '{strip_control_characters(profile_name)}' still uses "
+        f'{shown} in the {CREDENTIAL_DAEMON}, which keeps it: '
+        f'{end_sentence(strip_control_characters(str(why)))}'
+    )
+    if config_file is None:
+        return (
+            f'{kept} To move it to files, run aws configure --profile '
+            f'{command_arg(profile_name)}.'
+        )
     return (
-        f"Profile '{shown}' still uses {strip_control_characters(name)} in "
-        f'the {CREDENTIAL_DAEMON}, which keeps it: '
-        f'{end_sentence(strip_control_characters(str(why)))} To move it to '
-        f'files, run aws configure --profile {command_arg(profile_name)}.'
+        f"{kept} The new keys are in the files. Once that's fixed, remove "
+        f'credential_daemon = {shown} from '
+        f'{strip_control_characters(config_file)} yourself; {shown} stays '
+        f'in the {CREDENTIAL_DAEMON}.'
     )
 
 

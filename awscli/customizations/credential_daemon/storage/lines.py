@@ -512,3 +512,138 @@ def _shown(name):
     """A name from a config file as messages show it, with its control
     characters removed."""
     return strip_control_characters(name)
+
+
+class MigrateNote(enum.Enum):
+    """A line aws configure migrate-to-credential-daemon prints about
+    plaintext keys it kept (``migrate_note``)."""
+
+    # args: (where,)
+    KEPT_UNEDITABLE = 'kept-uneditable'
+
+
+def migrate_note(code, args):
+    """The line for ``code`` (``MigrateNote``) and its ``args``."""
+    return _MIGRATE_NOTES[code](*args)
+
+
+def note_line(code, args):
+    """The line for ``code``, a ``KeysNote`` or a ``MigrateNote``, and its
+    ``args``: a command that keeps keys for reasons of its own prints
+    those next to keys' own."""
+    if isinstance(code, MigrateNote):
+        return migrate_note(code, args)
+    return keys_note(code, args)
+
+
+def _kept_uneditable(where):
+    return (
+        f"Note: The old keys stay in {where}: the AWS CLI can't edit that "
+        "section as it's written. Remove them yourself once you've checked "
+        'the profile works.'
+    )
+
+
+_MIGRATE_NOTES = {
+    MigrateNote.KEPT_UNEDITABLE: _kept_uneditable,
+}
+
+
+def migrate_question(profile):
+    """The first line of aws configure migrate-to-credential-daemon's
+    plan."""
+    return f"Move profile '{_shown(profile)}' into the {CREDENTIAL_DAEMON}?"
+
+
+def migrate_keys_line(profile, where, removed, kept_because=None):
+    """The plan's line for ``profile``'s keys in ``where`` (such as
+    ``~/.aws/credentials [ci]``): ``removed`` after the move, or they stay
+    ``kept_because`` (a phrase)."""
+    start = f'  {_shown(profile)}: keys move into the {CREDENTIAL_DAEMON}'
+    if removed:
+        return f'{start} and are removed from {where}.'
+    return f'{start}; they stay in {where}: {kept_because}.'
+
+
+def migrate_source_users_line(users):
+    """The plan's line after the removal line, naming the other profiles
+    that use the keys through source_profile, as the storage question
+    names them."""
+    return f'  {_source_users_line(users, will=True)}'
+
+
+MIGRATE_UNEDITABLE_REASON = "the AWS CLI can't edit that section"
+
+
+def migrate_section_line(profile, config_file, section):
+    """The plan's line when the pointer goes in a new section."""
+    return (
+        f'  {_shown(profile)}: a [{_shown(section)}] section is added to '
+        f'{_shown(config_file)} to point it at the {CREDENTIAL_DAEMON}.'
+    )
+
+
+def migrate_replace_line(name):
+    """The plan's line when the store replaces keys the CLI stored before
+    that no profile names."""
+    return (
+        f'  {_shown(name)} is already in the {CREDENTIAL_DAEMON} from an '
+        f'earlier run; it will be replaced (the {CREDENTIAL_DAEMON} may ask '
+        'you to approve).'
+    )
+
+
+def migrate_warning(credentials_file):
+    """The plan's last line: what changes for programs using the
+    profiles."""
+    return (
+        'Programs using these profiles get temporary credentials instead '
+        'of the keys. Some SDKs and tools that read '
+        f"{_shown(credentials_file)} directly can't use them after this."
+    )
+
+
+def migrate_moved_line(profile, config_file, added_section=None):
+    """The line after ``profile`` moved; ``added_section`` is the section
+    added to ``config_file`` for the pointer, if any."""
+    line = f"Moved profile '{_shown(profile)}' to the {CREDENTIAL_DAEMON}"
+    if added_section is None:
+        return f'{line}.'
+    return (
+        f'{line} (added [{_shown(added_section)}] to '
+        f'{_shown(config_file)}).'
+    )
+
+
+def migrate_no_keys_line(profile, config_file, credentials_file):
+    """``profile`` has no access keys in the files."""
+    return (
+        f"Profile '{_shown(profile)}' has no access keys in "
+        f'{_shown(config_file)} or {_shown(credentials_file)}.'
+    )
+
+
+def migrate_already_line(profile, name):
+    """``profile`` already uses the CLI's keys ``name``."""
+    return (
+        f"Profile '{_shown(profile)}' already uses the {CREDENTIAL_DAEMON} "
+        f'({_shown(name)}).'
+    )
+
+
+def migrate_signs_in_line(profile, name):
+    """``profile`` names a sign-in, ``name``, and has no keys in the
+    files."""
+    return (
+        f"Profile '{_shown(profile)}' signs in through the "
+        f'{CREDENTIAL_DAEMON} ({_shown(name)}); it has no keys to move.'
+    )
+
+
+def migrate_other_keys_line(profile, name):
+    """``profile`` names keys another tool stored, ``name``, and has no
+    keys in the files."""
+    return (
+        f"Profile '{_shown(profile)}' uses keys another tool stored in the "
+        f'{CREDENTIAL_DAEMON} ({_shown(name)}); it has no keys to move.'
+    )

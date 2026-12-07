@@ -123,3 +123,54 @@ class TestSend:
         with pytest.raises(StoreFailed):
             apply.send(store, Store('keys.dev'), KEY_ID, SECRET, None)
         store.store_new.assert_not_called()
+
+
+class TestCheck:
+    def test_the_check_runs_after_the_store_before_the_pointer(
+        self, store, writer
+    ):
+        order = []
+        store.store_new.side_effect = lambda *a: order.append('store')
+        writer.update_config.side_effect = lambda *a: order.append('pointer')
+        applied = store_then_point(
+            store,
+            writer,
+            facts(),
+            Store('keys.dev'),
+            PAIR,
+            check=lambda: order.append('check'),
+        )
+        assert applied.ok
+        assert order == ['store', 'check', 'pointer']
+
+    def test_a_failed_check_writes_nothing(self, store, writer):
+        why = RuntimeError('no credentials')
+
+        def check():
+            raise apply.CheckFailed(why)
+
+        applied = store_then_point(
+            store, writer, facts(), Store('keys.dev'), PAIR, check=check
+        )
+        assert applied == Applied(Step.CHECK, why)
+        writer.update_config.assert_not_called()
+
+    def test_no_check_after_a_failed_store(self, store, writer):
+        store.store_new.side_effect = StoreFailed('keys.dev')
+        check = mock.Mock()
+        store_then_point(
+            store, writer, facts(), Store('keys.dev'), PAIR, check=check
+        )
+        check.assert_not_called()
+
+    def test_another_error_from_the_check_isnt_caught(self, store, writer):
+        # Only CheckFailed is the check's answer; a bug in the check
+        # still fails loudly, with nothing written.
+        def check():
+            raise KeyError('bug')
+
+        with pytest.raises(KeyError):
+            store_then_point(
+                store, writer, facts(), Store('keys.dev'), PAIR, check=check
+            )
+        writer.update_config.assert_not_called()

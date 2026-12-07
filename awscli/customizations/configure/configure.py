@@ -39,6 +39,9 @@ from awscli.customizations.configure.importer import ConfigureImportCommand
 from awscli.customizations.configure.list import ConfigureListCommand
 from awscli.customizations.configure.listprofiles import ListProfilesCommand
 from awscli.customizations.configure.mfalogin import ConfigureMFALoginCommand
+from awscli.customizations.configure.migratecreds import (
+    ConfigureMigrateCredentialsCommand,
+)
 from awscli.customizations.configure.set import ConfigureSetCommand
 from awscli.customizations.configure.sso_commands import (
     ConfigureSSOCommand,
@@ -142,6 +145,10 @@ class ConfigureCommand(BasicCommand):
         {'name': 'sso', 'command_class': ConfigureSSOCommand},
         {'name': 'sso-session', 'command_class': ConfigureSSOSessionCommand},
         {'name': 'mfa-login', 'command_class': ConfigureMFALoginCommand},
+        {
+            'name': 'migrate-to-credential-daemon',
+            'command_class': ConfigureMigrateCredentialsCommand,
+        },
         {
             'name': 'credential-daemon',
             'command_class': ConfigureCredentialDaemonCommand,

@@ -851,18 +851,24 @@ def installed_bin_command(package, binary, package_manager):
     )
 
 
-def _node_server_build_command(build, package_manager):
-    """The build command for a :data:`NODE_SERVER_BUILDS` entry: the adapter
-    on the app, which runs the app's ``build`` script itself, or the app's
-    build and then the adapter on the Nitro output it wrote."""
+def _node_server_build_command(entrypoint, package_manager, root='.'):
+    """The build command that packages the server *entrypoint* starts,
+    relative to *root*: the adapter on the app, which runs the app's
+    ``build`` script itself, or for any other *root* the app's build and
+    then the adapter on the Nitro output it wrote.
+
+    *entrypoint* goes into the command as it is, so a caller passing a path
+    read from the app quotes it with :func:`shlex.quote`, and a message can
+    pass a placeholder such as ``<server file>``.
+    """
     adapter = installed_bin_command(
         NODEJS_ADAPTER_PACKAGE, NODEJS_ADAPTER_BIN, package_manager
     )
-    if build['root'] == '.':
-        return f"{adapter} build --entrypoint {build['entrypoint']}"
+    if root == '.':
+        return f'{adapter} build --entrypoint {entrypoint}'
     return (
-        f"{BUILD_COMMANDS[package_manager]} && {adapter} build "
-        f"{build['root']} --entrypoint {build['entrypoint']} --no-trace"
+        f'{BUILD_COMMANDS[package_manager]} && {adapter} build '
+        f'{root} --entrypoint {entrypoint} --no-trace'
     )
 
 
@@ -883,7 +889,9 @@ def resolve_build_command(
         return f'{exec_command(package_manager, project_root)} {adapter}'
     build = node_server_build(framework, version)
     if build is not None:
-        return _node_server_build_command(build, package_manager)
+        return _node_server_build_command(
+            build['entrypoint'], package_manager, build['root']
+        )
     return BUILD_COMMANDS[package_manager]
 
 
@@ -913,21 +921,11 @@ def node_server_build_config(lockfile_root='.', app_dir='.'):
     package_manager = detect_package_manager(lockfile_root)
     return {
         'install': install_command(package_manager, lockfile_root),
-        'build': _node_server_adapter_command(entrypoint, package_manager),
+        'build': _node_server_build_command(
+            shlex.quote(entrypoint), package_manager
+        ),
         'output_directory': OUTPUT_DIRECTORIES[NODE_SERVER],
     }
-
-
-def _node_server_adapter_command(entrypoint, package_manager, quote=True):
-    """The adapter command that packages the server *entrypoint* starts.
-    *quote* False leaves a placeholder such as ``<server file>`` as it is,
-    for a message."""
-    adapter = installed_bin_command(
-        NODEJS_ADAPTER_PACKAGE, NODEJS_ADAPTER_BIN, package_manager
-    )
-    if quote:
-        entrypoint = shlex.quote(entrypoint)
-    return f'{adapter} build --entrypoint {entrypoint}'
 
 
 def resolve_output_directory(framework, version=None):
@@ -2655,7 +2653,10 @@ def node_server_notice(app_dir='.', lockfile_root='.'):
             "but the deploy block in amplify.jsonc doesn't package it, so the "
             'server would not be deployed and its routes would return 404. '
             "To deploy it, set the deploy block's build to",
-            f'  {_node_server_adapter_command(javascript, package_manager)}',
+            '  '
+            + _node_server_build_command(
+                shlex.quote(javascript), package_manager
+            ),
             'and its output_directory to .amplify.',
         ]
     elif typescript is not None:
@@ -2667,8 +2668,8 @@ def node_server_notice(app_dir='.', lockfile_root='.'):
             'the server to JavaScript in the package.json build script, then '
             "set the deploy block's build in amplify.jsonc to",
             '  '
-            + _node_server_adapter_command(
-                '<compiled server file>', package_manager, quote=False
+            + _node_server_build_command(
+                '<compiled server file>', package_manager
             ),
             'and its output_directory to .amplify.',
         ]
@@ -2680,9 +2681,7 @@ def node_server_notice(app_dir='.', lockfile_root='.'):
             "deployed. To deploy it, set the deploy block's build in "
             'amplify.jsonc to',
             '  '
-            + _node_server_adapter_command(
-                '<server file>', package_manager, quote=False
-            ),
+            + _node_server_build_command('<server file>', package_manager),
             'and its output_directory to .amplify. The server file has to be '
             'JavaScript that starts listening on HOST and PORT when it is '
             'loaded.',

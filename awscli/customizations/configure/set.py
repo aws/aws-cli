@@ -204,6 +204,8 @@ class ConfigureSetCommand(BasicCommand):
             section = profile_to_section(profile)
         updated_config = {'__section__': section, varname: value}
         self._config_writer.update_config(
-            updated_config, config_filename, check_permissions=check_permissions
+            updated_config,
+            config_filename,
+            check_permissions=check_permissions,
         )
         return 0

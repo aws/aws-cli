@@ -15,6 +15,7 @@ from awscli.customizations.credential_daemon.keys.actions import (
 from awscli.customizations.credential_daemon.keys.deletion import (
     Delete,
     Keep,
+    Removals,
 )
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     CONFIG_FILE,
@@ -224,13 +225,13 @@ class TestPair:
         )
         assert action == Store(
             'keys.ci',
-            removals=(
+            removals=Removals(
                 Delete(
                     CREDENTIALS_FILE,
                     'ci',
                     ('aws_access_key_id', 'aws_secret_access_key'),
                     REMOVED,
-                ),
+                )
             ),
         )
 
@@ -240,13 +241,15 @@ class TestPair:
             PAIR,
             DecisionOf(Storage.DAEMON),
         )
-        assert action.removals == (
-            Keep(
-                (
-                    KeysNote.KEPT_FOR_SOURCE_USERS,
-                    ('~/.aws/credentials [ci]', ('admin',)),
-                )
-            ),
+        assert action.removals == Removals(
+            keeps=(
+                Keep(
+                    (
+                        KeysNote.KEPT_FOR_SOURCE_USERS,
+                        ('~/.aws/credentials [ci]', ('admin',)),
+                    )
+                ),
+            )
         )
 
     @pytest.mark.parametrize(
@@ -295,13 +298,13 @@ class TestOneKey:
         action = decide(facts({}, OLD_PAIR), ONE_KEY, decision_of)
         assert action == Store(
             'keys.ci',
-            removals=(
+            removals=Removals(
                 Delete(
                     CREDENTIALS_FILE,
                     'ci',
                     ('aws_access_key_id', 'aws_secret_access_key'),
                     REMOVED,
-                ),
+                )
             ),
             key_id='AKIAOLD',
         )
@@ -414,9 +417,8 @@ class TestDefaultKeysInProfileDefault:
             DecisionOf(Storage.DAEMON),
         )
         assert isinstance(action, Store)
-        assert [(step.file, step.section) for step in action.removals] == [
-            removed
-        ]
+        delete = action.removals.delete
+        assert (delete.file, delete.section) == removed
 
 
 class TestDecisionRefusals:

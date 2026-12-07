@@ -150,33 +150,39 @@ class TypedKeys(CredentialDaemonCommandSupport):
 
     def _remove_old_keys(self, saved):
         # The pointer is written, so the profile gets its credentials from
-        # the credential daemon: the old keys can go. One step at a time,
-        # each line after its step, so a failure says what's left and exits
-        # 1, and the notes for what stays still print.
-        facts, steps = saved.facts, list(saved.action.removals)
-        kept = self._why_keep(saved)
-        for index, step in enumerate(steps):
-            if not isinstance(step, deletion.Delete):
-                _print_note(step.note)
-                continue
-            where = keys_where(facts.files[step.file], step.section)
-            if kept is not None:
-                _print_error(keys_kept_error(where, kept))
-                return _rest(steps[index + 1 :])
-            try:
-                deletion.apply(self._writer, facts, [step])
-            except deletion.NotRemoved as e:
-                _print_error(keys_not_removed_error(where, _not_removed(e)))
-                return _rest(steps[index + 1 :])
-            except (OSError, UnicodeDecodeError, ConfigParseError) as e:
-                # Such as a read-only file: the keys are stored and the
-                # profile points at them, so only the removal is left.
-                _print_error(keys_not_removed_error(where, e))
-                return _rest(steps[index + 1 :])
-            uni_print(f'{keys_note(*step.note)}\n')
+        # the credential daemon: the old keys can go. A failure says what's
+        # left and exits 1, and the notes for what stays still print.
+        removals = saved.action.removals
+        rc = 0
+        if removals.delete is not None:
+            rc = self._remove(saved, removals.delete)
+        for keep in removals.keeps:
+            _print_note(keep.note)
+        return rc
+
+    def _remove(self, saved, delete):
+        where = keys_where(saved.facts.files[delete.file], delete.section)
+        kept = self._why_keep(saved, delete)
+        if kept is not None:
+            _print_error(keys_kept_error(where, kept))
+            return 1
+        try:
+            deletion.apply(self._writer, saved.facts, delete)
+        except (
+            deletion.NotRemoved,
+            OSError,
+            UnicodeDecodeError,
+            ConfigParseError,
+        ) as e:
+            # Such as a read-only file, or a section the writer can't
+            # edit: the keys are stored and the profile points at them, so
+            # only the removal is left.
+            _print_error(keys_not_removed_error(where, _not_removed(e)))
+            return 1
+        uni_print(f'{keys_note(*delete.note)}\n')
         return 0
 
-    def _why_keep(self, saved):
+    def _why_keep(self, saved, delete):
         # Read the files again before removing anything. The pointer has
         # to be where the session reads it: with AWS_CONFIG_FILE set to
         # $HOME/.aws/config, aws configure writes to a literal $HOME
@@ -186,8 +192,6 @@ class TypedKeys(CredentialDaemonCommandSupport):
         # waited, such as another profile now naming this one as its
         # source_profile, keeps them.
         facts, action = saved.facts, saved.action
-        if not any(isinstance(s, deletion.Delete) for s in action.removals):
-            return None
         try:
             now = profile_keys.reread(facts)
         except ConfigParseError as e:
@@ -199,11 +203,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
             return pointer_not_read_reason(
                 config_file, action.name, facts.profile
             )
-        removes_from_config = any(
-            isinstance(s, deletion.Delete)
-            and s.file == profile_keys.CONFIG_FILE
-            for s in action.removals
-        )
+        removes_from_config = delete.file == profile_keys.CONFIG_FILE
         if now.config_headers > 1 and removes_from_config:
             # The config file has a second section for the profile now,
             # which only an edit while the question waited can make: aws
@@ -226,21 +226,14 @@ class TypedKeys(CredentialDaemonCommandSupport):
 
 
 def _not_removed(error):
-    # The reason for a deletion.NotRemoved.
+    # The reason for a deletion.NotRemoved, or the file error itself.
+    if not isinstance(error, deletion.NotRemoved):
+        return error
     if error.other_case:
         return other_case_reason(error.other_case)
     if error.still_there:
         return still_there_reason(error.still_there)
     return UNEDITABLE_SECTION_REASON
-
-
-def _rest(steps):
-    # After a removal that didn't work: the notes for the rest still
-    # print, and the command exits 1.
-    for step in steps:
-        if isinstance(step, deletion.Keep):
-            _print_note(step.note)
-    return 1
 
 
 def _print_error(message):

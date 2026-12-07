@@ -8,6 +8,7 @@ from awscli.customizations.credential_daemon.keys import deletion
 from awscli.customizations.credential_daemon.keys.deletion import (
     Delete,
     Keep,
+    Removals,
     What,
 )
 from awscli.customizations.credential_daemon.keys.profile_keys import (
@@ -59,62 +60,73 @@ def removed(where=IN_CREDENTIALS):
 
 class TestPlan:
     def test_d1_deletes_the_pair_in_the_credentials_file(self):
-        assert plan({'region': 'x'}, PAIR) == [
+        assert plan({'region': 'x'}, PAIR) == Removals(
             Delete(CREDENTIALS_FILE, 'dev', (ID, SECRET), removed())
-        ]
+        )
 
     def test_d1_deletes_the_token_in_the_same_section(self):
-        assert plan(None, {**PAIR, TOKEN: 'tok'}) == [
+        assert plan(None, {**PAIR, TOKEN: 'tok'}) == Removals(
             Delete(CREDENTIALS_FILE, 'dev', (ID, SECRET, TOKEN), removed())
-        ]
+        )
 
     def test_d1_deletes_aws_security_token_too(self):
-        [step] = plan(None, {**PAIR, 'aws_security_token': 'tok'})
+        step = plan(None, {**PAIR, 'aws_security_token': 'tok'}).delete
         assert step.names == (ID, SECRET, 'aws_security_token')
 
     def test_d1_deletes_the_pair_in_the_config_file(self):
         # botocore reads the config file's keys when the credentials file
         # has no key ID for the profile.
-        assert plan({**PAIR, 'region': 'x'}, {'region': 'y'}) == [
+        assert plan({**PAIR, 'region': 'x'}, {'region': 'y'}) == Removals(
             Delete(
                 CONFIG_FILE, 'profile dev', (ID, SECRET), removed(IN_CONFIG)
             )
-        ]
+        )
 
     def test_d1_keeps_keys_another_profile_uses(self):
-        assert plan(None, PAIR, source_users=('admin', 'ops')) == [
-            Keep(
-                (
-                    KeysNote.KEPT_FOR_SOURCE_USERS,
-                    (IN_CREDENTIALS, ('admin', 'ops')),
-                )
+        assert plan(None, PAIR, source_users=('admin', 'ops')) == Removals(
+            keeps=(
+                Keep(
+                    (
+                        KeysNote.KEPT_FOR_SOURCE_USERS,
+                        (IN_CREDENTIALS, ('admin', 'ops')),
+                    )
+                ),
             )
-        ]
+        )
 
     def test_d1_keeps_a_second_pair_in_the_other_file(self):
-        assert plan(PAIR, PAIR) == [
+        assert plan(PAIR, PAIR) == Removals(
             Delete(CREDENTIALS_FILE, 'dev', (ID, SECRET), removed()),
-            Keep((KeysNote.UNUSED_LEFT, (IN_CONFIG, (ID, SECRET)))),
-        ]
+            (Keep((KeysNote.UNUSED_LEFT, (IN_CONFIG, (ID, SECRET)))),),
+        )
 
     def test_a_key_split_across_the_files_is_kept(self):
         # The credentials file's lone ID fails in botocore, so no pair is
         # in use, and nothing is removed.
-        assert plan({SECRET: 's'}, {ID: 'AKIAOLD'}) == [
-            Keep((KeysNote.UNUSED_LEFT, (IN_CREDENTIALS, (ID,)))),
-            Keep((KeysNote.UNUSED_LEFT, (IN_CONFIG, (SECRET,)))),
-        ]
+        assert plan({SECRET: 's'}, {ID: 'AKIAOLD'}) == Removals(
+            keeps=(
+                Keep((KeysNote.UNUSED_LEFT, (IN_CREDENTIALS, (ID,)))),
+                Keep((KeysNote.UNUSED_LEFT, (IN_CONFIG, (SECRET,)))),
+            )
+        )
 
     def test_a_lone_secret_or_token_is_kept(self):
-        assert plan(None, {SECRET: 's', TOKEN: 't'}) == [
-            Keep((KeysNote.UNUSED_LEFT, (IN_CREDENTIALS, (SECRET, TOKEN))))
-        ]
+        assert plan(None, {SECRET: 's', TOKEN: 't'}) == Removals(
+            keeps=(
+                Keep(
+                    (KeysNote.UNUSED_LEFT, (IN_CREDENTIALS, (SECRET, TOKEN)))
+                ),
+            )
+        )
 
     def test_a_profile_with_no_keys_has_nothing_to_do(self):
-        assert plan({'region': 'x'}, {'mfa_serial': 'arn'}) == []
+        assert plan({'region': 'x'}, {'mfa_serial': 'arn'}) == Removals()
 
     def test_a_new_profile_has_nothing_to_do(self):
-        assert deletion.plan(KeyFacts('dev', files=FILES), What.STORE) == []
+        assert (
+            deletion.plan(KeyFacts('dev', files=FILES), What.STORE)
+            == Removals()
+        )
 
     def test_only_a_store_has_a_plan_yet(self):
         with pytest.raises(ValueError):
@@ -123,17 +135,17 @@ class TestPlan:
 
 class TestRemovedSection:
     def test_the_section_a_delete_removes(self):
-        steps = plan(None, PAIR)
-        assert deletion.removed_section(facts(), steps) == IN_CREDENTIALS
+        removals = plan(None, PAIR)
+        assert deletion.removed_section(facts(), removals) == IN_CREDENTIALS
 
     def test_none_when_nothing_is_removed(self):
-        steps = plan(None, PAIR, source_users=('admin',))
-        assert deletion.removed_section(facts(), steps) is None
+        removals = plan(None, PAIR, source_users=('admin',))
+        assert deletion.removed_section(facts(), removals) is None
 
     def test_none_when_the_writer_cant_remove_them(self):
-        steps = plan(None, PAIR)
+        removals = plan(None, PAIR)
         uneditable = facts(uneditable=(CREDENTIALS_FILE,))
-        assert deletion.removed_section(uneditable, steps) is None
+        assert deletion.removed_section(uneditable, removals) is None
 
 
 class TestApply:
@@ -146,7 +158,9 @@ class TestApply:
         )
         paths = {CREDENTIALS_FILE: str(credentials)}
         f = facts(None, PAIR, paths=paths)
-        deletion.apply(ConfigFileWriter(), f, deletion.plan(f, What.STORE))
+        deletion.apply(
+            ConfigFileWriter(), f, deletion.plan(f, What.STORE).delete
+        )
         assert credentials.read_text() == (
             '[other]\naws_access_key_id = AKIAOTHER\n'
         )
@@ -159,7 +173,9 @@ class TestApply:
         )
         paths = {CREDENTIALS_FILE: str(credentials)}
         f = facts(None, {**PAIR, 'mfa_serial': 'arn'}, paths=paths)
-        deletion.apply(ConfigFileWriter(), f, deletion.plan(f, What.STORE))
+        deletion.apply(
+            ConfigFileWriter(), f, deletion.plan(f, What.STORE).delete
+        )
         assert credentials.read_text() == '[dev]\nmfa_serial = arn\n'
 
     def test_a_config_file_section_keeps_its_header(self, tmp_path):
@@ -170,21 +186,12 @@ class TestApply:
         )
         paths = {CONFIG_FILE: str(config)}
         f = facts({**PAIR, 'credential_daemon': 'keys.dev'}, paths=paths)
-        deletion.apply(ConfigFileWriter(), f, deletion.plan(f, What.STORE))
+        deletion.apply(
+            ConfigFileWriter(), f, deletion.plan(f, What.STORE).delete
+        )
         assert config.read_text() == (
             '[profile dev]\ncredential_daemon = keys.dev\n'
         )
-
-    def test_keep_steps_change_nothing(self, tmp_path):
-        credentials = tmp_path / 'credentials'
-        text = (
-            '[dev]\naws_access_key_id = AKIAOLD\naws_secret_access_key = o\n'
-        )
-        credentials.write_text(text)
-        paths = {CREDENTIALS_FILE: str(credentials)}
-        f = facts(None, PAIR, source_users=('admin',), paths=paths)
-        deletion.apply(ConfigFileWriter(), f, deletion.plan(f, What.STORE))
-        assert credentials.read_text() == text
 
 
 class TestApplyChecks:
@@ -194,7 +201,7 @@ class TestApplyChecks:
         paths = {CREDENTIALS_FILE: str(credentials)}
         step = Delete(CREDENTIALS_FILE, section, (ID, SECRET), removed())
         deletion.apply(
-            ConfigFileWriter(), facts(None, PAIR, paths=paths), [step]
+            ConfigFileWriter(), facts(None, PAIR, paths=paths), step
         )
 
     def test_a_quoted_header_for_another_profile_is_not_edited(self, tmp_path):
@@ -217,7 +224,7 @@ class TestApplyChecks:
         step = Delete(CREDENTIALS_FILE, 'dev', (ID, SECRET), removed())
         with pytest.raises(FileNotFoundError):
             deletion.apply(
-                ConfigFileWriter(), facts(None, PAIR, paths=paths), [step]
+                ConfigFileWriter(), facts(None, PAIR, paths=paths), step
             )
         assert not (tmp_path / 'missing').exists()
 
@@ -264,5 +271,5 @@ class TestApplyChecks:
         with mock.patch('builtins.open', side_effect=PermissionError(13, 'x')):
             with pytest.raises(PermissionError):
                 deletion.apply(
-                    ConfigFileWriter(), facts(None, PAIR, paths=paths), [step]
+                    ConfigFileWriter(), facts(None, PAIR, paths=paths), step
                 )

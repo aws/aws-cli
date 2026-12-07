@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a command does with the access keys a run typed."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from awscli.customizations.configure import profile_to_section
 from awscli.customizations.credential_daemon.keys import deletion
@@ -37,14 +37,14 @@ class Upstream:
 class Store:
     """Store the typed pair in the credential daemon under ``name``, with
     MFA ``device`` (None for none), and point the profile at it. Then
-    the ``removals`` steps (``deletion.plan``) run on the files.
+    the ``removals`` (``deletion.plan``) run on the files.
 
     ``key_id`` is the access key ID stored with the typed secret when the
     run typed only the secret, or None to store the typed key ID."""
 
     name: str
     device: str = None
-    removals: tuple = ()
+    removals: deletion.Removals = field(default_factory=deletion.Removals)
     key_id: str = None
 
 
@@ -153,7 +153,7 @@ def _pair(facts):
         # reading only the last, would lose mfa_serial and region. Files,
         # as before, with nothing asked.
         return Upstream()
-    removals = tuple(deletion.plan(facts, deletion.What.STORE))
+    removals = deletion.plan(facts, deletion.What.STORE)
     device = _device(facts)
     hidden = _default_section_hidden(facts)
     # The one question names the old keys a yes removes, such as
@@ -227,7 +227,7 @@ def _one_key(facts, typed):
         return Store(
             tagged_credential_name(KEYS_TAG, facts.profile),
             device,
-            tuple(deletion.plan(facts, deletion.What.STORE)),
+            deletion.plan(facts, deletion.What.STORE),
             key_id=key_id,
         )
 

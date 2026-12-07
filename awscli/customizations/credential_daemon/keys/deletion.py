@@ -47,13 +47,22 @@ class Keep:
     note: tuple
 
 
+@dataclass(frozen=True)
+class Removals:
+    """What a command does with the old keys: the one ``delete``
+    (``Delete``, or None), then the ``keeps`` (``Keep`` steps)."""
+
+    delete: Delete = None
+    keeps: tuple = ()
+
+
 def plan(facts, what):
-    """The ``Delete`` and ``Keep`` steps, in order, after ``what``
-    (``What``) for the profile whose files say ``facts``
-    (``profile_keys.KeyFacts``). Pure: reads and writes nothing."""
+    """The ``Removals`` after ``what`` (``What``) for the profile whose
+    files say ``facts`` (``profile_keys.KeyFacts``). Pure: reads and
+    writes nothing."""
     if what is not What.STORE:
         raise ValueError(f'No deletion plan for {what!r}')
-    steps = []
+    delete, keeps = None, []
     pair = facts.used_pair
     if pair is not None:
         where = _where(facts, pair)
@@ -65,7 +74,7 @@ def plan(facts, what):
             #   source_profile = dev
             # admin assumes its role with dev's keys, so they stay, with a
             # note naming the file and section.
-            steps.append(
+            keeps.append(
                 Keep(
                     (
                         KeysNote.KEPT_FOR_SOURCE_USERS,
@@ -76,19 +85,17 @@ def plan(facts, what):
         else:
             # The pair botocore resolves for the profile, and a session
             # token in the same section, which belongs to the old pair.
-            steps.append(
-                Delete(
-                    pair.file,
-                    pair.section,
-                    pair.names,
-                    (KeysNote.REMOVED, (facts.profile, where)),
-                )
+            delete = Delete(
+                pair.file,
+                pair.section,
+                pair.names,
+                (KeysNote.REMOVED, (facts.profile, where)),
             )
     for pieces in facts.unused_pieces:
         # Pieces botocore doesn't read for this profile: a second pair in
         # the other file, a lone secret, a key split across the files.
         # Not in use for this profile, so they stay, with a note.
-        steps.append(
+        keeps.append(
             Keep(
                 (
                     KeysNote.UNUSED_LEFT,
@@ -96,81 +103,78 @@ def plan(facts, what):
                 )
             )
         )
-    return steps
+    return Removals(delete, tuple(keeps))
 
 
-def removed_section(facts, steps):
-    """Where the ``Delete`` in ``steps`` removes keys, as the storage
-    question names it (``~/.aws/credentials [dev]``), or None."""
-    for step in steps:
-        if isinstance(step, Delete):
-            if step.file in facts.uneditable:
-                # The question promises only a removal that can work. For
-                # example, an indented [dev] the writer can't edit keeps
-                # the keys, so the question doesn't say they go.
-                return None
-            return keys_where(facts.files[step.file], step.section)
-    return None
+def removed_section(facts, removals):
+    """Where the ``Delete`` of ``removals`` (``Removals``) removes keys,
+    as the storage question names it (``~/.aws/credentials [dev]``), or
+    None."""
+    delete = removals.delete
+    if delete is None:
+        return None
+    if delete.file in facts.uneditable:
+        # The question promises only a removal that can work. For
+        # example, an indented [dev] the writer can't edit keeps the
+        # keys, so the question doesn't say they go.
+        return None
+    return keys_where(facts.files[delete.file], delete.section)
 
 
 class NotRemoved(Exception):
-    """A ``Delete`` the writer can't do as planned: ``step``. Found before
-    it writes, ``other_case`` has the names written in another case (and
-    is empty when the writer can't edit the section as it's written);
-    found after, ``still_there`` has the names that are still there."""
+    """A ``Delete`` the writer can't do as planned. Found before it
+    writes, ``other_case`` has the names written in another case (and is
+    empty when the writer can't edit the section as it's written); found
+    after, ``still_there`` has the names that are still there."""
 
-    def __init__(self, step, other_case=(), still_there=()):
-        super().__init__(step, other_case, still_there)
-        self.step = step
+    def __init__(self, other_case=(), still_there=()):
+        super().__init__(other_case, still_there)
         self.other_case = other_case
         self.still_there = still_there
 
 
-def apply(writer, facts, steps):
-    """Run the ``Delete`` steps of ``steps`` with ``writer``
-    (``ConfigFileWriter``), on the files ``facts`` read. Raises
-    ``NotRemoved``, or the ``OSError``, ``UnicodeDecodeError`` or
-    ``ConfigParseError`` of a file it can't read or write, with the steps
-    before it done.
+def apply(writer, facts, step):
+    """Run the ``Delete`` ``step`` with ``writer`` (``ConfigFileWriter``),
+    on the file ``facts`` read. Raises ``NotRemoved``, or the ``OSError``,
+    ``UnicodeDecodeError`` or ``ConfigParseError`` of a file it can't read
+    or write.
     """
-    for step in steps:
-        if not isinstance(step, Delete):
-            continue
-        path = facts.paths[step.file]
-        # Checked before anything is written, so a section is never left
-        # half removed. For example, with
-        #   [dev]
-        #   AWS_ACCESS_KEY_ID = AKIAOLD
-        #   aws_secret_access_key = oldsecret
-        # the writer would remove only the secret: both keys stay instead.
-        written = section_as_written(path, step.section, writer)
-        if written is None:
-            raise NotRemoved(step)
-        other_case = written.not_lowercase(step.names)
-        if other_case:
-            raise NotRemoved(step, other_case=other_case)
-        if written.leaves(step.names):
-            # A key name on an indented line, such as
-            #   s3 =
-            #       aws_access_key_id = x
-            # above the key's own line: the writer would remove that line
-            # instead.
-            raise NotRemoved(step)
-        values = {name: None for name in step.names}
-        values['__section__'] = step.section
-        # None removes each key, as aws configure set does, and the
-        # section's header goes too when nothing is left in it. For
-        # example, ~/.aws/credentials [dev] with only the old pair is
-        # gone after the store; one with mfa_serial keeps that line.
-        writer.update_config(
-            values,
-            path,
-            check_permissions=step.file == CREDENTIALS_FILE,
-            remove_empty_section=True,
-        )
-        left = _still_there(path, step)
-        if left:
-            raise NotRemoved(step, still_there=left)
+    path = facts.paths[step.file]
+    # Checked before anything is written, so a section is never left
+    # half removed. For example, with
+    #   [dev]
+    #   AWS_ACCESS_KEY_ID = AKIAOLD
+    #   aws_secret_access_key = oldsecret
+    # the writer would remove only the secret: both keys stay instead.
+    written = section_as_written(path, step.section, writer)
+    if written is None:
+        raise NotRemoved()
+    other_case = written.not_lowercase(step.names)
+    if other_case:
+        raise NotRemoved(other_case=other_case)
+    if written.leaves(step.names):
+        # A key name on an indented line, such as
+        #   s3 =
+        #       aws_access_key_id = x
+        # above the key's own line: the writer would remove that line
+        # instead. Or a key whose value goes on to an indented line, which
+        # the writer would leave behind.
+        raise NotRemoved()
+    values = {name: None for name in step.names}
+    values['__section__'] = step.section
+    # None removes each key, as aws configure set does, and the
+    # section's header goes too when nothing is left in it. For
+    # example, ~/.aws/credentials [dev] with only the old pair is
+    # gone after the store; one with mfa_serial keeps that line.
+    writer.update_config(
+        values,
+        path,
+        check_permissions=step.file == CREDENTIALS_FILE,
+        remove_empty_section=True,
+    )
+    left = _still_there(path, step)
+    if left:
+        raise NotRemoved(still_there=left)
 
 
 def _still_there(path, step):

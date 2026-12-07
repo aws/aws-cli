@@ -56,6 +56,7 @@ from awscli.customizations.credential_daemon.messages import (
     KeysErrorCode,
     keys_error,
     keys_import_files_failed,
+    keys_import_not_pointed,
     keys_import_refused,
     keys_import_same_credential,
     keys_import_stopped,
@@ -729,8 +730,11 @@ class KeysImport(TypedKeys):
                 # approval.
                 not_done = [r.profile for r in stores[index:]]
                 not_done.extend(r.profile for r in rows if not r.to_daemon)
+                stopped = keys_import_stopped
+                if applied.failed is apply.Step.POINTER_WRITE:
+                    stopped = keys_import_not_pointed
                 raise ConfigurationError(
-                    keys_import_stopped(
+                    stopped(
                         applied.error, row.profile, plan.imported, not_done
                     )
                 ) from applied.error

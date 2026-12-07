@@ -11,6 +11,7 @@ from awscli.customizations.credential_daemon.messages import (
     KeysErrorCode,
     keys_error,
     keys_import_files_failed,
+    keys_import_not_pointed,
     keys_import_refused,
     keys_import_same_credential,
     keys_import_stopped,
@@ -258,7 +259,7 @@ class TestImportMessages:
         )
 
     def test_stopped_at_the_pointer_write(self):
-        assert keys_import_stopped(
+        assert keys_import_not_pointed(
             OSError('Read-only file system'), 'dev', ['qa'], ['dev', 'ci']
         ) == (
             "The keys for profile 'dev' are in the credential daemon, but the "

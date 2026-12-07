@@ -96,14 +96,6 @@ class TestStoreThenPoint:
         assert applied == Applied(Step.STORE, failed)
         writer.update_config.assert_not_called()
 
-    def test_a_failed_check_writes_no_pointer(self, store, writer):
-        check = mock.Mock(return_value='not the same keys')
-        applied = store_then_point(
-            store, writer, facts(), Store('keys.dev'), PAIR, check=check
-        )
-        assert applied == Applied(Step.CHECK, 'not the same keys')
-        writer.update_config.assert_not_called()
-
     def test_a_failed_pointer_write_is_named(self, store, writer):
         failed = PermissionError('read-only')
         writer.update_config.side_effect = failed

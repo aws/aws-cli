@@ -770,24 +770,31 @@ _IMPORT_AGAIN = (
 
 def keys_import_stopped(error, profile_name, imported, not_imported):
     """aws configure import stopped at ``profile_name``, the first of
-    ``not_imported``: ``error`` is a ``keys.store.KeysStoreError`` from
-    its store, or the error of the config write after it. ``imported`` are
-    the profiles done before it, which stay done."""
+    ``not_imported``: ``error`` is the ``keys.store.KeysStoreError`` from
+    its store. ``imported`` are the profiles done before it, which stay
+    done."""
     rest = _import_rest(imported, not_imported)
-    shown = strip_control_characters(profile_name)
-    if getattr(error, 'code', None) is KeysErrorCode.REPLACE_APPROVAL:
+    if error.code is KeysErrorCode.REPLACE_APPROVAL:
         # The rows already imported aren't sent again: each would be a
         # replace that waits for another approval.
         return approval_message(
             error.error, f'{rest} After you approve, {_IMPORT_AGAIN}'
         )
-    if getattr(error, 'code', None) in _KEYS_ERROR_TEXTS:
-        tail = (
-            f"The keys for profile '{shown}' may not have been stored in "
-            f'the {CREDENTIAL_DAEMON}. {rest} Then {_IMPORT_AGAIN}'
-        )
-        return _KEYS_ERROR_TEXTS[error.code](error, tail)
-    # The config write that points the profile at the stored keys.
+    tail = (
+        f"The keys for profile '{strip_control_characters(profile_name)}' "
+        f'may not have been stored in the {CREDENTIAL_DAEMON}. {rest} Then '
+        f'{_IMPORT_AGAIN}'
+    )
+    return _KEYS_ERROR_TEXTS[error.code](error, tail)
+
+
+def keys_import_not_pointed(error, profile_name, imported, not_imported):
+    """aws configure import stored ``profile_name``'s keys, the first of
+    ``not_imported``, but the config write that points the profile at them
+    failed with ``error``. ``imported`` are the profiles done before it,
+    which stay done."""
+    rest = _import_rest(imported, not_imported)
+    shown = strip_control_characters(profile_name)
     why = end_sentence(strip_control_characters(str(error)))
     return (
         f"The keys for profile '{shown}' are in the {CREDENTIAL_DAEMON}, "

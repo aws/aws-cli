@@ -25,7 +25,6 @@ class Step(enum.Enum):
     """A step of ``store_then_point``."""
 
     STORE = 'store'
-    CHECK = 'check'
     POINTER_WRITE = 'pointer write'
 
 
@@ -61,11 +60,10 @@ def send(store, action, key_id, secret, region):
         store.replace(action.name, key_id, secret, region, action.device)
 
 
-def store_then_point(store, writer, facts, action, typed, check=None):
+def store_then_point(store, writer, facts, action, typed):
     """For one profile, ``facts`` (``profile_keys.KeyFacts``): send the
     pair ``typed`` (``typed.Typed``) as ``action`` says, with the
-    profile's region; run ``check(facts, action)``, if given, which returns
-    an error or None; then, for a ``Store``, write ``credential_daemon`` to
+    profile's region; then, for a ``Store``, write ``credential_daemon`` to
     the profile in the config file with ``writer`` (``ConfigFileWriter``).
     Returns the ``Applied``. Removing the old keys from the files is left
     to the caller, after this returns ok."""
@@ -78,10 +76,6 @@ def store_then_point(store, writer, facts, action, typed, check=None):
         send(store, action, key_id, typed.secret, facts.region)
     except KeysStoreError as e:
         return Applied(Step.STORE, e)
-    if check is not None:
-        error = check(facts, action)
-        if error is not None:
-            return Applied(Step.CHECK, error)
     if isinstance(action, Store):
         values = {
             # The section as the config file has it, such as [profile

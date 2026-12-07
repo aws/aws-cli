@@ -51,8 +51,10 @@ class TypedKeys(CredentialDaemonCommandSupport):
         of the files.
         """
         profile_name = profile_or_default(profile_name)
-        # Only the kind is read here; aws configure's install hint builds
-        # its own from the profile it read.
+        # The typed keys, with their kind judged against the profile's key
+        # ID and token as the session reads them. aws configure's install
+        # hint builds its own Typed from the profile it read, so a run
+        # builds two.
         typed = typed_from(
             CONFIGURE,
             new_values,

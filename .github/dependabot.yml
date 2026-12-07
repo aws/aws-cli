@@ -12,6 +12,18 @@ updates:
     cooldown:
       default-days: 7
 
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+    target-branch: "v2"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-patch"]
+    cooldown:
+      default-days: 7
+
   - package-ecosystem: "pip"
     directory: "/"
     open-pull-requests-limit: 10

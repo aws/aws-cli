@@ -12,9 +12,19 @@
 # language governing permissions and limitations under the License.
 import sys
 
+from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
+from botocore.credentials import CredentialDaemonProvider
+from botocore.exceptions import BotoCoreError
+
 from awscli.customizations.commands import BasicCommand
 
 from . import NOT_SET, ConfigValue
+
+# The TYPE column's width. A profile that sets credential_daemon gets a
+# column as wide as 'credential-daemon' (17 characters), so its rows line
+# up. Every other profile prints as before, upstream's own longer types,
+# such as shared-credentials-file, included.
+TYPE_WIDTH = 16
 
 
 class ConfigureListCommand(BasicCommand):
@@ -56,29 +66,52 @@ class ConfigureListCommand(BasicCommand):
         self._stream = stream
 
     def _run_main(self, args, parsed_globals):
+        type_width = self._type_width()
         self._display_config_value(
-            ConfigValue('VALUE', 'TYPE', 'LOCATION'), 'NAME'
+            ConfigValue('VALUE', 'TYPE', 'LOCATION'), 'NAME', type_width
         )
 
         if parsed_globals and parsed_globals.profile is not None:
             profile = ConfigValue(self._session.profile, 'manual', '--profile')
         else:
             profile = self._lookup_config('profile')
-        self._display_config_value(profile, 'profile')
+        self._display_config_value(profile, 'profile', type_width)
 
         access_key, secret_key = self._lookup_credentials()
-        self._display_config_value(access_key, 'access_key')
-        self._display_config_value(secret_key, 'secret_key')
+        self._display_config_value(access_key, 'access_key', type_width)
+        self._display_config_value(secret_key, 'secret_key', type_width)
 
         region = self._lookup_region()
-        self._display_config_value(region, 'region')
+        self._display_config_value(region, 'region', type_width)
         return 0
 
-    def _display_config_value(self, config_value, config_name):
+    def _type_width(self):
+        """The TYPE column's width, from the profile's config."""
+        # Read before anything prints, so each row still prints once looked
+        # up and a prompt in the credential lookup, such as for an MFA code,
+        # comes after the header and the profile row. A profile that sets
+        # credential_daemon gets the wider column even when its credentials
+        # come from elsewhere, such as AWS_ACCESS_KEY_ID for the default
+        # profile: its rows still line up. A config that can't be read gets
+        # the usual width here; the lookups below then fail with its error,
+        # after the header, as before.
+        try:
+            profile_name = self._session.profile
+            profiles = self._session.full_config.get('profiles', {})
+        except BotoCoreError:
+            return TYPE_WIDTH
+        profile = profiles.get(profile_name or 'default', {})
+        if CREDENTIAL_DAEMON_KEY in profile:
+            return len(CredentialDaemonProvider.METHOD)
+        return TYPE_WIDTH
+
+    def _display_config_value(
+        self, config_value, config_name, type_width=TYPE_WIDTH
+    ):
         self._stream.write(
             f'{config_name:<10} : '
             f'{config_value.value:<24} : '
-            f'{str(config_value.config_type):<16} : '
+            f'{str(config_value.config_type):<{type_width}} : '
             f'{str(config_value.config_variable)}\n'
         )
 

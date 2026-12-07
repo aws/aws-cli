@@ -285,7 +285,7 @@ def unsupported_platform_advice(profile):
 
 @contextlib.contextmanager
 def _streams(inputs):
-    """Make stdin, stdout and stderr terminals or not, as ``inputs`` say,
+    """Make stdin and stderr terminals or not, as ``inputs`` say,
     where today's code checks them."""
     stdin = mock.Mock(return_value=inputs.stdin)
     with contextlib.ExitStack() as stack:
@@ -297,13 +297,9 @@ def _streams(inputs):
             'awscli.customizations.login.credential_daemon',
         ):
             stack.enter_context(mock.patch(f'{module}.is_stdin_a_tty', stdin))
-        stack.enter_context(
-            mock.patch(
-                'awscli.customizations.credential_daemon.storage.ask.'
-                'is_a_tty',
-                return_value=inputs.stdout,
-            )
-        )
+        # Only the checks patched here see a terminal: stdout is never
+        # one, even under pytest -s.
+        stack.enter_context(mock.patch('os.isatty', return_value=False))
         stack.enter_context(
             mock.patch.object(
                 hint, 'is_stderr_a_tty', return_value=inputs.stderr

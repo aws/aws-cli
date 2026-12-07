@@ -7,8 +7,11 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import socket
+import tempfile
 import time
+import types
 from argparse import Namespace
 
 import pytest
@@ -43,6 +46,9 @@ from awscli.customizations.credential_daemon.sessions import (
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
+from awscli.customizations.credential_daemon.storage.presence import (
+    unavailable_error,
+)
 from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
 )
@@ -58,6 +64,7 @@ from awscli.customizations.login.signup import SignupCommand
 from awscli.errorhandler import construct_cli_error_handlers_chain
 from tests import mock
 from tests.functional.credential_daemon.login_helpers import (
+    FETCH_TOKEN,
     GLOBALS,
     HANDLER,
     SAMPLE_ID_TOKEN,
@@ -95,6 +102,8 @@ BOB_NAME = 'login.123456789012-role-ReadOnly'
 REMOTE_PROMPT = '\nEnter the authorization code displayed in your browser: '
 # The same identity the fake signs in as, so moving doesn't ask first.
 OLD_SESSION = DEFAULT_PRINCIPAL
+
+PRESENCE = 'awscli.customizations.credential_daemon.storage.presence'
 
 
 def assert_cleared(fake, name):
@@ -553,6 +562,71 @@ class TestFirstSignIn:
         [params] = [p for m, p in fake.calls if m == 'credential/bootstrap']
         assert params['name_prefix'] == 'login.'
         assert 'name' not in params
+
+
+class TestOutputPiped:
+    """The storage question needs only stdin to be a terminal, as aws
+    login's other questions do: aws login --profile dev | tee login.log
+    still asks, on stderr, since stdout isn't a terminal."""
+
+    ASK = 'awscli.customizations.credential_daemon.storage.ask'
+
+    def test_stdout_piped_still_asks(self, fake, aws_dir, browser):
+        with contextlib.ExitStack() as stack:
+            # A sign-in that wrongly went to files ends at once.
+            for patch in files_sign_in():
+                stack.enter_context(patch)
+            stack.enter_context(
+                mock.patch(f'{self.ASK}.is_stdin_a_tty', return_value=True)
+            )
+            stack.enter_context(mock.patch('os.isatty', return_value=False))
+            ask, _ = login(fake, storage_answer=True, own_terminal_check=True)
+        ask.assert_called_once()
+        assert read_config(aws_dir) == (
+            '[profile dev]\n'
+            'credential_storage = daemon\n'
+            f'credential_daemon = {ALICE}\n'
+        )
+
+    def test_stdout_redirected_asks_on_stderr(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # aws login --profile dev > out.txt: the question shows on the
+        # terminal, out.txt gets none of it, and Enter still saves the
+        # credential daemon.
+        with contextlib.ExitStack() as stack:
+            for patch in files_sign_in():
+                stack.enter_context(patch)
+            stack.enter_context(
+                mock.patch(f'{self.ASK}.is_stdin_a_tty', return_value=True)
+            )
+            stack.enter_context(mock.patch('os.isatty', return_value=False))
+            stack.enter_context(
+                mock.patch('awscli.compat.raw_input', return_value='')
+            )
+            login(fake, own_terminal_check=True, own_question=True)
+        out, err = capsys.readouterr()
+        assert 'Store this profile' not in out
+        assert "Store this profile's session there" in err
+        assert read_config(aws_dir) == (
+            '[profile dev]\n'
+            'credential_storage = daemon\n'
+            f'credential_daemon = {ALICE}\n'
+        )
+
+    def test_stdin_not_a_terminal_asks_nothing(self, fake, aws_dir):
+        # Such as cron: files, as before, and nothing saved.
+        with contextlib.ExitStack() as stack:
+            for patch in files_sign_in():
+                stack.enter_context(patch)
+            stack.enter_context(
+                mock.patch(f'{self.ASK}.is_stdin_a_tty', return_value=False)
+            )
+            ask, _ = login(fake, tty=False, own_terminal_check=True)
+        assert not ask.called
+        assert 'credential_storage' not in read_config(aws_dir)
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert fake.credential(ALICE) is None
 
 
 class TestCancelledFirstSignIn:
@@ -2129,7 +2203,7 @@ class TestRedirectPort:
         ],
     )
     def test_below_1024_is_refused_before_the_region_prompt(
-        self, fake, aws_dir, browser, config
+        self, fake, aws_dir, browser, config, capsys
     ):
         # The profile has no region, so the sign-in would ask for one. The
         # port error comes first, so nothing is asked.
@@ -2160,20 +2234,30 @@ class TestRedirectPort:
         assert fake.calls == []
         assert not browser.called
         assert read_config(aws_dir) == config
+        # The error, not the note: this sign-in can't go to files.
+        assert "can't listen on port" not in capsys.readouterr().err
 
-    def test_below_1024_skips_the_storage_question(self, fake, aws_dir):
-        # The credential daemon can't sign in on that port, so the undecided
-        # profile signs in with files, and its answer stays unsaved.
-        write_config(aws_dir, '[profile dev]\nregion = us-west-2\n')
+    PORT_NOTE = (
+        "Note: The credential daemon can't listen on port 80, so this "
+        'sign-in uses files. To store it in the credential daemon, use a '
+        'port from 1024 to 65535.\n'
+    )
+
+    def files_login(self, fake, capsys, **kwargs):
+        """aws login --redirect-port 80 that signs in with files. Returns
+        the storage question's mock, stderr when the sign-in started (the
+        browser), and the AuthCodeFetcher mock."""
+        seen = []
+
+        def fetch_token():
+            seen.append(capsys.readouterr().err)
+            return (
+                {'accessToken': 'x', 'idToken': SAMPLE_ID_TOKEN},
+                OLD_SESSION,
+            )
+
         with (
-            mock.patch(
-                'awscli.customizations.login.utils.SameDeviceLoginTokenFetcher.'
-                'fetch_token',
-                return_value=(
-                    {'accessToken': 'x', 'idToken': SAMPLE_ID_TOKEN},
-                    OLD_SESSION,
-                ),
-            ),
+            mock.patch(FETCH_TOKEN, side_effect=fetch_token),
             mock.patch(
                 'awscli.customizations.login.utils.get_base_sign_in_uri'
             ),
@@ -2182,12 +2266,122 @@ class TestRedirectPort:
             ) as fetcher,
         ):
             ask, _ = login(
-                fake, args=['--redirect-port', '80'], storage_answer=True
+                fake,
+                args=['--redirect-port', '80'],
+                storage_answer=True,
+                **kwargs,
             )
+        [err] = seen
+        return ask, err, fetcher
+
+    def test_below_1024_skips_the_storage_question(
+        self, fake, aws_dir, capsys
+    ):
+        # The credential daemon can't sign in on that port, so the undecided
+        # profile signs in with files, and its answer stays unsaved. The
+        # note says why, before the browser.
+        write_config(aws_dir, '[profile dev]\nregion = us-west-2\n')
+        ask, err, fetcher = self.files_login(fake, capsys)
         fetcher.assert_called_once_with(redirect_port=80)
         assert not ask.called
+        assert err == self.PORT_NOTE
+        # The note checks the socket file only: nothing is sent.
         assert fake.calls == []
         assert 'credential_storage' not in read_config(aws_dir)
+
+    @pytest.mark.parametrize(
+        'config, environ, tty',
+        [
+            # Files chosen: nothing would be asked.
+            ('credential_storage = file\n', {}, True),
+            ('', {'AWS_CREDENTIAL_STORAGE': 'file'}, True),
+            # No terminal: nothing would be asked.
+            ('', {}, False),
+        ],
+    )
+    def test_no_port_note_when_nothing_would_be_asked(
+        self, fake, aws_dir, capsys, config, environ, tty
+    ):
+        write_config(aws_dir, f'[profile dev]\nregion = us-west-2\n{config}')
+        ask, err, _ = self.files_login(fake, capsys, environ=environ, tty=tty)
+        assert not ask.called
+        assert "can't listen on port" not in err
+        assert fake.calls == []
+
+    def test_no_port_note_before_an_error(self, fake, aws_dir, capsys):
+        # The profile's access keys refuse the sign-in on any port, so the
+        # port isn't why nothing is asked: the error only, as before.
+        write_config(
+            aws_dir,
+            '[profile dev]\nregion = us-west-2\n'
+            'aws_access_key_id = AKIDEXAMPLE\n'
+            'aws_secret_access_key = SECRETEXAMPLE\n',
+        )
+        with pytest.raises(ConfigurationError) as e:
+            login(fake, args=['--redirect-port', '80'], storage_answer=True)
+        assert 'already configured with Access Key' in str(e.value)
+        assert "can't listen on port" not in capsys.readouterr().err
+
+    def test_no_port_note_without_a_socket(self, fake, aws_dir, capsys):
+        # No credential daemon socket here, as on a machine without the
+        # credential daemon: the question wouldn't be asked either, so the
+        # sign-in works as before.
+        write_config(aws_dir, '[profile dev]\nregion = us-west-2\n')
+        fake.stop()
+        ask, err, _ = self.files_login(fake, capsys)
+        assert not ask.called
+        assert "can't listen on port" not in err
+
+    @pytest.mark.skipif(
+        not hasattr(socket, 'AF_UNIX'), reason='needs Unix sockets'
+    )
+    @pytest.mark.parametrize('hung', [False, True], ids=['stopped', 'hung'])
+    def test_port_note_with_a_stopped_or_hung_credential_daemon(
+        self, aws_dir, capsys, hung
+    ):
+        # Only the storage question calls the credential daemon; the note
+        # checks the socket file. So a stopped credential daemon
+        # (connections refused) or a hung one (never answers) gets the
+        # note, with no call, and the browser opens at once instead of
+        # after the 5-second call timeout.
+        write_config(aws_dir, '[profile dev]\nregion = us-west-2\n')
+        folder = tempfile.mkdtemp(prefix='pn')
+        path = os.path.join(folder, 'd.sock')
+        server = socket.socket(socket.AF_UNIX)
+        try:
+            server.bind(path)
+            if hung:
+                server.listen(8)
+            else:
+                server.close()
+            check = mock.patch(
+                f'{PRESENCE}.unavailable_error', wraps=unavailable_error
+            )
+            with check as checked:
+                start = time.monotonic()
+                ask, err, _ = self.files_login(
+                    types.SimpleNamespace(socket_path=path), capsys
+                )
+                elapsed = time.monotonic() - start
+        finally:
+            server.close()
+            shutil.rmtree(folder, ignore_errors=True)
+        assert not ask.called
+        assert err == self.PORT_NOTE
+        checked.assert_not_called()
+        # Under the 5-second call timeout, with room for a slow machine.
+        assert elapsed < 4
+
+    def test_no_port_note_for_a_remote_sign_in(self, fake, aws_dir, capsys):
+        # A remote sign-in listens on no port, so it's asked as usual.
+        ask, _ = login(
+            fake,
+            args=['--remote', '--redirect-port', '80'],
+            storage_answer=True,
+            codes=['abc'],
+        )
+        assert ask.called
+        assert "can't listen on port" not in capsys.readouterr().err
 
     def test_files_keep_todays_range(self, fake, aws_dir):
         # The file sign-in takes 1-65535.

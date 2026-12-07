@@ -119,7 +119,7 @@ URL_PROPAGATION_NOTE = (
 # seconds and refresh on their own schedule, so for a short window some
 # requests still get the deployment served before.
 TRAFFIC_PROPAGATION_NOTE = (
-    'The change reaches all viewers in about 5 to 10 seconds.'
+    'The change reaches all visitors in about 5 to 10 seconds.'
 )
 # Printed when a deployment's migrations fail while the environment serves
 # another deployment. A failed migration ends the deployment before it takes

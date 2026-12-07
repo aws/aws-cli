@@ -15,7 +15,7 @@
 Repoints the environment's domain pointer (the ENVIRONMENT-type leader
 alias) at the given deployment via ``UpdateAliasRouting``. The promoted
 deployment serves traffic with no rebuild, and the change reaches all
-viewers in about 5 to 10 seconds. The previously active deployment stays in
+visitors in about 5 to 10 seconds. The previously active deployment stays in
 history and can be re-promoted, so this is the rollback / roll-forward path.
 """
 
@@ -52,7 +52,7 @@ class DeploymentPromoteCommand(AmplifyBaseCommand):
         'Make an earlier deployment the environment\'s active '
         'deployment, the one its environment URL serves. Use this to '
         'roll back, or forward, to a specific deployment. Nothing is '
-        'rebuilt, and the change reaches all viewers in about 5 to 10 '
+        'rebuilt, and the change reaches all visitors in about 5 to 10 '
         'seconds. The previously active deployment stays in history and '
         'can be promoted again later. The deployment you promote must '
         'have succeeded.\n'

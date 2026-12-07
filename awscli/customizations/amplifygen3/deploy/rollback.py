@@ -108,7 +108,7 @@ class DeploymentRollbackCommand(AmplifyBaseCommand):
         'deployment to the newest successful deployment created before '
         'it. Newer deployments are skipped, such as a cancelled canary, '
         'so a rollback never moves forward. Nothing is rebuilt, and the '
-        'change reaches all viewers in about 5 to 10 seconds. Each '
+        'change reaches all visitors in about 5 to 10 seconds. Each '
         "deployment's own URL is not affected.\n"
         '\n'
         'Pass --id to roll back only if that deployment is still the '

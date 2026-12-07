@@ -405,10 +405,10 @@ class TestRollbackOnlyMovesBack(unittest.TestCase):
 
 
 class TestRollbackHelp(unittest.TestCase):
-    def test_help_says_the_change_takes_seconds_to_reach_viewers(self):
+    def test_help_says_the_change_takes_seconds_to_reach_visitors(self):
         description = ' '.join(DeploymentRollbackCommand.DESCRIPTION.split())
         self.assertIn(
-            'the change reaches all viewers in about 5 to 10 seconds',
+            'the change reaches all visitors in about 5 to 10 seconds',
             description,
         )
         self.assertNotIn('right away', description)

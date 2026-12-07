@@ -3699,14 +3699,26 @@ class TestSignup:
 
 class TestRegionThroughTheDaemon:
     # As with files, a profile with no region gets v2's region prompt. The
-    # credential daemon keeps the ID token, so there's no home region.
-    def sign_in(self, fake, tty, answer='eu-west-1', parsed_globals=GLOBALS):
+    # credential daemon keeps the ID token and returns the home region it
+    # names, which the CLI offers as files do.
+    def sign_in(
+        self,
+        fake,
+        tty,
+        answer='eu-west-1',
+        parsed_globals=GLOBALS,
+        use_home_region=None,
+    ):
         with (
             mock.patch(LOGIN_TTY, return_value=tty),
             mock.patch(f'{HANDLER}.open_browser_with_original_ld_path'),
             mock.patch(
                 'awscli.customizations.configure.sso.PTKPrompt'
             ) as prompt,
+            mock.patch(
+                'awscli.customizations.login.login.yes_no_choice',
+                return_value=use_home_region,
+            ),
         ):
             prompt.return_value.get_value.return_value = answer
             _, _, rc = login(
@@ -3757,6 +3769,59 @@ class TestRegionThroughTheDaemon:
         config = read_config(aws_dir)
         assert 'region = ca-central-1' in config
         assert f'credential_daemon = {ALICE}' in config
+
+    def test_the_home_region_is_the_default_when_asked(
+        self, fake, aws_dir, capsys
+    ):
+        fake.next_home_region = 'us-east-2'
+        prompt, rc = self.sign_in(fake, tty=True)
+        assert not rc
+        assert prompt.return_value.get_value.call_args[0][0] == 'us-east-2'
+
+    @pytest.mark.parametrize('use_home_region', [True, False])
+    def test_a_profile_region_outside_the_home_region_is_asked_about(
+        self, fake, aws_dir, capsys, use_home_region
+    ):
+        fake.next_home_region = 'us-east-2'
+        write_config(
+            aws_dir,
+            '[profile dev]\ncredential_storage = daemon\n'
+            'region = ca-central-1\n',
+        )
+        prompt, rc = self.sign_in(
+            fake, tty=True, use_home_region=use_home_region
+        )
+        assert not rc
+        assert not prompt.called
+        config = read_config(aws_dir)
+        if use_home_region:
+            assert 'region = us-east-2' in config
+            assert (
+                'Set region to us-east-2, the home region for this account.'
+            ) in capsys.readouterr().out
+        else:
+            assert 'region = ca-central-1' in config
+
+    @pytest.mark.parametrize(
+        'home_region',
+        [
+            'us-east-1\n[profile prod]',
+            'US-EAST-1',
+            'useast',
+            '',
+            7,
+            'us-' + 'a' * 61,
+        ],
+    )
+    def test_a_home_region_that_is_not_a_region_name_is_ignored(
+        self, fake, aws_dir, home_region
+    ):
+        fake.next_home_region = home_region
+        prompt, rc = self.sign_in(fake, tty=True)
+        assert not rc
+        # The prompt offers the sign-in's region, as with no home region.
+        assert prompt.return_value.get_value.call_args[0][0] == 'us-west-2'
+        assert '[profile prod]' not in read_config(aws_dir)
 
     def test_no_region_anywhere_saves_the_one_picked(self, fake, aws_dir):
         # The "No AWS region has been configured" prompt before the sign-in

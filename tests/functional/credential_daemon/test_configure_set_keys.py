@@ -115,17 +115,35 @@ class TestRefusedForAProfileInTheDaemon:
         assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'])
 
     @pytest.mark.parametrize(
-        'config',
+        'config, message',
         [
-            '[profile dev]\ncredential_daemon = my keys\n',
-            POINTER + 'role_arn = arn:aws:iam::111122223333:role/Admin\n',
+            (
+                '[profile dev]\ncredential_daemon = my keys\n',
+                'The credential_daemon "my keys" in profile "dev" is not '
+                'valid. Use 1 to 64 letters, digits, ".", "_" or "-", not '
+                'starting with ".".',
+            ),
+            (
+                POINTER + 'role_arn = arn:aws:iam::111122223333:role/Admin\n',
+                'The profile "dev" contains both credential_daemon and '
+                'role_arn. To assume a role with daemon credentials, set '
+                'source_profile = dev in a separate profile.',
+            ),
         ],
     )
-    def test_a_pointer_tools_refuse(self, home, capsys, config):
-        # Refused even with credential_storage = file: the provider fails
-        # on the pointer, so keys in the files wouldn't be used either.
+    def test_a_pointer_tools_refuse(self, home, capsys, config, message):
+        # Refused even with credential_storage = file, with the error every
+        # tool gives for the pointer: keys in the files wouldn't be used
+        # either, and aws configure fails on it the same way.
         (home / 'config').write_text(config + 'credential_storage = file\n')
-        assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'])
+        before = files(home)
+        rc, err = configure_set(capsys, ['aws_access_key_id', 'AKIA'], 'dev')
+        assert rc == 253
+        assert err == (
+            '\naws: [ERROR]: An error occurred (Configuration): '
+            f'{message}\n'
+        )
+        assert files(home) == before
 
     def test_profile_name_quoted_in_the_command(self, home, capsys):
         (home / 'config').write_text(

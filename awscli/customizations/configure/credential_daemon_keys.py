@@ -545,12 +545,24 @@ class KeysSet:
         pointer = credential_daemon_name(
             profile_name, self._session.full_config
         )
+        if pointer.error is not None:
+            # A credential_daemon tools refuse fails with their error, as
+            # aws configure does: keys written next to it wouldn't be used
+            # either. For example, with credential_daemon = my keys,
+            # 'The credential_daemon "my keys" in profile "dev" is not
+            # valid. ...' rather than a pointer to aws configure, which
+            # would ask for both keys and then fail the same way.
+            raise ConfigurationError(
+                keys_error(
+                    Refuse(
+                        KeysErrorCode.BROKEN_POINTER,
+                        (pointer.error.message,),
+                    ),
+                    profile_name,
+                )
+            )
         decision = decide_profile(self._session, profile_name)
-        # A credential_daemon tools refuse, such as credential_daemon = my
-        # keys, is refused too: the provider fails on it, so keys written
-        # next to it wouldn't be used either.
-        names_one = pointer.name is not None or pointer.error is not None
-        if not names_one and decision.storage is not Storage.DAEMON:
+        if pointer.name is None and decision.storage is not Storage.DAEMON:
             return
         raise ConfigurationError(
             keys_error(

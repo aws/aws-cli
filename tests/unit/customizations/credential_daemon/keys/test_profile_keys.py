@@ -1,8 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-import os
-
 import botocore.session
 import pytest
 
@@ -122,9 +120,20 @@ class TestPaths:
         monkeypatch.setenv('AWS_CONFIG_FILE', str(tmp_path / 'config'))
         (tmp_path / 'creds').write_text('[dev]\naws_access_key_id = A\n')
         facts = profile_keys.read(botocore.session.Session(), 'dev')
-        assert os.path.normpath(facts.paths[CREDENTIALS_FILE]) == str(
-            tmp_path / 'creds'
-        )
+        assert facts.credentials == {'aws_access_key_id': 'A'}
+
+    def test_variables_are_expanded_once(self, tmp_path, monkeypatch):
+        # As the session reads the file: a $ that a variable's value
+        # holds stays as it is. For example, CREDS_DIR=/tmp/lit$B and
+        # B=a is /tmp/lit$B/creds, not /tmp/lita/creds.
+        folder = tmp_path / 'lit$B'
+        folder.mkdir()
+        (folder / 'creds').write_text('[dev]\naws_access_key_id = A\n')
+        monkeypatch.setenv('B', 'a')
+        monkeypatch.setenv('CREDS_DIR', str(folder))
+        monkeypatch.setenv('AWS_SHARED_CREDENTIALS_FILE', '$CREDS_DIR/creds')
+        monkeypatch.setenv('AWS_CONFIG_FILE', str(tmp_path / 'config'))
+        facts = profile_keys.read(botocore.session.Session(), 'dev')
         assert facts.credentials == {'aws_access_key_id': 'A'}
 
 
@@ -280,11 +289,6 @@ class TestRead:
         )
         result = profile_keys.read(botocore.session.Session(), 'ci')
         assert result.files[CREDENTIALS_FILE] == '$CREDS_DIR/credentials'
-        # expandvars keeps the value's own '/', so on Windows the path is
-        # C:\...\tmp/credentials; normpath compares it as TestPaths does.
-        assert os.path.normpath(result.paths[CREDENTIALS_FILE]) == str(
-            credentials
-        )
         assert result.credentials == {'aws_access_key_id': 'AKIA'}
 
     def test_the_config_section_as_written(self, aws_files):

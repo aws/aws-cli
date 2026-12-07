@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a profile's config files say about its access keys."""
 
-import os
 from dataclasses import dataclass, field
 
 from botocore.configloader import build_profile_map, raw_config_parse
@@ -70,10 +69,9 @@ class KeyFacts:
     the header of the one that does, as written (such as ``profile dev``).
 
     ``files`` has each file (``CREDENTIALS_FILE``, ``CONFIG_FILE``) as the
-    setting is written, so ``~`` shows, and ``paths`` the path the session
-    reads for it. ``source_users`` are the other profiles that name this
-    one as their ``source_profile``. ``sso_sessions`` are the config
-    file's sso-sessions, by name.
+    setting is written, so ``~`` shows. ``source_users`` are the other
+    profiles that name this one as their ``source_profile``.
+    ``sso_sessions`` are the config file's sso-sessions, by name.
     """
 
     profile: str
@@ -83,7 +81,6 @@ class KeyFacts:
     config_headers: int = 0
     config_section: str = None
     files: dict = field(default_factory=dict)
-    paths: dict = field(default_factory=dict)
     source_users: tuple = ()
     sso_sessions: dict = field(default_factory=dict)
 
@@ -230,18 +227,15 @@ def read(session, profile_name):
         variable: session.get_config_variable(variable)
         for variable in (CREDENTIALS_FILE, CONFIG_FILE)
     }
-    paths = {variable: _path(shown) for variable, shown in files.items()}
     if profile_name not in session.available_profiles:
         # In neither file: nothing to read.
-        return KeyFacts(
-            profile_name, in_session=False, files=files, paths=paths
-        )
-    return _from_files(profile_name, files, paths)
+        return KeyFacts(profile_name, in_session=False, files=files)
+    return _from_files(profile_name, files)
 
 
-def _from_files(profile_name, files, paths):
-    config = _sections(paths[CONFIG_FILE])
-    credentials = _sections(paths[CREDENTIALS_FILE])
+def _from_files(profile_name, files):
+    config = _sections(files[CONFIG_FILE])
+    credentials = _sections(files[CREDENTIALS_FILE])
     headers = [
         name
         for name in config
@@ -257,7 +251,6 @@ def _from_files(profile_name, files, paths):
         config_headers=len(headers),
         config_section=headers[0] if len(headers) == 1 else None,
         files=files,
-        paths=paths,
         source_users=_source_users(profile_name, profiles, credentials),
         sso_sessions=loaded['sso_sessions'],
     )
@@ -283,17 +276,11 @@ def _source_users(profile_name, profiles, credentials):
     return tuple(sorted(users))
 
 
-def _path(variable_value):
-    # The path as raw_config_parse reads it: environment variables, then
-    # ~, expanded. For example, AWS_SHARED_CREDENTIALS_FILE=$HOME/creds.
-    # The other order would differ for a variable that holds ~, such as
-    # X='~' and $X/creds.
-    return os.path.expanduser(os.path.expandvars(variable_value))
-
-
 def _sections(path):
-    # The file the session reads, parsed as the session parses it: an
-    # indented block under a key as a dict, not a value.
+    # The file the session reads, parsed as the session parses it: the
+    # setting as written, which raw_config_parse expands ($X, then ~) as
+    # the session does, and an indented block under a key as a dict, not
+    # a value.
     try:
         return raw_config_parse(path)
     except ConfigNotFound:

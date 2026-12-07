@@ -1,6 +1,8 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import os
+
 import pytest
 
 from awscli.customizations.configure.writer import ConfigFileWriter
@@ -228,7 +230,7 @@ class TestApplyChecks:
             )
         assert not (tmp_path / 'missing').exists()
 
-    def test_keys_in_capitals_are_reported_still_there(self, tmp_path):
+    def test_keys_in_capitals_are_refused_before_the_write(self, tmp_path):
         text = '[dev]\nAWS_ACCESS_KEY_ID = A\nAws_Secret_Access_Key = s\n'
         with pytest.raises(deletion.NotRemoved) as e:
             self.apply(tmp_path, text)
@@ -262,6 +264,35 @@ class TestApplyChecks:
             self.apply(tmp_path, text)
         assert (e.value.other_case, e.value.still_there) == ((), ())
         assert (tmp_path / 'credentials').read_text() == text
+
+    def test_names_the_write_missed_are_still_there(self, tmp_path):
+        # The read-back after the write, as the session reads the file:
+        # here a writer that changes nothing.
+        class NoWrite(ConfigFileWriter):
+            def update_config(self, new_values, config_filename, **kwargs):
+                pass
+
+        credentials = tmp_path / 'credentials'
+        text = f'[dev]\n{ID} = A\n{SECRET} = s\n'
+        credentials.write_text(text)
+        paths = {CREDENTIALS_FILE: str(credentials)}
+        step = Delete(CREDENTIALS_FILE, 'dev', (ID, SECRET), removed())
+        with pytest.raises(deletion.NotRemoved) as e:
+            deletion.apply(NoWrite(), facts(None, PAIR, paths=paths), step)
+        assert (e.value.other_case, e.value.still_there) == ((), (ID, SECRET))
+
+    def test_a_file_gone_after_the_write_has_nothing_left(self, tmp_path):
+        class RemovesFile(ConfigFileWriter):
+            def update_config(self, new_values, config_filename, **kwargs):
+                os.remove(config_filename)
+
+        credentials = tmp_path / 'credentials'
+        credentials.write_text(f'[dev]\n{ID} = A\n{SECRET} = s\n')
+        paths = {CREDENTIALS_FILE: str(credentials)}
+        step = Delete(CREDENTIALS_FILE, 'dev', (ID, SECRET), removed())
+        # Nothing is left to read back, so it doesn't raise.
+        deletion.apply(RemovesFile(), facts(None, PAIR, paths=paths), step)
+        assert not credentials.exists()
 
     def test_an_unreadable_file_raises_its_error(self, tmp_path):
         credentials = tmp_path / 'credentials'

@@ -186,6 +186,13 @@ class ReadOnlyWriter(ConfigFileWriter):
         raise PermissionError(13, 'Permission denied')
 
 
+class NoWriteWriter(ConfigFileWriter):
+    """A writer whose writes change nothing and don't fail."""
+
+    def update_config(self, new_values, config_filename, **kwargs):
+        pass
+
+
 def error(message):
     """``message`` as the CLI prints a configuration error."""
     return f'\naws: [ERROR]: An error occurred (Configuration): {message}\n'
@@ -1485,6 +1492,24 @@ class TestRemovalChecks:
             '[default]\ncredential_storage = daemon\n'
             'credential_daemon = keys.default\n'
         )
+
+    def test_keys_still_there_after_the_write_are_reported(
+        self, fake, home, capsys
+    ):
+        # The read-back after the removal, as the session reads the file,
+        # catches a write that left the keys.
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        run = configure(
+            fake, capsys, answer=True, writer=NoWriteWriter(), **new_pair()
+        )
+        assert run.rc == 1
+        assert run.out == STORED
+        assert run.err == PREVIEW_LINE + (
+            "The old keys in ~/.aws/credentials [dev] couldn't be removed: "
+            'aws_access_key_id and aws_secret_access_key are still there. '
+            'Remove them from that section yourself.\n'
+        )
+        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
 
     def test_a_source_profile_added_during_the_question_keeps_the_keys(
         self, fake, home, capsys

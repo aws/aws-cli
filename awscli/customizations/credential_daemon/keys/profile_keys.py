@@ -11,7 +11,6 @@ from botocore.exceptions import ConfigNotFound
 
 from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_name,
-    profile_config,
     profile_or_default,
 )
 
@@ -133,16 +132,32 @@ class KeyFacts:
         """The ``KeysAt`` botocore gets the profile's access keys from, or
         None: the credentials file's section when it has a key ID, else the
         config file's. With the token in that section, if any."""
+        # A key ID without its secret fails in botocore (a partial
+        # credentials error) rather than falling through, so it's no pair.
+        at = self._key_id_section()
+        if at is not None and SECRET_ACCESS_KEY_KEY in at.values:
+            return at
+        return None
+
+    @property
+    def key_section(self):
+        """The profile's ``KeySection``: the key ID and token in the
+        section botocore reads its keys from, the credentials file's when
+        it has a key ID, else the config file's."""
+        # Only that section's token counts. For example, with the pair in
+        # ~/.aws/credentials [dev], aws_session_token = stale in
+        # [profile dev] isn't read, so the keys are long-term.
+        at = self._key_id_section()
+        return KeySection.of(at.values if at is not None else {})
+
+    def _key_id_section(self):
         # As botocore's providers read them: the shared credentials file
         # first, and only when it has no aws_access_key_id the config
-        # file. A key ID without its secret fails there (a partial
-        # credentials error) rather than falling through, so it's no pair.
-        for at in self._pieces():
-            if ACCESS_KEY_ID_KEY in at.values:
-                if SECRET_ACCESS_KEY_KEY in at.values:
-                    return at
-                return None
-        return None
+        # file.
+        return next(
+            (at for at in self._pieces() if ACCESS_KEY_ID_KEY in at.values),
+            None,
+        )
 
     @property
     def unused_pieces(self):
@@ -181,15 +196,15 @@ def _other_sso_source(config):
 @dataclass(frozen=True)
 class KeySection:
     """The access key ID and session token a profile has before a
-    command writes, from either file, as the session reads them; None for
-    one it doesn't have."""
+    command writes, from the one section botocore reads them from
+    (``KeyFacts.key_section``); None for one it doesn't have."""
 
     key_id: object = None
     token: object = None
 
     @classmethod
     def of(cls, config):
-        """The ``KeySection`` in a profile's merged ``config``."""
+        """The ``KeySection`` in one section's values, ``config``."""
         # The token under either name, as botocore reads it: for example,
         # aws_security_token = ... next to a long-term pair makes the
         # profile's keys temporary, so a new secret alone stays in the
@@ -203,9 +218,8 @@ class KeySection:
 
 def key_section(session, profile_name):
     """The ``KeySection`` for ``profile_name`` (None is the default
-    profile), from the session's merged profiles: no file is read."""
-    profile_name = profile_or_default(profile_name)
-    return KeySection.of(profile_config(session, profile_name))
+    profile), from the section botocore reads its keys from."""
+    return read(session, profile_name).key_section
 
 
 def read(session, profile_name):

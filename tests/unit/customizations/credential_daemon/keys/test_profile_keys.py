@@ -31,6 +31,8 @@ def aws_files(tmp_path, monkeypatch):
 
 class TestKeySection:
     def test_the_credentials_file_wins_over_the_config_file(self, aws_files):
+        # A key ID in ~/.aws/credentials [ci] means botocore reads the
+        # keys there, so the config file's token isn't read with them.
         config, credentials = aws_files
         config.write_text(
             '[profile ci]\naws_access_key_id = AKIACONFIG\n'
@@ -38,7 +40,45 @@ class TestKeySection:
         )
         credentials.write_text('[ci]\naws_access_key_id = ASIACREDS\n')
         result = profile_keys.key_section(botocore.session.Session(), 'ci')
-        assert result == KeySection('ASIACREDS', 'token')
+        assert result == KeySection('ASIACREDS')
+
+    @pytest.mark.parametrize(
+        'config_text, credentials_text, expected',
+        [
+            # The pair in the credentials file, a token in the config file.
+            (
+                '[profile ci]\naws_session_token = stale\n',
+                '[ci]\naws_access_key_id = AKIACREDS\n'
+                'aws_secret_access_key = s\n',
+                KeySection('AKIACREDS'),
+            ),
+            # The pair in the config file, a token alone in the credentials
+            # file.
+            (
+                '[profile ci]\naws_access_key_id = AKIACONFIG\n'
+                'aws_secret_access_key = s\n',
+                '[ci]\naws_security_token = stale\n',
+                KeySection('AKIACONFIG'),
+            ),
+            # The token next to the pair counts.
+            (
+                '[profile ci]\naws_access_key_id = AKIACONFIG\n'
+                'aws_secret_access_key = s\naws_session_token = t\n',
+                '',
+                KeySection('AKIACONFIG', 't'),
+            ),
+            # No key ID anywhere: no section, so no token.
+            ('[profile ci]\naws_session_token = stale\n', '', KeySection()),
+        ],
+    )
+    def test_only_the_section_with_the_key_id_counts(
+        self, aws_files, config_text, credentials_text, expected
+    ):
+        config, credentials = aws_files
+        config.write_text(config_text)
+        credentials.write_text(credentials_text)
+        result = profile_keys.key_section(botocore.session.Session(), 'ci')
+        assert result == expected
 
     @pytest.mark.parametrize(
         'config, token',

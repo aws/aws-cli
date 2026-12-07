@@ -475,6 +475,48 @@ class TestSavedDaemon:
             'oldsecret', NEW_SECRET
         )
 
+    @pytest.mark.parametrize(
+        'token_name', ['aws_session_token', 'aws_security_token']
+    )
+    def test_a_token_in_the_config_file_doesnt_make_the_pair_temporary(
+        self, fake, home, capsys, token_name
+    ):
+        # botocore reads the token only from the section the pair is in,
+        # here ~/.aws/credentials [dev], so the stale token in
+        # [profile dev] isn't part of the keys.
+        self.given(home, config=f'{token_name} = stale\n')
+        run = configure(fake, capsys, aws_secret_access_key=NEW_SECRET)
+        assert run.rc == 0
+        assert run.out == STORED, run.err
+        assert fake.credential('keys.dev').secrets == {
+            'access_key_id': 'AKIAOLD',
+            'secret_access_key': NEW_SECRET,
+        }
+        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+
+    @pytest.mark.parametrize(
+        'token_name', ['aws_session_token', 'aws_security_token']
+    )
+    def test_a_token_in_the_credentials_file_doesnt_make_the_pair_temporary(
+        self, fake, home, capsys, token_name
+    ):
+        # ~/.aws/credentials [dev] has no key ID, so botocore uses the pair
+        # in [profile dev] and doesn't read the token there.
+        write(home, 'credentials', f'[dev]\n{token_name} = stale\n')
+        write(
+            home,
+            'config',
+            f'[profile dev]\ncredential_storage = daemon\n{OLD_PAIR}',
+        )
+        run = configure(fake, capsys, aws_secret_access_key=NEW_SECRET)
+        assert run.rc == 0
+        assert run.out == STORED, run.err
+        assert fake.credential('keys.dev').secrets == {
+            'access_key_id': 'AKIAOLD',
+            'secret_access_key': NEW_SECRET,
+        }
+        assert read(home, 'credentials') == f'[dev]\n{token_name} = stale\n'
+
     def test_a_new_secret_with_no_current_key_id_is_refused(
         self, fake, home, capsys
     ):

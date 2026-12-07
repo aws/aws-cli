@@ -442,13 +442,29 @@ def _not_in_files(facts, typed, keys='the new keys'):
         return keys_not_written_reason(
             *_credentials_files(facts), facts.profile, keys
         )
-    if typed.kind is TypedKind.PAIR and any(
-        name in pair.values for name in profile_keys.TOKEN_KEYS
-    ):
+    if typed.kind is TypedKind.PAIR:
         # An old session token next to a new long-term pair, which the
         # write didn't remove, such as aws_security_token, which aws
         # configure leaves: the profile would send it with the new keys,
         # and STS refuses them.
+        token_left = any(
+            name in pair.values for name in profile_keys.TOKEN_KEYS
+        )
+    else:
+        # Temporary keys: the session sends the first token in
+        # TOKEN_READ_ORDER, but aws configure writes and shows only
+        # aws_session_token. For example, an old aws_security_token = old
+        # next to aws_session_token = new is the one sent.
+        sent = next(
+            (
+                pair.values[name]
+                for name in profile_keys.TOKEN_READ_ORDER
+                if name in pair.values
+            ),
+            None,
+        )
+        token_left = sent != pair.values.get(SESSION_TOKEN_KEY)
+    if token_left:
         return keys_token_left_reason(
             keys_where(
                 facts.files[profile_keys.CREDENTIALS_FILE], pair.section

@@ -507,6 +507,48 @@ class TestMoveBackToFiles:
         assert POINTER in read(home, 'config')
         assert fake.credential('keys.dev') is not None
 
+    def test_an_old_token_ahead_of_a_new_one_keeps_the_copy(
+        self, fake, home, capsys
+    ):
+        # Temporary keys with a new aws_session_token: the session reads
+        # aws_security_token first, so the old one would still be sent.
+        write(home, 'credentials', '[dev]\naws_security_token = old\n')
+        run = configure(
+            fake,
+            capsys,
+            aws_access_key_id='ASIAEXAMPLE',
+            aws_secret_access_key=NEW_SECRET,
+            aws_session_token='new',
+        )
+        assert run.rc == 1
+        assert (
+            '~/.aws/credentials [dev] also has an old session token, which '
+            'would be sent with the new keys.'
+        ) in run.err
+        assert POINTER in read(home, 'config')
+        assert fake.credential('keys.dev') is not None
+
+    def test_an_old_token_ahead_of_the_kept_one_keeps_the_copy(
+        self, fake, home, capsys
+    ):
+        # No token typed: aws configure shows and keeps aws_session_token
+        # only, but the session would send the old aws_security_token.
+        write(
+            home,
+            'credentials',
+            '[dev]\naws_security_token = old\naws_session_token = kept\n',
+        )
+        run = configure(
+            fake,
+            capsys,
+            aws_access_key_id='ASIAEXAMPLE',
+            aws_secret_access_key=NEW_SECRET,
+        )
+        assert run.rc == 1
+        assert 'also has an old session token' in run.err
+        assert POINTER in read(home, 'config')
+        assert fake.credential('keys.dev') is not None
+
     def test_files_that_cant_be_read_again_keep_the_copy(
         self, fake, home, capsys
     ):

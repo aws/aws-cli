@@ -783,6 +783,11 @@ class TestMoveBackChecks:
             '~/.aws/credentials [dev] also has an old session token, which '
             'would be sent with the new keys. Remove it from there.'
         ) in run.err
+        assert run.err.endswith(
+            "The new keys are in the files. Once that's fixed, remove "
+            'credential_daemon = keys.dev from ~/.aws/config yourself; '
+            'keys.dev stays in the credential daemon.\n'
+        )
         assert fake.credential('keys.dev') is not None
         assert read(home, 'config') == self.CONFIG
 
@@ -799,6 +804,11 @@ class TestMoveBackChecks:
         assert run.err.startswith(
             "Profile 'dev' still uses keys.dev in the credential daemon, "
             'which keeps it: '
+        )
+        assert run.err.endswith(
+            "The new keys are in the files. Once that's fixed, remove "
+            'credential_daemon = keys.dev from ~/.aws/config yourself; '
+            'keys.dev stays in the credential daemon.\n'
         )
         assert fake.credential('keys.dev') is not None
         assert read(home, 'credentials') == DEV_IN_FILES

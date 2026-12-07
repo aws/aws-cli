@@ -1457,6 +1457,26 @@ class TestRemovalChecks:
             'region': 'us-west-2'
         }
 
+    def test_one_file_for_both_variables_has_no_unused_keys_note(
+        self, fake, home, capsys, monkeypatch
+    ):
+        # Its [default] is the profile's section in both files: the pair
+        # removed from it isn't left anywhere.
+        monkeypatch.setenv('AWS_CONFIG_FILE', '~/.aws/credentials')
+        monkeypatch.setenv('AWS_SHARED_CREDENTIALS_FILE', '~/.aws/credentials')
+        write(home, 'credentials', f'[default]\n{OLD_PAIR}')
+        run = configure(fake, capsys, profile=None, answer=True, **new_pair())
+        assert run.rc == 0
+        assert run.out == STORED + (
+            "Removed the old keys for profile 'default' from "
+            '~/.aws/credentials [default].\n'
+        )
+        assert run.err == PREVIEW_LINE
+        assert read(home, 'credentials') == (
+            '[default]\ncredential_storage = daemon\n'
+            'credential_daemon = keys.default\n'
+        )
+
     def test_a_source_profile_added_during_the_question_keeps_the_keys(
         self, fake, home, capsys
     ):

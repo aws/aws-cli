@@ -169,8 +169,32 @@ class KeyFacts:
         """Each ``KeysAt`` with pieces of keys that botocore doesn't use
         for the profile, such as a second pair in the config file, or a
         lone secret."""
-        used = self.used_pair
-        return tuple(at for at in self._pieces() if at != used)
+        seen = [self.used_pair] if self.used_pair is not None else []
+        unused = []
+        for at in self._pieces():
+            if not any(self._same_section(at, other) for other in seen):
+                unused.append(at)
+            seen.append(at)
+        return tuple(unused)
+
+    def _same_section(self, a, b):
+        # One section of one file, read as both files' sections. For
+        # example, with AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE
+        # both ~/.aws/credentials, its [default] is the profile's section
+        # in each, and the pair removed from it isn't left anywhere else.
+        if a.section != b.section:
+            return False
+        if a.file == b.file:
+            return True
+        paths = [self.paths.get(at.file) for at in (a, b)]
+        if None in paths:
+            return False
+        try:
+            # Also a hard link, or another case on a filesystem that
+            # ignores case, such as ~/.aws/Credentials on macOS.
+            return os.path.samefile(paths[0], paths[1])
+        except OSError:
+            return False
 
     def _pieces(self):
         # The credentials file first, as botocore reads it.

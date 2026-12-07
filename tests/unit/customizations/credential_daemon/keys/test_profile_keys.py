@@ -1,6 +1,8 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import os
+
 import botocore.session
 import pytest
 
@@ -16,6 +18,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     BrokenPointer,
     Pointer,
 )
+from tests.markers import skip_if_windows
 from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
 )
@@ -304,6 +307,65 @@ class TestUsedPair:
         result = facts(PAIR, PAIR)
         assert result.unused_pieces == (
             KeysAt(CONFIG_FILE, 'profile ci', PAIR),
+        )
+
+    @pytest.mark.parametrize(
+        'link',
+        [
+            None,
+            pytest.param(os.symlink, marks=skip_if_windows),
+            pytest.param(os.link, marks=skip_if_windows),
+        ],
+    )
+    def test_one_file_named_for_both_has_no_unused_copy(self, tmp_path, link):
+        # AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE name one file,
+        # directly or through a link: its [default] is read for both.
+        path = str(tmp_path / 'credentials')
+        (tmp_path / 'credentials').write_text('[default]\n')
+        config_path = path
+        if link is not None:
+            config_path = str(tmp_path / 'config')
+            link(path, config_path)
+        result = KeyFacts(
+            'default',
+            config=PAIR,
+            credentials=PAIR,
+            config_headers=1,
+            config_section='default',
+            paths={CREDENTIALS_FILE: path, CONFIG_FILE: config_path},
+        )
+        assert result.used_pair == KeysAt(CREDENTIALS_FILE, 'default', PAIR)
+        assert result.unused_pieces == ()
+
+    def test_the_same_section_name_in_two_files_is_unused(self, tmp_path):
+        result = KeyFacts(
+            'default',
+            config=PAIR,
+            credentials=PAIR,
+            config_headers=1,
+            config_section='default',
+            paths={
+                CREDENTIALS_FILE: str(tmp_path / 'credentials'),
+                CONFIG_FILE: str(tmp_path / 'config'),
+            },
+        )
+        assert result.unused_pieces == (KeysAt(CONFIG_FILE, 'default', PAIR),)
+
+    def test_one_file_with_a_lone_key_id_lists_it_once(self, tmp_path):
+        path = str(tmp_path / 'credentials')
+        (tmp_path / 'credentials').write_text('[default]\n')
+        lone = {'aws_access_key_id': 'AKIAOLD'}
+        result = KeyFacts(
+            'default',
+            config=lone,
+            credentials=lone,
+            config_headers=1,
+            config_section='default',
+            paths={CREDENTIALS_FILE: path, CONFIG_FILE: path},
+        )
+        assert result.used_pair is None
+        assert result.unused_pieces == (
+            KeysAt(CREDENTIALS_FILE, 'default', lone),
         )
 
 

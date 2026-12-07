@@ -600,7 +600,8 @@ asks nothing. With ``credential_storage = daemon``, or neither setting, the
 access key ID and secret access key you enter replace the keys the AWS CLI
 stored there (rotation), also for other profiles that name the same
 credential. The credential daemon asks you to approve the replace first;
-after you approve, run the same command again with the same keys.
+after you approve, run the same command again with the same keys and
+region.
 ``aws configure`` refuses temporary keys, one key on its own, a credential
 that holds a sign-in such as ``aws login``'s, and access keys another tool
 stored. When the credential daemon doesn't have the credential,

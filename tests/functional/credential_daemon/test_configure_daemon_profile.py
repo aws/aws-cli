@@ -61,7 +61,10 @@ def home(home_aws_dir):
 
 
 REPLACED = "Replaced the keys for profile 'dev' in the credential daemon.\n"
-AGAIN = 'After you approve, run this command again with the same keys.'
+AGAIN = (
+    'After you approve, run this command again with the same keys and '
+    'region {}.'
+)
 MOVED = "Moved profile 'dev' to files: its keys are in ~/.aws/credentials.\n"
 REMOVED_FROM_DAEMON = 'Removed keys.dev from the credential daemon.\n'
 NEW_KEYS_IN_FILES = (
@@ -109,10 +112,29 @@ class TestReplace:
         assert run.err.startswith(
             error('Replacing keys.dev needs approval.\n  ')[:-1]
         )
-        assert run.err.endswith(f'\n{AGAIN}\n')
+        assert run.err.endswith(f'\n{AGAIN.format("us-west-2")}\n')
         assert stored_keys(fake) != (NEW_ID, NEW_SECRET)
         assert read(home, 'config') == self.CONFIG
         assert read(home, 'credentials') == ''
+
+    def test_the_approval_names_a_region_typed_on_this_run(
+        self, fake, home, capsys
+    ):
+        # The typed region isn't saved while the replace waits, and the
+        # credential daemon approves only the same region again.
+        run = configure(fake, capsys, **new_pair(region='eu-west-1'))
+        assert run.rc == 253
+        assert run.err.endswith(f'\n{AGAIN.format("eu-west-1")}\n')
+        assert read(home, 'config') == self.CONFIG
+        fake.approve()
+        # Enter at the region prompt sends us-west-2, another request.
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 253
+        assert run.err.endswith(f'\n{AGAIN.format("us-west-2")}\n')
+        assert stored_keys(fake) != (NEW_ID, NEW_SECRET)
+        run = configure(fake, capsys, **new_pair(region='eu-west-1'))
+        assert run.rc == 0
+        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
 
     def test_the_same_keys_after_approval_replace_them(
         self, fake, home, capsys
@@ -710,7 +732,7 @@ class TestTakenName:
         write(home, 'config', '[profile dev]\ncredential_storage = daemon\n')
         run = configure(fake, capsys, **new_pair())
         assert run.rc == 253
-        assert run.err.endswith(f'\n{AGAIN}\n')
+        assert run.err.endswith(f'\n{AGAIN.format("us-east-1")}\n')
         assert POINTER not in read(home, 'config')
         fake.approve()
         run = configure(fake, capsys, **new_pair())

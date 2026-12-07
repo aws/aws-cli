@@ -866,10 +866,15 @@ def _name_taken_text(name, users, device, not_stored):
 
 def _keys_replace_approval(error, not_stored):
     # Nothing was replaced or written; the credential daemon approves only
-    # the same request again.
+    # the same request again, region included. The region typed on this
+    # run isn't saved, so it's named: for example, eu-west-1 typed over a
+    # configured us-west-2 needs eu-west-1 typed again, as Enter would
+    # send us-west-2 and ask for a new approval.
+    region = strip_control_characters(error.region)
     return approval_message(
         error.error,
-        'After you approve, run this command again with the same keys.',
+        'After you approve, run this command again with the same keys and '
+        f'region {region}.',
     )
 
 

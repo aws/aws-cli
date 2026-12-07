@@ -187,7 +187,8 @@ class TestReplace:
         with pytest.raises(ReplaceApprovalNeeded) as e:
             KeysStore(client).replace('keys.ci', KEY_ID, SECRET)
         assert keys_error(e.value, 'ci').endswith(
-            'After you approve, run this command again with the same keys.'
+            'After you approve, run this command again with the same keys and '
+            'region us-east-1.'
         )
 
     @pytest.mark.parametrize(

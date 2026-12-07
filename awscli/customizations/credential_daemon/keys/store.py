@@ -63,9 +63,13 @@ class ApprovalNeeded(KeysStoreError):
 
 class ReplaceApprovalNeeded(KeysStoreError):
     """The credential daemon holds a replace of the keys for the
-    customer's approval."""
+    customer's approval. ``region`` is the region sent with them."""
 
     code = KeysErrorCode.REPLACE_APPROVAL
+
+    def __init__(self, name, error, device, region):
+        super().__init__(name, error, device)
+        self.region = region
 
 
 class StoreFailed(KeysStoreError):
@@ -140,20 +144,17 @@ class KeysStore:
         """Store a pair over credential ``name``, which holds the CLI's
         keys, with the MFA ``device`` (None for none). ``region`` None is
         ``DEFAULT_REGION``."""
+        region = region or DEFAULT_REGION
         try:
             # A bootstrap over a name that exists: the credential daemon
             # asks the customer to approve it, and approves only the same
             # request again, so the run after the approval must send the
             # same keys, region and device.
             self._client.store_keys(
-                name,
-                key_id,
-                secret,
-                region or DEFAULT_REGION,
-                mfa_serial=device,
+                name, key_id, secret, region, mfa_serial=device
             )
         except CredentialDaemonApprovalRequiredError as e:
-            raise ReplaceApprovalNeeded(name, e, device) from e
+            raise ReplaceApprovalNeeded(name, e, device, region) from e
         except DAEMON_UNAVAILABLE_ERRORS as e:
             raise KeysDaemonDown(name, e, device) from e
         except CredentialDaemonError as e:

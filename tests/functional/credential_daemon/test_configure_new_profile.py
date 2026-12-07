@@ -362,7 +362,8 @@ class TestStoreFails:
         with pytest.raises(ConfigurationError) as e:
             configure(fake, answer=True, **new_keys())
         assert str(e.value).endswith(
-            'After you approve, run this command again with the same keys.'
+            'After you approve, run this command again with the same keys and '
+            'region us-east-1.'
         )
         assert_nothing_written(home)
         fake.approve()

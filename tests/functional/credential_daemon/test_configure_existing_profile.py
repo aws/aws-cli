@@ -133,11 +133,19 @@ class Run:
 
 
 def configure(
-    fake, capsys, profile='dev', tty=True, answer=None, environ=None, **values
+    fake,
+    capsys,
+    profile='dev',
+    tty=True,
+    answer=None,
+    environ=None,
+    writer=None,
+    **values,
 ):
     """aws configure against the fake, with the CLI's error handling: the
     exit code, stdout, stderr, and the storage question (None if not
-    asked)."""
+    asked). ``writer`` is the ``ConfigFileWriter`` that removes the old
+    keys."""
     capsys.readouterr()
     session = Session(profile=profile)
     client = CredentialDaemonClient(socket_path=fake.socket_path, timeout=5)
@@ -155,7 +163,7 @@ def configure(
     command = ConfigureCommand(
         session,
         prompter=Prompter(**values),
-        keys=TypedKeys(session, storage=storage, client=client),
+        keys=TypedKeys(session, storage=storage, client=client, writer=writer),
     )
     with mock.patch(
         'awscli.customizations.configure.configure.maybe_prompt_agent_toolkit'
@@ -169,6 +177,13 @@ def configure(
     out = capsys.readouterr()
     question = ask.call_args[0][0] if ask.called else None
     return Run(rc, out.out, out.err, question)
+
+
+class ReadOnlyWriter(ConfigFileWriter):
+    """A writer whose every write fails, as for a read-only file."""
+
+    def update_config(self, new_values, config_filename, **kwargs):
+        raise PermissionError(13, 'Permission denied')
 
 
 def error(message):
@@ -760,15 +775,9 @@ class TestInterrupted:
         self, fake, home, capsys
     ):
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
-        update_config = ConfigFileWriter.update_config
-
-        def update(writer, new_values, path, **kwargs):
-            if kwargs.get('remove_empty_section'):
-                raise PermissionError(13, 'Permission denied')
-            return update_config(writer, new_values, path, **kwargs)
-
-        with mock.patch.object(ConfigFileWriter, 'update_config', update):
-            run = configure(fake, capsys, answer=True, **new_pair())
+        run = configure(
+            fake, capsys, answer=True, writer=ReadOnlyWriter(), **new_pair()
+        )
         assert run.rc == 1
         assert run.out == STORED
         assert run.err == PREVIEW_LINE + (
@@ -1502,15 +1511,9 @@ class TestRemovalChecks:
     ):
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
         write(home, 'config', f'[profile dev]\n{OLD_PAIR}')
-        update_config = ConfigFileWriter.update_config
-
-        def update(writer, new_values, path, **kwargs):
-            if kwargs.get('remove_empty_section'):
-                raise PermissionError(13, 'Permission denied')
-            return update_config(writer, new_values, path, **kwargs)
-
-        with mock.patch.object(ConfigFileWriter, 'update_config', update):
-            run = configure(fake, capsys, answer=True, **new_pair())
+        run = configure(
+            fake, capsys, answer=True, writer=ReadOnlyWriter(), **new_pair()
+        )
         assert run.rc == 1
         assert run.err.endswith(
             'Remove them from that section yourself.\n'

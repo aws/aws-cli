@@ -111,7 +111,7 @@ class _Advice:
             # Such as Windows: starting or installing the credential daemon
             # can't help, so only files can.
             hint = USE_FILES_HERE_HINT
-            if _env_says_daemon():
+            if _env_says_daemon(self._environ):
                 # The variable wins over the profile, so editing the profile
                 # alone would be refused again at the next sign-in.
                 hint = USE_FILES_HERE_ENV_HINT
@@ -395,10 +395,10 @@ def sign_in_again_advice(profile_name, override=None):
     )
 
 
-def _env_says_daemon():
-    """Whether ``AWS_CREDENTIAL_STORAGE`` says daemon. An invalid value
-    doesn't: the profile's own setting isn't read here."""
-    raw = env_raw()
+def _env_says_daemon(environ):
+    """Whether ``AWS_CREDENTIAL_STORAGE`` in ``environ`` says daemon. An
+    invalid value doesn't: the profile's own setting isn't read here."""
+    raw = env_raw(environ)
     if raw is None:
         return False
     return parse_storage(raw, CREDENTIAL_STORAGE_ENV_VAR) is Storage.DAEMON

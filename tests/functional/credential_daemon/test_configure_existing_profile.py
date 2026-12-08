@@ -1570,9 +1570,7 @@ class TestRemovalChecks:
             'credential_daemon = keys.default\n'
         )
 
-    def test_keys_still_there_after_the_write_are_reported(
-        self, fake, home, capsys
-    ):
+    def test_keys_the_edit_would_leave_are_reported(self, fake, home, capsys):
         # The writer's last check, on the edited contents as the session
         # reads them, catches an edit that would leave the keys.
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')

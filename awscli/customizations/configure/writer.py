@@ -194,7 +194,7 @@ class ConfigFileWriter:
         try:
             start = self._find_section_start(contents, section_name)
         except SectionNotFoundError:
-            raise OptionsNotRemovedError(section_name)
+            raise OptionsNotRemovedError(section_name) from None
         line = contents[start]
         # The header as the parser reads it: up to the last ], so [dev]]
         # is 'dev]', where SECTION_REGEX stops at the first. And an

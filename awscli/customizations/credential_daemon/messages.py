@@ -784,8 +784,8 @@ def two_sections_reason(config_file, profile_name):
 
 
 def still_there_reason(names):
-    """Why a removal didn't work: ``names`` are still in the section after
-    the write."""
+    """Why a removal didn't work: the edit would leave ``names`` in the
+    section."""
     verb = 'is' if len(names) == 1 else 'are'
     return f'{" and ".join(names)} {verb} still there'
 

@@ -172,7 +172,6 @@ class TypedKeys(CredentialDaemonCommandSupport):
             deletion.NotRemoved,
             OSError,
             UnicodeDecodeError,
-            ConfigParseError,
         ) as e:
             # Such as a read-only file, or a section the writer can't
             # edit: the keys are stored and the profile points at them, so

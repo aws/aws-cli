@@ -657,15 +657,17 @@ def confirm_delete_leftover(profile_name, path, is_tty=None, ask=None):
         )
     uni_print(
         f'Run aws login in a terminal to delete it, or run aws logout '
-        f'--profile {command_arg(profile_name)} to sign out.\n',
+        f'--profile {command_arg(profile_name)} to sign out and delete '
+        f'it.\n',
         sys.stderr,
     )
     return False
 
 
-def command_arg(name):
+def command_arg(name, platform=None):
     """A name from a config file in a command to paste: control
-    characters removed, then quoted for the shell."""
+    characters removed, then quoted for the shell of ``platform`` (by
+    default the one the CLI runs on)."""
     if not isinstance(name, str):
         return name
     # On Windows, compat_shell_quote adds double quotes only for a space or
@@ -675,4 +677,6 @@ def command_arg(name):
     # the command in PowerShell. Only the SSO-without-role refusal can print
     # on Windows; the other commands come after a call to the credential
     # daemon, which doesn't run there. So names aren't escaped further.
-    return compat_shell_quote(strip_control_characters(name))
+    return compat_shell_quote(
+        strip_control_characters(name), platform=platform
+    )

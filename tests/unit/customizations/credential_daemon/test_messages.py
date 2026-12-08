@@ -41,19 +41,24 @@ from tests import mock
 
 
 @pytest.mark.parametrize(
-    'shell_platform, name, quoted',
+    'platform, name, quoted',
     [
         ('linux', 'my dev', "'my dev'"),
         ('linux', 'a&b', "'a&b'"),
+        ('linux', 'dev\x1b[2J', "'dev[2J'"),
         ('win32', 'my dev', '"my dev"'),
         # Known gap: on Windows only a space or a tab gets quotes, so a
         # cmd.exe metacharacter such as & is printed as it is.
         ('win32', 'a&b', 'a&b'),
+        ('win32', 'my\x07 dev', '"my dev"'),
     ],
-    indirect=['shell_platform'],
 )
-def test_command_arg_quotes_for_the_shell(shell_platform, name, quoted):
-    assert command_arg(name) == quoted
+def test_command_arg_quotes_for_the_shell(platform, name, quoted):
+    assert command_arg(name, platform=platform) == quoted
+
+
+def test_command_arg_quotes_for_the_host_shell_by_default():
+    assert command_arg('my dev') == compat_shell_quote('my dev')
 
 
 def test_quoted_names_quotes_and_joins():
@@ -112,16 +117,14 @@ def test_confirm_session_overwrite_without_a_terminal_strips_it_too():
     ]
 
 
-def test_confirm_delete_leftover_strips_the_profile_name(
-    capsys, shell_platform
-):
+def test_confirm_delete_leftover_strips_the_profile_name(capsys):
     assert not confirm_delete_leftover(
         'dev\x1b[2J', '/home/u/.aws/login/cache/x.json', is_tty=lambda: False
     )
-    name = compat_shell_quote('dev[2J', platform=shell_platform)
+    name = compat_shell_quote('dev[2J')
     assert capsys.readouterr().err == (
         'Run aws login in a terminal to delete it, or run aws logout '
-        f'--profile {name} to sign out.\n'
+        f'--profile {name} to sign out and delete it.\n'
     )
 
 
@@ -388,17 +391,11 @@ class TestPreviewNotice:
         )
 
 
-@pytest.mark.parametrize(
-    'shell_platform, quoted',
-    [('linux', "'my dev'"), ('win32', '"my dev"')],
-    indirect=['shell_platform'],
-)
-def test_confirm_delete_leftover_quotes_a_profile_name_with_a_space(
-    capsys, shell_platform, quoted
-):
+def test_confirm_delete_leftover_quotes_a_profile_name_with_a_space(capsys):
     assert not confirm_delete_leftover(
         'my dev', '/home/u/.aws/login/cache/x.json', is_tty=lambda: False
     )
+    quoted = compat_shell_quote('my dev')
     assert f'aws logout --profile {quoted} to sign out' in (
         capsys.readouterr().err
     )

@@ -223,8 +223,10 @@ def watch_budget(
     # The deadline starts on the first wait, not here: the cap bounds how
     # long we spend waiting, not how long the command has been running, so
     # work done between building the budget and the first poll (the create
-    # or update call itself) must not eat into it.
-    state = {'deadline': None}
+    # or update call itself) must not eat into it. The start is stored
+    # rather than an absolute deadline: ``(t0 + cap) - now`` can round above
+    # the cap when no time has elapsed, ``cap - elapsed`` cannot.
+    state = {'started': None}
 
     def watch(wait, label=None):
         if not capped:
@@ -237,11 +239,11 @@ def watch_budget(
                 if explicit is not None:
                     raise e.with_caller_deadline()
                 raise
-        if state['deadline'] is None:
-            state['deadline'] = _now() + timeout_seconds
+        if state['started'] is None:
+            state['started'] = _now()
             remaining = timeout_seconds
         else:
-            remaining = state['deadline'] - _now()
+            remaining = timeout_seconds - (_now() - state['started'])
         if remaining <= 0:
             # Budget already spent by an earlier environment. Polling with
             # a non-positive timeout would still make one wasted call.

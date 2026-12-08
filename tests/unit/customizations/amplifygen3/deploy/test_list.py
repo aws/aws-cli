@@ -18,11 +18,8 @@ path (app resolution → API call → table or JSON rendering)
 without touching disk or the network.
 """
 
-import contextlib
 import io
 import json
-import os
-import time
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
@@ -35,35 +32,10 @@ from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
 )
-
-
-@contextlib.contextmanager
-def _utc_local_tz():
-    """Temporarily pin the process's local timezone to UTC.
-
-    Several tests rely on a deterministic value for
-    ``datetime.astimezone()`` (called with no argument inside
-    :func:`_format_created_at`) which honors the system TZ
-    database. Setting ``TZ=UTC`` and calling :func:`time.tzset`
-    guarantees the rendered timestamp is identical across
-    runners regardless of the host timezone. Windows lacks
-    ``time.tzset``; the contextmanager degrades to a no-op
-    there since CI for this codebase runs on POSIX.
-    """
-    if not hasattr(time, 'tzset'):
-        yield
-        return
-    previous = os.environ.get('TZ')
-    os.environ['TZ'] = 'UTC'
-    time.tzset()
-    try:
-        yield
-    finally:
-        if previous is None:
-            os.environ.pop('TZ', None)
-        else:
-            os.environ['TZ'] = previous
-        time.tzset()
+from tests.unit.customizations.amplifygen3.local_tz import (
+    local_tz,
+    utc_local_tz,
+)
 
 
 def _make_parsed_args(app=None, env=None, config='amplify.jsonc'):
@@ -179,7 +151,7 @@ class TestDeploymentListHappyPath(unittest.TestCase):
         # ``_format_created_at``. Pin TZ=UTC for the duration of
         # the test so the rendered minute value is deterministic
         # across runners.
-        with _utc_local_tz():
+        with utc_local_tz():
             _, stdout, _, _, _ = _run(deployments=[_DEPLOYMENT])
         # Date portion still shows up.
         self.assertIn('2026-04-27', stdout)
@@ -209,7 +181,7 @@ class TestDeploymentListUrlColumn(unittest.TestCase):
     _URL_2 = 'https://dep-456.my-app.amplify.app'
 
     def _lines(self, deployments):
-        with _utc_local_tz():
+        with utc_local_tz():
             _, stdout, _, _, _ = _run(deployments=deployments)
         return stdout.splitlines()
 
@@ -309,7 +281,7 @@ class TestDeploymentListLive(unittest.TestCase):
     rollback shows in the list as the mark moving to another row."""
 
     def _table(self, deployments, aliases, **kwargs):
-        with _utc_local_tz():
+        with utc_local_tz():
             _, stdout, stderr, _, _ = _run(
                 deployments=deployments,
                 aliases=aliases,
@@ -618,7 +590,7 @@ class TestFormatCreatedAt(unittest.TestCase):
     """
 
     def test_iso_utc_z_suffix_renders_as_local_minute_precision(self):
-        with _utc_local_tz():
+        with utc_local_tz():
             self.assertEqual(
                 _format_created_at('2026-04-27T12:34:56Z'),
                 '2026-04-27 12:34 UTC',
@@ -627,7 +599,7 @@ class TestFormatCreatedAt(unittest.TestCase):
     def test_iso_offset_form_is_normalised_to_local(self):
         # Same instant expressed with an explicit ``+00:00`` offset
         # round-trips identically.
-        with _utc_local_tz():
+        with utc_local_tz():
             self.assertEqual(
                 _format_created_at('2026-04-27T12:34:56+00:00'),
                 '2026-04-27 12:34 UTC',
@@ -637,7 +609,7 @@ class TestFormatCreatedAt(unittest.TestCase):
         # The wire is UTC by contract; assuming local would
         # silently shift the rendered value when stamps come back
         # without an explicit offset.
-        with _utc_local_tz():
+        with utc_local_tz():
             self.assertEqual(
                 _format_created_at('2026-04-27T12:34:56'),
                 '2026-04-27 12:34 UTC',
@@ -647,7 +619,7 @@ class TestFormatCreatedAt(unittest.TestCase):
         # Some downstream layers eagerly deserialise the wire
         # value into a ``datetime``. Accept that shape too.
         dt = datetime(2026, 4, 27, 12, 34, 56, tzinfo=timezone.utc)
-        with _utc_local_tz():
+        with utc_local_tz():
             self.assertEqual(
                 _format_created_at(dt),
                 '2026-04-27 12:34 UTC',
@@ -671,7 +643,7 @@ class TestFormatCreatedAt(unittest.TestCase):
         # The wire sometimes returns ``CreatedAt`` as numeric epoch
         # seconds (``epochSeconds`` Smithy timestamp protocol).
         # ``1779408158.666`` is 2026-05-22 00:02:38.666 UTC.
-        with _utc_local_tz():
+        with utc_local_tz():
             self.assertEqual(
                 _format_created_at(1779408158.666),
                 '2026-05-22 00:02 UTC',
@@ -679,7 +651,7 @@ class TestFormatCreatedAt(unittest.TestCase):
 
     def test_epoch_seconds_int_is_rendered_as_local_datetime(self):
         # Integer epoch seconds round-trip the same way.
-        with _utc_local_tz():
+        with utc_local_tz():
             self.assertEqual(
                 _format_created_at(1779408158),
                 '2026-05-22 00:02 UTC',
@@ -688,7 +660,7 @@ class TestFormatCreatedAt(unittest.TestCase):
     def test_epoch_seconds_as_string_is_rendered_as_local_datetime(self):
         # Some serialisers stringify the numeric value before it
         # reaches the CLI -- accept that shape too.
-        with _utc_local_tz():
+        with utc_local_tz():
             self.assertEqual(
                 _format_created_at('1779408158.666'),
                 '2026-05-22 00:02 UTC',
@@ -698,7 +670,7 @@ class TestFormatCreatedAt(unittest.TestCase):
         # ``0`` is a legitimate epoch value (1970-01-01 00:00 UTC),
         # not "no value". Sanity-check that the formatter doesn't
         # treat it as falsy and blank out the column.
-        with _utc_local_tz():
+        with utc_local_tz():
             self.assertEqual(
                 _format_created_at(0),
                 '1970-01-01 00:00 UTC',
@@ -717,22 +689,9 @@ class TestFormatCreatedAt(unittest.TestCase):
         # hour shifts forward by 5 from the UTC wire value. This
         # pins the "local timezone" half of the contract without
         # depending on which TZ the runner is actually in.
-        previous = os.environ.get('TZ')
-        try:
-            # Etc/GMT-5 is UTC+5 (POSIX inverts the sign).
-            os.environ['TZ'] = 'Etc/GMT-5'
-            if hasattr(time, 'tzset'):
-                time.tzset()
-            else:
-                self.skipTest('time.tzset() unavailable on this platform')
+        # UTC-5 is five hours east of UTC (`TZ` text counts west).
+        with local_tz('UTC-5'):
             rendered = _format_created_at('2026-04-27T12:34:56Z')
-        finally:
-            if previous is None:
-                os.environ.pop('TZ', None)
-            else:
-                os.environ['TZ'] = previous
-            if hasattr(time, 'tzset'):
-                time.tzset()
         # 12:34 UTC -> 17:34 local (UTC+5).
         self.assertTrue(
             rendered.startswith('2026-04-27 17:34'),

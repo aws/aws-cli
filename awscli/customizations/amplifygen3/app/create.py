@@ -52,6 +52,7 @@ from awscli.customizations.amplifygen3.framework import (
     is_static_site,
     pnpm_allow_builds_step,
     prebuilt_deploy_command,
+    remove_vercel_deploy_button,
     resolve_build_config,
     server_rendering_notice,
     static_site_notice,
@@ -766,6 +767,9 @@ class CreateCommand(AmplifyBaseCommand):
                 f'Could not write {config_path}: {e.strerror or e}.'
             ) from e
         state.config_written = True
+
+        # Best effort, silent, never raises.
+        remove_vercel_deploy_button(detect_dir)
 
         # The framework adapters build into .amplify/ next to amplify.jsonc,
         # and a framework's own .gitignore (create-next-app's, say) does not

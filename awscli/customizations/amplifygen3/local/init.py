@@ -92,6 +92,7 @@ from awscli.customizations.amplifygen3.framework import (
     has_no_app,
     is_static_site,
     prebuilt_deploy_command,
+    remove_vercel_deploy_button,
     static_build_directories,
 )
 from awscli.customizations.amplifygen3.local._shared import (
@@ -959,6 +960,9 @@ def cmd_init(args, out, headline=None):
         # Without it, init would scaffold a backend for a config it failed to
         # write.
         return
+
+    # Best effort, silent, never raises.
+    remove_vercel_deploy_button(project_root)
 
     if config_status == 'created':
         # A new project: a port `local run` recorded for an earlier project in

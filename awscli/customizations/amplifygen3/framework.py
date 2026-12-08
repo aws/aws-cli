@@ -3383,3 +3383,36 @@ def install_framework_adapter(project_root, framework, version):
         return False
 
     return True
+
+
+def remove_vercel_deploy_button(project_root='.'):
+    """Remove the "Deploy Now" link to vercel.com that create-next-app puts
+    in the home page, from ``app/page.tsx`` (or ``src/app/page.tsx``) in
+    *project_root*. The link is one ``<a>`` element, so cutting it whole
+    leaves the page valid JSX.
+
+    Only an exact match is removed: one ``<a>`` (no nested ``<a>``) whose
+    ``href`` is the create-next-app ``vercel.com/new`` link. A page the user
+    changed, a missing file, more than one match or any read or write error
+    leaves the file as it was. Never raises, so it cannot stop its caller.
+    Returns whether the file was changed."""
+    link = re.compile(
+        r'[ \t]*<a\b(?:(?!</a>|<a\b).)*?'
+        r'href="https://vercel\.com/new\?[^"]*utm_source=create-next-app'
+        r'[^"]*"(?:(?!</a>|<a\b).)*?</a>[ \t]*\r?\n',
+        re.DOTALL,
+    )
+    for parts in (('app', 'page.tsx'), ('src', 'app', 'page.tsx')):
+        path = os.path.join(project_root or '.', *parts)
+        try:
+            with open(path, encoding='utf-8', newline='') as f:
+                text = f.read()
+            if len(link.findall(text)) != 1:
+                continue
+            new_text = link.sub('', text, count=1)
+            with open(path, 'w', encoding='utf-8', newline='') as f:
+                f.write(new_text)
+            return True
+        except (OSError, ValueError):
+            continue
+    return False

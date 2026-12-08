@@ -25,12 +25,9 @@ against a fixed table of representative example inputs (iterated with
 ``subTest``); the remaining classes are example/unit tests.
 """
 
-import contextlib
 import io
 import itertools
 import json
-import os
-import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
@@ -68,29 +65,9 @@ from awscli.customizations.amplifygen3.exit_codes import (
 )
 
 _PATCH_ROOT = 'awscli.customizations.amplifygen3.deploy.get'
-
-
-@contextlib.contextmanager
-def _utc_local_tz():
-    """Pin the process's local timezone to UTC so ``format_timestamp``
-    (which renders into the local TZ via ``datetime.astimezone()``)
-    produces a deterministic value across runners. Windows lacks
-    ``time.tzset``; degrade to a no-op there since CI runs on POSIX.
-    """
-    if not hasattr(time, 'tzset'):
-        yield
-        return
-    previous = os.environ.get('TZ')
-    os.environ['TZ'] = 'UTC'
-    time.tzset()
-    try:
-        yield
-    finally:
-        if previous is None:
-            os.environ.pop('TZ', None)
-        else:
-            os.environ['TZ'] = previous
-        time.tzset()
+from tests.unit.customizations.amplifygen3.local_tz import (
+    utc_local_tz,
+)
 
 
 def _make_parsed_args(
@@ -317,7 +294,7 @@ class TestDeploymentDetailBlock(unittest.TestCase):
         self.assertEqual(stderr, '')
 
     def test_renders_required_detail_fields(self):
-        with _utc_local_tz():
+        with utc_local_tz():
             _, stdout, _, _, _ = _run(
                 deployment=_DEPLOYMENT,
                 parsed_args=_make_parsed_args(id='d-canary456'),

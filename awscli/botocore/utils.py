@@ -25,6 +25,8 @@ import re
 import secrets
 import socket
 import string
+import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -68,6 +70,7 @@ from botocore.exceptions import (
     InvalidIMDSEndpointError,
     InvalidIMDSEndpointModeError,
     InvalidRegionError,
+    LoginTokenLoadError,
     MetadataRetrievalError,
     PendingAuthorizationExpiredError,
     ReadTimeoutError,
@@ -85,6 +88,18 @@ from dateutil.tz import tzutc
 from urllib3.exceptions import LocationParseError
 
 logger = logging.getLogger(__name__)
+
+if sys.platform == 'win32':
+    import msvcrt
+else:
+    import fcntl
+
+_WINDOWS_REPLACE_TIMEOUT = 1.0
+_WINDOWS_REPLACE_INTERVAL = 0.05
+_LOGIN_LOCK_TIMEOUT = 30.0
+_LOGIN_LOCK_RETRY_INTERVAL = 0.05
+_LOGIN_REFRESH_LOCKS_GUARD = threading.Lock()
+_LOGIN_REFRESH_LOCKS = {}
 DEFAULT_METADATA_SERVICE_TIMEOUT = 1
 METADATA_BASE_URL = 'http://169.254.169.254/'
 METADATA_BASE_URL_IPv6 = 'http://[fd00:ec2::254]/'
@@ -4021,11 +4036,23 @@ class JSONFileCache:
             )
         if not os.path.isdir(self._working_dir):
             os.makedirs(self._working_dir, exist_ok=True)
-        with os.fdopen(
-            os.open(full_key, os.O_WRONLY | os.O_CREAT, 0o600), 'w'
-        ) as f:
-            f.truncate()
-            f.write(file_content)
+        # Write to a temp file and atomically replace the cache entry so
+        # concurrent readers never observe an empty or partial file.
+        fd, temp_path = tempfile.mkstemp(
+            dir=self._working_dir,
+            prefix=f'.{os.path.basename(full_key)}.',
+            suffix='.tmp',
+        )
+        try:
+            with os.fdopen(fd, 'w') as f:
+                f.write(file_content)
+                f.flush()
+                os.fsync(f.fileno())
+            _replace_file_atomic(temp_path, full_key)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(temp_path)
+            raise
 
     def _convert_cache_key(self, cache_key):
         full_path = os.path.join(self._working_dir, cache_key + '.json')
@@ -4222,9 +4249,133 @@ class LoginCredentialsLoader:
 
     def load_token(self, session_name):
         cache_key = generate_login_cache_key(session_name)
-        if cache_key not in self._cache:
+        try:
+            return self._cache[cache_key]
+        except KeyError:
             return None
-        return self._cache[cache_key]
+
+
+def _replace_file_atomic(src, dst):
+    if sys.platform != 'win32':
+        os.replace(src, dst)
+        return
+    # On Windows, os.replace can fail briefly with PermissionError if another
+    # process has the target file open for reading.
+    deadline = time.monotonic() + _WINDOWS_REPLACE_TIMEOUT
+    while True:
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+        time.sleep(_WINDOWS_REPLACE_INTERVAL)
+
+
+def _try_lock_file(f):
+    if sys.platform == 'win32':
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _unlock_file(f):
+    if sys.platform == 'win32':
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
+def _acquire_file_lock(f, timeout, lock_path):
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            _try_lock_file(f)
+            return
+        except OSError as e:
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f'Timed out after {timeout} seconds waiting for '
+                    f'{lock_path}'
+                ) from e
+        time.sleep(_LOGIN_LOCK_RETRY_INTERVAL)
+
+
+@contextlib.contextmanager
+def _in_process_refresh_lock(lock_key):
+    with _LOGIN_REFRESH_LOCKS_GUARD:
+        entry = _LOGIN_REFRESH_LOCKS.get(lock_key)
+        if entry is None:
+            entry = [threading.Lock(), 0]
+            _LOGIN_REFRESH_LOCKS[lock_key] = entry
+        entry[1] += 1
+        lock = entry[0]
+    try:
+        with lock:
+            yield
+    finally:
+        with _LOGIN_REFRESH_LOCKS_GUARD:
+            entry[1] -= 1
+            if entry[1] == 0:
+                _LOGIN_REFRESH_LOCKS.pop(lock_key, None)
+
+
+@contextlib.contextmanager
+def _login_file_lock(lock_path, timeout, session_name):
+    try:
+        os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+        fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            f = os.fdopen(fd, 'r+')
+        except BaseException:
+            os.close(fd)
+            raise
+    except OSError as e:
+        raise LoginTokenLoadError(
+            error_msg='Unable to open login refresh lock for session '
+            f'{session_name}: {e}'
+        ) from e
+    with f:
+        try:
+            _acquire_file_lock(f, timeout, lock_path)
+        except (OSError, TimeoutError) as e:
+            raise LoginTokenLoadError(
+                error_msg='Unable to acquire login refresh lock for session '
+                f'{session_name}: {e}'
+            ) from e
+        try:
+            yield
+        finally:
+            _unlock_file(f)
+
+
+def _resolve_login_cache_dir(token_loader):
+    cache = getattr(token_loader, '_cache', None)
+    working_dir = getattr(cache, '_working_dir', None)
+    if isinstance(working_dir, (str, os.PathLike)) and callable(
+        getattr(cache, '_convert_cache_key', None)
+    ):
+        return os.fspath(working_dir)
+    return None
+
+
+@contextlib.contextmanager
+def login_refresh_lock(token_loader, session_name, timeout=None):
+    """Serialize login token refreshes per session across threads and processes."""
+    if timeout is None:
+        timeout = _LOGIN_LOCK_TIMEOUT
+    cache_key = generate_login_cache_key(session_name)
+    working_dir = _resolve_login_cache_dir(token_loader)
+    if working_dir is not None:
+        lock_path = os.path.abspath(os.path.join(working_dir, f'{cache_key}.lock'))
+        with _in_process_refresh_lock(('file', lock_path)):
+            with _login_file_lock(lock_path, timeout, session_name):
+                yield
+    else:
+        with _in_process_refresh_lock(('mem', id(token_loader), cache_key)):
+            yield
 
 
 def base64_url_encode_no_padding(data):

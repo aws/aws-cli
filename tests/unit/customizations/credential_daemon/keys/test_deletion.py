@@ -11,7 +11,6 @@ from awscli.customizations.credential_daemon.keys.deletion import (
     Delete,
     Keep,
     Removals,
-    What,
 )
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     CONFIG_FILE,
@@ -53,7 +52,7 @@ def facts(
 
 
 def plan(*args, **kwargs):
-    return deletion.plan(facts(*args, **kwargs), What.STORE)
+    return deletion.plan(facts(*args, **kwargs))
 
 
 def removed(where=IN_CREDENTIALS):
@@ -124,14 +123,7 @@ class TestPlan:
         assert plan({'region': 'x'}, {'mfa_serial': 'arn'}) == Removals()
 
     def test_a_new_profile_has_nothing_to_do(self):
-        assert (
-            deletion.plan(KeyFacts('dev', files=FILES), What.STORE)
-            == Removals()
-        )
-
-    def test_only_a_store_has_a_plan_yet(self):
-        with pytest.raises(ValueError):
-            deletion.plan(facts(), 'replace')
+        assert deletion.plan(KeyFacts('dev', files=FILES)) == Removals()
 
 
 class TestRemovedSection:
@@ -164,7 +156,7 @@ class TestApply:
         paths = {CREDENTIALS_FILE: str(credentials)}
         f = facts(None, PAIR, paths=paths)
         deletion.apply(
-            ConfigFileWriter(), f, deletion.plan(f, What.STORE).delete
+            ConfigFileWriter(), f, deletion.plan(f).delete
         )
         assert credentials.read_text() == (
             '[other]\naws_access_key_id = AKIAOTHER\n'
@@ -179,7 +171,7 @@ class TestApply:
         paths = {CREDENTIALS_FILE: str(credentials)}
         f = facts(None, {**PAIR, 'mfa_serial': 'arn'}, paths=paths)
         deletion.apply(
-            ConfigFileWriter(), f, deletion.plan(f, What.STORE).delete
+            ConfigFileWriter(), f, deletion.plan(f).delete
         )
         assert credentials.read_text() == '[dev]\nmfa_serial = arn\n'
 
@@ -192,7 +184,7 @@ class TestApply:
         paths = {CONFIG_FILE: str(config)}
         f = facts({**PAIR, 'credential_daemon': 'keys.dev'}, paths=paths)
         deletion.apply(
-            ConfigFileWriter(), f, deletion.plan(f, What.STORE).delete
+            ConfigFileWriter(), f, deletion.plan(f).delete
         )
         assert config.read_text() == (
             '[profile dev]\ncredential_daemon = keys.dev\n'

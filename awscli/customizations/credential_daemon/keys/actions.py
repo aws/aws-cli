@@ -153,7 +153,7 @@ def _pair(facts):
         # reading only the last, would lose mfa_serial and region. Files,
         # as before, with nothing asked.
         return Upstream()
-    removals = deletion.plan(facts, deletion.What.STORE)
+    removals = deletion.plan(facts)
     device = _device(facts)
     hidden = _default_section_hidden(facts)
     # The one question names the old keys a yes removes, such as
@@ -228,7 +228,7 @@ def _one_key(facts, typed):
         return Store(
             tagged_credential_name(KEYS_TAG, facts.profile),
             device,
-            deletion.plan(facts, deletion.What.STORE),
+            deletion.plan(facts),
             key_id=key_id,
         )
 

@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which plaintext keys a command removes after a store."""
 
-import enum
 from dataclasses import dataclass
 
 from botocore.configloader import raw_config_parse
@@ -18,13 +17,6 @@ from awscli.customizations.credential_daemon.storage.lines import (
     KeysNote,
     keys_where,
 )
-
-
-class What(enum.Enum):
-    """What the command did with the keys before the plan."""
-
-    # The typed pair was stored in the credential daemon.
-    STORE = 'store'
 
 
 @dataclass(frozen=True)
@@ -57,12 +49,10 @@ class Removals:
     keeps: tuple = ()
 
 
-def plan(facts, what):
-    """The ``Removals`` after ``what`` (``What``) for the profile whose
-    files say ``facts`` (``profile_keys.KeyFacts``). Pure: reads and
-    writes nothing."""
-    if what is not What.STORE:
-        raise ValueError(f'No deletion plan for {what!r}')
+def plan(facts):
+    """The ``Removals`` after the typed pair was stored in the credential
+    daemon, for the profile whose files say ``facts``
+    (``profile_keys.KeyFacts``). Pure: reads and writes nothing."""
     delete, keeps = None, []
     pair = facts.used_pair
     if pair is not None:

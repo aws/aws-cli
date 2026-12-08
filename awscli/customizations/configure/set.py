@@ -195,7 +195,7 @@ class ConfigureSetCommand(BasicCommand):
         config_filename = self._get_config_file('config_file')
         check_permissions = False
         if varname in self._WRITE_TO_CREDS_FILE:
-            KeysSet(self._session).refuse_in_daemon(profile)
+            KeysSet(self._session).refuse_in_daemon(profile, varname, value)
             # When writing to the creds file, the section is just the profile
             section = profile
             config_filename = self._get_config_file('credentials_file')

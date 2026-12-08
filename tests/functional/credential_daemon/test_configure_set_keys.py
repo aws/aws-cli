@@ -213,6 +213,63 @@ class TestRefusedForAProfileInTheDaemon:
         )
 
 
+class TestTemporaryKeysGoToFiles:
+    """With no credential_daemon, temporary keys go to the files as aws
+    configure writes them, whatever the storage says."""
+
+    SAVED = '[profile dev]\ncredential_storage = daemon\n'
+
+    @pytest.mark.parametrize(
+        'key', ['aws_session_token', 'aws_security_token']
+    )
+    def test_a_token_alone(self, home, capsys, key):
+        (home / 'config').write_text(self.SAVED)
+        assert_written(home, capsys, [key, 'token'])
+
+    def test_a_token_with_the_variable(self, home, capsys, monkeypatch):
+        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'daemon')
+        assert_written(home, capsys, ['aws_session_token', 'token'])
+
+    @pytest.mark.parametrize(
+        'key, value',
+        [('aws_access_key_id', 'AKIANEW'), ('aws_secret_access_key', 'new')],
+    )
+    def test_a_key_next_to_a_token(self, home, capsys, key, value):
+        # The pair is temporary once written, as aws configure sees it.
+        (home / 'config').write_text(self.SAVED)
+        temporary = (
+            '[dev]\naws_access_key_id = AKIAOLD\n'
+            'aws_secret_access_key = old\naws_session_token = tok\n'
+        )
+        (home / 'credentials').write_text(temporary)
+        rc, err = configure_set(capsys, [key, value], 'dev')
+        assert (rc, err) == (0, '')
+        old = 'AKIAOLD' if key == 'aws_access_key_id' else 'old'
+        assert files(home)[1] == temporary.replace(old, value)
+
+    def test_a_temporary_key_id(self, home, capsys):
+        (home / 'config').write_text(self.SAVED)
+        assert_written(home, capsys, ['aws_access_key_id', 'ASIANEW'])
+
+    def test_a_token_in_the_config_file_doesnt_count(self, home, capsys):
+        # botocore reads the token from the section with the key ID: here
+        # ~/.aws/credentials [dev], so a stale token in [profile dev]
+        # leaves the keys long-term, and they'd go to the daemon.
+        (home / 'config').write_text(
+            self.SAVED + 'aws_session_token = stale\n'
+        )
+        (home / 'credentials').write_text(
+            '[dev]\naws_access_key_id = AKIAOLD\n'
+        )
+        assert_refused(home, capsys, ['aws_secret_access_key', 's'])
+
+    @pytest.mark.parametrize('key', ['aws_session_token', 'aws_access_key_id'])
+    def test_a_pointer_is_still_refused(self, home, capsys, key):
+        (home / 'config').write_text(POINTER)
+        (home / 'credentials').write_text('[dev]\naws_session_token = tok\n')
+        assert_refused(home, capsys, [key, 'tok'])
+
+
 class TestWrittenAsBefore:
     @pytest.mark.parametrize(
         'config',

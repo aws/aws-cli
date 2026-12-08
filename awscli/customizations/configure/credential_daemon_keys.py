@@ -41,7 +41,11 @@ from awscli.customizations.credential_daemon.keys.store import (
     Removal,
     remove_cli_keys,
 )
-from awscli.customizations.credential_daemon.keys.typed import TypedKind
+from awscli.customizations.credential_daemon.keys.typed import (
+    CONFIGURE,
+    TypedKind,
+    typed_from,
+)
 from awscli.customizations.credential_daemon.messages import (
     KEYS_CHANGED_REASON,
     UNEDITABLE_SECTION_REASON,
@@ -538,9 +542,10 @@ class KeysSet:
     def __init__(self, session):
         self._session = session
 
-    def refuse_in_daemon(self, profile_name):
-        """Raise ``ConfigurationError`` when ``profile_name``'s credentials
-        are in the credential daemon."""
+    def refuse_in_daemon(self, profile_name, name, value):
+        """Raise ``ConfigurationError`` when setting ``name`` (one of the
+        key settings) to ``value`` on ``profile_name`` would need its keys
+        in the credential daemon."""
         # One key at a time can't make a pair to store, and a key written to
         # the files next to credential_daemon would never be used. For
         # example, with [profile dev] credential_daemon = keys.dev, aws
@@ -578,12 +583,38 @@ class KeysSet:
             raise_if_refused(decision)
         if pointer.name is None and decision.storage is not Storage.DAEMON:
             return
+        if pointer.name is None and _temporary_once_set(
+            self._session, profile_name, name, value
+        ):
+            # Refused only where aws configure would store the keys in the
+            # credential daemon: with no credential_daemon yet, it writes
+            # temporary keys to the files whatever the storage says. For
+            # example, with credential_storage = daemon in [profile dev],
+            # 'aws configure set aws_session_token tok --profile dev' writes
+            # ~/.aws/credentials [dev], as 'aws configure --profile dev'
+            # would. So do a key ID or secret set next to a token already
+            # there, and an ASIA key ID. Scripts that write STS credentials
+            # this way keep working.
+            return
         raise ConfigurationError(
             keys_error(
                 Refuse(KeysErrorCode.SET_REFUSED, (profile_name,)),
                 profile_name,
             )
         )
+
+
+def _temporary_once_set(session, profile_name, name, value):
+    # Whether the profile's keys are temporary once ``name`` is set to
+    # ``value``, as aws configure decides it for the same value typed
+    # (typed_from): a token under either name, an ASIA key ID, or a key
+    # next to the token in the section botocore reads the keys from.
+    if not isinstance(value, str):
+        return False
+    if name == 'aws_security_token':
+        name = SESSION_TOKEN_KEY
+    section = profile_keys.key_section(session, profile_name)
+    return typed_from(CONFIGURE, {name: value}, section).temporary
 
 
 def _hides_saved_daemon(target, decision):

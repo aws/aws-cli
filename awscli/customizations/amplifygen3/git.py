@@ -13,6 +13,7 @@
 import os
 import re
 import subprocess
+import sys
 import webbrowser
 from urllib.parse import urlparse
 
@@ -127,14 +128,25 @@ def normalize_git_url(url):
     ssh_proto = re.match(r'^ssh://(?:git@)?([^/:]+)(?::\d+)?/(.+)$', url)
     if ssh_proto:
         host, path = ssh_proto.group(1), ssh_proto.group(2)
-        return f'https://{host}/{path}'
+        return f'https://{_https_host(host)}/{path}'
 
     scp_style = re.match(r'^git@([^:]+):(.+)$', url)
     if scp_style:
         host, path = scp_style.group(1), scp_style.group(2)
-        return f'https://{host}/{path}'
+        return f'https://{_https_host(host)}/{path}'
 
     return url
+
+
+def _https_host(ssh_host):
+    """Return the host that serves an SSH host's repositories over HTTPS.
+
+    altssh.gitlab.com is GitLab's SSH-over-port-443 host, and its
+    repositories are on gitlab.com. Any other host serves both.
+    """
+    if ssh_host.lower() == 'altssh.gitlab.com':
+        return 'gitlab.com'
+    return ssh_host
 
 
 def _run_git(*args):
@@ -223,15 +235,111 @@ def resolve_git_remote(ci_mode=False):
 
 
 def resolve_asset_source(git_flag, ci_mode=False):
-    """Resolve the asset source from the --git flag."""
+    """Resolve the asset source from the --git flag.
+
+    An SSH URL is converted to HTTPS (see normalize_git_url), and a
+    github.com or gitlab.com URL is put in the form CreateApp and
+    UpdateApp accept (see _service_git_url).
+    """
     if git_flag is None:
         return {'type': 'local'}
 
     if git_flag == '.':
         url = resolve_git_remote(ci_mode=ci_mode)
-        return {'type': 'git', 'git_url': normalize_git_url(url)}
+    else:
+        url = git_flag
+    service_url, page_path = _service_git_url(normalize_git_url(url))
+    if page_path:
+        # A page path such as /tree/main can name a branch, and the
+        # production branch doesn't follow it. The branch isn't read from
+        # the URL: in .../tree/feature/login/src a branch name can't be
+        # told apart from a folder path.
+        sys.stderr.write(
+            f"Warning: ignoring '{page_path}' in the --git URL and using "
+            f'the repository {service_url}. To choose the production '
+            'branch, use --git-branch.\n'
+        )
+    return {'type': 'git', 'git_url': service_url}
 
-    return {'type': 'git', 'git_url': normalize_git_url(git_flag)}
+
+def _service_git_url(url):
+    """Return a github.com or gitlab.com *url* in the form the service takes.
+
+    Returns ``(service_url, page_path)``. *page_path* is the page path
+    that was dropped, such as ``/tree/main`` or ``/-/tree/main``, or
+    ``''`` when there was none.
+
+    CreateApp and UpdateApp accept only ``https://github.com/<owner>/<repo>``
+    and ``https://gitlab.com/<namespace>/<repo>``, each with an optional
+    ``.git``, and reject any other form as "not a supported format". (A
+    query string or fragment is not rejected but is read as part of the
+    repository name.) A URL already in the service's form is returned
+    unchanged. Any other URL on one of those hosts is rewritten to the
+    form without ``.git``: ``http://``, ``www.``, the host's letter case,
+    a user name or token before the host, a port, a query string, a
+    fragment and a trailing slash are dropped, and so is a page path
+    after the repository:
+
+    * GitHub: everything after ``<owner>/<repo>``, as in
+      ``https://github.com/acme/app/tree/main``.
+    * GitLab: everything from the ``/-/`` that starts a page path, as in
+      ``https://gitlab.com/grp/sub/app/-/tree/main``. A GitLab namespace
+      can have any number of subgroups, so only ``/-/`` marks where the
+      repository path ends.
+
+    The hosts are the ones is_github_url and is_gitlab_url match. A URL
+    on another host is returned unchanged.
+
+    Raises ValidationError for a URL on those hosts that names no
+    repository, such as ``https://github.com/acme``, or for a gitlab.com
+    subdomain the service doesn't accept, such as ``docs.gitlab.com``.
+    The URL in the message has no user name or token.
+    """
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname or ''
+    except ValueError:
+        return url, ''
+    if parsed.scheme.lower() not in ('http', 'https'):
+        return url, ''
+    # Shown in errors without the user name or token, which a CI remote
+    # such as https://gitlab-ci-token:<token>@gitlab.com/... carries.
+    shown = parsed._replace(netloc=parsed.netloc.rpartition('@')[2]).geturl()
+    # is_github_url and is_gitlab_url match the start of a URL, so they
+    # get the host alone, without a user name, token or port.
+    host_url = f'https://{host}/'
+    segments = [s for s in parsed.path.split('/') if s]
+    if is_github_url(host_url):
+        provider, form = 'github', 'https://github.com/<owner>/<repo>'
+        end = 2
+    elif is_gitlab_url(host_url):
+        # is_gitlab_url matches any gitlab.com subdomain, but the service
+        # takes gitlab.com only. (normalize_git_url has already turned
+        # altssh.gitlab.com, GitLab's SSH host, into gitlab.com.)
+        if host not in ('gitlab.com', 'www.gitlab.com'):
+            raise ValidationError(
+                f"The repository URL '{shown}' isn't on gitlab.com, the "
+                'only GitLab host Amplify connects to. Pass --git '
+                'https://gitlab.com/<namespace>/<repo>.'
+            )
+        provider, form = 'gitlab', 'https://gitlab.com/<namespace>/<repo>'
+        end = segments.index('-') if '-' in segments else len(segments)
+    else:
+        return url, ''
+    segments, page = segments[:end], segments[end:]
+    page_path = f'/{"/".join(page)}' if page else ''
+    if segments and segments[-1].endswith('.git'):
+        segments[-1] = segments[-1][: -len('.git')]
+    if len(segments) < 2 or not segments[-1]:
+        name = 'GitHub' if provider == 'github' else 'GitLab'
+        raise ValidationError(
+            f"The repository URL '{shown}' doesn't name a {name} "
+            f'repository. Pass --git {form}.'
+        )
+    service_url = f'https://{provider}.com/{"/".join(segments)}'
+    if url in (service_url, f'{service_url}.git'):
+        return url, ''
+    return service_url, page_path
 
 
 def _url_path_segments(url):
@@ -265,7 +373,10 @@ def _gitlab_repository(git_url):
     For https://gitlab.com/grp/sub/app.git returns
     ``('app', 'grp/sub/app')``. The last path segment is the repository
     and the segments before it are its namespace, which is how CreateApp
-    splits the URL. A URL with no namespace names no repository.
+    splits the URL. A URL with no namespace names no repository. A page
+    path such as ``/-/tree/main`` would be read as part of the
+    repository, so resolve_asset_source removes it before the URL gets
+    here (see _service_git_url).
     """
     segments = _url_path_segments(git_url)
     if len(segments) < 2:
@@ -283,7 +394,9 @@ def _github_repository(git_url):
 
     For https://github.com/acme/app.git returns ``('acme', 'app')``. Only
     the first two segments count, because a GitHub repository path is
-    always ``owner/name`` (so ``.../app/tree/main`` works too).
+    always ``owner/name``, so ``.../app/tree/main`` returns the same. The
+    service rejects such a URL, and resolve_asset_source rewrites it
+    before it is sent (see _service_git_url).
     """
     segments = _url_path_segments(git_url)
     if len(segments) < 2:

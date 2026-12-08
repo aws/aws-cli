@@ -263,6 +263,28 @@ class TestTemporaryKeysGoToFiles:
         )
         assert_refused(home, capsys, ['aws_secret_access_key', 's'])
 
+    @pytest.mark.parametrize(
+        'config',
+        [
+            # Its credentials come from the role, so aws configure keeps
+            # its keys in the files.
+            '[profile dev]\nrole_arn = arn:aws:iam::111122223333:role/R\n'
+            'source_profile = base\ncredential_storage = daemon\n'
+            '[profile base]\nregion = x\n',
+            # Two sections for the profile: aws configure keeps files.
+            '[default]\nregion = x\n[profile default]\n'
+            'credential_storage = daemon\n',
+        ],
+    )
+    def test_long_term_keys_of_a_profile_kept_on_files(
+        self, home, capsys, config
+    ):
+        (home / 'config').write_text(config)
+        profile = 'dev' if 'profile dev' in config else 'default'
+        rc, err = configure_set(capsys, ['aws_access_key_id', 'AKIA'], profile)
+        assert (rc, err) == (0, '')
+        assert files(home)[1] == f'[{profile}]\naws_access_key_id = AKIA\n'
+
     @pytest.mark.parametrize('key', ['aws_session_token', 'aws_access_key_id'])
     def test_a_pointer_is_still_refused(self, home, capsys, key):
         (home / 'config').write_text(POINTER)

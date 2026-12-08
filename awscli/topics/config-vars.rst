@@ -636,9 +636,11 @@ its alias ``aws_security_token``) is refused and writes nothing: run ``aws
 configure`` or ``aws configure import --csv`` to store or replace its keys.
 The same goes for long-term keys when ``credential_storage`` or
 ``AWS_CREDENTIAL_STORAGE`` says ``daemon`` and the profile has no
-``credential_daemon`` yet. Temporary keys (a session token, or a key set next
-to one) still go to the shared credentials file, as ``aws configure`` writes
-them.
+``credential_daemon`` yet. Temporary keys (a session token, an ``ASIA`` key
+ID, or a key set where the profile's keys have a token) still go to the
+shared credentials file, as ``aws configure`` writes them, and so do the keys
+of a profile that ``aws configure`` keeps on files, such as one with
+``role_arn``.
 
 A profile with ``sso_session`` or ``sso_start_url`` and neither
 ``sso_account_id`` nor ``sso_role_name`` keeps its own credentials in files.

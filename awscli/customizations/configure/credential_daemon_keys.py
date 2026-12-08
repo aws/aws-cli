@@ -27,6 +27,7 @@ from awscli.customizations.credential_daemon.keys.actions import (
     Replace,
     Store,
     ToFiles,
+    files_as_before,
     keys_action,
     keys_mode,
 )
@@ -552,7 +553,7 @@ class KeysSet:
         # configure set aws_access_key_id AKIA... --profile dev is refused,
         # and so it is with credential_storage = daemon and no pointer yet.
         # A profile with no storage setting, or an invalid saved one, writes
-        # as before: aws configure set checks no setting's value.
+        # as before: aws configure set checks no storage setting's value.
         pointer = credential_daemon_name(
             profile_name, self._session.full_config
         )
@@ -583,17 +584,18 @@ class KeysSet:
             raise_if_refused(decision)
         if pointer.name is None and decision.storage is not Storage.DAEMON:
             return
-        if pointer.name is None and _temporary_once_set(
+        if pointer.name is None and _files_once_set(
             self._session, profile_name, name, value
         ):
             # Refused only where aws configure would store the keys in the
             # credential daemon: with no credential_daemon yet, it writes
-            # temporary keys to the files whatever the storage says. For
+            # temporary keys to the files whatever the storage says, and
+            # any keys of a profile with role_arn or two sections. For
             # example, with credential_storage = daemon in [profile dev],
             # 'aws configure set aws_session_token tok --profile dev' writes
             # ~/.aws/credentials [dev], as 'aws configure --profile dev'
-            # would. So do a key ID or secret set next to a token already
-            # there, and an ASIA key ID. Scripts that write STS credentials
+            # would. So do a key ID or secret typed where the keys botocore
+            # reads have a token, and an ASIA key ID. Scripts that write STS credentials
             # this way keep working.
             return
         raise ConfigurationError(
@@ -604,17 +606,23 @@ class KeysSet:
         )
 
 
-def _temporary_once_set(session, profile_name, name, value):
-    # Whether the profile's keys are temporary once ``name`` is set to
-    # ``value``, as aws configure decides it for the same value typed
-    # (typed_from): a token under either name, an ASIA key ID, or a key
-    # next to the token in the section botocore reads the keys from.
+def _files_once_set(session, profile_name, name, value):
+    # Whether aws configure would write the keys to the files once
+    # ``name`` is set to ``value``: a profile it keeps on files
+    # (files_as_before), or temporary keys as it decides them for the same
+    # value typed (typed_from): a token under either name, an ASIA key ID,
+    # or a key typed where the section botocore reads the keys from now
+    # has a token. Each set is judged on its own, so a script that sets
+    # the secret of new STS keys before their token or key ID is refused;
+    # setting the token first works.
     if not isinstance(value, str):
         return False
     if name == 'aws_security_token':
         name = SESSION_TOKEN_KEY
-    section = profile_keys.key_section(session, profile_name)
-    return typed_from(CONFIGURE, {name: value}, section).temporary
+    facts = profile_keys.read(session, profile_name)
+    if files_as_before(facts):
+        return True
+    return typed_from(CONFIGURE, {name: value}, facts.key_section).temporary
 
 
 def _hides_saved_daemon(target, decision):

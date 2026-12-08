@@ -21,10 +21,7 @@ from awscli.customizations.configure.credential_daemon_keys import (
     TypedKeys,
 )
 from awscli.customizations.configure.set import ConfigureSetCommand
-from awscli.customizations.credential_daemon.advice import (
-    files_storage_override,
-    keys_advice,
-)
+from awscli.customizations.credential_daemon.advice import keys_advice
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
@@ -32,6 +29,9 @@ from awscli.customizations.credential_daemon.messages import PREVIEW_NOTICE
 from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
+)
+from awscli.customizations.credential_daemon.storage.setting import (
+    files_storage_override,
 )
 from awscli.errorhandler import construct_cli_error_handlers_chain
 from tests import mock
@@ -653,10 +653,14 @@ class TestFollowingTheAdviceWhenStorageIsSetElsewhere:
     def test_the_variable(self, fake, home, capsys):
         fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
         write(home, 'config', '[profile dev]\ncredential_storage = daemon\n')
-        with mock.patch.dict('os.environ', AWS_CREDENTIAL_STORAGE='daemon'):
-            advice = keys_advice(
-                'dev', files_storage_override('~/.aws/credentials', 'dev')
-            )
+        advice = keys_advice(
+            'dev',
+            files_storage_override(
+                '~/.aws/credentials',
+                'dev',
+                {'AWS_CREDENTIAL_STORAGE': 'daemon'},
+            ),
+        )
         assert (
             'run aws configure --profile dev with AWS_CREDENTIAL_STORAGE=file '
             'to enter its keys'

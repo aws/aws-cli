@@ -18,7 +18,6 @@ from botocore.exceptions import (
 from dateutil.parser import parse
 
 from awscli.customizations.credential_daemon.advice import (
-    files_storage_override,
     files_way,
     sign_in_advice,
 )
@@ -45,6 +44,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_wins,
     profile_or_default,
     read_target,
+)
+from awscli.customizations.credential_daemon.storage.setting import (
+    files_storage_override,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,

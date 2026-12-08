@@ -11,14 +11,10 @@ Before it raises one, it emits ``explain-credential-daemon-error``, and
 
 import logging
 import os
-from dataclasses import dataclass
 
-from botocore.configloader import raw_config_parse
 from botocore.credential_daemon.text import strip_control_characters
 from botocore.credential_daemon.transport import SocketChecks
 from botocore.exceptions import (
-    ConfigNotFound,
-    ConfigParseError,
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
@@ -41,7 +37,10 @@ from awscli.customizations.credential_daemon.model import (
     Source,
     find_credential_row,
 )
-from awscli.customizations.credential_daemon.storage.setting import env_raw
+from awscli.customizations.credential_daemon.storage.setting import (
+    env_raw,
+    files_storage_override,
+)
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
@@ -88,9 +87,17 @@ def explain_error(
 
 class _Advice:
     def __init__(
-        self, client, profile_name, credential_name, credential_origin=''
+        self,
+        client,
+        profile_name,
+        credential_name,
+        credential_origin='',
+        environ=None,
     ):
         self._client = client
+        # The process's variables, as the provider's session reads them; a
+        # test passes its own.
+        self._environ = os.environ if environ is None else environ
         self._profile_name = profile_name
         self._credential_name = credential_name
         # " (set by credential_daemon in ~/.aws/credentials [dev])" when the
@@ -224,10 +231,11 @@ class _Advice:
         # session itself: AWS_SHARED_CREDENTIALS_FILE, else
         # ~/.aws/credentials, as botocore's credentials_file setting.
         return files_storage_override(
-            os.environ.get(
+            self._environ.get(
                 'AWS_SHARED_CREDENTIALS_FILE', '~/.aws/credentials'
             ),
             self._profile_name,
+            self._environ,
         )
 
     def _listed_source(self):
@@ -299,49 +307,6 @@ def keys_advice(profile_name, override=None):
         f'{files_way(profile_name, override)}. Or run aws configure '
         '--profile NEW-NAME to store them in a new profile.'
     )
-
-
-@dataclass(frozen=True)
-class FilesStorageOverride:
-    """credential_storage = daemon set where ``aws configure set`` doesn't
-    write: ``AWS_CREDENTIAL_STORAGE`` (``credentials_file`` None), or the
-    profile's section of ``credentials_file``, the path as written."""
-
-    credentials_file: str = None
-
-
-def files_storage_override(credentials_file, profile_name):
-    """The ``FilesStorageOverride`` for ``profile_name``, whose shared
-    credentials file is ``credentials_file`` (as written), or None when
-    ``aws configure set credential_storage file`` would make its next keys
-    go to files."""
-    if _env_says_daemon():
-        return FilesStorageOverride()
-    if env_raw() is not None:
-        # AWS_CREDENTIAL_STORAGE=file wins over both files, so the keys go
-        # to files whatever they say. An invalid value refuses aws
-        # configure with its own message.
-        return None
-    try:
-        section = raw_config_parse(
-            credentials_file, parse_subsections=False
-        ).get(profile_name, {})
-    except (ConfigNotFound, ConfigParseError, UnicodeDecodeError):
-        # Nothing the advice can name: the file's own error shows at the
-        # next command that reads it.
-        return None
-    if CREDENTIAL_STORAGE not in section:
-        return None
-    value = section[CREDENTIAL_STORAGE]
-    if isinstance(value, str) and (
-        parse_storage(value, CREDENTIAL_STORAGE) is Storage.FILE
-    ):
-        return None
-    # Anything but file there wins over ~/.aws/config too. For example,
-    # credential_storage = dameon in ~/.aws/credentials [dev] makes aws
-    # configure refuse the profile whatever the config file says, so the
-    # advice names that section as for daemon.
-    return FilesStorageOverride(credentials_file)
 
 
 def files_way(profile_name, override=None):

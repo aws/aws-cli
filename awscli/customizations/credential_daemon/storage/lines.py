@@ -96,8 +96,10 @@ def question(decision, credentials_file):
     """The storage question for ``decision``'s kind of credentials. The
     keys question names ``credentials_file`` (the setting as written, so
     ``~`` shows), says which keys in the files a yes removes
-    (``decision.mode.replaces_file_keys``), and what an MFA device means
-    when the keys would be stored with one (``decision.mode.mfa_device``).
+    (``decision.mode.replaces_file_keys``) and which other profiles use
+    them through ``source_profile`` (``decision.mode.source_users``), and
+    what an MFA device means when the keys would be stored with one
+    (``decision.mode.mfa_device``).
     """
     kind = decision.mode.kind
     if kind is Kind.STATIC_KEYS:
@@ -113,6 +115,15 @@ def question(decision, credentials_file):
                 f'{_shown(decision.mode.replaces_file_keys)} will be '
                 'removed.\n'
             )
+            if decision.mode.source_users:
+                # Named after the removal, so the customer knows those
+                # profiles keep working. For example:
+                #   Profile 'admin' uses these keys through source_profile
+                #   and will get them from the credential daemon too.
+                removal_line += (
+                    _source_users_line(decision.mode.source_users, will=True)
+                    + '\n'
+                )
         mfa_line = ''
         if decision.mode.mfa_device:
             # The credential daemon keeps the keys' MFA device and serves
@@ -333,8 +344,8 @@ class KeysNote(enum.Enum):
     TEMPORARY_IN_FILES = 'temporary-in-files'
     # args: (profile, where)
     REMOVED = 'removed'
-    # args: (where, source_users)
-    KEPT_FOR_SOURCE_USERS = 'kept-for-source-users'
+    # args: (source_users,)
+    SOURCE_USERS_SERVED = 'source-users-served'
     # args: (where, piece names)
     UNUSED_LEFT = 'unused-left'
 
@@ -366,19 +377,27 @@ def _removed(profile, where):
     )
 
 
-def _kept_for_source_users(where, users):
-    # A plaintext credential goes only if this profile uses it and no
-    # other profile does. These stay because another profile reaches
-    # them, such as
+def _source_users_served(users):
+    # After the removal line, as the question said it would be.
+    return _source_users_line(users, will=False)
+
+
+def _source_users_line(users, will):
+    # Other profiles that assume a role with the removed keys, such as
     #   [profile admin]
+    #   role_arn = arn:aws:iam::111122223333:role/Admin
     #   source_profile = dev
-    # "may": this CLI resolves admin through dev's credential_daemon once
-    # the keys are stored, so admin no longer reads them here, but other
-    # tools that read the file, such as older SDKs, may.
-    noun = 'profile' if len(users) == 1 else 'profiles'
+    # The CLI gets admin's source credentials through dev's
+    # credential_daemon, so admin keeps working once the keys are gone.
+    one = len(users) == 1
+    noun, uses = ('Profile', 'uses') if one else ('Profiles', 'use')
+    if will:
+        gets = 'will get'
+    else:
+        gets = 'now gets' if one else 'now get'
     return (
-        f'Note: The old keys stay in {where}: {noun} {join_names(users)} '
-        'may still use them through source_profile.'
+        f'{noun} {join_names(users)} {uses} these keys through '
+        f'source_profile and {gets} them from the {CREDENTIAL_DAEMON} too.'
     )
 
 
@@ -401,7 +420,7 @@ def _and_list(words):
 _KEYS_NOTES = {
     KeysNote.TEMPORARY_IN_FILES: _temporary_in_files,
     KeysNote.REMOVED: _removed,
-    KeysNote.KEPT_FOR_SOURCE_USERS: _kept_for_source_users,
+    KeysNote.SOURCE_USERS_SERVED: _source_users_served,
     KeysNote.UNUSED_LEFT: _unused_left,
 }
 

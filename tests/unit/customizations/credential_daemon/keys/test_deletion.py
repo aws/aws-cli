@@ -84,15 +84,14 @@ class TestPlan:
             )
         )
 
-    def test_d1_keeps_keys_another_profile_uses(self):
+    def test_d1_deletes_keys_another_profile_uses_and_names_it(self):
         assert plan(None, PAIR, source_users=('admin', 'ops')) == Removals(
-            keeps=(
-                Keep(
-                    (
-                        KeysNote.KEPT_FOR_SOURCE_USERS,
-                        (IN_CREDENTIALS, ('admin', 'ops')),
-                    )
-                ),
+            Delete(
+                CREDENTIALS_FILE,
+                'dev',
+                (ID, SECRET),
+                removed(),
+                ((KeysNote.SOURCE_USERS_SERVED, (('admin', 'ops'),)),),
             )
         )
 
@@ -140,8 +139,12 @@ class TestRemovedSection:
         removals = plan(None, PAIR)
         assert deletion.removed_section(facts(), removals) == IN_CREDENTIALS
 
-    def test_none_when_nothing_is_removed(self):
+    def test_the_section_when_another_profile_uses_them(self):
         removals = plan(None, PAIR, source_users=('admin',))
+        assert deletion.removed_section(facts(), removals) == IN_CREDENTIALS
+
+    def test_none_when_nothing_is_removed(self):
+        removals = plan({'region': 'x'}, None)
         assert deletion.removed_section(facts(), removals) is None
 
     def test_none_when_the_writer_cant_remove_them(self):

@@ -30,13 +30,14 @@ class What(enum.Enum):
 @dataclass(frozen=True)
 class Delete:
     """Remove ``names`` from ``section`` of ``file`` (``CREDENTIALS_FILE``
-    or ``CONFIG_FILE``), then print the ``note`` line (a ``KeysNote`` and
-    its args)."""
+    or ``CONFIG_FILE``), then print the ``note`` line, and the ``also``
+    lines after it (each a ``KeysNote`` and its args)."""
 
     file: str
     section: str
     names: tuple
     note: tuple
+    also: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -66,31 +67,30 @@ def plan(facts, what):
     pair = facts.used_pair
     if pair is not None:
         where = _where(facts, pair)
+        also = ()
         if facts.source_users:
-            # Delete a plaintext credential only if this profile uses it
-            # and no other profile does. For example, with
+            # Another profile that assumes a role with these keys doesn't
+            # keep them. For example, with
             #   [profile admin]
             #   role_arn = arn:aws:iam::111122223333:role/Admin
             #   source_profile = dev
-            # admin assumes its role with dev's keys, so they stay, with a
-            # note naming the file and section.
-            keeps.append(
-                Keep(
-                    (
-                        KeysNote.KEPT_FOR_SOURCE_USERS,
-                        (where, facts.source_users),
-                    )
-                )
-            )
-        else:
-            # The pair botocore resolves for the profile, and a session
-            # token in the same section, which belongs to the old pair.
-            delete = Delete(
-                pair.file,
-                pair.section,
-                pair.names,
-                (KeysNote.REMOVED, (facts.profile, where)),
-            )
+            # the CLI gets admin's source credentials through dev's
+            # credential_daemon, so admin keeps working, and a line names
+            # it. admin works only through dev: a tool that can't read dev
+            # after the move, such as an older SDK, couldn't assume admin's
+            # role with the keys left either, and the customer accepted
+            # that for dev. Keeping them would leave two copies, where an
+            # edit to the plaintext one silently does nothing in the CLI.
+            also = ((KeysNote.SOURCE_USERS_SERVED, (facts.source_users,)),)
+        # The pair botocore resolves for the profile, and a session token
+        # in the same section, which belongs to the old pair.
+        delete = Delete(
+            pair.file,
+            pair.section,
+            pair.names,
+            (KeysNote.REMOVED, (facts.profile, where)),
+            also,
+        )
     for pieces in facts.unused_pieces:
         # Pieces botocore doesn't read for this profile: a second pair in
         # the other file, a lone secret, a key split across the files.

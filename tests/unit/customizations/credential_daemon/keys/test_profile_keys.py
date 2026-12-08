@@ -401,15 +401,22 @@ class TestMergedMfaSerial:
 
 
 class TestRead:
-    def test_source_users_are_other_profiles_naming_it(self, aws_files):
+    def test_source_users_are_role_profiles_naming_it(self, aws_files):
+        # botocore assumes a role only with role_arn, and not for a web
+        # identity profile, so only admin and ops use ci's keys.
         config, credentials = aws_files
         config.write_text(
             '[profile ci]\nregion = x\n'
             '[profile admin]\nrole_arn = a\nsource_profile = ci\n'
-            '[profile ops]\nsource_profile = ci\n'
+            '[profile nobody]\nsource_profile = ci\n'
+            '[profile web]\nrole_arn = a\nsource_profile = ci\n'
+            'web_identity_token_file = /t\n'
             '[profile other]\nrole_arn = a\nsource_profile = base\n'
         )
-        credentials.write_text('[ci]\naws_access_key_id = AKIA\n')
+        credentials.write_text(
+            '[ci]\naws_access_key_id = AKIA\n'
+            '[ops]\nrole_arn = b\nsource_profile = ci\n'
+        )
         result = profile_keys.read(botocore.session.Session(), 'ci')
         assert result.source_users == ('admin', 'ops')
 
@@ -445,7 +452,8 @@ class TestReread:
     def test_source_users_from_the_credentials_file_count(self, aws_files):
         _, credentials = aws_files
         credentials.write_text(
-            '[ci]\naws_access_key_id = AKIA\n[ops]\nsource_profile = ci\n'
+            '[ci]\naws_access_key_id = AKIA\n'
+            '[ops]\nrole_arn = a\nsource_profile = ci\n'
         )
         result = profile_keys.read(botocore.session.Session(), 'ci')
         assert result.source_users == ('ops',)

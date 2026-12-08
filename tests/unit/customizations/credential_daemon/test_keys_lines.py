@@ -59,6 +59,33 @@ class TestQuestion:
         )
         assert text.index('will be removed') < text.index('MFA device')
 
+    @pytest.mark.parametrize(
+        'users, text',
+        [
+            (('admin',), "Profile 'admin' uses these keys"),
+            (('admin', 'ops'), "Profiles 'admin' and 'ops' use these keys"),
+        ],
+    )
+    def test_names_the_source_users_after_the_removal(self, users, text):
+        assert question(
+            replaces_file_keys='~/.aws/credentials [dev]', source_users=users
+        ) == (
+            'Store these keys in the credential daemon instead of '
+            '~/.aws/credentials?\n'
+            'Programs will get temporary credentials, so some things stop '
+            'working (IAM calls without MFA, long presigned URLs).\n'
+            'The keys for this profile in ~/.aws/credentials [dev] will be '
+            'removed.\n'
+            f'{text} through source_profile and will get them from the '
+            'credential daemon too.\n'
+            "Older AWS SDKs can't use this profile (see docs for a "
+            'workaround). [Y/n] '
+        )
+
+    def test_no_source_users_line_without_a_removal(self):
+        # The line is about the keys a yes removes: none, no line.
+        assert 'source_profile' not in question(source_users=('admin',))
+
     def test_no_removal_line_when_nothing_is_removed(self):
         assert 'removed' not in question()
 
@@ -79,21 +106,20 @@ class TestKeysNote:
     @pytest.mark.parametrize(
         'users, text',
         [
-            (('admin',), "profile 'admin' may still use them"),
-            (
-                ('admin', 'ops'),
-                "profiles 'admin' and 'ops' may still use them",
-            ),
+            (('admin',), "Profile 'admin' uses these keys"),
+            (('admin', 'ops'), "Profiles 'admin' and 'ops' use these keys"),
         ],
     )
-    def test_kept_for_source_users(self, users, text):
-        assert lines.keys_note(
-            KeysNote.KEPT_FOR_SOURCE_USERS,
-            ('~/.aws/credentials [dev]', users),
-        ) == (
-            f'Note: The old keys stay in ~/.aws/credentials [dev]: {text} '
-            'through source_profile.'
+    def test_source_users_served(self, users, text):
+        gets = 'gets' if len(users) == 1 else 'get'
+        assert lines.keys_note(KeysNote.SOURCE_USERS_SERVED, (users,)) == (
+            f'{text} through source_profile and now {gets} them from the '
+            'credential daemon too.'
         )
+
+    def test_source_users_served_removes_control_characters(self):
+        text = lines.keys_note(KeysNote.SOURCE_USERS_SERVED, (('a\x1bb',),))
+        assert '\x1b' not in text
 
     def test_unused_pieces(self):
         assert lines.keys_note(

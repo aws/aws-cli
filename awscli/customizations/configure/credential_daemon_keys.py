@@ -179,7 +179,8 @@ class TypedKeys(CredentialDaemonCommandSupport):
             # only the removal is left.
             _print_error(keys_not_removed_error(where, _not_removed(e)))
             return 1
-        uni_print(f'{keys_note(*delete.note)}\n')
+        for note in (delete.note, *delete.also):
+            uni_print(f'{keys_note(*note)}\n')
         return 0
 
     def _why_keep(self, saved, delete):
@@ -190,7 +191,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         # keys would leave the profile with no credentials. And the keys
         # to remove are the ones the question named: an edit while it
         # waited, such as another profile now naming this one as its
-        # source_profile, keeps them.
+        # source_profile, which the question didn't name, keeps them.
         facts, action = saved.facts, saved.action
         try:
             now = profile_keys.reread(facts)

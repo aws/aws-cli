@@ -76,12 +76,16 @@ class Mode:
     credential daemon removes from the files are, as the question names
     it, such as ``~/.aws/credentials [dev]``, or None when it removes
     none. Only shown, in the question.
+
+    ``source_users`` are the other profiles that use those keys through
+    ``source_profile``, named in the question after them.
     """
 
     kind: Kind = Kind.SESSION
     may_ask: bool = False
     mfa_device: str = None
     replaces_file_keys: str = None
+    source_users: tuple = ()
 
 
 class RefusalCode(Enum):

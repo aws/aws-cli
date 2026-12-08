@@ -331,15 +331,20 @@ def _source_users(profile_name, profiles, credentials):
     #   [profile admin]
     #   role_arn = arn:aws:iam::111122223333:role/Admin
     #   source_profile = dev
-    # assumes its role with dev's keys. One without role_arn counts too:
-    # keeping keys nobody uses is safer than removing keys a profile
-    # needs.
+    # assumes its role with dev's keys. Only a profile botocore assumes a
+    # role for counts (role_arn, and no web_identity_token_file, as
+    # AssumeRoleProvider checks): botocore ignores source_profile without
+    # role_arn, so the storage question doesn't say such a profile uses
+    # the keys.
     names = set(profiles) | set(credentials)
     users = []
     for name in names:
         values = {**profiles.get(name, {}), **credentials.get(name, {})}
-        if name != profile_name and values.get('source_profile') == (
-            profile_name
+        if (
+            name != profile_name
+            and values.get('source_profile') == profile_name
+            and 'role_arn' in values
+            and 'web_identity_token_file' not in values
         ):
             users.append(name)
     return tuple(sorted(users))

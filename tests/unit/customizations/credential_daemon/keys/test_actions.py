@@ -14,7 +14,6 @@ from awscli.customizations.credential_daemon.keys.actions import (
 )
 from awscli.customizations.credential_daemon.keys.deletion import (
     Delete,
-    Keep,
     Removals,
 )
 from awscli.customizations.credential_daemon.keys.profile_keys import (
@@ -82,12 +81,13 @@ class DecisionOf:
         return SimpleNamespace(storage=self._storage)
 
 
-def keys_mode(device=None, replaces=None):
+def keys_mode(device=None, replaces=None, source_users=()):
     return Mode(
         kind=Kind.STATIC_KEYS,
         may_ask=True,
         mfa_device=device,
         replaces_file_keys=replaces,
+        source_users=source_users,
     )
 
 
@@ -208,10 +208,14 @@ class TestPair:
             keys_mode(replaces='~/.aws/credentials [ci]')
         ]
 
-    def test_the_question_names_nothing_when_another_profile_keeps_them(self):
+    def test_the_question_names_the_profiles_that_use_them_too(self):
         decision_of = DecisionOf(Storage.FILE)
         decide(facts({}, OLD_PAIR, source_users=('admin',)), PAIR, decision_of)
-        assert decision_of.modes == [keys_mode()]
+        assert decision_of.modes == [
+            keys_mode(
+                replaces='~/.aws/credentials [ci]', source_users=('admin',)
+            )
+        ]
 
     def test_a_new_profile_is_stored_under_its_keys_name(self):
         action = decide(NEW, PAIR, DecisionOf(Storage.DAEMON))
@@ -235,20 +239,19 @@ class TestPair:
             ),
         )
 
-    def test_the_store_keeps_keys_another_profile_uses(self):
+    def test_the_store_removes_keys_another_profile_uses(self):
         action = decide(
             facts({}, OLD_PAIR, source_users=('admin',)),
             PAIR,
             DecisionOf(Storage.DAEMON),
         )
         assert action.removals == Removals(
-            keeps=(
-                Keep(
-                    (
-                        KeysNote.KEPT_FOR_SOURCE_USERS,
-                        ('~/.aws/credentials [ci]', ('admin',)),
-                    )
-                ),
+            Delete(
+                CREDENTIALS_FILE,
+                'ci',
+                ('aws_access_key_id', 'aws_secret_access_key'),
+                REMOVED,
+                ((KeysNote.SOURCE_USERS_SERVED, (('admin',),)),),
             )
         )
 

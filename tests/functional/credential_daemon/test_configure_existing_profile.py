@@ -6,6 +6,7 @@ import sys
 import textwrap
 from argparse import Namespace
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 import pytest
 
@@ -35,7 +36,7 @@ from awscli.customizations.credential_daemon.storage.setting import (
     files_storage_override,
 )
 from awscli.errorhandler import construct_cli_error_handlers_chain
-from tests import mock
+from tests import StubbedSession, mock
 from tests.utils.credential_daemon import KIND_IAM_USER
 from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
@@ -797,32 +798,42 @@ class TestInterrupted:
         assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
 
 
-class TestKeptKeys:
-    """Keys another profile uses, and keys botocore doesn't read, stay."""
+ADMIN = (
+    '[profile admin]\n'
+    'role_arn = arn:aws:iam::111122223333:role/Admin\n'
+    'source_profile = dev\n'
+)
 
-    def test_keys_another_profile_uses_stay(self, fake, home, capsys):
+
+class TestSourceProfileUsers:
+    """Keys another profile uses through source_profile are removed too:
+    the CLI gets that profile's source credentials through this one's
+    credential_daemon."""
+
+    def test_keys_another_profile_uses_are_removed(self, fake, home, capsys):
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
-        write(
-            home,
-            'config',
-            '[profile dev]\nregion = us-west-2\n'
-            '[profile admin]\n'
-            'role_arn = arn:aws:iam::111122223333:role/Admin\n'
-            'source_profile = dev\n',
-        )
+        write(home, 'config', '[profile dev]\nregion = us-west-2\n' + ADMIN)
         run = configure(fake, capsys, answer=True, **new_pair())
-        assert run.question == QUESTION_START + QUESTION_END
-        assert run.rc == 0
-        assert run.out == STORED
-        assert run.err == PREVIEW_LINE + (
-            'Note: The old keys stay in ~/.aws/credentials [dev]: profile '
-            "'admin' may still use them through source_profile.\n"
+        assert run.question == (
+            QUESTION_START
+            + REMOVAL_LINE
+            + "Profile 'admin' uses these keys through source_profile and "
+            'will get them from the credential daemon too.\n' + QUESTION_END
         )
+        assert run.rc == 0
+        assert run.out == STORED + REMOVED + (
+            "Profile 'admin' uses these keys through source_profile and now "
+            'gets them from the credential daemon too.\n'
+        )
+        assert run.err == PREVIEW_LINE
         assert_stored(fake)
-        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
-        assert POINTER in read(home, 'config')
+        assert read(home, 'credentials') == ''
+        assert read(home, 'config') == (
+            '[profile dev]\nregion = us-west-2\n'
+            'credential_storage = daemon\n' + POINTER + ADMIN
+        )
 
-    def test_a_shared_section_named_by_two_profiles_stays(
+    def test_a_shared_section_named_by_two_profiles_is_removed(
         self, fake, home, capsys
     ):
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
@@ -833,12 +844,74 @@ class TestKeptKeys:
             '[profile ops]\nrole_arn = b\nsource_profile = dev\n',
         )
         run = configure(fake, capsys, answer=True, **new_pair())
-        assert run.rc == 0
-        assert run.err == PREVIEW_LINE + (
-            'Note: The old keys stay in ~/.aws/credentials [dev]: profiles '
-            "'admin' and 'ops' may still use them through source_profile.\n"
+        assert run.question == (
+            QUESTION_START
+            + REMOVAL_LINE
+            + "Profiles 'admin' and 'ops' use these keys through "
+            'source_profile and will get them from the credential daemon '
+            'too.\n' + QUESTION_END
         )
-        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+        assert run.rc == 0
+        assert run.out == STORED + REMOVED + (
+            "Profiles 'admin' and 'ops' use these keys through "
+            'source_profile and now get them from the credential daemon '
+            'too.\n'
+        )
+        assert run.err == PREVIEW_LINE
+        assert read(home, 'credentials') == ''
+
+    def test_source_profile_without_role_arn_isnt_named(
+        self, fake, home, capsys
+    ):
+        # botocore ignores source_profile without role_arn, so ops doesn't
+        # use dev's keys.
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        write(home, 'config', '[profile ops]\nsource_profile = dev\n')
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.question == QUESTION_START + REMOVAL_LINE + QUESTION_END
+        assert run.out == STORED + REMOVED
+        assert read(home, 'credentials') == ''
+
+    def test_the_other_profile_still_assumes_its_role(
+        self, fake, home, capsys, daemon_env
+    ):
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        write(home, 'config', '[profile dev]\nregion = us-west-2\n' + ADMIN)
+        configure(fake, capsys, answer=True, **new_pair())
+        assert read(home, 'credentials') == ''
+        session = StubbedSession(profile='admin')
+        stubber = session.stub(
+            'sts', aws_access_key_id='x', aws_secret_access_key='y'
+        )
+        stubber.add_response(
+            'assume_role',
+            {
+                'Credentials': {
+                    'AccessKeyId': 'ASIAROLEEXAMPLE12345',
+                    'SecretAccessKey': 'role-secret',
+                    'SessionToken': 'role-token',
+                    'Expiration': datetime(2099, 1, 1, tzinfo=timezone.utc),
+                },
+                'AssumedRoleUser': {
+                    'AssumedRoleId': 'AROA:a',
+                    'Arn': 'arn:aws:sts::111122223333:assumed-role/Admin/a',
+                },
+            },
+            {
+                'RoleArn': 'arn:aws:iam::111122223333:role/Admin',
+                'RoleSessionName': mock.ANY,
+            },
+        )
+        stubber.activate()
+        credentials = session.get_credentials().get_frozen_credentials()
+        assert credentials.access_key == 'ASIAROLEEXAMPLE12345'
+        gets = [p for m, p in fake.calls if m == 'credential/get']
+        assert gets == [{'credential': 'keys.dev'}]
+        stubber.assert_no_pending_responses()
+
+
+class TestKeptKeys:
+    """Keys botocore doesn't read for the profile stay."""
 
     def test_a_second_pair_in_the_config_file_stays(self, fake, home, capsys):
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')

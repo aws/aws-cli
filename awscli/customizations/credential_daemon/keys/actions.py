@@ -166,6 +166,7 @@ def _pair(facts):
         may_ask=not hidden,
         mfa_device=device,
         replaces_file_keys=deletion.removed_section(facts, removals),
+        source_users=facts.source_users,
     )
 
     def then(choice):
@@ -177,7 +178,7 @@ def _pair(facts):
         # An existing profile whose storage is daemon, such as one with
         # credential_storage = daemon and its keys in ~/.aws/credentials
         # [dev], stores the typed keys too, with no question, then removes
-        # the old ones, unless another profile uses them.
+        # the old ones.
         return Store(
             tagged_credential_name(KEYS_TAG, facts.profile), device, removals
         )

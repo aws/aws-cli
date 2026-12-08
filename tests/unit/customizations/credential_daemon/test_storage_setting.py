@@ -38,9 +38,7 @@ class TestFilesStorageOverride:
     )
     def test_the_credentials_file(self, credentials, value):
         credentials.write_text(f'[dev]\ncredential_storage = {value}\n')
-        assert override(credentials) == FilesStorageOverride(
-            str(credentials)
-        )
+        assert override(credentials) == FilesStorageOverride(str(credentials))
 
     @pytest.mark.parametrize(
         'text',

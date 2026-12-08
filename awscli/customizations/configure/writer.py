@@ -10,10 +10,25 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import configparser
 import os
 import re
 
 from . import SectionNotFoundError, warn_if_permissive
+
+
+class OptionsNotRemovedError(Exception):
+    """``ConfigFileWriter.remove_options`` can't remove every one of the
+    names, so it wrote nothing. ``other_case`` has the names written in
+    another case, such as ``AWS_ACCESS_KEY_ID``; ``left`` has the names
+    the edit would leave. Both are empty when the section can't be edited
+    as it's written."""
+
+    def __init__(self, section_name, other_case=(), left=()):
+        super().__init__(section_name, other_case, left)
+        self.section_name = section_name
+        self.other_case = other_case
+        self.left = left
 
 
 class ConfigFileWriter:
@@ -131,6 +146,125 @@ class ConfigFileWriter:
             self._write_new_section(section_name, new_values, config_filename)
         if check_permissions:
             warn_if_permissive(config_filename)
+
+    def remove_options(
+        self,
+        names,
+        section_name,
+        config_filename,
+        check_permissions=False,
+        remove_empty_section=False,
+        check_only=False,
+    ):
+        """Remove the options ``names`` (lowercase) from ``section_name``
+        of ``config_filename``: every one of them, or none.
+
+        The edit is checked on the file's contents in memory before
+        anything is written. It must edit the header a config parser reads
+        as ``section_name``, find each name on a line of its own in
+        lowercase, and leave none of them as the parser reads the result.
+        Otherwise it raises ``OptionsNotRemovedError`` and writes nothing.
+        With ``check_only`` it only checks. ``check_permissions`` and
+        ``remove_empty_section`` are as for ``update_config``. Raises the
+        ``OSError`` or ``UnicodeDecodeError`` of a file it can't read or
+        write; it never creates one.
+        """
+        with open(config_filename) as f:
+            contents = f.readlines()
+        self._check_removable(contents, names, section_name)
+        self._update_section_contents(
+            contents, section_name, {name: None for name in names}
+        )
+        if remove_empty_section:
+            self._remove_section_if_empty(contents, section_name)
+        left = self._options_left(contents, names, section_name)
+        if left:
+            raise OptionsNotRemovedError(section_name, left=left)
+        if check_only:
+            return
+        with open(config_filename, 'w') as f:
+            f.write(''.join(contents))
+        if check_permissions:
+            warn_if_permissive(config_filename)
+
+    def _check_removable(self, contents, names, section_name):
+        # Raises OptionsNotRemovedError when the line edits of
+        # _update_section_contents wouldn't remove ``names`` from the
+        # section as a config parser reads it.
+        try:
+            start = self._find_section_start(contents, section_name)
+        except SectionNotFoundError:
+            raise OptionsNotRemovedError(section_name)
+        line = contents[start]
+        # The header as the parser reads it: up to the last ], so [dev]]
+        # is 'dev]', where SECTION_REGEX stops at the first. And an
+        # indented header, which the parser reads as a value's next line.
+        # For example, for 'my dev' the writer also matches [my "dev"],
+        # another section to the parser.
+        header = configparser.RawConfigParser.SECTCRE.match(line.strip())
+        if not line.startswith('[') or header.group('header') != section_name:
+            raise OptionsNotRemovedError(section_name)
+        own, nested, continued = [], [], []
+        for line in contents[start + 1 :]:
+            if self.SECTION_REGEX.search(line) is not None:
+                if line[:1].isspace():
+                    # The writer stops at an indented header, but the
+                    # parser may read it as a value's next line, with
+                    # options after it still in this section. For example,
+                    # in
+                    #   [dev]
+                    #   foo = bar
+                    #     [other]
+                    #   aws_access_key_id = AKIAOLD
+                    # the key is dev's, and the writer can't reach it.
+                    raise OptionsNotRemovedError(section_name)
+                break
+            stripped = line.strip()
+            if not stripped or stripped.startswith(('#', ';')):
+                continue
+            if line[:1].isspace() and own:
+                # The parser reads an indented line as the value's next
+                # line, and the edit blanks only the option's own line.
+                continued.append(own[-1])
+            option = self.OPTION_REGEX.search(line)
+            if option is None:
+                continue
+            name = option.group('option')
+            (nested if name[:1].isspace() else own).append(name.strip())
+        other_case = tuple(
+            name for name in own if name.lower() in names and name not in names
+        )
+        if other_case:
+            # The parser matches names without case, the edit with it. For
+            # example, AWS_ACCESS_KEY_ID = A would stay.
+            raise OptionsNotRemovedError(section_name, other_case=other_case)
+        if any(name in names for name in nested + continued):
+            # A name on an indented line, such as
+            #   s3 =
+            #       aws_access_key_id = x
+            # above the option's own line: the edit would blank that line
+            # instead. Or a name whose value goes on to an indented line,
+            # such as a wrapped token
+            #   aws_session_token = IQoJb3JpZ2lu
+            #     ZXIQoJb3JpZ2lu
+            # where ZXIQoJb3JpZ2lu would stay.
+            raise OptionsNotRemovedError(section_name)
+
+    def _options_left(self, contents, names, section_name):
+        # The names still in the section once ``contents`` is written, as
+        # a config parser reads it, in case an edit missed one the checks
+        # above didn't catch.
+        parser = configparser.RawConfigParser()
+        try:
+            parser.read_string(''.join(contents))
+        except configparser.Error:
+            # Such contents would fail the next command that reads them.
+            return tuple(names)
+        if not parser.has_section(section_name):
+            return ()
+        return tuple(
+            name for name in names if parser.has_option(section_name, name)
+        )
 
     def _create_file(self, config_filename):
         # Create the file as well as the parent dir if needed.

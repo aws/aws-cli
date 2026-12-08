@@ -186,11 +186,15 @@ class ReadOnlyWriter(ConfigFileWriter):
     def update_config(self, new_values, config_filename, **kwargs):
         raise PermissionError(13, 'Permission denied')
 
+    def remove_options(self, names, section_name, config_filename, **kwargs):
+        raise PermissionError(13, 'Permission denied')
 
-class NoWriteWriter(ConfigFileWriter):
-    """A writer whose writes change nothing and don't fail."""
 
-    def update_config(self, new_values, config_filename, **kwargs):
+class NoEditWriter(ConfigFileWriter):
+    """A writer whose edits change nothing, so its last check finds the
+    names still there."""
+
+    def _update_section_contents(self, contents, section_name, new_values):
         pass
 
 
@@ -1569,11 +1573,11 @@ class TestRemovalChecks:
     def test_keys_still_there_after_the_write_are_reported(
         self, fake, home, capsys
     ):
-        # The read-back after the removal, as the session reads the file,
-        # catches a write that left the keys.
+        # The writer's last check, on the edited contents as the session
+        # reads them, catches an edit that would leave the keys.
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
         run = configure(
-            fake, capsys, answer=True, writer=NoWriteWriter(), **new_pair()
+            fake, capsys, answer=True, writer=NoEditWriter(), **new_pair()
         )
         assert run.rc == 1
         assert run.out == STORED

@@ -4,14 +4,9 @@
 
 from dataclasses import dataclass
 
-from botocore.configloader import raw_config_parse
-from botocore.exceptions import ConfigNotFound
-
+from awscli.customizations.configure.writer import OptionsNotRemovedError
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     CREDENTIALS_FILE,
-)
-from awscli.customizations.credential_daemon.keys.writer_sections import (
-    section_as_written,
 )
 from awscli.customizations.credential_daemon.storage.lines import (
     KeysNote,
@@ -112,10 +107,10 @@ def removed_section(facts, removals):
 
 
 class NotRemoved(Exception):
-    """A ``Delete`` the writer can't do as planned. Found before it
-    writes, ``other_case`` has the names written in another case (and is
-    empty when the writer can't edit the section as it's written); found
-    after, ``still_there`` has the names that are still there."""
+    """A ``Delete`` the writer can't do as planned, so nothing was
+    written: ``other_case`` has the names written in another case, and
+    ``still_there`` the names the edit would leave; both are empty when
+    the writer can't edit the section as it's written."""
 
     def __init__(self, other_case=(), still_there=()):
         super().__init__(other_case, still_there)
@@ -125,57 +120,29 @@ class NotRemoved(Exception):
 
 def apply(writer, facts, step):
     """Run the ``Delete`` ``step`` with ``writer`` (``ConfigFileWriter``),
-    on the file ``facts`` read. Raises ``NotRemoved``, or the ``OSError``,
-    ``UnicodeDecodeError`` or ``ConfigParseError`` of a file it can't read
-    or write.
+    on the file ``facts`` read. Raises ``NotRemoved``, or the ``OSError``
+    or ``UnicodeDecodeError`` of a file it can't read or write.
     """
-    path = facts.paths[step.file]
-    # Checked before anything is written, so a section is never left
-    # half removed. For example, with
+    # All or nothing, so a section is never left half removed. For
+    # example, with
     #   [dev]
     #   AWS_ACCESS_KEY_ID = AKIAOLD
     #   aws_secret_access_key = oldsecret
     # the writer would remove only the secret: both keys stay instead.
-    written = section_as_written(path, step.section, writer)
-    if written is None:
-        raise NotRemoved()
-    other_case = written.not_lowercase(step.names)
-    if other_case:
-        raise NotRemoved(other_case=other_case)
-    if written.leaves(step.names):
-        # A key name on an indented line, such as
-        #   s3 =
-        #       aws_access_key_id = x
-        # above the key's own line: the writer would remove that line
-        # instead. Or a key whose value goes on to an indented line, which
-        # the writer would leave behind.
-        raise NotRemoved()
-    values = {name: None for name in step.names}
-    values['__section__'] = step.section
-    # None removes each key, as aws configure set does, and the
-    # section's header goes too when nothing is left in it. For
-    # example, ~/.aws/credentials [dev] with only the old pair is
-    # gone after the store; one with mfa_serial keeps that line.
-    writer.update_config(
-        values,
-        path,
-        check_permissions=step.file == CREDENTIALS_FILE,
-        remove_empty_section=True,
-    )
-    left = _still_there(path, step)
-    if left:
-        raise NotRemoved(still_there=left)
-
-
-def _still_there(path, step):
-    # Read back as the session reads it, where key names are matched
-    # without case, in case the write missed one the check above didn't
-    # catch. Returns the names still there.
+    # None removes each key, as aws configure set does, and the section's
+    # header goes too when nothing is left in it. For example,
+    # ~/.aws/credentials [dev] with only the old pair is gone after the
+    # store; one with mfa_serial keeps that line.
     try:
-        section = raw_config_parse(path).get(step.section, {})
-    except ConfigNotFound:
-        return ()
-    return tuple(name for name in step.names if name in section)
+        writer.remove_options(
+            step.names,
+            step.section,
+            facts.paths[step.file],
+            check_permissions=step.file == CREDENTIALS_FILE,
+            remove_empty_section=True,
+        )
+    except OptionsNotRemovedError as e:
+        raise NotRemoved(e.other_case, e.left) from e
 
 
 def _where(facts, pieces):

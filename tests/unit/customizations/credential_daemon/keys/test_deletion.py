@@ -155,9 +155,7 @@ class TestApply:
         )
         paths = {CREDENTIALS_FILE: str(credentials)}
         f = facts(None, PAIR, paths=paths)
-        deletion.apply(
-            ConfigFileWriter(), f, deletion.plan(f).delete
-        )
+        deletion.apply(ConfigFileWriter(), f, deletion.plan(f).delete)
         assert credentials.read_text() == (
             '[other]\naws_access_key_id = AKIAOTHER\n'
         )
@@ -170,9 +168,7 @@ class TestApply:
         )
         paths = {CREDENTIALS_FILE: str(credentials)}
         f = facts(None, {**PAIR, 'mfa_serial': 'arn'}, paths=paths)
-        deletion.apply(
-            ConfigFileWriter(), f, deletion.plan(f).delete
-        )
+        deletion.apply(ConfigFileWriter(), f, deletion.plan(f).delete)
         assert credentials.read_text() == '[dev]\nmfa_serial = arn\n'
 
     def test_a_config_file_section_keeps_its_header(self, tmp_path):
@@ -183,9 +179,7 @@ class TestApply:
         )
         paths = {CONFIG_FILE: str(config)}
         f = facts({**PAIR, 'credential_daemon': 'keys.dev'}, paths=paths)
-        deletion.apply(
-            ConfigFileWriter(), f, deletion.plan(f).delete
-        )
+        deletion.apply(ConfigFileWriter(), f, deletion.plan(f).delete)
         assert config.read_text() == (
             '[profile dev]\ncredential_daemon = keys.dev\n'
         )
@@ -260,11 +254,11 @@ class TestApplyChecks:
         assert (e.value.other_case, e.value.still_there) == ((), ())
         assert (tmp_path / 'credentials').read_text() == text
 
-    def test_names_the_write_missed_are_still_there(self, tmp_path):
-        # The read-back after the write, as the session reads the file:
-        # here a writer that changes nothing.
-        class NoWrite(ConfigFileWriter):
-            def update_config(self, new_values, config_filename, **kwargs):
+    def test_names_the_edit_would_leave_are_still_there(self, tmp_path):
+        # The writer's last check, on the edited contents as the session
+        # reads them: here an edit that changes nothing.
+        class NoEdit(ConfigFileWriter):
+            def _update_section_contents(self, contents, section, values):
                 pass
 
         credentials = tmp_path / 'credentials'
@@ -273,21 +267,9 @@ class TestApplyChecks:
         paths = {CREDENTIALS_FILE: str(credentials)}
         step = Delete(CREDENTIALS_FILE, 'dev', (ID, SECRET), removed())
         with pytest.raises(deletion.NotRemoved) as e:
-            deletion.apply(NoWrite(), facts(None, PAIR, paths=paths), step)
+            deletion.apply(NoEdit(), facts(None, PAIR, paths=paths), step)
         assert (e.value.other_case, e.value.still_there) == ((), (ID, SECRET))
-
-    def test_a_file_gone_after_the_write_has_nothing_left(self, tmp_path):
-        class RemovesFile(ConfigFileWriter):
-            def update_config(self, new_values, config_filename, **kwargs):
-                os.remove(config_filename)
-
-        credentials = tmp_path / 'credentials'
-        credentials.write_text(f'[dev]\n{ID} = A\n{SECRET} = s\n')
-        paths = {CREDENTIALS_FILE: str(credentials)}
-        step = Delete(CREDENTIALS_FILE, 'dev', (ID, SECRET), removed())
-        # Nothing is left to read back, so it doesn't raise.
-        deletion.apply(RemovesFile(), facts(None, PAIR, paths=paths), step)
-        assert not credentials.exists()
+        assert credentials.read_text() == text
 
     def test_an_unreadable_file_raises_its_error(self, tmp_path):
         credentials = tmp_path / 'credentials'

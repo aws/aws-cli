@@ -47,7 +47,6 @@ MODULES = [
     'awscli.customizations.credential_daemon.keys.profile_keys',
     'awscli.customizations.credential_daemon.keys.store',
     'awscli.customizations.credential_daemon.keys.typed',
-    'awscli.customizations.credential_daemon.keys.writer_sections',
     'awscli.customizations.credential_daemon.messages',
     'awscli.customizations.credential_daemon.names',
     'awscli.customizations.credential_daemon.platform',

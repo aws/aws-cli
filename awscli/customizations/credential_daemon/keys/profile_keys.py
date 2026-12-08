@@ -12,8 +12,9 @@ from botocore.credential_daemon.config import (
 )
 from botocore.exceptions import ConfigNotFound
 
-from awscli.customizations.credential_daemon.keys.writer_sections import (
-    section_as_written,
+from awscli.customizations.configure.writer import (
+    ConfigFileWriter,
+    OptionsNotRemovedError,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_name,
@@ -80,7 +81,7 @@ class KeyFacts:
     reads for it, for the writer. ``source_users`` are the other profiles
     that name this one as their ``source_profile``. ``uneditable`` has the
     file of ``used_pair`` when aws configure's writer can't remove that
-    pair as it's written (``writer_sections``). ``sso_sessions`` are the
+    pair as it's written (``ConfigFileWriter.remove_options``). ``sso_sessions`` are the
     config file's sso-sessions, by name.
     """
 
@@ -319,11 +320,16 @@ def _uneditable(facts):
     if pair is None:
         return frozenset()
     try:
-        written = section_as_written(facts.paths[pair.file], pair.section)
-    except (OSError, UnicodeDecodeError):
-        # Not readable now: the removal says why when it runs.
-        written = None
-    if written is None or written.leaves(pair.names):
+        ConfigFileWriter().remove_options(
+            pair.names,
+            pair.section,
+            facts.paths[pair.file],
+            remove_empty_section=True,
+            check_only=True,
+        )
+    except (OptionsNotRemovedError, OSError, UnicodeDecodeError):
+        # Not removable as written, or not readable now: the removal says
+        # why when it runs.
         return frozenset({pair.file})
     return frozenset()
 

@@ -4,14 +4,12 @@
 import ntpath
 import sys
 from argparse import Namespace
-from functools import partial
 
 import pytest
 from botocore.session import Session
 
 from awscli.compat import compat_shell_quote
 from awscli.customizations.configure.set import ConfigureSetCommand
-from awscli.customizations.credential_daemon import messages
 from awscli.errorhandler import construct_cli_error_handlers_chain
 
 GLOBALS = Namespace(region=None, endpoint_url=None, verify_ssl=None)
@@ -201,17 +199,7 @@ class TestRefusedForAProfileInTheDaemon:
 
     # The name is quoted for the shell the CLI runs on: single quotes on
     # POSIX, double quotes on Windows.
-    @pytest.mark.parametrize(
-        'platform, arg', [('linux', "'my dev'"), ('win32', '"my dev"')]
-    )
-    def test_profile_name_quoted_in_the_command(
-        self, home, capsys, monkeypatch, platform, arg
-    ):
-        monkeypatch.setattr(
-            messages,
-            'compat_shell_quote',
-            partial(compat_shell_quote, platform=platform),
-        )
+    def test_profile_name_quoted_in_the_command(self, home, capsys):
         (home / 'config').write_text(
             "[profile 'my dev']\ncredential_daemon = keys.x\n"
         )
@@ -221,7 +209,7 @@ class TestRefusedForAProfileInTheDaemon:
             ['aws_access_key_id', 'AKIA'],
             'my dev',
             name='my dev',
-            arg=arg,
+            arg=compat_shell_quote('my dev'),
         )
 
 

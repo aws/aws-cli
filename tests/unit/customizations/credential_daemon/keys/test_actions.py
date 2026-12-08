@@ -16,6 +16,7 @@ from awscli.customizations.credential_daemon.keys.actions import (
 )
 from awscli.customizations.credential_daemon.keys.deletion import (
     Delete,
+    Keep,
     Removals,
 )
 from awscli.customizations.credential_daemon.keys.profile_keys import (

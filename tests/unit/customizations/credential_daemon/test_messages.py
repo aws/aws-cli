@@ -13,6 +13,7 @@ from botocore.exceptions import (
     CredentialDaemonUnsupportedPlatformError,
 )
 
+from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon import messages
 from awscli.customizations.credential_daemon.messages import (
     LINK_REMOVE_COMMAND,
@@ -20,6 +21,7 @@ from awscli.customizations.credential_daemon.messages import (
     PREVIEW_NOTICE,
     USE_FILES_HERE_HINT,
     approval_message,
+    command_arg,
     confirm_delete_leftover,
     confirm_session_overwrite,
     copy_not_cleared_message,
@@ -36,6 +38,27 @@ from awscli.customizations.credential_daemon.messages import (
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock
+
+
+@pytest.mark.parametrize(
+    'platform, name, quoted',
+    [
+        ('linux', 'my dev', "'my dev'"),
+        ('linux', 'a&b', "'a&b'"),
+        ('linux', 'dev\x1b[2J', "'dev[2J'"),
+        ('win32', 'my dev', '"my dev"'),
+        # Known gap: on Windows only a space or a tab gets quotes, so a
+        # cmd.exe metacharacter such as & is printed as it is.
+        ('win32', 'a&b', 'a&b'),
+        ('win32', 'my\x07 dev', '"my dev"'),
+    ],
+)
+def test_command_arg_quotes_for_the_shell(platform, name, quoted):
+    assert command_arg(name, platform=platform) == quoted
+
+
+def test_command_arg_quotes_for_the_host_shell_by_default():
+    assert command_arg('my dev') == compat_shell_quote('my dev')
 
 
 def test_quoted_names_quotes_and_joins():
@@ -98,9 +121,10 @@ def test_confirm_delete_leftover_strips_the_profile_name(capsys):
     assert not confirm_delete_leftover(
         'dev\x1b[2J', '/home/u/.aws/login/cache/x.json', is_tty=lambda: False
     )
+    name = compat_shell_quote('dev[2J')
     assert capsys.readouterr().err == (
-        'Run \'aws login\' in a terminal to delete it, or '
-        '\'aws logout --profile dev[2J\'.\n'
+        'Run aws login in a terminal to delete it, or run aws logout '
+        f'--profile {name} to sign out and delete it.\n'
     )
 
 
@@ -365,3 +389,13 @@ class TestPreviewNotice:
             'https://docs.aws.amazon.com/cli/latest/userguide/'
             'cli-authentication-credsd.html'
         )
+
+
+def test_confirm_delete_leftover_quotes_a_profile_name_with_a_space(capsys):
+    assert not confirm_delete_leftover(
+        'my dev', '/home/u/.aws/login/cache/x.json', is_tty=lambda: False
+    )
+    quoted = compat_shell_quote('my dev')
+    assert f'aws logout --profile {quoted} to sign out' in (
+        capsys.readouterr().err
+    )

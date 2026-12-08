@@ -47,6 +47,10 @@ from awscli.customizations.amplifygen3.config import (
     refuse_missing_frontend,
     validate_deploy_block,
 )
+from awscli.customizations.amplifygen3.constants import (
+    BACKEND_PUBLISHABLE_KEY_ENV,
+    BACKEND_URL_ENV,
+)
 from awscli.customizations.amplifygen3.deploy._migration_step import (
     migration_step,
 )
@@ -72,10 +76,16 @@ from awscli.customizations.amplifygen3.deploy.get import (
     _build_payload,
 )
 from awscli.customizations.amplifygen3.deploy.list import DeploymentListCommand
+from awscli.customizations.amplifygen3.deploy.prebuilt_backend import (
+    warn_if_backend_url_missing,
+)
 from awscli.customizations.amplifygen3.deploy.promote import (
     DeploymentPromoteCommand,
 )
-from awscli.customizations.amplifygen3.deploy.readiness import report_readiness
+from awscli.customizations.amplifygen3.deploy.readiness import (
+    backend_url,
+    report_readiness,
+)
 from awscli.customizations.amplifygen3.deploy.source import (
     prebuilt_path,
     resolve_deployment_source,
@@ -636,7 +646,12 @@ class DeployCommand(AmplifyBaseCommand):
                 'config file, since build output does not contain it, '
                 'unless the directory has a migrations folder of its own. '
                 'A zip file is uploaded as it is, so it needs its own '
-                'migrations folder at its root.'
+                'migrations folder at its root. Browser code keeps what '
+                'the local build inlined, so for an app with a backend '
+                f'build with {BACKEND_URL_ENV} and '
+                f'{BACKEND_PUBLISHABLE_KEY_ENV} set; the deploy warns when '
+                'no file it uploaded holds the backend URL the deployment '
+                'injected.'
             ),
         },
         {
@@ -1283,6 +1298,17 @@ class DeployCommand(AmplifyBaseCommand):
             if need_new_app:
                 sys.stdout.write('\n' + agent_skill_tip())
             sys.stdout.flush()
+            # Before the backend is ready the deployment names no URL yet,
+            # and then this says nothing.
+            if backend_status is not None:
+                warn_if_backend_url_missing(
+                    source,
+                    backend_url(created),
+                    app_name,
+                    environment,
+                    branch_arn=branch_arn,
+                    archived=uploader.archived,
+                )
             self._result = _build_payload(created, None)
             return 0
 
@@ -1376,6 +1402,18 @@ class DeployCommand(AmplifyBaseCommand):
             has_backend=backend_status is not None,
             ca_bundle=self._session.get_config_variable('ca_bundle'),
         )
+        # A --prebuilt upload carries what the local build inlined, so say
+        # when it has no trace of the backend URL the deployment injected:
+        # /health answering above does not mean the page can reach it.
+        if backend_status is not None:
+            warn_if_backend_url_missing(
+                source,
+                backend_url(final_deployment),
+                app_name,
+                environment,
+                branch_arn=branch_arn,
+                archived=uploader.archived,
+            )
         execution = migration_step(final_deployment) or {}
         if execution.get('AppliedMigrationNames'):
             warn_security_findings(

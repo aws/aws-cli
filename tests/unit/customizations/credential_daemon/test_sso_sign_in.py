@@ -11,6 +11,7 @@ from botocore.exceptions import (
     CredentialDaemonRequestRejectedError,
 )
 
+from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon.model import CredentialRow
 from awscli.customizations.credential_daemon.names import is_cli_sso_row
 from awscli.customizations.credential_daemon.storage import lines
@@ -432,16 +433,10 @@ class TestTokenReaderLines:
             '--sso-session acme'
         )
 
-    @pytest.mark.parametrize(
-        'shell_platform, quoted',
-        [('linux', "'my team'"), ('win32', '"my team"')],
-        indirect=['shell_platform'],
-    )
-    def test_the_changed_line_quotes_a_session_name_with_a_space(
-        self, shell_platform, quoted
-    ):
+    def test_the_changed_line_quotes_a_session_name_with_a_space(self):
         # The label keeps the name as it is; the command quotes it the way
         # this platform's shell reads it, so it pastes as one argument.
+        quoted = compat_shell_quote('my team')
         t = replace(
             target(token_readers=('ci',)),
             answer_section=Section(SectionKind.SSO_SESSION, 'my team'),

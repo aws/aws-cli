@@ -1380,6 +1380,7 @@ class DeployCommand(AmplifyBaseCommand):
             warn_security_findings(
                 api,
                 self._session,
+                parsed_globals,
                 app_name,
                 environment,
                 deployment_id,

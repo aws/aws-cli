@@ -18,6 +18,7 @@ is leaf-specific.
 """
 
 from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
+from awscli.customizations.amplifygen3.api import configured_region
 from awscli.customizations.amplifygen3.backend import _db, psql_signin
 from awscli.customizations.amplifygen3.backend.db._leaf import (
     PSQL_NOTE,
@@ -33,7 +34,9 @@ from awscli.customizations.amplifygen3.exceptions import ConfigError
 __all__ = ['BackendDbLintCommand', 'warn_security_findings']
 
 
-def warn_security_findings(api, session, app_name, environment, deployment_id):
+def warn_security_findings(
+    api, session, parsed_globals, app_name, environment, deployment_id
+):
     """Warn on stderr with the security lint ``db lint`` runs, after a deploy applied migrations.
 
     The deploy has already applied its migrations, so a finding, or a lint
@@ -44,8 +47,9 @@ def warn_security_findings(api, session, app_name, environment, deployment_id):
     image ``local run`` recorded, and never pulls one, so a deploy does not
     download the image for a warning; ``db lint`` does.
     It logs in through the relay as the ``db`` leaves do
-    (:func:`_db.open_login`), but never offers an AWS sign-in: a deploy does
-    not stop to ask for one for a warning.
+    (:func:`_db.open_login`), with a token minted in the region the deploy
+    ran in (``--region``, else the session's), but never offers an AWS
+    sign-in: a deploy does not stop to ask for one for a warning.
     A lint the relay refused names who signed in and the grant it checks
     (:func:`db_commands_core.target_hint`), as ``db lint`` does.
     """
@@ -76,10 +80,11 @@ def warn_security_findings(api, session, app_name, environment, deployment_id):
                     f"amplifygen3 db lint --env {environment}'"
                 ),
             )
+        region = configured_region(session, parsed_globals)
         conn = _db.open_login(
             api,
             arn,
-            lambda: psql_signin.mint_access_token(session),
+            lambda: psql_signin.mint_access_token(session, region=region),
         )
         target = _db.CloudDbTarget(
             conn,

@@ -41,7 +41,10 @@ import sys
 from botocore.exceptions import BotoCoreError, ClientError, ProfileNotFound
 
 from awscli.arguments import CustomArgument
-from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.api import (
+    AmplifyApiClient,
+    configured_region,
+)
 from awscli.customizations.amplifygen3.app.utils import _is_ci_mode
 from awscli.customizations.amplifygen3.backend import _db, psql_signin
 from awscli.customizations.amplifygen3.backend.db._leaf import (
@@ -170,9 +173,13 @@ def ensure_signed_in(session, remote, parsed_globals):
     """Mint one Sign-In token, so a lapsed sign-in or a missing grant
     fails here rather than inside psql, and return it
     (:func:`psql_signin.mint_access_token`). A lapsed AWS sign-in is offered
-    an AWS Sign-In login first (never in CI or without a terminal)."""
+    an AWS Sign-In login first (never in CI or without a terminal).
+
+    The token is minted in the region the command runs in: ``--region``,
+    else the session's (:func:`configured_region`)."""
+    region = configured_region(session, parsed_globals)
     try:
-        return psql_signin.mint_access_token(session)
+        return psql_signin.mint_access_token(session, region=region)
     except AmplifyError as e:
         if not psql_signin.needs_sign_in(e):
             raise
@@ -205,7 +212,7 @@ def ensure_signed_in(session, remote, parsed_globals):
     )
     _forget_cached_profiles(session)
     try:
-        return psql_signin.mint_access_token(session)
+        return psql_signin.mint_access_token(session, region=region)
     except AmplifyError as e:
         # LoginCommand returns without signing in when the user keeps the
         # profile's existing login_session.
@@ -324,11 +331,14 @@ class RelayConnectMixin:
         """Write ``fields`` as service ``name`` and say how to use it."""
         path = psql_signin.service_file()
         replaced = psql_signin.write_service(name, fields, path)
+        profile = parsed_globals.profile
+        # The region this command mints in, so the saved command does too.
+        region = configured_region(self._session, parsed_globals)
         if platform.system() == 'Windows':
-            mint = psql_signin.token_powershell_command(parsed_globals.profile)
+            mint = psql_signin.token_powershell_command(profile, region)
             first = f'$env:PGPASSWORD = ({mint})'
         else:
-            mint = psql_signin.token_shell_command(parsed_globals.profile)
+            mint = psql_signin.token_shell_command(profile, region)
             first = f'export PGPASSWORD="$({mint})"'
         if wants_structured_output(parsed_globals):
             self._display_structured(
@@ -355,11 +365,14 @@ class RelayConnectMixin:
         """Show the command, with the command that mints the password. Never
         a token."""
         windows = platform.system() == 'Windows'
+        profile = parsed_globals.profile
+        # The region this command mints in, so the printed command does too.
+        region = configured_region(self._session, parsed_globals)
         mint = (
             psql_signin.token_powershell_command
             if windows
             else psql_signin.token_shell_command
-        )(parsed_globals.profile)
+        )(profile, region)
         if wants_structured_output(parsed_globals):
             self._display_structured(
                 {
@@ -375,7 +388,8 @@ class RelayConnectMixin:
                 psql_signin.powershell_connect_command(
                     psql,
                     conninfo,
-                    parsed_globals.profile,
+                    profile,
+                    region,
                 )
             )
             return 0

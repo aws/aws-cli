@@ -2116,11 +2116,15 @@ class TestDeploySecurityLint(unittest.TestCase):
         'database': 'db',
     }
 
-    def _warn(self, **patches):
+    def _warn(self, session='session', parsed_globals=None, **patches):
         """Run the deploy's lint. ``patches`` override the defaults: a
         branch with a relay connection (``relay``), a sign-in that mints
         ``ASOA`` (``mint``), a host psql (``psql``) and findings (``sql``).
+        The deploy ran with ``--region ap-southeast-2`` unless
+        ``parsed_globals`` says otherwise.
         Returns ``(stderr, resolve, run_sql, mint)``."""
+        if parsed_globals is None:
+            parsed_globals = MagicMock(region='ap-southeast-2')
         with (
             patch.object(
                 lint_mod, 'deployment_branch_arn', return_value='arn:bb'
@@ -2160,7 +2164,8 @@ class TestDeploySecurityLint(unittest.TestCase):
             self.caller = caller
             lint_mod.warn_security_findings(
                 'api',
-                'session',
+                session,
+                parsed_globals,
                 'app',
                 'preview',
                 'd-1',
@@ -2188,10 +2193,32 @@ class TestDeploySecurityLint(unittest.TestCase):
 
     def test_logs_in_through_the_relay_with_a_sign_in_token(self):
         _, _, run, mint = self._warn()
-        mint.assert_called_once_with('session')
+        # Minted in the region the deploy ran in: --region here.
+        mint.assert_called_once_with('session', region='ap-southeast-2')
         conn = run.call_args[0][1]
         self.assertEqual(conn['endpoint'], 'br.relay')
         self.assertEqual(conn['token'], 'ASOA')
+
+    def test_without_region_the_token_is_minted_in_the_profiles_region(self):
+        session = MagicMock()
+        session.get_config_variable.side_effect = {
+            'region': 'ap-southeast-2'
+        }.get
+        _, _, _, mint = self._warn(
+            session=session, parsed_globals=MagicMock(region=None)
+        )
+        mint.assert_called_once_with(session, region='ap-southeast-2')
+
+    def test_no_region_skips_the_lint_with_the_reason(self):
+        session = MagicMock()
+        session.get_config_variable.return_value = None
+        err, _, run, mint = self._warn(
+            session=session, parsed_globals=MagicMock(region=None)
+        )
+        mint.assert_not_called()
+        run.assert_not_called()
+        self.assertIn('Warning: Security lint NOT run', err)
+        self.assertIn('No AWS region is configured.', err)
 
     def test_a_branch_without_a_relay_skips_the_lint_with_the_reason(self):
         no_relay = ConfigError(

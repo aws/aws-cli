@@ -29,6 +29,3 @@ class TestServiceConstants(unittest.TestCase):
         """The console links are to the console of the region the command ran
         in, so the host is a template with no region of its own."""
         self.assertIn('{region}', constants.CONSOLE_URL_HOST)
-
-    def test_names_the_region_it_signs_in_for(self):
-        self.assertTrue(constants.SIGNIN_REGION)

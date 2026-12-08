@@ -37,9 +37,6 @@ CONSOLE_URL_HOST = 'https://{region}.console.aws.amazon.com'
 # principal of the roles the CLI creates.
 SERVICE_PRINCIPAL = 'amplifygen3.amazonaws.com'
 
-# The region Sign-In signs requests in.
-SIGNIN_REGION = 'us-east-2'
-
 # Where telemetry goes, unless AWS_AMPLIFY_TELEMETRY_ENDPOINT names another.
 TELEMETRY_ENDPOINT = (
     'https://e6687z15c2.execute-api.us-east-1.amazonaws.com/prod/metrics'

@@ -4944,6 +4944,7 @@ class TestReadinessAfterDeploy(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO) as err,
             ):
                 globals_ = _make_parsed_globals(output=output)
+                ctx.parsed_globals = globals_
                 args = parsed_args or _make_parsed_args()
                 if output:
                     rc = cmd._execute(args, globals_)
@@ -5010,10 +5011,12 @@ class TestReadinessAfterDeploy(unittest.TestCase):
     def test_a_deploy_that_applied_migrations_runs_the_security_lint(self):
         rc, _, _, ctx = self._run()
         self.assertEqual(rc, 0)
-        # The command's session mints the relay's Sign-In token.
+        # The command's session mints the relay's Sign-In token, in the
+        # region its parsed globals name.
         ctx.mock_warn_security.assert_called_once_with(
             ctx.mock_api,
             ctx.session,
+            ctx.parsed_globals,
             _APP,
             _ENV,
             _DEPLOYMENT_ID,

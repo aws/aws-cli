@@ -43,8 +43,22 @@ def _get_deps(package_json):
     return deps
 
 
+# The Node.js HTTP server frameworks a NODE_SERVER app is detected by, and
+# the name messages give each. Hono is detected by its Node.js server
+# package: hono alone also runs on Workers, Deno and Bun, where no Node.js
+# server is started.
+NODE_SERVER = 'nodeserver'
+NODE_SERVER_PACKAGES = {
+    'express': 'Express',
+    'fastify': 'Fastify',
+    'koa': 'Koa',
+    '@hono/node-server': 'Hono',
+}
+
 # FRAMEWORK_MAP: maps framework name to a dict with:
 #   'detect_keys': list of package names that indicate this framework
+#   'dependencies_only': (optional) True to read detect_keys from
+#            ``dependencies`` alone, not ``devDependencies``.
 #   'select_adapter': (optional) callable(version_tuple) -> adapter package
 #            name to install via npm. No framework sets one: Next.js runs
 #            its adapter via the package manager's exec command (see
@@ -111,6 +125,16 @@ FRAMEWORK_MAP = {
     },
     'angular': {
         'detect_keys': ['@angular/core'],
+    },
+    # A Node.js HTTP server, packaged by NODEJS_ADAPTER_PACKAGE from the
+    # file that starts it (node_server_files). After every framework that
+    # runs a server of its own -- a Remix, Next.js custom-server or Angular
+    # SSR app depends on Express too -- and before the build tools the
+    # server's own frontend is built with. A server in devDependencies is a
+    # development tool, such as a mock API, not what the app runs.
+    NODE_SERVER: {
+        'detect_keys': list(NODE_SERVER_PACKAGES),
+        'dependencies_only': True,
     },
     'createreactapp': {
         'detect_keys': ['react-scripts'],
@@ -357,6 +381,13 @@ CONFIGURED_ADAPTERS = {
         'dev': True,
         'config_files': (),
     },
+    # The build command names the server's file, so there is nothing to set.
+    NODE_SERVER: {
+        'label': 'Node.js',
+        'package': NODEJS_ADAPTER_PACKAGE,
+        'dev': True,
+        'config_files': (),
+    },
 }
 # Adapter config an older major version of a framework needs, in the
 # ((ceiling, overrides), ...) shape LEGACY_OUTPUT_DIRECTORIES uses: the
@@ -526,6 +557,9 @@ OUTPUT_DIRECTORIES = {
     'eleventy': '_site',
     'meteor': 'bundle',
     'angular': 'dist',
+    # Once its server's file is found (node_server_files). Without one the
+    # app gets the build it would have without the server.
+    NODE_SERVER: '.amplify',
     'createreactapp': 'build',
     'vite': 'dist',
     'vue': 'dist',
@@ -684,11 +718,12 @@ INSTALLED_BIN_COMMANDS = {
 }
 
 
-def detect_framework(project_root='.'):
+def detect_framework(project_root='.', skip=()):
     """Detect the frontend framework used in the project.
 
     Reads package.json dependencies and returns a (framework_name,
     version_tuple) tuple, or None if no supported framework is found.
+    The frameworks named in *skip* are passed over.
     """
     package_json_path = os.path.join(project_root, 'package.json')
     if not os.path.exists(package_json_path):
@@ -701,11 +736,17 @@ def detect_framework(project_root='.'):
         return None
 
     deps = _get_deps(pkg)
+    runtime_deps = pkg.get('dependencies')
+    if not isinstance(runtime_deps, dict):
+        runtime_deps = {}
 
     for framework_name, config in FRAMEWORK_MAP.items():
+        if framework_name in skip:
+            continue
+        found = runtime_deps if config.get('dependencies_only') else deps
         for key in config['detect_keys']:
-            if key in deps:
-                version = _parse_version(deps[key])
+            if key in found:
+                version = _parse_version(found[key])
                 return (framework_name, version)
 
     return None
@@ -810,18 +851,24 @@ def installed_bin_command(package, binary, package_manager):
     )
 
 
-def _node_server_build_command(build, package_manager):
-    """The build command for a :data:`NODE_SERVER_BUILDS` entry: the adapter
-    on the app, which runs the app's ``build`` script itself, or the app's
-    build and then the adapter on the Nitro output it wrote."""
+def _node_server_build_command(entrypoint, package_manager, root='.'):
+    """The build command that packages the server *entrypoint* starts,
+    relative to *root*: the adapter on the app, which runs the app's
+    ``build`` script itself, or for any other *root* the app's build and
+    then the adapter on the Nitro output it wrote.
+
+    *entrypoint* goes into the command as it is, so a caller passing a path
+    read from the app quotes it with :func:`shlex.quote`, and a message can
+    pass a placeholder such as ``<server file>``.
+    """
     adapter = installed_bin_command(
         NODEJS_ADAPTER_PACKAGE, NODEJS_ADAPTER_BIN, package_manager
     )
-    if build['root'] == '.':
-        return f"{adapter} build --entrypoint {build['entrypoint']}"
+    if root == '.':
+        return f'{adapter} build --entrypoint {entrypoint}'
     return (
-        f"{BUILD_COMMANDS[package_manager]} && {adapter} build "
-        f"{build['root']} --entrypoint {build['entrypoint']} --no-trace"
+        f'{BUILD_COMMANDS[package_manager]} && {adapter} build '
+        f'{root} --entrypoint {entrypoint} --no-trace'
     )
 
 
@@ -842,8 +889,43 @@ def resolve_build_command(
         return f'{exec_command(package_manager, project_root)} {adapter}'
     build = node_server_build(framework, version)
     if build is not None:
-        return _node_server_build_command(build, package_manager)
+        return _node_server_build_command(
+            build['entrypoint'], package_manager, build['root']
+        )
     return BUILD_COMMANDS[package_manager]
+
+
+def node_server_build_config(lockfile_root='.', app_dir='.'):
+    """Return the build config for the :data:`NODE_SERVER` app in *app_dir*.
+
+    With the JavaScript file that starts its server found
+    (:func:`node_server_files`), :data:`NODEJS_ADAPTER_PACKAGE` packages
+    that file; the adapter runs the app's ``build`` script first. Without
+    one, the adapter would fail the build, so the app gets the build it
+    would have without the server: its frontend's, or the plain npm block.
+    :func:`node_server_notice` says what is left out.
+
+    The commands follow the package manager detected in *lockfile_root*,
+    as in :func:`get_build_config`.
+    """
+    entrypoint, _ = node_server_files(app_dir)
+    if entrypoint is None:
+        frontend = detect_framework(app_dir, skip=(NODE_SERVER,))
+        if frontend is not None:
+            return get_build_config(
+                frontend[0], frontend[1], lockfile_root, app_dir=app_dir
+            )
+        return get_fallback_build_config(
+            app_dir, lockfile_root
+        ) or get_default_build_config(lockfile_root)
+    package_manager = detect_package_manager(lockfile_root)
+    return {
+        'install': install_command(package_manager, lockfile_root),
+        'build': _node_server_build_command(
+            shlex.quote(entrypoint), package_manager
+        ),
+        'output_directory': OUTPUT_DIRECTORIES[NODE_SERVER],
+    }
 
 
 def resolve_output_directory(framework, version=None):
@@ -887,11 +969,20 @@ def get_build_config(framework, version, lockfile_root='.', app_dir=None):
     :func:`get_static_build_config`, which builds without the framework
     adapter. Without *app_dir* the framework's usual config is returned.
 
+    A :data:`NODE_SERVER` app always has its files read, in *app_dir* or
+    else in *lockfile_root*: its build command names the file that starts
+    its server (:func:`node_server_build_config`).
+
     Does not run any subprocess. Returns None if the framework is unknown.
     """
     config = FRAMEWORK_MAP.get(framework)
     if not config:
         return None
+
+    if framework == NODE_SERVER:
+        return node_server_build_config(
+            lockfile_root, lockfile_root if app_dir is None else app_dir
+        )
 
     if app_dir is not None:
         static_directory = static_output_directory(framework, app_dir)
@@ -2315,9 +2406,300 @@ _STATIC_OUTPUT_READERS = {
 }
 
 
+# The files Node.js runs a server from. The Node.js adapter refuses a
+# TypeScript one as the entrypoint: its dependency trace reads JavaScript
+# only, so the modules a TypeScript file imports would be left out.
+_JAVASCRIPT_EXTENSIONS = frozenset({'.js', '.mjs', '.cjs'})
+_TYPESCRIPT_EXTENSIONS = frozenset({'.ts', '.tsx', '.mts', '.cts'})
+# The files the adapter itself would take as a server, one of them alone.
+_CONVENTIONAL_SERVER_FILES = ('server.js', 'server.mjs', 'server.cjs')
+# What runs a server file in a script. tsx and ts-node run TypeScript; tsx
+# takes a ``watch`` subcommand before the file.
+_NODE_RUNNERS = frozenset({'node', 'tsx', 'ts-node', 'ts-node-esm'})
+# Runner options that take the next argument as their value, and the ones
+# that run something other than a file.
+_NODE_VALUE_OPTIONS = frozenset(
+    {
+        '-r',
+        '--require',
+        '--import',
+        '--loader',
+        '--experimental-loader',
+        '-C',
+        '--conditions',
+        '--env-file',
+        '--env-file-if-exists',
+        '--input-type',
+        '--title',
+        '--tsconfig',
+        '-P',
+        '--project',
+        '-O',
+        '--compiler-options',
+    }
+)
+_NODE_NO_FILE_OPTIONS = frozenset(
+    {
+        '-e',
+        '--eval',
+        '-p',
+        '--print',
+        '-c',
+        '--check',
+        '-i',
+        '--interactive',
+        '--test',
+        '--run',
+        '-v',
+        '--version',
+        '-h',
+        '--help',
+    }
+)
+# How a package manager runs another package.json script by name. Yarn and
+# pnpm also run one named with no ``run`` before it.
+_RUN_SCRIPT_WORDS = {
+    'npm': ('run', 'run-script'),
+    'yarn': ('run',),
+    'pnpm': ('run',),
+    'bun': ('run',),
+}
+_BARE_SCRIPT_MANAGERS = frozenset({'yarn', 'pnpm'})
+# How many scripts deep a start script is followed.
+_MAX_SCRIPT_DEPTH = 4
+
+
+def _runner_file(program, args):
+    """The file a Node.js runner (:data:`_NODE_RUNNERS`) is given in
+    *args*, or None when it runs no file (``node -e``, a REPL)."""
+    if program == 'tsx' and args[:1] == ['watch']:
+        args = args[1:]
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == '--':
+            return args[i + 1] if i + 1 < len(args) else None
+        if arg == '-':
+            return None
+        if not arg.startswith('-'):
+            return arg
+        name, sep, _ = arg.partition('=')
+        if name in _NODE_NO_FILE_OPTIONS:
+            return None
+        if name in _NODE_VALUE_OPTIONS and not sep:
+            i += 1
+        i += 1
+    return None
+
+
+def _named_script(program, args, scripts):
+    """The package.json script a package manager command runs, or None."""
+    if not args:
+        return None
+    if args[0] in _RUN_SCRIPT_WORDS.get(program, ()):
+        return args[1] if len(args) > 1 else None
+    if program == 'npm' and args[0] == 'start':
+        return 'start'
+    if program in _BARE_SCRIPT_MANAGERS and args[0] in scripts:
+        return args[0]
+    return None
+
+
+def _script_runner_files(scripts, name, seen):
+    """The files the package.json script *name* runs with a Node.js
+    runner, in order, following the scripts it runs by name. A command
+    with shell syntax that is not read through (:data:`_UNREAD_SHELL`) is
+    passed over."""
+    script = scripts.get(name)
+    if not isinstance(script, str) or name in seen:
+        return
+    if len(seen) >= _MAX_SCRIPT_DEPTH:
+        return
+    seen.add(name)
+    for command in _COMMAND_SEPARATOR.split(script):
+        if _UNREAD_SHELL.search(command):
+            continue
+        tokens, _, _ = _server_command(_script_tokens(command) or [])
+        if not tokens:
+            continue
+        program, args = posixpath.basename(tokens[0]), tokens[1:]
+        if program in _NODE_RUNNERS:
+            path = _runner_file(program, args)
+            if path is not None:
+                yield path
+            continue
+        target = _named_script(program, args, scripts)
+        if target is not None:
+            yield from _script_runner_files(scripts, target, seen)
+
+
+def _is_absolute(path):
+    """Whether *path* is absolute on any OS. Windows Python 3.13+ does not
+    count a path from the root, such as /srv/server.js, as absolute,
+    because it names no drive."""
+    return path.startswith('/') or os.path.isabs(path)
+
+
+def _node_file(app_dir, path, package_json):
+    """The app-relative file Node.js runs for *path*, as it resolves a
+    script it is given, or None for one outside the app.
+
+    ``.`` is the package.json ``main`` (else index.js), a folder its
+    index.js, and a path with no extension that names no file gets
+    ``.js``. A file that does not exist yet is kept: it may be what the
+    build writes, such as dist/server.js.
+    """
+    if not path or _is_absolute(path):
+        return None
+    path = posixpath.normpath(path)
+    if path == '.':
+        main = package_json.get('main')
+        path = posixpath.normpath(main) if isinstance(main, str) else '.'
+    if path == '..' or path.startswith('../') or _is_absolute(path):
+        return None
+    full = os.path.join(app_dir, path)
+    if os.path.isdir(full):
+        return posixpath.join(path, 'index.js') if path != '.' else 'index.js'
+    if not os.path.isfile(full) and not posixpath.splitext(path)[1]:
+        return f'{path}.js'
+    return path
+
+
+def _node_server_candidates(app_dir):
+    """The files that may start the app's server, in the order they are
+    tried: those its ``start`` script runs, its package.json ``main`` when
+    that is a file, and the one server.js, .mjs or .cjs at its root."""
+    package_json = _package_json(app_dir)
+    scripts = package_json.get('scripts')
+    if not isinstance(scripts, dict):
+        scripts = {}
+    for path in _script_runner_files(scripts, 'start', set()):
+        yield _node_file(app_dir, path, package_json)
+    main = package_json.get('main')
+    if isinstance(main, str) and os.path.isfile(os.path.join(app_dir, main)):
+        yield _node_file(app_dir, main, package_json)
+    servers = [
+        name
+        for name in _CONVENTIONAL_SERVER_FILES
+        if os.path.isfile(os.path.join(app_dir, name))
+    ]
+    if len(servers) == 1:
+        yield servers[0]
+
+
+def node_server_files(app_dir='.'):
+    """``(javascript, typescript)``: the first file that may start the app's
+    server that Node.js runs as JavaScript, and the first TypeScript one,
+    each relative to *app_dir* or None.
+
+    JavaScript is a .js, .mjs or .cjs file, or an existing file with no
+    extension (Node.js runs express-generator's bin/www as one). Reads
+    files only; does not run any subprocess.
+    """
+    app_dir = app_dir or '.'
+    javascript = typescript = None
+    for path in _node_server_candidates(app_dir):
+        if path is None:
+            continue
+        extension = posixpath.splitext(path)[1].lower()
+        if javascript is None and (
+            extension in _JAVASCRIPT_EXTENSIONS
+            or (not extension and os.path.isfile(os.path.join(app_dir, path)))
+        ):
+            javascript = path
+        elif typescript is None and extension in _TYPESCRIPT_EXTENSIONS:
+            typescript = path
+    return javascript, typescript
+
+
+def _node_server_label(app_dir):
+    """The name of the Node.js server framework the app depends on
+    (:data:`NODE_SERVER_PACKAGES`), or None."""
+    dependencies = _package_json(app_dir).get('dependencies')
+    if not isinstance(dependencies, dict):
+        return None
+    for package, label in NODE_SERVER_PACKAGES.items():
+        if package in dependencies:
+            return label
+    return None
+
+
+def node_server_notice(app_dir='.', lockfile_root='.'):
+    """The warning for a :data:`NODE_SERVER` app whose deploy would leave
+    its server out, or None for an app that depends on no server.
+
+    The caller leaves out a build that writes an adapter's output. What is
+    left is a build that does not package the server: one the user wrote,
+    or the one :func:`node_server_build_config` falls back to when it finds
+    no JavaScript file that starts the server. Each case says what to set
+    in the deploy block instead.
+    """
+    app_dir = app_dir or '.'
+    label = _node_server_label(app_dir)
+    if label is None:
+        return None
+    javascript, typescript = node_server_files(app_dir)
+    package_manager = detect_package_manager(lockfile_root)
+    a_server = f"{'an' if label[0] in 'AEIOU' else 'a'} {label} server"
+
+    def shown(path):
+        if os.path.normpath(app_dir) == '.':
+            return path
+        return os.path.join(app_dir, path)
+
+    if javascript is not None:
+        lines = [
+            f'Warning: This app runs {a_server} ({shown(javascript)}), '
+            "but the deploy block in amplify.jsonc doesn't package it, so the "
+            'server would not be deployed and its routes would return 404. '
+            "To deploy it, set the deploy block's build to",
+            '  '
+            + _node_server_build_command(
+                shlex.quote(javascript), package_manager
+            ),
+            'and its output_directory to .amplify.',
+        ]
+    elif typescript is not None:
+        lines = [
+            f'Warning: This app runs {a_server} from '
+            f'{shown(typescript)}, which is TypeScript, and the Node.js '
+            'adapter packages JavaScript only. The server would not be '
+            'deployed, so its routes would return 404. To deploy it, compile '
+            'the server to JavaScript in the package.json build script, then '
+            "set the deploy block's build in amplify.jsonc to",
+            '  '
+            + _node_server_build_command(
+                '<compiled server file>', package_manager
+            ),
+            'and its output_directory to .amplify.',
+        ]
+    else:
+        lines = [
+            f'Warning: This app depends on {label}, but no file that starts '
+            'its server was found in the start script, the package.json '
+            'main or a server.js. If the app runs a server, it would not be '
+            "deployed. To deploy it, set the deploy block's build in "
+            'amplify.jsonc to',
+            '  '
+            + _node_server_build_command('<server file>', package_manager),
+            'and its output_directory to .amplify. The server file has to be '
+            'JavaScript that starts listening on HOST and PORT when it is '
+            'loaded.',
+        ]
+    if not adapter_is_declared(NODE_SERVER, app_dir=app_dir):
+        lines.append(
+            'Install the adapter first: '
+            f'{adapter_install_command(NODE_SERVER, lockfile_root)}'
+        )
+    return '\n'.join(lines) + '\n'
+
+
 def server_rendering_notice(framework, app_dir='.'):
-    """The warning for an app whose server rendering cannot be deployed
-    yet, or None.
+    """The warning for an app whose server cannot be deployed with the
+    build it has, or None.
+
+    A :data:`NODE_SERVER` app's server is deployed only by a build that
+    packages it (:func:`node_server_notice`).
 
     A React Router app renders on the server unless react-router.config
     sets ``ssr: false`` (:func:`static_output_directory`). The Node.js
@@ -2326,6 +2708,8 @@ def server_rendering_notice(framework, app_dir='.'):
     The caller leaves out a build that writes an adapter's output, which
     the user has set up some other way.
     """
+    if framework == NODE_SERVER:
+        return node_server_notice(app_dir)
     if framework != 'reactrouter':
         return None
     if static_output_directory(framework, app_dir) is not None:

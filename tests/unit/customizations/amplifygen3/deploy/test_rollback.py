@@ -27,6 +27,9 @@ from unittest.mock import MagicMock, patch
 from awscli.customizations.amplifygen3.deploy._timestamps import (
     format_timestamp,
 )
+from awscli.customizations.amplifygen3.deploy.deployer import (
+    TRAFFIC_PROPAGATION_NOTE,
+)
 from awscli.customizations.amplifygen3.deploy.rollback import (
     DeploymentRollbackCommand,
 )
@@ -195,6 +198,15 @@ class TestRollbackHappyPath(unittest.TestCase):
         )
         self.assertIn('d-leader', stdout)
         self.assertIn('d-old', stdout)
+
+    def test_a_rollback_notes_the_propagation_window_on_stderr(self):
+        _, stdout, stderr, _ = _run(
+            alias=_alias(leader='d-leader'),
+            deployments=_deployments(),
+            update_response={},
+        )
+        self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, stdout)
+        self.assertEqual(stderr, TRAFFIC_PROPAGATION_NOTE + '\n')
 
     def test_env_defaults_to_preview(self):
         _, _, _, mock_client_cls = _run(
@@ -392,6 +404,16 @@ class TestRollbackOnlyMovesBack(unittest.TestCase):
         )
 
 
+class TestRollbackHelp(unittest.TestCase):
+    def test_help_says_the_change_takes_seconds_to_reach_visitors(self):
+        description = ' '.join(DeploymentRollbackCommand.DESCRIPTION.split())
+        self.assertIn(
+            'the change reaches all visitors in about 5 to 10 seconds',
+            description,
+        )
+        self.assertNotIn('right away', description)
+
+
 class TestRollbackGuard(unittest.TestCase):
     def test_guard_match_proceeds(self):
         rc, _, _, mock_client_cls = _run(
@@ -404,13 +426,15 @@ class TestRollbackGuard(unittest.TestCase):
         mock_client_cls.return_value.update_alias_routing.assert_called_once()
 
     def test_guard_mismatch_is_noop(self):
-        rc, stdout, _, mock_client_cls = _run(
+        rc, stdout, stderr, mock_client_cls = _run(
             alias=_alias(leader='d-leader'),
             deployments=_deployments(),
             parsed_args=_make_parsed_args(deployment_id='d-other'),
         )
         self.assertEqual(rc, 0)
         self.assertIn("active deployment is 'd-leader'", stdout)
+        # Nothing switched, so there is nothing to propagate.
+        self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, stdout + stderr)
         api = mock_client_cls.return_value
         # The guard id exists (it was looked up), it just isn't live.
         api.get_deployment.assert_called_once_with(
@@ -602,7 +626,7 @@ class TestRollbackJsonOutput(unittest.TestCase):
             'Url': 'https://a.com',
             'ResponseMetadata': {'HTTPStatusCode': 200},
         }
-        _, stdout, _, _ = _run(
+        _, stdout, stderr, _ = _run(
             alias=_alias(),
             deployments=_deployments(),
             update_response=response,
@@ -611,6 +635,8 @@ class TestRollbackJsonOutput(unittest.TestCase):
         payload = json.loads(stdout)
         self.assertEqual(payload['AliasName'], 'production')
         self.assertNotIn('ResponseMetadata', payload)
+        # The note goes to stderr, so stdout stays one document.
+        self.assertEqual(stderr, TRAFFIC_PROPAGATION_NOTE + '\n')
 
     def test_json_on_rollback_carries_the_alias_url(self):
         # UpdateAliasRouting returns only GradualRolloutState, so the URL

@@ -30280,6 +30280,12 @@
       "max":5,
       "min":0
     },
+    "HiddenSpaceFeaturesList":{
+      "type":"list",
+      "member":{"shape":"SpaceFeature"},
+      "max":3,
+      "min":0
+    },
     "HolidayConfig":{
       "type":"list",
       "member":{"shape":"HolidayConfigAttributes"},
@@ -51220,6 +51226,14 @@
       "max":16384,
       "min":5
     },
+    "SpaceFeature":{
+      "type":"string",
+      "enum":[
+        "RemoteAccess",
+        "QuickStartTemplates",
+        "SharedSpaceCreation"
+      ]
+    },
     "SpaceIdleSettings":{
       "type":"structure",
       "members":{
@@ -52143,6 +52157,10 @@
         "ExecutionRoleSessionNameMode":{
           "shape":"ExecutionRoleSessionNameMode",
           "documentation":"<p>The execution role session name mode. If this value is set to <code>USER_IDENTITY</code>, the session name of the execution role corresponds to the user's identity. For IAM domains, the session name is the IAM session name used to generate the presigned URL. For IAM Identity Center domains, the session name is the username of the associated IAM Identity Center user. If this value is set to <code>STATIC</code> or is not set, the session name defaults to <code>SageMaker</code>.</p>"
+        },
+        "HiddenSpaceFeatures":{
+          "shape":"HiddenSpaceFeaturesList",
+          "documentation":"<p>The space features that are hidden from the Studio user interface. Valid values:</p> <ul> <li> <p> <code>RemoteAccess</code> - Hides the remote access option for a space.</p> </li> <li> <p> <code>QuickStartTemplates</code> - Hides the space templates.</p> </li> <li> <p> <code>SharedSpaceCreation</code> - Hides the option to create shared spaces.</p> </li> </ul> <p>Hiding a feature changes only what Studio displays. It does not restrict the corresponding API operations.</p>"
         }
       },
       "documentation":"<p>Studio settings. If these settings are applied on a user level, they take priority over the settings applied on a domain level.</p>"

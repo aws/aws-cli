@@ -15445,6 +15445,11 @@
           "shape": "__string",
           "locationName": "username",
           "documentation": "Documentation update needed"
+        },
+        "Overlays": {
+          "shape": "__listOfMotionGraphicsOverlayActivateSettings",
+          "locationName": "overlays",
+          "documentation": "Content to render into each named motion graphics overlay configured on the channel. Each entry applies only to the overlay it names. The url, username and passwordParam properties of this action apply only to the main motion graphic of the channel. The url property is optional only when this list contains at least one entry."
         }
       },
       "documentation": "Settings to specify the rendering of motion graphics into the video stream."
@@ -15460,6 +15465,11 @@
           "shape": "MotionGraphicsSettings",
           "locationName": "motionGraphicsSettings",
           "documentation": "Motion Graphics Settings"
+        },
+        "MotionGraphicsOverlays": {
+          "shape": "__listOfMotionGraphicsOverlay",
+          "locationName": "motionGraphicsOverlays",
+          "documentation": "Named overlays composited onto specific video descriptions (for example Starfish smart-crop renditions). Each\noverlay is driven independently by schedule actions that reference it by name, alongside the regular full-frame\noverlay."
         }
       },
       "documentation": "Motion Graphics Configuration",
@@ -31135,7 +31145,7 @@
         "InitialOffset": {
           "shape": "__integerMinNegative1",
           "locationName": "initialOffset",
-          "documentation": "The initial offset for the first embedded watermark (in frames).\nThis parameter is used for periodic watermarking only when frequencyMode is either \"periodical\" or \"frames\".\nThe offset value cannot exceed the value of the embeddingFrequency parameter.\nSet this paramter to -1 if there are no particular preferences."
+          "documentation": "The initial offset for the first embedded watermark (in frames).\nThis parameter is used for periodic watermarking only when frequencyMode is either \"periodical\" or \"frames\".\nThe offset value cannot exceed the value of the embeddingFrequency parameter.\nSet this parameter to -1 if there are no particular preferences."
         }
       },
       "documentation": "Choose this profile when watermark robustness and detectability are your top priority. Provides direct control over embedding strength (PSNR) and frequency.",
@@ -31528,7 +31538,7 @@
         "InitialOffset": {
           "shape": "__integerMinNegative1",
           "locationName": "initialOffset",
-          "documentation": "The initial offset for the first embedded watermark (in frames).\nThis parameter is used for periodic watermarking only when frequencyMode is either \"periodical\" or \"frames\".\nThe offset value cannot exceed the value of the embeddingFrequency parameter.\nSet this paramter to -1 if there are no particular preferences."
+          "documentation": "The initial offset for the first embedded watermark (in frames).\nThis parameter is used for periodic watermarking only when frequencyMode is either \"periodical\" or \"frames\".\nThe offset value cannot exceed the value of the embeddingFrequency parameter.\nSet this parameter to -1 if there are no particular preferences."
         },
         "Preset": {
           "shape": "AbWatermarkingVmaskPreset",
@@ -31583,6 +31593,74 @@
     "__integerMinNegative1": {
       "type": "integer",
       "documentation": "Placeholder documentation for __integerMinNegative1"
+    },
+    "MotionGraphicsOverlay": {
+      "type": "structure",
+      "members": {
+        "Name": {
+          "shape": "__stringMin1Max64",
+          "locationName": "name",
+          "documentation": "A name for this overlay, unique within motionGraphicsOverlays. Schedule action overlays reference it by name."
+        },
+        "VideoDescriptionNames": {
+          "shape": "__listOf__string",
+          "locationName": "videoDescriptionNames",
+          "documentation": "The names of the video descriptions this overlay is composited onto."
+        }
+      },
+      "documentation": "A named motion graphics overlay composited onto one or more named video descriptions (for example a Starfish\nsmart-crop rendition). An activate action references an overlay by name to give it its own HTML content; a\ndeactivate action clears every overlay.",
+      "required": [
+        "VideoDescriptionNames",
+        "Name"
+      ]
+    },
+    "MotionGraphicsOverlayActivateSettings": {
+      "type": "structure",
+      "members": {
+        "Name": {
+          "shape": "__stringMin1Max64",
+          "locationName": "name",
+          "documentation": "The name of a motion graphics overlay configured in encoderSettings.motionGraphicsConfiguration.motionGraphicsOverlays[].name on the channel."
+        },
+        "PasswordParam": {
+          "shape": "__string",
+          "locationName": "passwordParam",
+          "documentation": "Key used to extract the password from EC2 Parameter store"
+        },
+        "Url": {
+          "shape": "__string",
+          "locationName": "url",
+          "documentation": "URI of the HTML5 content to be rendered into this overlay."
+        },
+        "Username": {
+          "shape": "__string",
+          "locationName": "username",
+          "documentation": "Documentation update needed"
+        }
+      },
+      "documentation": "Settings to specify the content to render into one named motion graphics overlay.",
+      "required": [
+        "Url",
+        "Name"
+      ]
+    },
+    "__listOfMotionGraphicsOverlay": {
+      "type": "list",
+      "member": {
+        "shape": "MotionGraphicsOverlay"
+      },
+      "documentation": "Placeholder documentation for __listOfMotionGraphicsOverlay"
+    },
+    "__listOfMotionGraphicsOverlayActivateSettings": {
+      "type": "list",
+      "member": {
+        "shape": "MotionGraphicsOverlayActivateSettings"
+      },
+      "documentation": "Placeholder documentation for __listOfMotionGraphicsOverlayActivateSettings"
+    },
+    "__stringMin1Max64": {
+      "type": "string",
+      "documentation": "Placeholder documentation for __stringMin1Max64"
     }
   },
   "documentation": "API for AWS Elemental MediaLive"

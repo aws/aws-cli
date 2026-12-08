@@ -14,9 +14,9 @@
 
 Repoints the environment's domain pointer (the ENVIRONMENT-type leader
 alias) at the given deployment via ``UpdateAliasRouting``. The promoted
-deployment serves traffic immediately — no rebuild — and the previously
-active deployment stays in history and can be re-promoted, so this is the
-rollback / roll-forward path.
+deployment serves traffic with no rebuild, and the change reaches all
+visitors in about 5 to 10 seconds. The previously active deployment stays in
+history and can be re-promoted, so this is the rollback / roll-forward path.
 """
 
 import sys
@@ -28,6 +28,9 @@ from awscli.customizations.amplifygen3.api import (
 from awscli.customizations.amplifygen3.base import AmplifyBaseCommand
 from awscli.customizations.amplifygen3.deploy.control import (
     update_routing_outside_a_rollout,
+)
+from awscli.customizations.amplifygen3.deploy.deployer import (
+    note_traffic_propagation,
 )
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyResourceNotFoundError,
@@ -48,11 +51,11 @@ class DeploymentPromoteCommand(AmplifyBaseCommand):
     DESCRIPTION = (
         'Make an earlier deployment the environment\'s active '
         'deployment, the one its environment URL serves. Use this to '
-        'roll back, or forward, to a specific deployment. Traffic '
-        'switches right away and nothing is rebuilt. The previously '
-        'active deployment stays in history and can be promoted again '
-        'later. The deployment you '
-        'promote must have succeeded.\n'
+        'roll back, or forward, to a specific deployment. Nothing is '
+        'rebuilt, and the change reaches all visitors in about 5 to 10 '
+        'seconds. The previously active deployment stays in history and '
+        'can be promoted again later. The deployment you promote must '
+        'have succeeded.\n'
         '\n'
         'To go back to the previous deployment without looking up its '
         'ID, use ``aws amplifygen3 rollback``.\n'
@@ -196,4 +199,5 @@ class DeploymentPromoteCommand(AmplifyBaseCommand):
             )
             if url:
                 sys.stdout.write(f'  Visit:  {url}\n')
+        note_traffic_propagation()
         return 0

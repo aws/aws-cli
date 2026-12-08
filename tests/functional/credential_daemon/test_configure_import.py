@@ -241,21 +241,29 @@ class TestStore:
         )
         assert read(home, 'credentials') == ''
 
-    def test_old_keys_another_profile_uses_stay(self, fake, home, capsys):
+    def test_old_keys_another_profile_uses_are_removed(
+        self, fake, home, capsys
+    ):
         write(
             home,
             'config',
             '[profile dev]\ncredential_storage = daemon\n'
-            '[profile admin]\nsource_profile = dev\n',
+            '[profile admin]\n'
+            'role_arn = arn:aws:iam::111122223333:role/Admin\n'
+            'source_profile = dev\n',
         )
         write(home, 'credentials', '[dev]\n' + OLD_PAIR)
         run = import_csv(fake, capsys, 'dev')
         assert run.rc == 0
-        assert run.err == (
-            'Note: The old keys stay in ~/.aws/credentials [dev]: profile '
-            "'admin' may still use them through source_profile.\n"
+        assert run.out == (
+            STORED_DEV + "Removed the old keys for profile 'dev' from "
+            '~/.aws/credentials [dev].\n'
+            "Profile 'admin' uses these keys through source_profile and now "
+            'gets them from the credential daemon too.\n'
+            + 'Successfully imported 1 profile(s)\n'
         )
-        assert read(home, 'credentials') == '[dev]\n' + OLD_PAIR
+        assert run.err == ''
+        assert read(home, 'credentials') == ''
 
     def test_with_an_mfa_device(self, fake, home, capsys):
         write(

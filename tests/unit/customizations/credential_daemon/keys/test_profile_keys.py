@@ -403,7 +403,8 @@ class TestMergedMfaSerial:
 class TestRead:
     def test_source_users_are_role_profiles_naming_it(self, aws_files):
         # botocore assumes a role only with role_arn, and not for a web
-        # identity profile, so only admin and ops use ci's keys.
+        # identity profile, one with its own credential_daemon, or one
+        # with credential_source too, so only admin and ops use ci's keys.
         config, credentials = aws_files
         config.write_text(
             '[profile ci]\nregion = x\n'
@@ -411,6 +412,10 @@ class TestRead:
             '[profile nobody]\nsource_profile = ci\n'
             '[profile web]\nrole_arn = a\nsource_profile = ci\n'
             'web_identity_token_file = /t\n'
+            '[profile pointer]\nrole_arn = a\nsource_profile = ci\n'
+            'credential_daemon = x\n'
+            '[profile both]\nrole_arn = a\nsource_profile = ci\n'
+            'credential_source = Environment\n'
             '[profile other]\nrole_arn = a\nsource_profile = base\n'
         )
         credentials.write_text(

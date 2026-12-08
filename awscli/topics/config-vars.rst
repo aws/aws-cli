@@ -567,10 +567,11 @@ question names that section, unless the AWS CLI can't remove the keys there
 as they're written. A profile that names this one as its ``source_profile``,
 with a ``role_arn``, doesn't keep the keys: the question and the result name
 it, and the AWS CLI then assumes its role with this profile's credentials
-from the credential daemon. Keys the AWS CLI doesn't read for the profile,
-such as a second pair in the other file, a key split across the files, or
-keys in another profile's section, stay; a note names each. The
-credential daemon doesn't store temporary keys: when the keys you enter would
+from the credential daemon. When the keys are stored with an MFA device, that
+profile also gets credentials only during an MFA session. Keys the AWS CLI
+doesn't read for the profile, such as a second pair in the other file, a key
+split across the files, or keys in another profile's section, stay; a note
+names each. The credential daemon doesn't store temporary keys: when the keys you enter would
 be temporary (an ``ASIA`` key ID, or a session token that stays next to
 them), they stay in files. When the profile's storage is ``daemon``
 (``credential_storage`` or ``AWS_CREDENTIAL_STORAGE``), entering only a new

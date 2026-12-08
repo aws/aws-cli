@@ -6,7 +6,10 @@ import os
 from dataclasses import dataclass, field, replace
 
 from botocore.configloader import build_profile_map, raw_config_parse
-from botocore.credential_daemon.config import is_sso_profile_without_role
+from botocore.credential_daemon.config import (
+    CREDENTIAL_DAEMON_KEY,
+    is_sso_profile_without_role,
+)
 from botocore.exceptions import ConfigNotFound
 
 from awscli.customizations.credential_daemon.keys.writer_sections import (
@@ -332,10 +335,8 @@ def _source_users(profile_name, profiles, credentials):
     #   role_arn = arn:aws:iam::111122223333:role/Admin
     #   source_profile = dev
     # assumes its role with dev's keys. Only a profile botocore assumes a
-    # role for counts (role_arn, and no web_identity_token_file, as
-    # AssumeRoleProvider checks): botocore ignores source_profile without
-    # role_arn, so the storage question doesn't say such a profile uses
-    # the keys.
+    # role for with them counts (_assumes_a_role), so the storage question
+    # doesn't name one that doesn't use the keys.
     names = set(profiles) | set(credentials)
     users = []
     for name in names:
@@ -343,11 +344,27 @@ def _source_users(profile_name, profiles, credentials):
         if (
             name != profile_name
             and values.get('source_profile') == profile_name
-            and 'role_arn' in values
-            and 'web_identity_token_file' not in values
+            and _assumes_a_role(values)
         ):
             users.append(name)
     return tuple(sorted(users))
+
+
+def _assumes_a_role(values):
+    # As AssumeRoleProvider decides: role_arn, and no web identity or
+    # credential_daemon setting of its own, unless it's an SSO profile
+    # without a role. For example, botocore ignores source_profile without
+    # role_arn, and a profile with credential_daemon next to role_arn is
+    # an error. credential_source next to source_profile is an error too.
+    return (
+        'role_arn' in values
+        and 'web_identity_token_file' not in values
+        and 'credential_source' not in values
+        and (
+            CREDENTIAL_DAEMON_KEY not in values
+            or is_sso_profile_without_role(values)
+        )
+    )
 
 
 def _path(variable_value):

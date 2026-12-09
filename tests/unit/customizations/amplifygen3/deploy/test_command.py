@@ -586,6 +586,8 @@ class TestHappyPathLocalSource(unittest.TestCase):
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stderr', new_callable=StringIO),
+                # The 'y' must not accept a real adapter install.
+                patch.object(DeployCommand, '_offer_adapter_install'),
             ):
                 cmd._deploy(_make_parsed_args(), _make_parsed_globals())
         written = ctx.mock_config_writer.write.call_args.args[0]
@@ -986,6 +988,8 @@ class TestNewAppAutoCreation(unittest.TestCase):
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
+                # The 'y' must not accept a real adapter install.
+                patch.object(DeployCommand, '_offer_adapter_install'),
             ):
                 cmd._deploy(_make_parsed_args(), _make_parsed_globals())
         # The detected config is forwarded to CreateApp verbatim.

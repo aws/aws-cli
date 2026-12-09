@@ -156,7 +156,7 @@ class TestCreateAdapterOffer(_AdapterOfferCase):
     def test_a_framework_with_no_adapter_package_says_nothing(self):
         self._write('package.json', json.dumps({'dependencies': {}}))
         with self._never_installs():
-            summary = self.create._setup_adapter('nextjs', self._tmpdir, True)
+            summary = self.create._setup_adapter('vite', self._tmpdir, True)
         self.assertEqual(summary, '')
 
 
@@ -283,7 +283,7 @@ class TestDeployAdapterOffer(_AdapterOfferCase):
 
     def test_a_framework_with_no_adapter_package_is_silent(self):
         self._write('package.json', json.dumps({'dependencies': {}}))
-        self.assertEqual(self._offer('nextjs', True, {'CI': 'true'}), '')
+        self.assertEqual(self._offer('vite', True, {'CI': 'true'}), '')
 
     def test_no_framework_detected_is_silent(self):
         # _select_build_config returns None when nothing needed detection.

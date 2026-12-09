@@ -381,7 +381,7 @@ class TestSetup(_TempApp):
         )
 
     def test_no_commands_for_a_framework_with_no_adapter_package(self):
-        self.assertEqual(adapter_install_commands('nextjs', self._tmpdir), [])
+        self.assertEqual(adapter_install_commands('vite', self._tmpdir), [])
 
     def test_the_offer_names_every_command(self):
         self.assertEqual(install_commands_text(['a b']), '"a b"')

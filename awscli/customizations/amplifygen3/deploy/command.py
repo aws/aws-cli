@@ -691,18 +691,18 @@ class DeployCommand(AmplifyBaseCommand):
             'default': False,
             'required': False,
             'help_text': (
-                'Install the framework adapter without asking. Nuxt, Astro '
-                'and SvelteKit need an adapter package before the build can '
-                'write its output directory, and deploy offers to install '
+                'Install the framework adapter without asking. Next.js, Nuxt, '
+                'Astro and SvelteKit need an adapter package before the build '
+                'can write its output directory, and deploy offers to install '
                 'it when the app does not have it yet. Pass this to accept '
                 'up front, which is the only way to accept in a headless '
                 '(CI=true) session, where there is no prompt to answer; '
                 'without it a headless run prints the steps and the deploy '
-                'continues. Setting the adapter in the framework config is '
-                'printed either way, to do by hand. No effect with '
-                '--prebuilt, which runs no build, or for Next.js, whose '
-                'adapter is the build command. Named apart from --yes, '
-                'which confirms the app name and backend deletion.'
+                'continues. Setting the adapter in the framework config, '
+                'which Next.js does not need, is printed either way, to do by '
+                'hand. No effect with --prebuilt, which runs no build. Named '
+                'apart from --yes, which confirms the app name and backend '
+                'deletion.'
             ),
         },
         {
@@ -1618,8 +1618,8 @@ class DeployCommand(AmplifyBaseCommand):
         steps and the deploy proceeding, because the build is what actually
         enforces the adapter and the user may know something this does not.
 
-        Silent for a framework with no adapter package (Next.js runs its
-        adapter as the build command) and for an app already set up.
+        Silent for a framework with no adapter package and for an app
+        already set up.
 
         *framework* is the framework name, not the ``(name, version)`` pair
         detection produces; *version* is the tuple from that pair. It

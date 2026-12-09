@@ -320,15 +320,15 @@ class CreateCommand(AmplifyBaseCommand):
             name='yes',
             short_name='-y',
             help_text=(
-                'Install the framework adapter without asking. Nuxt, Astro '
-                'and SvelteKit need an adapter package before the build can '
-                'write its output directory, and create offers to install '
+                'Install the framework adapter without asking. Next.js, Nuxt, '
+                'Astro and SvelteKit need an adapter package before the build '
+                'can write its output directory, and create offers to install '
                 'it. Pass this to accept up front, which is the only way to '
                 'accept in a headless (CI=true) session, where there is no '
                 'prompt to answer; without it a headless run prints the '
-                'steps instead. Setting the adapter in the framework config '
-                'is printed either way, to do by hand. No effect for '
-                'Next.js, whose adapter is the build command. Shorthand: -y.'
+                'steps instead. Setting the adapter in the framework config, '
+                'which Next.js does not need, is printed either way, to do by '
+                'hand. Shorthand: -y.'
             ),
             action='store_true',
             default=False,
@@ -359,7 +359,7 @@ class CreateCommand(AmplifyBaseCommand):
 
         Returns the config step alone once the package is installed, both
         steps when it is not, and '' for a framework that needs no adapter
-        package (Next.js runs its adapter as the build command).
+        package.
 
         Every path that does not end in a successful install prints both
         steps, so the user is never left with a half-done setup and no
@@ -803,7 +803,7 @@ class CreateCommand(AmplifyBaseCommand):
         # pnpm refuses to run a dependency's install script unless the
         # project allows it, and fails the install rather than warning, so a
         # pnpm app cannot deploy until it does. Not an adapter concern --
-        # Next.js and a framework with no adapter need it just the same --
+        # a framework with no adapter needs it just the same --
         # so it is appended outside the adapter branch above.
         # No app_dir: pnpm reads allowBuilds from the pnpm-workspace.yaml
         # that defines the workspace root, which sits beside the lock file

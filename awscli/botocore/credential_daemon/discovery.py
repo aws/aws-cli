@@ -115,12 +115,14 @@ def home_socket_path(environ=None):
 
 
 def check_home_socket(path):
-    """Raise if nothing is at the home socket path or its link target is gone."""
+    """Raise if nothing is at the home socket path, its link target is gone,
+    or it can't be looked at."""
     shown = strip_control_characters(path)
+    # Only a missing link or folder is no socket (_unchecked).
     try:
         os.lstat(path)
     except OSError as e:
-        raise _not_running(shown, _os_error(e)) from e
+        raise _unchecked(shown, e) from e
     if os.path.islink(path):
         # A dangling link gets its own message, naming the link the customer
         # set up and can fix.
@@ -129,7 +131,7 @@ def check_home_socket(path):
         except (FileNotFoundError, NotADirectoryError) as e:
             raise _dangling_link(path) from e
         except OSError:
-            # The dial reports it.
+            # check_socket reports it, such as a link loop.
             pass
 
 

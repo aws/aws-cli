@@ -480,7 +480,7 @@ class TestAppendArgumentsClearTheirArgumentModel(unittest.TestCase):
                         f'the argument.',
                     )
 
-        # The seven known repeatable flags must all have been reached; a
+        # The six known repeatable flags must all have been reached; a
         # rename or a silent drop of one would otherwise shrink this
         # guard's coverage unnoticed.
         self.assertEqual(
@@ -489,7 +489,6 @@ class TestAppendArgumentsClearTheirArgumentModel(unittest.TestCase):
                 'connect --stage',
                 'create --security-group',
                 'create --subnet',
-                'create --tag',
                 'disconnect --stage',
                 'edit --security-group',
                 'edit --subnet',

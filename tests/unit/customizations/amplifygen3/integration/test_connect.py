@@ -228,7 +228,6 @@ _ARG_DEFAULTS = {
     'arn': None,
     'prefix': None,
     'tags': None,
-    'tag': None,
     'integ_env_var': None,
     'integ_secret_env_var': None,
     'integ_secret_env_file': None,
@@ -413,17 +412,7 @@ class TestTypedArgTables(unittest.TestCase):
     def test_s3_table_is_shared_plus_identifiers(self):
         self.assertEqual(
             list(_typed('s3').arg_table),
-            [
-                'name',
-                'env',
-                'app',
-                'config',
-                'id',
-                'arn',
-                'prefix',
-                'tags',
-                'tag',
-            ],
+            ['name', 'env', 'app', 'config', 'id', 'arn', 'prefix', 'tags'],
         )
 
     def test_dsql_has_no_id_flag_and_owns_its_flags(self):
@@ -437,16 +426,7 @@ class TestTypedArgTables(unittest.TestCase):
         arg_table = _typed('bedrock').arg_table
         self.assertEqual(
             list(arg_table),
-            [
-                'name',
-                'env',
-                'app',
-                'config',
-                'arn',
-                'prefix',
-                'tags',
-                'tag',
-            ],
+            ['name', 'env', 'app', 'config', 'arn', 'prefix', 'tags'],
         )
         for flag in (
             'id',
@@ -929,20 +909,11 @@ class TestTypedExistingRejectsADifferentRequest(unittest.TestCase):
     def test_tags_cannot_be_applied(self):
         run = _run(
             _typed('s3'),
-            args=_args(tags='team=amplify'),
+            args=_args(tags={'team': 'amplify'}),
             get_result=_EXISTING_RECORD,
         )
         self._assert_refused(run, rc=PARAM_VALIDATION_ERROR_RC)
         self.assertIn('connect cannot apply --tags', run.stderr)
-
-    def test_tag_cannot_be_applied(self):
-        run = _run(
-            _typed('s3'),
-            args=_args(tag=['team=amplify']),
-            get_result=_EXISTING_RECORD,
-        )
-        self._assert_refused(run, rc=PARAM_VALIDATION_ERROR_RC)
-        self.assertIn('connect cannot apply --tag.', run.stderr)
 
     def test_env_var_flags_cannot_be_applied(self):
         run = _run(
@@ -958,7 +929,7 @@ class TestTypedExistingRejectsADifferentRequest(unittest.TestCase):
             _typed('custom'),
             args=_args(
                 prefix='UPLOADS_',
-                tags='team=amplify',
+                tags={'team': 'amplify'},
                 integ_secret_env_var=['API_KEY'],
             ),
             get_result=_CUSTOM_ENV_ONLY_RESPONSE,
@@ -2389,66 +2360,38 @@ class TestJsonOutput(unittest.TestCase):
 
 
 class TestPrefixAndEnvVarResolution(unittest.TestCase):
-    def test_malformed_tags_reject_before_the_service_call(self):
+    def test_a_bad_tag_fails_before_the_integration_lookup(self):
         run = _run(
             _typed('s3'),
-            args=_args(id='my-bucket', tags='bad-pair'),
+            args=_args(id='my-bucket', tags={'aws:team': 'amplify'}),
         )
         self.assertEqual(run.rc, PARAM_VALIDATION_ERROR_RC)
         self.assertIn(
-            "Invalid tag 'bad-pair'. Expected format: key=value.",
+            "Tag key 'aws:team' starts with aws:, which is reserved for AWS.",
             run.stderr,
         )
+        run.api.get_integration_configuration.assert_not_called()
         run.api.create_integration_configuration.assert_not_called()
+
+    def test_bare_connect_does_not_read_tags(self):
+        # The bare frame has no --tags, so its parsed_args has no attribute.
+        args = _args()
+        del args.tags
+        run = _run(_bare(), args=args, get_result=_EXISTING_RECORD)
+        self.assertEqual(run.rc, 0, msg=run.stderr)
 
     def test_tags_reach_service_verbatim(self):
         run = _run(
             _typed('s3'),
-            args=_args(id='my-bucket', tags='team=amplify'),
+            args=_args(id='my-bucket', tags={'team': 'amplify', 'tier': '1'}),
         )
         _, kwargs = run.api.create_integration_configuration.call_args
-        self.assertEqual(kwargs['tags'], {'team': 'amplify'})
+        self.assertEqual(kwargs['tags'], {'team': 'amplify', 'tier': '1'})
 
     def test_tags_default_to_empty(self):
         run = _run(_typed('s3'), args=_args(id='my-bucket'))
         _, kwargs = run.api.create_integration_configuration.call_args
         self.assertEqual(kwargs['tags'], {})
-
-    def test_tag_flag_reaches_service(self):
-        run = _run(
-            _typed('s3'),
-            args=_args(id='my-bucket', tag=['team=amplify', 'tier=1']),
-        )
-        _, kwargs = run.api.create_integration_configuration.call_args
-        self.assertEqual(kwargs['tags'], {'team': 'amplify', 'tier': '1'})
-
-    def test_tags_and_tag_are_merged(self):
-        run = _run(
-            _typed('s3'),
-            args=_args(id='my-bucket', tags='team=amplify', tag=['tier=1']),
-        )
-        _, kwargs = run.api.create_integration_configuration.call_args
-        self.assertEqual(kwargs['tags'], {'team': 'amplify', 'tier': '1'})
-
-    def test_a_key_in_both_tags_and_tag_is_refused(self):
-        run = _run(
-            _typed('s3'),
-            args=_args(id='my-bucket', tags='team=a', tag=['team=b']),
-        )
-        self.assertEqual(run.rc, PARAM_VALIDATION_ERROR_RC)
-        self.assertIn(
-            "Tag key 'team' is given in both --tags and --tag.", run.stderr
-        )
-        run.api.create_integration_configuration.assert_not_called()
-
-    def test_malformed_tag_rejects_before_the_service_call(self):
-        run = _run(
-            _typed('s3'),
-            args=_args(id='my-bucket', tag=['bad-pair']),
-        )
-        self.assertEqual(run.rc, PARAM_VALIDATION_ERROR_RC)
-        self.assertIn("--tag 'bad-pair' has no '='", run.stderr)
-        run.api.create_integration_configuration.assert_not_called()
 
     def test_prefix_fetches_the_catalog_and_sends_overrides(self):
         run = _run(
@@ -2668,76 +2611,6 @@ class TestPrefixAndEnvVarResolution(unittest.TestCase):
         _, kwargs = run.api.create_integration_configuration.call_args
         self.assertIsNone(kwargs['environment_variables'])
         self.assertNotIn('Env vars:', run.stdout)
-
-
-class TestParseTagsString(unittest.TestCase):
-    """``parse_tags_string`` — the tag helper the connect core relies on.
-
-    Parse ``k=v,k=v`` into a dict and reject malformed / empty /
-    duplicate keys with exact messages.
-    """
-
-    def _call(self, tags_flag):
-        from awscli.customizations.amplifygen3.integration.utils import (
-            parse_tags_string,
-        )
-
-        return parse_tags_string(tags_flag)
-
-    def test_empty_input_yields_no_tags(self):
-        self.assertEqual(self._call(None), {})
-
-    def test_empty_string_yields_no_tags(self):
-        self.assertEqual(self._call(''), {})
-
-    def test_single_pair(self):
-        self.assertEqual(self._call('team=amplify'), {'team': 'amplify'})
-
-    def test_multiple_pairs(self):
-        self.assertEqual(
-            self._call('team=amplify,env=prod'),
-            {'team': 'amplify', 'env': 'prod'},
-        )
-
-    def test_values_are_stripped(self):
-        self.assertEqual(self._call('team= amplify '), {'team': 'amplify'})
-
-    def test_keys_are_stripped(self):
-        self.assertEqual(self._call(' team =amplify'), {'team': 'amplify'})
-
-    def test_malformed_pair_rejected(self):
-        with self.assertRaises(ValidationError) as ctx:
-            self._call('malformed')
-        self.assertEqual(
-            str(ctx.exception),
-            "Invalid tag 'malformed'. Expected format: key=value.",
-        )
-
-    def test_malformed_second_pair_rejected(self):
-        with self.assertRaises(ValidationError) as ctx:
-            self._call('team=amplify,malformed')
-        self.assertEqual(
-            str(ctx.exception),
-            "Invalid tag 'malformed'. Expected format: key=value.",
-        )
-
-    def test_empty_key_rejected(self):
-        with self.assertRaises(ValidationError) as ctx:
-            self._call('=value')
-        self.assertEqual(str(ctx.exception), 'Tag key cannot be empty.')
-
-    def test_whitespace_only_key_rejected(self):
-        with self.assertRaises(ValidationError) as ctx:
-            self._call('   =value')
-        self.assertEqual(str(ctx.exception), 'Tag key cannot be empty.')
-
-    def test_duplicate_key_rejected(self):
-        with self.assertRaises(ValidationError) as ctx:
-            self._call('team=amplify,team=other')
-        self.assertEqual(
-            str(ctx.exception),
-            "Duplicate tag key: 'team'.",
-        )
 
 
 # ---------------------------------------------------------------------

@@ -94,7 +94,7 @@ def _make_parsed_args(
     max_backend_capacity_units=None,
     backup_retention_days=None,
     git_branch=None,
-    tag=None,
+    tags=None,
 ):
     args = MagicMock()
     args.name = name
@@ -106,7 +106,8 @@ def _make_parsed_args(
     args.backup_retention_days = backup_retention_days
     # argparse's append action: None when the flag is absent, else a list.
     args.git_branch = git_branch
-    args.tag = tag
+    # The map the CLI parsed from --tags, or None when it is absent.
+    args.tags = tags
     return args
 
 
@@ -1869,17 +1870,17 @@ class TestBackendConfigFlags(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# --tag
+# --tags
 # ---------------------------------------------------------------------------
 
 
 class TestTagFlag(unittest.TestCase):
-    """``--tag`` reaches ``CreateEnvironment`` as ``Tags``."""
+    """``--tags`` reaches ``CreateEnvironment`` as ``Tags``."""
 
     def test_tags_reach_create_environment(self):
         rc, _, _, mock_api_cls = _run(
             _make_command(),
-            parsed_args=_make_parsed_args(tag=['team=web', 'stage=qa']),
+            parsed_args=_make_parsed_args(tags={'team': 'web', 'stage': 'qa'}),
         )
         self.assertEqual(rc, 0)
         kwargs = mock_api_cls.return_value.create_environment.call_args.kwargs
@@ -1889,10 +1890,10 @@ class TestTagFlag(unittest.TestCase):
         create_role = MagicMock()
         rc, _, stderr, mock_api_cls = _run(
             _make_command(),
-            parsed_args=_make_parsed_args(tag=['team']),
+            parsed_args=_make_parsed_args(tags={'team': 'a#b'}),
             create_role_mock=create_role,
         )
         self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
-        self.assertIn("--tag 'team' has no '='", stderr)
+        self.assertIn("The value of tag 'team' has a character", stderr)
         create_role.assert_not_called()
         mock_api_cls.return_value.create_environment.assert_not_called()

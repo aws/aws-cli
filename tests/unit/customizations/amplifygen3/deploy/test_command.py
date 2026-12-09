@@ -96,7 +96,7 @@ def _make_parsed_args(
     branch_arn=None,
     create_publishable_key=False,
     allow_install=False,
-    tag=None,
+    tags=None,
 ):
     args = MagicMock()
     args.app = app
@@ -121,8 +121,8 @@ def _make_parsed_args(
     # Same reason: left as a MagicMock this reads as --allow-install, so a
     # deploy that reaches the adapter offer would install without asking.
     args.allow_install = allow_install
-    # argparse's append action: None when --tag is absent, else a list.
-    args.tag = tag
+    # The map the CLI parsed from --tags, or None when it is absent.
+    args.tags = tags
     return args
 
 
@@ -833,6 +833,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=_DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
+            tags=None,
         )
 
     def test_resolved_backend_config_forwarded_to_create_app(self):
@@ -975,6 +976,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=_DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
+            tags=None,
         )
 
     def test_passes_detected_framework_build_config_to_create_app(self):
@@ -1003,6 +1005,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=detected,
             backend_config=None,
+            tags=None,
         )
 
     def test_uses_default_build_block_when_no_framework_detected(self):
@@ -1023,6 +1026,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=_DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
+            tags=None,
         )
 
     def test_falls_back_to_package_json_build_config_when_no_framework(self):
@@ -1071,6 +1075,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=configured,
             backend_config=None,
+            tags=None,
         )
         # Nothing was re-detected, so no framework warning is emitted.
         ctx.mock_resolve_build_config.assert_not_called()
@@ -1224,6 +1229,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=_DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
+            tags=None,
         )
 
     def test_does_not_backfill_existing_config_when_app_is_new(self):
@@ -3659,6 +3665,7 @@ class TestFilterFlag(unittest.TestCase):
                 'root_directory': 'apps/www',
             },
             backend_config=None,
+            tags=None,
         )
 
     def test_configured_deploy_block_sent_to_create_app_with_root(self):
@@ -3693,6 +3700,7 @@ class TestFilterFlag(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config={**configured, 'root_directory': 'apps/www'},
             backend_config=None,
+            tags=None,
         )
         # The configured block itself must not be mutated (copy, not in place).
         self.assertNotIn('root_directory', configured)
@@ -3743,6 +3751,7 @@ class TestFilterFlag(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=_DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
+            tags=None,
         )
 
     def test_detects_framework_in_filter_subdirectory(self):
@@ -3993,6 +4002,7 @@ class TestFilterFlag(unittest.TestCase):
                 'root_directory': 'apps/web',
             },
             backend_config=None,
+            tags=None,
         )
         # The only app lookup was by the resolved name -- there is no
         # reverse "is apps/web already claimed?" query. This is the gap.
@@ -6198,19 +6208,23 @@ class TestPrebuiltWithoutTheBackendUrl(unittest.TestCase):
 
 
 class TestTagFlag(unittest.TestCase):
-    """``--tag`` reaches ``CreateDeployment`` as ``Tags``, and only it."""
+    """``--tags`` reaches ``CreateDeployment`` as ``Tags``, and also
+    ``CreateApp`` when the deploy creates the app.
+    """
 
     def test_tags_reach_create_deployment(self):
         cmd, _ = _make_command()
         with _PatchContext() as ctx:
             cmd._deploy(
-                _make_parsed_args(tag=['commit=abc123']),
+                _make_parsed_args(tags={'commit': 'abc123'}),
                 _make_parsed_globals(),
             )
         kwargs = ctx.mock_api.create_deployment.call_args.kwargs
         self.assertEqual(kwargs['tags'], {'commit': 'abc123'})
+        # The app exists, so it is not created and not tagged.
+        ctx.mock_api.create_app.assert_not_called()
 
-    def test_an_app_the_deploy_creates_is_not_tagged(self):
+    def test_an_app_the_deploy_creates_is_tagged_too(self):
         cmd, _ = _make_command()
         with _PatchContext(app_exists=False) as ctx:
             with (
@@ -6218,19 +6232,41 @@ class TestTagFlag(unittest.TestCase):
                 patch('sys.stdout', new_callable=StringIO),
             ):
                 cmd._deploy(
-                    _make_parsed_args(tag=['commit=abc123']),
+                    _make_parsed_args(tags={'commit': 'abc123'}),
                     _make_parsed_globals(),
                 )
-        self.assertNotIn('tags', ctx.mock_api.create_app.call_args.kwargs)
+        app_kwargs = ctx.mock_api.create_app.call_args.kwargs
+        self.assertEqual(app_kwargs['tags'], {'commit': 'abc123'})
         kwargs = ctx.mock_api.create_deployment.call_args.kwargs
         self.assertEqual(kwargs['tags'], {'commit': 'abc123'})
+
+    def test_a_new_app_gets_no_tags_without_the_flag(self):
+        cmd, _ = _make_command()
+        with _PatchContext(app_exists=False) as ctx:
+            with (
+                patch('builtins.input', return_value='y'),
+                patch('sys.stdout', new_callable=StringIO),
+            ):
+                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        self.assertIsNone(ctx.mock_api.create_app.call_args.kwargs['tags'])
+
+    def test_bad_tag_fails_before_a_new_app_or_its_roles(self):
+        cmd, _ = _make_command()
+        with _PatchContext(app_exists=False) as ctx:
+            with self.assertRaises(ValidationError):
+                cmd._deploy(
+                    _make_parsed_args(tags={'aws:commit': 'abc123'}),
+                    _make_parsed_globals(),
+                )
+        ctx.mock_create_iam_roles.assert_not_called()
+        ctx.mock_api.create_app.assert_not_called()
 
     def test_bad_tag_fails_before_anything_is_uploaded(self):
         cmd, _ = _make_command()
         with _PatchContext() as ctx:
             with self.assertRaises(ValidationError) as caught:
                 cmd._deploy(
-                    _make_parsed_args(tag=['commit=abc,123']),
+                    _make_parsed_args(tags={'commit': 'abc,123'}),
                     _make_parsed_globals(),
                 )
         self.assertIn("tag 'commit' has a character", str(caught.exception))

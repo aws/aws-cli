@@ -158,8 +158,8 @@ from awscli.customizations.amplifygen3.prompts import (
     is_headless,
 )
 from awscli.customizations.amplifygen3.resource_tags import (
-    build_tag_argument,
-    parse_tag_args,
+    build_tags_argument,
+    validate_tags,
 )
 from awscli.customizations.amplifygen3.app.utils import (
     APP_NAME_FROM_DIRECTORY,
@@ -548,7 +548,7 @@ def _create_deployment(
     ``publishable_key_action`` is ``'CREATE_NEW'`` when
     ``--create-publishable-key`` was passed and ``None`` otherwise,
     which leaves the service reusing the branch's current key.
-    ``tags`` is ``--tag``, already checked by ``parse_tag_args``.
+    ``tags`` is ``--tags``, already checked by ``validate_tags``.
 
     All three are forwarded on every retry: a retry is the same deployment
     attempt, so dropping the key action on the second try would silently
@@ -895,6 +895,13 @@ class DeployCommand(AmplifyBaseCommand):
     # entries in place so argparse accepts both forms.
     _SHORT_ALIASES = {'app': '-a', 'env': '-e', 'config': '-c', 'yes': '-y'}
 
+    _TAG_HELP_NOTE = (
+        'The tags go on this deployment. When the deploy creates the app, '
+        'they also go on the app, and Amplify adds them to the preview and '
+        'production environments it creates with the app. An existing app '
+        'and its environments are not tagged.'
+    )
+
     def _build_arg_table(self):
         arg_table = super()._build_arg_table()
         specs = {arg['name']: arg for arg in self.ARG_TABLE}
@@ -907,16 +914,10 @@ class DeployCommand(AmplifyBaseCommand):
             arg_table[name] = _ShortAliasArgument(
                 name=name, short_name=short_name, **spec
             )
-        arg_table['tag'] = build_tag_argument(
+        arg_table['tags'] = build_tags_argument(
             'deployment', note=self._TAG_HELP_NOTE
         )
         return arg_table
-
-    _TAG_HELP_NOTE = (
-        'The tags go on this deployment only, not on the app or the '
-        'environment, even when the deploy creates the app. To tag a new '
-        'app, create it with ``aws amplifygen3 app create --tag``.'
-    )
 
     INTERRUPT_MESSAGE = 'Deploy interrupted.'
 
@@ -954,9 +955,10 @@ class DeployCommand(AmplifyBaseCommand):
                 '--allow-destroy can delete the backend with all of its '
                 'branches.'
             )
-        # Before anything is created or uploaded: CreateDeployment, the
-        # first call that sends the tags, comes after the upload.
-        tags = parse_tag_args(getattr(parsed_args, 'tag', None))
+        # Before anything is created or uploaded: the first call that sends
+        # the tags is CreateApp, after the new app's IAM roles are made, or
+        # CreateDeployment, after the upload.
+        tags = validate_tags(parsed_args.tags)
 
         # --filter targets a subdirectory of a monorepo. The config file is
         # read from inside that directory and the build is rooted there
@@ -1301,6 +1303,7 @@ class DeployCommand(AmplifyBaseCommand):
                 build_config,
                 backend_config=backend_request(existing_config.get('backend')),
                 parsed_globals=parsed_globals,
+                tags=tags,
             )
 
         # Manually adding 'CREATING' as initial status for a new app
@@ -1941,6 +1944,7 @@ class DeployCommand(AmplifyBaseCommand):
         build_config,
         backend_config=None,
         parsed_globals=None,
+        tags=None,
     ):
         """Create the app when the account has none by that name.
 
@@ -1968,6 +1972,10 @@ class DeployCommand(AmplifyBaseCommand):
         caller's ``amplify.jsonc`` (``config.backend_request``; None when
         there is no file or no ``backend`` section), the same one
         ``app create`` sends.
+
+        ``tags`` is ``--tags``, already checked by ``validate_tags``. They
+        go on the new app as they do for ``app create --tags``, so the
+        service also puts them on the two environments it creates with it.
         """
         sys.stdout.write(
             f'{IN_PROGRESS_MARK} App "{app_name}" not found in '
@@ -2001,6 +2009,7 @@ class DeployCommand(AmplifyBaseCommand):
                 role_arns=role_arns,
                 build_config=build_config,
                 backend_config=backend_config,
+                tags=tags,
             )
         except BaseException:
             for role_info in role_arns:

@@ -98,7 +98,7 @@ def _make_parsed_args(
     operator_role_arn=_ROLE_ARN,
     watch=False,
     timeout=None,
-    tag=None,
+    tags=None,
 ):
     from unittest.mock import MagicMock
 
@@ -115,8 +115,8 @@ def _make_parsed_args(
     args.operator_role_arn = operator_role_arn
     args.watch = watch
     args.timeout = timeout
-    # argparse's append action: None when --tag is absent, else a list.
-    args.tag = tag
+    # The map the CLI parsed from --tags, or None when it is absent.
+    args.tags = tags
     return args
 
 
@@ -857,12 +857,12 @@ class TestHumanLayout(unittest.TestCase):
 
 
 class TestTagFlag(unittest.TestCase):
-    """``--tag`` reaches ``CreateNetworkConnector`` as ``Tags``."""
+    """``--tags`` reaches ``CreateNetworkConnector`` as ``Tags``."""
 
     def test_tags_reach_create_network_connector(self):
         rc, _, _, mock_api_cls = _run(
             _make_command(),
-            parsed_args=_make_parsed_args(tag=['team=net']),
+            parsed_args=_make_parsed_args(tags={'team': 'net'}),
         )
         self.assertEqual(rc, 0)
         create = mock_api_cls.return_value.create_network_connector
@@ -873,10 +873,10 @@ class TestTagFlag(unittest.TestCase):
         with patch('builtins.input') as prompt:
             rc, _, stderr, mock_api_cls = _run(
                 _make_command(),
-                parsed_args=_make_parsed_args(name=None, tag=['=net']),
+                parsed_args=_make_parsed_args(name=None, tags={'': 'net'}),
             )
         self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
-        self.assertIn("--tag '=net' has no key", stderr)
+        self.assertIn('A tag key is empty', stderr)
         prompt.assert_not_called()
         mock_api_cls.return_value.create_network_connector.assert_not_called()
 

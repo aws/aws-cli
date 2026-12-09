@@ -49,8 +49,8 @@ Options:
     ENIs in the customer subnets (required).
   * ``--watch``            -- boolean flag; poll to a terminal status
     instead of returning immediately after ``CREATING``.
-  * ``--tag``              -- ``KEY=VALUE`` (optional, repeatable; the
-    pairs are sent as ``Tags``).
+  * ``--tags``             -- map, in shorthand ``KEY=VALUE,...`` or
+    JSON syntax (optional; sent as ``Tags``).
 """
 
 import sys
@@ -91,8 +91,8 @@ from awscli.customizations.amplifygen3.app.utils import (
     validate_aws_credentials,
 )
 from awscli.customizations.amplifygen3.resource_tags import (
-    build_tag_argument,
-    parse_tag_args,
+    build_tags_argument,
+    validate_tags,
 )
 from awscli.customizations.amplifygen3.exit_codes import IN_PROGRESS_RC
 from awscli.customizations.amplifygen3.waiter import DEFAULT_TIMEOUT_SECONDS
@@ -210,7 +210,7 @@ class NetworkCreateCommand(AmplifyBaseCommand):
             ),
         )
         arg_table['timeout'] = build_timeout_argument(default_label='10m')
-        arg_table['tag'] = build_tag_argument('network connector')
+        arg_table['tags'] = build_tags_argument('network connector')
 
         # These four are needed for every create but are not marked
         # required at the argparse layer, so _execute can prompt for a
@@ -259,9 +259,9 @@ class NetworkCreateCommand(AmplifyBaseCommand):
         # (1) Credentials / region.
         validate_aws_credentials(self._session, parsed_globals)
 
-        # --tag is never prompted for, so check it before any prompt: a
+        # --tags is never prompted for, so check it before any prompt: a
         # bad tag must not fail after the user has answered one.
-        tags = parse_tag_args(getattr(parsed_args, 'tag', None))
+        tags = validate_tags(parsed_args.tags)
 
         # (2) Resolve any missing required option: prompt when
         # interactive or fail fast with a specific stderr message when

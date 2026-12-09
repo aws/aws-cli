@@ -73,8 +73,8 @@ from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
 )
 from awscli.customizations.amplifygen3.resource_tags import (
-    build_tag_argument,
-    parse_tag_args,
+    build_tags_argument,
+    validate_tags,
 )
 
 
@@ -138,7 +138,7 @@ class DomainAddCommand(AmplifyBaseCommand):
             _build_status_code_arg('Requires --redirect-to. Defaults to 301.')
         )
         arg_table.update(_build_app_config_args())
-        arg_table['tag'] = build_tag_argument(
+        arg_table['tags'] = build_tags_argument(
             'domain',
             note=(
                 'The tags go on the domain in Amplify, not on its Route 53 '
@@ -167,7 +167,7 @@ class DomainAddCommand(AmplifyBaseCommand):
         domain = validate_domain_name(parsed_args.domain)
         if redirect_to:
             redirect_to = validate_domain_name(redirect_to)
-        tags = parse_tag_args(getattr(parsed_args, 'tag', None))
+        tags = validate_tags(parsed_args.tags)
         app_name = _resolve_app_or_exit(parsed_args)
 
         validate_aws_credentials(self._session, parsed_globals)

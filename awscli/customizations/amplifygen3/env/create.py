@@ -14,7 +14,7 @@
 
 Creates a custom environment via ``CreateEnvironment``. Order is fixed
 so the cheapest check fails first: validate the name shape, any
-``--git-branch`` patterns and any ``--tag``, resolve the app, validate
+``--git-branch`` patterns and any ``--tags``, resolve the app, validate
 credentials, pre-flight check for a name collision, check the app is
 connected to a repository when ``--git-branch`` is passed, then create
 the IAM execution role and the environment.
@@ -85,8 +85,8 @@ from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
 )
 from awscli.customizations.amplifygen3.resource_tags import (
-    build_tag_argument,
-    parse_tag_args,
+    build_tags_argument,
+    validate_tags,
 )
 
 
@@ -194,7 +194,7 @@ class EnvCreateCommand(AmplifyBaseCommand):
         )
         git_branch_arg.argument_model = None
         arg_table['git-branch'] = git_branch_arg
-        arg_table['tag'] = build_tag_argument('environment')
+        arg_table['tags'] = build_tags_argument('environment')
         return arg_table
 
     @staticmethod
@@ -221,7 +221,7 @@ class EnvCreateCommand(AmplifyBaseCommand):
     def _execute(self, parsed_args, parsed_globals):
         env_name = validate_environment_name(parsed_args.name)
         git_branch = _git_branch_patterns(parsed_args.git_branch)
-        tags = parse_tag_args(getattr(parsed_args, 'tag', None))
+        tags = validate_tags(parsed_args.tags)
         app_name = _resolve_app_or_exit(parsed_args)
 
         role_permissions_mode = None

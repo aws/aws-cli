@@ -7794,7 +7794,7 @@ class TestResolveAccountId(unittest.TestCase):
 
 
 class TestCreateCallsSendTags(unittest.TestCase):
-    """Each create wrapper behind a ``--tag`` flag sends ``tags`` as
+    """Each create wrapper behind a ``--tags`` flag sends ``tags`` as
     ``Tags``, and sends no ``Tags`` member when it gets none.
     (``create_network_connector`` and
     ``create_integration_configuration`` have their own tests above.)

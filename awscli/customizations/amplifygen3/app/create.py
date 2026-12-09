@@ -90,8 +90,8 @@ from awscli.customizations.amplifygen3.output import (
 )
 from awscli.customizations.amplifygen3.prompts import confirm_offer
 from awscli.customizations.amplifygen3.resource_tags import (
-    build_tag_argument,
-    parse_tag_args,
+    build_tags_argument,
+    validate_tags,
 )
 from awscli.customizations.amplifygen3.app.utils import (
     _is_ci_mode,
@@ -338,7 +338,7 @@ class CreateCommand(AmplifyBaseCommand):
             default=False,
             required=False,
         )
-        arg_table['tag'] = build_tag_argument(
+        arg_table['tags'] = build_tags_argument(
             'app',
             note=(
                 'Amplify also adds the tags to the preview and production '
@@ -440,9 +440,7 @@ class CreateCommand(AmplifyBaseCommand):
         permission_mode = normalize_role_permissions_mode(
             parsed_args.role_permissions_mode
         )
-        # getattr, as for --git-owner below: older callers build
-        # parsed_args without the attribute.
-        tags = parse_tag_args(getattr(parsed_args, 'tag', None))
+        tags = validate_tags(parsed_args.tags)
 
         # Validate --git-owner and --git-branch here too, alongside the
         # other pure flag checks, so an empty value fails before any IAM

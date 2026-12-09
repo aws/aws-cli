@@ -1749,22 +1749,61 @@ class TestHomeSocketCheck:
         )
 
     @skip_if_root('Root can search any folder.')
-    def test_an_aws_folder_the_cli_cant_search_is_not_running(
+    def test_an_aws_folder_the_cli_cant_search_is_untrusted(
         self, home, target
     ):
+        # The link is there but can't be looked at, so it isn't "not
+        # running": starting the daemon wouldn't help.
         path, server = target
         link = self._link(home, path)
         aws = home / '.aws'
         aws.chmod(0o600)
         try:
-            with pytest.raises(CredentialDaemonNotRunningError) as e:
+            with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
                 _Connection.open(self._found(), 1)
         finally:
             aws.chmod(0o700)
         assert str(e.value) == (
-            'The credential daemon isn\'t running: can\'t connect to '
-            f'{link}: Permission denied. {START_REMEDY}'
+            f'The credential daemon socket {link} isn\'t trusted, so '
+            'nothing was sent to it: it can\'t be checked: Permission '
+            'denied.'
         )
+        assert_never_connected(server)
+
+    def test_a_home_link_to_itself_is_untrusted(self, home):
+        link = home / '.aws' / 'credential-daemon.sock'
+        link.symlink_to(link)
+        with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
+            _Connection.open(self._found(), 1)
+        assert str(e.value).endswith('it\'s a link that can\'t be resolved.')
+
+    def test_a_file_in_place_of_the_aws_folder_is_not_running(self, home):
+        # ENOTDIR is no socket, as before.
+        aws = home / '.aws'
+        aws.rmdir()
+        aws.touch()
+        with pytest.raises(CredentialDaemonNotRunningError) as e:
+            check_home_socket(str(aws / 'credential-daemon.sock'))
+        assert not isinstance(e.value, CredentialDaemonUntrustedSocketError)
+        assert 'Not a directory' in str(e.value)
+
+    def test_eacces_on_the_link_is_untrusted(self, home, target):
+        # Patched, so it holds as root too: ~/.aws mode 700 owned by
+        # another user, for example.
+        path, server = target
+        link = self._link(home, path)
+        found = self._found()
+        real_lstat = os.lstat
+
+        def lstat(p, *args, **kwargs):
+            if p == str(link):
+                raise PermissionError(13, 'Permission denied', p)
+            return real_lstat(p, *args, **kwargs)
+
+        with mock.patch('os.lstat', side_effect=lstat):
+            with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
+                _Connection.open(found, 1)
+        assert 'it can\'t be checked: Permission denied' in str(e.value)
         assert_never_connected(server)
 
 

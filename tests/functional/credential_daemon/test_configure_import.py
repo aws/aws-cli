@@ -674,8 +674,8 @@ class TestStoredRowsExitCode:
         assert read(home, 'config') == config + 'credential_daemon = keys.ci\n'
 
 
-@skip_if_root('root writes read-only files')
 class TestFilesFailAfterStores:
+    @skip_if_root('root writes read-only files')
     def test_a_failed_file_write_names_what_was_done(self, fake, home, capsys):
         write(home, 'config', '[profile dev]\ncredential_storage = daemon\n')
         (home / 'credentials').chmod(0o400)
@@ -691,6 +691,7 @@ class TestFilesFailAfterStores:
         )
         assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
 
+    @skip_if_root('root writes read-only files')
     def test_a_csv_that_only_writes_files_fails_as_before(
         self, fake, home, capsys
     ):

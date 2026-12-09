@@ -741,7 +741,7 @@ class KeysImport(TypedKeys):
         # approval. For example, with dev already in the credential daemon
         # and ci new: if dev's replace waits for an approval, ci isn't
         # stored yet, so the run after the approval stores ci new rather
-        # than replacing ci's keys, which would need another approval.
+        # than replacing ci's keys, which could need another approval.
         stores.sort(key=lambda row: not row.replaces)
         plan = ImportPlan(rows)
         for index, row in enumerate(stores):
@@ -752,8 +752,8 @@ class KeysImport(TypedKeys):
                 # Stop: what's done stays done, and nothing is written for
                 # the rest. The message names both, so the customer re-runs
                 # only the rows not imported: the same CSV would send the
-                # done rows again, as replaces that each wait for another
-                # approval.
+                # done rows again, as replaces that can each wait for
+                # another approval.
                 not_done = [r.profile for r in stores[index:]]
                 not_done.extend(r.profile for r in rows if not r.to_daemon)
                 stopped = keys_import_stopped

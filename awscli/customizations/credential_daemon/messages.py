@@ -776,7 +776,7 @@ def keys_import_stopped(error, profile_name, imported, not_imported):
     rest = _import_rest(imported, not_imported)
     if error.code is KeysErrorCode.REPLACE_APPROVAL:
         # The rows already imported aren't sent again: each would be a
-        # replace that waits for another approval.
+        # replace that can wait for another approval.
         return approval_message(
             error.error, f'{rest} After you approve, {_IMPORT_AGAIN}'
         )

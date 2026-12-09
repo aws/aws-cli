@@ -10,8 +10,11 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import logging
 import os
 import sqlite3
+import threading
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -146,6 +149,187 @@ class TestCLISessionDatabaseConnection:
         cursor = fake_conn.execute(test_query)
         assert cursor.fetchall() == []
 
+    def test_ensure_host_id_handles_operational_error(self):
+        class LockedConnection(sqlite3.Connection):
+            def execute(self, query, *parameters):
+                raise sqlite3.OperationalError('database is locked')
+
+        raw_conn = LockedConnection(':memory:')
+        try:
+            conn = CLISessionDatabaseConnection(raw_conn)
+            assert conn is not None
+        finally:
+            raw_conn.close()
+
+    def test_execute_cursor_closes_cursors_and_serializes_access(self):
+        class TrackingCursor(sqlite3.Cursor):
+            def __init__(self, conn):
+                super().__init__(conn)
+                self.is_closed = False
+
+            def fetchone(self):
+                # Yield to another thread while cursor is open to verify
+                # the connection lock spans execute, fetch, and close.
+                time.sleep(0.001)
+                return super().fetchone()
+
+            def close(self):
+                if not self.is_closed:
+                    self.is_closed = True
+                    with self.connection.state_lock:
+                        self.connection.active_cursors -= 1
+                super().close()
+
+        class TrackingConnection(sqlite3.Connection):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.state_lock = threading.Lock()
+                self.active_cursors = 0
+                self.max_concurrent_cursors = 0
+                self.created_cursors = []
+
+            def execute(self, query, *parameters):
+                with self.state_lock:
+                    self.active_cursors += 1
+                    self.max_concurrent_cursors = max(
+                        self.max_concurrent_cursors, self.active_cursors
+                    )
+                cursor = self.cursor(TrackingCursor)
+                cursor.execute(query, *parameters)
+                self.created_cursors.append(cursor)
+                return cursor
+
+        raw_conn = TrackingConnection(
+            ':memory:', check_same_thread=False, isolation_level=None
+        )
+        try:
+            conn = CLISessionDatabaseConnection(raw_conn)
+            writer = CLISessionDatabaseWriter(conn)
+            reader = CLISessionDatabaseReader(conn)
+            sweeper = CLISessionDatabaseSweeper(conn)
+
+            # Verify setup closed every cursor it opened.
+            assert raw_conn.active_cursors == 0
+            assert all(c.is_closed for c in raw_conn.created_cursors)
+
+            barrier = threading.Barrier(3)
+            errors = []
+
+            def run_writer():
+                try:
+                    barrier.wait()
+                    for i in range(20):
+                        writer.write(
+                            CLISessionData(f'key-{i}', f'sid-{i}', 1000 + i)
+                        )
+                except Exception as exc:
+                    errors.append(exc)
+
+            def run_reader():
+                try:
+                    barrier.wait()
+                    for i in range(20):
+                        reader.read_host_id()
+                        reader.read(f'key-{i}')
+                except Exception as exc:
+                    errors.append(exc)
+
+            def run_sweeper():
+                try:
+                    barrier.wait()
+                    for i in range(20):
+                        sweeper.sweep(1000 + i)
+                except Exception as exc:
+                    errors.append(exc)
+
+            threads = [
+                threading.Thread(target=run_writer),
+                threading.Thread(target=run_reader),
+                threading.Thread(target=run_sweeper),
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+
+            assert errors == []
+            assert raw_conn.max_concurrent_cursors == 1
+            assert raw_conn.active_cursors == 0
+            assert all(c.is_closed for c in raw_conn.created_cursors)
+        finally:
+            raw_conn.close()
+
+    def test_execute_cursor_closes_on_exception(self, session_conn):
+        with pytest.raises(RuntimeError):
+            with session_conn.execute_cursor('SELECT 1') as cursor:
+                raise RuntimeError('boom')
+
+        # Cursor was closed on exit and the lock was released for reuse.
+        with pytest.raises(sqlite3.ProgrammingError):
+            cursor.fetchone()
+        with session_conn.execute_cursor('SELECT 1') as next_cursor:
+            assert next_cursor.fetchone() == (1,)
+
+    def test_concurrent_read_write_sweep_thread_safety(self, tmp_path, caplog):
+        conn = CLISessionDatabaseConnection(cache_dir=tmp_path)
+        writer = CLISessionDatabaseWriter(conn)
+        reader = CLISessionDatabaseReader(conn)
+        sweeper = CLISessionDatabaseSweeper(conn)
+
+        barrier = threading.Barrier(4)
+        errors = []
+
+        def run_writer(worker_id):
+            try:
+                barrier.wait()
+                for i in range(100):
+                    writer.write(
+                        CLISessionData(
+                            f'key-{worker_id}-{i % 10}',
+                            f'sid-{worker_id}-{i}',
+                            1000000000 + i,
+                        )
+                    )
+            except Exception as exc:
+                errors.append(exc)
+
+        def run_reader():
+            try:
+                barrier.wait()
+                for i in range(100):
+                    host_id = reader.read_host_id()
+                    assert host_id is not None
+                    reader.read(f'key-0-{i % 10}')
+            except Exception as exc:
+                errors.append(exc)
+
+        def run_sweeper():
+            try:
+                barrier.wait()
+                for i in range(100):
+                    sweeper.sweep(1000000000 + i)
+            except Exception as exc:
+                errors.append(exc)
+
+        threads = [
+            threading.Thread(target=run_writer, args=(0,)),
+            threading.Thread(target=run_writer, args=(1,)),
+            threading.Thread(target=run_reader),
+            threading.Thread(target=run_sweeper),
+        ]
+        try:
+            with caplog.at_level(logging.DEBUG, logger='awscli.telemetry'):
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join()
+
+            assert errors == []
+            assert caplog.records == []
+            assert reader.read_host_id() is not None
+        finally:
+            conn._connection.close()
+
 
 class TestCLISessionDatabaseWriter:
     def test_write(self, session_writer, session_reader, session_sweeper):
@@ -177,6 +361,26 @@ class TestCLISessionDatabaseReader:
     def test_read_host_id(self, session_reader):
         host_id = session_reader.read_host_id()
         assert host_id == 'my-hostname'
+
+    def test_read_host_id_returns_none_when_missing(
+        self, session_conn, session_reader
+    ):
+        with session_conn.execute_cursor('DELETE FROM host_id'):
+            pass
+        assert session_reader.read_host_id() is None
+
+    def test_read_host_id_handles_operational_error(self):
+        class LockedConnection(sqlite3.Connection):
+            def execute(self, query, *parameters):
+                raise sqlite3.OperationalError('database is locked')
+
+        raw_conn = LockedConnection(':memory:', check_same_thread=False)
+        try:
+            conn = CLISessionDatabaseConnection(raw_conn)
+            reader = CLISessionDatabaseReader(conn)
+            assert reader.read_host_id() is None
+        finally:
+            raw_conn.close()
 
 
 class TestCLISessionDatabaseSweeper:
@@ -393,6 +597,39 @@ def test_register_session_id_event_catches_bare_exceptions():
     handler = event_emitter.register.call_args[0][1]
     handler()
     assert session.user_agent_extra == ''
+
+
+def test_orchestrator_generates_session_id_on_operational_error():
+    class LockedConnection(sqlite3.Connection):
+        def execute(self, query, *parameters):
+            raise sqlite3.OperationalError('database is locked')
+
+    raw_conn = LockedConnection(':memory:', check_same_thread=False)
+    sweep_done = threading.Event()
+    try:
+        conn = CLISessionDatabaseConnection(raw_conn)
+        sweeper = CLISessionDatabaseSweeper(conn)
+        original_sweep = sweeper.sweep
+
+        def tracked_sweep(timestamp):
+            try:
+                original_sweep(timestamp)
+            finally:
+                sweep_done.set()
+
+        sweeper.sweep = tracked_sweep
+        orchestrator = CLISessionOrchestrator(
+            CLISessionGenerator(),
+            CLISessionDatabaseWriter(conn),
+            CLISessionDatabaseReader(conn),
+            sweeper,
+        )
+        session_id = orchestrator.session_id
+        assert isinstance(session_id, str)
+        assert len(session_id) == 12
+        assert sweep_done.wait(timeout=5)
+    finally:
+        raw_conn.close()
 
 
 def test_user_agent_extra_contains_installer_component():

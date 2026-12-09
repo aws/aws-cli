@@ -1,0 +1,167 @@
+[
+  {
+    "name": "required verification with both sends false is refused",
+    "config": {
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": true
+      },
+      "emailVerification": {
+        "sendOnSignUp": false,
+        "sendOnSignIn": false
+      }
+    },
+    "error": "emailAndPassword.requireEmailVerification is true, but emailVerification.sendOnSignUp and sendOnSignIn are both false, so new users would never get a verification link. Set one of them to true, or leave it unset."
+  },
+  {
+    "name": "sendOnSignIn true with password auth on and verification unset is refused",
+    "config": {
+      "emailAndPassword": {
+        "enabled": true
+      },
+      "emailVerification": {
+        "sendOnSignIn": true
+      }
+    },
+    "error": "emailVerification.sendOnSignIn applies only when emailAndPassword.enabled and requireEmailVerification are both true. Set them, or remove sendOnSignIn."
+  },
+  {
+    "name": "sendOnSignIn true with requireEmailVerification false is refused",
+    "config": {
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": false
+      },
+      "emailVerification": {
+        "sendOnSignUp": false,
+        "sendOnSignIn": true
+      }
+    },
+    "error": "emailVerification.sendOnSignIn applies only when emailAndPassword.enabled and requireEmailVerification are both true. Set them, or remove sendOnSignIn."
+  },
+  {
+    "name": "sendOnSignIn true with password auth off is refused",
+    "config": {
+      "emailAndPassword": {
+        "enabled": false,
+        "requireEmailVerification": true
+      },
+      "emailVerification": {
+        "sendOnSignIn": true
+      }
+    },
+    "error": "emailVerification.sendOnSignIn applies only when emailAndPassword.enabled and requireEmailVerification are both true. Set them, or remove sendOnSignIn."
+  },
+  {
+    "name": "sendOnSignIn true alone is refused",
+    "config": {
+      "emailVerification": {
+        "sendOnSignIn": true
+      }
+    },
+    "error": "emailVerification.sendOnSignIn applies only when emailAndPassword.enabled and requireEmailVerification are both true. Set them, or remove sendOnSignIn."
+  },
+  {
+    "name": "required verification with both sends unset is accepted (the defaults send the link)",
+    "config": {
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": true
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "required verification with only sendOnSignUp false is accepted (sign-in sends the link)",
+    "config": {
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": true
+      },
+      "emailVerification": {
+        "sendOnSignUp": false
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "required verification with only sendOnSignIn false is accepted (sign-up sends the link)",
+    "config": {
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": true
+      },
+      "emailVerification": {
+        "sendOnSignIn": false
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "required verification with sendOnSignUp true and sendOnSignIn false is accepted",
+    "config": {
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": true
+      },
+      "emailVerification": {
+        "sendOnSignUp": true,
+        "sendOnSignIn": false
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "required verification with sendOnSignIn true is accepted",
+    "config": {
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": true
+      },
+      "emailVerification": {
+        "sendOnSignIn": true
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "optional verification (sendOnSignUp true, nothing required) is accepted",
+    "config": {
+      "emailAndPassword": {
+        "enabled": true
+      },
+      "emailVerification": {
+        "sendOnSignUp": true
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "sendOnSignIn false without required verification is accepted (harmless)",
+    "config": {
+      "emailVerification": {
+        "sendOnSignIn": false
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "password auth off ignores requireEmailVerification, so both sends false is accepted",
+    "config": {
+      "emailAndPassword": {
+        "enabled": false,
+        "requireEmailVerification": true
+      },
+      "emailVerification": {
+        "sendOnSignUp": false,
+        "sendOnSignIn": false
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "an empty config is accepted",
+    "config": {},
+    "error": null
+  }
+]

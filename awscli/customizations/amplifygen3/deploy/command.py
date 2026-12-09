@@ -192,7 +192,9 @@ def check_backend_auth(config_data, config_path):
     The service reads ``backend.auth`` out of the uploaded amplify.jsonc
     and checks it only once the deployment runs, a minute or more after the
     app, its roles and the upload exist. This holds it to the same schema
-    first. An absent, null or empty block is the default auth config.
+    and the cross-member rules the service refuses it for
+    (``_auth_config_rules``) first. An absent, null or empty block is the
+    default auth config.
     """
     backend = (config_data or {}).get('backend')
     if not isinstance(backend, dict):
@@ -209,7 +211,7 @@ def check_backend_auth(config_data, config_path):
         )
         sys.stderr.flush()
         return
-    problems = auth_config_problems(auth)
+    problems = auth_config_problems(auth, to_service=True)
     if problems:
         raise ValidationError(
             f'backend.auth in {config_path} is not valid, so nothing was '

@@ -44,6 +44,9 @@ from collections import namedtuple
 from pathlib import Path
 
 from awscli.customizations.amplifygen3.config import _strip_jsonc_comments
+from awscli.customizations.amplifygen3.local._auth_config_rules import (
+    service_refusals,
+)
 
 DEFAULT_BACKEND_AUTH_FILENAME = "default-backend-auth.jsonc"
 AUTH_CONFIG_SCHEMA_FILENAME = "auth-config.schema.json"
@@ -165,7 +168,7 @@ def email_sign_in_settings(config):
     ]
 
 
-def validate_auth_config(path):
+def validate_auth_config(path, to_service=False):
     """Validate a JSONC auth config file (``backend.auth``'s shape) against the derived schema.
 
     Returns a list of human-readable problems, empty when the file is valid. A
@@ -175,6 +178,8 @@ def validate_auth_config(path):
     Each problem names the member by its path in the file and the rule it breaks,
     never the value: a pattern can guard a secret (``OAuthClientSecret`` takes only
     a ``${env:NAME}`` reference), and the value may be one pasted by mistake.
+
+    ``to_service`` as for ``auth_config_problems``.
     """
     if not path.is_file():
         return []
@@ -193,14 +198,20 @@ def validate_auth_config(path):
     except ValueError as e:
         return [f"not valid JSONC: {e}"]
 
-    return auth_config_problems(parsed)
+    return auth_config_problems(parsed, to_service=to_service)
 
 
-def auth_config_problems(config):
+def auth_config_problems(config, to_service=False):
     """Problems with a parsed auth config, as ``validate_auth_config`` words them.
 
     For a config read out of another document, such as ``backend.auth`` in
     ``amplify.jsonc``, which ``deploy`` checks before it uploads.
+
+    ``to_service`` is for a config the command sends to the service (``deploy``,
+    ``env create`` and ``env edit``): it is also held to the rules the service
+    refuses a deployment for (``_auth_config_rules.service_refusals``), in the
+    service's words. Those rules are the service's, not the local auth
+    server's, so ``local run`` does not apply them.
     """
     if not isinstance(config, dict):
         return [
@@ -214,6 +225,8 @@ def auth_config_problems(config):
     # service and the auth server: a passkey rpID must suffix every origin, so
     # origins spanning more than one host require an explicit plugins.passkey.rpId.
     problems.extend(_check_passkey_rp(config))
+    if to_service:
+        problems.extend(service_refusals(config))
     return problems
 
 

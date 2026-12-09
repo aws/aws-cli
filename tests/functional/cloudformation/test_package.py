@@ -24,7 +24,10 @@ from awscli.customizations.cloudformation.artifact_exporter import (
     Template,
     make_zip,
 )
-from awscli.customizations.cloudformation.yamlhelper import yaml_dump
+from awscli.customizations.cloudformation.yamlhelper import (
+    yaml_dump,
+    yaml_parse,
+)
 from awscli.testutils import skip_if_windows
 
 
@@ -99,3 +102,29 @@ def test_known_templates(input_template, output_template):
         '\nDiffers from expected template:\n'
         '%s' % (result, expected)
     )
+
+
+def test_package_escapes_non_ascii_characters(tmp_path):
+    template_content = (
+        "AWSTemplateFormatVersion: '2010-09-09'\n"
+        "Resources:\n"
+        "  Param:\n"
+        "    Type: AWS::SSM::Parameter\n"
+        "    Properties:\n"
+        "      Name: test\n"
+        "      Type: String\n"
+        "      Value:\n"
+        "        Fn::Sub:\n"
+        '          - "alert \\U0001F6A8 ok \\U0001F7E2"\n'
+        "          - {}\n"
+    )
+    template_path = tmp_path / 'template.yml'
+    template_path.write_text(template_content, encoding='ascii')
+
+    exported = Template(str(template_path), str(tmp_path), None).export()
+    result = yaml_dump(exported)
+
+    assert result.isascii()
+    assert '\\U0001F6A8' in result
+    assert '\\U0001F7E2' in result
+    assert yaml_parse(result) == yaml_parse(template_content)

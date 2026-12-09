@@ -87,6 +87,7 @@ def yaml_dump(dict_to_dump):
 
     yaml = ruamel.yaml.YAML(typ="safe", pure=True)
     yaml.default_flow_style = False
+    yaml.allow_unicode = False
     yaml.Emitter = SafeLineBreakEmitter
     yaml.Representer = FlattenAliasRepresenter
     _add_yaml_1_1_boolean_resolvers(yaml.Resolver)

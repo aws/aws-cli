@@ -219,3 +219,34 @@ class TestYaml(BaseYAMLTest):
             self.assertEqual(
                 yaml_dump(bool_as_string), "'%s'\n" % bool_as_string
             )
+
+    def test_yaml_dump_escapes_non_ascii_characters(self):
+        template = {
+            'Resources': {
+                'Param': {
+                    'Type': 'AWS::SSM::Parameter',
+                    'Properties': {
+                        'Value': {
+                            'Fn::Sub': [
+                                '{{ if eq .Status `firing` }}'
+                                '\U0001f6a8'
+                                '{{ else if eq .Status `resolved` }}'
+                                '\U0001f7e2'
+                                '{{ else }}'
+                                '\U0001f7e1'
+                                '{{ end }}\ncaf\xe9 \u2713',
+                                {},
+                            ]
+                        }
+                    },
+                }
+            }
+        }
+        dumped = yaml_dump(template)
+        self.assertTrue(dumped.isascii())
+        self.assertIn('\\U0001F6A8', dumped)
+        self.assertIn('\\U0001F7E2', dumped)
+        self.assertIn('\\U0001F7E1', dumped)
+        self.assertIn('\\xE9', dumped)
+        self.assertIn('\\u2713', dumped)
+        self.assertEqual(yaml_parse(dumped), template)

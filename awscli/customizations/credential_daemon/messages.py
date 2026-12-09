@@ -789,18 +789,34 @@ def keys_import_stopped(error, profile_name, imported, not_imported):
     return _KEYS_ERROR_TEXTS[error.code](error, tail)
 
 
+def keys_not_pointed(error, profile_name):
+    """aws configure stored ``profile_name``'s keys, but the config write
+    that points the profile at them failed with ``error``."""
+    return (
+        f'{_not_pointed(error, profile_name)} Fix that, then run this '
+        'command again.'
+    )
+
+
 def keys_import_not_pointed(error, profile_name, imported, not_imported):
     """aws configure import stored ``profile_name``'s keys, the first of
     ``not_imported``, but the config write that points the profile at them
     failed with ``error``. ``imported`` are the profiles done before it,
     which stay done."""
     rest = _import_rest(imported, not_imported)
+    return (
+        f'{_not_pointed(error, profile_name)} {rest} Fix that, then '
+        f'{_IMPORT_AGAIN}'
+    )
+
+
+def _not_pointed(error, profile_name):
     shown = strip_control_characters(profile_name)
     why = end_sentence(strip_control_characters(str(error)))
     return (
         f"The keys for profile '{shown}' are in the {CREDENTIAL_DAEMON}, "
         f"but the profile doesn't use them: it couldn't be pointed at "
-        f'them. {why} {rest} Fix that, then {_IMPORT_AGAIN}'
+        f'them. {why}'
     )
 
 

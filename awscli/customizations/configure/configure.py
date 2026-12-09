@@ -273,7 +273,16 @@ class ConfigureCommand(BasicCommand):
             if profile is not None:
                 section = profile_to_section(profile)
                 new_values['__section__'] = section
-            self._config_writer.update_config(new_values, config_filename)
+            try:
+                self._config_writer.update_config(new_values, config_filename)
+            except OSError as e:
+                # Only after a store in the credential daemon, or for a
+                # move back from it, is this a credential daemon error;
+                # else it's raised as before.
+                rc = self._keys.config_write_failed(saved, e)
+                if rc is None:
+                    raise
+                return rc
             rc = self._keys.after_write(saved)
             if keys_file is not None and not typed.temporary:
                 print_keys_install_hint(

@@ -33,9 +33,13 @@ from awscli.customizations.credential_daemon.storage.ask import (
 )
 from awscli.errorhandler import construct_cli_error_handlers_chain
 from tests import StubbedSession, mock
-from tests.utils.credential_daemon import KIND_IAM_USER
+from tests.utils.credential_daemon import (
+    DEFAULT_IAM_USER_PRINCIPAL,
+    KIND_IAM_USER,
+)
 from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
+    skip_if_root,
 )
 
 NEW_ID = 'AKIAIOSFODNN7EXAMPLE'
@@ -727,6 +731,65 @@ class TestInterrupted:
         assert_stored(fake)
         assert POINTER in read(home, 'config')
         assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+
+    @skip_if_root('root writes read-only files')
+    def test_a_failed_pointer_write_says_the_keys_are_stored(
+        self, fake, home, capsys
+    ):
+        config = '[profile dev]\ncredential_storage = daemon\n'
+        write(home, 'config', config)
+        (home / 'config').chmod(0o400)
+        try:
+            run = configure(fake, capsys, **new_pair())
+        finally:
+            (home / 'config').chmod(0o600)
+        assert run.rc == 253
+        assert run.out == ''
+        assert run.err == error(
+            "The keys for profile 'dev' are in the credential daemon, but "
+            "the profile doesn't use them: it couldn't be pointed at them. "
+            f"[Errno 13] Permission denied: '{home / 'config'}'. Fix that, "
+            'then run this command again.'
+        )
+        assert_stored(fake)
+        assert read(home, 'config') == config
+
+    @skip_if_root('root writes read-only files')
+    def test_a_failed_config_write_after_a_replace_is_as_before(
+        self, fake, home, capsys
+    ):
+        # The profile already points at the keys, so the error is the
+        # write's own.
+        fake.seed(
+            'keys.dev',
+            kind=KIND_IAM_USER,
+            tags=CLI_TAGS,
+            principal=DEFAULT_IAM_USER_PRINCIPAL,
+        )
+        write(home, 'config', '[profile dev]\n' + POINTER)
+        (home / 'config').chmod(0o400)
+        try:
+            run = configure(fake, capsys, **new_pair(output='json'))
+        finally:
+            (home / 'config').chmod(0o600)
+        assert run.rc == 255
+        assert 'credential daemon' not in run.err
+        assert '[Errno 13] Permission denied' in run.err
+
+    @skip_if_root('root writes read-only files')
+    def test_a_failed_config_write_for_files_is_as_before(
+        self, fake, home, capsys
+    ):
+        write(home, 'config', '[profile dev]\ncredential_storage = file\n')
+        (home / 'config').chmod(0o400)
+        try:
+            run = configure(fake, capsys, **new_pair(region='eu-west-1'))
+        finally:
+            (home / 'config').chmod(0o600)
+        assert run.rc == 255
+        assert 'credential daemon' not in run.err
+        assert '[Errno 13] Permission denied' in run.err
+        assert fake.calls == []
 
 
 ADMIN = (

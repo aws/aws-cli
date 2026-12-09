@@ -352,13 +352,18 @@ class TestStoreFails:
         assert_nothing_written(home)
 
     @pytest.mark.parametrize(
-        'error', [OSError('disk full'), KeyboardInterrupt()]
+        'error, raised',
+        [
+            # Said as keys stored that the profile doesn't use.
+            (OSError('disk full'), ConfigurationError),
+            (KeyboardInterrupt(), KeyboardInterrupt),
+        ],
     )
     def test_a_failed_config_write_leaves_the_stored_keys(
-        self, fake, home, capsys, error
+        self, fake, home, capsys, error, raised
     ):
         with fail_config_write(error):
-            with pytest.raises(type(error)):
+            with pytest.raises(raised):
                 configure(fake, answer=True, **new_keys())
         assert fake.credential('keys.ci') is not None
         methods = [m for m, _ in fake.calls]

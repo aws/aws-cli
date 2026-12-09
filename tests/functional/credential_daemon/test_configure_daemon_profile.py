@@ -53,6 +53,7 @@ from tests.utils.credential_daemon import (
 )
 from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
+    skip_if_root,
 )
 
 pytestmark = pytest.mark.usefixtures('no_metadata')
@@ -733,6 +734,57 @@ class TestMoveBackToFiles:
         assert POINTER in read(home, 'config')
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
+
+    @skip_if_root('root writes read-only files')
+    def test_a_read_only_config_file_keeps_the_copy_and_exits_1(
+        self, fake, home, capsys
+    ):
+        # aws configure's own config write fails after the keys went to
+        # ~/.aws/credentials: running it again with the same keys changes
+        # nothing, so the message says to remove credential_daemon instead.
+        config = read(home, 'config')
+        (home / 'config').chmod(0o444)
+        try:
+            run = configure(fake, capsys, **new_pair())
+        finally:
+            (home / 'config').chmod(0o644)
+        assert run.rc == 1
+        assert run.out == ''
+        assert run.err == (
+            "Profile 'dev' still uses keys.dev in the credential daemon, "
+            'which keeps it: [Errno 13] Permission denied: '
+            f"'{home / 'config'}'. The new keys are in the files. Once "
+            "that's fixed, remove credential_daemon = keys.dev from "
+            '~/.aws/config yourself; keys.dev stays in the credential '
+            'daemon.\n'
+        )
+        assert read(home, 'credentials') == NEW_KEYS_IN_FILES
+        assert read(home, 'config') == config
+        assert fake.credential('keys.dev') is not None
+        assert calls(fake, 'credential/remove') == []
+
+    @skip_if_root('root writes read-only files')
+    def test_a_read_only_config_file_names_a_token_left_too(
+        self, fake, home, capsys
+    ):
+        # aws configure leaves aws_security_token next to the new keys, so
+        # removing credential_daemon alone wouldn't give working keys: the
+        # message names the token.
+        write(home, 'credentials', '[dev]\naws_security_token = old\n')
+        (home / 'config').chmod(0o444)
+        try:
+            run = configure(fake, capsys, **new_pair())
+        finally:
+            (home / 'config').chmod(0o644)
+        assert run.rc == 1
+        assert run.err.startswith(
+            "Profile 'dev' still uses keys.dev in the credential daemon, "
+            'which keeps it: '
+        )
+        assert '~/.aws/credentials [dev] also has an old' in run.err
+        assert 'Permission denied' not in run.err
+        assert POINTER in read(home, 'config')
+        assert fake.credential('keys.dev') is not None
 
     def test_the_default_profile_in_profile_default_moves(
         self, fake, home, capsys

@@ -64,6 +64,7 @@ from awscli.customizations.credential_daemon.messages import (
     keys_import_temporary_move,
     keys_kept_error,
     keys_move_kept,
+    keys_not_pointed,
     keys_not_removed_error,
     keys_not_removed_from_daemon,
     keys_not_written_reason,
@@ -239,6 +240,47 @@ class TypedKeys(CredentialDaemonCommandSupport):
             apply.send(store, action, key_id, typed.secret, region)
         except KeysStoreError as e:
             raise ConfigurationError(keys_error(e, profile_name)) from e
+
+    def config_write_failed(self, saved, error):
+        """aws configure's config write failed with ``error`` (an
+        ``OSError``). Raises a ``ConfigurationError`` that names the keys
+        when they were just stored and the write would have pointed the
+        profile at them. For a move back to files, says the profile still
+        uses the credential daemon and returns 1, the exit code. Else
+        returns None, and the error is raised as before."""
+        if saved is not None and isinstance(saved.action, ToFiles):
+            # The new keys are already in ~/.aws/credentials, but
+            # credential_daemon is still there, so the profile still uses
+            # the stored copy. For example, with credential_storage = file
+            # and credential_daemon = keys.dev in a read-only
+            # ~/.aws/config: running aws configure again with the same keys
+            # would change nothing, as they're the current ones now, so
+            # the message says to remove credential_daemon by hand, and
+            # the command exits 1, as for a move whose own write of the
+            # config file fails (_move_back).
+            # When the keys didn't reach the credentials file the session
+            # reads, or an old token is left next to them, that reason is
+            # named instead, as _move_back names it.
+            facts = saved.facts
+            why, in_files = _not_in_files(facts, saved.typed, _NEW_KEYS)
+            config_file = (
+                facts.files[profile_keys.CONFIG_FILE] if in_files else None
+            )
+            _print_error(
+                keys_move_kept(
+                    facts.profile, saved.action.name, why or error, config_file
+                )
+            )
+            return 1
+        if saved is None or not isinstance(saved.action, Store):
+            # A replace: the profile already points at the keys. Files
+            # only: nothing is in the credential daemon that wasn't before.
+            return None
+        # For example, a read-only ~/.aws/config: keys.dev is stored, as
+        # documented in save(), and the next run replaces it.
+        raise ConfigurationError(
+            keys_not_pointed(error, saved.facts.profile)
+        ) from error
 
     def after_write(self, saved):
         """After the config write: the old keys' removal, and what the

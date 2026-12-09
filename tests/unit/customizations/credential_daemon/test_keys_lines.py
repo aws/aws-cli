@@ -16,6 +16,7 @@ from awscli.customizations.credential_daemon.messages import (
     keys_import_same_credential,
     keys_import_stopped,
     keys_move_kept,
+    keys_not_pointed,
     keys_not_removed_error,
 )
 from awscli.customizations.credential_daemon.storage import lines
@@ -267,6 +268,13 @@ class TestImportMessages:
             "Read-only file system. Imported: 'qa'. Not imported: 'dev' and "
             "'ci'. Fix that, then run this command again with a CSV of only "
             'the rows not imported.'
+        )
+
+    def test_not_pointed_after_aws_configure_stored_them(self):
+        assert keys_not_pointed(OSError('Read-only file system'), 'dev') == (
+            "The keys for profile 'dev' are in the credential daemon, but the "
+            "profile doesn't use them: it couldn't be pointed at them. "
+            'Read-only file system. Fix that, then run this command again.'
         )
 
     def test_files_failed(self):

@@ -1,0 +1,112 @@
+[
+  {
+    "category": "``healthlake``",
+    "description": "Updates documentation for AWS HealthLake backup and restore operations, adds a length constraint to the ProfileName parameter, and adds warnings to the TransformData documentation",
+    "type": "api-change"
+  },
+  {
+    "category": "``connect``",
+    "description": "This release updates the UpdateInstanceAttribute, DescribeInstanceAttribute, and ListInstanceAttributes APIs. You can use them to programmatically enable or disable recording of live screen monitoring sessions on the specified Amazon Connect Customer instance.",
+    "type": "api-change"
+  },
+  {
+    "category": "agent-toolkit",
+    "description": "``aws configure agent-toolkit`` now supports AWS MCP Server endpoint ``ca-central-1``.",
+    "type": "enhancement"
+  },
+  {
+    "category": "amplifygen3",
+    "description": "Fix ``deploy`` ending with an error when a status check is throttled while it waits for the deployment; retryable errors are now retried, so the command reports the deployment's real outcome.",
+    "type": "bugfix"
+  },
+  {
+    "category": "``elementalinference``",
+    "description": "Adds soccer and ice hockey as supported sports for play-by-play event clipping and fixture search. DeleteFeedPolicy can now return ConflictException.",
+    "type": "api-change"
+  },
+  {
+    "category": "``ec2``",
+    "description": "Adds support for applying your organization path as a stamp on your EC2 images (AMIs) and configuring organization paths as ImageProviders in Allowed AMIs",
+    "type": "api-change"
+  },
+  {
+    "category": "``lambda``",
+    "description": "Adds the CreateLayer, GetLayer, UpdateLayer, and DeleteLayer APIs to manage Lambda layers as resources. You can tag layers and use tags for attribute-based access control (ABAC) on layers and layer versions. ListLayers now supports filtering by layer state.",
+    "type": "api-change"
+  },
+  {
+    "category": "``agent-registry``",
+    "description": "Minor formatting changes, no functional change",
+    "type": "api-change"
+  },
+  {
+    "category": "``mediatailor``",
+    "description": "AWS Elemental MediaTailor - Channel assembly programs can now optionally emit SCTE-35 program start (0x10) and program end (0x11) markers in HLS and DASH output. Set Scte35Markers with ProgramStartEndMarkers on CreateProgram, UpdateProgram, or an AlternateMedia item to turn the markers on.",
+    "type": "api-change"
+  },
+  {
+    "category": "``mailmanager``",
+    "description": "Amazon SES Mail Manager now supports the Reply rule action. Use it in a rule set to send replies that an AWS Lambda function or an Amazon Bedrock AgentCore Harness generates. GetArchiveMessage now also returns the conversation thread of an archived message.",
+    "type": "api-change"
+  },
+  {
+    "category": "``sesv2``",
+    "description": "Amazon SES now supports message threading for conversational email. Use the new MessageThreading option in TrackingOptions of CreateConfigurationSet and UpdateConfigurationSet to add a unique Reply-To address to your emails and route replies to a Mail Manager rule set.",
+    "type": "api-change"
+  },
+  {
+    "category": "``iotsitewise``",
+    "description": "Adds RedrivePipelineExecution to resume a failed Scenario Discovery pipeline execution by re-running only failed compute nodes, DeletePipelineExecutionArtifacts to delete retained artifacts, and artifact retention configuration on pipelines and executions.",
+    "type": "api-change"
+  },
+  {
+    "category": "Loaders",
+    "description": "Support for loading gzip compressed model files.",
+    "type": "enhancement"
+  },
+  {
+    "category": "amplifygen3",
+    "description": "Fix the ``--firewall-web-acl`` help of ``amplifygen3 app edit``, which listed only ``wafv2:AssociateWebACL`` or ``wafv2:DisassociateWebACL`` as the permissions needed. It now also lists ``amplifygen3:AssociateWebACL`` or ``amplifygen3:DisassociateWebACL``, and ``wafv2:GetPermissionPolicy`` and ``wafv2:PutPermissionPolicy`` on the web ACL, so an IAM policy written from it is not denied.",
+    "type": "bugfix"
+  },
+  {
+    "category": "``security-ir``",
+    "description": "Adds additional response fields to GetFindingMetrics API to support more accurate lifecycle metrics.",
+    "type": "api-change"
+  },
+  {
+    "category": "``cloudformation``",
+    "description": "Adds the PutTypePolicy, GetTypePolicy, and DeleteTypePolicy APIs. An AWS Organizations management account can use them to share a private CloudFormation resource type with accounts and organizational units in its organization.",
+    "type": "api-change"
+  },
+  {
+    "category": "``datazone``",
+    "description": "Adds subscribedLocation (account ID and Region) support for identity-based subscriptions. Adds defaultSubscribedLocation to CreateSubscriptionRequest and subscribedLocation to CreateSubscriptionGrant, and returns them in the subscription, subscription request, and subscription grant APIs.",
+    "type": "api-change"
+  },
+  {
+    "category": "``elbv2``",
+    "description": "Update documentation for ELB SslPolicies",
+    "type": "api-change"
+  },
+  {
+    "category": "amplifygen3",
+    "description": "Fixes `#11066 <https://github.com/aws/aws-cli/issues/11066>`__. Database commands mint their AWS Sign-In token in the configured Region (``--region``, else the environment or profile) instead of always us-east-2, so they work in accounts restricted to one Region.",
+    "type": "bugfix"
+  },
+  {
+    "category": "``agent-registry-control``",
+    "description": "Minor formatting changes, no functional difference",
+    "type": "api-change"
+  },
+  {
+    "category": "``eks``",
+    "description": "Adds support for worker node Certificate Authorities (CA) cluster insights.",
+    "type": "api-change"
+  },
+  {
+    "category": "amplifygen3",
+    "description": "Fix ``amplifygen3 deploy`` suggesting ``logs get`` when its check of the site URL after a successful deploy got no response at all. It now says the deployment succeeded and suggests checking the URL in a browser or with ``curl -I``. A URL that answered with an error status still points to ``logs get``.",
+    "type": "bugfix"
+  }
+]

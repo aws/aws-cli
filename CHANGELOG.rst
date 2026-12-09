@@ -2,6 +2,33 @@
 CHANGELOG
 =========
 
+2.43.6
+======
+
+* api-change:``healthlake``: Updates documentation for AWS HealthLake backup and restore operations, adds a length constraint to the ProfileName parameter, and adds warnings to the TransformData documentation
+* api-change:``connect``: This release updates the UpdateInstanceAttribute, DescribeInstanceAttribute, and ListInstanceAttributes APIs. You can use them to programmatically enable or disable recording of live screen monitoring sessions on the specified Amazon Connect Customer instance.
+* enhancement:agent-toolkit: ``aws configure agent-toolkit`` now supports AWS MCP Server endpoint ``ca-central-1``.
+* bugfix:amplifygen3: Fix ``deploy`` ending with an error when a status check is throttled while it waits for the deployment; retryable errors are now retried, so the command reports the deployment's real outcome.
+* api-change:``elementalinference``: Adds soccer and ice hockey as supported sports for play-by-play event clipping and fixture search. DeleteFeedPolicy can now return ConflictException.
+* api-change:``ec2``: Adds support for applying your organization path as a stamp on your EC2 images (AMIs) and configuring organization paths as ImageProviders in Allowed AMIs
+* api-change:``lambda``: Adds the CreateLayer, GetLayer, UpdateLayer, and DeleteLayer APIs to manage Lambda layers as resources. You can tag layers and use tags for attribute-based access control (ABAC) on layers and layer versions. ListLayers now supports filtering by layer state.
+* api-change:``agent-registry``: Minor formatting changes, no functional change
+* api-change:``mediatailor``: AWS Elemental MediaTailor - Channel assembly programs can now optionally emit SCTE-35 program start (0x10) and program end (0x11) markers in HLS and DASH output. Set Scte35Markers with ProgramStartEndMarkers on CreateProgram, UpdateProgram, or an AlternateMedia item to turn the markers on.
+* api-change:``mailmanager``: Amazon SES Mail Manager now supports the Reply rule action. Use it in a rule set to send replies that an AWS Lambda function or an Amazon Bedrock AgentCore Harness generates. GetArchiveMessage now also returns the conversation thread of an archived message.
+* api-change:``sesv2``: Amazon SES now supports message threading for conversational email. Use the new MessageThreading option in TrackingOptions of CreateConfigurationSet and UpdateConfigurationSet to add a unique Reply-To address to your emails and route replies to a Mail Manager rule set.
+* api-change:``iotsitewise``: Adds RedrivePipelineExecution to resume a failed Scenario Discovery pipeline execution by re-running only failed compute nodes, DeletePipelineExecutionArtifacts to delete retained artifacts, and artifact retention configuration on pipelines and executions.
+* enhancement:Loaders: Support for loading gzip compressed model files.
+* bugfix:amplifygen3: Fix the ``--firewall-web-acl`` help of ``amplifygen3 app edit``, which listed only ``wafv2:AssociateWebACL`` or ``wafv2:DisassociateWebACL`` as the permissions needed. It now also lists ``amplifygen3:AssociateWebACL`` or ``amplifygen3:DisassociateWebACL``, and ``wafv2:GetPermissionPolicy`` and ``wafv2:PutPermissionPolicy`` on the web ACL, so an IAM policy written from it is not denied.
+* api-change:``security-ir``: Adds additional response fields to GetFindingMetrics API to support more accurate lifecycle metrics.
+* api-change:``cloudformation``: Adds the PutTypePolicy, GetTypePolicy, and DeleteTypePolicy APIs. An AWS Organizations management account can use them to share a private CloudFormation resource type with accounts and organizational units in its organization.
+* api-change:``datazone``: Adds subscribedLocation (account ID and Region) support for identity-based subscriptions. Adds defaultSubscribedLocation to CreateSubscriptionRequest and subscribedLocation to CreateSubscriptionGrant, and returns them in the subscription, subscription request, and subscription grant APIs.
+* api-change:``elbv2``: Update documentation for ELB SslPolicies
+* bugfix:amplifygen3: Fixes `#11066 <https://github.com/aws/aws-cli/issues/11066>`__. Database commands mint their AWS Sign-In token in the configured Region (``--region``, else the environment or profile) instead of always us-east-2, so they work in accounts restricted to one Region.
+* api-change:``agent-registry-control``: Minor formatting changes, no functional difference
+* api-change:``eks``: Adds support for worker node Certificate Authorities (CA) cluster insights.
+* bugfix:amplifygen3: Fix ``amplifygen3 deploy`` suggesting ``logs get`` when its check of the site URL after a successful deploy got no response at all. It now says the deployment succeeded and suggests checking the URL in a browser or with ``curl -I``. A URL that answered with an error status still points to ``logs get``.
+
+
 2.43.5
 ======
 

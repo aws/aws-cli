@@ -34,6 +34,8 @@ from awscli.customizations.amplifygen3.config import (
 )
 from awscli.customizations.amplifygen3.deploy.command import (
     _CLI_DEPLOYMENT_DESCRIPTION,
+    NEW_BACKEND_DEFAULT_AUTH,
+    STORED_AUTH_REPLACED,
     DeployCommand,
     DeploymentCommand,
 )
@@ -55,6 +57,9 @@ from awscli.customizations.amplifygen3.exit_codes import (
     PARAM_VALIDATION_ERROR_RC,
     SERVICE_NOT_FOUND_RC,
     SERVICE_THROTTLED_RC,
+)
+from awscli.customizations.amplifygen3.local._auth_config import (
+    PASSWORD_SIGN_IN_OFF,
 )
 
 _APP = 'my-app'
@@ -5579,14 +5584,27 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
     """A deploy refuses a backend.auth that breaks the schema before it creates,
     writes or uploads anything, instead of failing in the cloud after the build."""
 
-    def _deploy(self, auth, app_exists=True, **arg_overrides):
+    def _deploy(
+        self,
+        auth,
+        app_exists=True,
+        app_dict=None,
+        env_config=None,
+        stored_env=None,
+        **arg_overrides,
+    ):
         cmd, _ = _make_command()
         config = {
             'name': _APP,
             'backend': {'auth': auth},
             'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
         }
+        if env_config is not None:
+            config['env'] = env_config
         with _PatchContext(app_exists=app_exists, config_data=config) as ctx:
+            if app_dict is not None:
+                ctx.mock_api.get_app.return_value = app_dict
+            ctx.mock_api.get_environment.return_value = stored_env or {}
             with patch('sys.stdout', new_callable=StringIO):
                 try:
                     result = cmd._deploy(
@@ -5643,9 +5661,214 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
         self.assertIn('Warning: backend.auth in ', stderr.getvalue())
         self.assertIn('sets nothing', stderr.getvalue())
         with patch('sys.stderr', new_callable=StringIO) as stderr:
-            _, error = self._deploy(None)
+            _, error = self._deploy(None, app_dict=_BACKEND_APP)
         self.assertIsNone(error)
         self.assertNotIn('appName', stderr.getvalue())
+
+    def test_a_new_backend_with_no_auth_warns_that_users_see_app(self):
+        # A new backend starts on the default settings, which name the app
+        # "App": for an app this deploy creates, and for an existing app that
+        # gets its first backend.
+        for app_exists in (False, True):
+            with self.subTest(app_exists=app_exists):
+                with patch('sys.stderr', new_callable=StringIO) as stderr:
+                    _, error = self._deploy(None, app_exists=app_exists)
+                self.assertIsNone(error)
+                self.assertIn(
+                    f'Warning: amplify.jsonc {NEW_BACKEND_DEFAULT_AUTH}',
+                    stderr.getvalue(),
+                )
+
+    def test_a_new_backend_with_auth_for_its_environment_does_not_warn(self):
+        env_config = {
+            _ENV: {
+                'backend': {
+                    'auth': {
+                        'appName': 'Acme Notes',
+                        'emailAndPassword': {'enabled': True},
+                    }
+                }
+            }
+        }
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                None, app_exists=False, env_config=env_config
+            )
+        self.assertIsNone(error)
+        self.assertNotIn(NEW_BACKEND_DEFAULT_AUTH, stderr.getvalue())
+
+    def test_a_new_backend_with_a_named_auth_does_not_warn(self):
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                {
+                    'appName': 'Acme Notes',
+                    'emailAndPassword': {'enabled': True},
+                },
+                app_exists=False,
+            )
+        self.assertIsNone(error)
+        self.assertEqual(stderr.getvalue(), '')
+
+    def test_a_password_block_without_enabled_deploys_with_a_warning(self):
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                {
+                    'appName': 'Acme Notes',
+                    'emailAndPassword': {'minPasswordLength': 10},
+                }
+            )
+        self.assertIsNone(error)
+        self.assertIn(
+            f'Warning: backend.auth in amplify.jsonc {PASSWORD_SIGN_IN_OFF}',
+            stderr.getvalue(),
+        )
+
+    def test_an_env_auth_for_its_environment_is_warned_about(self):
+        # env.<env>.backend.auth replaces the root block for that environment.
+        env_config = {
+            _ENV: {
+                'backend': {
+                    'auth': {
+                        'appName': 'Acme Notes',
+                        'emailAndPassword': {'minPasswordLength': 10},
+                    }
+                }
+            },
+            'other': {'backend': {'auth': {'emailAndPassword': {}}}},
+        }
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                {
+                    'appName': 'Acme Notes',
+                    'emailAndPassword': {'enabled': True},
+                },
+                env_config=env_config,
+            )
+        self.assertIsNone(error)
+        self.assertEqual(
+            stderr.getvalue(),
+            f'Warning: env.{_ENV}.backend.auth in amplify.jsonc '
+            f'{PASSWORD_SIGN_IN_OFF}\n',
+        )
+
+    def test_an_env_that_is_not_an_object_deploys(self):
+        for env_config in (['dev'], 'dev'):
+            with self.subTest(env_config=env_config):
+                _, error = self._deploy(
+                    None, app_exists=False, env_config=env_config
+                )
+                self.assertIsNone(error)
+
+    def test_a_root_auth_replaced_by_an_env_auth_is_not_warned_about(self):
+        # The root block is not what this environment runs, so only the
+        # env-level one gets the warnings.
+        env_config = {
+            _ENV: {
+                'backend': {
+                    'auth': {
+                        'appName': 'Acme Notes',
+                        'emailAndPassword': {'enabled': True},
+                    }
+                }
+            }
+        }
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy({}, env_config=env_config)
+        self.assertIsNone(error)
+        self.assertEqual(stderr.getvalue(), '')
+
+    def test_a_root_auth_replaced_by_an_env_auth_is_still_validated(self):
+        env_config = {_ENV: {'backend': {'auth': {'appName': 'Acme Notes'}}}}
+        _, error = self._deploy({'appName': 7}, env_config=env_config)
+        self.assertIsInstance(error, ValidationError)
+        self.assertIn('backend.auth', str(error))
+
+    def test_an_auth_that_replaces_a_different_stored_one_warns(self):
+        auth = {'appName': 'Acme Notes', 'emailAndPassword': {'enabled': True}}
+        stored = {
+            'Backend': {
+                'Auth': json.dumps(
+                    {'appName': 'Acme', 'emailAndPassword': {'enabled': True}}
+                )
+            }
+        }
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                auth, app_dict=_BACKEND_APP, stored_env=stored
+            )
+        self.assertIsNone(error)
+        self.assertIn(
+            'Warning: backend.auth in amplify.jsonc '
+            + STORED_AUTH_REPLACED.format(environment=_ENV),
+            stderr.getvalue(),
+        )
+
+    def test_an_env_auth_that_replaces_a_different_stored_one_names_it(self):
+        env_config = {
+            _ENV: {
+                'backend': {
+                    'auth': {
+                        'appName': 'Acme Notes',
+                        'emailAndPassword': {'enabled': True},
+                    }
+                }
+            }
+        }
+        stored = {'Backend': {'Auth': '{"appName": "Acme"}'}}
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                None,
+                app_dict=_BACKEND_APP,
+                env_config=env_config,
+                stored_env=stored,
+            )
+        self.assertIsNone(error)
+        self.assertIn(
+            f'Warning: env.{_ENV}.backend.auth in amplify.jsonc replaces',
+            stderr.getvalue(),
+        )
+
+    def test_an_auth_that_matches_the_stored_one_does_not_warn(self):
+        auth = {'appName': 'Acme Notes', 'emailAndPassword': {'enabled': True}}
+        for stored in (
+            {'Backend': {'Auth': json.dumps(auth)}},
+            {'Backend': {}},
+            {'Backend': {'Auth': 'not json'}},
+            {},
+        ):
+            with self.subTest(stored=stored):
+                with patch('sys.stderr', new_callable=StringIO) as stderr:
+                    _, error = self._deploy(
+                        auth, app_dict=_BACKEND_APP, stored_env=stored
+                    )
+                self.assertIsNone(error)
+                self.assertEqual(stderr.getvalue(), '')
+
+    def test_a_failed_read_of_the_stored_auth_does_not_warn(self):
+        auth = {'appName': 'Acme Notes', 'emailAndPassword': {'enabled': True}}
+        cmd, _ = _make_command()
+        config = {
+            'name': _APP,
+            'backend': {'auth': auth},
+            'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
+        }
+        with _PatchContext(config_data=config) as ctx:
+            ctx.mock_api.get_app.return_value = _BACKEND_APP
+            ctx.mock_api.get_environment.side_effect = RuntimeError('boom')
+            with (
+                patch('sys.stdout', new_callable=StringIO),
+                patch('sys.stderr', new_callable=StringIO) as stderr,
+            ):
+                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        self.assertNotIn('replaces the auth config', stderr.getvalue())
+
+    def test_the_default_app_name_deploys_with_a_warning(self):
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                {'appName': 'App', 'emailAndPassword': {'enabled': True}}
+            )
+        self.assertIsNone(error)
+        self.assertIn('sets appName to "App"', stderr.getvalue())
 
     def test_an_auth_without_an_app_name_deploys_with_a_warning(self):
         with patch('sys.stderr', new_callable=StringIO) as stderr:

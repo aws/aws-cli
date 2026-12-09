@@ -128,7 +128,7 @@ from awscli.customizations.amplifygen3.logs.s3_buckets import (
     prompt_for_buckets,
 )
 from awscli.customizations.amplifygen3.local._auth_config import (
-    app_name_warning,
+    auth_config_warnings,
     load_auth_config,
     validate_auth_config,
 )
@@ -202,10 +202,11 @@ def _validate_auth_config_path(value):
             f'--auth-config: {path} is not a valid auth config:\n{detail}'
         )
     # An empty file sets the environment's auth config to the default settings.
-    warning = app_name_warning(load_auth_config(path), default_applies=True)
-    if warning:
+    for warning in auth_config_warnings(
+        load_auth_config(path), default_applies=True
+    ):
         sys.stderr.write(f'Warning: --auth-config {path} {warning}\n')
-        sys.stderr.flush()
+    sys.stderr.flush()
     return str(path)
 
 

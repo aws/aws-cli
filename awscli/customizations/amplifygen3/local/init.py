@@ -94,6 +94,11 @@ from awscli.customizations.amplifygen3.framework import (
     prebuilt_deploy_command,
     static_build_directories,
 )
+from awscli.customizations.amplifygen3.local._auth_config import (
+    auth_config_problems,
+    default_auth_config,
+    parse_auth_config_text,
+)
 from awscli.customizations.amplifygen3.local._shared import (
     ensure_db_password,
     ensure_secrets_gitignored,
@@ -138,6 +143,30 @@ DEFAULT_CONFIG_FILENAME = 'amplify.jsonc'
 #
 # The local backend ignores this block; its source of truth is migrations/.
 BACKEND_BLOCK = {}
+
+
+def _new_backend_block(name):
+    """The ``backend`` block a new app starts with: ``BACKEND_BLOCK`` with a
+    ``backend.auth`` that is the default auth settings
+    (:func:`default_auth_config`) with ``appName`` set to *name*.
+
+    Without a ``backend.auth`` the backend runs the default auth settings,
+    which show users "App" as the app's name. Reading the default here keeps
+    the block in step with it, so the app signs in as it would on the
+    default. A *name* the ``appName`` schema refuses (under 3 or over 64
+    characters, not printable ASCII, or holding ``:``) is left out, and
+    ``local run`` and ``deploy`` warn that users see "App".
+
+    ``backend.auth`` is per-environment and never reaches ``CreateApp``
+    (:func:`config.backend_request`), so the block still asks only for a
+    backend with its defaults there.
+    """
+    auth = parse_auth_config_text(default_auth_config())
+    auth.pop('appName', None)
+    if not auth_config_problems({'appName': name}):
+        auth = {'appName': name, **auth}
+    return {**copy.deepcopy(BACKEND_BLOCK), 'auth': auth}
+
 
 # The client SDK packages a backend project's app code imports, installed by
 # init so a developer does not add them by hand. auth-js and postgrest-js are
@@ -911,11 +940,14 @@ def cmd_init(args, out, headline=None):
     deploy_block = _resolve_deploy_block(
         existing, commented, project_root, out, backend_active
     )
-    backend_block = (
-        existing.get('backend')
-        or commented.get('backend')
-        or copy.deepcopy(BACKEND_BLOCK)
-    )
+    # A block already in the file, active or commented, is kept as written,
+    # an empty one included: only a project without one gets the new block.
+    if existing.get('backend') is not None:
+        backend_block = existing['backend']
+    elif commented.get('backend') is not None:
+        backend_block = commented['backend']
+    else:
+        backend_block = _new_backend_block(name)
 
     config_status = 'updated' if exists(config_path) else 'created'
     rendered = _render_amplify_jsonc(

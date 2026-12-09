@@ -438,11 +438,23 @@ def _same_json(a, b):
     return isinstance(a, bool) == isinstance(b, bool) and a == b
 
 
+# The display name the auth server shows when a config names none, and the shipped default's
+# value.
+DEFAULT_APP_NAME = "App"
+
+
 # The warning for an auth config that names no app: the service accepts it and shows "App", so the
 # CLI only recommends a name, as the console does.
 APP_NAME_NOT_SET = (
     'sets no appName, so your users see "App" on the sign-in pages and in auth email. '
     'Set appName to a friendly app name (recommended).'
+)
+
+
+# The warning for an auth config that names the app "App", the shipped default's placeholder.
+APP_NAME_IS_DEFAULT = (
+    'sets appName to "App", the default, so your users see "App" on the sign-in pages and in '
+    'auth email. Set appName to a friendly app name (recommended).'
 )
 
 
@@ -455,16 +467,91 @@ APP_NAME_DEFAULT_CONFIG = (
 )
 
 
+# The warning for an emailAndPassword block with no "enabled": password sign-in is on only when
+# it is true, so the block's other settings apply to nothing. An explicit false is a choice and
+# is not warned about.
+PASSWORD_SIGN_IN_OFF = (
+    'has an emailAndPassword block without "enabled": true, so email and password sign-in is '
+    'off: sign-up answers EMAIL_PASSWORD_SIGN_UP_DISABLED and sign-in EMAIL_PASSWORD_DISABLED. '
+    'Add "enabled": true to emailAndPassword to turn it on.'
+)
+NO_SIGN_IN_METHOD = (
+    'turns on no sign-in method (no emailAndPassword, social provider or enabled sign-in '
+    'plugin), so no one can sign in: sign-up answers EMAIL_PASSWORD_SIGN_UP_DISABLED and '
+    'sign-in EMAIL_PASSWORD_DISABLED. Add "emailAndPassword": {"enabled": true} to turn on '
+    'email and password sign-in.'
+)
+# The plugins that sign a user in and are registered only when their block sets
+# "enabled": true. genericOAuth is on when it lists a provider; twoFactor is left out, as it
+# only adds a step to another method.
+SIGN_IN_PLUGINS = ("magicLink", "emailOtp", "passkey")
+
+
+def _sets_sign_in_method(config):
+    """Whether ``config`` (a non-empty parsed auth config) turns on a way to sign in: an
+    ``emailAndPassword`` block (an explicit ``"enabled": false`` is a choice, so it counts),
+    a social provider, a ``genericOAuth`` provider, or a sign-in plugin with
+    ``"enabled": true``. A config that sets anything replaces the default whole, so one that
+    sets none of these has no way in."""
+    if "emailAndPassword" in config:
+        return True
+    social = config.get("socialProviders")
+    if isinstance(social, dict) and social:
+        return True
+    plugins = config.get("plugins")
+    if not isinstance(plugins, dict):
+        return False
+    generic = plugins.get("genericOAuth")
+    if isinstance(generic, dict) and generic.get("providers"):
+        return True
+    return any(
+        isinstance(plugins.get(name), dict)
+        and plugins[name].get("enabled") is True
+        for name in SIGN_IN_PLUGINS
+    )
+
+
 def app_name_warning(config, default_applies=False):
-    """``APP_NAME_NOT_SET`` when ``config`` (a parsed auth config) has settings but no ``appName``.
-    For no config or an empty one, ``APP_NAME_DEFAULT_CONFIG`` when ``default_applies`` (the
-    caller boots or deploys the default auth settings for it), else None: a deploy with no
-    ``backend.auth`` keeps the environment's current settings, so it is not warned about."""
+    """The warning for a config whose users would see "App": ``APP_NAME_NOT_SET`` when
+    ``config`` (a parsed auth config) has settings but no ``appName``, ``APP_NAME_IS_DEFAULT``
+    when its ``appName`` is "App". For no config or an empty one, ``APP_NAME_DEFAULT_CONFIG``
+    when ``default_applies`` (the caller boots or deploys the default auth settings for it),
+    else None: a deploy with no ``backend.auth`` keeps the environment's current settings, so
+    it is not warned about."""
     if config is None or config == {}:
         return APP_NAME_DEFAULT_CONFIG if default_applies else None
-    if isinstance(config, dict) and "appName" not in config:
+    if not isinstance(config, dict):
+        return None
+    if "appName" not in config:
         return APP_NAME_NOT_SET
+    if config["appName"] == DEFAULT_APP_NAME:
+        return APP_NAME_IS_DEFAULT
     return None
+
+
+def password_sign_in_warning(config):
+    """``PASSWORD_SIGN_IN_OFF`` when ``config`` (a parsed auth config) has an
+    ``emailAndPassword`` object with no ``enabled`` member, ``NO_SIGN_IN_METHOD`` when it has
+    settings but turns on no way to sign in (``_sets_sign_in_method``), else None. An empty
+    config gets the default, which has password sign-in on."""
+    if not isinstance(config, dict) or not config:
+        return None
+    block = config.get("emailAndPassword")
+    if isinstance(block, dict) and "enabled" not in block:
+        return PASSWORD_SIGN_IN_OFF
+    if not _sets_sign_in_method(config):
+        return NO_SIGN_IN_METHOD
+    return None
+
+
+def auth_config_warnings(config, default_applies=False):
+    """Every warning for ``config``, a parsed auth config the caller found valid, in the order
+    to print them. ``default_applies`` is as for :func:`app_name_warning`."""
+    warnings = (
+        app_name_warning(config, default_applies=default_applies),
+        password_sign_in_warning(config),
+    )
+    return [warning for warning in warnings if warning]
 
 
 def _error_location(error):

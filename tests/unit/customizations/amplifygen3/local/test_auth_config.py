@@ -31,10 +31,15 @@ from unittest.mock import patch
 from awscli.customizations.amplifygen3.local import _auth_config
 from awscli.customizations.amplifygen3.local._auth_config import (
     APP_NAME_DEFAULT_CONFIG,
+    APP_NAME_IS_DEFAULT,
     APP_NAME_NOT_SET,
+    NO_SIGN_IN_METHOD,
+    PASSWORD_SIGN_IN_OFF,
     app_name_warning,
     auth_config_schema,
+    auth_config_warnings,
     default_auth_config,
+    password_sign_in_warning,
     validate_auth_config,
 )
 from awscli.customizations.amplifygen3.local._shared import _secret_ref_regex
@@ -205,6 +210,124 @@ class TestRecommendsTheAppName(unittest.TestCase):
             app_name_warning({'appName': 'Acme Notes'}, default_applies=True)
         )
 
+    def test_the_default_app_name_set_outright_is_warned_about(self):
+        # The shipped default's placeholder, copied into a config, still shows
+        # users "App".
+        for default_applies in (False, True):
+            with self.subTest(default_applies=default_applies):
+                self.assertEqual(
+                    app_name_warning(
+                        {
+                            'appName': 'App',
+                            'emailAndPassword': {'enabled': True},
+                        },
+                        default_applies=default_applies,
+                    ),
+                    APP_NAME_IS_DEFAULT,
+                )
+        self.assertIn('sets appName to "App"', APP_NAME_IS_DEFAULT)
+        # Only the exact placeholder: a name that contains it is the user's.
+        self.assertIsNone(app_name_warning({'appName': 'App Store Notes'}))
+
+
+class TestPasswordSignInWarning(unittest.TestCase):
+    """An emailAndPassword block without "enabled": true turns password
+    sign-in off, which the service accepts, so the CLI warns."""
+
+    def test_a_block_without_enabled_is_warned_about(self):
+        config = {
+            'appName': 'Acme Notes',
+            'emailAndPassword': {'minPasswordLength': 10},
+        }
+        self.assertEqual(_validate(config), [])
+        self.assertEqual(auth_config_warnings(config), [PASSWORD_SIGN_IN_OFF])
+        for code in (
+            'EMAIL_PASSWORD_SIGN_UP_DISABLED',
+            'EMAIL_PASSWORD_DISABLED',
+            '"enabled": true',
+        ):
+            self.assertIn(code, PASSWORD_SIGN_IN_OFF)
+
+    def test_an_empty_block_is_warned_about(self):
+        self.assertEqual(
+            auth_config_warnings(
+                {'appName': 'Acme Notes', 'emailAndPassword': {}}
+            ),
+            [PASSWORD_SIGN_IN_OFF],
+        )
+
+    def test_enabled_either_way_or_no_block_is_not_warned_about(self):
+        # An explicit false is a choice: another sign-in method, say.
+        for config in (
+            {'appName': 'Acme Notes', 'emailAndPassword': {'enabled': True}},
+            {'appName': 'Acme Notes', 'emailAndPassword': {'enabled': False}},
+            {
+                'appName': 'Acme Notes',
+                'plugins': {'magicLink': {'enabled': True}},
+            },
+            {},
+            None,
+        ):
+            with self.subTest(config=config):
+                self.assertEqual(auth_config_warnings(config), [])
+
+    def test_a_config_with_no_sign_in_method_is_warned_about(self):
+        # A config that sets anything replaces the default whole, so one with only
+        # an appName has no way to sign in.
+        config = {'appName': 'Acme Notes', 'session': {'expiresIn': 3600}}
+        self.assertEqual(_validate(config), [])
+        self.assertEqual(auth_config_warnings(config), [NO_SIGN_IN_METHOD])
+        self.assertIn(
+            '"emailAndPassword": {"enabled": true}', NO_SIGN_IN_METHOD
+        )
+
+    def test_a_social_provider_or_an_enabled_sign_in_plugin_is_a_sign_in_method(
+        self,
+    ):
+        for extra in (
+            {'socialProviders': {'google': {'clientId': 'a'}}},
+            {'plugins': {'magicLink': {'enabled': True}}},
+            {'plugins': {'emailOtp': {'enabled': True}}},
+            {'plugins': {'passkey': {'enabled': True}}},
+            {
+                'plugins': {
+                    'genericOAuth': {'providers': [{'providerId': 'acme'}]}
+                }
+            },
+            {'emailAndPassword': {'enabled': False}},
+        ):
+            with self.subTest(extra=extra):
+                self.assertIsNone(
+                    password_sign_in_warning(
+                        {'appName': 'Acme Notes', **extra}
+                    )
+                )
+
+    def test_plugins_or_providers_that_sign_no_one_in_are_warned_about(self):
+        # Each plugin is registered only with "enabled": true (genericOAuth
+        # with a provider), and twoFactor only adds a step to another method.
+        for extra in (
+            {'socialProviders': {}},
+            {'plugins': {}},
+            {'plugins': {'magicLink': {}}},
+            {'plugins': {'magicLink': {'enabled': False}}},
+            {'plugins': {'twoFactor': {'enabled': True}}},
+            {'plugins': {'genericOAuth': {'providers': []}}},
+        ):
+            with self.subTest(extra=extra):
+                self.assertEqual(
+                    password_sign_in_warning(
+                        {'appName': 'Acme Notes', **extra}
+                    ),
+                    NO_SIGN_IN_METHOD,
+                )
+
+    def test_both_warnings_are_given_in_order(self):
+        self.assertEqual(
+            auth_config_warnings({'emailAndPassword': {}}),
+            [APP_NAME_NOT_SET, PASSWORD_SIGN_IN_OFF],
+        )
+
 
 class TestLocalRunWarnsWhenTheDefaultNamesTheApp(unittest.TestCase):
     """`local run` boots the default auth settings for no or an empty backend.auth, so it warns."""
@@ -237,6 +360,11 @@ class TestLocalRunWarnsWhenTheDefaultNamesTheApp(unittest.TestCase):
             with self.subTest(text=text):
                 [warning] = self._warnings(text)
                 self.assertIn(APP_NAME_DEFAULT_CONFIG, warning)
+
+    def test_a_password_block_without_enabled_warns(self):
+        text = '{"backend": {"auth": {"appName": "Acme Notes", "emailAndPassword": {"minPasswordLength": 10}}}}'
+        [warning] = self._warnings(text)
+        self.assertIn(PASSWORD_SIGN_IN_OFF, warning)
 
     def test_a_named_backend_auth_does_not_warn(self):
         text = '{"backend": {"auth": {"appName": "Acme Notes", "emailAndPassword": {"enabled": true}}}}'

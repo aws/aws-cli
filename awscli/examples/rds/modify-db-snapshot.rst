@@ -1,6 +1,6 @@
 **To modify a DB snapshot**
 
-The following ``modify-db-snapshot`` example upgrades a PostgeSQL 10.6 snapshot named ``db5-snapshot-upg-test`` to PostgreSQL 11.7. The new DB engine version is shown after the snapshot has finished upgrading and its status is **available**. ::
+The following ``modify-db-snapshot`` example upgrades a PostgreSQL 10.6 snapshot named ``db5-snapshot-upg-test`` to PostgreSQL 11.7. The new DB engine version is shown after the snapshot has finished upgrading and its status is **available**. ::
 
     aws rds modify-db-snapshot \
         --db-snapshot-identifier db5-snapshot-upg-test \

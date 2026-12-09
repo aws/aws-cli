@@ -1,0 +1,130 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+"""``aws ask``: one question to the AWS assistant, one answer.
+
+The answer is printed once the turn has finished, not as it streams.
+Standard output carries only the answer; the conversation id for a
+follow-up goes to standard error.
+"""
+
+import sys
+
+from botocore.exceptions import EventStreamError
+
+from awscli.customizations.assistant.client import (
+    SUPPORTED_REGIONS,
+    AssistantClient,
+    resolve_assistant_region,
+    resolve_target_region,
+)
+from awscli.customizations.assistant.render import (
+    NOT_SHOWN_NOTE,
+    render_turn,
+)
+from awscli.customizations.assistant.turn import Turn
+from awscli.customizations.commands import BasicCommand
+from awscli.customizations.exceptions import ParamValidationError
+from awscli.customizations.utils import uni_print
+
+
+class AskCommand(BasicCommand):
+    NAME = 'ask'
+    DESCRIPTION = (
+        'Ask the AWS assistant a question in plain language and print its '
+        'answer. The AWS assistant is a generative AI-powered assistant, '
+        'formerly Amazon Q Developer in the AWS Management Console. It can '
+        'explain AWS services and recommended practices, retrieve and '
+        'analyze your resources and costs, help troubleshoot problems, and '
+        'generate AWS CLI commands and code snippets.\n\n'
+        'To answer questions about your account, the assistant makes '
+        'read-only calls with your credentials, so it can see only the '
+        'resources your IAM identity can access. Using it requires the '
+        '``q:SendMessage`` IAM permission, and ``q:StartConversation`` to '
+        'start a new conversation. For more information, see '
+        'https://docs.aws.amazon.com/assistant/latest/userguide/what-is.html.'
+        '\n\n'
+        'The assistant runs in these AWS Regions: '
+        f'{", ".join(SUPPORTED_REGIONS)}. ``--region`` picks one of them; '
+        'with no Region configured, it runs in us-east-1. It looks at '
+        'resources in ``--target-region``, which defaults to the Region '
+        'it runs in.\n\n'
+        'The answer is printed when it is complete. The conversation id '
+        'is printed on standard error; pass it to ``--conversation-id`` '
+        'to ask a follow-up question.'
+    )
+    SYNOPSIS = (
+        'aws ask <question> [--conversation-id <value>] '
+        '[--target-region <value>]'
+    )
+    EXAMPLES = (
+        'Ask about your account::\n\n'
+        '    $ aws ask "how many EC2 instances am I running?"\n\n'
+        'Ask a follow-up question in the same conversation::\n\n'
+        '    $ aws ask "and how many are stopped?" '
+        '--conversation-id 1a2b3c4d-5e6f\n\n'
+        'Run the assistant in us-east-1 and ask about resources in '
+        'us-west-2::\n\n'
+        '    $ aws ask "list my Lambda functions" --region us-east-1 '
+        '--target-region us-west-2\n'
+    )
+    ARG_TABLE = [
+        {
+            'name': 'question',
+            'positional_arg': True,
+            'synopsis': '<question>',
+            'help_text': 'The question to ask the assistant.',
+        },
+        {
+            'name': 'conversation-id',
+            'help_text': (
+                'Continue an earlier conversation, using the id printed by '
+                'an earlier ``aws ask``. The conversation is stored in the '
+                'Region the assistant ran in, so use the same ``--region``.'
+            ),
+        },
+        {
+            'name': 'target-region',
+            'help_text': (
+                'The AWS Region whose resources the assistant looks at. '
+                'Defaults to ``--region`` or your configured Region. Set it '
+                'to work with resources in a Region other than the one the '
+                'assistant runs in.'
+            ),
+        },
+    ]
+
+    def _run_main(self, parsed_args, parsed_globals):
+        question = parsed_args.question
+        if not question.strip():
+            raise ParamValidationError('The question must not be empty.')
+        region = resolve_assistant_region(self._session, parsed_globals)
+        target_region = resolve_target_region(
+            self._session, parsed_args.target_region
+        )
+
+        client = AssistantClient(self._session, parsed_globals, region)
+        stream = client.send_message(
+            question,
+            target_region,
+            conversation_id=parsed_args.conversation_id,
+        )
+        turn = Turn()
+        try:
+            for event in stream:
+                turn.add_event(event)
+        except EventStreamError:
+            # The turn failed after it started. Show what arrived, then
+            # let the CLI report the error and set the return code.
+            self._print_turn(turn)
+            raise
+        self._print_turn(turn)
+        return 0
+
+    def _print_turn(self, turn):
+        answer, not_shown = render_turn(turn)
+        if answer:
+            uni_print(answer, sys.stdout)
+        if not_shown:
+            uni_print(f'{NOT_SHOWN_NOTE}\n', sys.stderr)
+        if turn.conversation_id:
+            uni_print(f'Conversation ID: {turn.conversation_id}\n', sys.stderr)

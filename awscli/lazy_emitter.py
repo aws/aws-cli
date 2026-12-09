@@ -71,7 +71,7 @@ class LazyInitEmitter(HierarchicalEmitter):
         return len(self._initialized)
 
     def _apply_main_command_table_ops(self, kwargs):
-        """Apply pre-computed renames and LazyCommand additions.
+        """Apply pre-computed renames, removals and LazyCommand additions.
 
         This replaces the normal lazy-init path for
         building-command-table.main entries, avoiding the import of
@@ -91,6 +91,9 @@ class LazyInitEmitter(HierarchicalEmitter):
                     command_table[new_name] = current
                     current.name = new_name
                     del command_table[old_name]
+            elif op[0] == CommandTableOp.REMOVE:
+                _, cmd_name = op
+                command_table.pop(cmd_name, None)
             elif op[0] == CommandTableOp.ADD:
                 _, cmd_name, cmd_module, cmd_class = op
                 command_table[cmd_name] = LazyCommand(

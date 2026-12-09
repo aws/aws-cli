@@ -1,0 +1,1384 @@
+{
+  "version": "2.0",
+  "metadata": {
+    "apiVersion": "2024-06-11",
+    "auth": [
+      "aws.auth#sigv4"
+    ],
+    "endpointPrefix": "q",
+    "jsonVersion": "1.0",
+    "protocol": "json",
+    "protocols": [
+      "json"
+    ],
+    "serviceFullName": "Amazon Q Developer Streaming",
+    "serviceId": "QDeveloperStreaming",
+    "signatureVersion": "v4",
+    "signingName": "q",
+    "targetPrefix": "AmazonQDeveloperStreamingService",
+    "uid": "qdeveloperstreaming-2024-06-11"
+  },
+  "operations": {
+    "SendMessage": {
+      "name": "SendMessage",
+      "http": {
+        "method": "POST",
+        "requestUri": "/"
+      },
+      "input": {
+        "shape": "SendMessageRequest"
+      },
+      "output": {
+        "shape": "SendMessageResponse"
+      },
+      "errors": [
+        {
+          "shape": "ThrottlingException"
+        },
+        {
+          "shape": "DryRunOperationException"
+        },
+        {
+          "shape": "ConflictException"
+        },
+        {
+          "shape": "ServiceQuotaExceededException"
+        },
+        {
+          "shape": "ResourceNotFoundException"
+        },
+        {
+          "shape": "InternalServerException"
+        },
+        {
+          "shape": "ValidationException"
+        },
+        {
+          "shape": "AccessDeniedException"
+        }
+      ]
+    }
+  },
+  "shapes": {
+    "AccessDeniedException": {
+      "type": "structure",
+      "required": [
+        "message"
+      ],
+      "members": {
+        "message": {
+          "shape": "String"
+        },
+        "reason": {
+          "shape": "AccessDeniedExceptionReason"
+        }
+      },
+      "documentation": "<p>This exception is thrown when the user does not have sufficient access to perform this action.</p>",
+      "exception": true
+    },
+    "AccessDeniedExceptionReason": {
+      "type": "string",
+      "documentation": "<p>Reason for AccessDeniedException</p>",
+      "enum": [
+        "UNAUTHORIZED_CUSTOMIZATION_RESOURCE_ACCESS",
+        "UNAUTHORIZED_WORKSPACE_CONTEXT_FEATURE_ACCESS",
+        "TEMPORARILY_SUSPENDED",
+        "FEATURE_NOT_SUPPORTED"
+      ]
+    },
+    "Action": {
+      "type": "structure",
+      "members": {
+        "webLink": {
+          "shape": "WebLink"
+        },
+        "moduleLink": {
+          "shape": "ModuleLink"
+        }
+      }
+    },
+    "AdditionalContentEntry": {
+      "type": "structure",
+      "required": [
+        "name",
+        "description"
+      ],
+      "members": {
+        "name": {
+          "shape": "AdditionalContentEntryNameString",
+          "documentation": "<p>The name/identifier for this context entry</p>"
+        },
+        "description": {
+          "shape": "AdditionalContentEntryDescriptionString",
+          "documentation": "<p>A description of what this context entry represents</p>"
+        },
+        "innerContext": {
+          "shape": "AdditionalContentEntryInnerContextString",
+          "documentation": "<p>The actual contextual content</p>"
+        }
+      },
+      "documentation": "<p>Structure representing a single entry of additional contextual content</p>"
+    },
+    "AdditionalContentEntryDescriptionString": {
+      "type": "string",
+      "max": 1024,
+      "min": 1,
+      "sensitive": true
+    },
+    "AdditionalContentEntryInnerContextString": {
+      "type": "string",
+      "max": 8192,
+      "min": 1,
+      "sensitive": true
+    },
+    "AdditionalContentEntryNameString": {
+      "type": "string",
+      "max": 1024,
+      "min": 1,
+      "pattern": "[a-z]+(?:-[a-z0-9]+)*",
+      "sensitive": true
+    },
+    "AdditionalContentList": {
+      "type": "list",
+      "member": {
+        "shape": "AdditionalContentEntry"
+      },
+      "documentation": "<p>A list of additional content entries, limited to 20 items</p>",
+      "max": 20,
+      "min": 0
+    },
+    "Alert": {
+      "type": "structure",
+      "required": [
+        "type",
+        "content"
+      ],
+      "members": {
+        "type": {
+          "shape": "AlertType"
+        },
+        "content": {
+          "shape": "AlertComponentList",
+          "documentation": "<p>Contains the content of the alert, which may include sensitive information.</p>"
+        }
+      },
+      "documentation": "<p>Structure representing an alert with a type and content.</p>"
+    },
+    "AlertComponent": {
+      "type": "structure",
+      "members": {
+        "text": {
+          "shape": "Text"
+        }
+      }
+    },
+    "AlertComponentList": {
+      "type": "list",
+      "member": {
+        "shape": "AlertComponent"
+      }
+    },
+    "AlertType": {
+      "type": "string",
+      "documentation": "<p>Enum defining types of alerts that can be issued.</p>",
+      "enum": [
+        "INFO",
+        "ERROR",
+        "WARNING"
+      ]
+    },
+    "AssistantResponseEvent": {
+      "type": "structure",
+      "required": [
+        "content"
+      ],
+      "members": {
+        "content": {
+          "shape": "AssistantResponseEventContentString",
+          "documentation": "<p>The content of the text message in markdown format.</p>"
+        },
+        "modelId": {
+          "shape": "ModelId",
+          "documentation": "<p>Unique identifier for the model used to generate this response</p>"
+        }
+      },
+      "documentation": "<p>Streaming Response Event for Assistant Markdown text message.</p>",
+      "event": true
+    },
+    "AssistantResponseEventContentString": {
+      "type": "string",
+      "max": 10240,
+      "min": 0,
+      "sensitive": true
+    },
+    "Boolean": {
+      "type": "boolean",
+      "box": true
+    },
+    "ChatMessage": {
+      "type": "structure",
+      "members": {
+        "userInputMessage": {
+          "shape": "UserInputMessage"
+        }
+      },
+      "union": true
+    },
+    "ChatResponseStream": {
+      "type": "structure",
+      "members": {
+        "messageMetadataEvent": {
+          "shape": "MessageMetadataEvent",
+          "documentation": "<p>Message Metadata event</p>"
+        },
+        "assistantResponseEvent": {
+          "shape": "AssistantResponseEvent",
+          "documentation": "<p>Assistant response event - Text / Code snippet</p>"
+        },
+        "dryRunSucceedEvent": {
+          "shape": "DryRunSucceedEvent",
+          "documentation": "<p>DryRun Succeed Event</p>"
+        },
+        "supplementaryWebLinksEvent": {
+          "shape": "SupplementaryWebLinksEvent",
+          "documentation": "<p>Web Reference links event</p>"
+        },
+        "interactionComponentsEvent": {
+          "shape": "InteractionComponentsEvent",
+          "documentation": "<p>Interactions components event</p>"
+        },
+        "error": {
+          "shape": "InternalServerException",
+          "documentation": "<p>Internal Server Exception</p>"
+        }
+      },
+      "documentation": "<p>Streaming events from UniDirectional Streaming Conversational APIs.</p>",
+      "eventstream": true
+    },
+    "ChatTriggerType": {
+      "type": "string",
+      "documentation": "<p>Trigger Reason for Chat</p>",
+      "enum": [
+        "MANUAL",
+        "DIAGNOSTIC",
+        "INLINE_CHAT"
+      ]
+    },
+    "CloudWatchTroubleshootingLink": {
+      "type": "structure",
+      "required": [
+        "label",
+        "investigationPayload"
+      ],
+      "members": {
+        "label": {
+          "shape": "CloudWatchTroubleshootingLinkLabelString",
+          "documentation": "<p>A label for the link.</p>"
+        },
+        "investigationPayload": {
+          "shape": "CloudWatchTroubleshootingLinkInvestigationPayloadString",
+          "documentation": "<p>Stringified JSON payload. See spec here https://code.amazon.com/packages/CloudWatchOdysseyModel/blobs/50c0832f0e393e4ab68827eb4f04d832366821c1/--/model/events.smithy#L28 .</p>"
+        },
+        "defaultText": {
+          "shape": "CloudWatchTroubleshootingLinkDefaultTextString",
+          "documentation": "<p>Fallback string, if target channel does not support the CloudWatchTroubleshootingLink.</p>"
+        }
+      },
+      "documentation": "<p>For CloudWatch Troubleshooting Link Module</p>"
+    },
+    "CloudWatchTroubleshootingLinkDefaultTextString": {
+      "type": "string",
+      "max": 1024,
+      "min": 0,
+      "sensitive": true
+    },
+    "CloudWatchTroubleshootingLinkInvestigationPayloadString": {
+      "type": "string",
+      "max": 16384,
+      "min": 0,
+      "sensitive": true
+    },
+    "CloudWatchTroubleshootingLinkLabelString": {
+      "type": "string",
+      "max": 1024,
+      "min": 0,
+      "sensitive": true
+    },
+    "ConflictException": {
+      "type": "structure",
+      "required": [
+        "message"
+      ],
+      "members": {
+        "message": {
+          "shape": "String"
+        },
+        "reason": {
+          "shape": "ConflictExceptionReason"
+        }
+      },
+      "documentation": "<p>This exception is thrown when the action to perform could not be completed because the resource is in a conflicting state.</p>",
+      "exception": true
+    },
+    "ConflictExceptionReason": {
+      "type": "string",
+      "documentation": "<p>Reason for ConflictException</p>",
+      "enum": [
+        "CUSTOMER_KMS_KEY_INVALID_KEY_POLICY",
+        "CUSTOMER_KMS_KEY_DISABLED",
+        "MISMATCHED_KMS_KEY"
+      ]
+    },
+    "ConsoleState": {
+      "type": "structure",
+      "members": {
+        "region": {
+          "shape": "String"
+        }
+      },
+      "documentation": "<p>Information about the state of the AWS management console page from which the user is calling</p>"
+    },
+    "ConversationId": {
+      "type": "string",
+      "documentation": "<p>ID which represents a multi-turn conversation</p>",
+      "max": 128,
+      "min": 1
+    },
+    "ConversationState": {
+      "type": "structure",
+      "required": [
+        "currentMessage",
+        "chatTriggerType"
+      ],
+      "members": {
+        "conversationId": {
+          "shape": "ConversationId",
+          "documentation": "<p>Unique identifier for the chat conversation stream</p>"
+        },
+        "currentMessage": {
+          "shape": "ChatMessage",
+          "documentation": "<p>Holds the current message being processed or displayed.</p>"
+        },
+        "chatTriggerType": {
+          "shape": "ChatTriggerType",
+          "documentation": "<p>Trigger Reason for Chat</p>"
+        }
+      },
+      "documentation": "<p>Structure to represent the current state of a chat conversation.</p>"
+    },
+    "DryRunOperationException": {
+      "type": "structure",
+      "members": {
+        "message": {
+          "shape": "String"
+        },
+        "responseCode": {
+          "shape": "Integer"
+        }
+      },
+      "documentation": "<p>This exception is translated to a 204 as it succeeded the IAM Auth.</p>",
+      "exception": true
+    },
+    "DryRunSucceedEvent": {
+      "type": "structure",
+      "members": {},
+      "documentation": "<p>Streaming Response Event when DryRun is succeessful</p>",
+      "event": true
+    },
+    "InfrastructureUpdate": {
+      "type": "structure",
+      "members": {
+        "transition": {
+          "shape": "InfrastructureUpdateTransition"
+        }
+      },
+      "documentation": "<p>Structure representing different types of infrastructure updates.</p>"
+    },
+    "InfrastructureUpdateTransition": {
+      "type": "structure",
+      "required": [
+        "currentState",
+        "nextState"
+      ],
+      "members": {
+        "currentState": {
+          "shape": "InfrastructureUpdateTransitionCurrentStateString",
+          "documentation": "<p>The current state of the infrastructure before the update.</p>"
+        },
+        "nextState": {
+          "shape": "InfrastructureUpdateTransitionNextStateString",
+          "documentation": "<p>The next state of the infrastructure following the update.</p>"
+        }
+      },
+      "documentation": "<p>Structure describing a transition between two states in an infrastructure update.</p>"
+    },
+    "InfrastructureUpdateTransitionCurrentStateString": {
+      "type": "string",
+      "max": 10240,
+      "min": 0,
+      "sensitive": true
+    },
+    "InfrastructureUpdateTransitionNextStateString": {
+      "type": "string",
+      "max": 10240,
+      "min": 0,
+      "sensitive": true
+    },
+    "Integer": {
+      "type": "integer",
+      "box": true
+    },
+    "InteractionComponent": {
+      "type": "structure",
+      "members": {
+        "text": {
+          "shape": "Text"
+        },
+        "alert": {
+          "shape": "Alert"
+        },
+        "infrastructureUpdate": {
+          "shape": "InfrastructureUpdate"
+        },
+        "progress": {
+          "shape": "Progress"
+        },
+        "step": {
+          "shape": "Step"
+        },
+        "taskDetails": {
+          "shape": "TaskDetails"
+        },
+        "taskReference": {
+          "shape": "TaskReference"
+        },
+        "suggestions": {
+          "shape": "Suggestions"
+        },
+        "section": {
+          "shape": "Section"
+        },
+        "resource": {
+          "shape": "Resource"
+        },
+        "resourceList": {
+          "shape": "ResourceList"
+        },
+        "action": {
+          "shape": "Action"
+        }
+      },
+      "documentation": "<p>Structure representing different types of interaction components.</p>"
+    },
+    "InteractionComponentEntry": {
+      "type": "structure",
+      "required": [
+        "interactionComponent"
+      ],
+      "members": {
+        "interactionComponentId": {
+          "shape": "InteractionComponentId",
+          "documentation": "<p>Identifier that can uniquely identify the interaction component within stream response. This field is optional.</p>"
+        },
+        "interactionComponent": {
+          "shape": "InteractionComponent",
+          "documentation": "<p>Interaction component</p>"
+        }
+      },
+      "documentation": "<p>Interaction component with an identifier</p>"
+    },
+    "InteractionComponentEntryList": {
+      "type": "list",
+      "member": {
+        "shape": "InteractionComponentEntry"
+      },
+      "documentation": "<p>List of identifiable interaction components</p>"
+    },
+    "InteractionComponentId": {
+      "type": "string",
+      "documentation": "<p>Unique identifier for interaction component</p>",
+      "max": 128,
+      "min": 0
+    },
+    "InteractionComponentsEvent": {
+      "type": "structure",
+      "required": [
+        "interactionComponentEntries"
+      ],
+      "members": {
+        "interactionComponentEntries": {
+          "shape": "InteractionComponentEntryList",
+          "documentation": "<p>List of identifiable interaction components</p>"
+        }
+      },
+      "documentation": "<p>Streaming Event for interaction components list</p>",
+      "event": true
+    },
+    "InternalServerException": {
+      "type": "structure",
+      "required": [
+        "message"
+      ],
+      "members": {
+        "message": {
+          "shape": "String"
+        },
+        "reason": {
+          "shape": "InternalServerExceptionReason"
+        }
+      },
+      "documentation": "<p>This exception is thrown when an unexpected error occurred during the processing of a request.</p>",
+      "exception": true,
+      "fault": true,
+      "retryable": {
+        "throttling": false
+      }
+    },
+    "InternalServerExceptionReason": {
+      "type": "string",
+      "documentation": "<p>Reason for InternalServerException</p>",
+      "enum": [
+        "MODEL_TEMPORARILY_UNAVAILABLE"
+      ]
+    },
+    "MessageMetadataEvent": {
+      "type": "structure",
+      "members": {
+        "conversationId": {
+          "shape": "MessageMetadataEventConversationIdString",
+          "documentation": "<p>Unique identifier for the conversation</p>"
+        },
+        "utteranceId": {
+          "shape": "MessageMetadataEventUtteranceIdString",
+          "documentation": "<p>Unique identifier for the utterance</p>"
+        }
+      },
+      "documentation": "<p>Streaming Response Event for AssistantResponse Metadata</p>",
+      "event": true
+    },
+    "MessageMetadataEventConversationIdString": {
+      "type": "string",
+      "max": 128,
+      "min": 0
+    },
+    "MessageMetadataEventUtteranceIdString": {
+      "type": "string",
+      "max": 128,
+      "min": 0
+    },
+    "ModelId": {
+      "type": "string",
+      "documentation": "<p>Unique identifier for the model</p>",
+      "max": 1024,
+      "min": 1,
+      "pattern": "[a-zA-Z0-9_:.-]+"
+    },
+    "ModuleLink": {
+      "type": "structure",
+      "members": {
+        "cloudWatchTroubleshootingLink": {
+          "shape": "CloudWatchTroubleshootingLink"
+        }
+      }
+    },
+    "Origin": {
+      "type": "string",
+      "documentation": "<p>Enum to represent the origin application conversing with Sidekick.</p>",
+      "enum": [
+        "CHATBOT",
+        "CONSOLE",
+        "DOCUMENTATION",
+        "MARKETING",
+        "MOBILE",
+        "SERVICE_INTERNAL",
+        "UNIFIED_SEARCH",
+        "UNKNOWN",
+        "MD",
+        "IDE",
+        "SAGE_MAKER",
+        "CLI",
+        "AI_EDITOR",
+        "OPENSEARCH_DASHBOARD",
+        "GITLAB",
+        "Q_DEV_BEXT",
+        "MD_IDE",
+        "MD_CE",
+        "SM_AI_STUDIO_IDE",
+        "INLINE_CHAT",
+        "KIRO_CLI",
+        "AWS_CLI"
+      ]
+    },
+    "Progress": {
+      "type": "structure",
+      "required": [
+        "content"
+      ],
+      "members": {
+        "content": {
+          "shape": "ProgressComponentList",
+          "documentation": "<p>A collection of steps that make up a process. Each step is detailed using the Step structure.</p>"
+        }
+      },
+      "documentation": "<p>Structure representing a collection of steps in a process.</p>"
+    },
+    "ProgressComponent": {
+      "type": "structure",
+      "members": {
+        "step": {
+          "shape": "Step"
+        }
+      }
+    },
+    "ProgressComponentList": {
+      "type": "list",
+      "member": {
+        "shape": "ProgressComponent"
+      }
+    },
+    "Resource": {
+      "type": "structure",
+      "required": [
+        "title",
+        "link",
+        "description",
+        "type",
+        "ARN",
+        "resourceJsonString"
+      ],
+      "members": {
+        "title": {
+          "shape": "ResourceTitleString",
+          "documentation": "<p>Card title.</p>"
+        },
+        "link": {
+          "shape": "ResourceLinkString",
+          "documentation": "<p>Link for the resource item</p>"
+        },
+        "description": {
+          "shape": "ResourceDescriptionString",
+          "documentation": "<p>Short text about that resource for example Region: us-east-1</p>"
+        },
+        "type": {
+          "shape": "ResourceTypeString",
+          "documentation": "<p>Resource type e.g AWS EC2</p>"
+        },
+        "ARN": {
+          "shape": "ResourceARNString",
+          "documentation": "<p>Amazon resource number e.g arn:aws:aec:.....</p>"
+        },
+        "resourceJsonString": {
+          "shape": "ResourceResourceJsonStringString",
+          "documentation": "<p>A stringified object</p>"
+        }
+      },
+      "documentation": "<p>Structure representing a resource item</p>"
+    },
+    "ResourceARNString": {
+      "type": "string",
+      "max": 1024,
+      "min": 0,
+      "sensitive": true
+    },
+    "ResourceDescriptionString": {
+      "type": "string",
+      "max": 1024,
+      "min": 0,
+      "sensitive": true
+    },
+    "ResourceLinkString": {
+      "type": "string",
+      "max": 1024,
+      "min": 0,
+      "sensitive": true
+    },
+    "ResourceList": {
+      "type": "structure",
+      "required": [
+        "items"
+      ],
+      "members": {
+        "action": {
+          "shape": "Action",
+          "documentation": "<p>Action associated with the list</p>"
+        },
+        "items": {
+          "shape": "ResourceListItemsList",
+          "documentation": "<p>List of resources</p>"
+        }
+      },
+      "documentation": "<p>Structure representing a list of Items</p>"
+    },
+    "ResourceListItemsList": {
+      "type": "list",
+      "member": {
+        "shape": "Resource"
+      },
+      "documentation": "<p>List for resources</p>",
+      "max": 10,
+      "min": 0
+    },
+    "ResourceNotFoundException": {
+      "type": "structure",
+      "required": [
+        "message"
+      ],
+      "members": {
+        "message": {
+          "shape": "String"
+        }
+      },
+      "documentation": "<p>This exception is thrown when describing a resource that does not exist.</p>",
+      "exception": true
+    },
+    "ResourceResourceJsonStringString": {
+      "type": "string",
+      "max": 8192,
+      "min": 0,
+      "sensitive": true
+    },
+    "ResourceTitleString": {
+      "type": "string",
+      "max": 1024,
+      "min": 0,
+      "sensitive": true
+    },
+    "ResourceTypeString": {
+      "type": "string",
+      "max": 1024,
+      "min": 0,
+      "sensitive": true
+    },
+    "Section": {
+      "type": "structure",
+      "required": [
+        "title",
+        "content"
+      ],
+      "members": {
+        "title": {
+          "shape": "SectionTitleString",
+          "documentation": "<p>Contains text content that may include sensitive information and can support Markdown formatting.</p>"
+        },
+        "content": {
+          "shape": "SectionContentList",
+          "documentation": "<p>Contains a list of interaction components e.g Text, Alert, List, etc.</p>"
+        },
+        "action": {
+          "shape": "Action",
+          "documentation": "<p>Action associated with the Section</p>"
+        }
+      },
+      "documentation": "<p>Structure representing a collapsable section</p>"
+    },
+    "SectionComponent": {
+      "type": "structure",
+      "members": {
+        "text": {
+          "shape": "Text"
+        },
+        "alert": {
+          "shape": "Alert"
+        },
+        "resource": {
+          "shape": "Resource"
+        },
+        "resourceList": {
+          "shape": "ResourceList"
+        }
+      }
+    },
+    "SectionContentList": {
+      "type": "list",
+      "member": {
+        "shape": "SectionComponent"
+      },
+      "max": 5,
+      "min": 0
+    },
+    "SectionTitleString": {
+      "type": "string",
+      "max": 1024,
+      "min": 0,
+      "sensitive": true
+    },
+    "SendMessageRequest": {
+      "type": "structure",
+      "required": [
+        "conversationState"
+      ],
+      "members": {
+        "conversationState": {
+          "shape": "ConversationState"
+        },
+        "source": {
+          "shape": "Origin",
+          "documentation": "<p>The origin of the caller</p>"
+        },
+        "dryRun": {
+          "shape": "Boolean"
+        }
+      },
+      "documentation": "<p>Structure to represent a SendMessage request.</p>"
+    },
+    "SendMessageResponse": {
+      "type": "structure",
+      "required": [
+        "sendMessageResponse"
+      ],
+      "members": {
+        "sendMessageResponse": {
+          "shape": "ChatResponseStream"
+        }
+      },
+      "documentation": "<p>Structure to represent a SendMessage response.</p>"
+    },
+    "ServiceQuotaExceededException": {
+      "type": "structure",
+      "required": [
+        "message"
+      ],
+      "members": {
+        "message": {
+          "shape": "String"
+        },
+        "reason": {
+          "shape": "ServiceQuotaExceededExceptionReason"
+        }
+      },
+      "documentation": "<p>This exception is thrown when request was denied due to caller exceeding their usage limits</p>",
+      "exception": true
+    },
+    "ServiceQuotaExceededExceptionReason": {
+      "type": "string",
+      "documentation": "<p>Reason for ServiceQuotaExceededException</p>",
+      "enum": [
+        "CONVERSATION_LIMIT_EXCEEDED",
+        "MONTHLY_REQUEST_COUNT",
+        "OVERAGE_REQUEST_LIMIT_EXCEEDED"
+      ]
+    },
+    "Step": {
+      "type": "structure",
+      "required": [
+        "id",
+        "state",
+        "label"
+      ],
+      "members": {
+        "id": {
+          "shape": "StepIdInteger",
+          "documentation": "<p>A unique identifier for the step. It must be a non-negative integer to ensure each step is distinct.</p>"
+        },
+        "state": {
+          "shape": "StepState"
+        },
+        "label": {
+          "shape": "StepLabelString",
+          "documentation": "<p>A label for the step, providing a concise description.</p>"
+        },
+        "content": {
+          "shape": "StepComponentList",
+          "documentation": "<p>Optional content providing additional details about the step.</p>"
+        }
+      },
+      "documentation": "<p>Structure representing an individual step in a process.</p>"
+    },
+    "StepComponent": {
+      "type": "structure",
+      "members": {
+        "text": {
+          "shape": "Text"
+        }
+      }
+    },
+    "StepComponentList": {
+      "type": "list",
+      "member": {
+        "shape": "StepComponent"
+      }
+    },
+    "StepIdInteger": {
+      "type": "integer",
+      "box": true,
+      "max": 128,
+      "min": 0
+    },
+    "StepLabelString": {
+      "type": "string",
+      "max": 1024,
+      "min": 0,
+      "sensitive": true
+    },
+    "StepState": {
+      "type": "string",
+      "documentation": "<p>Enum representing all possible step states, combining terminal and non-terminal states.</p>",
+      "enum": [
+        "FAILED",
+        "SUCCEEDED",
+        "STOPPED",
+        "PENDING",
+        "IN_PROGRESS",
+        "LOADING",
+        "PAUSED"
+      ]
+    },
+    "String": {
+      "type": "string"
+    },
+    "Suggestion": {
+      "type": "structure",
+      "required": [
+        "value"
+      ],
+      "members": {
+        "value": {
+          "shape": "SuggestionValueString"
+        }
+      },
+      "documentation": "<p>Structure representing a suggestion for follow-ups.</p>"
+    },
+    "SuggestionList": {
+      "type": "list",
+      "member": {
+        "shape": "Suggestion"
+      }
+    },
+    "SuggestionValueString": {
+      "type": "string",
+      "max": 1000,
+      "min": 1,
+      "sensitive": true
+    },
+    "Suggestions": {
+      "type": "structure",
+      "required": [
+        "items"
+      ],
+      "members": {
+        "items": {
+          "shape": "SuggestionList"
+        }
+      },
+      "documentation": "<p>Structure containing a list of suggestions.</p>"
+    },
+    "SupplementaryWebLink": {
+      "type": "structure",
+      "required": [
+        "url",
+        "title"
+      ],
+      "members": {
+        "url": {
+          "shape": "SupplementaryWebLinkUrlString",
+          "documentation": "<p>URL of the web reference link.</p>"
+        },
+        "title": {
+          "shape": "SupplementaryWebLinkTitleString",
+          "documentation": "<p>Title of the web reference link.</p>"
+        },
+        "snippet": {
+          "shape": "SupplementaryWebLinkSnippetString",
+          "documentation": "<p>Relevant text snippet from the link.</p>"
+        }
+      },
+      "documentation": "<p>Represents an additional reference link retured with the Chat message</p>"
+    },
+    "SupplementaryWebLinkSnippetString": {
+      "type": "string",
+      "max": 1024,
+      "min": 1,
+      "sensitive": true
+    },
+    "SupplementaryWebLinkTitleString": {
+      "type": "string",
+      "max": 1024,
+      "min": 1,
+      "sensitive": true
+    },
+    "SupplementaryWebLinkUrlString": {
+      "type": "string",
+      "max": 2048,
+      "min": 1,
+      "sensitive": true
+    },
+    "SupplementaryWebLinks": {
+      "type": "list",
+      "member": {
+        "shape": "SupplementaryWebLink"
+      },
+      "max": 10,
+      "min": 0
+    },
+    "SupplementaryWebLinksEvent": {
+      "type": "structure",
+      "members": {
+        "supplementaryWebLinks": {
+          "shape": "SupplementaryWebLinks",
+          "documentation": "<p>Web References for Assistant Response Message</p>"
+        }
+      },
+      "documentation": "<p>Streaming Response Event for SupplementaryWebLinks</p>",
+      "event": true
+    },
+    "TaskAction": {
+      "type": "structure",
+      "required": [
+        "label",
+        "payload"
+      ],
+      "members": {
+        "label": {
+          "shape": "TaskActionLabelString",
+          "documentation": "<p>A label for the action.</p>"
+        },
+        "note": {
+          "shape": "TaskActionNote"
+        },
+        "primary": {
+          "shape": "Boolean",
+          "documentation": "<p>Indicates whether the action is primary or not.</p>"
+        },
+        "disabled": {
+          "shape": "Boolean",
+          "documentation": "<p>Indicates whether the action is disabled or not.</p>"
+        },
+        "payload": {
+          "shape": "TaskActionPayload"
+        },
+        "confirmation": {
+          "shape": "TaskActionConfirmation"
+        }
+      },
+      "documentation": "<p>Structure representing an action associated with a task.</p>"
+    },
+    "TaskActionConfirmation": {
+      "type": "structure",
+      "members": {
+        "content": {
+          "shape": "TaskActionConfirmationContentString",
+          "documentation": "<p>Confirmation message related to the action note, which may include sensitive information.</p>"
+        }
+      },
+      "documentation": "<p>Structure representing a confirmation message related to a task action.</p>"
+    },
+    "TaskActionConfirmationContentString": {
+      "type": "string",
+      "max": 10240,
+      "min": 0,
+      "sensitive": true
+    },
+    "TaskActionLabelString": {
+      "type": "string",
+      "max": 1024,
+      "min": 0,
+      "sensitive": true
+    },
+    "TaskActionList": {
+      "type": "list",
+      "member": {
+        "shape": "TaskAction"
+      }
+    },
+    "TaskActionNote": {
+      "type": "structure",
+      "required": [
+        "content"
+      ],
+      "members": {
+        "content": {
+          "shape": "TaskActionNoteContentString",
+          "documentation": "<p>Content of the note, which may include sensitive information.</p>"
+        },
+        "type": {
+          "shape": "TaskActionNoteType"
+        }
+      },
+      "documentation": "<p>Structure representing a note associated with a task action.</p>"
+    },
+    "TaskActionNoteContentString": {
+      "type": "string",
+      "max": 10240,
+      "min": 0,
+      "sensitive": true
+    },
+    "TaskActionNoteType": {
+      "type": "string",
+      "documentation": "<p>Enum defining the types of notes that can be associated with a task action.</p>",
+      "enum": [
+        "INFO",
+        "WARNING"
+      ]
+    },
+    "TaskActionPayload": {
+      "type": "map",
+      "key": {
+        "shape": "TaskActionPayloadKeyString",
+        "documentation": "<p>The key for the payload entry.</p>"
+      },
+      "value": {
+        "shape": "TaskActionPayloadValueString",
+        "documentation": "<p>The sensitive value associated with the key.</p>"
+      },
+      "documentation": "<p>Map representing key-value pairs for the payload of a task action.</p>",
+      "max": 32,
+      "min": 0
+    },
+    "TaskActionPayloadKeyString": {
+      "type": "string",
+      "max": 1024,
+      "min": 1
+    },
+    "TaskActionPayloadValueString": {
+      "type": "string",
+      "max": 1024,
+      "min": 1,
+      "sensitive": true
+    },
+    "TaskComponent": {
+      "type": "structure",
+      "members": {
+        "text": {
+          "shape": "Text"
+        },
+        "infrastructureUpdate": {
+          "shape": "InfrastructureUpdate"
+        },
+        "alert": {
+          "shape": "Alert"
+        },
+        "progress": {
+          "shape": "Progress"
+        }
+      },
+      "documentation": "<p>Structure representing different types of components that can be part of a task.</p>"
+    },
+    "TaskComponentList": {
+      "type": "list",
+      "member": {
+        "shape": "TaskComponent"
+      }
+    },
+    "TaskDetails": {
+      "type": "structure",
+      "required": [
+        "overview",
+        "content"
+      ],
+      "members": {
+        "overview": {
+          "shape": "TaskOverview"
+        },
+        "content": {
+          "shape": "TaskComponentList",
+          "documentation": "<p>Lists the components that can be used to form the task's content.</p>"
+        },
+        "actions": {
+          "shape": "TaskActionList",
+          "documentation": "<p>Optional list of actions associated with the task.</p>"
+        }
+      },
+      "documentation": "<p>Structure containing details about a task.</p>"
+    },
+    "TaskOverview": {
+      "type": "structure",
+      "required": [
+        "label",
+        "description"
+      ],
+      "members": {
+        "label": {
+          "shape": "TaskOverviewLabelString",
+          "documentation": "<p>A label for the task overview.</p>"
+        },
+        "description": {
+          "shape": "TaskOverviewDescriptionString",
+          "documentation": "<p>Text description providing details about the task. This field may include sensitive information and supports Markdown formatting.</p>"
+        }
+      },
+      "documentation": "<p>Structure representing an overview of a task, including a label and description.</p>"
+    },
+    "TaskOverviewDescriptionString": {
+      "type": "string",
+      "max": 10240,
+      "min": 0,
+      "sensitive": true
+    },
+    "TaskOverviewLabelString": {
+      "type": "string",
+      "max": 1024,
+      "min": 0,
+      "sensitive": true
+    },
+    "TaskReference": {
+      "type": "structure",
+      "required": [
+        "taskId"
+      ],
+      "members": {
+        "taskId": {
+          "shape": "TaskReferenceTaskIdString",
+          "documentation": "<p>Unique identifier for the task.</p>"
+        }
+      },
+      "documentation": "<p>Structure representing a reference to a task.</p>"
+    },
+    "TaskReferenceTaskIdString": {
+      "type": "string",
+      "max": 128,
+      "min": 1
+    },
+    "Text": {
+      "type": "structure",
+      "required": [
+        "content"
+      ],
+      "members": {
+        "content": {
+          "shape": "TextContentString",
+          "documentation": "<p>Contains text content that may include sensitive information and can support Markdown formatting.</p>"
+        }
+      },
+      "documentation": "<p>Structure representing a simple text component with sensitive content, which can include Markdown formatting.</p>"
+    },
+    "TextContentString": {
+      "type": "string",
+      "max": 10240,
+      "min": 0,
+      "sensitive": true
+    },
+    "ThrottlingException": {
+      "type": "structure",
+      "required": [
+        "message"
+      ],
+      "members": {
+        "message": {
+          "shape": "String"
+        },
+        "reason": {
+          "shape": "ThrottlingExceptionReason"
+        }
+      },
+      "documentation": "<p>This exception is thrown when request was denied due to request throttling.</p>",
+      "exception": true,
+      "retryable": {
+        "throttling": true
+      }
+    },
+    "ThrottlingExceptionReason": {
+      "type": "string",
+      "documentation": "<p>Reason for ThrottlingException</p>",
+      "enum": [
+        "DAILY_REQUEST_COUNT",
+        "MONTHLY_REQUEST_COUNT",
+        "INSUFFICIENT_MODEL_CAPACITY"
+      ]
+    },
+    "UserInputMessage": {
+      "type": "structure",
+      "required": [
+        "content"
+      ],
+      "members": {
+        "content": {
+          "shape": "UserInputMessageContentString",
+          "documentation": "<p>The content of the chat message.</p>"
+        },
+        "userInputMessageContext": {
+          "shape": "UserInputMessageContext",
+          "documentation": "<p>Chat message context associated with the Chat Message.</p>"
+        }
+      },
+      "documentation": "<p>Structure to represent a chat input message from User.</p>"
+    },
+    "UserInputMessageContentString": {
+      "type": "string",
+      "max": 10000000,
+      "min": 0,
+      "sensitive": true
+    },
+    "UserInputMessageContext": {
+      "type": "structure",
+      "members": {
+        "consoleState": {
+          "shape": "ConsoleState",
+          "documentation": "<p>Contextual information about the environment from which the user is calling.</p>"
+        },
+        "userSettings": {
+          "shape": "UserSettings",
+          "documentation": "<p>Settings information, e.g., whether the user has enabled cross-region API calls.</p>"
+        },
+        "additionalContext": {
+          "shape": "AdditionalContentList",
+          "documentation": "<p>List of additional contextual content entries that can be included with the message.</p>"
+        }
+      },
+      "documentation": "<p>Additional Chat message context associated with the Chat Message</p>"
+    },
+    "UserSettings": {
+      "type": "structure",
+      "members": {
+        "hasConsentedToCrossRegionCalls": {
+          "shape": "Boolean"
+        }
+      },
+      "documentation": "<p>Settings information passed by the Q widget</p>"
+    },
+    "ValidationException": {
+      "type": "structure",
+      "required": [
+        "message"
+      ],
+      "members": {
+        "message": {
+          "shape": "String"
+        },
+        "reason": {
+          "shape": "ValidationExceptionReason"
+        }
+      },
+      "documentation": "<p>This exception is thrown when the input fails to satisfy the constraints specified by the service.</p>",
+      "exception": true
+    },
+    "ValidationExceptionReason": {
+      "type": "string",
+      "documentation": "<p>Reason for ValidationException</p>",
+      "enum": [
+        "INVALID_CONVERSATION_ID",
+        "CONTENT_LENGTH_EXCEEDS_THRESHOLD",
+        "INVALID_KMS_GRANT",
+        "INVALID_MODEL_ID"
+      ]
+    },
+    "WebLink": {
+      "type": "structure",
+      "required": [
+        "label",
+        "url"
+      ],
+      "members": {
+        "label": {
+          "shape": "WebLinkLabelString",
+          "documentation": "<p>A label for the link</p>"
+        },
+        "url": {
+          "shape": "WebLinkUrlString",
+          "documentation": "<p>URL of the Weblink</p>"
+        }
+      }
+    },
+    "WebLinkLabelString": {
+      "type": "string",
+      "max": 1024,
+      "min": 0,
+      "sensitive": true
+    },
+    "WebLinkUrlString": {
+      "type": "string",
+      "max": 1024,
+      "min": 1,
+      "sensitive": true
+    }
+  }
+}

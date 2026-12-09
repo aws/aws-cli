@@ -173,6 +173,39 @@ class TestMainCommandTableOps:
         assert command_table['new-name'] is cmd
         assert cmd.name == 'new-name'
 
+    def test_remove_op_removes_command(self):
+        registry = {
+            'building-command-table.main': [
+                ('remove.module', 'register_remove'),
+            ],
+        }
+        main_ops = [(CommandTableOp.REMOVE, 'hidden')]
+        emitter = LazyInitEmitter(main_command_table_ops=main_ops)
+        emitter.load_registry(registry)
+
+        command_table = {'hidden': MagicMock(), 'kept': MagicMock()}
+        emitter.emit(
+            'building-command-table.main',
+            command_table=command_table,
+            session=MagicMock(),
+        )
+
+        assert list(command_table) == ['kept']
+
+    def test_remove_op_ignores_missing_command(self):
+        main_ops = [(CommandTableOp.REMOVE, 'absent')]
+        emitter = LazyInitEmitter(main_command_table_ops=main_ops)
+        emitter.load_registry({'building-command-table.main': []})
+
+        command_table = {'kept': MagicMock()}
+        emitter.emit(
+            'building-command-table.main',
+            command_table=command_table,
+            session=MagicMock(),
+        )
+
+        assert list(command_table) == ['kept']
+
     def test_add_op_creates_lazy_command(self):
         registry = {
             'building-command-table.main': [

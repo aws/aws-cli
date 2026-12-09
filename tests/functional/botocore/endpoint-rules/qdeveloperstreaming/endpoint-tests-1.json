@@ -1,0 +1,55 @@
+{
+    "testCases": [
+        {
+            "documentation": "us-east-1",
+            "expect": {
+                "endpoint": {
+                    "url": "https://q.us-east-1.amazonaws.com"
+                }
+            },
+            "params": {
+                "Region": "us-east-1"
+            }
+        },
+        {
+            "documentation": "eu-central-1",
+            "expect": {
+                "endpoint": {
+                    "url": "https://q.eu-central-1.amazonaws.com"
+                }
+            },
+            "params": {
+                "Region": "eu-central-1"
+            }
+        },
+        {
+            "documentation": "Unsupported region is an error",
+            "expect": {
+                "error": "QDeveloperStreaming is only available in us-east-1 and eu-central-1"
+            },
+            "params": {
+                "Region": "us-west-2"
+            }
+        },
+        {
+            "documentation": "Custom endpoint overrides the region",
+            "expect": {
+                "endpoint": {
+                    "url": "https://example.com"
+                }
+            },
+            "params": {
+                "Region": "us-west-2",
+                "Endpoint": "https://example.com"
+            }
+        },
+        {
+            "documentation": "Missing region is an error",
+            "expect": {
+                "error": "Invalid Configuration: Missing Region"
+            },
+            "params": {}
+        }
+    ],
+    "version": "1.0"
+}

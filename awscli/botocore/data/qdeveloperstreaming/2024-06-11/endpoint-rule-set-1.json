@@ -1,0 +1,108 @@
+{
+  "version": "1.0",
+  "parameters": {
+    "Endpoint": {
+      "builtIn": "SDK::Endpoint",
+      "required": false,
+      "documentation": "Override the endpoint used to send this request",
+      "type": "String"
+    },
+    "Region": {
+      "builtIn": "AWS::Region",
+      "required": false,
+      "documentation": "The AWS region used to dispatch the request.",
+      "type": "String"
+    }
+  },
+  "rules": [
+    {
+      "documentation": "Use the custom endpoint when one is set",
+      "type": "endpoint",
+      "conditions": [
+        {
+          "fn": "isSet",
+          "argv": [
+            {
+              "ref": "Endpoint"
+            }
+          ]
+        }
+      ],
+      "endpoint": {
+        "url": {
+          "ref": "Endpoint"
+        },
+        "properties": {},
+        "headers": {}
+      }
+    },
+    {
+      "documentation": "Regional endpoints",
+      "type": "tree",
+      "conditions": [
+        {
+          "fn": "isSet",
+          "argv": [
+            {
+              "ref": "Region"
+            }
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "documentation": "Endpoint for us-east-1",
+          "type": "endpoint",
+          "conditions": [
+            {
+              "fn": "stringEquals",
+              "argv": [
+                {
+                  "ref": "Region"
+                },
+                "us-east-1"
+              ]
+            }
+          ],
+          "endpoint": {
+            "url": "https://q.us-east-1.amazonaws.com",
+            "properties": {},
+            "headers": {}
+          }
+        },
+        {
+          "documentation": "Endpoint for eu-central-1",
+          "type": "endpoint",
+          "conditions": [
+            {
+              "fn": "stringEquals",
+              "argv": [
+                {
+                  "ref": "Region"
+                },
+                "eu-central-1"
+              ]
+            }
+          ],
+          "endpoint": {
+            "url": "https://q.eu-central-1.amazonaws.com",
+            "properties": {},
+            "headers": {}
+          }
+        },
+        {
+          "documentation": "Unsupported region",
+          "type": "error",
+          "conditions": [],
+          "error": "QDeveloperStreaming is only available in us-east-1 and eu-central-1"
+        }
+      ]
+    },
+    {
+      "documentation": "Region is required",
+      "type": "error",
+      "conditions": [],
+      "error": "Invalid Configuration: Missing Region"
+    }
+  ]
+}

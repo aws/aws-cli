@@ -1,0 +1,84 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+"""Renders a finished turn as plain text.
+
+The answer arrives twice: as ``text`` components and as plain Markdown
+deltas. Component text is preferred, because the service can rewrite it
+after sending it; the deltas are the fallback when there is none.
+
+Only ``text`` and ``alert`` components are shown. ``progress`` rows report
+what the assistant did rather than what it found, so a one-shot answer
+leaves them out. Any other kind is counted as not shown.
+"""
+
+SHOWN_KINDS = ('text', 'alert', 'progress')
+NOT_SHOWN_NOTE = 'This answer includes content this command cannot show.'
+
+
+def render_turn(turn):
+    """Return ``(answer, not_shown)`` for a finished turn.
+
+    ``answer`` is the text to print. ``not_shown`` is true when a
+    component of a kind this command does not show was left out.
+    """
+    parts = []
+    has_text = False
+    not_shown = False
+    for component in turn.components:
+        kind = _kind(component)
+        if kind == 'text':
+            content = component['text'].get('content', '').strip()
+            if content:
+                parts.append(content)
+                has_text = True
+        elif kind == 'alert':
+            alert = _render_alert(component['alert'])
+            if alert:
+                parts.append(alert)
+        elif kind is None:
+            not_shown = True
+    if not has_text and turn.response_text.strip():
+        parts.insert(0, turn.response_text.strip())
+    links = _render_links(turn.links)
+    if links:
+        parts.append(links)
+    answer = '\n\n'.join(parts)
+    return (answer + '\n' if answer else ''), not_shown
+
+
+def _kind(component):
+    """The first member that this command shows, or None.
+
+    The service sets exactly one member per component, but the model
+    allows several, so the first one shown wins.
+    """
+    for kind in SHOWN_KINDS:
+        if component.get(kind):
+            return kind
+    return None
+
+
+def _render_alert(alert):
+    lines = [
+        item['text'].get('content', '')
+        for item in alert.get('content') or []
+        if item.get('text')
+    ]
+    body = '\n'.join(line for line in lines if line).strip()
+    if not body:
+        return ''
+    label = alert.get('type', 'INFO').capitalize()
+    return f'{label}: {body}'
+
+
+def _render_links(links):
+    lines = []
+    for link in links:
+        title = link.get('title') or link.get('url', '')
+        url = link.get('url', '')
+        if not url:
+            continue
+        lines.append(f'- {title}: {url}' if title != url else f'- {url}')
+    if not lines:
+        return ''
+    return 'Sources:\n' + '\n'.join(lines)

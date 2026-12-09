@@ -31,6 +31,7 @@ class CommandTableOp(enum.Enum):
 
     ADD = 'add'
     RENAME = 'rename'
+    REMOVE = 'remove'
 
 
 PLUGIN_REGISTRY = {
@@ -724,6 +725,7 @@ PLUGIN_REGISTRY = {
             'awscli.customizations.amplifygen3.amplify_command',
             'register_amplify_command',
         ),
+        ('awscli.customizations.assistant', 'register_assistant_commands'),
     ],
     'building-command-table.polly': [
         ('awscli.customizations.removals', 'register_removals')
@@ -918,9 +920,12 @@ PLUGIN_REGISTRY = {
 # Entry formats:
 #   (CommandTableOp.RENAME, old_name, new_name)
 #   (CommandTableOp.ADD, cmd_name, cmd_module, cmd_class)
+#   (CommandTableOp.REMOVE, cmd_name)
 
 MAIN_COMMAND_TABLE_OPS: list[
-    tuple[CommandTableOp, str, str] | tuple[CommandTableOp, str, str, str]
+    tuple[CommandTableOp, str]
+    | tuple[CommandTableOp, str, str]
+    | tuple[CommandTableOp, str, str, str]
 ] = [
     (CommandTableOp.RENAME, 's3', 's3api'),
     (CommandTableOp.ADD, 's3', 'awscli.customizations.s3.s3', 'S3'),
@@ -985,5 +990,13 @@ MAIN_COMMAND_TABLE_OPS: list[
         'amplifygen3',
         'awscli.customizations.amplifygen3.amplify_command',
         'AmplifyCommand',
+    ),
+    # The model only backs ``aws ask``; it is not a public service command.
+    (CommandTableOp.REMOVE, 'qdeveloperstreaming'),
+    (
+        CommandTableOp.ADD,
+        'ask',
+        'awscli.customizations.assistant.ask',
+        'AskCommand',
     ),
 ]

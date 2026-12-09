@@ -1,0 +1,119 @@
+name: Build internal AWS CLI v2 for fork PRs
+# Fork-origin PRs can't run pull-request-build.yml: they get no OIDC token and
+# the internal build can only build branches that exist in this repository.
+#
+# A maintainer opts a fork PR in by adding the `run-internal-build` label. This
+# workflow then points a temporary branch in this repository at the exact
+# commit that was labeled, runs the internal build against that branch, and
+# cleans up. The PR's code is never checked out or executed on the runner.
+#
+# Pushing new commits to the PR removes the label, so every revision needs a
+# fresh maintainer review before it is built.
+on:
+  pull_request_target:
+    types: [ labeled, synchronize ]
+
+env:
+  # constants
+  DOWNLOAD_FOLDER: '.build-scripts/'
+  SCRIPT_LOCATION: 'workflows/start-pull-request-build/pull-request-build-v1.sh'
+  LABEL_NAME: 'run-internal-build'
+
+  # custom variables
+  IAM_ROLE_ARN: 'arn:aws:iam::807479859547:role/AwsCliGitHubRole'
+  ROLE_SESSION_DURATION_SECONDS: 7200
+
+jobs:
+  remove-label-on-push:
+    if: >-
+      github.event.action == 'synchronize' &&
+      github.event.pull_request.head.repo.full_name != github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'run-internal-build')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Remove label so the new revision must be re-approved
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label "$LABEL_NAME"
+
+  aws-cli-v2-fork-pr-build:
+    if: >-
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'run-internal-build' &&
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: fork-pull-request-build-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      SENDER: ${{ github.event.sender.login }}
+      TEMP_BRANCH: fork-pr-build/pr-${{ github.event.pull_request.number }}
+    steps:
+      - name: Verify labeler has write access
+        run: |
+          permission=$(gh api "repos/$REPO/collaborators/$SENDER/permission" --jq .permission)
+          echo "$SENDER has '$permission' permission"
+          case "$permission" in
+            admin|maintain|write) ;;
+            *)
+              echo "::error::Only users with write access may start internal builds."
+              exit 1
+              ;;
+          esac
+      - name: Reject PRs that modify GitHub configuration
+        run: |
+          changed=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
+          if grep -q '^\.github/' <<< "$changed"; then
+            echo "::error::This PR modifies files under .github/ and can't be built from a fork."
+            exit 1
+          fi
+      - name: Create temporary branch at labeled commit
+        run: |
+          if ! gh api -X POST "repos/$REPO/git/refs" \
+              -f ref="refs/heads/$TEMP_BRANCH" -f sha="$HEAD_SHA" > /dev/null; then
+            echo "Branch exists, resetting it to $HEAD_SHA"
+            gh api -X PATCH "repos/$REPO/git/refs/heads/$TEMP_BRANCH" \
+              -f sha="$HEAD_SHA" -F force=true > /dev/null
+          fi
+          echo "Created $TEMP_BRANCH at $HEAD_SHA"
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@main
+        with:
+          role-to-assume: ${{ env.IAM_ROLE_ARN }}
+          role-session-name: PullRequestBuildGitHubAction
+          role-duration-seconds: ${{ env.ROLE_SESSION_DURATION_SECONDS }}
+          aws-region: us-west-2
+      - name: Download Build Script
+        run: |
+          aws s3 cp "s3://aws-sdk-builds-github-assets-prod-us-west-2/$SCRIPT_LOCATION" "./$DOWNLOAD_FOLDER/$SCRIPT_LOCATION" --no-progress
+          chmod +x "./$DOWNLOAD_FOLDER/$SCRIPT_LOCATION"
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          "./$DOWNLOAD_FOLDER/$SCRIPT_LOCATION" \
+            --repo "$REPO" \
+            --branch "$TEMP_BRANCH" \
+            --pr-number "$PR_NUMBER" \
+            --run-id "$RUN_ID"
+        timeout-minutes: 120
+      - name: Clean up
+        if: always()
+        run: |
+          gh api -X DELETE "repos/$REPO/git/refs/heads/$TEMP_BRANCH" || true
+          gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label "$LABEL_NAME" || true

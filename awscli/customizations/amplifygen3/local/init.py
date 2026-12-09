@@ -167,27 +167,37 @@ INSTALL_TIMEOUT_SECONDS = 300
 REGISTRY_PROBE_TIMEOUT_SECONDS = 5
 # A connection that opens can still fail every fetch: npm does not trust the
 # registry's TLS certificate (a proxy that re-signs traffic with its own CA),
-# or the proxy npm goes through refuses it. npm retries those too, for minutes,
-# so init then asks npm itself for one package, without retries, bounded by
-# this.
+# or the proxy npm goes through refuses or resets it. npm retries those too,
+# for minutes, so init then asks npm itself for one package, without retries,
+# bounded by this.
 REGISTRY_FETCH_PROBE_TIMEOUT_SECONDS = 15
-# The npm error codes the fetch probe acts on: ones a retry cannot fix.
-CERTIFICATE_ERROR_CODES = frozenset(
+# npm's code for an HTTP error status: E and the status, such as E404 or E407.
+# The fetch probe lets those through (the registry or proxy answered, npm
+# fails a 404, 403 or 407 within a second, and the install reports the status
+# itself) and acts on every other code: npm retries every fetch error that is
+# not an HTTP status, so any of them means the install would spend minutes
+# retrying.
+HTTP_STATUS_ERROR_CODE = re.compile(r'E[0-9]{3}')
+# npm's offline mode (offline=true) answers only from the cache. The probe's
+# cache is empty, so there npm fails the probe with this code, without
+# retrying, while the install reads the real cache and either succeeds or
+# fails within a second by itself. The fetch probe lets it through.
+OFFLINE_CACHE_MISS_ERROR_CODE = 'ENOTCACHED'
+# The certificate error codes, grouped by the fix the warning names.
+UNTRUSTED_CERTIFICATE_ERROR_CODES = frozenset(
     {
-        'CERT_HAS_EXPIRED',
-        'CERT_NOT_YET_VALID',
         'CERT_UNTRUSTED',
         'DEPTH_ZERO_SELF_SIGNED_CERT',
-        'ERR_TLS_CERT_ALTNAME_INVALID',
         'SELF_SIGNED_CERT_IN_CHAIN',
         'UNABLE_TO_GET_ISSUER_CERT',
         'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
         'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
     }
 )
-CONNECTION_ERROR_CODES = frozenset(
-    {'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'ENOTFOUND'}
+CERTIFICATE_VALIDITY_ERROR_CODES = frozenset(
+    {'CERT_HAS_EXPIRED', 'CERT_NOT_YET_VALID'}
 )
+CERTIFICATE_HOST_ERROR_CODE = 'ERR_TLS_CERT_ALTNAME_INVALID'
 SDK_SCOPE = '@aws-amplifygen3'
 
 
@@ -685,18 +695,34 @@ def _npm_fetch_error(npm, package, project_root):
     auth) and fails in about a second where the install would retry for
     minutes. With ``--json``, npm puts a failure on stdout as
     ``{"error": {"code": ...}}`` whatever its log level or color settings.
-    Only codes in CERTIFICATE_ERROR_CODES and CONNECTION_ERROR_CODES count.
-    None covers every other outcome -- a fetch that works, a 404 or an auth
-    error the install reports itself, a slow answer, npm failing to start,
-    output that is not npm's JSON -- so it never blocks an install that
-    could have succeeded.
+    Every code but an HTTP status (HTTP_STATUS_ERROR_CODE) or an offline
+    cache miss (OFFLINE_CACHE_MISS_ERROR_CODE) counts. None
+    covers every other outcome -- a fetch that works, a 404 or an auth error
+    the install reports itself, a slow answer, npm failing to start, output
+    that is not npm's JSON -- so it never blocks an install that could have
+    succeeded.
     """
+    # A cache of its own, empty: npm answers ``view`` from its cache without
+    # contacting the registry, so on a machine that fetched the package
+    # before, the probe would pass however broken the network is.
+    try:
+        cache = tempfile.mkdtemp(prefix='amplifygen3-npm-probe-')
+    except OSError:
+        return None
     try:
         # Run like the install: output goes to files rather than pipes, so
         # the timeout holds even where killing npm's launcher leaves node
         # running with the pipes open (npm.cmd on Windows).
         result = _run_install(
-            [npm, 'view', package, 'version', '--json', '--fetch-retries=0'],
+            [
+                npm,
+                'view',
+                package,
+                'version',
+                '--json',
+                '--fetch-retries=0',
+                f'--cache={cache}',
+            ],
             cwd=project_root,
             ticker=Ticker(enabled=False),
             label='npm',
@@ -704,33 +730,49 @@ def _npm_fetch_error(npm, package, project_root):
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
+    finally:
+        shutil.rmtree(cache, ignore_errors=True)
     if result.returncode == 0:
         return None
     try:
         code = json.loads(result.stdout)['error']['code']
     except (ValueError, TypeError, KeyError):
         return None
-    if not isinstance(code, str):
+    if (
+        not isinstance(code, str)
+        or HTTP_STATUS_ERROR_CODE.fullmatch(code)
+        or code == OFFLINE_CACHE_MISS_ERROR_CODE
+    ):
         return None
-    if code in CERTIFICATE_ERROR_CODES or code in CONNECTION_ERROR_CODES:
-        return code
-    return None
+    return code
 
 
 def _fetch_error_warning(code, manual):
     """Return the warning for a fetch probe failure, naming the fix."""
-    if code in CERTIFICATE_ERROR_CODES:
+    if code in UNTRUSTED_CERTIFICATE_ERROR_CODES:
         return (
             f"npm does not trust the registry's TLS certificate ({code}), "
             "so the backend client SDK was not installed. If a proxy on "
-            "this network re-signs TLS traffic, point npm at its CA "
-            "certificate (npm config set cafile <path-to-ca.pem>), then "
-            f"run: {manual}"
+            "this network re-signs TLS traffic, add its CA certificate for "
+            "Node.js (NODE_EXTRA_CA_CERTS=<path-to-ca.pem>), then run: "
+            f"{manual}"
+        )
+    if code in CERTIFICATE_VALIDITY_ERROR_CODES:
+        return (
+            "The registry's TLS certificate is expired or not yet valid "
+            f"({code}), so the backend client SDK was not installed. Check "
+            f"this computer's date and time, then run: {manual}"
+        )
+    if code == CERTIFICATE_HOST_ERROR_CODE:
+        return (
+            "The registry's TLS certificate does not match its host name "
+            f"({code}), so the backend client SDK was not installed. Check "
+            f"npm's registry and proxy settings, then run: {manual}"
         )
     return (
-        f"npm could not connect to the registry ({code}; check npm's proxy "
-        "settings), so the backend client SDK was not installed; run it "
-        f"yourself: {manual}"
+        "npm could not fetch the backend client SDK from the registry "
+        f"({code}), so it was not installed. Check the network connection "
+        f"and npm's proxy settings, then run: {manual}"
     )
 
 

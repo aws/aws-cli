@@ -15,6 +15,7 @@ from tests.utils.credential_daemon.real import (
     HARNESS_FIXTURE,
     SOCKET_ENV,
     RealCredentialDaemon,
+    keeps_default_timeouts,
     real_target,
 )
 from tests.utils.credential_daemon.timeouts import scripted_client_timeouts
@@ -58,8 +59,9 @@ def set_home(monkeypatch, path):
 def scripted_timeouts(request):
     """Clients wait generously on the fake and the scripted daemons, so a
     stalled CI runner doesn't trip the 5-second call timeout. A test about
-    the default timeouts asks for ``default_client_timeouts`` instead."""
-    if 'default_client_timeouts' in request.fixturenames:
+    the default timeouts asks for ``default_client_timeouts`` instead, and
+    one on a real credential daemon keeps the defaults too."""
+    if keeps_default_timeouts(request.fixturenames):
         yield
         return
     with scripted_client_timeouts():

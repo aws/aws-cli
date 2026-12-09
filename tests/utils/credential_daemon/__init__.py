@@ -32,6 +32,7 @@ from tests.utils.credential_daemon._protocol import (
     PROTOCOL_VERSION,
     SIGN_IN_REQUIRED,
     STATUSES,
+    UNRECOGNIZED_KEY_PREFIX,
     identity_credential_name,
 )
 from tests.utils.credential_daemon.rawclient import RawClient, RawRpcError

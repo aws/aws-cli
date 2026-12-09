@@ -30,6 +30,7 @@ from botocore.exceptions import (
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
     CredentialDaemonProtocolError,
+    CredentialDaemonProviderRefusedError,
     LoginAuthorizationCodeError,
 )
 from botocore.utils import get_login_token_cache_directory
@@ -703,12 +704,28 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         handler = CredentialDaemonSignInHandler(
             remote=provider.get('remote', False),
         )
-        return self.bootstrap(
-            provider,
-            handler,
-            f"Profile '{profile_name}' wasn't changed.",
-            **naming,
-        )
+        try:
+            return self.bootstrap(
+                provider,
+                handler,
+                f"Profile '{profile_name}' wasn't changed.",
+                **naming,
+            )
+        except CredentialDaemonProviderRefusedError as e:
+            # Every aws login refusal the CLI can cause is about the region,
+            # and the credential daemon saves nothing, so name the region.
+            region = strip_control_characters(provider['region'])
+            raise type(e)(
+                advice=(
+                    "AWS refused the sign-in. Check the AWS Region "
+                    f"'{region}' and run this command again. Profile "
+                    f"'{strip_control_characters(profile_name)}' wasn't "
+                    'changed.'
+                ),
+                code=e.code,
+                data=e.data,
+                daemon_message=e.daemon_message,
+            ) from e
 
     def _clear_declined(self, profile_name, name, others=()):
         """Sign out the credential a declined or interrupted sign-in left

@@ -273,7 +273,13 @@ class _Connection:
         # stops reading can't hold the call past the deadline.
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            if self._drain_once():
+            # The answer may already be in the buffer. For example, the
+            # client reads late and one recv brings both the authorize_code
+            # notification and the AUTH_TIMEOUT reply sent 0.1s after it.
+            # The customer pastes after the deadline; the socket is now
+            # empty, so draining it alone would say the credential daemon
+            # didn't respond.
+            if b'\n' in self._buffer or self._drain_once():
                 # The credential daemon answered while the client waited on the
                 # customer, such as with its own AUTH_TIMEOUT. Send nothing, so
                 # the next read shows that answer.

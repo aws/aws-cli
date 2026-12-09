@@ -162,9 +162,9 @@ class KeyFacts:
         """The profile's ``region``, as written, from both files merged,
         or None."""
         # Where the credential daemon makes its STS calls with keys stored
-        # for the profile. Only the profile's own setting: aws configure
-        # import runs for many profiles at once, so the command's region,
-        # or AWS_DEFAULT_REGION, isn't any one row's.
+        # for the profile. Only the profile's own setting, not the
+        # command's region or AWS_REGION, so aws configure and its import
+        # store a profile's keys with the same region.
         region = self.merged.get('region')
         if not region or not isinstance(region, str):
             # An empty region, or one with an indented block under it.

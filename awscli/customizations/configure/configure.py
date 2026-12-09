@@ -250,7 +250,14 @@ class ConfigureCommand(BasicCommand):
             typed = typed_from(
                 CONFIGURE, new_values, key_section(self._session, profile)
             )
-            saved = self._keys.save(profile, typed, region)
+            # The keys are stored with the typed region, else the profile's
+            # own region, else us-east-1, as aws configure import stores
+            # them, not with the region chain. For example, Enter at a
+            # [us-east-1] prompt with AWS_REGION=us-west-2 in the shell
+            # stores us-east-1: the region the prompt showed, and the one a
+            # later run from another shell sends again, so rotating the keys
+            # there doesn't need an approval for a changed region.
+            saved = self._keys.save(profile, typed, new_values.get('region'))
             if saved is not None and saved.name is not None:
                 # The keys are in the credential daemon now, so nothing
                 # goes to ~/.aws/credentials: not the keys, and not the

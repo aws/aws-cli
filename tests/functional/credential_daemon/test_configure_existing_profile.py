@@ -235,6 +235,33 @@ class TestKeysInFiles:
         )
         assert read(home, 'credentials') == ''
 
+    def test_the_profiles_region_goes_with_the_keys_over_aws_region(
+        self, fake, home, capsys, monkeypatch
+    ):
+        # Enter at the region prompt, which showed [us-east-1]: the keys
+        # are stored with the profile's region, as aws configure import
+        # stores them, not with AWS_REGION from the shell.
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        write(home, 'config', '[profile dev]\nregion = us-east-1\n')
+        monkeypatch.setenv('AWS_REGION', 'us-west-2')
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 0
+        (params,) = bootstraps(fake)
+        assert params['provider']['region'] == 'us-east-1'
+
+    def test_a_typed_region_goes_with_the_keys(
+        self, fake, home, capsys, monkeypatch
+    ):
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        write(home, 'config', '[profile dev]\nregion = us-east-1\n')
+        monkeypatch.setenv('AWS_REGION', 'us-west-2')
+        run = configure(
+            fake, capsys, answer=True, **new_pair(region='eu-west-1')
+        )
+        assert run.rc == 0
+        (params,) = bootstraps(fake)
+        assert params['provider']['region'] == 'eu-west-1'
+
     def test_the_profile_then_gets_its_credentials_from_the_daemon(
         self, fake, home, capsys, daemon_env
     ):

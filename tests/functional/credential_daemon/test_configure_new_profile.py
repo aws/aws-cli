@@ -185,6 +185,14 @@ class TestNewProfile:
             'credential_daemon = keys.ci\n'
         )
 
+    def test_aws_region_isnt_the_stored_region(self, fake, home, monkeypatch):
+        # No region typed or in the profile: us-east-1, as aws configure
+        # import stores it, whatever the shell's AWS_REGION is.
+        monkeypatch.setenv('AWS_REGION', 'eu-west-1')
+        configure(fake, answer=True, **new_keys())
+        (params,) = bootstraps(fake)
+        assert params['provider']['region'] == 'us-east-1'
+
     def test_the_default_profile_is_named_keys_default(self, fake, home):
         configure(fake, profile=None, answer=True, **new_keys())
         assert fake.credential('keys.default').kind == KIND_IAM_USER

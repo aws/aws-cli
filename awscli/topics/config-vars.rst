@@ -581,7 +581,9 @@ access key ID, is refused. For the default profile with its keys in
 ``[profile default]`` of the config file and no ``[default]``, storing the
 keys in the credential daemon is refused: ``aws configure`` writes the
 default profile to ``[default]``, which would hide ``[profile default]``.
-Rename the section to ``[default]`` first. To store a profile's access keys
+Rename the section to ``[default]`` first. The keys are stored with the
+region you enter, else the profile's ``region``, else ``us-east-1``:
+``--region`` and ``AWS_REGION`` don't change it. To store a profile's access keys
 with an MFA device, set ``mfa_serial`` on the profile before you run
 ``aws configure``.
 The credential daemon then gives the profile credentials only during an MFA

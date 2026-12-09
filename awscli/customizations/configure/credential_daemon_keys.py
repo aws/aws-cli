@@ -128,9 +128,11 @@ class TypedKeys(CredentialDaemonCommandSupport):
         """Decide where the typed keys go, before any file is written.
 
         ``typed`` (``typed.Typed``) is what the run typed, built once by
-        aws configure. Returns None when aws configure writes the files as
-        before, with nothing decided: no keys were typed, or the profile
-        gets its credentials another way (``actions.keys_mode``). Else a
+        aws configure. ``region`` is the typed region, or None for the
+        profile's own region (us-east-1 if it has none). Returns None when
+        aws configure writes the files as before, with nothing decided: no
+        keys were typed, or the profile gets its credentials another way
+        (``actions.keys_mode``). Else a
         ``Saved``, whose ``values`` go into the profile's config write.
         When the keys went to the credential daemon (``Saved.name``), aws
         configure leaves them out of the files.
@@ -171,7 +173,9 @@ class TypedKeys(CredentialDaemonCommandSupport):
             # handled in this release. The old keys in the files are
             # removed only after the config write (after_write), so a
             # failure before then leaves them as they were.
-            self._store(store, action, typed, region, profile_name)
+            self._store(
+                store, action, typed, region or facts.region, profile_name
+            )
             saved.name = action.name
         return saved
 

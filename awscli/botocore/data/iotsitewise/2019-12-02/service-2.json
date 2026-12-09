@@ -838,6 +838,28 @@
       "endpoint":{"hostPrefix":"api."},
       "idempotent":true
     },
+    "DeletePipelineExecutionArtifacts":{
+      "name":"DeletePipelineExecutionArtifacts",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/workspaces/{workspaceName}/pipelines/{pipelineName}/executions/{pipelineExecutionId}/artifacts",
+        "responseCode":202
+      },
+      "input":{"shape":"DeletePipelineExecutionArtifactsRequest"},
+      "output":{"shape":"DeletePipelineExecutionArtifactsResponse"},
+      "errors":[
+        {"shape":"InternalFailureException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"InvalidRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ConflictingOperationException"}
+      ],
+      "documentation":"<p>Deletes the retained artifacts of a FAILED pipeline execution before their retention period ends, including the shared storage that its compute nodes used. The pipeline execution remains FAILED, but it can no longer be re-driven once deletion begins. This operation is asynchronous: it returns DELETING while the retained artifacts are being deleted and DELETED once they are deleted. This operation is idempotent: calling it when retained artifacts are already DELETING or DELETED returns success with the current status. Calling it on an execution that is not FAILED returns a conflict error. Use DescribePipelineExecution to check the deletion status.</p>",
+      "endpoint":{"hostPrefix":"data."},
+      "idempotent":true
+    },
     "DeletePortal":{
       "name":"DeletePortal",
       "http":{
@@ -1339,7 +1361,7 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"}
       ],
-      "documentation":"<p>Retrieves detailed information about a specific pipeline execution, including the overall execution status and the status of each individual compute node. Use this operation to monitor execution progress and inspect per-node results, environment variables, and error details.</p>",
+      "documentation":"<p>Retrieves detailed information about a specific pipeline execution, including the overall execution status and the status of each individual compute node. Use this operation to monitor execution progress and inspect per-node results, environment variables, error details, and the lifecycle of retained execution artifacts.</p>",
       "endpoint":{"hostPrefix":"data."},
       "readonly":true
     },
@@ -2422,6 +2444,28 @@
       "documentation":"<p>Configures storage settings for IoT SiteWise.</p>",
       "endpoint":{"hostPrefix":"api."}
     },
+    "RedrivePipelineExecution":{
+      "name":"RedrivePipelineExecution",
+      "http":{
+        "method":"POST",
+        "requestUri":"/workspaces/{workspaceName}/pipelines/{pipelineName}/executions/{pipelineExecutionId}/redrive",
+        "responseCode":202
+      },
+      "input":{"shape":"RedrivePipelineExecutionRequest"},
+      "output":{"shape":"RedrivePipelineExecutionResponse"},
+      "errors":[
+        {"shape":"InternalFailureException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"LimitExceededException"},
+        {"shape":"InvalidRequestException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ConflictingOperationException"}
+      ],
+      "documentation":"<p>Re-runs the failed compute nodes of a pipeline execution in place, on the same pipeline execution. Compute nodes that succeeded are not re-run, and compute nodes that were blocked by a failure run after their parents succeed. The execution keeps its inputs.</p> <p>When computeNodeNames is omitted, every compute node that is FAILED at the time of the call is re-run. When computeNodeNames is provided, only the named compute nodes are re-run. In both cases the pipeline execution can be FAILED or RUNNING.</p> <p>A FAILED pipeline execution can be re-driven only while its retained artifacts have not expired or been deleted. Calling it on an execution in any state other than FAILED or RUNNING returns a conflict error. Calling it on a FAILED execution whose retained artifacts have expired, are being deleted or have been deleted returns a conflict error. Calling it when no compute node is FAILED, or when a named compute node is not FAILED (for example, because it is already being re-run), returns a conflict error. This operation is asynchronous; use DescribePipelineExecution to see the execution status.</p>",
+      "endpoint":{"hostPrefix":"data."},
+      "idempotent":true
+    },
     "StartPipelineExecution":{
       "name":"StartPipelineExecution",
       "http":{
@@ -2795,6 +2839,7 @@
       "errors":[
         {"shape":"InternalFailureException"},
         {"shape":"AccessDeniedException"},
+        {"shape":"LimitExceededException"},
         {"shape":"InvalidRequestException"},
         {"shape":"ResourceNotFoundException"},
         {"shape":"ThrottlingException"},
@@ -3120,6 +3165,26 @@
         }
       },
       "documentation":"<p>Summary of an application for list operations</p>"
+    },
+    "ArtifactsPersistenceConfiguration":{
+      "type":"structure",
+      "required":["failedExecutionRetentionInHours"],
+      "members":{
+        "failedExecutionRetentionInHours":{
+          "shape":"FailedExecutionRetentionInHours",
+          "documentation":"<p>The number of hours to retain artifacts from a failed pipeline execution. Specify 0 to delete artifacts when the execution fails.</p>"
+        }
+      },
+      "documentation":"<p>Configures how long artifacts from failed pipeline executions are retained.</p>"
+    },
+    "ArtifactsPersistenceStatus":{
+      "type":"string",
+      "documentation":"<p>The status of a pipeline execution's retained artifacts.</p>",
+      "enum":[
+        "AVAILABLE",
+        "DELETING",
+        "DELETED"
+      ]
     },
     "AssetBindingValueFilter":{
       "type":"structure",
@@ -5779,6 +5844,10 @@
           "shape":"Version",
           "documentation":"<p>The task version that executed for this compute node.</p>"
         },
+        "attemptNumber":{
+          "shape":"ComputeNodeExecutionDetailsAttemptNumberInteger",
+          "documentation":"<p>The attempt number for this compute node execution. The first attempt is 1, and the value increases each time the compute node is re-driven.</p>"
+        },
         "dependsOn":{
           "shape":"ComputeNodeNameList",
           "documentation":"<p>A list of compute node names that this node depends on.</p>"
@@ -5805,6 +5874,11 @@
         }
       },
       "documentation":"<p>Contains detailed execution information for a compute node within a pipeline execution.</p>"
+    },
+    "ComputeNodeExecutionDetailsAttemptNumberInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
     },
     "ComputeNodeExecutionDetailsList":{
       "type":"list",
@@ -6787,6 +6861,10 @@
         "environmentVariables":{
           "shape":"EnvironmentVariablesMap",
           "documentation":"<p>Environment variables shared across all compute nodes in the pipeline. Individual compute nodes can override these values with their own environment variables.</p>"
+        },
+        "artifactsPersistenceConfiguration":{
+          "shape":"ArtifactsPersistenceConfiguration",
+          "documentation":"<p>Configures how long artifacts from failed executions of this pipeline are retained. If omitted, failed execution artifacts are not retained.</p>"
         },
         "computations":{
           "shape":"ComputeNodeList",
@@ -7967,6 +8045,46 @@
           "locationName":"gatewayId"
         }
       }
+    },
+    "DeletePipelineExecutionArtifactsRequest":{
+      "type":"structure",
+      "required":[
+        "workspaceName",
+        "pipelineName",
+        "pipelineExecutionId"
+      ],
+      "members":{
+        "workspaceName":{
+          "shape":"WorkspaceName",
+          "documentation":"<p>The name of the workspace.</p>",
+          "location":"uri",
+          "locationName":"workspaceName"
+        },
+        "pipelineName":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the pipeline.</p>",
+          "location":"uri",
+          "locationName":"pipelineName"
+        },
+        "pipelineExecutionId":{
+          "shape":"ID",
+          "documentation":"<p>The unique identifier of the failed pipeline execution whose retained artifacts to delete.</p>",
+          "location":"uri",
+          "locationName":"pipelineExecutionId"
+        }
+      },
+      "documentation":"<p>Request structure for DeletePipelineExecutionArtifacts operation.</p>"
+    },
+    "DeletePipelineExecutionArtifactsResponse":{
+      "type":"structure",
+      "required":["artifactsPersistenceStatus"],
+      "members":{
+        "artifactsPersistenceStatus":{
+          "shape":"ArtifactsPersistenceStatus",
+          "documentation":"<p>The deletion status of the pipeline execution's retained artifacts. Can only be DELETING or DELETED.</p>"
+        }
+      },
+      "documentation":"<p>Response structure for DeletePipelineExecutionArtifacts operation.</p>"
     },
     "DeletePipelineRequest":{
       "type":"structure",
@@ -9609,6 +9727,18 @@
           "shape":"ExecutionPriority",
           "documentation":"<p>Scheduling priority for the execution. When not specified, defaults to lowest priority.</p>"
         },
+        "artifactsPersistenceConfiguration":{
+          "shape":"ArtifactsPersistenceConfiguration",
+          "documentation":"<p>The effective artifacts persistence configuration captured when this execution was started. This value is unaffected by subsequent updates to the pipeline.</p>"
+        },
+        "artifactsPersistenceStatus":{
+          "shape":"ArtifactsPersistenceStatus",
+          "documentation":"<p>The current status of the pipeline execution's retained artifacts. Use this value to monitor deletion after calling DeletePipelineExecutionArtifacts. This field is absent for executions that do not participate in retained-artifact lifecycle management.</p>"
+        },
+        "artifactsPersistenceExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the pipeline execution's retained artifacts expire. This field is present after an expiration time has been assigned to the execution.</p>"
+        },
         "computeNodeExecutionDetails":{
           "shape":"ComputeNodeExecutionDetailsList",
           "documentation":"<p>A list of compute node execution details within this pipeline execution.</p>"
@@ -9684,6 +9814,10 @@
         "environmentVariables":{
           "shape":"EnvironmentVariablesMap",
           "documentation":"<p>The environment variables shared across all compute nodes in the pipeline.</p>"
+        },
+        "artifactsPersistenceConfiguration":{
+          "shape":"ArtifactsPersistenceConfiguration",
+          "documentation":"<p>The configured retention period for artifacts from failed executions. This field is omitted if the configuration was not set on the pipeline.</p>"
         },
         "computations":{
           "shape":"ComputeNodeList",
@@ -11121,6 +11255,13 @@
     "FailedDataSegmentDisassociations":{
       "type":"list",
       "member":{"shape":"FailedDataSegmentDisassociation"}
+    },
+    "FailedExecutionRetentionInHours":{
+      "type":"integer",
+      "documentation":"<p>The number of hours to retain artifacts from a failed pipeline execution.</p>",
+      "box":true,
+      "max":168,
+      "min":0
     },
     "File":{
       "type":"structure",
@@ -15191,6 +15332,69 @@
         "U"
       ]
     },
+    "RedriveComputeNodeNameList":{
+      "type":"list",
+      "member":{"shape":"ResourceName"},
+      "documentation":"<p>A list of compute node names to re-drive. A pipeline has at most 50 compute nodes.</p>",
+      "max":50,
+      "min":1
+    },
+    "RedrivePipelineExecutionRequest":{
+      "type":"structure",
+      "required":[
+        "workspaceName",
+        "pipelineName",
+        "pipelineExecutionId"
+      ],
+      "members":{
+        "workspaceName":{
+          "shape":"WorkspaceName",
+          "documentation":"<p>The name of the workspace.</p>",
+          "location":"uri",
+          "locationName":"workspaceName"
+        },
+        "pipelineName":{
+          "shape":"ResourceName",
+          "documentation":"<p>The name of the pipeline.</p>",
+          "location":"uri",
+          "locationName":"pipelineName"
+        },
+        "pipelineExecutionId":{
+          "shape":"ID",
+          "documentation":"<p>The unique identifier of the pipeline execution to re-drive.</p>",
+          "location":"uri",
+          "locationName":"pipelineExecutionId"
+        },
+        "computeNodeNames":{
+          "shape":"RedriveComputeNodeNameList",
+          "documentation":"<p>The names of the failed compute nodes to re-run. When omitted, every compute node that is FAILED at the time of the call is re-run.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If you retry a request that completed successfully using the same client token, the server returns the cached result from the original successful request without performing the operation again.</p>",
+          "idempotencyToken":true
+        }
+      },
+      "documentation":"<p>Request structure for RedrivePipelineExecution operation.</p>"
+    },
+    "RedrivePipelineExecutionResponse":{
+      "type":"structure",
+      "required":[
+        "pipelineExecutionId",
+        "computeNodeNames"
+      ],
+      "members":{
+        "pipelineExecutionId":{
+          "shape":"ID",
+          "documentation":"<p>The unique identifier of the pipeline execution that was re-driven.</p>"
+        },
+        "computeNodeNames":{
+          "shape":"RedriveComputeNodeNameList",
+          "documentation":"<p>The names of the compute nodes accepted for re-drive: the compute nodes that were FAILED at the time of the call.</p>"
+        }
+      },
+      "documentation":"<p>Response structure for RedrivePipelineExecution operation.</p>"
+    },
     "Reference":{
       "type":"structure",
       "members":{
@@ -15716,6 +15920,10 @@
           "shape":"ExecutionPriority",
           "documentation":"<p>Scheduling priority for the execution. Lower values indicate higher priority. Defaults to 2 when not specified.</p>"
         },
+        "executionArtifactsPersistenceConfigurationOverrides":{
+          "shape":"ArtifactsPersistenceConfiguration",
+          "documentation":"<p>Overrides the pipeline's artifacts persistence configuration for this execution. When omitted, the execution uses the configuration defined on the pipeline.</p>"
+        },
         "clientToken":{
           "shape":"ClientToken",
           "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If you retry a request that completed successfully using the same client token, the server returns the cached result from the original successful request without performing the operation again.</p>",
@@ -16115,7 +16323,6 @@
       "type":"long",
       "documentation":"<p>The timeout in seconds for task execution. Default: 3600 (1 hour).</p>",
       "box":true,
-      "max":86400,
       "min":60
     },
     "TimeseriesItem":{
@@ -16800,6 +17007,10 @@
         "environmentVariables":{
           "shape":"EnvironmentVariablesMap",
           "documentation":"<p>Updated environment variables shared across all compute nodes.</p>"
+        },
+        "artifactsPersistenceConfiguration":{
+          "shape":"ArtifactsPersistenceConfiguration",
+          "documentation":"<p>Updated configuration for retaining artifacts from failed executions. If omitted, the existing configuration is preserved.</p>"
         },
         "computations":{
           "shape":"ComputeNodeList",

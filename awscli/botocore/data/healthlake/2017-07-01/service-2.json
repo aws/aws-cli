@@ -329,7 +329,7 @@
         {"shape":"ValidationException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Restore a backup-enabled data store to a point in time. Creates a new data store from the backup.</p>"
+      "documentation":"<p>Restore a backup-enabled data store to a point in time. Creates a new data store from the backup. This operation is in preview and is available only to allowlisted accounts.</p>"
     },
     "StartDataTransformationJob":{
       "name":"StartDataTransformationJob",
@@ -602,7 +602,7 @@
           "documentation":"<p>Specifies whether tags are included in backups.</p>"
         }
       },
-      "documentation":"<p>The backup configuration for the data store.</p>"
+      "documentation":"<p>The backup configuration for the data store. Backup is in preview and is available only to allowlisted accounts.</p>"
     },
     "BackupRetentionPeriodInDays":{
       "type":"integer",
@@ -679,7 +679,7 @@
           "documentation":"<p>The point in time to restore the data store to, specified as a UTC timestamp.</p>"
         }
       },
-      "documentation":"<p>Configuration for continuous backup (point-in-time) restore.</p>"
+      "documentation":"<p>Configuration for continuous backup (point-in-time) restore. Restore is in preview and is available only to allowlisted accounts.</p>"
     },
     "ConversationIdString":{
       "type":"string",
@@ -834,7 +834,7 @@
         },
         "BackupConfiguration":{
           "shape":"BackupConfiguration",
-          "documentation":"<p>The backup configuration for the data store.</p>"
+          "documentation":"<p>The backup configuration for the data store. Backup is in preview and is available only to allowlisted accounts.</p>"
         }
       }
     },
@@ -1051,7 +1051,7 @@
           "documentation":"<p>The time the retained backup data is scheduled for permanent deletion.</p>"
         }
       },
-      "documentation":"<p>The backup status information for the data store.</p>"
+      "documentation":"<p>The backup status information for the data store. Backup is in preview and is available only to allowlisted accounts.</p>"
     },
     "DatastoreFilter":{
       "type":"structure",
@@ -1157,7 +1157,7 @@
         },
         "BackupStatusInfo":{
           "shape":"DatastoreBackupStatus",
-          "documentation":"<p>The backup status information for the data store.</p>"
+          "documentation":"<p>The backup status information for the data store. Backup is in preview and is available only to allowlisted accounts.</p>"
         }
       },
       "documentation":"<p>The data store properties.</p>"
@@ -2245,7 +2245,7 @@
     },
     "ProfileNameString":{
       "type":"string",
-      "max":256,
+      "max":255,
       "min":1
     },
     "ProfileVersion":{
@@ -2345,7 +2345,7 @@
           "documentation":"<p>Configuration for restoring from continuous backup to a specific point in time.</p>"
         }
       },
-      "documentation":"<p>Specifies the type and parameters for the restore operation.</p>",
+      "documentation":"<p>Specifies the type and parameters for the restore operation. Restore is in preview and is available only to allowlisted accounts.</p>",
       "union":true
     },
     "RestoreFHIRDatastoreRequest":{
@@ -3080,7 +3080,7 @@
         },
         "BackupConfiguration":{
           "shape":"BackupConfiguration",
-          "documentation":"<p>The backup configuration for the data store.</p>"
+          "documentation":"<p>The backup configuration for the data store. Backup is in preview and is available only to allowlisted accounts.</p>"
         }
       }
     },

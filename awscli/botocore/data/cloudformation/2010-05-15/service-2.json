@@ -313,6 +313,24 @@
       ],
       "documentation":"<p>Deletes a StackSet. Before you can delete a StackSet, all its member stack instances must be deleted. For more information about how to complete this, see <a>DeleteStackInstances</a>.</p>"
     },
+    "DeleteTypePolicy":{
+      "name":"DeleteTypePolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteTypePolicyInput"},
+      "output":{
+        "shape":"DeleteTypePolicyOutput",
+        "resultWrapper":"DeleteTypePolicyResult"
+      },
+      "errors":[
+        {"shape":"CFNRegistryException"},
+        {"shape":"TypeNotFoundException"}
+      ],
+      "documentation":"<p>Deletes the type policy for a private resource type. The type must be in your current account and Region. After you delete the policy, other accounts can't use the type. Only the management account can call this action. The account must belong to an organization in Organizations.</p> <p>Deleting a type policy doesn't deregister or change the type. The type stays registered in your account. The type might have no type policy. In that case, the call still succeeds and changes nothing.</p> <p>Before you delete a type policy, check your member accounts. They might have stacks that use this type. After you delete the policy, those accounts can't use the type. Stack operations that rely on it might fail.</p> <p>CloudFormation records <code>DeleteTypePolicy</code> calls as events in CloudTrail. These events appear in the management account. We recommend that you watch them.</p> <p>For more about sharing resource types, see <a>PutTypePolicy</a>.</p>",
+      "idempotent":true
+    },
     "DeregisterType":{
       "name":"DeregisterType",
       "http":{
@@ -796,6 +814,25 @@
       ],
       "documentation":"<p>Returns information about a new or existing template. The <code>GetTemplateSummary</code> action is useful for viewing parameter information, such as default parameter values and parameter types, before you create or update a stack or StackSet.</p> <p>You can use the <code>GetTemplateSummary</code> action when you submit a template, or you can get template information for a StackSet, or a running or deleted stack.</p> <p>For deleted stacks, <code>GetTemplateSummary</code> returns the template information for up to 90 days after the stack has been deleted. If the template doesn't exist, a <code>ValidationError</code> is returned.</p>"
     },
+    "GetTypePolicy":{
+      "name":"GetTypePolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetTypePolicyInput"},
+      "output":{
+        "shape":"GetTypePolicyOutput",
+        "resultWrapper":"GetTypePolicyResult"
+      },
+      "errors":[
+        {"shape":"CFNRegistryException"},
+        {"shape":"TypeNotFoundException"},
+        {"shape":"TypePolicyNotFoundException"}
+      ],
+      "documentation":"<p>Returns the type policy for a private resource type. The type must be in your current account and Region. A type policy says which accounts can use the type. Those accounts are in your organization. Only the management account can call this action. The account must belong to an organization in Organizations.</p> <p>The type might have no type policy yet. In that case, this action returns a <code>TypePolicyNotFoundException</code> error.</p> <p>For more about sharing resource types, see <a>PutTypePolicy</a>.</p>",
+      "idempotent":true
+    },
     "ImportStacksToStackSet":{
       "name":"ImportStacksToStackSet",
       "http":{
@@ -1150,6 +1187,25 @@
       "documentation":"<p>Publishes the specified extension to the CloudFormation registry as a public extension in this Region. Public extensions are available for use by all CloudFormation users. For more information about publishing extensions, see <a href=\"https://docs.aws.amazon.com/cloudformation-cli/latest/userguide/publish-extension.html\">Publishing extensions to make them available for public use</a> in the <i>CloudFormation Command Line Interface (CLI) User Guide</i>.</p> <p>To publish an extension, you must be registered as a publisher with CloudFormation. For more information, see <a href=\"https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_RegisterPublisher.html\">RegisterPublisher</a>.</p>",
       "idempotent":true
     },
+    "PutTypePolicy":{
+      "name":"PutTypePolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"PutTypePolicyInput"},
+      "output":{
+        "shape":"PutTypePolicyOutput",
+        "resultWrapper":"PutTypePolicyResult"
+      },
+      "errors":[
+        {"shape":"CFNRegistryException"},
+        {"shape":"TypeNotFoundException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Creates or replaces the type policy for a private resource type. The type must be in your current account and Region. A type policy shares the type with other accounts. Those accounts are in your organization in Organizations. Allowed accounts can use the type in their templates. They refer to it by its type name. They don't need to register or activate it.</p> <p>You must call this action as the organization's management account. That account must own the type. To register the type, use <a>RegisterType</a>. You can share only private resource types (<code>RESOURCE</code>). You can't share modules or Hooks. You can't share a type with accounts outside the organization. A type policy works only in the Region where you create it.</p> <p>Each type has no more than one type policy. If a policy already exists, <code>PutTypePolicy</code> replaces it.</p> <p>A type policy uses the IAM JSON policy format. It can have 1 to 25 statements. The document can be up to 8,192 characters. A type policy must meet the following requirements:</p> <ul> <li> <p> <code>Version</code> must be <code>2012-10-17</code>.</p> </li> <li> <p> <code>Effect</code> must be <code>Allow</code> or <code>Deny</code>. An explicit <code>Deny</code> beats any <code>Allow</code>.</p> </li> <li> <p> <code>Action</code> must be exactly <code>cloudformation:DescribeType</code>.</p> </li> <li> <p> <code>Resource</code> must be the unversioned ARN of the type. Use the ARN in the management account and current Region. For example: <code>arn:aws:cloudformation:us-east-1:123456789012:type/resource/MyOrg-Storage-Bucket</code>. Don't add a version ID. Don't add a trailing wildcard such as <code>/*</code>.</p> </li> <li> <p> <code>Principal</code> must be <code>\"*\"</code> or an <code>AWS</code> principal. An <code>AWS</code> principal lists 1 to 50 account IDs or account root ARNs. A <code>\"*\"</code> principal must also include a <code>Condition</code>. The condition must use <code>aws:PrincipalOrgID</code> or <code>aws:PrincipalOrgPaths</code>.</p> </li> <li> <p> <code>Condition</code> supports only a few operators and keys. Use <code>StringEquals</code> with <code>aws:PrincipalOrgID</code>. Or use <code>ForAnyValue:StringEquals</code> or <code>ForAnyValue:StringLike</code> with <code>aws:PrincipalOrgPaths</code>. Condition values must stay in your own organization. <code>ForAnyValue:StringEquals</code> matches an account's full path. To cover an organizational unit (OU), use <code>ForAnyValue:StringLike</code>. This also covers its child OUs. Use a path that ends in <code>/*</code>.</p> </li> <li> <p> <code>NotAction</code>, <code>NotResource</code>, and <code>NotPrincipal</code> aren't supported. <code>Sid</code> values must be alphanumeric.</p> </li> </ul> <p>A shared type has these security notes:</p> <ul> <li> <p> <b>Credentials in member accounts</b> – The type's execution role isn't shared. The management account set that role. It did so when it registered the type. In a member account, the type's handlers need Amazon Web Services credentials. They get them from the stack operation's <code>RoleARN</code> parameter. The caller sets this service role. Without a <code>RoleARN</code>, the handlers get no credentials. CloudFormation doesn't pass the caller's credentials to them. The shared type might call Amazon Web Services services. Then the member account must set a <code>RoleARN</code>. That role must grant the permissions the type needs.</p> </li> <li> <p> <b>Handler logs</b> – The management account can set a logging configuration (<code>LoggingConfig</code>). It sets this when it registers the type. If it does, CloudFormation sends handler logs to the management account's log group. These logs come from stack operations in member accounts. They can include resource property values. They can also include error messages.</p> </li> <li> <p> <b>Name precedence</b> – Templates refer to types by name. A member account might have its own private type with the same name. A public or Amazon Web Services type might also share the name. In either case, CloudFormation uses that type instead of the shared type. To prevent this, deny <code>cloudformation:RegisterType</code> for those accounts. Use IAM policies or service control policies (SCPs).</p> </li> <li> <p> <b>Monitoring</b> – CloudFormation records <code>PutTypePolicy</code> and <code>DeleteTypePolicy</code> calls as events in CloudTrail. These events appear in the management account. Watch them. They track which accounts can use your types.</p> </li> </ul> <p>To view a type policy, use <a>GetTypePolicy</a>. To stop sharing a type, use <a>DeleteTypePolicy</a>.</p> <p>Type policies aren't supported in the Amazon Web Services GovCloud (US) Regions or the Amazon Web Services China Regions.</p>",
+      "idempotent":true
+    },
     "RecordHandlerProgress":{
       "name":"RecordHandlerProgress",
       "http":{
@@ -1488,6 +1544,11 @@
       ]
     },
     "AccountGateStatusReason":{"type":"string"},
+    "AccountId":{
+      "type":"string",
+      "max":12,
+      "min":1
+    },
     "AccountLimit":{
       "type":"structure",
       "members":{
@@ -2738,6 +2799,27 @@
       }
     },
     "DeleteStackSetOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "DeleteTypePolicyInput":{
+      "type":"structure",
+      "required":[
+        "Type",
+        "TypeName"
+      ],
+      "members":{
+        "Type":{
+          "shape":"RegistryType",
+          "documentation":"<p>The kind of extension. The only supported value is <code>RESOURCE</code>.</p>"
+        },
+        "TypeName":{
+          "shape":"TypeName",
+          "documentation":"<p>The name of the private resource type whose type policy you want to delete, for example <code>MyOrg::Storage::Bucket</code>.</p>"
+        }
+      }
+    },
+    "DeleteTypePolicyOutput":{
       "type":"structure",
       "members":{}
     },
@@ -4305,6 +4387,44 @@
       },
       "documentation":"<p>The output for the <a>GetTemplateSummary</a> action.</p>"
     },
+    "GetTypePolicyInput":{
+      "type":"structure",
+      "required":[
+        "Type",
+        "TypeName"
+      ],
+      "members":{
+        "Type":{
+          "shape":"RegistryType",
+          "documentation":"<p>The kind of extension. The only supported value is <code>RESOURCE</code>.</p>"
+        },
+        "TypeName":{
+          "shape":"TypeName",
+          "documentation":"<p>The name of the private resource type whose type policy you want to return, for example <code>MyOrg::Storage::Bucket</code>.</p>"
+        }
+      }
+    },
+    "GetTypePolicyOutput":{
+      "type":"structure",
+      "members":{
+        "PolicyDocument":{
+          "shape":"TypePolicyDocument",
+          "documentation":"<p>The type policy document, in JSON format. CloudFormation returns the policy in a normalized form, so key order and whitespace might differ from the document that you specified in <a>PutTypePolicy</a>.</p>"
+        },
+        "OrganizationId":{
+          "shape":"OrganizationId",
+          "documentation":"<p>The ID of the organization in Organizations that the type policy applies to.</p>"
+        },
+        "OwnerAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The ID of the Amazon Web Services account that owns the resource type and the type policy. This is the management account of the organization.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the type policy was created or last updated.</p>"
+        }
+      }
+    },
     "HandlerErrorCode":{
       "type":"string",
       "enum":[
@@ -5840,6 +5960,12 @@
       "type":"string",
       "max":4096
     },
+    "OrganizationId":{
+      "type":"string",
+      "max":34,
+      "min":12,
+      "pattern":"o-[a-z0-9]{10,32}"
+    },
     "OrganizationStatus":{
       "type":"string",
       "enum":[
@@ -6117,6 +6243,32 @@
         "VERIFIED",
         "UNVERIFIED"
       ]
+    },
+    "PutTypePolicyInput":{
+      "type":"structure",
+      "required":[
+        "Type",
+        "TypeName",
+        "PolicyDocument"
+      ],
+      "members":{
+        "Type":{
+          "shape":"RegistryType",
+          "documentation":"<p>The kind of extension. The only supported value is <code>RESOURCE</code>.</p>"
+        },
+        "TypeName":{
+          "shape":"TypeName",
+          "documentation":"<p>The name of the private resource type to share, for example <code>MyOrg::Storage::Bucket</code>. The resource type must be registered in the management account in the current Region and must not be deprecated.</p>"
+        },
+        "PolicyDocument":{
+          "shape":"TypePolicyDocument",
+          "documentation":"<p>The type policy document, in JSON format, that specifies which accounts in your organization can use the resource type. The document can be up to 8,192 characters.</p> <p>Each statement's <code>Resource</code> must be exactly the unversioned ARN of the resource type, for example <code>arn:aws:cloudformation:us-east-1:123456789012:type/resource/MyOrg-Storage-Bucket</code>, with no version ID and no trailing wildcard. For the full list of policy requirements, see <a>PutTypePolicy</a>.</p>"
+        }
+      }
+    },
+    "PutTypePolicyOutput":{
+      "type":"structure",
+      "members":{}
     },
     "Reason":{"type":"string"},
     "RecordHandlerProgressInput":{
@@ -9416,6 +9568,22 @@
       },
       "exception":true
     },
+    "TypePolicyDocument":{
+      "type":"string",
+      "max":8192,
+      "min":1
+    },
+    "TypePolicyNotFoundException":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The specified resource type doesn't have a type policy. To create one, use <a>PutTypePolicy</a>.</p>",
+      "error":{
+        "code":"TypePolicyNotFoundException",
+        "httpStatusCode":404,
+        "senderFault":true
+      },
+      "exception":true
+    },
     "TypeSchema":{
       "type":"string",
       "max":16777216,
@@ -9919,6 +10087,17 @@
       },
       "documentation":"<p>The output for <a>ValidateTemplate</a> action.</p>"
     },
+    "ValidationException":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>The request isn't valid. For example, the type policy document doesn't meet the requirements for <a>PutTypePolicy</a>.</p>",
+      "error":{
+        "code":"ValidationException",
+        "httpStatusCode":400,
+        "senderFault":true
+      },
+      "exception":true
+    },
     "ValidationName":{"type":"string"},
     "ValidationPath":{"type":"string"},
     "ValidationStatus":{
@@ -9942,7 +10121,8 @@
       "type":"string",
       "enum":[
         "PUBLIC",
-        "PRIVATE"
+        "PRIVATE",
+        "ORG"
       ]
     },
     "WarningDetail":{

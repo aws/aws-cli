@@ -189,6 +189,24 @@
       ],
       "documentation":"<p>Creates a Lambda function URL with the specified configuration parameters. A function URL is a dedicated HTTP(S) endpoint that you can use to invoke your function.</p>"
     },
+    "CreateLayer":{
+      "name":"CreateLayer",
+      "http":{
+        "method":"POST",
+        "requestUri":"/2018-10-31/layers",
+        "responseCode":202
+      },
+      "input":{"shape":"CreateLayerRequest"},
+      "output":{"shape":"CreateLayerResponse"},
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ResourceConflictException"},
+        {"shape":"ServiceException"},
+        {"shape":"TooManyRequestsException"}
+      ],
+      "documentation":"<p>Creates an <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html\">Lambda layer</a> resource. You can add a description and tags to the layer. You can use tags with attribute-based access control (ABAC) to control access to the layer and its versions. For more information, see <a href=\"https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html\">Define permissions based on attributes with ABAC authorization</a>. To add a version to the layer, use <a>PublishLayerVersion</a>.</p> <p>The layer's <code>State</code> is <code>Pending</code> until the layer is ready. Use <a>GetLayer</a> to check when the <code>State</code> is <code>Active</code>.</p>",
+      "idempotent":true
+    },
     "DeleteAlias":{
       "name":"DeleteAlias",
       "http":{
@@ -370,6 +388,25 @@
         {"shape":"ResourceNotFoundException"}
       ],
       "documentation":"<p>Deletes a Lambda function URL. When you delete a function URL, you can't recover it. Creating a new function URL results in a different URL address.</p>"
+    },
+    "DeleteLayer":{
+      "name":"DeleteLayer",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/2018-10-31/layers/{LayerName}",
+        "responseCode":202
+      },
+      "input":{"shape":"DeleteLayerRequest"},
+      "output":{"shape":"DeleteLayerResponse"},
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ResourceConflictException"},
+        {"shape":"ServiceException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Deletes an <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html\">Lambda layer</a> resource and all of its versions. Lambda also deletes the permissions of each version and the tags of the layer.</p> <p>The layer enters the <code>Deleting</code> state and might not be deleted immediately. You can't recover a deleted layer. If the layer name has versions but no layer resource, <code>DeleteLayer</code> returns <code>ResourceNotFoundException</code>.</p>",
+      "idempotent":true
     },
     "DeleteLayerVersion":{
       "name":"DeleteLayerVersion",
@@ -721,6 +758,24 @@
         {"shape":"ResourceNotFoundException"}
       ],
       "documentation":"<p>Returns details about a Lambda function URL.</p>",
+      "readonly":true
+    },
+    "GetLayer":{
+      "name":"GetLayer",
+      "http":{
+        "method":"GET",
+        "requestUri":"/2018-10-31/layers/{LayerName}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetLayerRequest"},
+      "output":{"shape":"GetLayerResponse"},
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ServiceException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Gets information about an <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html\">Lambda layer</a> resource, including its state and description. To get information about a version of the layer, use <a>GetLayerVersion</a>.</p> <p>If the layer name has versions but no layer resource, GetLayer returns <code>ResourceNotFoundException</code>. To get information about those versions, use <a>ListLayerVersions</a> and <a>GetLayerVersion</a>.</p>",
       "readonly":true
     },
     "GetLayerVersion":{
@@ -1249,7 +1304,7 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Returns a function, event source mapping, or code signing configuration's <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/tagging.html\">tags</a>. You can also view function tags with <a>GetFunction</a>.</p>",
+      "documentation":"<p>Returns the <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/tagging.html\">tags</a> of a function, event source mapping, code signing configuration, capacity provider, network connector, customer-managed runtime, or layer. You can also view function tags with <a>GetFunction</a>.</p>",
       "readonly":true
     },
     "ListVersionsByFunction":{
@@ -1640,7 +1695,7 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Adds <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/tagging.html\">tags</a> to a function, event source mapping, or code signing configuration.</p>"
+      "documentation":"<p>Adds <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/tagging.html\">tags</a> to a function, event source mapping, code signing configuration, capacity provider, network connector, customer-managed runtime, or layer.</p>"
     },
     "UntagResource":{
       "name":"UntagResource",
@@ -1657,7 +1712,7 @@
         {"shape":"TooManyRequestsException"},
         {"shape":"ResourceNotFoundException"}
       ],
-      "documentation":"<p>Removes <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/tagging.html\">tags</a> from a function, event source mapping, or code signing configuration.</p>"
+      "documentation":"<p>Removes <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/tagging.html\">tags</a> from a function, event source mapping, code signing configuration, capacity provider, network connector, customer-managed runtime, or layer.</p>"
     },
     "UpdateAlias":{
       "name":"UpdateAlias",
@@ -1811,6 +1866,25 @@
         {"shape":"ResourceNotFoundException"}
       ],
       "documentation":"<p>Updates the configuration for a function URL of a Lambda Event Function.</p>"
+    },
+    "UpdateLayer":{
+      "name":"UpdateLayer",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/2018-10-31/layers/{LayerName}",
+        "responseCode":202
+      },
+      "input":{"shape":"UpdateLayerRequest"},
+      "output":{"shape":"UpdateLayerResponse"},
+      "errors":[
+        {"shape":"InvalidParameterValueException"},
+        {"shape":"ResourceConflictException"},
+        {"shape":"ServiceException"},
+        {"shape":"TooManyRequestsException"},
+        {"shape":"ResourceNotFoundException"}
+      ],
+      "documentation":"<p>Updates the description of an <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html\">Lambda layer</a> resource. The layer must be in the <code>Active</code> state. To change the layer's tags, use <a>TagResource</a>.</p> <p>The layer's <code>LastUpdateStatus</code> is <code>InProgress</code> until the update finishes. Use <a>GetLayer</a> to check when the <code>LastUpdateStatus</code> is <code>Successful</code>.</p>",
+      "idempotent":true
     }
   },
   "shapes":{
@@ -1887,7 +1961,7 @@
       "members":{
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -3404,6 +3478,69 @@
         }
       }
     },
+    "CreateLayerRequest":{
+      "type":"structure",
+      "required":["LayerName"],
+      "members":{
+        "LayerName":{
+          "shape":"LayerNameOrArn",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the layer.</p>"
+        },
+        "Tags":{
+          "shape":"Tags",
+          "documentation":"<p>A list of tags to apply to the layer.</p>"
+        }
+      }
+    },
+    "CreateLayerResponse":{
+      "type":"structure",
+      "members":{
+        "LayerName":{
+          "shape":"LayerName",
+          "documentation":"<p>The name of the layer.</p>"
+        },
+        "LayerArn":{
+          "shape":"LayerArn",
+          "documentation":"<p>The ARN of the layer.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>The description of the layer.</p>"
+        },
+        "State":{
+          "shape":"LayerState",
+          "documentation":"<p>The current state of the layer. Possible values are <code>Pending</code>, <code>Active</code>, <code>Failed</code>, and <code>Deleting</code>.</p>"
+        },
+        "LastModified":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the layer was last modified.</p>"
+        },
+        "StateReason":{
+          "shape":"StateReason",
+          "documentation":"<p>The reason for the layer's current state. You get this value only when <code>State</code> is <code>Failed</code>.</p>"
+        },
+        "StateReasonCode":{
+          "shape":"LayerStateReasonCode",
+          "documentation":"<p>The reason code for the layer's current state. You get this value only when <code>State</code> is <code>Failed</code>.</p>"
+        },
+        "LastUpdateStatus":{
+          "shape":"LastUpdateStatus",
+          "documentation":"<p>The status of the last update to the layer. CreateLayer doesn't return this value.</p>"
+        },
+        "LastUpdateStatusReason":{
+          "shape":"LastUpdateStatusReason",
+          "documentation":"<p>The reason for the last update to the layer. You get this value only when <code>LastUpdateStatus</code> is <code>Failed</code>.</p>"
+        },
+        "LastUpdateStatusReasonCode":{
+          "shape":"LayerLastUpdateStatusReasonCode",
+          "documentation":"<p>The reason code for the last update to the layer. You get this value only when <code>LastUpdateStatus</code> is <code>Failed</code>.</p>"
+        }
+      }
+    },
     "DatabaseName":{
       "type":"string",
       "max":63,
@@ -3602,6 +3739,43 @@
         }
       }
     },
+    "DeleteLayerRequest":{
+      "type":"structure",
+      "required":["LayerName"],
+      "members":{
+        "LayerName":{
+          "shape":"LayerNameOrArn",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
+          "location":"uri",
+          "locationName":"LayerName"
+        }
+      }
+    },
+    "DeleteLayerResponse":{
+      "type":"structure",
+      "members":{
+        "LayerName":{
+          "shape":"LayerName",
+          "documentation":"<p>The name of the layer.</p>"
+        },
+        "LayerArn":{
+          "shape":"LayerArn",
+          "documentation":"<p>The ARN of the layer.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>The description of the layer.</p>"
+        },
+        "State":{
+          "shape":"LayerState",
+          "documentation":"<p>The current state of the layer. Possible values are <code>Pending</code>, <code>Active</code>, <code>Failed</code>, and <code>Deleting</code>.</p>"
+        },
+        "LastModified":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the layer was last modified.</p>"
+        }
+      }
+    },
     "DeleteLayerVersionRequest":{
       "type":"structure",
       "required":[
@@ -3611,7 +3785,7 @@
       "members":{
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -5738,6 +5912,63 @@
         }
       }
     },
+    "GetLayerRequest":{
+      "type":"structure",
+      "required":["LayerName"],
+      "members":{
+        "LayerName":{
+          "shape":"LayerNameOrArn",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
+          "location":"uri",
+          "locationName":"LayerName"
+        }
+      }
+    },
+    "GetLayerResponse":{
+      "type":"structure",
+      "members":{
+        "LayerName":{
+          "shape":"LayerName",
+          "documentation":"<p>The name of the layer.</p>"
+        },
+        "LayerArn":{
+          "shape":"LayerArn",
+          "documentation":"<p>The ARN of the layer.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>The description of the layer.</p>"
+        },
+        "State":{
+          "shape":"LayerState",
+          "documentation":"<p>The current state of the layer. Possible values are <code>Pending</code>, <code>Active</code>, <code>Failed</code>, and <code>Deleting</code>.</p>"
+        },
+        "LastModified":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the layer was last modified.</p>"
+        },
+        "StateReason":{
+          "shape":"StateReason",
+          "documentation":"<p>The reason for the layer's current state. You get this value only when <code>State</code> is <code>Failed</code>.</p>"
+        },
+        "StateReasonCode":{
+          "shape":"LayerStateReasonCode",
+          "documentation":"<p>The reason code for the layer's current state. You get this value only when <code>State</code> is <code>Failed</code>.</p>"
+        },
+        "LastUpdateStatus":{
+          "shape":"LastUpdateStatus",
+          "documentation":"<p>The status of the last update to the layer.</p>"
+        },
+        "LastUpdateStatusReason":{
+          "shape":"LastUpdateStatusReason",
+          "documentation":"<p>The reason for the last update to the layer. You get this value only when <code>LastUpdateStatus</code> is <code>Failed</code>.</p>"
+        },
+        "LastUpdateStatusReasonCode":{
+          "shape":"LayerLastUpdateStatusReasonCode",
+          "documentation":"<p>The reason code for the last update to the layer. You get this value only when <code>LastUpdateStatus</code> is <code>Failed</code>.</p>"
+        }
+      }
+    },
     "GetLayerVersionByArnRequest":{
       "type":"structure",
       "required":["Arn"],
@@ -5759,7 +5990,7 @@
       "members":{
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -5793,7 +6024,7 @@
       "members":{
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -6715,6 +6946,10 @@
       "min":1,
       "pattern":"arn:(aws[a-zA-Z-]*)?:lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:layer:[a-zA-Z0-9-_]+"
     },
+    "LayerLastUpdateStatusReasonCode":{
+      "type":"string",
+      "enum":["InternalError"]
+    },
     "LayerList":{
       "type":"list",
       "member":{"shape":"LayerVersionArn"}
@@ -6742,6 +6977,35 @@
       "max":10000,
       "min":0,
       "pattern":"\\d{12}|\\*|arn:(aws[a-zA-Z-]*):iam::\\d{12}:root"
+    },
+    "LayerState":{
+      "type":"string",
+      "enum":[
+        "Active",
+        "Deleting",
+        "Failed",
+        "Pending"
+      ]
+    },
+    "LayerStateFilter":{
+      "type":"string",
+      "enum":[
+        "None",
+        "Active",
+        "Deleting",
+        "Failed",
+        "Pending"
+      ]
+    },
+    "LayerStateFilters":{
+      "type":"list",
+      "member":{"shape":"LayerStateFilter"},
+      "max":5,
+      "min":1
+    },
+    "LayerStateReasonCode":{
+      "type":"string",
+      "enum":["InternalError"]
     },
     "LayerVersionArn":{
       "type":"string",
@@ -6859,9 +7123,17 @@
           "shape":"LayerArn",
           "documentation":"<p>The Amazon Resource Name (ARN) of the function layer.</p>"
         },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>The description of the layer. Not returned for layer versions that have no parent layer.</p>"
+        },
+        "State":{
+          "shape":"LayerState",
+          "documentation":"<p>The current state of the layer. Possible values are <code>Pending</code>, <code>Active</code>, <code>Failed</code>, and <code>Deleting</code>. Not returned for layer versions that have no parent layer.</p>"
+        },
         "LatestMatchingVersion":{
           "shape":"LayerVersionsListItem",
-          "documentation":"<p>The newest version of the layer.</p>"
+          "documentation":"<p>The newest version of the layer. Not returned when the layer has no versions or is in the <code>Deleting</code> state.</p>"
         }
       },
       "documentation":"<p>Details about an <a href=\"https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html\">Lambda layer</a>.</p>"
@@ -7320,7 +7592,7 @@
         },
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -7377,6 +7649,12 @@
           "documentation":"<p>The maximum number of layers to return.</p>",
           "location":"querystring",
           "locationName":"MaxItems"
+        },
+        "States":{
+          "shape":"LayerStateFilters",
+          "documentation":"<p>Filters the list by layer state. Use <code>None</code> to list only layers that have versions but no layer resource. If you don't specify a state, the list includes every layer, including layers that have versions but no layer resource.</p>",
+          "location":"querystring",
+          "locationName":"States"
         }
       }
     },
@@ -7436,7 +7714,7 @@
       "members":{
         "Resource":{
           "shape":"TaggableResource",
-          "documentation":"<p>The resource's Amazon Resource Name (ARN). Note: Lambda does not support adding tags to function aliases or versions.</p>",
+          "documentation":"<p>The resource's Amazon Resource Name (ARN). Note: Lambda does not support tags on versions or aliases, for example function versions or function aliases.</p>",
           "location":"uri",
           "locationName":"Resource"
         }
@@ -7447,7 +7725,7 @@
       "members":{
         "Tags":{
           "shape":"Tags",
-          "documentation":"<p>The function's tags.</p>"
+          "documentation":"<p>The resource's tags.</p>"
         }
       }
     },
@@ -8218,7 +8496,7 @@
       "members":{
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -8661,7 +8939,7 @@
       "members":{
         "LayerName":{
           "shape":"LayerNameOrArn",
-          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer.</p>",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
           "location":"uri",
           "locationName":"LayerName"
         },
@@ -9683,7 +9961,7 @@
       "members":{
         "Resource":{
           "shape":"TaggableResource",
-          "documentation":"<p>The resource's Amazon Resource Name (ARN).</p>",
+          "documentation":"<p>The resource's Amazon Resource Name (ARN). Note: Lambda does not support adding tags to versions or aliases, for example function versions or function aliases.</p>",
           "location":"uri",
           "locationName":"Resource"
         },
@@ -9703,7 +9981,7 @@
       "type":"string",
       "max":10000,
       "min":1,
-      "pattern":"arn:(aws[a-zA-Z-]*):lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:(function:[a-zA-Z0-9-_]+(:(\\$LATEST|[a-zA-Z0-9-_]+))?|code-signing-config:csc-[a-z0-9]{17}|event-source-mapping:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(capacity-provider|network-connector):[a-zA-Z0-9-_]{1,64})"
+      "pattern":"arn:(aws[a-zA-Z-]*):lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:(function:[a-zA-Z0-9-_]+(:(\\$LATEST|[a-zA-Z0-9-_]+))?|layer:([a-zA-Z0-9-_]+)|code-signing-config:csc-[a-z0-9]{17}|event-source-mapping:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(capacity-provider|network-connector):[a-zA-Z0-9-_]{1,64})"
     },
     "Tags":{
       "type":"map",
@@ -9925,7 +10203,7 @@
       "members":{
         "Resource":{
           "shape":"TaggableResource",
-          "documentation":"<p>The resource's Amazon Resource Name (ARN).</p>",
+          "documentation":"<p>The resource's Amazon Resource Name (ARN). Note: Lambda does not support removing tags from versions or aliases, for example function versions or function aliases.</p>",
           "location":"uri",
           "locationName":"Resource"
         },
@@ -10383,6 +10661,67 @@
         "InvokeMode":{
           "shape":"InvokeMode",
           "documentation":"<p>Use one of the following options:</p> <ul> <li> <p> <code>BUFFERED</code> – This is the default option. Lambda invokes your function using the <code>Invoke</code> API operation. Invocation results are available when the payload is complete. The maximum payload size is 6 MB.</p> </li> <li> <p> <code>RESPONSE_STREAM</code> – Your function streams payload results as they become available. Lambda invokes your function using the <code>InvokeWithResponseStream</code> API operation. The maximum response payload size is 200 MB.</p> </li> </ul>"
+        }
+      }
+    },
+    "UpdateLayerRequest":{
+      "type":"structure",
+      "required":["LayerName"],
+      "members":{
+        "LayerName":{
+          "shape":"LayerNameOrArn",
+          "documentation":"<p>The name or Amazon Resource Name (ARN) of the layer. If you specify only the layer name, it is limited to 140 characters in length.</p>",
+          "location":"uri",
+          "locationName":"LayerName"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the layer. If you don't specify a description, Lambda keeps the current one. To remove the description, specify an empty string.</p>"
+        }
+      }
+    },
+    "UpdateLayerResponse":{
+      "type":"structure",
+      "members":{
+        "LayerName":{
+          "shape":"LayerName",
+          "documentation":"<p>The name of the layer.</p>"
+        },
+        "LayerArn":{
+          "shape":"LayerArn",
+          "documentation":"<p>The ARN of the layer.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>The description of the layer.</p>"
+        },
+        "State":{
+          "shape":"LayerState",
+          "documentation":"<p>The current state of the layer. Possible values are <code>Pending</code>, <code>Active</code>, <code>Failed</code>, and <code>Deleting</code>.</p>"
+        },
+        "LastModified":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the layer was last modified.</p>"
+        },
+        "StateReason":{
+          "shape":"StateReason",
+          "documentation":"<p>The reason for the layer's current state. You get this value only when <code>State</code> is <code>Failed</code>.</p>"
+        },
+        "StateReasonCode":{
+          "shape":"LayerStateReasonCode",
+          "documentation":"<p>The reason code for the layer's current state. You get this value only when <code>State</code> is <code>Failed</code>.</p>"
+        },
+        "LastUpdateStatus":{
+          "shape":"LastUpdateStatus",
+          "documentation":"<p>The status of the last update to the layer.</p>"
+        },
+        "LastUpdateStatusReason":{
+          "shape":"LastUpdateStatusReason",
+          "documentation":"<p>The reason for the last update to the layer. You get this value only when <code>LastUpdateStatus</code> is <code>Failed</code>.</p>"
+        },
+        "LastUpdateStatusReasonCode":{
+          "shape":"LayerLastUpdateStatusReasonCode",
+          "documentation":"<p>The reason code for the last update to the layer. You get this value only when <code>LastUpdateStatus</code> is <code>Failed</code>.</p>"
         }
       }
     },

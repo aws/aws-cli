@@ -44,6 +44,7 @@ from botocore.exceptions import (
     CredentialDaemonIdentityMismatchError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
+    CredentialDaemonProviderRefusedError,
     CredentialDaemonProviderUnavailableError,
     CredentialDaemonReauthRequiredError,
     CredentialDaemonRequestRejectedError,
@@ -1479,6 +1480,18 @@ class TestErrors:
         assert e.value.code == 'IDENTITY_MISMATCH'
         assert e.value.daemon_message == 'Not them'
         assert str(e.value) == 'Not them (IDENTITY_MISMATCH)'
+
+    def test_provider_refused(self, fake, client):
+        # Its own error, so a command can say what to change. The message
+        # is the credential daemon's, with no code: the commands add the
+        # advice.
+        fake.seed('dev')
+        fake.fail_next('credential/get', 'PROVIDER_REFUSED', 'Refused')
+        with pytest.raises(CredentialDaemonProviderRefusedError) as e:
+            client.get_credentials('dev')
+        assert e.value.code == 'PROVIDER_REFUSED'
+        assert e.value.daemon_message == 'Refused'
+        assert str(e.value) == 'Refused'
 
     def test_approval_required(self, fake, client):
         fake.seed('ci', kind=KIND_IAM_USER)

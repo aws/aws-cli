@@ -50,6 +50,7 @@ from botocore.exceptions import (
     CredentialDaemonCredentialUnusableError,
     CredentialDaemonError,
     CredentialDaemonProtocolError,
+    CredentialDaemonProviderRefusedError,
     CredentialDaemonProviderUnavailableError,
     CredentialDaemonReauthRequiredError,
     CredentialDaemonUnsupportedMaterialError,
@@ -3093,6 +3094,20 @@ class CredentialDaemonFetcher:
             )
         if isinstance(error, CredentialDaemonProviderUnavailableError):
             return type(error)(**reply)
+        if isinstance(error, CredentialDaemonProviderRefusedError):
+            # AWS refused what the credential holds, such as access keys it
+            # doesn't recognize, so every refresh fails the same way. It
+            # isn't a connection problem, so there's no proxy advice, and
+            # botocore can't name the fix, which depends on the tool that
+            # stored the credential. The credential daemon's message says
+            # what AWS refused.
+            return type(error)(
+                advice=(
+                    f"AWS refused the credential for profile '{profile}'. "
+                    'Trying again won\'t help until it\'s fixed.'
+                ),
+                **reply,
+            )
         if isinstance(error, CredentialDaemonCredentialUnusableError):
             return type(error)(
                 credential_name=self._credential_name,

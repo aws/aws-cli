@@ -22,6 +22,7 @@ from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
+    CredentialDaemonProviderRefusedError,
     CredentialDaemonTimeoutError,
     CredentialDaemonUntrustedSocketError,
     InvalidConfigError,
@@ -3912,6 +3913,44 @@ class TestRegionThroughTheDaemon:
         assert not rc
         assert prompt.return_value.get_value.call_count == 1
         assert 'region = eu-west-1' in read_config(aws_dir)
+
+    @pytest.mark.parametrize(
+        'region, said',
+        [
+            # In no AWS partition: the credential daemon names the region.
+            (
+                'xx-east-1',
+                "aws-login region 'xx-east-1' is not in a known AWS "
+                'partition',
+            ),
+            # Not a region at all: it isn't echoed.
+            ('US_EAST_1', 'invalid aws-login region'),
+        ],
+    )
+    def test_a_refused_region_says_to_check_it(
+        self, fake, aws_dir, region, said
+    ):
+        write_config(aws_dir, '[profile dev]\nregion = us-west-2\n')
+        before = read_config(aws_dir)
+        with pytest.raises(CredentialDaemonProviderRefusedError) as e:
+            login(
+                fake,
+                storage_answer=True,
+                parsed_globals=Namespace(
+                    region=region, endpoint_url=None, verify_ssl=None
+                ),
+            )
+        assert str(e.value) == (
+            f"AWS refused the sign-in. Check the AWS Region '{region}' and "
+            "run this command again. Profile 'dev' wasn't changed. The "
+            f'credential daemon said: {said}'
+        )
+        assert e.value.code == 'PROVIDER_REFUSED'
+        # Refused before the sign-in: no browser step, nothing stored and
+        # nothing written.
+        assert fake.waiting_signins() == []
+        assert fake.list_rows() == []
+        assert read_config(aws_dir) == before
 
 
 class TestHelp:

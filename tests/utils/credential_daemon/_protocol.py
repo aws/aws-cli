@@ -44,6 +44,9 @@ SIGN_IN_METHODS = ('credential/bootstrap', LOGIN_METHOD)
 DEFAULT_MFA_DURATION = 12 * 3600
 # Real credsd's CALLBACK_PORT_MIN (oauth/callback.rs).
 AWS_LOGIN_MIN_CALLBACK_PORT = 1024
+# Access key IDs the fake's STS doesn't recognize: credential/get refuses
+# them with PROVIDER_REFUSED and STS's message.
+UNRECOGNIZED_KEY_PREFIX = 'AKIAINVALID'
 # The credential daemon's text for STS's error (iam_user.rs, error.rs).
 WRONG_MFA_CODE_MESSAGE = (
     'provider error: MultiFactorAuthentication failed with invalid MFA one '

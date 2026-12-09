@@ -27,6 +27,7 @@ from tests.utils.credential_daemon._protocol import (
     SIGN_IN_SOURCES,
     SSO_LOGOUT_FAILED,
     STATUSES,
+    UNRECOGNIZED_KEY_PREFIX,
     USABLE_STATUSES,
     Credential,
     DomainError,
@@ -150,6 +151,7 @@ class StoreMixin:
                 _require_str(params, 'role_name')
                 expires_at = now + datetime.timedelta(hours=1)
             elif credential.kind == KIND_IAM_USER:
+                _refuse_unrecognized_keys(credential)
                 expires_at = self._iam_user_expiry(credential, now)
             else:
                 expires_at = now + datetime.timedelta(
@@ -316,3 +318,15 @@ class StoreMixin:
     def _ensure_signed_in(self, credential, now):
         if credential.current_status(now) not in USABLE_STATUSES:
             raise _reauth_required(credential.name, _reauth_detail(credential))
+
+
+def _refuse_unrecognized_keys(credential):
+    """Refuse keys STS doesn't recognize, as credsd does at credential/get:
+    it stores keys without trying them, so a mistyped pair is first
+    refused when it's used. The message is STS's."""
+    key_id = (credential.secrets or {}).get('access_key_id', '')
+    if key_id.startswith(UNRECOGNIZED_KEY_PREFIX):
+        raise DomainError(
+            'PROVIDER_REFUSED',
+            'The security token included in the request is invalid.',
+        )

@@ -17,6 +17,7 @@ from botocore.exceptions import (
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
+    CredentialDaemonProviderRefusedError,
     CredentialDaemonReauthRequiredError,
     CredentialDaemonUnsupportedPlatformError,
 )
@@ -129,6 +130,10 @@ class _Advice:
                 advice=self._not_found_advice(),
                 **reply,
             )
+        if isinstance(error, CredentialDaemonProviderRefusedError):
+            advice = self._refused_advice()
+            if advice is not None:
+                return type(error)(advice=advice, **reply)
         advised = with_cli_advice(error)
         return None if advised is error else advised
 
@@ -187,6 +192,27 @@ class _Advice:
                 'was stored'
             )
         return f'{message}. {sign_in_again_advice(self._profile_name)}'
+
+    def _refused_advice(self):
+        """What to change when AWS refused the credential
+        (``PROVIDER_REFUSED``), or None to keep botocore's message.
+
+        Only access keys get advice: the credential daemon stores them
+        without asking AWS, so a mistyped pair is first refused here. For
+        example, keys.dev holding a secret access key with a typo fails
+        every command with "The security token included in the request is
+        invalid". For other sources, such as an SSO role the user doesn't
+        hold, the credential daemon's message is the best guide, so
+        botocore's message stands.
+        """
+        if self._listed_source()[1] != Source.IAM_USER:
+            return None
+        profile = self._shown_profile
+        return (
+            f"AWS refused the access keys for profile '{profile}'. Check "
+            'the access key ID and secret access key. '
+            f'{self._keys_advice()}'
+        )
 
     def _not_found_advice(self):
         """As for ``_reauth_message``: the row's source, if the credential

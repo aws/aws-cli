@@ -10,6 +10,8 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import uuid
+
 from awscli.testutils import BaseAWSCommandParamsTest, mock
 
 
@@ -133,3 +135,25 @@ class TestCreateDistribution(BaseAWSCommandParamsTest):
 
     def test_no_input(self):
         self.run_cmd(self.prefix, expected_rc=252)
+
+    def test_origin_domain_name_generates_unique_uuid4_identifiers(self):
+        cmdline = self.prefix + '--origin-domain-name foo.com'
+        refs = []
+        origin_ids = []
+        for _ in range(2):
+            self.run_cmd(cmdline)
+            dist_config = self.last_kwargs['DistributionConfig']
+            ref = dist_config['CallerReference']
+            origin_id = dist_config['Origins']['Items'][0]['Id']
+            target_id = dist_config['DefaultCacheBehavior']['TargetOriginId']
+            self.assertEqual(origin_id, target_id)
+            self.assertTrue(ref.startswith('cli-'))
+            self.assertEqual(uuid.UUID(ref[len('cli-') :]).version, 4)
+            self.assertTrue(origin_id.startswith('foo.com-'))
+            self.assertEqual(
+                uuid.UUID(origin_id[len('foo.com-') :]).version, 4
+            )
+            refs.append(ref)
+            origin_ids.append(origin_id)
+        self.assertEqual(len(set(refs)), 2)
+        self.assertEqual(len(set(origin_ids)), 2)

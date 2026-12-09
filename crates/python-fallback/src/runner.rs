@@ -69,10 +69,15 @@ impl RunError {
     }
 }
 
-/// The sys attributes the bootstrap reads the User-Agent version and
-/// metadata from, and deletes, before it hands control to the AWS CLI.
+/// The sys attributes the bootstrap reads, and deletes, before it hands
+/// control to the AWS CLI.
 const USER_AGENT_VERSION: &CStr = c"_zippy_user_agent_version";
 const USER_AGENT_METADATA: &CStr = c"_zippy_user_agent_metadata";
+const DISTRIBUTION_SOURCE: &CStr = c"_zippy_distribution_source";
+const INSTALL_JSON: &CStr = c"_zippy_install_json";
+const CA_BUNDLE: &CStr = c"_zippy_ca_bundle";
+
+static NO_INSTALL_DATA: cli_data::InstallData = cli_data::InstallData::EMPTY;
 
 /// One run of the embedded AWS CLI: the argv it parses and what the host
 /// changes in the User-Agent of every request it sends.
@@ -80,7 +85,8 @@ const USER_AGENT_METADATA: &CStr = c"_zippy_user_agent_metadata";
 pub struct Invocation<'a> {
     argv: &'a [OsString],
     user_agent_version: Option<&'a str>,
-    user_agent_metadata: Vec<(&'a str, &'a str)>,
+    user_agent_metadata: Vec<(&'a str, Option<&'a str>)>,
+    install_data: &'static cli_data::InstallData,
 }
 impl<'a> Invocation<'a> {
     /// A run with the original argv, including the executable name.
@@ -89,7 +95,20 @@ impl<'a> Invocation<'a> {
             argv,
             user_agent_version: None,
             user_agent_metadata: Vec::new(),
+            install_data: &NO_INSTALL_DATA,
         }
+    }
+
+    /// Serves the install's replacements for payload entries in their place,
+    /// and reports the install's metadata: the distribution source
+    /// `get_distribution_source()` returns, the `install.json` `aws update`
+    /// reads, and the `md/<name>` components, which follow the distribution.
+    /// A system build takes only the components: its Python route runs the
+    /// distribution's own CLI.
+    #[must_use]
+    pub fn install_data(mut self, data: &'static cli_data::InstallData) -> Self {
+        self.install_data = data;
+        self
     }
 
     /// Names `aws-cli/<version>` in the User-Agent of every request, in place
@@ -106,7 +125,7 @@ impl<'a> Invocation<'a> {
     /// the metadata the AWS CLI adds when it sets up each session.
     #[must_use]
     pub fn user_agent_metadata(mut self, name: &'a str, value: &'a str) -> Self {
-        self.user_agent_metadata.push((name, value));
+        self.user_agent_metadata.push((name, Some(value)));
         self
     }
 
@@ -236,9 +255,9 @@ unsafe fn evaluate_payload(
         }
         if !remove_remote_exec()
             || !append_platlib(platlib)
-            || !publish_user_agent_version(invocation.user_agent_version)
-            || !publish_user_agent_metadata(&invocation.user_agent_metadata)
-            || (config::EMBEDDED_PAYLOAD && !finder::install_payload(payload))
+            || !publish_text(USER_AGENT_VERSION, invocation.user_agent_version)
+            || !publish_user_agent_metadata(invocation)
+            || (config::EMBEDDED_PAYLOAD && !install_embedded(payload, invocation.install_data))
         {
             ffi::PyErr_Print();
             return Ending::Failed;
@@ -279,27 +298,64 @@ unsafe fn append_platlib(platlib: &CString) -> bool {
     }
 }
 
-/// Publish the User-Agent version as a sys string, which both bootstraps
-/// read; an invocation without one publishes None, which keeps upstream's.
-unsafe fn publish_user_agent_version(version: Option<&str>) -> bool {
-    // SAFETY: the GIL is held. sys takes its own reference to the value, so
-    // the new string's is released; None is borrowed.
+unsafe fn install_embedded(payload: &'static [u8], data: &'static cli_data::InstallData) -> bool {
+    let metadata = data.metadata();
+    let ca_bundle = data
+        .overrides()
+        .get(cli_data::Entry::CaBundle)
+        .map(|replacement| replacement.path().as_os_str().as_encoded_bytes());
+    // SAFETY: the caller holds the GIL and owns the interpreter lifecycle.
     unsafe {
-        let Some(version) = version else {
-            return ffi::PySys_SetObject(USER_AGENT_VERSION.as_ptr(), ffi::aws_python_none()) == 0;
+        publish_text(DISTRIBUTION_SOURCE, Some(metadata.distribution_source()))
+            && publish_text(INSTALL_JSON, metadata.install_json())
+            && publish_bytes(CA_BUNDLE, ca_bundle)
+            && finder::install_payload(payload, data.overrides())
+    }
+}
+
+unsafe fn publish_text(name: &CStr, text: Option<&str>) -> bool {
+    // SAFETY: the caller holds the GIL; `unicode` returns a new reference.
+    unsafe { publish(name, text.map(|text| unicode(text))) }
+}
+
+unsafe fn publish_bytes(name: &CStr, bytes: Option<&[u8]>) -> bool {
+    // SAFETY: the GIL is held. CPython copies the live bytes, whose length,
+    // like every Rust allocation's, is at most isize::MAX.
+    unsafe {
+        publish(
+            name,
+            bytes.map(|bytes| {
+                ffi::PyBytes_FromStringAndSize(bytes.as_ptr().cast(), bytes.len() as isize)
+            }),
+        )
+    }
+}
+
+/// `value` is a new reference, which this releases, or null with the
+/// exception set.
+unsafe fn publish(name: &CStr, value: Option<*mut ffi::PyObject>) -> bool {
+    // SAFETY: the GIL is held. sys takes its own reference to the value, so
+    // the new one is released; None is borrowed.
+    unsafe {
+        let Some(value) = value else {
+            return ffi::PySys_SetObject(name.as_ptr(), ffi::aws_python_none()) == 0;
         };
-        let value = unicode(version);
-        let published =
-            !value.is_null() && ffi::PySys_SetObject(USER_AGENT_VERSION.as_ptr(), value) == 0;
+        let published = !value.is_null() && ffi::PySys_SetObject(name.as_ptr(), value) == 0;
         ffi::Py_DecRef(value);
         published
     }
 }
 
 /// Publish the User-Agent metadata as a sys list of `(name, value)` pairs,
-/// which both bootstraps read; an invocation without metadata publishes an
-/// empty list.
-unsafe fn publish_user_agent_metadata(metadata: &[(&str, &str)]) -> bool {
+/// which both bootstraps read: the install's components, whose None value
+/// adds `md/<name>`, then the host's. An invocation without metadata
+/// publishes an empty list.
+unsafe fn publish_user_agent_metadata(invocation: &Invocation<'_>) -> bool {
+    let installed = invocation.install_data.metadata().user_agent_metadata();
+    let mut metadata = installed
+        .iter()
+        .map(|name| (name.as_str(), None))
+        .chain(invocation.user_agent_metadata.iter().copied());
     // SAFETY: the GIL is held. The list holds its own reference to each pair
     // and sys to the list, so every reference created here is released.
     unsafe {
@@ -307,22 +363,27 @@ unsafe fn publish_user_agent_metadata(metadata: &[(&str, &str)]) -> bool {
         if list.is_null() {
             return false;
         }
-        let published = metadata
-            .iter()
-            .all(|&(name, value)| append_pair(list, name, value))
+        let published = metadata.all(|(name, value)| append_pair(list, name, value))
             && ffi::PySys_SetObject(USER_AGENT_METADATA.as_ptr(), list) == 0;
         ffi::Py_DecRef(list);
         published
     }
 }
 
-unsafe fn append_pair(list: *mut ffi::PyObject, name: &str, value: &str) -> bool {
+unsafe fn append_pair(list: *mut ffi::PyObject, name: &str, value: Option<&str>) -> bool {
     // SAFETY: the GIL is held and `list` is live. `Py_DecRef` ignores the
     // null of a failed creation, and the pair holds its own references to
-    // the strings.
+    // its items, so the reference taken to None is released too.
     unsafe {
         let name = unicode(name);
-        let value = unicode(value);
+        let value = value.map_or_else(
+            || {
+                let none = ffi::aws_python_none();
+                ffi::Py_IncRef(none);
+                none
+            },
+            |value| unicode(value),
+        );
         let pair = if name.is_null() || value.is_null() {
             ptr::null_mut()
         } else {

@@ -20,7 +20,7 @@ fn evaluate_on(
             env,
             shared_files: files,
             boto_config_credentials: false,
-            embedded_trust: true,
+            installation: cli_core::installation::Installation::EMBEDDED,
         },
         platform,
     )

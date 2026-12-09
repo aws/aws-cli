@@ -1221,6 +1221,7 @@ fn run_failure_with(
         client,
         directory: std::path::Path::new("/"),
         payload,
+        partitions: None,
     };
     let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
     let failure = run(&context, input, &mut stdout, &mut stderr).unwrap_err();

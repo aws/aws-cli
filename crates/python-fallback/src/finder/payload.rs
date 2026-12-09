@@ -8,7 +8,7 @@ pub(super) fn exists(args: *mut PyObject) -> PyResult<Owned> {
     let args = object::args(args, c"O")?;
     let name = args[0].unicode()?;
     let entry = object::payload_result(object::view()?.find(name))?;
-    object::boolean(entry.is_some())
+    object::boolean(entry.is_some() || object::overrides().find(name).is_some())
 }
 
 pub(super) fn is_bytecode(args: *mut PyObject) -> PyResult<Owned> {
@@ -24,7 +24,10 @@ pub(super) fn is_package(args: *mut PyObject) -> PyResult<Owned> {
 
 fn find_entry(args: *mut PyObject) -> PyResult<Entry<'static>> {
     let args = object::args(args, c"O")?;
-    let name = args[0].unicode()?;
+    find_named(args[0].unicode()?)
+}
+
+fn find_named(name: &[u8]) -> PyResult<Entry<'static>> {
     let entry = object::payload_result(object::view()?.find(name))?;
     entry.map(|entry| entry.entry).or_else(|| {
         // SAFETY: callbacks hold the GIL and the exception class belongs to this interpreter.
@@ -39,9 +42,16 @@ fn find_entry(args: *mut PyObject) -> PyResult<Entry<'static>> {
 }
 
 pub(super) fn get_data(args: *mut PyObject) -> PyResult<Owned> {
-    let entry = find_entry(args)?;
-    let data = bytes(object::view()?, entry)?;
-    let bytes = data.as_slice();
+    let args = object::args(args, c"O")?;
+    let name = args[0].unicode()?;
+    if let Some(replacement) = object::overrides().find(name) {
+        return bytes_object(replacement.contents());
+    }
+    let data = bytes(object::view()?, find_named(name)?)?;
+    bytes_object(data.as_slice())
+}
+
+fn bytes_object(bytes: &[u8]) -> PyResult<Owned> {
     let length = object::size(bytes.len())?;
     // SAFETY: CPython copies the live and length-checked buffer while holding the GIL.
     unsafe { Owned::new(py::PyBytes_FromStringAndSize(bytes.as_ptr().cast(), length)) }

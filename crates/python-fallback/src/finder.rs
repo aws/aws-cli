@@ -6,6 +6,7 @@ mod object;
 mod payload;
 
 use crate::ffi::{self as py, PyObject};
+use cli_data::Overrides;
 use object::{Owned, PyResult};
 use pyload::View;
 use std::ptr;
@@ -13,6 +14,7 @@ use std::ptr;
 #[derive(Clone, Copy)]
 struct State {
     view: Option<View<'static>>,
+    overrides: &'static Overrides,
     blob_length: usize,
     module_spec: *mut PyObject,
     finder_type: *mut PyObject,
@@ -23,6 +25,7 @@ struct State {
 // is retained across a Python call, which may reenter the finder on the same thread.
 static mut STATE: State = State {
     view: None,
+    overrides: &Overrides::EMPTY,
     blob_length: 0,
     module_spec: ptr::null_mut(),
     finder_type: ptr::null_mut(),
@@ -39,7 +42,9 @@ pub fn force_link() {
     std::hint::black_box(PyInit__zippy_finder as unsafe extern "C" fn() -> *mut PyObject);
 }
 
-/// Install or transactionally replace the immutable embedded payload.
+/// Install or transactionally replace the immutable embedded payload, with the
+/// install's replacements for its entries. Replacements are data, never
+/// modules, so only `exists` and `get_data` serve them.
 ///
 /// Returns false with a Python exception set if validation or finder setup fails.
 ///
@@ -48,11 +53,11 @@ pub fn force_link() {
 /// not run concurrently or recursively. This module does not support subinterpreters.
 /// Bytecode entries must be trusted and compiled by a compatible CPython; format and
 /// code-object checks cannot validate the safety of bytecode execution.
-pub unsafe fn install_payload(bytes: &'static [u8]) -> bool {
-    install(bytes).is_some()
+pub unsafe fn install_payload(bytes: &'static [u8], overrides: &'static Overrides) -> bool {
+    install(bytes, overrides).is_some()
 }
 
-fn install(bytes: &'static [u8]) -> PyResult<()> {
+fn install(bytes: &'static [u8], overrides: &'static Overrides) -> PyResult<()> {
     let view = object::payload_result(View::new(bytes))?;
     // SAFETY: install_payload requires the initialized main interpreter's GIL.
     unsafe {
@@ -64,6 +69,7 @@ fn install(bytes: &'static [u8]) -> PyResult<()> {
         }
         install_finder()?;
         STATE.view = Some(view);
+        STATE.overrides = overrides;
         STATE.blob_length = bytes.len();
     }
     Some(())
@@ -122,6 +128,7 @@ pub unsafe fn release_payload_view() {
     // SAFETY: caller guarantees exclusive lifecycle access after finalization.
     unsafe {
         STATE.view = None;
+        STATE.overrides = &Overrides::EMPTY;
         STATE.blob_length = 0;
     }
 }

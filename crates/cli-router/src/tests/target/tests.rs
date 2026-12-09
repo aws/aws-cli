@@ -622,7 +622,7 @@ fn injected_platform_selects_tuned_transfer_persona() {
             env: &env,
             shared_files: &files,
             boto_config_credentials: false,
-            embedded_trust: true,
+            installation: cli_core::installation::Installation::EMBEDDED,
         },
         cli_core::client_config::Platform {
             optimized: true,
@@ -678,7 +678,7 @@ fn platform_probe_waits_for_route_and_transfer_admission() {
                 env: &env,
                 shared_files: &shared,
                 boto_config_credentials: false,
-                embedded_trust: true,
+                installation: cli_core::installation::Installation::EMBEDDED,
             },
             || {
                 calls.set(calls.get() + 1);

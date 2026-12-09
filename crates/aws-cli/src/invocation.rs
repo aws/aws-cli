@@ -1,7 +1,9 @@
 use awscli_argparse::{Options, unpack};
+use cli_core::installation::{Installation, Replacement};
 use cli_core::output::{BufferedStream, TextStream};
 use cli_core::startup::{CommandStdout, Descriptor};
 use cli_core::{EnvMap, SnapshotEnv, cli_error, command, shared_config};
+use cli_data::{Entry, InstallData};
 use cli_router::{Configuration, Verdict};
 #[cfg(unix)]
 use std::os::fd::AsFd;
@@ -9,6 +11,7 @@ use std::{
     collections::HashMap,
     ffi::OsString,
     io::{self, IsTerminal, Write},
+    sync::OnceLock,
 };
 
 const LISTING_STDOUT_BYTES: usize = 1024;
@@ -29,17 +32,39 @@ enum Outcome {
 pub fn run() -> io::Result<crate::HostExitStatus> {
     let env = SnapshotEnv::capture();
     crate::bootstrap::prepare(&env)?;
+    let install_data = match install_data() {
+        Ok(data) => data,
+        Err(error) => return report_install_data_failure(&error),
+    };
     let arguments: Vec<OsString> = std::env::args_os().collect();
     let outcome = match cli_router::forced_route(env.var(cli_router::ROUTING_ENV_VAR)) {
         Some(reason) => Outcome::Python(reason),
-        None => route_and_dispatch(&env, &arguments)?,
+        None => route_and_dispatch(&env, &arguments, install_data)?,
     };
     match outcome {
         Outcome::Status(status) => Ok(status),
-        Outcome::Python(reason) => run_python(&env, &arguments, reason),
+        Outcome::Python(reason) => run_python(&env, &arguments, reason, install_data),
     }
 }
-fn route_and_dispatch(env: &SnapshotEnv, arguments: &[OsString]) -> io::Result<Outcome> {
+/// A system build's Python route runs the distribution's own CLI, which
+/// reads no overrides.
+fn install_data() -> Result<&'static InstallData, cli_data::Error> {
+    static DATA: OnceLock<InstallData> = OnceLock::new();
+    let data = InstallData::discover(python_fallback::configuration::EMBEDDED_PAYLOAD)?;
+    Ok(DATA.get_or_init(|| data))
+}
+fn report_install_data_failure(error: &cli_data::Error) -> io::Result<crate::HostExitStatus> {
+    cli_error::render_startup_failure(
+        &mut TextStream::new(io::stderr().lock()),
+        format!("the install's data cannot be used: {error}").as_bytes(),
+    )?;
+    Ok(cli_error::exit_status(cli_error::Category::Configuration) as crate::HostExitStatus)
+}
+fn route_and_dispatch(
+    env: &SnapshotEnv,
+    arguments: &[OsString],
+    install_data: &'static InstallData,
+) -> io::Result<Outcome> {
     let argv = command::command_argv(arguments);
     let stdout_is_tty = io::stdout().is_terminal();
     let columns = terminal_columns(stdout_is_tty);
@@ -60,6 +85,7 @@ fn route_and_dispatch(env: &SnapshotEnv, arguments: &[OsString]) -> io::Result<O
         .into_iter()
         .filter_map(|name| Some((name.to_owned(), env.var_os(name)?.to_owned())))
         .collect();
+    let installation = installation(install_data);
     let probe_platform = crt::runtime::platform;
     let acquire_process_lock = crt::process_lock::acquire;
     let verdict = cli_router::route_with_process_lock(
@@ -74,7 +100,7 @@ fn route_and_dispatch(env: &SnapshotEnv, arguments: &[OsString]) -> io::Result<O
             env,
             shared_files: &files,
             boto_config_credentials,
-            embedded_trust: payload_embeds_trust(),
+            installation,
         },
         probe_platform,
         acquire_process_lock,
@@ -85,7 +111,7 @@ fn route_and_dispatch(env: &SnapshotEnv, arguments: &[OsString]) -> io::Result<O
         stdout_is_tty,
         shared_files: &files,
     };
-    dispatch(verdict, &parsed, &environment, &directory)
+    dispatch(verdict, &parsed, &environment, &directory, install_data)
 }
 fn terminal_columns(is_terminal: bool) -> Option<usize> {
     #[cfg(unix)]
@@ -105,6 +131,7 @@ fn dispatch(
     parsed: &awscli_argparse::ParseResult,
     environment: &cli_error::Environment<'_, SnapshotEnv>,
     directory: &std::path::Path,
+    install_data: &'static InstallData,
 ) -> io::Result<Outcome> {
     match verdict {
         Verdict::Python(reason) => Ok(Outcome::Python(reason)),
@@ -130,7 +157,15 @@ fn dispatch(
             }
             let status = crate::bootstrap::run_after_preparation(
                 || crate::bootstrap::prepare_native(environment.env),
-                || Ok(run_admitted(&native, environment, parsed, directory)),
+                || {
+                    Ok(run_admitted(
+                        &native,
+                        environment,
+                        parsed,
+                        directory,
+                        install_data,
+                    ))
+                },
             )?;
             Ok(Outcome::Status(status as crate::HostExitStatus))
         }
@@ -147,6 +182,7 @@ fn run_python(
     env: &SnapshotEnv,
     argv: &[OsString],
     reason: cli_error::PythonReason,
+    install_data: &'static InstallData,
 ) -> io::Result<crate::HostExitStatus> {
     crt::process_lock::release();
     if cli_router::routing_mode(env.var(cli_router::ROUTING_ENV_VAR))
@@ -163,6 +199,7 @@ fn run_python(
     crate::python::run(
         python_fallback::Invocation::new(argv)
             .user_agent_version(cli_core::AWS_CLI_VERSION)
+            .install_data(install_data)
             .user_agent_metadata(FALLBACK_METADATA, reason.name()),
     )
 }
@@ -172,6 +209,7 @@ fn run_admitted(
     environment: &cli_error::Environment<'_, SnapshotEnv>,
     parsed: &awscli_argparse::ParseResult,
     directory: &std::path::Path,
+    install_data: &'static InstallData,
 ) -> u8 {
     let format = cli_error::command_failure_format(environment, parsed);
     let context = command::CommandContext {
@@ -180,6 +218,10 @@ fn run_admitted(
         globals: &native.globals,
         directory,
         payload: payload(),
+        partitions: install_data
+            .overrides()
+            .get(Entry::Partitions)
+            .map(|replacement| replacement.contents()),
         client: &native.client,
     };
     install_permanent_sigint_watcher();
@@ -187,7 +229,13 @@ fn run_admitted(
         command_stdout(&native.command),
         command_stderr(&native.command),
     );
-    let outcome = run_with_debug(native, &context, environment.argv, &mut streams);
+    let outcome = run_with_debug(
+        native,
+        &context,
+        install_data,
+        environment.argv,
+        &mut streams,
+    );
     cli_error::forget_unkept_stderr(&mut streams.1);
     let termination = match outcome {
         Ok(status) => cli_error::Termination::Exited(status),
@@ -237,8 +285,19 @@ fn report_command_failure(
 fn payload() -> &'static [u8] {
     pyload::embedded()
 }
-fn payload_embeds_trust() -> bool {
-    s3::command::embeds_trust_bundle(payload())
+fn installation(install_data: &'static InstallData) -> Installation<'static> {
+    Installation {
+        embedded_trust: s3::command::embeds_trust_bundle(payload()),
+        ca_bundle: install_data
+            .overrides()
+            .get(Entry::CaBundle)
+            .map(|replacement| Replacement {
+                path: replacement.path(),
+                contents: replacement.contents(),
+            }),
+        distribution_source: install_data.metadata().distribution_source(),
+        user_agent_metadata: install_data.metadata().user_agent_metadata(),
+    }
 }
 fn install_permanent_sigint_watcher() {
     if let Ok(watcher) = cli_core::interrupt::install_process_watcher() {
@@ -248,6 +307,7 @@ fn install_permanent_sigint_watcher() {
 fn run_with_debug(
     native: &cli_router::Native,
     context: &command::CommandContext<'_, SnapshotEnv>,
+    install_data: &InstallData,
     argv: &[OsString],
     streams: &mut CommandStreams,
 ) -> Result<u8, cli_error::CommandFailure> {
@@ -258,6 +318,7 @@ fn run_with_debug(
     );
     logger.arguments(argv);
     if native.globals.debug {
+        log_install_data(&logger, install_data);
         log_credential_source(&logger, native, context);
         native.client.log_resolved(
             cli_core::proxy::Environment::from_map(context.env),
@@ -267,6 +328,21 @@ fn run_with_debug(
         );
     }
     run_native(native, context, streams)
+}
+fn log_install_data(logger: &crt::debug::Logger, install_data: &InstallData) {
+    for (entry, replacement) in install_data.overrides().iter() {
+        logger.record(
+            "awscli.native.install",
+            &format!(
+                "Install data: {} replaced by {}",
+                entry.payload_name(),
+                replacement.path().display()
+            ),
+        );
+    }
+    for note in install_data.notes() {
+        logger.record("awscli.native.install", &format!("Install data: {note}"));
+    }
 }
 fn log_credential_source(
     logger: &crt::debug::Logger,

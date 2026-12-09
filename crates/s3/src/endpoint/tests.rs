@@ -1,4 +1,5 @@
 use super::*;
+use crate::endpoint_rules::Models;
 mod native;
 #[test]
 fn first_signing_scheme_and_optional_region() {
@@ -105,7 +106,13 @@ fn test_resolve(
     bucket: Option<&str>,
     options: Options<'_>,
 ) -> Result<Endpoint, Box<dyn std::error::Error>> {
-    expect_endpoint(resolve(view, region, bucket, options)?)
+    expect_endpoint(resolve(models(view), region, bucket, options)?)
+}
+fn models(view: pyload::View<'_>) -> Models<'_> {
+    Models {
+        view,
+        partitions: None,
+    }
 }
 #[test]
 #[cfg_attr(miri, ignore = "calls the CRT, which Miri cannot run")]

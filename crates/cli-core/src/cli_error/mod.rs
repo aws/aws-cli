@@ -96,7 +96,9 @@ pub enum PythonReason {
     /// reader cannot reproduce: a mixed-case spelling, a CGI `REQUEST_METHOD`
     /// with only `HTTP_PROXY`, an empty lowercase override of a nonempty
     /// uppercase value, or a bypass list with a non-ASCII byte in it or in a
-    /// configured endpoint; or the profile's `proxy_client_cert`.
+    /// configured endpoint; the profile's `proxy_client_cert`; or the
+    /// install's replacement for botocore's bundle, when it holds anything
+    /// but well-formed certificates.
     NetworkSetting,
     /// The selected profile's `s3` key is a string rather than a block, which
     /// botocore's S3 client fails on; its `addressing_style` is not exactly
@@ -350,6 +352,12 @@ pub fn render(writer: &mut dyn Write, failure: &Failure, rendering: Rendering) -
     }
 }
 
+/// Write a failure that precedes any command as the general handler would,
+/// without the exit.
+pub fn render_startup_failure(writer: &mut dyn Write, message: &[u8]) -> io::Result<()> {
+    write_error(writer, trim_bytes(message))
+}
+
 /// Write the framed command failure as its handler would, without the exit.
 /// A handler that extracts a code frames the enhanced format as
 /// `An error occurred (Code): message` and the legacy format as the bare
@@ -361,7 +369,7 @@ pub fn render_command_failure(
     format: ErrorFormat,
 ) -> io::Result<()> {
     if failure.category == Category::General {
-        return write_error(writer, trim_bytes(&failure.message));
+        return render_startup_failure(writer, &failure.message);
     }
     let mut text = Vec::new();
     write_command_failure_text(&mut text, failure, format);

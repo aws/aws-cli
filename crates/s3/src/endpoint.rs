@@ -231,7 +231,7 @@ pub fn parameters<'a>(
 /// client creation refuses, or a rule error native does not render as
 /// botocore's request-time error (`rule_error`).
 pub fn resolve(
-    view: pyload::View<'_>,
+    models: crate::endpoint_rules::Models<'_>,
     region: &str,
     bucket: Option<&str>,
     mut options: Options<'_>,
@@ -246,7 +246,7 @@ pub fn resolve(
     if normalized.is_some() && options.endpoint.is_none() {
         options.use_fips = true;
     }
-    let rules = crate::endpoint_rules::Rules::load(view, "s3").map_err(EndpointError::Rules)?;
+    let rules = crate::endpoint_rules::Rules::load(models, "s3").map_err(EndpointError::Rules)?;
     let mut endpoint = match resolve_rules(&rules, region, bucket, options)? {
         Resolved::Endpoint(endpoint) => endpoint,
         Resolved::RuleError(mut rule_error) => {
@@ -342,7 +342,7 @@ pub fn configured_values(
 /// `cli.client_netloc` asks for it. A profile that selects a missing services
 /// section is reported on `stderr` as `EndpointError::UserVisibleFailure`.
 pub fn resolve_configured(
-    view: pyload::View<'_>,
+    models: crate::endpoint_rules::Models<'_>,
     environment: &impl cli_core::EnvMap,
     files: &awscli_config::ParsedFiles,
     region: &str,
@@ -370,7 +370,7 @@ pub fn resolve_configured(
         GLOBAL_REGION
     };
     resolve(
-        view,
+        models,
         region,
         bucket,
         Options {

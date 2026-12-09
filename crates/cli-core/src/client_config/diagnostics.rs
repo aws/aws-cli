@@ -141,6 +141,10 @@ impl ClientConfig {
             Trust::Embedded => {
                 line.extend_from_slice(format!("embedded {CACERT_ENTRY_NAME}").as_bytes());
             }
+            Trust::Installed { path, .. } => {
+                line.extend_from_slice(b"installed ");
+                line.extend_from_slice(path.as_os_str().as_encoded_bytes());
+            }
             Trust::File(path) => line.extend_from_slice(path.as_os_str().as_encoded_bytes()),
         }
         line.extend_from_slice(format!(" (from {})", self.trust.source).as_bytes());

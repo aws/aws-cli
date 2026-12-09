@@ -66,6 +66,7 @@ fn credential_diagnostics_follow_selection_without_secrets() {
             globals: &globals,
             directory: Path::new("."),
             payload: &[],
+            partitions: None,
             client: &crate::client_config::ClientConfig::default(),
         };
         assert_eq!(credential_source(&ctx), source);

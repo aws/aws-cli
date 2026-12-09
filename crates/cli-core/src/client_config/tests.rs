@@ -30,7 +30,7 @@ fn resolved_in(
         command,
         directory: Path::new("."),
         platform: Platform::default(),
-        embedded_trust: true,
+        installation: crate::installation::Installation::EMBEDDED,
     })
 }
 #[test]
@@ -308,7 +308,7 @@ fn customized(
         command,
         directory: Path::new(env!("CARGO_MANIFEST_DIR")),
         platform,
-        embedded_trust: true,
+        installation: crate::installation::Installation::EMBEDDED,
     })
 }
 #[test]
@@ -406,7 +406,7 @@ fn lazy_platform_probe_runs_only_after_configuration_requires_it() -> Result<(),
             command,
             directory: Path::new("."),
             platform: Platform::default(),
-            embedded_trust: true,
+            installation: crate::installation::Installation::EMBEDDED,
         };
         let before = probes;
         resolve_with_probe(&inputs, || {
@@ -494,7 +494,7 @@ fn proxy_inputs_survive_record_resolution_for_both_schemes() -> Result<(), Pytho
         command: Command::Cp,
         directory: Path::new("."),
         platform: Platform::default(),
-        embedded_trust: true,
+        installation: crate::installation::Installation::EMBEDDED,
     })?;
     let environment = crate::proxy::Environment::from_map(&env);
     assert_eq!(environment.resolve("https://s3"), Some("http://upper:80"));
@@ -528,7 +528,7 @@ fn every_transfer_key_reaches_the_record() {
     assert_eq!(resolved(unread, &[], Command::Cp), default);
 }
 fn trust_for(
-    embedded_trust: bool,
+    installation: Installation<'_>,
     entries: &[(&str, &str)],
     globals: &Globals,
 ) -> Result<Resolved<Trust>, PythonReason> {
@@ -545,46 +545,63 @@ fn trust_for(
         command: Command::Ls,
         directory: Path::new(env!("CARGO_MANIFEST_DIR")),
         platform: Platform::default(),
-        embedded_trust,
+        installation,
     })?;
     Ok(config.trust)
 }
-#[test]
-fn default_trust_follows_the_payload_and_configured_bundles_win() -> Result<(), PythonReason> {
-    let none = Globals::default();
-    assert_eq!(
-        trust_for(true, &[], &none)?,
-        Resolved::new(Trust::Embedded, Source::Default)
-    );
-    let platform = trust_for(false, &[], &none)?;
-    assert_eq!(platform, Resolved::new(Trust::Platform, Source::Default));
+const PLATFORM: Installation<'static> = Installation {
+    embedded_trust: false,
+    ..Installation::EMBEDDED
+};
+fn replacing_bundle(contents: &[u8]) -> Installation<'_> {
+    Installation {
+        ca_bundle: Some(crate::installation::Replacement {
+            path: Path::new("/opt/aws/aws-cli-data/overrides/cacert.pem"),
+            contents,
+        }),
+        ..Installation::EMBEDDED
+    }
+}
+fn trust_lines(trust: Resolved<Trust>) -> Vec<String> {
     let mut lines = Vec::new();
     ClientConfig {
-        trust: platform,
+        trust,
         ..ClientConfig::new(Command::Ls)
     }
     .log_resolved(crate::proxy::Environment::default(), |line| {
         lines.push(String::from_utf8_lossy(line).into_owned());
     });
-    assert!(lines.contains(&"TLS trust: platform store (from default)".to_owned()));
+    lines.retain(|line| line.starts_with("TLS trust: "));
+    lines
+}
+#[test]
+fn default_trust_follows_the_payload_and_configured_bundles_win() -> Result<(), PythonReason> {
+    let none = Globals::default();
+    assert_eq!(
+        trust_for(Installation::EMBEDDED, &[], &none)?,
+        Resolved::new(Trust::Embedded, Source::Default)
+    );
+    let platform = trust_for(PLATFORM, &[], &none)?;
+    assert_eq!(platform, Resolved::new(Trust::Platform, Source::Default));
+    assert_eq!(
+        trust_lines(platform),
+        ["TLS trust: platform store (from default)"]
+    );
     let flag = Globals {
         ca_bundle: Some("testdata/ca.pem".into()),
         ..Default::default()
     };
-    for embedded_trust in [false, true] {
+    let pem = include_bytes!("../../testdata/ca.pem");
+    for installation in [PLATFORM, Installation::EMBEDDED, replacing_bundle(pem)] {
         assert_eq!(
-            trust_for(
-                embedded_trust,
-                &[("AWS_CA_BUNDLE", "testdata/ca.pem")],
-                &none
-            )?,
+            trust_for(installation, &[("AWS_CA_BUNDLE", "testdata/ca.pem")], &none)?,
             Resolved::new(
                 Trust::File("testdata/ca.pem".into()),
                 Source::Env("AWS_CA_BUNDLE")
             )
         );
         assert_eq!(
-            trust_for(embedded_trust, &[], &flag)?,
+            trust_for(installation, &[], &flag)?,
             Resolved::new(
                 Trust::File("testdata/ca.pem".into()),
                 Source::Flag("--ca-bundle")
@@ -592,6 +609,42 @@ fn default_trust_follows_the_payload_and_configured_bundles_win() -> Result<(), 
         );
     }
     Ok(())
+}
+#[test]
+fn an_install_that_replaces_the_bundle_trusts_its_replacement() -> Result<(), PythonReason> {
+    let pem = include_bytes!("../../testdata/ca.pem");
+    let none = Globals::default();
+    let path = "/opt/aws/aws-cli-data/overrides/cacert.pem";
+    for embedded_trust in [false, true] {
+        let installation = Installation {
+            embedded_trust,
+            ..replacing_bundle(pem)
+        };
+        let trust = trust_for(installation, &[], &none)?;
+        assert_eq!(
+            trust,
+            Resolved::new(
+                Trust::Installed {
+                    path: path.into(),
+                    pem: pem[..].into()
+                },
+                Source::Default
+            )
+        );
+        assert_eq!(
+            trust_lines(trust),
+            [format!("TLS trust: installed {path} (from default)")]
+        );
+    }
+    Ok(())
+}
+#[test]
+fn a_replacement_bundle_the_readers_load_differently_routes_to_python() {
+    let none = Globals::default();
+    assert_eq!(
+        trust_for(replacing_bundle(b"not a bundle\n"), &[], &none),
+        Err(PythonReason::NetworkSetting)
+    );
 }
 type Retries = Option<(Option<u32>, IgnoredSettings, u64)>;
 fn retries(config: Result<ClientConfig, PythonReason>) -> Retries {

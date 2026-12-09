@@ -81,7 +81,7 @@ pub fn copy_runtime_options(
     options.signing_region = endpoint.signing_region;
     options.endpoint_url = endpoint_url;
     options.credentials = credentials;
-    embedded_ca(context, &mut options);
+    default_ca(context, &mut options);
     Ok(PreparedRuntime {
         options,
         refusal: None,
@@ -124,7 +124,10 @@ fn resolve_endpoint(
     bucket: Option<&str>,
 ) -> Result<crate::endpoint::Resolved, CommandFailure> {
     let globals = context.globals;
-    let view = pyload::View::new(context.payload).map_err(|e| failure(e.to_string()))?;
+    let models = crate::endpoint_rules::Models {
+        view: pyload::View::new(context.payload).map_err(|e| failure(e.to_string()))?,
+        partitions: context.partitions,
+    };
     let region_configured = region::is_configured(
         context.env,
         context.shared_files,
@@ -133,7 +136,7 @@ fn resolve_endpoint(
     );
     let mut diagnostic = Vec::new();
     crate::endpoint::resolve_configured(
-        view,
+        models,
         context.env,
         context.shared_files,
         region,
@@ -161,7 +164,7 @@ fn refused_runtime(
 ) -> PreparedRuntime {
     let mut options = client_options(context.client, uploads);
     options.region = region.to_owned();
-    embedded_ca(context, &mut options);
+    default_ca(context, &mut options);
     PreparedRuntime {
         options,
         refusal: Some(refusal),
@@ -171,17 +174,19 @@ fn refused_runtime(
 
 /// Whether the payload embeds botocore's CA bundle, which a native client
 /// trusts when nothing configures another. The entrypoint, which holds the
-/// payload, tells the router (`cli_router::Configuration::embedded_trust`).
+/// payload, tells the router (`cli_core::installation::Installation::embedded_trust`).
 pub fn embeds_trust_bundle(payload: &[u8]) -> bool {
     cacert::find(payload).is_some()
 }
 
-fn embedded_ca(context: &CommandContext<'_, impl EnvMap>, options: &mut RuntimeOptions) {
-    let embedded = matches!(
-        context.client.trust.value,
-        cli_core::client_config::Trust::Embedded
-    );
-    if let Some(pem) = embedded.then(|| cacert::find(context.payload)).flatten() {
+fn default_ca(context: &CommandContext<'_, impl EnvMap>, options: &mut RuntimeOptions) {
+    use cli_core::client_config::Trust;
+    let pem = match &context.client.trust.value {
+        Trust::Embedded => cacert::find(context.payload),
+        Trust::Installed { pem, .. } => Some(&**pem),
+        Trust::Platform | Trust::File(_) => None,
+    };
+    if let Some(pem) = pem {
         options.trust = crt::runtime::Trust::Pem(pem.to_vec());
     }
 }
@@ -257,14 +262,16 @@ pub fn client_options(
         ChecksumMode::WhenRequired => crt::runtime::ChecksumMode::WhenRequired,
     };
     RuntimeOptions {
-        // The payload's bundle replaces the platform store of an embedded
-        // trust in copy_runtime_options.
+        // The payload's bundle, or the install's replacement for it, replaces
+        // the platform store of a default trust in `default_ca`.
         trust: match &client.trust.value {
             Trust::File(path) => crt::runtime::Trust::File {
                 path: path.clone(),
                 setting: client.trust.source.setting_name(),
             },
-            Trust::Platform | Trust::Embedded => crt::runtime::Trust::Platform,
+            Trust::Platform | Trust::Embedded | Trust::Installed { .. } => {
+                crt::runtime::Trust::Platform
+            }
         },
         no_sign_request: !client.signing.value,
         keep_alive: client.keep_alive.value,

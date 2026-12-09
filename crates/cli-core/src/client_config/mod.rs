@@ -2,6 +2,7 @@
 use crate::command::{CredentialSource, Globals};
 pub use crate::endpoint_config::AddressingStyle;
 use crate::endpoint_config::S3Block;
+use crate::installation::Installation;
 use crate::{EnvMap, aws_profile, cli_error::PythonReason, shared_config};
 use awscli_config::ParsedFiles;
 use std::ffi::OsStr;
@@ -300,8 +301,8 @@ pub enum MemoryLimit {
 }
 /// The trust store TLS verifies peers against. The default is the bundle a
 /// default build's payload embeds; resolution picks `Platform` when
-/// [`Inputs::embedded_trust`] says the payload has none.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// [`Installation::embedded_trust`] says the payload has none.
+#[derive(Clone, Default, PartialEq, Eq)]
 pub enum Trust {
     /// The CRT's default trust store: the payload embeds no bundle.
     Platform,
@@ -310,8 +311,25 @@ pub enum Trust {
     /// binary.
     #[default]
     Embedded,
+    /// The install's replacement for botocore's bundle
+    /// ([`Installation::ca_bundle`]).
+    Installed { path: PathBuf, pem: Box<[u8]> },
     /// The PEM file at the path, as the user wrote it.
     File(PathBuf),
+}
+impl std::fmt::Debug for Trust {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Platform => f.write_str("Platform"),
+            Self::Embedded => f.write_str("Embedded"),
+            Self::Installed { path, pem } => f
+                .debug_struct("Installed")
+                .field("path", path)
+                .field("len", &pem.len())
+                .finish(),
+            Self::File(path) => f.debug_tuple("File").field(path).finish(),
+        }
+    }
 }
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Platform {
@@ -407,6 +425,8 @@ pub struct ClientConfig {
     /// The provider the credential chain answers from, which `s3 ls`'s user
     /// agent names.
     pub credential_source: CredentialSource,
+    pub distribution_source: String,
+    pub user_agent_metadata: Vec<String>,
 }
 impl Default for ClientConfig {
     fn default() -> Self {
@@ -459,6 +479,8 @@ impl ClientConfig {
             endpoint_override: false,
             agentic_callers: user_agent::Features::default(),
             credential_source: CredentialSource::DefaultChain,
+            distribution_source: Installation::EMBEDDED.distribution_source.to_owned(),
+            user_agent_metadata: Vec::new(),
         }
     }
     /// The `s3` block's endpoint rule inputs, which the S3 endpoint resolver
@@ -502,7 +524,8 @@ impl ClientConfig {
             retry_mode: self.retry_mode.value,
             app_id: self.app_id.as_ref().map(|v| v.value.as_slice()),
             extras: user_agent::Extras {
-                installer: "other",
+                installer: &self.distribution_source,
+                metadata: &self.user_agent_metadata,
                 prompt: "off",
                 command: match self.command {
                     Command::Ls => "s3.ls",
@@ -587,12 +610,7 @@ pub struct Inputs<'a, E: EnvMap> {
     pub command: Command,
     pub directory: &'a Path,
     pub platform: Platform,
-    /// Whether the payload embeds botocore's bundle ([`CACERT_ENTRY_NAME`]).
-    /// The trust store nothing configures is that bundle when it does, and
-    /// the CRT's platform store when it does not, as in a system-payload
-    /// build, which packs only the endpoint models. The caller that holds the
-    /// payload answers, so this crate never reads the payload.
-    pub embedded_trust: bool,
+    pub installation: Installation<'a>,
 }
 impl<E: EnvMap> Inputs<'_, E> {
     fn profile(&self) -> &OsStr {
@@ -793,7 +811,7 @@ fn resolve_trust<E: EnvMap>(
     inputs: &Inputs<'_, E>,
     config: &mut ClientConfig,
 ) -> Result<(), PythonReason> {
-    config.trust = Resolved::new(default_trust(inputs.embedded_trust), Source::Default);
+    config.trust = Resolved::new(default_trust(&inputs.installation), Source::Default);
     let selected = if let Some(flag) = &inputs.globals.ca_bundle {
         Some(Resolved::new(OsStr::new(flag), Source::Flag("--ca-bundle")))
     } else {
@@ -807,11 +825,14 @@ fn resolve_trust<E: EnvMap>(
     }
     resolve_trust_file(inputs, config, &value)
 }
-const fn default_trust(embedded_trust: bool) -> Trust {
-    if embedded_trust {
-        Trust::Embedded
-    } else {
-        Trust::Platform
+fn default_trust(installation: &Installation<'_>) -> Trust {
+    match installation.ca_bundle {
+        Some(bundle) => Trust::Installed {
+            path: bundle.path.to_path_buf(),
+            pem: bundle.contents.into(),
+        },
+        None if installation.embedded_trust => Trust::Embedded,
+        None => Trust::Platform,
     }
 }
 fn resolve_trust_file<E: EnvMap>(
@@ -859,9 +880,21 @@ fn resolve_trust_contents<E: EnvMap>(
     inputs: &Inputs<'_, E>,
     config: &ClientConfig,
 ) -> Result<(), PythonReason> {
-    let Trust::File(path) = &config.trust.value else {
-        return Ok(());
-    };
+    match &config.trust.value {
+        Trust::File(path) => resolve_trust_file_contents(inputs, config, path),
+        // The CRT and OpenSSL must read the replacement alike, as for a
+        // configured file.
+        Trust::Installed { pem, .. } if !ca_bundle::holds_only_certificates(&pem[..]) => {
+            Err(PythonReason::NetworkSetting)
+        }
+        Trust::Installed { .. } | Trust::Platform | Trust::Embedded => Ok(()),
+    }
+}
+fn resolve_trust_file_contents<E: EnvMap>(
+    inputs: &Inputs<'_, E>,
+    config: &ClientConfig,
+    path: &Path,
+) -> Result<(), PythonReason> {
     let source = config.trust.source;
     debug_assert!(
         !matches!(source, Source::Default | Source::Persona),

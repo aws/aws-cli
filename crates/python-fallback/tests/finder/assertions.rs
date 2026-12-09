@@ -225,6 +225,31 @@ del installed
 assert sum(type(item) is z.Finder for item in sys.meta_path) == 0
 "#;
 
+pub const OVERRIDE_ASSERTIONS: &str = r#"
+import _zippy_finder as z
+assert z.exists("awscli/botocore/data/partitions.json") is True
+assert z.get_data("awscli/botocore/data/partitions.json") == b'{"replaced": true}'
+assert z.exists("awscli/botocore/data/endpoints.json") is False
+assert z.get_data("resources/raw.txt") == b"raw resource bytes"
+try:
+    z.is_package("awscli/botocore/data/partitions.json")
+except FileNotFoundError:
+    pass
+else:
+    raise AssertionError("a replacement is not a module")
+"#;
+
+pub const NO_OVERRIDE_ASSERTIONS: &str = r#"
+import _zippy_finder as z
+assert z.exists("awscli/botocore/data/partitions.json") is False
+try:
+    z.get_data("awscli/botocore/data/partitions.json")
+except FileNotFoundError:
+    pass
+else:
+    raise AssertionError("get_data served a removed replacement")
+"#;
+
 pub const REPLACEMENT_ASSERTIONS: &str = r#"
 import _zippy_finder as z
 import sys

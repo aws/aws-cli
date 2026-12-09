@@ -1,5 +1,13 @@
 //! Loads the lexicographically latest service endpoint model from a payload.
 use pyload::View;
+
+const PARTITIONS_ENTRY_NAME: &[u8] = b"awscli/botocore/data/partitions.json";
+
+#[derive(Debug, Clone, Copy)]
+pub struct Models<'a> {
+    pub view: View<'a>,
+    pub partitions: Option<&'a [u8]>,
+}
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum RulesError {
@@ -88,6 +96,11 @@ pub fn load_resource(view: View<'_>, name: &[u8]) -> Result<Vec<u8>, RulesError>
         .map_err(RulesError::Decode)?;
     Ok(bytes)
 }
+fn copy_resource(bytes: &[u8]) -> Result<Vec<u8>, RulesError> {
+    let mut copy = reserve(bytes.len())?;
+    copy.extend_from_slice(bytes);
+    Ok(copy)
+}
 fn reserve(len: usize) -> Result<Vec<u8>, RulesError> {
     let mut bytes = Vec::new();
     bytes
@@ -111,11 +124,16 @@ impl std::fmt::Debug for Rules {
     }
 }
 impl Rules {
-    /// Loads the service's latest rule set and the partitions from a payload.
-    pub fn load(view: View<'_>, service: &str) -> Result<Self, RulesError> {
+    /// Loads the service's latest rule set from a payload, and the
+    /// partitions from the install's replacement or the payload.
+    pub fn load(models: Models<'_>, service: &str) -> Result<Self, RulesError> {
+        let Models { view, partitions } = models;
         let rules_name = versioned_resource_name(view, service, "endpoint-rule-set-1")?;
         let rules = load_resource(view, rules_name)?;
-        let partitions = load_resource(view, b"awscli/botocore/data/partitions.json")?;
+        let partitions = match partitions {
+            Some(replacement) => copy_resource(replacement)?,
+            None => load_resource(view, PARTITIONS_ENTRY_NAME)?,
+        };
         Ok(Self {
             rules: rules.into(),
             partitions: partitions.into(),
@@ -133,11 +151,11 @@ impl Rules {
     }
 }
 pub fn resolve(
-    view: View<'_>,
+    models: Models<'_>,
     service: &str,
     parameters: crt::endpoints::Parameters<'_>,
 ) -> Result<crt::endpoints::Resolved, RulesError> {
-    Rules::load(view, service)?.resolve(parameters)
+    Rules::load(models, service)?.resolve(parameters)
 }
 #[cfg(test)]
 mod tests;

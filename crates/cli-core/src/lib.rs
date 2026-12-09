@@ -5,6 +5,7 @@ pub mod cli_error;
 pub mod client_config;
 pub mod command;
 pub mod endpoint_config;
+pub mod installation;
 pub mod interrupt;
 pub mod output;
 #[cfg(unix)]

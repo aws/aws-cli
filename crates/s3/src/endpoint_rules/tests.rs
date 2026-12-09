@@ -111,12 +111,18 @@ fn compressed_rule_decode_failures_keep_the_decoder_error_names()
         assert_eq!(error.to_string(), text);
     }
     assert!(matches!(
-        Rules::load(view, "s3"),
+        Rules::load(models(view), "s3"),
         Err(RulesError::Decode(
             pyload::decompress::Error::OutputLengthMismatch
         ))
     ));
     Ok(())
+}
+fn models(view: View<'_>) -> Models<'_> {
+    Models {
+        view,
+        partitions: None,
+    }
 }
 pub(crate) fn payload() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let prefix = std::env::var_os("AWS_NATIVE_FALLBACK_PREFIX")
@@ -153,7 +159,7 @@ fn embedded_s3_bucket_partition_endpoint_variants() -> Result<(), Box<dyn std::e
             disable_multi_region_access_points: Some(false),
             ..Default::default()
         };
-        let resolved = resolve(view, "s3", parameters)?;
+        let resolved = resolve(models(view), "s3", parameters)?;
         assert!(
             matches!(
                 &resolved,
@@ -169,7 +175,7 @@ fn embedded_s3_bucket_partition_endpoint_variants() -> Result<(), Box<dyn std::e
 fn resolutions_survive_runtime_libraries_released_around_them()
 -> Result<(), Box<dyn std::error::Error>> {
     let payload = payload()?;
-    let rules = Rules::load(View::new(&payload)?, "s3")?;
+    let rules = Rules::load(models(View::new(&payload)?), "s3")?;
     let parameters = crt::endpoints::Parameters {
         region: "us-west-2",
         bucket: Some("plain-bucket"),

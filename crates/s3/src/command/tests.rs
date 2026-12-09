@@ -99,6 +99,7 @@ fn proxy_inputs_reach_options_for_the_selected_endpoint_scheme()
             client: &client,
             directory: std::path::Path::new("/"),
             payload: &bytes,
+            partitions: None,
         };
         let options = runtime_options(&context, Some("bucket"), false)?;
         assert_eq!(options.proxy_url.as_deref(), Some(expected));
@@ -147,6 +148,7 @@ fn listing_endpoint_rule_errors_reach_the_general_handler_without_a_request()
             client: &client,
             directory: std::path::Path::new("/"),
             payload: &bytes,
+            partitions: None,
         };
         let result = runtime_options(&context, Some(bucket), false);
         let error = result.err().ok_or("expected endpoint rule failure")?;
@@ -174,6 +176,7 @@ fn refused_copy(
         client: &client,
         directory: std::path::Path::new("/"),
         payload: bytes,
+        partitions: None,
     };
     copy_runtime_options(&context, Some("bucket.with.dots"), false)
 }
@@ -275,6 +278,7 @@ fn bypass_resolution_distinguishes_configured_regions_from_the_sdk_default()
                 client: &client,
                 directory: std::path::Path::new("/"),
                 payload: &bytes,
+                partitions: None,
             };
             let options = runtime_options(&context, Some("bucket"), false)?;
             let bypassed = (bypass_list && !configured).then_some("s3.amazonaws.com");
@@ -393,6 +397,7 @@ fn client_proxy_bypass_uses_the_configured_client_host_for_each_scheme()
             client: &client,
             directory: std::path::Path::new("/"),
             payload: &bytes,
+            partitions: None,
         };
         let options = runtime_options(&context, bucket, false)?;
         assert_eq!(options.endpoint_url, expected_url);
@@ -422,6 +427,7 @@ fn proxy_no_verify_peer_variable_changes_no_runtime_option()
             client: &client,
             directory: std::path::Path::new("/"),
             payload: &bytes,
+            partitions: None,
         };
         // Each call walks a chain of its own, which is equal to no other.
         runtime_options(&context, Some("bucket"), false).map(|options| RuntimeOptions {
@@ -530,6 +536,7 @@ fn a_signing_client_walks_the_credential_chain_as_it_is_prepared()
             client,
             directory: std::path::Path::new("/"),
             payload: &bytes,
+            partitions: None,
         };
         copy_runtime_options(&context, Some("bucket"), false)
     };
@@ -558,5 +565,49 @@ fn a_signing_client_walks_the_credential_chain_as_it_is_prepared()
         answers.recv_timeout(std::time::Duration::from_secs(10))?,
         Some("AKIDENV".into())
     );
+    Ok(())
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "calls the CRT, which Miri cannot run")]
+fn a_commands_endpoint_reads_the_installs_partitions() -> Result<(), Box<dyn std::error::Error>> {
+    let bytes = payload()?;
+    let view = pyload::View::new(&bytes)?;
+    let embedded = String::from_utf8(crate::endpoint_rules::load_resource(
+        view,
+        b"awscli/botocore/data/partitions.json",
+    )?)?;
+    let internal = embedded.replacen(
+        "\"dnsSuffix\" : \"amazonaws.com\",",
+        "\"dnsSuffix\" : \"aws.example.internal\",",
+        1,
+    );
+    let files = awscli_config::ParsedFiles::parse(Default::default());
+    let mut client = ClientConfig::new(Command::Ls);
+    client.addressing_style.value = cli_core::client_config::AddressingStyle::Virtual;
+    let env = cli_core::SnapshotEnv::from_pairs(Vec::<(&str, &str)>::new());
+    let globals = cli_core::command::Globals {
+        region: Some("us-west-2".into()),
+        ..Default::default()
+    };
+    for (partitions, expected_url) in [
+        (None, "https://bucket.s3.us-west-2.amazonaws.com"),
+        (
+            Some(internal.as_bytes()),
+            "https://bucket.s3.us-west-2.aws.example.internal",
+        ),
+    ] {
+        let context = CommandContext {
+            env: &env,
+            shared_files: &files,
+            globals: &globals,
+            client: &client,
+            directory: std::path::Path::new("/"),
+            payload: &bytes,
+            partitions,
+        };
+        let options = runtime_options(&context, Some("bucket"), false)?;
+        assert_eq!(options.endpoint_url, expected_url);
+    }
     Ok(())
 }

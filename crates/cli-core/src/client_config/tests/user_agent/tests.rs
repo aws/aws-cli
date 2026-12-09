@@ -55,6 +55,41 @@ fn listing_and_transfer_headers_preserve_component_and_feature_order() -> Result
     Ok(())
 }
 #[test]
+fn the_installs_source_and_components_follow_the_distribution() -> Result<(), PythonReason> {
+    let metadata = ["internal".to_owned(), "a b".to_owned()];
+    let files = ParsedFiles::parse(Default::default());
+    let env = std::collections::BTreeMap::<String, String>::new();
+    let config = resolve(&Inputs {
+        env: &env,
+        files: &files,
+        globals: &Globals::default(),
+        command: Command::Ls,
+        directory: Path::new("."),
+        platform: Platform::default(),
+        installation: crate::installation::Installation {
+            distribution_source: "exe",
+            user_agent_metadata: &metadata,
+            ..crate::installation::Installation::EMBEDDED
+        },
+    })?;
+    assert!(
+        header(&config, false).ends_with(
+            " md/installer#exe md/distrib#arch md/internal md/a-b md/prompt#off \
+             md/command#s3.ls"
+        ),
+        "{}",
+        header(&config, false)
+    );
+    Ok(())
+}
+#[test]
+fn an_install_without_data_reports_cli_datas_default_source() {
+    assert_eq!(
+        crate::installation::Installation::EMBEDDED.distribution_source,
+        cli_data::DEFAULT_DISTRIBUTION_SOURCE
+    );
+}
+#[test]
 fn bytes_that_are_not_utf8_sanitize_one_dash_each() {
     assert_eq!(user_agent::sanitize_bytes(b"ci\xff", false), "ci-");
     assert_eq!(
@@ -531,7 +566,7 @@ fn provider_config(
         command,
         directory: Path::new("."),
         platform: Platform::default(),
-        embedded_trust: true,
+        installation: crate::installation::Installation::EMBEDDED,
     })
 }
 fn provider_cases() -> [(ProviderCase, CredentialSource, &'static str); 8] {

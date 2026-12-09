@@ -314,7 +314,7 @@ fn the_entrypoint_s_boto_answer_reaches_admission() {
             env: &env,
             shared_files: &files,
             boto_config_credentials: true,
-            embedded_trust: true,
+            installation: cli_core::installation::Installation::EMBEDDED,
         },
     );
     assert_eq!(verdict, Verdict::Python(PythonReason::CredentialForm));

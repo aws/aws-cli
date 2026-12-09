@@ -1236,6 +1236,8 @@ class MigrateErrorCode(enum.Enum):
     STORAGE_ENV_FILE = 'storage_env_file'
     # args: ()
     NO_PROFILE_NAMED = 'no_profile_named'
+    # args: ()
+    PROFILE_AND_ALL = 'profile_and_all'
     # args: (config_file, profile)
     TWO_SECTIONS = 'two_sections'
     # args: (profile, wheres)
@@ -1298,7 +1300,11 @@ def _migrate_storage_env_file():
 
 
 def _migrate_no_profile_named():
-    return 'Add --profile NAME to name the profile to move.'
+    return 'Name the profiles to move: add --profile NAME or --all.'
+
+
+def _migrate_profile_and_all():
+    return 'Use --all or --profile, not both.'
 
 
 def _migrate_two_sections(config_file, profile_name):
@@ -1419,6 +1425,7 @@ _MIGRATE_ERROR_TEXTS = {
     MigrateErrorCode.FILES_UNREADABLE: _migrate_files_unreadable,
     MigrateErrorCode.STORAGE_ENV_FILE: _migrate_storage_env_file,
     MigrateErrorCode.NO_PROFILE_NAMED: _migrate_no_profile_named,
+    MigrateErrorCode.PROFILE_AND_ALL: _migrate_profile_and_all,
     MigrateErrorCode.TWO_SECTIONS: _migrate_two_sections,
     MigrateErrorCode.SPLIT_PAIR: _migrate_split_pair,
     MigrateErrorCode.FILE_STORAGE: _migrate_file_storage,

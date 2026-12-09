@@ -549,10 +549,79 @@ _MIGRATE_NOTES = {
 }
 
 
-def migrate_question(profile):
-    """The first line of aws configure migrate-to-credential-daemon's
-    plan."""
-    return f"Move profile '{_shown(profile)}' into the {CREDENTIAL_DAEMON}?"
+def migrate_question(profiles):
+    """The first line of aws configure migrate-to-credential-daemon's plan
+    for ``profiles``, the names of the profiles it moves."""
+    if len(profiles) == 1:
+        (profile,) = profiles
+        return (
+            f"Move profile '{_shown(profile)}' into the {CREDENTIAL_DAEMON}?"
+        )
+    return f'Move {len(profiles)} profiles into the {CREDENTIAL_DAEMON}?'
+
+
+MIGRATE_PICKER_MESSAGE = 'These profiles have access keys in plaintext files'
+
+
+def migrate_picker_row(profile, where, profiles):
+    """A row of the list the customer picks profiles from: ``profile``,
+    padded to the longest of ``profiles`` as shown, and ``where`` its keys
+    are (such as ``~/.aws/credentials [ci]``)."""
+    width = max(len(_shown(name)) for name in profiles)
+    return f'{_shown(profile).ljust(width)}   {where}'
+
+
+def migrate_not_moved_line(text):
+    """The line for a profile a run over every profile didn't move, with
+    the ``text`` that says why."""
+    return f'Not moved: {text}'
+
+
+def migrate_move_failed_line(profile, text):
+    """The line for ``profile``, whose move failed in a run over every
+    profile, with the ``text`` that says why."""
+    return f"Not moved: profile '{_shown(profile)}': {text}"
+
+
+MIGRATE_DAEMON_GONE = f'the {CREDENTIAL_DAEMON} stopped answering'
+
+
+def migrate_config_unwritable(config_file):
+    """Why a run stops after a pointer write failed."""
+    return f"{_shown(config_file)} couldn't be written"
+
+
+def migrate_stopped_line(profiles, why):
+    """The line for ``profiles`` a run didn't try, and ``why`` (a phrase,
+    such as ``MIGRATE_DAEMON_GONE``)."""
+    shown = ', '.join(f"'{_shown(profile)}'" for profile in profiles)
+    noun = 'profile' if len(profiles) == 1 else 'profiles'
+    return f'Not moved: {noun} {shown} ({why}).'
+
+
+def migrate_shared_name_reason(profile, name, first):
+    """Why ``profile`` isn't moved: its keys would go to ``name``, which
+    profile ``first`` of the same run moves to."""
+    return (
+        f"Profile '{_shown(profile)}' would store its keys as "
+        f"{_shown(name)}, which profile '{_shown(first)}' uses in this run"
+    )
+
+
+def migrate_summary(moved):
+    """The last line of a run over every profile, ``moved`` of which
+    moved."""
+    if moved == 1:
+        return 'Moved 1 profile.'
+    return f'Moved {moved} profiles.'
+
+
+def migrate_nothing_to_move_line(config_file, credentials_file):
+    """No profile has access keys in the files."""
+    return (
+        f'No profile has access keys in {_shown(config_file)} or '
+        f'{_shown(credentials_file)} to move.'
+    )
 
 
 def migrate_keys_line(profile, where, removed, kept_because=None):

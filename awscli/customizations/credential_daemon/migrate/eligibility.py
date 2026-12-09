@@ -72,6 +72,27 @@ _NOTHING_TO_MOVE = frozenset(
 )
 
 
+# Fine as they are in a run over every profile (--all or the picker), so
+# they don't fail the run: the profile works, and its line says why it
+# isn't moved. For example, a profile with role_arn and a stray pair, or
+# temporary keys, would otherwise fail every scripted --all run until the
+# customer changed a profile that works.
+_FINE_IN_A_RUN = _NOTHING_TO_MOVE | frozenset(
+    {
+        Outcome.SSO_WITHOUT_ROLE,
+        Outcome.FILE_STORAGE,
+        Outcome.OTHER_SOURCE,
+        Outcome.TEMPORARY,
+    }
+)
+
+# Keys' refusals for a pointer to a sign-in or to another tool's keys,
+# with a pair left in the files: the profile works through its pointer.
+_POINTER_ELSEWHERE = frozenset(
+    {KeysErrorCode.POINTER_NOT_KEYS, KeysErrorCode.POINTER_OTHER_KEYS}
+)
+
+
 @dataclass(frozen=True)
 class Done:
     """A profile the run doesn't move: the ``outcome``, the facts its
@@ -86,6 +107,21 @@ class Done:
     def fails(self):
         """Whether a run for this profile alone exits 253."""
         return self.outcome not in _NOTHING_TO_MOVE
+
+    @property
+    def fails_a_run(self):
+        """Whether a run over every profile exits 253 for this one: only
+        when something in the profile needs fixing."""
+        if self.outcome is Outcome.KEYS_REFUSED:
+            action = self.args[0]
+            return action.code not in _POINTER_ELSEWHERE
+        return self.outcome not in _FINE_IN_A_RUN
+
+    @property
+    def quiet(self):
+        """Whether a run over every profile says nothing for this one:
+        it has no keys in the files."""
+        return self.outcome is Outcome.NO_KEYS
 
 
 @dataclass(frozen=True)
@@ -113,12 +149,13 @@ class Move:
     added_section: str = None
 
 
-def check_files(facts, decision, known=True):
+def check_files(facts, decision, known=True, named=True):
     """What the files alone say for the profile whose files say ``facts``
     (``profile_keys.KeyFacts``) and whose storage ``decision`` is
     ``decide_profile``'s, asked nothing: a ``Done``, or ``Listed``.
-    ``known`` is whether the session has the profile at all. First match
-    wins."""
+    ``known`` is whether the session has the profile at all; ``named``
+    whether the customer named it (--profile), rather than it being one
+    of every profile. First match wins."""
     if not known:
         return Done(Outcome.NO_PROFILE, (facts.profile,))
     pieces = _has_key_pieces(facts)
@@ -132,6 +169,15 @@ def check_files(facts, decision, known=True):
         # move, and no call to the credential daemon.
         return Done(Outcome.NO_KEYS, (facts.profile, *_files(facts)))
     if pointer.name is not None and not pieces:
+        if not named:
+            # One of every profile, with a pointer and no keys in the
+            # files: nothing to move, so nothing is said and the
+            # credential daemon isn't asked what the pointer names. For
+            # example, a second --all run says nothing for the profiles
+            # the first one moved, and a machine whose profiles all use
+            # the credential daemon gets the "no profile has access keys"
+            # line with no call to it.
+            return Done(Outcome.NO_KEYS, (facts.profile, *_files(facts)))
         return Listed()
     if facts.config_headers > 1:
         # Such as both [default] and [profile default]: the session reads
@@ -300,3 +346,19 @@ def _where(facts, at):
 
 def _files(facts):
     return facts.files[CONFIG_FILE], facts.files[CREDENTIALS_FILE]
+
+
+def exit_for(done, moves):
+    """The exit code of a run over every profile: ``done`` are the
+    ``Done`` of the profiles not moved, and ``moves`` the exit code of
+    each move tried (0 moved, 1 moved with a removal left, 253 not
+    moved)."""
+    # 253 when any profile needs something fixed, or a move failed, even
+    # if others moved: a script sees the run didn't do all it could.
+    # Otherwise 1 when a moved profile's plaintext keys couldn't be
+    # removed, as for one profile. For example, with ci moved, a split
+    # pair in profile split, and tok's temporary keys, the run exits 253
+    # for split alone; with only tok's, it exits 0.
+    if any(row.fails_a_run for row in done) or 253 in moves:
+        return 253
+    return max(moves, default=0)

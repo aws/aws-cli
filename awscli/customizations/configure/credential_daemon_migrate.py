@@ -22,6 +22,7 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
     CREDENTIALS_FILE,
 )
 from awscli.customizations.credential_daemon.keys.store import (
+    KeysDaemonDown,
     KeysStore,
     KeysStoreError,
     Removal,
@@ -29,6 +30,7 @@ from awscli.customizations.credential_daemon.keys.store import (
     remove_cli_keys,
 )
 from awscli.customizations.credential_daemon.messages import (
+    DAEMON_UNAVAILABLE_ERRORS,
     KEYS_CHANGED_REASON,
     MIGRATE_KEYS_CHANGED_REASON,
     MIGRATE_NOTHING_MOVED,
@@ -74,6 +76,17 @@ from awscli.customizations.utils import uni_print
 _MODE = Mode(kind=Kind.STATIC_KEYS, may_ask=False)
 
 
+class MoveFailed(ConfigurationError):
+    """A move that didn't happen: nothing points at the keys, and the
+    files are as they were. ``stopped``, when set, says why no later move
+    can work either (a phrase, such as that the credential daemon stopped
+    answering)."""
+
+    def __init__(self, message, stopped=None):
+        super().__init__(message)
+        self.stopped = stopped
+
+
 @dataclasses.dataclass
 class MigrateRow:
     """One profile of a run: its ``facts`` (``profile_keys.KeyFacts``),
@@ -99,6 +112,10 @@ class MigratePlan:
     def moves(self):
         return [row for row in self.rows if row.move is not None]
 
+    @property
+    def done(self):
+        return [row.done for row in self.rows if row.done is not None]
+
 
 class KeysMigrate(TypedKeys):
     """Moves the access keys a profile has in the files into the
@@ -122,13 +139,14 @@ class KeysMigrate(TypedKeys):
         self._in_terminal = in_terminal or in_a_terminal
         self._ask = ask or yes_no_choice
 
-    def plan(self, profiles):
+    def plan(self, profiles, named=True):
         """The ``MigratePlan`` for ``profiles``, before anything is
-        stored or written. Raises ``ConfigurationError`` when the run
-        can't start: the files can't be read, AWS_CREDENTIAL_STORAGE
-        refuses, or the credential daemon doesn't answer."""
+        stored or written: the one profile the customer ``named``, or
+        every profile. Raises ``ConfigurationError`` when the run can't
+        start: the files can't be read, AWS_CREDENTIAL_STORAGE refuses, or
+        the credential daemon doesn't answer."""
         try:
-            return self._plan(profiles)
+            return self._plan(profiles, named)
         except (ConfigParseError, UnicodeDecodeError) as e:
             # Such as a config file the session can't parse: nothing is
             # read from the credential daemon or written.
@@ -136,7 +154,7 @@ class KeysMigrate(TypedKeys):
                 migrate_error(MigrateErrorCode.FILES_UNREADABLE, e)
             ) from e
 
-    def _plan(self, profiles):
+    def _plan(self, profiles, named):
         self._refuse_storage_env()
         known = self._session.available_profiles
         rows = []
@@ -146,7 +164,7 @@ class KeysMigrate(TypedKeys):
                 self._session, profile, self._environ, _MODE
             )
             checked = eligibility.check_files(
-                facts, decision, profile in known
+                facts, decision, profile in known, named
             )
             row = MigrateRow(profile, facts)
             if isinstance(checked, Done):
@@ -244,17 +262,25 @@ class KeysMigrate(TypedKeys):
         """The line or error for a profile that isn't moved."""
         return _done_text(done)
 
-    def print_plan(self, plan):
-        """The preview notice, then what the moves will do. Nothing when
-        no profile moves: a profile that's refused, or fine as it is,
-        prints only its own line."""
+    def in_terminal(self):
+        """Whether the command can ask the customer: stdin and stdout are
+        both a terminal."""
+        return self._in_terminal()
+
+    def print_plan(self, plan, preview=True):
+        """The preview notice, unless already printed (``preview``
+        False), then what the moves will do. Nothing when no profile
+        moves: a profile that's refused, or fine as it is, prints only its
+        own line."""
         moves = plan.moves
         if not moves:
             return
-        # Once per run, before the plan, with --yes and with no terminal
-        # too: the customer chose to use the credential daemon.
-        print_preview_notice()
-        out = [lines.migrate_question(moves[0].profile)]
+        if preview:
+            # Once per run, before the plan, with --yes and with no
+            # terminal too: the customer chose to use the credential
+            # daemon.
+            print_preview_notice()
+        out = [lines.migrate_question([row.profile for row in moves])]
         for row in moves:
             out.extend(_plan_lines(row))
         out.append(
@@ -269,7 +295,7 @@ class KeysMigrate(TypedKeys):
         or Ctrl-D."""
         if yes:
             return True
-        if not self._in_terminal():
+        if not self.in_terminal():
             # A script never removes plaintext keys without saying so:
             # --yes is the consent.
             raise ConfigurationError(
@@ -288,6 +314,81 @@ class KeysMigrate(TypedKeys):
         for row in plan.moves:
             rc = max(rc, self.move(plan.store, row))
         return rc
+
+    def one_per_name(self, plan):
+        """Keep one move per credential name in ``plan``: two profiles
+        whose keys would go to the same name, such as me@corp and the
+        profile its name is shortened to, would have the second store
+        replace the first profile's keys after its plaintext copy is
+        gone. The first keeps its move; the others aren't moved. Run it
+        on the profiles the run moves, after the list if there is one,
+        so a profile is refused only for one that really moves too."""
+        first = {}
+        for row in plan.moves:
+            name = row.move.action.name
+            if name in first:
+                why = lines.migrate_shared_name_reason(
+                    row.profile, name, first[name]
+                )
+                row.done = Done(Outcome.CANT_MOVE, (row.profile, why))
+                row.move = None
+                row.typed = None
+            else:
+                first[name] = row.profile
+
+    def print_not_moved(self, plan):
+        """A line for each profile of a run over every profile that isn't
+        moved, except those with no keys in the files: the ones to fix
+        first, on stderr, then the ones fine as they are."""
+        shown = [done for done in plan.done if not done.quiet]
+        # sorted() keeps the profile order within each group.
+        for done in sorted(shown, key=lambda done: not done.fails_a_run):
+            text = _done_text(done)
+            if done.fails:
+                text = lines.migrate_not_moved_line(_for_one_of_many(text))
+            uni_print(f'{text}\n', sys.stderr if done.fails_a_run else None)
+            for note in done.notes:
+                uni_print(f"{lines.note_line(*note)}\n", sys.stderr)
+
+    def run_all(self, plan):
+        """Move each profile of a run over every profile, carrying on past
+        a profile that doesn't move, then say how many moved. Returns the
+        exit code."""
+        # Replaces first, as aws configure import does: those are the
+        # moves that can wait for the credential daemon's approval, so a
+        # run stopped while one waits has tried them. For example, with
+        # keys.ci2 left by an earlier run, ci2 goes first and waits; ci
+        # still moves.
+        rows = sorted(plan.moves, key=lambda row: not row.move.action.replaces)
+        moves = []
+        for index, row in enumerate(rows):
+            try:
+                moves.append(self.move(plan.store, row))
+            except MoveFailed as e:
+                moves.append(253)
+                # The profile is named: the error alone may not say which
+                # one, such as a config file that can't be written.
+                text = lines.migrate_move_failed_line(
+                    row.profile, _for_one_of_many(str(e))
+                )
+                uni_print(f'{text}\n', sys.stderr)
+                rest = [later.profile for later in rows[index + 1 :]]
+                if e.stopped is not None and rest:
+                    # Every later move would fail the same way, so none
+                    # is tried; each is named for the next run.
+                    uni_print(
+                        f'{lines.migrate_stopped_line(rest, e.stopped)}\n',
+                        sys.stderr,
+                    )
+                    moves.extend(253 for _ in rest)
+                if e.stopped is not None:
+                    break
+        moved = sum(1 for rc in moves if rc != 253)
+        if moved:
+            uni_print(f'{lines.migrate_summary(moved)}\n')
+        else:
+            uni_print(f'{MIGRATE_NOTHING_MOVED}\n')
+        return eligibility.exit_for(plan.done, moves)
 
     def move(self, store, row):
         """Store ``row``'s pair, check the credential daemon gets
@@ -311,7 +412,7 @@ class KeysMigrate(TypedKeys):
             # store is removed again and the files are as they were.
             applied = apply.Applied(apply.Step.POINTER_WRITE, e)
         if not applied.ok:
-            raise ConfigurationError(self._not_moved(row, applied))
+            raise MoveFailed(*self._not_moved(row, applied))
         uni_print(
             lines.migrate_moved_line(
                 row.profile,
@@ -342,26 +443,44 @@ class KeysMigrate(TypedKeys):
 
     def _not_moved(self, row, applied):
         # Nothing points at the keys yet, so a new store is removed again
-        # and the files are as they were.
+        # and the files are as they were. Returns the message, and why no
+        # later move of the run can work either, if that's so.
         name = row.move.action.name
         error = applied.error
         if applied.failed is apply.Step.STORE:
             if isinstance(error, ReplaceApprovalNeeded):
-                return migrate_error(
+                text = migrate_error(
                     MigrateErrorCode.REPLACE_APPROVAL, error.error
                 )
-            return keys_error(error, row.profile)
+                return text, None
+            stopped = None
+            if isinstance(error, KeysDaemonDown):
+                stopped = lines.MIGRATE_DAEMON_GONE
+            return keys_error(error, row.profile), stopped
         left = self._undo(name)
         if applied.failed is apply.Step.CHECK:
-            return migrate_error(
+            text = migrate_error(
                 MigrateErrorCode.READ_BACK_FAILED,
                 row.profile,
                 name,
                 error,
                 left,
             )
-        return migrate_error(
+            stopped = None
+            if left and isinstance(error, DAEMON_UNAVAILABLE_ERRORS):
+                # The read-back and then the undo both couldn't reach the
+                # credential daemon. A read-back that only timed out, such
+                # as a slow STS reply for one region, is that profile's
+                # own failure: the undo still works, and the run goes on.
+                stopped = lines.MIGRATE_DAEMON_GONE
+            return text, stopped
+        text = migrate_error(
             MigrateErrorCode.POINTER_NOT_WRITTEN, name, error, left
+        )
+        # Every later move writes the same config file, so it would store
+        # keys, check them and remove them again for nothing.
+        return text, lines.migrate_config_unwritable(
+            row.facts.files[CONFIG_FILE]
         )
 
     def _undo(self, name):
@@ -394,6 +513,18 @@ class KeysMigrate(TypedKeys):
         for keep in action.removals.keeps:
             uni_print(f'{lines.note_line(*keep.note)}\n', sys.stderr)
         return rc
+
+
+def _for_one_of_many(text):
+    # A profile's own text says "Nothing was moved." for a run that moves
+    # only it. In a run over every profile, others may have moved, so the
+    # sentence goes: the line already starts with "Not moved:". For
+    # example, "Profile 'dev' uses role_arn, so the AWS CLI doesn't use
+    # its keys." rather than "... Nothing was moved.". The sentence may
+    # start a line, as after the credential daemon's approval
+    # instructions.
+    text = text.replace(f'{MIGRATE_NOTHING_MOVED} ', '')
+    return text.replace(f' {MIGRATE_NOTHING_MOVED}', '')
 
 
 def _plan_lines(row):

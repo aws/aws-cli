@@ -120,6 +120,19 @@ class TestCheckFiles:
     def test_a_pointer_without_keys_needs_the_list(self):
         assert eligibility.check_files(facts(POINTER), UNDECIDED) == Listed()
 
+    def test_a_pointer_without_keys_says_nothing_among_many(self):
+        # One of every profile: nothing to move, and no daemon call.
+        done = eligibility.check_files(facts(POINTER), UNDECIDED, named=False)
+        assert done.outcome is Outcome.NO_KEYS
+        assert done.quiet
+        assert not done.fails_a_run
+
+    def test_a_pair_among_many_still_needs_the_list(self):
+        assert (
+            eligibility.check_files(facts({}, PAIR), UNDECIDED, named=False)
+            == Listed()
+        )
+
     def test_two_config_sections(self):
         done = eligibility.check_files(
             facts({}, PAIR, config_headers=2), UNDECIDED
@@ -296,3 +309,76 @@ class TestRemovalsFor:
                 keep,
             )
         )
+
+
+def refused(code):
+    return Done(Outcome.KEYS_REFUSED, (Refuse(code, ('ci', 'login.ci')), 'ci'))
+
+
+class TestFailsARun:
+    @pytest.mark.parametrize(
+        'outcome',
+        [
+            Outcome.NO_KEYS,
+            Outcome.ALREADY,
+            Outcome.SIGNS_IN,
+            Outcome.OTHER_KEYS,
+            Outcome.SSO_WITHOUT_ROLE,
+            Outcome.FILE_STORAGE,
+            Outcome.OTHER_SOURCE,
+            Outcome.TEMPORARY,
+        ],
+    )
+    def test_fine_as_it_is(self, outcome):
+        assert not Done(outcome).fails_a_run
+
+    @pytest.mark.parametrize(
+        'outcome',
+        [
+            Outcome.BROKEN_POINTER,
+            Outcome.TWO_SECTIONS,
+            Outcome.SPLIT_PAIR,
+            Outcome.REFUSED,
+            Outcome.POINTS_AT_NOTHING,
+            Outcome.MFA_NOT_YET,
+            Outcome.REPLACE_MISSING_NOT_YET,
+            Outcome.CANT_MOVE,
+        ],
+    )
+    def test_needs_fixing(self, outcome):
+        assert Done(outcome).fails_a_run
+
+    @pytest.mark.parametrize(
+        'code',
+        [KeysErrorCode.POINTER_NOT_KEYS, KeysErrorCode.POINTER_OTHER_KEYS],
+    )
+    def test_a_pointer_elsewhere_with_keys_is_fine(self, code):
+        assert not refused(code).fails_a_run
+        assert refused(code).fails
+
+    def test_a_name_in_use_needs_fixing(self):
+        assert refused(KeysErrorCode.NAME_IN_USE).fails_a_run
+
+    def test_only_no_keys_is_quiet(self):
+        assert Done(Outcome.NO_KEYS).quiet
+        assert not Done(Outcome.TEMPORARY).quiet
+
+
+class TestExitFor:
+    def test_every_profile_moved(self):
+        assert eligibility.exit_for([], [0, 0]) == 0
+
+    def test_fine_profiles_dont_fail(self):
+        assert eligibility.exit_for([Done(Outcome.TEMPORARY)], [0]) == 0
+
+    def test_a_profile_to_fix_fails(self):
+        assert eligibility.exit_for([Done(Outcome.SPLIT_PAIR)], [0, 1]) == 253
+
+    def test_a_move_that_failed_fails(self):
+        assert eligibility.exit_for([], [0, 253, 1]) == 253
+
+    def test_a_removal_left(self):
+        assert eligibility.exit_for([Done(Outcome.TEMPORARY)], [1, 0]) == 1
+
+    def test_nothing_tried(self):
+        assert eligibility.exit_for([Done(Outcome.NO_KEYS)], []) == 0

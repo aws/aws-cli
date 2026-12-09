@@ -695,9 +695,7 @@ def untrusted_socket(request, fake):
     credential/get makes. Yields the reason the error gives."""
     other_uid = os.geteuid() + 4242
     if request.param == 'group-writable-folder':
-        # The check names the resolved folder: on macOS the temp folder
-        # is under /var, a link to /private/var.
-        folder = os.path.realpath(os.path.dirname(fake.socket_path))
+        folder = os.path.dirname(fake.socket_path)
         os.chmod(folder, 0o770)
         try:
             yield (
@@ -780,7 +778,9 @@ class TestSocketChecks:
             _Connection, 'open', wraps=_Connection.open
         ) as open_:
             cli_session(profile='dev').get_credentials()
-        assert open_.call_args.kwargs == {'checks': SocketChecks.PEER}
+        assert [c.kwargs for c in open_.call_args_list] == [
+            {'checks': SocketChecks.PEER}
+        ]
 
     def test_the_provider_never_checks_the_code_signature(self, fake, aws_dir):
         # On macOS, the signature check is for calls that send secrets or
@@ -801,12 +801,25 @@ class TestSocketChecks:
         assert credential_gets(fake) == [{'credential': 'dev'}]
 
     def test_other_calls_keep_the_full_checks(self, fake):
-        # Commands that send secrets or start sign-ins use the default.
-        with mock.patch.object(
-            _Connection, 'open', wraps=_Connection.open
-        ) as open_:
+        # Commands that send secrets or start sign-ins use the default,
+        # which checks the code signature on macOS. The fake isn't signed.
+        with (
+            mock.patch.object(
+                _Connection, 'open', wraps=_Connection.open
+            ) as open_,
+            mock.patch(
+                'botocore.credential_daemon.transport.checks_code_signature',
+                return_value=True,
+            ),
+            mock.patch(
+                'botocore.credential_daemon.transport.check_code_signature'
+            ) as check,
+        ):
             CredentialDaemonClient(socket_path=fake.socket_path).probe()
-        assert open_.call_args.kwargs == {'checks': SocketChecks.FULL}
+        assert [c.kwargs for c in open_.call_args_list] == [
+            {'checks': SocketChecks.FULL}
+        ]
+        check.assert_called_once()
 
 
 class TestErrorAdviceByKind:

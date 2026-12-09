@@ -33,7 +33,7 @@ from botocore.config import Config
 from botocore.context import with_current_context
 from botocore.credentials import (
     RefreshableCredentials,
-    _ResilientRefreshableCredentials,
+    invalidate_rejected_credentials,
 )
 from botocore.discovery import (
     EndpointDiscoveryHandler,
@@ -92,17 +92,15 @@ class AuthErrorInvalidationHandler:
         error_code = (parsed_response or {}).get('Error', {}).get('Code')
         if error_code not in INVALID_CREDENTIAL_ERROR_CODES:
             return
-        credentials = self._credentials
-        if not isinstance(credentials, _ResilientRefreshableCredentials):
-            return
         operation_name = response_dict['context']['operation_name']
         operation_model = self._service_model.operation_model(operation_name)
-        if operation_model.shape_for_error_code(error_code) is not None:
-            # A modeled error may refer to a token in the request rather
-            # than signing credentials, so skip credential invalidation.
-            return
         try:
-            credentials._invalidate(context.get('signing_access_key'))
+            invalidate_rejected_credentials(
+                self._credentials,
+                error_code,
+                operation_model,
+                context.get('signing_access_key'),
+            )
         except Exception:
             logger.debug(
                 "Failed to invalidate cached credentials after auth error.",

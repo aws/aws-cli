@@ -7563,3 +7563,81 @@ class TestCredentialRefreshConcurrency:
         )
         assert waiting_thread.frozen_credentials.access_key == 'NEW-ACCESS'
         assert refresher.call_count == 1
+
+
+class TestShouldInvalidate:
+    def _operation_model(self, modeled_codes=()):
+        operation_model = mock.Mock()
+        operation_model.shape_for_error_code.side_effect = lambda code: (
+            mock.Mock() if code in modeled_codes else None
+        )
+        return operation_model
+
+    @pytest.mark.parametrize(
+        'error_code', ['ExpiredToken', 'ExpiredTokenException']
+    )
+    def test_unmodeled_invalid_credential_error(self, mock_time, error_code):
+        creds = _create_resilient_credentials(mock_time)
+
+        assert credentials._should_invalidate(
+            creds, error_code, self._operation_model()
+        )
+
+    def test_other_error_code(self, mock_time):
+        creds = _create_resilient_credentials(mock_time)
+
+        assert not credentials._should_invalidate(
+            creds, 'AccessDenied', self._operation_model()
+        )
+
+    def test_modeled_error(self, mock_time):
+        creds = _create_resilient_credentials(mock_time)
+
+        assert not credentials._should_invalidate(
+            creds,
+            'ExpiredTokenException',
+            self._operation_model(modeled_codes=('ExpiredTokenException',)),
+        )
+
+    def test_without_operation_model_treats_error_as_unmodeled(
+        self, mock_time
+    ):
+        creds = _create_resilient_credentials(mock_time)
+
+        assert credentials._should_invalidate(creds, 'ExpiredToken', None)
+
+    def test_credentials_without_invalidation(self):
+        creds = credentials.Credentials('ORIGINAL-ACCESS', 'secret')
+
+        assert not credentials._should_invalidate(
+            creds, 'ExpiredToken', self._operation_model()
+        )
+
+
+class TestInvalidateRejectedCredentials:
+    def test_invalidates_when_rule_applies(self, mock_time):
+        creds = _create_resilient_credentials(mock_time)
+
+        credentials.invalidate_rejected_credentials(
+            creds, 'ExpiredToken', None, 'ORIGINAL-ACCESS'
+        )
+
+        assert creds._invalidated_access_key == 'ORIGINAL-ACCESS'
+        assert creds.refresh_needed()
+
+    def test_does_nothing_when_rule_does_not_apply(self, mock_time):
+        creds = _create_resilient_credentials(mock_time)
+
+        credentials.invalidate_rejected_credentials(
+            creds, 'AccessDenied', None, 'ORIGINAL-ACCESS'
+        )
+
+        assert creds._invalidated_access_key is None
+        assert not creds.refresh_needed()
+
+    def test_does_nothing_for_other_credentials(self):
+        creds = credentials.Credentials('ORIGINAL-ACCESS', 'secret')
+
+        credentials.invalidate_rejected_credentials(
+            creds, 'ExpiredToken', None, 'ORIGINAL-ACCESS'
+        )

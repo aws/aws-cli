@@ -55,6 +55,7 @@ from botocore.exceptions import (
 from botocore.tokens import SSOTokenProvider
 from botocore.useragent import register_feature_id, register_feature_ids
 from botocore.utils import (
+    INVALID_CREDENTIAL_ERROR_CODES,
     ArnParser,
     ContainerMetadataFetcher,
     FileWebIdentityTokenLoader,
@@ -300,6 +301,29 @@ def _require_expiration(value, provider, field):
 
 def _nonrecoverable_error_cache_ttl():
     return random.uniform(1, 5)
+
+
+def _should_invalidate(credentials, error_code, operation_model):
+    if error_code not in INVALID_CREDENTIAL_ERROR_CODES:
+        return False
+    if not isinstance(credentials, _ResilientRefreshableCredentials):
+        return False
+    # A modeled error may refer to a token in the request rather than
+    # signing credentials, so skip credential invalidation.
+    if (
+        operation_model is not None
+        and operation_model.shape_for_error_code(error_code) is not None
+    ):
+        return False
+    return True
+
+
+def invalidate_rejected_credentials(
+    credentials, error_code, operation_model, access_key
+):
+    """Mark credentials for refresh if a service rejected them as expired."""
+    if _should_invalidate(credentials, error_code, operation_model):
+        credentials._invalidate(access_key)
 
 
 def _serialize_if_needed(value, iso=False):

@@ -236,6 +236,21 @@ class FiltersTest(unittest.TestCase):
         self.assertEqual(len(filtered), 1)
         self.assertEqual(filtered[0].src, 'bucket/prefix [2024]/test2.txt')
 
+    def test_create_root_local_dest_with_brackets(self):
+        parameters = {
+            'filters': [['--exclude', '*.tmp']],
+            'dir_op': True,
+            'src': 's3://bucket/reports/',
+            'dest': 'reports [2024]',
+        }
+        s3_filter = self.create_filter(parameters=parameters)
+        local_files = [
+            self.file_stat('reports [2024]/draft.tmp', src_type='local'),
+            self.file_stat('reports [2024]/summary.pdf', src_type='local'),
+        ]
+        filtered = list(s3_filter.call(local_files))
+        self.assertEqual(filtered, [local_files[1]])
+
     def test_create_root_s3_no_dir_op(self):
         parameters = {
             'filters': [['--exclude', 'test.txt']],

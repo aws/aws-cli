@@ -36,6 +36,7 @@ from tests.utils.credential_daemon._protocol import (
     _checked_tags,
     _fake_secrets,
     _fold_tag_keys,
+    _iam_user_settings,
     _iso,
     _reauth_detail,
     _reauth_required,
@@ -220,6 +221,8 @@ class StoreMixin:
                 kind=KIND_IAM_USER,
                 principal=principal,
                 account_id=_account_from_arn(principal),
+                # Import takes no device or duration: recorded as none.
+                provider=_iam_user_settings({'region': params['region']}),
                 secrets=keys,
             )
         return {

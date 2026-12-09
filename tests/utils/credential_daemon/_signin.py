@@ -36,6 +36,7 @@ from tests.utils.credential_daemon._protocol import (
     _checked_tags,
     _describe_identity_change,
     _fake_secrets,
+    _iam_user_settings,
     _identity_digest,
     _identity_mismatch,
     _is_base64,
@@ -45,6 +46,7 @@ from tests.utils.credential_daemon._protocol import (
     _redirect_listener,
     _require_name,
     _require_str,
+    _same_iam_user,
     _same_login_source,
     approval_data,
     identity_credential_name,
@@ -159,7 +161,9 @@ class SignInMixin:
         return self._bootstrap_login(params, provider, interaction)
 
     def _bootstrap_iam_user(self, params, provider):
-        """Store static keys, or replace a credential's with approval."""
+        """Store static keys, or replace a credential's: with approval,
+        unless the new keys are the same IAM user's with the same
+        settings."""
         name = _require_name(params, 'credential')
         keys = {
             'access_key_id': _require_str(provider, 'access_key_id'),
@@ -176,15 +180,21 @@ class SignInMixin:
         duration = provider.get('duration_seconds', DEFAULT_MFA_DURATION)
         if not isinstance(duration, int) or not 900 <= duration <= 129600:
             raise InvalidParams('duration_seconds must be 900 to 129600')
+        settings = _iam_user_settings(provider)
         with self._lock:
-            if name in self._credentials:
-                self._spend_approval(name, _params_digest(params))
+            # The principal STS names for the new keys.
             principal = self.iam_user_principal
+            existing = self._credentials.get(name)
+            if existing is not None and not _same_iam_user(
+                existing, principal, settings
+            ):
+                self._spend_approval(name, _params_digest(params))
             self._credentials[name] = Credential(
                 name=name,
                 kind=KIND_IAM_USER,
                 principal=principal,
                 account_id=_account_from_arn(principal),
+                provider=settings,
                 secrets=keys,
                 mfa_serial=mfa_serial,
                 mfa_duration=duration,

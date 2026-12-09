@@ -122,9 +122,11 @@ class CredentialDaemonClient(_BaseCredentialDaemonClient):
         session.
 
         A new name is stored at once. Over a name that exists, the
-        credential daemon asks for approval first (``APPROVAL_REQUIRED``)
-        and approves only a request with exactly the same params, so the
-        approved retry must send the same keys, region and device.
+        credential daemon replaces it at once when the new keys are the
+        same IAM user's, with the same region and device; otherwise it
+        asks for approval first (``APPROVAL_REQUIRED``) and approves only
+        a request with exactly the same params, so the approved retry
+        must send the same keys, region and device.
         """
         provider = {
             'type': 'aws_iam_user',

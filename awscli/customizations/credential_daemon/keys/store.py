@@ -110,7 +110,7 @@ class KeysStore:
         ``region`` None is ``DEFAULT_REGION``."""
         try:
             # A name already there, such as one a deleted profile left, is
-            # refused rather than replaced: replacing it needs the
+            # refused rather than replaced: replacing it can need the
             # customer's approval in the credential daemon.
             if (
                 find_credential_row(self._client.list_credentials(), name)
@@ -146,10 +146,18 @@ class KeysStore:
         ``DEFAULT_REGION``."""
         region = region or DEFAULT_REGION
         try:
-            # A bootstrap over a name that exists: the credential daemon
-            # asks the customer to approve it, and approves only the same
-            # request again, so the run after the approval must send the
-            # same keys, region and device.
+            # A bootstrap over a name that exists. The credential daemon
+            # replaces it at once when STS names the same IAM user for the
+            # new keys as for the stored ones, with the same region and
+            # device: rotating alice's keys in [profile dev] just works.
+            # It asks the customer to approve a replace with another IAM
+            # user's keys, with another region or device, or over keys
+            # stored before it recorded whose they are, since then the
+            # profile would serve someone else's identity. The CLI doesn't
+            # check the user itself: that would be a second STS call to
+            # repeat the credential daemon's own check. It approves only
+            # the same request again, so the run after the approval must
+            # send the same keys, region and device.
             self._client.store_keys(
                 name, key_id, secret, region, mfa_serial=device
             )

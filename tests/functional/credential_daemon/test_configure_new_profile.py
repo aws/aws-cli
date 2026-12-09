@@ -50,6 +50,7 @@ GLOBALS = Namespace(region=None, endpoint_url=None, verify_ssl=None)
 # The developer preview notice, as printed on its own line.
 PREVIEW_LINE = f'{PREVIEW_NOTICE}\n'
 DEVICE = 'arn:aws:iam::111122223333:mfa/ci'
+OTHER_IAM_USER = 'arn:aws:iam::123456789012:user/bob'
 NOT_STORED = (
     "The keys for profile 'ci' may not have been stored in the credential "
     'daemon, and nothing was saved to ~/.aws.'
@@ -357,8 +358,10 @@ class TestStoreFails:
         assert 'credential/clear' not in methods
         assert_nothing_written(home)
         assert capsys.readouterr().err == PREVIEW_LINE
-        # Trying again with the same profile name replaces the keys the
-        # first run left, once the credential daemon's approval is given.
+        # Trying again with the same profile name, with another IAM user's
+        # keys, replaces the keys the first run left once the credential
+        # daemon's approval is given.
+        fake.iam_user_principal = OTHER_IAM_USER
         with pytest.raises(ConfigurationError) as e:
             configure(fake, answer=True, **new_keys())
         assert str(e.value).endswith(

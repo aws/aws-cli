@@ -141,13 +141,17 @@ credential daemon hasn't defined them yet:
 * As in credsd, an ``aws_iam_user`` ``credential/bootstrap`` takes
   ``access_key_id``, ``secret_access_key`` and ``region`` (required), and
   ``mfa_serial`` and ``duration_seconds``. It returns ``{}``. Over a name that
-  exists, whatever it holds, it fails with ``APPROVAL_REQUIRED``
-  and changes nothing. ``data`` has an object ``challenge`` and a
-  ``remediation`` string. Once ``approve`` (or ``mock/approve``) approves the
-  challenge, the same bootstrap again, with the same params, replaces the
-  credential's keys and MFA device. Each approval is used once. The credential
-  daemon doesn't yet skip approval when the new keys belong to the same IAM
-  user.
+  exists it fails with ``APPROVAL_REQUIRED`` and changes nothing, unless,
+  as in credsd, the name is an ``aws_iam_user`` credential that records the
+  principal STS names for the new keys (``iam_user_principal``) and has the
+  same ``region``, ``mfa_serial`` and ``duration_seconds`` (one left out is
+  none); then it replaces with no approval. A credential with no record (in
+  the fake, no principal) is gated; a seeded one has no settings, and counts
+  as any. Each store, and ``credential/import``, records the principal.
+  ``data`` has an object ``challenge`` and a ``remediation`` string. Once
+  ``approve`` (or ``mock/approve``) approves the challenge, the same
+  bootstrap again, with the same params, replaces the credential's keys and
+  MFA device. Each approval is used once.
 * The credential daemon always sends ``expires_at`` for session credentials.
   The CLI, like credsd's own client, refuses session credentials without one.
 * An SSO or aws login ``credential/bootstrap`` provider can have

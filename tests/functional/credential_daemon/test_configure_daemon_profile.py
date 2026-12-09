@@ -46,7 +46,11 @@ from tests.functional.credential_daemon.test_configure_existing_profile import (
     read,
     write,
 )
-from tests.utils.credential_daemon import KIND_IAM_USER, KIND_LOGIN
+from tests.utils.credential_daemon import (
+    DEFAULT_IAM_USER_PRINCIPAL,
+    KIND_IAM_USER,
+    KIND_LOGIN,
+)
 from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
 )
@@ -66,6 +70,7 @@ AGAIN = (
     'After you approve, run this command again with the same keys and '
     'region {}.'
 )
+OTHER_IAM_USER = 'arn:aws:iam::123456789012:user/bob'
 MOVED = "Moved profile 'dev' to files: its keys are in ~/.aws/credentials.\n"
 REMOVED_FROM_DAEMON = 'Removed keys.dev from the credential daemon.\n'
 NEW_KEYS_IN_FILES = (
@@ -101,6 +106,8 @@ class TestReplace:
 
     @pytest.fixture(autouse=True)
     def given(self, fake, home):
+        # The seed records a role, not the IAM user STS names for the new
+        # keys, so a replace waits for approval.
         fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
         write(home, 'config', self.CONFIG)
 
@@ -149,18 +156,64 @@ class TestReplace:
         assert read(home, 'config') == self.CONFIG
         assert read(home, 'credentials') == ''
 
-    def test_with_no_approval_needed_the_keys_are_replaced(
+    def test_the_same_users_new_keys_replace_them_with_no_approval(
         self, fake, home, capsys
     ):
-        # As once the credential daemon replaces keys without asking.
-        with mock.patch.object(
-            CredentialDaemonClient, 'store_keys', return_value={}
-        ) as store_keys:
-            run = configure(fake, capsys, **new_pair())
-        assert (run.rc, run.out) == (0, REPLACED)
-        store_keys.assert_called_once_with(
-            'keys.dev', NEW_ID, NEW_SECRET, 'us-west-2', mfa_serial=None
+        # Rotation: STS names the user keys.dev records for the new keys.
+        fake.seed(
+            'keys.dev',
+            kind=KIND_IAM_USER,
+            tags=CLI_TAGS,
+            principal=DEFAULT_IAM_USER_PRINCIPAL,
         )
+        run = configure(fake, capsys, **new_pair())
+        assert (run.rc, run.out) == (0, REPLACED)
+        assert not fake.approval_requests()
+        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert fake.credential('keys.dev').tags == CLI_TAGS
+        assert read(home, 'config') == self.CONFIG
+        assert read(home, 'credentials') == ''
+
+    def test_the_same_users_keys_with_another_region_wait_for_approval(
+        self, fake, home, capsys
+    ):
+        fake.seed(
+            'keys.dev',
+            kind=KIND_IAM_USER,
+            tags=CLI_TAGS,
+            principal=DEFAULT_IAM_USER_PRINCIPAL,
+        )
+        # Stored with us-west-2, so its settings are on record.
+        assert configure(fake, capsys, **new_pair()).rc == 0
+        run = configure(fake, capsys, **new_pair(region='eu-west-1'))
+        assert run.rc == 253
+        assert run.err.endswith(f'\n{AGAIN.format("eu-west-1")}\n')
+        assert len(fake.approval_requests()) == 1
+        assert read(home, 'config') == self.CONFIG
+
+    @pytest.mark.parametrize(
+        'recorded, new_user',
+        [
+            (DEFAULT_IAM_USER_PRINCIPAL, OTHER_IAM_USER),
+            (None, DEFAULT_IAM_USER_PRINCIPAL),
+        ],
+        ids=['another-user', 'no-record'],
+    )
+    def test_the_replace_waits_for_approval_unless_the_same_user(
+        self, fake, home, capsys, recorded, new_user
+    ):
+        # No record: keys stored before the credential daemon recorded
+        # whose they are.
+        fake.seed(
+            'keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS, principal=recorded
+        )
+        fake.iam_user_principal = new_user
+        run = configure(fake, capsys, **new_pair())
+        assert run.rc == 253
+        assert run.err.endswith(f'\n{AGAIN.format("us-west-2")}\n')
+        assert len(fake.approval_requests()) == 1
+        assert stored_keys(fake) != (NEW_ID, NEW_SECRET)
+        assert read(home, 'config') == self.CONFIG
 
     def test_the_keys_advice_names_this_command(self, fake, home, capsys):
         assert keys_advice('dev') == (

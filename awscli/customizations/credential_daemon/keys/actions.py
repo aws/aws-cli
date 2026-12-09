@@ -285,7 +285,8 @@ def _store(facts, device, removals, key_id=None):
         # Keys the CLI stored that no profile names any more, such as
         # keys.dev left in the credential daemon when its removal after a
         # move back to files waited for an approval: replaced, with the
-        # credential daemon's approval, rather than a dead end.
+        # credential daemon's approval when it asks for one, rather than a
+        # dead end.
         return Store(name, device, removals, key_id, replaces=True)
     # Anything else, such as a sign-in, another tool's keys.dev, or keys
     # the CLI stored but didn't tag (stopped between the store and
@@ -355,9 +356,9 @@ def _pointer(facts, typed):
                 users=facts.pointer_users,
             )
         # Rotation: the new pair replaces the stored one, with the credential
-        # daemon's approval. Other profiles that name it, such as [profile
-        # ci] with credential_daemon = keys.dev too, share it on purpose, so
-        # they get the new keys, and a note says so.
+        # daemon's approval when it asks for one. Other profiles that name
+        # it, such as [profile ci] with credential_daemon = keys.dev too,
+        # share it on purpose, so they get the new keys, and a note says so.
         return Replace(name, device, users=facts.pointer_users)
 
     return _Decide(Mode(kind=Kind.STATIC_KEYS, mfa_device=device), then)

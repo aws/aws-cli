@@ -898,8 +898,10 @@ class DeployCommand(AmplifyBaseCommand):
     _TAG_HELP_NOTE = (
         'The tags go on this deployment. When the deploy creates the app, '
         'they also go on the app, and Amplify adds them to the preview and '
-        'production environments it creates with the app. An existing app '
-        'and its environments are not tagged.'
+        'production environments it creates with the app. The command adds '
+        'them to the IAM role it creates for each of those environments, '
+        'which needs the iam:TagRole permission. An existing app, its '
+        'environments and their roles are not tagged.'
     )
 
     def _build_arg_table(self):
@@ -955,9 +957,9 @@ class DeployCommand(AmplifyBaseCommand):
                 '--allow-destroy can delete the backend with all of its '
                 'branches.'
             )
-        # Before anything is created or uploaded: the first call that sends
-        # the tags is CreateApp, after the new app's IAM roles are made, or
-        # CreateDeployment, after the upload.
+        # Before anything is created or uploaded: the first calls that send
+        # the tags are the new app's CreateRole calls, or CreateDeployment
+        # after the upload.
         tags = validate_tags(parsed_args.tags)
 
         # --filter targets a subdirectory of a monorepo. The config file is
@@ -1974,8 +1976,9 @@ class DeployCommand(AmplifyBaseCommand):
         ``app create`` sends.
 
         ``tags`` is ``--tags``, already checked by ``validate_tags``. They
-        go on the new app as they do for ``app create --tags``, so the
-        service also puts them on the two environments it creates with it.
+        go on the new app and its IAM roles as they do for ``app create
+        --tags``, and the service also puts them on the two environments it
+        creates with the app.
         """
         sys.stdout.write(
             f'{IN_PROGRESS_MARK} App "{app_name}" not found in '
@@ -1998,6 +2001,7 @@ class DeployCommand(AmplifyBaseCommand):
             region_name=region_name,
             account_id=account_id,
             parsed_globals=parsed_globals,
+            tags=tags,
         )
 
         # The roles exist only for this app, so a failed CreateApp (or a

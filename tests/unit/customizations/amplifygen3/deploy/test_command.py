@@ -1292,6 +1292,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             region_name='eu-west-1',
             account_id='123456789012',
             parsed_globals=ANY,
+            tags=None,
         )
         # The role_arns kwarg to CreateApp is exactly what create_iam_roles
         # returned — no filtering or truncation.
@@ -6237,6 +6238,8 @@ class TestTagFlag(unittest.TestCase):
                 )
         app_kwargs = ctx.mock_api.create_app.call_args.kwargs
         self.assertEqual(app_kwargs['tags'], {'commit': 'abc123'})
+        role_kwargs = ctx.mock_create_iam_roles.call_args.kwargs
+        self.assertEqual(role_kwargs['tags'], {'commit': 'abc123'})
         kwargs = ctx.mock_api.create_deployment.call_args.kwargs
         self.assertEqual(kwargs['tags'], {'commit': 'abc123'})
 

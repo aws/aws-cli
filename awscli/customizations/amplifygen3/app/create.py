@@ -342,7 +342,9 @@ class CreateCommand(AmplifyBaseCommand):
             'app',
             note=(
                 'Amplify also adds the tags to the preview and production '
-                'environments it creates with the app.'
+                'environments it creates with the app, and the command adds '
+                'them to the IAM role it creates for each environment, which '
+                'needs the iam:TagRole permission.'
             ),
         )
         return arg_table
@@ -697,6 +699,7 @@ class CreateCommand(AmplifyBaseCommand):
                 region_name=parsed_globals.region,
                 account_id=account_id,
                 parsed_globals=parsed_globals,
+                tags=tags,
             )
             state.role_names = [r['role_name'] for r in role_arns]
             try:

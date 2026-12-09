@@ -1886,6 +1886,21 @@ class TestTagFlag(unittest.TestCase):
         kwargs = mock_api_cls.return_value.create_environment.call_args.kwargs
         self.assertEqual(kwargs['tags'], {'team': 'web', 'stage': 'qa'})
 
+    def test_tags_reach_the_environment_role(self):
+        create_role = MagicMock(
+            return_value={
+                'role_name': 'r',
+                'role_arn': 'arn:aws:iam::1:role/r',
+            }
+        )
+        rc, _, _, _ = _run(
+            _make_command(),
+            parsed_args=_make_parsed_args(tags={'team': 'web'}),
+            create_role_mock=create_role,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(create_role.call_args.kwargs['tags'], {'team': 'web'})
+
     def test_bad_tag_fails_before_the_role_is_created(self):
         create_role = MagicMock()
         rc, _, stderr, mock_api_cls = _run(

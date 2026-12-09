@@ -194,7 +194,13 @@ class EnvCreateCommand(AmplifyBaseCommand):
         )
         git_branch_arg.argument_model = None
         arg_table['git-branch'] = git_branch_arg
-        arg_table['tags'] = build_tags_argument('environment')
+        arg_table['tags'] = build_tags_argument(
+            'environment',
+            note=(
+                'The command also adds the tags to the IAM role it creates '
+                'for the environment, which needs the iam:TagRole permission.'
+            ),
+        )
         return arg_table
 
     @staticmethod
@@ -286,6 +292,7 @@ class EnvCreateCommand(AmplifyBaseCommand):
                     region_name=parsed_globals.region,
                     account_id=account_id,
                     parsed_globals=parsed_globals,
+                    tags=tags,
                 )
                 response = api.create_environment(
                     app_name,

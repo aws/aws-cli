@@ -31,6 +31,7 @@ from awscli.customizations.amplifygen3.constants import SERVICE_PRINCIPAL
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     AmplifyQuotaExceededError,
+    ValidationError,
 )
 from awscli.customizations.amplifygen3.clients import create_aux_client
 from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
@@ -167,6 +168,31 @@ _ROLE_QUOTA_HINT = (
 )
 
 
+# IAM's limit on the tags of one role (the model's tagListType max).
+# Checked here so too many tags fail with that reason before any role is
+# created, rather than as a CreateRole error.
+_MAX_ROLE_TAGS = 50
+
+
+def _role_tags(tags):
+    """Return the ``--tags`` map as the ``Tags`` list of ``CreateRole``,
+    or ``None`` when there are no tags to send.
+
+    *tags* is already checked by ``resource_tags.validate_tags``, whose
+    rules IAM also accepts. Only IAM's own limit on the number of tags is
+    checked here, before any role is created.
+    """
+    if not tags:
+        return None
+    if len(tags) > _MAX_ROLE_TAGS:
+        raise ValidationError(
+            f'--tags gives {len(tags)} tags, but the tags also go on the IAM '
+            f'roles this command creates, and IAM allows up to '
+            f'{_MAX_ROLE_TAGS} tags on a role. Pass fewer tags.'
+        )
+    return [{'Key': key, 'Value': value} for key, value in tags.items()]
+
+
 def _error_code(exc):
     """Extract the AWS error code from any botocore ClientError-shaped
     exception, regardless of which ClientError class it is.
@@ -214,10 +240,12 @@ def _get_role_arn_if_exists(iam, role_name):
         ) from e
 
 
-def _create_or_get_role(iam, role_name, assume_role_policy):
+def _create_or_get_role(iam, role_name, assume_role_policy, tags=None):
     """Return the ARN of an existing role or create a new one.
 
     ``assume_role_policy`` is the trust policy document sent to CreateRole.
+    ``tags`` is the ``Tags`` list from :func:`_role_tags`, sent only to a
+    role this call creates; a reused role keeps the tags it has.
 
     Returns a (arn, was_created) tuple. ``was_created`` is True only when a
     fresh CreateRole call succeeded; reused roles return False so callers
@@ -233,10 +261,13 @@ def _create_or_get_role(iam, role_name, assume_role_policy):
         return existing_arn, False
 
     try:
-        response = iam.create_role(
-            RoleName=role_name,
-            AssumeRolePolicyDocument=assume_role_policy,
-        )
+        kwargs = {
+            'RoleName': role_name,
+            'AssumeRolePolicyDocument': assume_role_policy,
+        }
+        if tags:
+            kwargs['Tags'] = tags
+        response = iam.create_role(**kwargs)
         return response['Role']['Arn'], True
     except (ClientError, BotoCoreError) as e:
         code = _error_code(e)
@@ -393,6 +424,7 @@ def create_iam_role_for_env(
     region_name=None,
     account_id=None,
     parsed_globals=None,
+    tags=None,
 ):
     """Create the IAM role for a single custom environment.
 
@@ -410,12 +442,17 @@ def create_iam_role_for_env(
     one the caller already resolved via ``validate_aws_credentials`` and skip
     a redundant STS call; when omitted it is resolved here.
 
+    ``tags`` is the command's ``--tags`` map, put on the role when this
+    call creates it. Tagging needs ``iam:TagRole`` as well as
+    ``iam:CreateRole``.
+
     Returns a dict: ``{'role_name': '...', 'role_arn': '...'}``.
 
     Because role names are non-deterministic (random hash), callers must
     persist the returned ``role_name`` if they need to reference the role
     later (e.g. for deletion).
     """
+    role_tags = _role_tags(tags)
     iam = create_aux_client(
         session, 'iam', parsed_globals, region_name=region_name
     )
@@ -428,7 +465,9 @@ def create_iam_role_for_env(
         env_name,
     )
     assume_role_policy = _build_assume_role_policy(account_id, environment_arn)
-    arn, was_created = _create_or_get_role(iam, role_name, assume_role_policy)
+    arn, was_created = _create_or_get_role(
+        iam, role_name, assume_role_policy, tags=role_tags
+    )
     try:
         _attach_power_user_access(iam, role_name)
         if was_created:
@@ -520,7 +559,12 @@ def delete_iam_role_for_env(
 
 
 def create_iam_roles(
-    session, app_name, region_name=None, account_id=None, parsed_globals=None
+    session,
+    app_name,
+    region_name=None,
+    account_id=None,
+    parsed_globals=None,
+    tags=None,
 ):
     """Create IAM roles for the Amplify app's prod and preview environments.
 
@@ -540,6 +584,9 @@ def create_iam_roles(
     ``validate_aws_credentials`` and skip a redundant STS call; when omitted
     it is resolved here.
 
+    ``tags`` is the command's ``--tags`` map, put on each role this call
+    creates. Tagging needs ``iam:TagRole`` as well as ``iam:CreateRole``.
+
     Returns a list of dicts:
       [
         {'environment_type': 'production', 'role_arn': '...', 'role_name': '...'},
@@ -555,6 +602,7 @@ def create_iam_roles(
         ('preview', 'preview'),
     ]
 
+    role_tags = _role_tags(tags)
     iam = create_aux_client(
         session, 'iam', parsed_globals, region_name=region_name
     )
@@ -584,6 +632,7 @@ def create_iam_roles(
                 iam,
                 role_name,
                 assume_role_policy,
+                tags=role_tags,
             )
             if was_created:
                 created_role_names.append(role_name)

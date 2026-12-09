@@ -672,11 +672,16 @@ class TestCreateCommandRunMain(unittest.TestCase):
         self.assertEqual(
             create_app.call_args.kwargs['tags'], {'team': 'web', 'env': ''}
         )
+        self.assertEqual(
+            mocks['create_iam_roles'].call_args.kwargs['tags'],
+            {'team': 'web', 'env': ''},
+        )
 
     def test_no_tags_without_the_flag(self):
         _, mocks = self._run_with_patches(self._all_patches())
         create_app = mocks['AmplifyApiClient'].return_value.create_app
         self.assertIsNone(create_app.call_args.kwargs['tags'])
+        self.assertIsNone(mocks['create_iam_roles'].call_args.kwargs['tags'])
 
     def test_a_bad_tag_is_refused_before_roles_or_the_app(self):
         with patch('sys.stderr', new_callable=io.StringIO) as stderr:

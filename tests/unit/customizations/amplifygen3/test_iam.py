@@ -1063,6 +1063,100 @@ class TestCreateIamRoleForEnv(unittest.TestCase):
         mock_iam.delete_role.assert_not_called()
 
 
+class TestRoleTags(unittest.TestCase):
+    """``--tags`` reaches ``CreateRole`` as IAM's ``Tags`` list, only for
+    the roles a call creates.
+    """
+
+    _TAGS = {'team': 'web', 'stage': 'qa'}
+    _ROLE_TAGS = [
+        {'Key': 'team', 'Value': 'web'},
+        {'Key': 'stage', 'Value': 'qa'},
+    ]
+
+    def setUp(self):
+        self._patch = patch(
+            'awscli.customizations.amplifygen3.iam._build_role_name',
+            side_effect=_proj_role_names(),
+        )
+        self._patch.start()
+        self.addCleanup(self._patch.stop)
+
+    def _sent_tags(self, iam):
+        return [c.kwargs.get('Tags') for c in iam.create_role.call_args_list]
+
+    def test_both_app_roles_are_tagged(self):
+        session, iam = _make_session()
+        create_iam_roles(session, 'proj', tags=self._TAGS)
+        self.assertEqual(
+            self._sent_tags(iam), [self._ROLE_TAGS, self._ROLE_TAGS]
+        )
+
+    def test_no_tags_member_without_tags(self):
+        session, iam = _make_session()
+        create_iam_roles(session, 'proj')
+        self.assertEqual(self._sent_tags(iam), [None, None])
+
+    def test_no_tags_member_for_an_empty_map(self):
+        session, iam = _make_session()
+        create_iam_roles(session, 'proj', tags={})
+        self.assertEqual(self._sent_tags(iam), [None, None])
+
+    def test_a_reused_role_is_not_tagged(self):
+        session, iam = _make_session(
+            get_role_side_effect=[
+                {'Role': {'Arn': f'arn:aws:iam::123:role/{_PROD_ROLE}'}},
+                _no_such_entity(),
+            ],
+            create_role_side_effect=[
+                {'Role': {'Arn': f'arn:aws:iam::123:role/{_PREVIEW_ROLE}'}},
+            ],
+        )
+        create_iam_roles(session, 'proj', tags=self._TAGS)
+        self.assertEqual(iam.create_role.call_count, 1)
+        self.assertEqual(
+            iam.create_role.call_args.kwargs['RoleName'], _PREVIEW_ROLE
+        )
+        self.assertEqual(self._sent_tags(iam), [self._ROLE_TAGS])
+
+    def test_the_env_role_is_tagged(self):
+        session, iam = _make_session(
+            get_role_side_effect=[_no_such_entity()],
+            create_role_side_effect=[
+                {'Role': {'Arn': f'arn:aws:iam::123:role/{_PROD_ROLE}'}},
+            ],
+        )
+        create_iam_role_for_env(
+            session, 'proj', 'staging', account_id=_ACCOUNT_ID, tags=self._TAGS
+        )
+        self.assertEqual(self._sent_tags(iam), [self._ROLE_TAGS])
+
+    def test_more_tags_than_iam_allows_fail_before_any_role(self):
+        tags = {f'k{i}': 'v' for i in range(51)}
+        for create in (
+            lambda session: create_iam_roles(session, 'proj', tags=tags),
+            lambda session: create_iam_role_for_env(
+                session, 'proj', 'staging', tags=tags
+            ),
+        ):
+            session, iam = _make_session()
+            with self.assertRaises(ValidationError) as caught:
+                create(session)
+            self.assertIn(
+                '--tags gives 51 tags, but the tags also go on the IAM roles',
+                str(caught.exception),
+            )
+            self.assertIn('up to 50 tags on a role', str(caught.exception))
+            iam.create_role.assert_not_called()
+
+    def test_fifty_tags_are_allowed(self):
+        session, iam = _make_session()
+        create_iam_roles(
+            session, 'proj', tags={f'k{i}': 'v' for i in range(50)}
+        )
+        self.assertEqual(len(iam.create_role.call_args.kwargs['Tags']), 50)
+
+
 class TestDeleteIamRoleForEnv(unittest.TestCase):
     """Tests for :func:`delete_iam_role_for_env`."""
 

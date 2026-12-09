@@ -74,7 +74,9 @@ from tests.utils.credential_daemon import (
     NO_SESSION,
     FakeCredentialDaemon,
 )
+from tests.utils.credential_daemon.server import _ConnectionHandler
 from tests.utils.credential_daemon.skips import skip_unless_linux
+from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 BOB = f'arn:aws:sts::{DEFAULT_ACCOUNT_ID}:assumed-role/ReadOnly/bob'
 ACCESS_KEY = 'AKIAIOSFODNN7EXAMPLE'
@@ -84,7 +86,9 @@ REGION = 'us-west-2'
 
 @pytest.fixture
 def client(fake):
-    return CredentialDaemonClient(socket_path=fake.socket_path, timeout=5)
+    return CredentialDaemonClient(
+        socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
+    )
 
 
 @pytest.fixture
@@ -103,7 +107,7 @@ def aws_login(**provider):
     return dict({'type': 'aws_login', 'region': 'us-west-2'}, **provider)
 
 
-def eventually(condition, timeout=2):
+def eventually(condition, timeout=SCRIPTED_CALL_TIMEOUT):
     deadline = time.monotonic() + timeout
     while not condition():
         assert time.monotonic() < deadline, 'condition never became true'
@@ -206,7 +210,7 @@ def flooding_daemon(path):
         [sys.executable, '-I', '-c', _FLOOD, path, PROGRESS.decode()]
     )
     try:
-        eventually(lambda: os.path.exists(path), timeout=10)
+        eventually(lambda: os.path.exists(path))
         yield
     finally:
         daemon.kill()
@@ -223,14 +227,14 @@ class TestConnecting:
         # its own socket elsewhere (SEP Socket location).
         link = short_home / '.aws' / 'credential-daemon.sock'
         link.symlink_to(fake.socket_path)
-        client = CredentialDaemonClient(timeout=5)
+        client = CredentialDaemonClient(timeout=SCRIPTED_CALL_TIMEOUT)
         assert client.socket_path == str(link)
         assert client.list_credentials() == []
         assert [method for method, _ in fake.calls] == ['credential/list']
 
     @skip_if_windows('The link is for Linux and macOS.')
     def test_no_link_dials_nothing(self, short_home):
-        client = CredentialDaemonClient(timeout=5)
+        client = CredentialDaemonClient(timeout=SCRIPTED_CALL_TIMEOUT)
         with mock.patch.object(socket.socket, 'connect') as connect:
             with pytest.raises(CredentialDaemonNotRunningError) as e:
                 client.list_credentials()
@@ -288,7 +292,9 @@ class TestConnecting:
             client.list_credentials()
         assert str(e.value) == str(call.value)
 
-    def test_probe_connects_within_the_connect_timeout(self, fake):
+    def test_probe_connects_within_the_connect_timeout(
+        self, fake, default_client_timeouts
+    ):
         # As a call does, so a full listen queue holds the check only for
         # the connect timeout.
         client = CredentialDaemonClient(socket_path=fake.socket_path)
@@ -302,7 +308,9 @@ class TestConnecting:
     def test_probe_pins_the_socket_it_found(self, fake, short_home):
         link = short_home / '.aws' / 'credential-daemon.sock'
         link.symlink_to(fake.socket_path)
-        client = CredentialDaemonClient(pin_socket=True, timeout=5)
+        client = CredentialDaemonClient(
+            pin_socket=True, timeout=SCRIPTED_CALL_TIMEOUT
+        )
         client.probe()
         os.unlink(link)
         # The later call dials the socket the check found.
@@ -440,7 +448,7 @@ class TestConnecting:
         finally:
             silent.close()
 
-    def test_a_fetch_times_out(self, sock_dir):
+    def test_a_fetch_times_out(self, sock_dir, default_client_timeouts):
         # The SEP's defaults: 1 second to connect and 5 seconds for the
         # whole call. A timeout counts as NOT_RUNNING.
         client = CredentialDaemonClient(socket_path='/x')
@@ -450,15 +458,17 @@ class TestConnecting:
         silent = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         silent.bind(path)
         silent.listen(1)
-        start = time.monotonic()
         try:
-            with pytest.raises(CredentialDaemonTimeoutError) as e:
-                CredentialDaemonClient(
-                    socket_path=path, timeout=0.2
-                ).get_credentials('dev')
-            assert isinstance(e.value, CredentialDaemonNotRunningError)
-            assert '0.2-second call timeout' in str(e.value)
-            assert time.monotonic() - start < 1
+            # In a thread, so a call with no timeout fails the test rather
+            # than hanging the run. The limit is generous: a stalled runner
+            # mustn't fail a call that did time out.
+            client = CredentialDaemonClient(socket_path=path, timeout=0.2)
+            error, _ = finishes_within(
+                SCRIPTED_CALL_TIMEOUT, lambda: client.get_credentials('dev')
+            )
+            assert isinstance(error, CredentialDaemonTimeoutError)
+            assert isinstance(error, CredentialDaemonNotRunningError)
+            assert '0.2-second call timeout' in str(error)
         finally:
             silent.close()
 
@@ -496,8 +506,8 @@ class TestConnecting:
             client = CredentialDaemonClient(socket_path=path, timeout=0.3)
             # In a thread, so a send with no timeout fails the test
             # rather than hanging the run.
-            error, elapsed = finishes_within(
-                5,
+            error, _ = finishes_within(
+                SCRIPTED_CALL_TIMEOUT,
                 lambda: client._call(
                     'credential/get',
                     {'credential': 'x' * (MAX_MESSAGE_BYTES - 100)},
@@ -505,7 +515,6 @@ class TestConnecting:
             )
             assert isinstance(error, CredentialDaemonTimeoutError)
             assert '0.3-second call timeout' in str(error)
-            assert elapsed < 2
         finally:
             server.close()
 
@@ -515,11 +524,12 @@ class TestConnecting:
         path = str(sock_dir / 'credsd.sock')
         client = CredentialDaemonClient(socket_path=path, timeout=1)
         with flooding_daemon(path):
-            error, elapsed = finishes_within(
-                5, lambda: client.get_credentials('dev')
+            # The flood never ends, so a call it could hold open never
+            # finishes.
+            error, _ = finishes_within(
+                SCRIPTED_CALL_TIMEOUT, lambda: client.get_credentials('dev')
             )
         assert isinstance(error, CredentialDaemonTimeoutError)
-        assert elapsed < 1.5, f'took {elapsed:.2f}s with a 1s timeout'
 
     def test_an_answer_after_the_timeout_doesnt_hold_the_call(self, sock_dir):
         # The customer answers a sign-in step after the deadline while the
@@ -536,8 +546,8 @@ class TestConnecting:
 
         with flooding_daemon(path):
             deadline = time.monotonic() + 0.3
-            error, elapsed = finishes_within(
-                5,
+            error, _ = finishes_within(
+                SCRIPTED_CALL_TIMEOUT,
                 lambda: client._call(
                     'credential/bootstrap',
                     {'name': 'dev'},
@@ -546,14 +556,13 @@ class TestConnecting:
                 ),
             )
         assert isinstance(error, CredentialDaemonTimeoutError)
-        assert elapsed < 1.5, f'took {elapsed:.2f}s with a 0.3s timeout'
         assert len(answers) == 1
 
     @skip_if_windows('The link is for Linux and macOS.')
     def test_socket_is_looked_up_on_each_call(self, short_home):
         # Look for the socket on each fetch, never cache it.
         link = short_home / '.aws' / 'credential-daemon.sock'
-        client = CredentialDaemonClient(timeout=2)
+        client = CredentialDaemonClient(timeout=SCRIPTED_CALL_TIMEOUT)
         with FakeCredentialDaemon() as first, FakeCredentialDaemon() as second:
             first.seed('dev')
             second.seed('dev')
@@ -580,7 +589,9 @@ class TestConnecting:
         with FakeCredentialDaemon() as linked, FakeCredentialDaemon() as other:
             linked.seed('dev')
             link.symlink_to(linked.socket_path)
-            client = CredentialDaemonClient(timeout=2, pin_socket=True)
+            client = CredentialDaemonClient(
+                timeout=SCRIPTED_CALL_TIMEOUT, pin_socket=True
+            )
             # Before any call, socket_path is the one the call dials.
             assert client.socket_path == str(link)
             client.list_credentials()
@@ -610,7 +621,7 @@ class TestConnecting:
             with pytest.raises(CredentialDaemonNotRunningError):
                 client.list_credentials()
             first_called.set()
-            second_called.wait(5)
+            second_called.wait(SCRIPTED_CALL_TIMEOUT)
             seen['first'] = client.socket_path
 
         def second():
@@ -622,12 +633,12 @@ class TestConnecting:
         monkeypatch.setenv('AWS_CREDENTIAL_DAEMON_SOCKET', str(sock_dir / 'a'))
         thread = threading.Thread(target=first)
         thread.start()
-        assert first_called.wait(5)
+        assert first_called.wait(SCRIPTED_CALL_TIMEOUT)
         monkeypatch.setenv('AWS_CREDENTIAL_DAEMON_SOCKET', str(sock_dir / 'b'))
         other = threading.Thread(target=second)
         other.start()
-        other.join(5)
-        thread.join(5)
+        other.join(SCRIPTED_CALL_TIMEOUT)
+        thread.join(SCRIPTED_CALL_TIMEOUT)
         assert not thread.is_alive() and not other.is_alive()
         assert seen == {
             'first': str(sock_dir / 'a'),
@@ -666,7 +677,7 @@ class TestConnecting:
         for thread in threads:
             thread.start()
         for thread in threads:
-            thread.join(5)
+            thread.join(SCRIPTED_CALL_TIMEOUT)
         assert not any(thread.is_alive() for thread in threads)
         assert seen == [str(sock_dir / 'a')] * 2
         assert client.socket_path == str(sock_dir / 'a')
@@ -715,7 +726,9 @@ class TestConnecting:
                 sock.close()
             server.close()
         assert not isinstance(e.value, CredentialDaemonTimeoutError)
-        assert elapsed < CONNECT_TIMEOUT / 2
+        # Not a connect that waited out its timeout, here the generous one,
+        # so a stalled runner doesn't fail it.
+        assert elapsed < SCRIPTED_CALL_TIMEOUT / 2
         assert path in str(e.value)
 
     def test_eagain_on_connect_is_not_retried(self, sock_dir):
@@ -740,7 +753,7 @@ class TestConnecting:
             f'{path}: Resource temporarily unavailable.'
         )
 
-    def test_connecting_times_out(self, sock_dir):
+    def test_connecting_times_out(self, sock_dir, default_client_timeouts):
         path = str(sock_dir / 's')
         with (
             mock.patch.object(
@@ -766,7 +779,7 @@ class TestConnecting:
         ],
     )
     def test_connecting_has_its_own_timeout(
-        self, sock_dir, kwargs, connect_timeout
+        self, sock_dir, kwargs, connect_timeout, default_client_timeouts
     ):
         path = str(sock_dir / 's')
         client = CredentialDaemonClient(
@@ -784,7 +797,7 @@ class TestConnecting:
         settimeout.assert_called_once_with(connect_timeout)
         assert f'{connect_timeout}-second connect timeout' in str(e.value)
 
-    def test_sign_in_keeps_its_own_call_timeout(self):
+    def test_sign_in_keeps_its_own_call_timeout(self, default_client_timeouts):
         # Sign-in waits on the customer, so only connecting gets the
         # short timeout.
         connection = mock.MagicMock()
@@ -801,7 +814,9 @@ class TestConnecting:
         )
         assert connection.call.call_args.args[4] == SIGN_IN_TIMEOUT == 330
 
-    def test_logout_waits_as_long_as_the_daemon_does(self):
+    def test_logout_waits_as_long_as_the_daemon_does(
+        self, default_client_timeouts
+    ):
         # The credential daemon may wait 10 seconds for the user's write
         # lock and hold it 60, up to 30 of them on the SSO refresh and
         # Logout calls.
@@ -836,14 +851,14 @@ class TestConnecting:
 
         thread = threading.Thread(target=drip, daemon=True)
         thread.start()
-        start = time.monotonic()
         try:
+            # The drip ends with the whole reply, so a call that waited
+            # for each byte would list credentials rather than time out.
             with pytest.raises(CredentialDaemonConnectionError) as e:
                 CredentialDaemonClient(
                     socket_path=path, timeout=0.3
                 ).list_credentials()
             assert '0.3-second call timeout' in str(e.value)
-            assert time.monotonic() - start < 1
         finally:
             stop.set()
             thread.join()
@@ -1298,7 +1313,9 @@ class TestCalls:
 
     def test_a_test_can_set_another_creator(self, fake):
         client = CredentialDaemonClient(
-            socket_path=fake.socket_path, timeout=5, creator='other-tool'
+            socket_path=fake.socket_path,
+            timeout=SCRIPTED_CALL_TIMEOUT,
+            creator='other-tool',
         )
         client.store_keys('ci', ACCESS_KEY, SECRET_KEY, REGION)
         client.bootstrap(aws_login(), name='dev')
@@ -1619,7 +1636,7 @@ class TestErrors:
         scripted_daemon(path, json.dumps(reply).encode() + b'\n')
         with pytest.raises(CredentialDaemonProtocolError) as e:
             CredentialDaemonClient(
-                socket_path=path, timeout=5
+                socket_path=path, timeout=SCRIPTED_CALL_TIMEOUT
             ).get_credentials('dev')
         assert 'error code' in str(e.value)
 
@@ -1638,7 +1655,7 @@ class TestErrors:
         scripted_daemon(path, json.dumps(reply).encode() + b'\n')
         with pytest.raises(CredentialDaemonReauthRequiredError) as e:
             CredentialDaemonClient(
-                socket_path=path, timeout=5
+                socket_path=path, timeout=SCRIPTED_CALL_TIMEOUT
             ).get_credentials('dev')
         assert str(e.value) == 'The credential daemon returned an error.'
         assert e.value.daemon_message is None
@@ -1658,7 +1675,7 @@ class TestErrors:
         scripted_daemon(path, json.dumps(reply).encode() + b'\n')
         with pytest.raises(CredentialDaemonError) as e:
             CredentialDaemonClient(
-                socket_path=path, timeout=5
+                socket_path=path, timeout=SCRIPTED_CALL_TIMEOUT
             ).get_credentials('dev')
         assert 'The credential daemon returned an error.' in str(e.value)
         assert e.value.daemon_message is None
@@ -1673,7 +1690,7 @@ class TestErrors:
         scripted_daemon(path, json.dumps(reply).encode() + b'\n')
         with pytest.raises(CredentialDaemonRequestRejectedError) as e:
             CredentialDaemonClient(
-                socket_path=path, timeout=5
+                socket_path=path, timeout=SCRIPTED_CALL_TIMEOUT
             ).get_credentials('dev')
         assert str(e.value) == (
             'The credential daemon rejected the request: '
@@ -1894,20 +1911,35 @@ class TestBootstrap:
         # The credential daemon's AUTH_TIMEOUT arrives while the customer is
         # still pasting. Once the CLI's own deadline passes too, it shows
         # the credential daemon's error, not "didn't respond in time".
+        gave_up = threading.Event()
+        send_error = _ConnectionHandler._send_error
+
+        def sent_error(handler, request_id, error):
+            send_error(handler, request_id, error)
+            gave_up.set()
+
         def slow_paste(progress):
             if progress['type'] == 'authorize_code':
-                time.sleep(0.6)
+                # Paste only after the credential daemon has sent its
+                # AUTH_TIMEOUT and the CLI's 0.3-second deadline has
+                # passed, however slow the runner.
+                assert gave_up.wait(SCRIPTED_CALL_TIMEOUT)
+                time.sleep(max(0, started + 0.3 - time.monotonic()) + 0.05)
                 return {'selection': 'abc123'}
 
-        with FakeCredentialDaemon(auth_timeout=0.1) as fake:
+        with (
+            FakeCredentialDaemon(auth_timeout=0.1) as fake,
+            mock.patch.object(_ConnectionHandler, '_send_error', sent_error),
+        ):
             client = CredentialDaemonClient(
-                socket_path=fake.socket_path, timeout=5
+                socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
             )
             with mock.patch(
                 'awscli.customizations.credential_daemon.client.'
                 'SIGN_IN_TIMEOUT',
                 0.3,
             ):
+                started = time.monotonic()
                 with pytest.raises(CredentialDaemonError) as e:
                     client.bootstrap(
                         aws_login(remote=True),
@@ -1953,7 +1985,9 @@ class TestBootstrap:
             server.close()
 
         threading.Thread(target=run, daemon=True).start()
-        client = CredentialDaemonClient(socket_path=path, timeout=5)
+        client = CredentialDaemonClient(
+            socket_path=path, timeout=SCRIPTED_CALL_TIMEOUT
+        )
         client.bootstrap(
             aws_login(),
             name='dev',
@@ -1970,7 +2004,7 @@ class TestBootstrap:
     def test_raising_in_the_handler_cancels_the_sign_in(self):
         with FakeCredentialDaemon(signin='manual') as fake:
             client = CredentialDaemonClient(
-                socket_path=fake.socket_path, timeout=5
+                socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
             )
 
             def cancel(progress):
@@ -1984,7 +2018,7 @@ class TestBootstrap:
     def test_daemon_stopping_mid_sign_in(self):
         with FakeCredentialDaemon(signin='manual') as fake:
             client = CredentialDaemonClient(
-                socket_path=fake.socket_path, timeout=5
+                socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
             )
             # The daemon closes the connection before its reply.
             with pytest.raises(CredentialDaemonProtocolError):

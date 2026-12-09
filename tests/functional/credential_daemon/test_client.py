@@ -1956,9 +1956,11 @@ class TestBootstrap:
             if progress['type'] == 'authorize_code':
                 # Paste only after the credential daemon has sent its
                 # AUTH_TIMEOUT and the CLI's 0.3-second deadline has
-                # passed, however slow the runner.
+                # passed, however slow the runner. The CLI starts its
+                # clock before this step arrives, so 0.35s from here is
+                # always past it.
                 assert gave_up.wait(SCRIPTED_CALL_TIMEOUT)
-                time.sleep(max(0, started + 0.3 - time.monotonic()) + 0.05)
+                time.sleep(0.35)
                 return {'selection': 'abc123'}
 
         with (
@@ -1973,7 +1975,6 @@ class TestBootstrap:
                 'SIGN_IN_TIMEOUT',
                 0.3,
             ):
-                started = time.monotonic()
                 with pytest.raises(CredentialDaemonError) as e:
                     client.bootstrap(
                         aws_login(remote=True),

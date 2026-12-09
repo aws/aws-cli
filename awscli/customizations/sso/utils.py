@@ -10,12 +10,17 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import base64
 import datetime
 import hmac
 import json
 import logging
 import os
+import platform
+import shutil
 import socket
+import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -160,8 +165,70 @@ def parse_sso_registration_scopes(raw_scopes):
     return parsed_scopes
 
 
+def _is_wsl():
+    """Return True when running inside Windows Subsystem for Linux."""
+    if not sys.platform.startswith('linux'):
+        return False
+    if os.environ.get('WSL_DISTRO_NAME') or os.environ.get('WSL_INTEROP'):
+        return True
+    return 'microsoft' in platform.release().lower()
+
+
+def _open_browser_in_wsl(url):
+    """Open an HTTP(S) URL via WSL browser interop, returning True on launch."""
+    if urlparse(url).scheme.lower() not in ('http', 'https'):
+        return False
+
+    wslview = shutil.which('wslview')
+    if wslview:
+        try:
+            subprocess.run([wslview, url], check=True)
+            return True
+        except (OSError, subprocess.SubprocessError):
+            LOG.debug('Failed to open URL with wslview', exc_info=True)
+
+    powershell = shutil.which('powershell.exe') or shutil.which('pwsh.exe')
+    if powershell:
+        escaped_url = url.replace("'", "''")
+        command = f"Start-Process -FilePath '{escaped_url}'"
+        encoded = base64.b64encode(command.encode('utf-16-le')).decode('ascii')
+        try:
+            subprocess.run(
+                [
+                    powershell,
+                    '-NoProfile',
+                    '-NonInteractive',
+                    '-EncodedCommand',
+                    encoded,
+                ],
+                check=True,
+            )
+            return True
+        except (OSError, subprocess.SubprocessError):
+            LOG.debug(
+                'Failed to open URL with PowerShell interop', exc_info=True
+            )
+
+    rundll32 = shutil.which('rundll32.exe')
+    if rundll32:
+        try:
+            subprocess.run(
+                [rundll32, 'url.dll,FileProtocolHandler', url], check=True
+            )
+            return True
+        except (OSError, subprocess.SubprocessError):
+            LOG.debug(
+                'Failed to open URL with rundll32 interop', exc_info=True
+            )
+
+    return False
+
+
 def open_browser_with_original_ld_path(url):
     with original_ld_library_path():
+        if _is_wsl() and not os.environ.get('BROWSER'):
+            if _open_browser_in_wsl(url):
+                return
         webbrowser.open_new_tab(url)
 
 

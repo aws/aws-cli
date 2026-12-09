@@ -570,6 +570,39 @@ class TestConnecting:
             )
         assert len(answers) == 1
 
+    def test_an_error_read_with_a_step_shows_after_the_timeout(self, sock_dir):
+        # The step and AUTH_TIMEOUT arrive in one read; the answer is late.
+        path = str(sock_dir / 'credsd.sock')
+        timed_out = reply_line(
+            error={
+                'code': -32000,
+                'message': 'The sign-in timed out',
+                'data': {'code': 'AUTH_TIMEOUT'},
+            }
+        )
+        received = []
+        scripted_daemon(path, PROGRESS + timed_out, received=received)
+        client = CredentialDaemonClient(socket_path=path, timeout=1)
+
+        def answer(progress):
+            time.sleep(0.35)
+            return {'selection': 'x'}
+
+        error, _ = finishes_within(
+            SCRIPTED_CALL_TIMEOUT,
+            lambda: client._call(
+                'credential/bootstrap',
+                {'name': 'dev'},
+                on_progress=answer,
+                timeout=0.3,
+            ),
+        )
+        assert isinstance(error, CredentialDaemonError)
+        assert error.code == 'AUTH_TIMEOUT'
+        # Give the daemon's reader time to see a late answer, if one was sent.
+        time.sleep(0.2)
+        assert len(received) == 1
+
     @skip_if_windows('The link is for Linux and macOS.')
     def test_socket_is_looked_up_on_each_call(self, short_home):
         # Look for the socket on each fetch, never cache it.

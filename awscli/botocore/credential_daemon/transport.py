@@ -233,9 +233,9 @@ class _Connection:
         # stops reading can't hold the call past the deadline.
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            if self._drain_once():
-                # The daemon answered while the client waited on the customer:
-                # send nothing, so the next read shows it.
+            # The credential daemon may have answered while the client waited
+            # on the customer. Send nothing, so the next read shows it.
+            if b'\n' in self._buffer or self._drain_once():
                 return
             raise self._call_timed_out()
         self._sock.settimeout(remaining)

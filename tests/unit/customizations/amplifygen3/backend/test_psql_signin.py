@@ -27,6 +27,7 @@ from botocore.exceptions import (
 )
 
 from awscli.customizations.amplifygen3 import pg_container
+from awscli.customizations.amplifygen3.api import NO_REGION_MESSAGE
 from awscli.customizations.amplifygen3.backend import _db, psql_signin
 from awscli.customizations.amplifygen3.backend.db import relay
 from awscli.customizations.amplifygen3.backend.db.command import (
@@ -54,11 +55,19 @@ _RELAY = {
     'DatabaseName': 'br-0a1b2c3d',
 }
 _CALLER = 'arn:aws:sts::123456789012:assumed-role/Dev/alice'
+# The region the sessions below have configured (their profile's).
+_PROFILE_REGION = 'us-west-2'
 
 
-def _globals(output=None, profile=None):
+def _with_profile_region(session, region=_PROFILE_REGION):
+    """``session`` with ``region`` configured and no other config variable."""
+    session.get_config_variable.side_effect = {'region': region}.get
+    return session
+
+
+def _globals(output=None, profile=None, region=None):
     pg = MagicMock()
-    pg.region = None
+    pg.region = region
     pg.endpoint_url = None
     pg.output = output
     pg.cli_error_format = output
@@ -126,9 +135,8 @@ def _signin_session(response=None, error=None):
             'accessToken': 'ASOAexample',
             'expiresIn': 3600,
         }
-    session = MagicMock()
+    session = _with_profile_region(MagicMock())
     session.create_client.return_value = client
-    session.get_config_variable.return_value = None
     return session, client
 
 
@@ -193,12 +201,12 @@ class TestServiceFileWrite(unittest.TestCase):
 
 
 class TestMintAccessToken(unittest.TestCase):
-    def test_mints_for_the_service_principal_at_the_default_endpoint(self):
+    def test_mints_for_the_service_principal_in_the_sessions_region(self):
         session, client = _signin_session()
         minted = psql_signin.mint_access_token(session)
         session.create_client.assert_called_once_with(
             'signin',
-            region_name='us-east-2',
+            region_name=_PROFILE_REGION,
             config=psql_signin.SIGNIN_CLIENT_CONFIG,
         )
         client.create_o_auth2_token_with_iam.assert_called_once_with(
@@ -225,6 +233,15 @@ class TestMintAccessToken(unittest.TestCase):
             'other.example',
         )
 
+    def test_no_region_is_refused_rather_than_guessed(self):
+        session, client = _signin_session()
+        session.get_config_variable.side_effect = None
+        session.get_config_variable.return_value = None
+        with self.assertRaises(ValidationError) as raised:
+            psql_signin.mint_access_token(session)
+        self.assertEqual(str(raised.exception), NO_REGION_MESSAGE)
+        session.create_client.assert_not_called()
+
     def test_a_denied_mint_names_the_permission_and_the_resource(self):
         error = ClientError(
             {'Error': {'Code': 'AccessDeniedException', 'Message': 'no'}},
@@ -243,6 +260,26 @@ class TestMintAccessToken(unittest.TestCase):
         with self.assertRaises(AmplifyError) as raised:
             psql_signin.mint_access_token(session)
         self.assertTrue(psql_signin.needs_sign_in(raised.exception))
+
+
+class TestTokenCommands(unittest.TestCase):
+    """The commands that mint a token outside the CLI, as it mints it."""
+
+    def test_the_region_is_named_when_given(self):
+        for command in (
+            psql_signin.token_shell_command,
+            psql_signin.token_powershell_command,
+        ):
+            with self.subTest(command=command):
+                words = command('dev', 'ap-southeast-2').split()
+                index = words.index('--region')
+                self.assertEqual(words[index + 1], 'ap-southeast-2')
+
+    def test_without_a_region_the_aws_cli_running_it_picks_one(self):
+        self.assertNotIn('--region', psql_signin.token_shell_command('dev'))
+        self.assertNotIn(
+            '--region', psql_signin.token_powershell_command('dev')
+        )
 
 
 class TestMintUnreachable(unittest.TestCase):
@@ -358,8 +395,7 @@ class TestConnect(unittest.TestCase):
             patch.object(relay.platform, 'system', return_value='Linux'),
         ):
             p.start()
-        self.session = MagicMock()
-        self.session.get_config_variable.return_value = None
+        self.session = _with_profile_region(MagicMock())
         self.api.get_branch.return_value = {
             'BranchArn': _ARN,
             'Backend': {'DatabaseConnection': dict(_RELAY)},
@@ -381,12 +417,12 @@ class TestConnect(unittest.TestCase):
             setattr(args, k, v)
         return args
 
-    def _run(self, args, output=None, profile=None):
+    def _run(self, args, output=None, profile=None, region=None):
         out = io.StringIO()
         with patch('sys.stdout', out):
             rc = BackendDbConnectCommand(self.session)._run_main(
                 args,
-                _globals(output, profile),
+                _globals(output, profile, region),
             )
         return rc, out.getvalue()
 
@@ -630,6 +666,30 @@ class TestConnect(unittest.TestCase):
         self.assertIn('--profile dev', out)
         self.assertIn('/usr/bin/psql', shlex.split(out))
 
+    def test_print_and_service_mint_in_the_region_the_command_runs_in(self):
+        path = os.path.join(self.tmp.name, 'pg_service.conf')
+        for region, expected in (
+            (None, _PROFILE_REGION),
+            ('ap-southeast-2', 'ap-southeast-2'),
+        ):
+            for system in ('Linux', 'Windows'):
+                for args in (
+                    self._args(print=True),
+                    self._args(service='svc'),
+                ):
+                    with (
+                        self.subTest(region=region, system=system, args=args),
+                        patch.dict(os.environ, {'PGSERVICEFILE': path}),
+                        patch.object(
+                            relay.platform, 'system', return_value=system
+                        ),
+                        patch.object(relay.subprocess, 'call'),
+                    ):
+                        rc, out = self._run(args, region=region)
+                        self.assertEqual(rc, 0)
+                        self.assertIn(f' --region {expected} ', out)
+                        self.assertEqual(out.count('--region'), 1)
+
     def test_print_json_is_structured(self):
         with patch.object(relay.subprocess, 'call'):
             _, out = self._run(self._args(print=True), output='json')
@@ -683,9 +743,13 @@ class TestConnect(unittest.TestCase):
                 ) from cause
 
         effects = [lapsed] * times + [lambda: {'token': 'ASOAminted'}]
-        psql_signin.mint_access_token.side_effect = lambda *_: effects.pop(0)()
+        psql_signin.mint_access_token.side_effect = (
+            lambda *_, **__: effects.pop(0)()
+        )
 
-    def _connect(self, tty=True, reply='', sso=False, remote=False):
+    def _connect(
+        self, tty=True, reply='', sso=False, remote=False, region=None
+    ):
         self.session.get_scoped_config.return_value = (
             {'sso_session': 'corp'} if sso else {}
         )
@@ -696,8 +760,16 @@ class TestConnect(unittest.TestCase):
             patch.object(relay, '_is_ci_mode', return_value=False),
         ):
             stdin.isatty.return_value = tty
-            rc, _ = self._run(self._args(remote=remote), profile='dev')
+            rc, _ = self._run(
+                self._args(remote=remote), profile='dev', region=region
+            )
         return rc, [c.args[0] for c in call.call_args_list]
+
+    def _mint_regions(self):
+        return [
+            c.kwargs['region']
+            for c in psql_signin.mint_access_token.call_args_list
+        ]
 
     def _logins(self):
         """The ``remote`` flag of each in-process sign-in."""
@@ -723,6 +795,36 @@ class TestConnect(unittest.TestCase):
         self.assertIsNone(self.session._credentials)
         self.assertEqual(psql_signin.mint_access_token.call_count, 2)
         self.assertEqual([c[0] for c in calls], ['/usr/bin/psql'])
+
+    def test_the_token_is_minted_in_the_profiles_region(self):
+        rc, _ = self._connect()
+        self.assertEqual(rc, 0)
+        psql_signin.mint_access_token.assert_called_once_with(
+            self.session, region=_PROFILE_REGION
+        )
+
+    def test_region_wins_over_the_profiles_region(self):
+        rc, _ = self._connect(region='ap-southeast-2')
+        self.assertEqual(rc, 0)
+        self.assertEqual(self._mint_regions(), ['ap-southeast-2'])
+
+    def test_the_mint_after_a_sign_in_keeps_the_region(self):
+        self._sign_in_lapsed()
+        rc, _ = self._connect(region='ap-southeast-2')
+        self.assertEqual(rc, 0)
+        self.assertEqual(self._mint_regions(), ['ap-southeast-2'] * 2)
+
+    def test_no_region_fails_before_psql_and_names_how_to_set_one(self):
+        self.session.get_config_variable.side_effect = None
+        self.session.get_config_variable.return_value = None
+        err = io.StringIO()
+        with patch('sys.stderr', err):
+            rc, calls = self._connect()
+        self.assertNotEqual(rc, 0)
+        self.assertEqual(calls, [])
+        psql_signin.mint_access_token.assert_not_called()
+        self.assertIn('No AWS region is configured.', err.getvalue())
+        self.assertIn('Pass --region', err.getvalue())
 
     def test_the_login_talks_to_sign_in_not_the_amplify_api_endpoint(self):
         self._sign_in_lapsed()

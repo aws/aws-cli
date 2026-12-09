@@ -101,7 +101,7 @@ _HOOK_FORMATS = {
             'timeout': 60000,
         },
     ),
-    # https://developers.openai.com/codex/hooks
+    # https://learn.chatgpt.com/docs/hooks
     'codex': _HookFormat(
         filename='hooks.json',
         event='SessionStart',
@@ -112,7 +112,7 @@ _HOOK_FORMATS = {
             'timeout': 60,
         },
     ),
-    # https://cursor.com/docs/agent/hooks
+    # https://docs.grok.com/build/agents-window/hooks
     'cursor': _HookFormat(
         filename='hooks.json',
         event='sessionStart',
@@ -148,6 +148,33 @@ class _UnreadableError(Exception):
 
 def is_hook_supported(agent_id):
     return agent_id in HOOK_AGENT_IDS
+
+
+# Environment variables naming the directory an agent session started in,
+# set by the agent for the hooks it runs. Agents not listed here, such as
+# Codex, run hooks in the session's working directory, so the hook's working
+# directory is used instead. A session started from a subdirectory then only
+# finds project skills in that subdirectory, matching ``--project``.
+_PROJECT_DIR_ENV_VARS = {
+    'claude-code': 'CLAUDE_PROJECT_DIR',
+    'cursor': 'CURSOR_PROJECT_DIR',
+    'gemini-cli': 'GEMINI_PROJECT_DIR',
+}
+
+
+def hook_start_dir(agent_id, environ=None):
+    """Return the directory the agent session started in, from the agent's
+    environment variable, or ``None`` to use the hook's working directory.
+
+    Some agents, such as Cursor, run hooks from their configuration
+    directory rather than the session's directory.
+    """
+    if environ is None:
+        environ = os.environ
+    path = environ.get(_PROJECT_DIR_ENV_VARS.get(agent_id, ''))
+    if path and os.path.isabs(path) and os.path.isdir(path):
+        return path
+    return None
 
 
 def hook_command(agent_id):

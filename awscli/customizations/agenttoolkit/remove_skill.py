@@ -16,6 +16,7 @@ import sys
 from awscli.customizations.agenttoolkit import atomic
 from awscli.customizations.agenttoolkit.agents import (
     AGENT_CONFIGS,
+    UNIVERSAL_ROW_ID,
     collapse_home,
     universal_first,
 )
@@ -25,11 +26,13 @@ from awscli.customizations.agenttoolkit.utils import (
     SKILL_NAME_ARG,
     SYMLINK_ARGS,
     SYMLINK_SKIP_REASON,
+    format_project_note,
+    project_skill_names,
     resolve_agents_for_args,
+    skill_not_installed_error,
     skills_lock,
 )
 from awscli.customizations.commands import BasicCommand
-from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.utils import uni_print
 
 
@@ -38,7 +41,9 @@ class RemoveCommand(BasicCommand):
     DESCRIPTION = (
         'Remove a previously installed AWS skill from detected agents. '
         'By default the skill is removed from all detected agents, use '
-        '``--agent`` to remove from a specific tool only.'
+        '``--agent`` to remove from a specific tool only. By default only '
+        'global skills are removed, use ``--project`` to remove the skill '
+        'from the current directory instead.'
     )
     ARG_TABLE = [
         SKILL_NAME_ARG,
@@ -47,11 +52,16 @@ class RemoveCommand(BasicCommand):
         *SYMLINK_ARGS,
     ]
 
-    def __init__(self, session, stream=None, agent_configs=None):
+    def __init__(
+        self, session, stream=None, agent_configs=None, error_stream=None
+    ):
         super().__init__(session)
         if stream is None:
             stream = sys.stdout
         self._stream = stream
+        if error_stream is None:
+            error_stream = sys.stderr
+        self._error_stream = error_stream
         if agent_configs is None:
             agent_configs = AGENT_CONFIGS
         self._agent_configs = agent_configs
@@ -67,10 +77,17 @@ class RemoveCommand(BasicCommand):
                 if skill.name == skill_name:
                     matches.append(skill)
 
+        project_names = project_skill_names(
+            parsed_args, self._agent_configs, agents
+        )
         if not matches:
-            raise ParamValidationError(
-                f'Skill "{skill_name}" is not installed.'
+            raise skill_not_installed_error(
+                skill_name,
+                'remove-skill',
+                'remove',
+                skill_name in project_names,
             )
+        is_agent_filtered = bool(getattr(parsed_args, 'agent', None))
 
         removed_paths = set()
         ordered = universal_first(matches, get_id=lambda s: s.agent.config.id)
@@ -116,7 +133,43 @@ class RemoveCommand(BasicCommand):
                 f'{skill.agent.label_for(os.path.dirname(skill_dir))}.\n',
                 self._stream,
             )
+            if is_agent_filtered:
+                self._warn_if_shared(skill)
+        # Only without a scope flag: --global already says the project is
+        # left alone.
+        if skill_name in project_names and not getattr(
+            parsed_args, 'global', False
+        ):
+            uni_print(
+                format_project_note(
+                    'remove-skill', skill_name, 'removed', 'remove'
+                ),
+                self._stream,
+            )
         return 0
+
+    def _warn_if_shared(self, skill):
+        """Warn that ``skill`` is also removed for the other agents that
+        read its skills directory."""
+        skills_root = os.path.realpath(
+            os.path.dirname(os.path.dirname(skill.path))
+        )
+        names = []
+        for config in self._agent_configs:
+            if config.id in (skill.agent.config.id, UNIVERSAL_ROW_ID):
+                continue
+            other = config.detect(skill.agent.scope, skill.agent.project_dir)
+            if other is not None and skills_root in {
+                os.path.realpath(path) for path in other.skills_paths
+            }:
+                names.append(other.display_name)
+        if names:
+            uni_print(
+                f'warning: {skill.name} is also removed for '
+                f'{", ".join(names)}, which read the same skills '
+                'directory.\n',
+                self._error_stream,
+            )
 
 
 def _can_remove(skill):

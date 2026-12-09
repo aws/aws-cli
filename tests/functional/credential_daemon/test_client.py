@@ -541,11 +541,14 @@ class TestConnecting:
 
         def answer(progress):
             answers.append(progress)
-            time.sleep(max(0, deadline - time.monotonic()) + 0.05)
+            # The client starts its 0.3s clock before the first notification
+            # arrives, so 0.35s from here is always past it. A deadline taken
+            # in the test instead could fall before the client's on a stalled
+            # runner, letting the CLI answer twice.
+            time.sleep(0.35)
             return {'selection': 'x'}
 
         with flooding_daemon(path):
-            deadline = time.monotonic() + 0.3
             error, _ = finishes_within(
                 SCRIPTED_CALL_TIMEOUT,
                 lambda: client._call(

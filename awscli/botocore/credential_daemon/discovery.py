@@ -253,3 +253,16 @@ def _not_running(shown, reason):
             f'{shown}: {reason}. {START_REMEDY}'
         )
     )
+
+
+def _unchecked(shown, error, what='it'):
+    # An OSError that kept ``what``, on the way to the socket, from being
+    # resolved or looked at. Only a missing file or folder (ENOENT,
+    # ENOTDIR) is no socket, so NOT_RUNNING. Any other error is
+    # UNTRUSTED_SOCKET: for example EACCES from ~/.aws mode 700 owned by
+    # another user, or a folder mode 000 above the socket, or ELOOP from a
+    # link loop in a folder on the way. Why: "start the daemon" is the
+    # wrong remedy, and a check that can't finish isn't trusted.
+    if isinstance(error, (FileNotFoundError, NotADirectoryError)):
+        return _not_running(shown, _os_error(error))
+    return _untrusted(shown, f'{what} can\'t be checked: {_os_error(error)}')

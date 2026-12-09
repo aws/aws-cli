@@ -882,10 +882,10 @@ class CredentialDaemonUntrustedSocketError(CredentialDaemonConnectionError):
     it sent nothing (``UNTRUSTED_SOCKET``).
 
     Another user could own the socket, a folder above it, or the process
-    serving it, or on macOS the process serving it isn't the signed
-    credential daemon (or its signature couldn't be checked). Commands treat
-    it as the credential daemon being unavailable, but never suggest
-    starting it.
+    serving it, the path to it couldn't be looked at, or on macOS the
+    process serving it isn't the signed credential daemon (or its
+    signature couldn't be checked). Commands treat it as the credential
+    daemon being unavailable, but never suggest starting it.
     """
 
     def __init__(self, **kwargs):

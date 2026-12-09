@@ -1261,6 +1261,88 @@ class TestSocketPathCheck:
             f'No such file or directory. {START_REMEDY}'
         )
 
+    @skip_if_root('Root can search any folder.')
+    def test_a_folder_the_cli_cant_search_is_untrusted(self, private_dir):
+        # A folder mode 000 above the socket: lstat raises EACCES.
+        # Something is there, so starting the daemon wouldn't help.
+        folder = private_dir / 'locked'
+        folder.mkdir(mode=0o700)
+        path = folder / 'd.sock'
+        with listen(path) as server:
+            folder.chmod(0o000)
+            try:
+                with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
+                    CredentialDaemonClient(
+                        socket_path=str(path)
+                    ).list_credentials()
+            finally:
+                folder.chmod(0o700)
+            assert_never_connected(server)
+        assert str(e.value) == (
+            f'The credential daemon socket {path} isn\'t trusted, so '
+            'nothing was sent to it: it can\'t be checked: Permission '
+            'denied.'
+        )
+
+    def test_eacces_on_the_socket_path_is_untrusted(self, private_dir):
+        # Patched, so it holds when the tests run as root too: for example
+        # ~/.aws mode 700 owned by another user.
+        path = private_dir / 'd.sock'
+        real_lstat = os.lstat
+
+        def lstat(p, *args, **kwargs):
+            if p == str(path):
+                raise PermissionError(13, 'Permission denied', p)
+            return real_lstat(p, *args, **kwargs)
+
+        with mock.patch('os.lstat', side_effect=lstat):
+            with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
+                check_socket(str(path))
+        assert e.value.code == 'UNTRUSTED_SOCKET'
+        assert str(e.value).endswith(
+            f'{path} isn\'t trusted, so nothing was sent to it: it can\'t '
+            'be checked: Permission denied.'
+        )
+
+    def test_a_link_loop_on_the_way_is_untrusted(self, private_dir):
+        # realpath leaves the loop in place, and lstat raises ELOOP.
+        loop = private_dir / 'loop'
+        loop.symlink_to(loop)
+        path = loop / 'd.sock'
+        with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
+            check_socket(str(path))
+        assert str(e.value).startswith(
+            f'The credential daemon socket {path} isn\'t trusted'
+        )
+        assert 'it can\'t be checked: Too many levels of symbolic links' in (
+            str(e.value)
+        )
+
+    @pytest.mark.parametrize('loop', ['self', 'two-links'])
+    def test_a_link_loop_at_the_socket_is_untrusted(self, private_dir, loop):
+        # realpath returns the link unresolved, and lstat sees a link.
+        path = private_dir / 'd.sock'
+        if loop == 'self':
+            path.symlink_to(path)
+        else:
+            other = private_dir / 'e.sock'
+            path.symlink_to(other)
+            other.symlink_to(path)
+        with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
+            check_socket(str(path))
+        assert str(e.value).endswith('it\'s a link that can\'t be resolved.')
+
+    @pytest.mark.parametrize('gone', ['folder', 'file-as-folder'])
+    def test_a_missing_folder_is_still_not_running(self, private_dir, gone):
+        # ENOENT and ENOTDIR are no socket, as before.
+        parent = private_dir / 'missing'
+        if gone == 'file-as-folder':
+            parent.touch()
+        with pytest.raises(CredentialDaemonNotRunningError) as e:
+            check_socket(str(parent / 'd.sock'))
+        assert not isinstance(e.value, CredentialDaemonUntrustedSocketError)
+        assert str(e.value).endswith(f'. {START_REMEDY}')
+
     @pytest.mark.parametrize('system', [False, True])
     def test_folder_the_cli_cant_stat_is_refused(self, private_dir, system):
         # No search permission on a parent: the folder can't be checked.
@@ -1706,6 +1788,31 @@ class TestCheckSocketFolders:
             f'the folder {loose} is writable by other users (mode 0777)'
             in (str(e.value))
         )
+
+    @pytest.mark.parametrize(
+        'error, expected',
+        [
+            (
+                PermissionError(13, 'Permission denied'),
+                CredentialDaemonUntrustedSocketError,
+            ),
+            (
+                FileNotFoundError(2, 'No such file or directory'),
+                CredentialDaemonNotRunningError,
+            ),
+            (
+                ValueError('embedded null byte'),
+                CredentialDaemonNotRunningError,
+            ),
+        ],
+    )
+    def test_a_path_that_cant_be_resolved(self, error, expected):
+        # The same split as check_socket: only a missing file or folder is
+        # no socket.
+        with mock.patch('os.path.realpath', side_effect=error):
+            with pytest.raises(expected) as e:
+                check_socket_folders('d.sock')
+        assert (getattr(error, 'strerror', None) or str(error)) in str(e.value)
 
     def test_a_sticky_folder_passes(self, private_dir):
         sticky = private_dir / 'tmp'

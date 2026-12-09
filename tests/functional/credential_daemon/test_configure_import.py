@@ -437,6 +437,27 @@ class TestRefused:
         ) in run.err
         assert bootstraps(fake) == []
 
+    def test_a_name_another_profile_uses_isnt_a_failed_store(
+        self, fake, home, capsys
+    ):
+        # Decided before anything is sent, so the message doesn't say the
+        # keys may not have been stored.
+        write(home, 'config', '[profile ci]\n' + POINTER)
+        run = import_csv(
+            fake,
+            capsys,
+            'dev',
+            'ci',
+            environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+        )
+        assert run.rc == 253
+        assert run.err == error(
+            "Not imported: Profile 'ci' already uses the name 'keys.dev' in "
+            'the credential daemon. Use another profile name.\n'
+            'Nothing was imported.'
+        )
+        assert bootstraps(fake) == []
+
     def test_a_shadowed_move_back(self, fake, home, capsys):
         fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
         write(home, 'config', '[profile dev]\ncredential_storage = file\n')

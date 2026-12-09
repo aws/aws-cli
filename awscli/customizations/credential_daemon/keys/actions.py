@@ -280,7 +280,7 @@ def _store(facts, device, removals, key_id=None):
         # doesn't have it yet.
         return Refuse(
             KeysErrorCode.NAME_IN_USE,
-            (name, users, device, facts.profile, row is not None),
+            (name, users, device, row is not None),
         )
     if row is None:
         return Store(name, device, removals, key_id)
@@ -294,9 +294,7 @@ def _store(facts, device, removals, key_id=None):
     # Anything else, such as a sign-in, another tool's keys.dev, or keys
     # the CLI stored but didn't tag (stopped between the store and
     # credential/tag), is never replaced.
-    return Refuse(
-        KeysErrorCode.NAME_IN_USE, (name, (), device, facts.profile, True)
-    )
+    return Refuse(KeysErrorCode.NAME_IN_USE, (name, (), device, True))
 
 
 def _pointer(facts, typed):

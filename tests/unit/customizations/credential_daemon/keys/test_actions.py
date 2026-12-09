@@ -439,7 +439,7 @@ class TestTakenName:
             DecisionOf(Storage.DAEMON),
         )
         assert action == Refuse(
-            KeysErrorCode.NAME_IN_USE, ('keys.ci', (), None, 'ci', True)
+            KeysErrorCode.NAME_IN_USE, ('keys.ci', (), None, True)
         )
 
     @pytest.mark.parametrize('rows', [{}, {'keys.ci': CLI_KEYS}])
@@ -452,7 +452,7 @@ class TestTakenName:
         )
         assert action == Refuse(
             KeysErrorCode.NAME_IN_USE,
-            ('keys.ci', ('dev',), DEVICE, 'ci', bool(rows)),
+            ('keys.ci', ('dev',), DEVICE, bool(rows)),
         )
 
     def test_a_lone_secret_replaces_too(self):

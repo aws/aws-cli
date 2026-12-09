@@ -1003,6 +1003,45 @@ class TestRefused:
             )[:-1]
         )
 
+    def test_a_name_another_profile_uses_isnt_a_failed_store(
+        self, fake, home, capsys
+    ):
+        # Decided before anything is sent, so the message doesn't say the
+        # keys may not have been stored.
+        config = '[profile dev]\nregion = us-west-2\n[profile ci]\n' + POINTER
+        write(home, 'config', config)
+        run = configure(
+            fake,
+            capsys,
+            environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+            **new_pair(),
+        )
+        assert run.rc == 253
+        assert run.err == error(
+            "Profile 'ci' already uses the name 'keys.dev' in the credential "
+            'daemon. Use another profile name.'
+        )
+        assert bootstraps(fake) == []
+        assert read(home, 'config') == config
+
+    def test_a_name_in_the_daemon_isnt_a_failed_store(
+        self, fake, home, capsys
+    ):
+        fake.seed('keys.dev', kind=KIND_IAM_USER)
+        write(home, 'config', '[profile dev]\nregion = us-west-2\n')
+        run = configure(
+            fake,
+            capsys,
+            environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+            **new_pair(),
+        )
+        assert run.rc == 253
+        assert run.err == error(
+            "The credential daemon already has a credential named "
+            "'keys.dev'. Use another profile name."
+        )
+        assert bootstraps(fake) == []
+
     @pytest.mark.parametrize(
         'config',
         [

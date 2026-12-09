@@ -914,9 +914,7 @@ class TestTakenName:
                 "Profile 'ci' already uses the name 'keys.dev' in the "
                 'credential daemon.'
             )
-        assert run.err == error(
-            f'{taken} {NOT_STORED} Use another profile name.'
-        )
+        assert run.err == error(f'{taken} Use another profile name.')
         assert bootstraps(fake) == []
 
     @pytest.mark.parametrize(
@@ -934,6 +932,6 @@ class TestTakenName:
         assert run.rc == 253
         assert run.err == error(
             "The credential daemon already has a credential named "
-            f"'keys.dev'. {NOT_STORED} Use another profile name."
+            "'keys.dev'. Use another profile name."
         )
         assert bootstraps(fake) == []

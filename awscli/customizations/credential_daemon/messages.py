@@ -924,17 +924,19 @@ def _keys_name_taken(error, not_stored):
     return _name_taken_text(error.name, (), error.device, not_stored)
 
 
-def _keys_name_in_use(name, users, device, profile_name, stored):
-    not_stored = _keys_not_stored(profile_name)
+def _keys_name_in_use(name, users, device, stored):
+    # Refused before anything is sent, so unlike a store that fails, it
+    # doesn't say the keys may not have been stored: for example, keys.dev
+    # named by [profile ci] ends at "Use another profile name."
     if stored:
-        return _name_taken_text(name, users, device, not_stored)
+        return _name_taken_text(name, users, device)
     # Only another profile's credential_daemon has the name so far.
     verb = 'uses' if len(users) == 1 else 'use'
     noun = 'Profile' if len(users) == 1 else 'Profiles'
     return (
         f'{noun} {join_names(users)} already {verb} the name '
         f"'{strip_control_characters(name)}' in the {CREDENTIAL_DAEMON}. "
-        f'{not_stored} Use another profile name.{_device_hint(device)}'
+        f'Use another profile name.{_device_hint(device)}'
     )
 
 
@@ -946,17 +948,20 @@ def _device_hint(device):
     return ' Set mfa_serial on it first.'
 
 
-def _name_taken_text(name, users, device, not_stored):
+def _name_taken_text(name, users, device, not_stored=None):
+    # ``not_stored`` is said for a store that failed, between the name and
+    # "Use another profile name."
     used_by = ''
     if users:
         # The profiles that name it would switch to the new keys, so it
         # isn't replaced, and the message says which they are.
         noun = 'profile' if len(users) == 1 else 'profiles'
         used_by = f' (used by {noun} {join_names(users)})'
+    said = f'{not_stored} ' if not_stored else ''
     return (
         f"The {CREDENTIAL_DAEMON} already has a credential named "
-        f"'{strip_control_characters(name)}'{used_by}. {not_stored} Use "
-        f'another profile name.{_device_hint(device)}'
+        f"'{strip_control_characters(name)}'{used_by}. {said}Use another "
+        f'profile name.{_device_hint(device)}'
     )
 
 

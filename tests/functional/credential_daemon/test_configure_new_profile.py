@@ -337,7 +337,7 @@ class TestStoreFails:
             configure(fake, answer=True, **new_keys())
         assert str(e.value) == (
             "The credential daemon already has a credential named "
-            f"'keys.ci'. {NOT_STORED} Use another profile name."
+            "'keys.ci'. Use another profile name."
         )
         assert bootstraps(fake) == []
         assert_nothing_written(home)
@@ -413,7 +413,7 @@ class TestStoreInterrupted:
             configure(fake, answer=True, **new_keys())
         assert str(e.value) == (
             "The credential daemon already has a credential named "
-            f"'keys.ci'. {NOT_STORED} Use another profile name."
+            "'keys.ci'. Use another profile name."
         )
 
     def test_a_timeout_after_the_keys_were_sent_leaves_them(self, fake, home):
@@ -672,7 +672,7 @@ class TestMFADevice:
             configure(fake, answer=True, **new_keys())
         assert str(e.value) == (
             "The credential daemon already has a credential named "
-            f"'keys.ci'. {NOT_STORED} Use another profile name. Set "
+            "'keys.ci'. Use another profile name. Set "
             'mfa_serial on it first.'
         )
         assert_nothing_written(home, config)

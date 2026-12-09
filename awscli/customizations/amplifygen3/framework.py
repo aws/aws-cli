@@ -1181,6 +1181,20 @@ _PORT_REFERENCES = frozenset({'$PORT', '${PORT}'})
 # on localhost by default.
 _HOST_FLAGS = {'next': (('-H', '--hostname'), ('dev', 'start'))}
 _HOST_ENV = {'react-scripts': 'HOST'}
+# How those other servers are given a host: each reads --host (a bare --host is every
+# interface), and Nuxt also reads the first of these variables that is not empty.
+_LISTEN_HOST_FLAG = '--host'
+_NUXT_CLIS = frozenset({'nuxt', 'nuxi'})
+_NUXT_HOST_ENV = ('NUXT_HOST', 'NITRO_HOST', 'HOST')
+# Nuxt reads `--port || NUXT_PORT || NITRO_PORT || PORT`: either of these variables
+# beats the PORT run passes and one the dev script sets.
+_NUXT_PORT_ENV = ('NUXT_PORT', 'NITRO_PORT')
+# The flags that turn on https: Next.js's --experimental-https, Angular's --ssl and
+# Nuxt's --https. Create React App reads HTTPS=true, also from its .env files. A
+# config file that turns on https (Vite's server.https, Nuxt's devServer.https) is
+# not read.
+_HTTPS_FLAGS = frozenset({'--experimental-https', '--ssl', '--https'})
+_HTTPS_ENV = {'react-scripts': 'HTTPS'}
 # The .env files `react-scripts start` loads, in order. It never overwrites a variable
 # the environment or an earlier file has, so the first one that has it wins.
 _CRA_ENV_FILES = (
@@ -1249,6 +1263,20 @@ def _flag_value(args, names):
     return None
 
 
+def _flag_on(args, names):
+    """Whether one of the switches *names* is in *args*, bare or as ``NAME=VALUE``
+    with a VALUE other than false."""
+    # A switch and its value as two arguments (--ssl false, --https false) read as
+    # on: telling that value from the next argument would take each server's own
+    # parser. Read as https, a server that serves http gets no link, rather than an
+    # https server getting an http link.
+    for arg in args:
+        name, sep, value = arg.partition('=')
+        if name in names and (not sep or value.lower() != 'false'):
+            return True
+    return False
+
+
 def host_is_loopback(host):
     """Whether a dev server given *host* is reachable from this machine only: True for
     localhost and a loopback address, False for any other address (0.0.0.0 and :: are
@@ -1281,6 +1309,23 @@ def _dotenv_value(path, name):
             else:
                 value = value.strip()
     return value
+
+
+def _cra_variable(name, settings, environ, project_root):
+    """The value Create React App reads for *name* and what sets it: the dev script,
+    else the environment, else the first of its .env files that has it (its dotenv
+    reads no .env file for a variable the environment has, even an empty one).
+    (None, None) when none sets it."""
+    if name in settings:
+        return settings[name], 'your dev script'
+    if name in environ:
+        return environ[name], f'{name} in your environment'
+    if project_root is not None:
+        for env_file in _CRA_ENV_FILES:
+            value = _dotenv_value(os.path.join(project_root, env_file), name)
+            if value is not None:
+                return value, env_file
+    return None, None
 
 
 def _port_flag(args):
@@ -1505,7 +1550,9 @@ class DevServer:
     alone. ``knows_port`` is whether the server is known to listen on the port it
     is given (``port_args`` plus PORT), or on its pinned port. ``default_port`` is
     the port a server that ignores PORT listens on by default (Vite's 5173,
-    Astro's 4321), or None.
+    Astro's 4321), or None. ``recognized`` is whether the server is one of those
+    named above (Vite and the CLIs built on it, Astro, Angular, Next.js, Create React
+    App, Nuxt), whose port, host and https flags are read as that server reads them.
 
     ``host`` is the host the dev script, the environment *environ* (``os.environ`` by
     default) or a Create React App ``.env`` file sets for a server that listens on every
@@ -1514,6 +1561,23 @@ class DevServer:
     sets one. ``proxy_blocks_host`` is whether a Create React App server is given none
     because its package.json sets a proxy: react-scripts 5 then fails to start with any
     HOST but 0.0.0.0 or :: (its allowedHosts is built from the LAN address only).
+    ``listen_host`` is the host the dev script or the environment gives one of the
+    other servers, which listen on localhost unless given one (``_LISTEN_HOST_FLAG``,
+    ``_NUXT_HOST_ENV``): '' for a bare --host, which is every interface, or None when
+    none is given. A host the server's config file sets is not read.
+
+    ``serves_https`` is whether the dev script or the environment turns on https
+    (``_HTTPS_FLAGS``, ``_HTTPS_ENV``). A config file that turns on https is not
+    read, so False does not mean the server serves http.
+
+    ``env_unread`` is whether a wrapper changes the environment of a server that
+    reads its host or https from variables (Create React App, Nuxt) in a way not
+    read: it loads variables from a file (``_ENV_FILE_WRAPPERS``), or it is env
+    with an option. The host and https read from the environment may then not be
+    the server's. ``port_overridden_by`` names the variable that gives a Nuxt
+    server its port over PORT (``_NUXT_PORT_ENV``, from the dev script or the
+    environment) when the script passes no port flag, or None: the server then
+    does not listen on the port it is given.
     """
 
     def __init__(self, script, project_root=None, environ=None):
@@ -1522,9 +1586,14 @@ class DevServer:
         self.port_unread_in = None
         self.knows_port = False
         self.default_port = None
+        self.recognized = False
         self.host = None
         self.host_set_by = None
         self.proxy_blocks_host = False
+        self.listen_host = None
+        self.serves_https = False
+        self.env_unread = False
+        self.port_overridden_by = None
         self._host_flag = None
         self._host_env = None
         self._kind = None
@@ -1538,12 +1607,13 @@ class DevServer:
             return
         cli, args = os.path.basename(tokens[0]), tokens[1:]
         env_port = settings.get('PORT')
+        environ = os.environ if environ is None else environ
         self._read_host(
             cli,
             args,
             settings,
             env_unread,
-            os.environ if environ is None else environ,
+            environ,
             project_root,
         )
         if cli in _VITE_CLIS or (cli == 'remix' and 'vite:dev' in args):
@@ -1552,10 +1622,26 @@ class DevServer:
             self._kind = 'port-flag'
         elif cli in _PORT_ENV_CLIS:
             self._kind = 'port-env'
+        self.recognized = self._kind is not None
+        if self._kind in ('vite', 'port-flag') or cli in _NUXT_CLIS:
+            self._read_listen_host(cli, args, settings, environ)
+        self._read_https(cli, args, settings, environ, project_root)
+        self.env_unread = env_unread and (
+            cli in _HOST_ENV or cli in _HTTPS_ENV or cli in _NUXT_CLIS
+        )
         self.default_port = _DEFAULT_PORTS.get(
             'vite' if self._kind == 'vite' else cli
         )
         self._port_flag = _port_flag(args)
+        if cli in _NUXT_CLIS and self._port_flag is None:
+            self.port_overridden_by = next(
+                (
+                    name
+                    for name in _NUXT_PORT_ENV
+                    if settings.get(name, environ.get(name))
+                ),
+                None,
+            )
         self._strict = '--strictPort' in args
         if self._port_flag is not None and self._port_flag.isdigit():
             self.pinned_port = int(self._port_flag)
@@ -1612,35 +1698,51 @@ class DevServer:
         elif cli in _HOST_ENV and not env_unread:
             # Create React App reads `HOST || '0.0.0.0'`: an empty HOST is every
             # interface in the dev script, which beats the environment run passes, and
-            # none in the environment or a .env file, which run's HOST beats. Its dotenv
-            # reads no .env file for a variable the environment has, even an empty one.
+            # none in the environment or a .env file, which run's HOST beats.
             name = _HOST_ENV[cli]
+            host, set_by = _cra_variable(name, settings, environ, project_root)
             if name in settings:
-                self.host, self.host_set_by = (
-                    settings[name] or '0.0.0.0',
-                    'your dev script',
-                )
-            elif name in environ:
-                if environ[name]:
-                    self.host, self.host_set_by = (
-                        environ[name],
-                        f'{name} in your environment',
-                    )
-            elif project_root is not None:
-                for env_file in _CRA_ENV_FILES:
-                    value = _dotenv_value(
-                        os.path.join(project_root, env_file), name
-                    )
-                    if value is not None:
-                        if value:
-                            self.host, self.host_set_by = value, env_file
-                        break
+                host = host or '0.0.0.0'
+            if host:
+                self.host, self.host_set_by = host, set_by
             if self.host is None and project_root is not None:
                 self.proxy_blocks_host = bool(
                     _package_json(project_root).get('proxy')
                 )
             if not self.proxy_blocks_host:
                 self._host_env = name
+
+    def _read_listen_host(self, cli, args, settings, environ):
+        host = _flag_value(args, (_LISTEN_HOST_FLAG,))
+        if host is not None and host.startswith('-'):
+            host = ''  # A bare --host before another flag.
+        if not host and cli in _NUXT_CLIS:
+            # Nuxt reads `--host || NUXT_HOST || NITRO_HOST || HOST`. The environment is
+            # read even past a wrapper that changes it, so a host it sets is not missed.
+            host = next(
+                (
+                    value
+                    for value in (
+                        settings.get(name, environ.get(name))
+                        for name in _NUXT_HOST_ENV
+                    )
+                    if value
+                ),
+                host,
+            )
+        self.listen_host = host
+
+    def _read_https(self, cli, args, settings, environ, project_root):
+        if _flag_on(args, _HTTPS_FLAGS):
+            self.serves_https = True
+        elif cli in _HTTPS_ENV:
+            # Create React App serves https when HTTPS is exactly 'true'.
+            self.serves_https = (
+                _cra_variable(
+                    _HTTPS_ENV[cli], settings, environ, project_root
+                )[0]
+                == 'true'
+            )
 
     def host_args(self, host):
         """Arguments that make a server that listens on every interface unless given a

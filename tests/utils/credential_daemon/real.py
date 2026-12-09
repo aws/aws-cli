@@ -48,6 +48,19 @@ def real_target():
     return target == 'real'
 
 
+def keeps_default_timeouts(fixturenames):
+    """Whether a test's clients keep their own default timeouts instead of
+    the scripted ones: a test about the defaults, or one that talks to a
+    real credential daemon."""
+    # A real credential daemon slower than the shipped 1-second connect and
+    # 5-second call timeouts should fail the run, not pass under 30 seconds.
+    # A test on a scripted server still gets 30, so a stalled runner
+    # doesn't fail it.
+    if 'default_client_timeouts' in fixturenames:
+        return True
+    return real_target() and 'fake' in fixturenames
+
+
 @dataclasses.dataclass(frozen=True)
 class RealCredential:
     """A credential as ``fake.credential(name)`` returns it, read through

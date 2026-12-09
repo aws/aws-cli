@@ -68,7 +68,7 @@ from awscli.customizations.credential_daemon.messages import START_HINT
 from awscli.customizations.credential_daemon.model import CredentialRow
 from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.testutils import BaseAWSCommandParamsTest, skip_if_windows
-from tests import CLIRunner, HTTPResponse, StubbedSession, mock
+from tests import CLIRunner, HTTPResponse, StubbedSession, markers, mock
 from tests.functional.botocore.test_useragent import (
     parse_registered_feature_ids,
 )
@@ -695,10 +695,16 @@ def untrusted_socket(request, fake):
     credential/get makes. Yields the reason the error gives."""
     other_uid = os.geteuid() + 4242
     if request.param == 'group-writable-folder':
-        folder = os.path.dirname(fake.socket_path)
+        # The check names the resolved folder: on macOS the temp folder
+        # is under /var, a link to /private/var.
+        folder = os.path.realpath(os.path.dirname(fake.socket_path))
         os.chmod(folder, 0o770)
         try:
-            yield f'the folder {folder} is writable by other users (mode 0770)'
+            yield (
+                f'the folder {folder} is writable by other users (mode '
+                f"0770). Run 'chmod go-w {folder}', or move the socket to a "
+                'folder only you can write to'
+            )
         finally:
             os.chmod(folder, 0o700)
     elif request.param == 'socket-owned-by-another-user':
@@ -725,7 +731,7 @@ def untrusted_socket(request, fake):
             )
 
 
-@skip_if_windows
+@markers.skip_if_windows
 class TestSocketChecks:
     """The credential provider's credential/get checks the socket's
     folders, its owner and the user serving it (SocketChecks.PEER), and
@@ -748,6 +754,7 @@ class TestSocketChecks:
         assert START_HINT not in str(e.value)
         assert fake.calls == []
 
+    @ONE_HOUR
     def test_the_provider_checks_a_trusted_socket(self, fake, aws_dir):
         fake.seed('dev')
         write_config(aws_dir, DEV_PROFILE)
@@ -764,7 +771,7 @@ class TestSocketChecks:
             credentials = cli_session(profile='dev').get_credentials()
             assert credentials.get_frozen_credentials().access_key
         assert check_socket.call_count == check_peer.call_count == 1
-        assert credential_gets(fake) == [{'name': 'dev'}]
+        assert credential_gets(fake) == [{'credential': 'dev'}]
 
     def test_the_provider_asks_for_the_peer_checks(self, fake, aws_dir):
         fake.seed('dev')
@@ -791,7 +798,7 @@ class TestSocketChecks:
         ):
             cli_session(profile='dev').get_credentials()
         check.assert_not_called()
-        assert credential_gets(fake) == [{'name': 'dev'}]
+        assert credential_gets(fake) == [{'credential': 'dev'}]
 
     def test_other_calls_keep_the_full_checks(self, fake):
         # Commands that send secrets or start sign-ins use the default.

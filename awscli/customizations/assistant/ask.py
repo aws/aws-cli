@@ -9,12 +9,15 @@ follow-up goes to standard error.
 
 import sys
 
+import colorama
+
 from awscli.customizations.assistant.client import (
     SUPPORTED_REGIONS,
     AssistantClient,
     resolve_assistant_region,
     resolve_target_region,
 )
+from awscli.customizations.assistant.markdown import render
 from awscli.customizations.assistant.render import (
     NOT_SHOWN_NOTE,
     render_turn,
@@ -23,6 +26,7 @@ from awscli.customizations.assistant.turn import Turn
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.utils import uni_print
+from awscli.utils import is_a_tty
 
 
 class AskCommand(BasicCommand):
@@ -48,7 +52,11 @@ class AskCommand(BasicCommand):
         'it runs in.\n\n'
         'The answer is printed when it is complete. The conversation id '
         'is printed on standard error; pass it to ``--conversation-id`` '
-        'to ask a follow-up question.'
+        'to ask a follow-up question.\n\n'
+        'The answer is written in Markdown. In a terminal it is formatted '
+        'for display; when output is redirected or piped, the Markdown is '
+        'printed unchanged. ``--color off`` formats it without color, and '
+        '``--color on`` formats it even when output is not a terminal.'
     )
     SYNOPSIS = (
         'aws ask <question> [--conversation-id <value>] '
@@ -115,16 +123,31 @@ class AskCommand(BasicCommand):
             # purpose: the event stream is read from urllib3,
             # so a read timeout or dropped connection raises
             # urllib3's exception rather than botocore's
-            self._print_turn(turn)
+            self._print_turn(turn, parsed_globals)
             raise
-        self._print_turn(turn)
+        self._print_turn(turn, parsed_globals)
         return 0
 
-    def _print_turn(self, turn):
+    def _print_turn(self, turn, parsed_globals):
         answer, not_shown = render_turn(turn)
         if answer:
-            uni_print(answer, sys.stdout)
+            uni_print(
+                format_answer(answer, parsed_globals.color, is_a_tty()),
+                sys.stdout,
+            )
         if not_shown:
             uni_print(f'{NOT_SHOWN_NOTE}\n', sys.stderr)
         if turn.conversation_id:
             uni_print(f'Conversation ID: {turn.conversation_id}\n', sys.stderr)
+
+
+def format_answer(answer, color, is_tty):
+    if color == 'on':
+        use_color = True
+    elif is_tty:
+        use_color = color != 'off'
+    else:
+        return answer
+    if use_color:
+        colorama.init(strip=False)  # noqa
+    return render(answer, color=use_color)

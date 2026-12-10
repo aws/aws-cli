@@ -11,6 +11,10 @@ what the assistant did rather than what it found, so a one-shot answer
 leaves them out. Any other kind is counted as not shown.
 """
 
+import re
+
+_CONTROL_RE = re.compile(r'[\x00-\x08\x0b-\x1f\x7f-\x9f]')
+
 SHOWN_KINDS = ('text', 'alert', 'progress')
 NOT_SHOWN_NOTE = 'This answer includes content this command cannot show.'
 
@@ -42,7 +46,7 @@ def render_turn(turn):
     links = _render_links(turn.links)
     if links:
         parts.append(links)
-    answer = '\n\n'.join(parts)
+    answer = _CONTROL_RE.sub('', '\n\n'.join(parts))
     return (answer + '\n' if answer else ''), not_shown
 
 

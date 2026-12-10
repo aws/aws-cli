@@ -52,3 +52,17 @@ def test_progress_is_not_shown():
     }
     turn = make_turn([progress, {'text': {'content': 'Done.'}}])
     assert render_turn(turn) == ('Done.\n', False)
+
+
+def test_control_characters_are_removed():
+    text = 'Red \x1b[31mtext\x1b[0m\x07 and\r\n\x9b2J tabs\tstay.'
+    turn = make_turn([{'text': {'content': text}}])
+    assert render_turn(turn) == (
+        'Red [31mtext[0m and\n2J tabs\tstay.\n',
+        False,
+    )
+
+
+def test_markdown_is_returned_unrendered():
+    turn = make_turn([{'text': {'content': '**156** buckets'}}])
+    assert render_turn(turn) == ('**156** buckets\n', False)

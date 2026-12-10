@@ -281,3 +281,30 @@ class TestAskOutput(BaseAskTest):
         self.assertEqual(rc, 255)
         self.assertEqual(stdout, 'So far\n')
         self.assertIn('Read timed out', stderr)
+
+    def test_piped_answer_keeps_its_markdown(self):
+        self.frames = metadata() + event(
+            'assistantResponseEvent', {'content': '## Buckets\n\n- **a**'}
+        )
+        rc, stdout, _ = self.run_ask('q')
+        self.assertEqual(rc, 0)
+        self.assertEqual(stdout, '## Buckets\n\n- **a**\n')
+
+    def test_color_on_renders_markdown_when_piped(self):
+        self.frames = metadata() + event(
+            'assistantResponseEvent', {'content': '## Buckets\n\n- **a**'}
+        )
+        rc, stdout, _ = self.run_ask('q', '--color', 'on')
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            stdout,
+            '\x1b[1;4mBuckets\x1b[0m\n\n' '\x1b[1m• \x1b[0m\x1b[1ma\x1b[0m\n',
+        )
+
+    def test_escape_sequences_from_the_service_are_removed(self):
+        self.frames = metadata() + event(
+            'assistantResponseEvent', {'content': 'ok\x1b]0;title\x07 done'}
+        )
+        rc, stdout, _ = self.run_ask('q', '--color', 'on')
+        self.assertEqual(rc, 0)
+        self.assertEqual(stdout, 'ok]0;title done\n')

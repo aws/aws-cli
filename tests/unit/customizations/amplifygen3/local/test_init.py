@@ -13,6 +13,7 @@
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -32,12 +33,25 @@ from awscli.customizations.amplifygen3.local import run as run_mod
 from awscli.customizations.amplifygen3.config import (
     AmplifyConfigWriter,
     _strip_jsonc_comments,
+    backend_request,
 )
 from awscli.customizations.amplifygen3.local._output import (
     LocalCommandExit,
     Output,
 )
 from awscli.customizations.amplifygen3.local import _shared as shared_mod
+from awscli.customizations.amplifygen3.local._auth_config import (
+    APP_NAME_NOT_SET,
+    auth_config_problems,
+    auth_config_warnings,
+    default_auth_config,
+    parse_auth_config_text,
+)
+
+# The backend block init writes for a new app named "demo".
+_NEW_BACKEND_BLOCK = {
+    'auth': {'appName': 'demo', 'emailAndPassword': {'enabled': True}}
+}
 
 
 def _session():
@@ -157,15 +171,71 @@ class TestInit(unittest.TestCase):
         tmpdir = self._run_in_tmp(app='demo', type='frontend-only')
         raw = self._raw(tmpdir)
         # The full config is always present: backend is there, commented.
-        self.assertIn('// "backend": {}', raw)
+        self.assertIn('// "backend": {', raw)
         self.assertNotIn('backend', self._read_config(tmpdir))
+        self.assertEqual(
+            init_mod._recover_commented_blocks(raw)['backend'],
+            _NEW_BACKEND_BLOCK,
+        )
 
-    def test_default_backend_block_sets_nothing(self):
-        """The scaffolded block is empty -- present, so the app gets a
-        backend, but carrying no settings. See
-        TestDefaultBackendBlockScaffoldsNoSettings for why."""
+    def test_new_backend_block_names_the_app(self):
+        """The scaffolded block sets only backend.auth: the default auth
+        settings with appName set to the app's name, so users do not see
+        "App". See TestDefaultBackendBlockScaffoldsNoSettings for why it sets
+        nothing else."""
         tmpdir = self._run_in_tmp(app='demo', type='fullstack')
-        self.assertEqual(self._read_config(tmpdir)['backend'], {})
+        self.assertEqual(
+            self._read_config(tmpdir)['backend'], _NEW_BACKEND_BLOCK
+        )
+
+    def test_new_backend_block_is_the_default_with_the_app_named(self):
+        default = parse_auth_config_text(default_auth_config())
+        self.assertEqual(
+            init_mod._new_backend_block('demo')['auth'],
+            {**default, 'appName': 'demo'},
+        )
+
+    def test_new_backend_block_is_a_valid_auth_config_that_warns_of_nothing(
+        self,
+    ):
+        tmpdir = self._run_in_tmp(app='demo', type='fullstack')
+        auth = self._read_config(tmpdir)['backend']['auth']
+        self.assertEqual(auth_config_problems(auth), [])
+        self.assertEqual(auth_config_warnings(auth), [])
+
+    def test_new_backend_block_still_asks_create_app_for_a_default_backend(
+        self,
+    ):
+        # backend.auth is per-environment: CreateApp gets only "a backend".
+        self.assertEqual(backend_request(_NEW_BACKEND_BLOCK), {})
+
+    def test_a_name_too_short_for_app_name_is_left_out(self):
+        # appName takes 3 to 64 characters; an app name may be shorter.
+        tmpdir = self._run_in_tmp(app='ab', type='fullstack')
+        auth = self._read_config(tmpdir)['backend']['auth']
+        self.assertEqual(auth, {'emailAndPassword': {'enabled': True}})
+        self.assertEqual(auth_config_warnings(auth), [APP_NAME_NOT_SET])
+
+    def test_an_existing_backend_block_is_kept_as_written(self):
+        # An empty block written by an earlier init, active or commented, is
+        # the user's config: a re-run does not add backend.auth to it.
+        for commented in (False, True):
+            with self.subTest(commented=commented):
+                self._in_tmp_dir()
+                block = '// "backend": {}' if commented else '"backend": {}'
+                separator = '' if commented else ','
+                with open('amplify.jsonc', 'w', encoding='utf-8') as f:
+                    f.write(
+                        '{\n  "name": "demo"'
+                        + separator
+                        + '\n  '
+                        + block
+                        + '\n}\n'
+                    )
+                init_mod.cmd_init(Args(type='fullstack'), self.out)
+                self.assertEqual(
+                    AmplifyConfigWriter('amplify.jsonc').read()['backend'], {}
+                )
 
     def test_edited_commented_backend_block_is_restored_on_rerun(self):
         # A nested block survives the commented-out round trip, including a
@@ -176,17 +246,19 @@ class TestInit(unittest.TestCase):
         init_mod.cmd_init(Args(type='frontend-only'), self.out)
         with open('amplify.jsonc', encoding='utf-8') as f:
             raw = f.read()
+        edited, count = re.subn(
+            r'// "backend": \{.*?\n  // \}',
+            '// "backend": {\n'
+            '  //   "database": {\n'
+            '  //     "maxBackendCapacityUnits": 512\n'
+            '  //   }\n'
+            '  // }',
+            raw,
+            flags=re.S,
+        )
+        self.assertEqual(count, 1)
         with open('amplify.jsonc', 'w', encoding='utf-8') as f:
-            f.write(
-                raw.replace(
-                    '// "backend": {}',
-                    '// "backend": {\n'
-                    '  //   "database": {\n'
-                    '  //     "maxBackendCapacityUnits": 512\n'
-                    '  //   }\n'
-                    '  // }',
-                )
-            )
+            f.write(edited)
         init_mod.cmd_init(Args(type='fullstack'), self.out)
         self.assertEqual(
             AmplifyConfigWriter('amplify.jsonc').read()['backend'],
@@ -500,7 +572,11 @@ class TestInit(unittest.TestCase):
         self.assertEqual(
             forced['name'], os.path.basename(os.path.realpath(tmpdir))
         )
-        self.assertNotIn('auth', forced['backend'])
+        # The edited auth is gone: the block is a new app's again.
+        self.assertEqual(
+            forced['backend']['auth'],
+            {'appName': forced['name'], 'emailAndPassword': {'enabled': True}},
+        )
 
     def test_stack_name_is_docker_sanitized(self):
         """amplify.local.json project.name is sanitized to Docker's charset (matching

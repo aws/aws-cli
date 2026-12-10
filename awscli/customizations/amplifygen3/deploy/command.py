@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 import argparse
 import contextlib
+import json
 import os
 import shlex
 import sys
@@ -27,6 +28,17 @@ from awscli.customizations.amplifygen3._progress import (
     progress_enabled,
 )
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    APP_NAME_FROM_DIRECTORY,
+    APP_NAME_FROM_PACKAGE_JSON,
+    get_root_directory,
+    resolve_app_name_and_source,
+    resolve_filter,
+    stored_backend_status,
+    stored_build_config,
+    validate_aws_credentials,
+    validate_new_app_name,
+)
 from awscli.customizations.amplifygen3.arn_utils import (
     parse_branch_arn,
 )
@@ -91,19 +103,19 @@ from awscli.customizations.amplifygen3.exceptions import (
     ValidationError,
 )
 from awscli.customizations.amplifygen3.framework import (
-    complete_build_config,
     CONFIGURED_ADAPTERS,
     adapter_config_step,
     adapter_install_commands,
     adapter_is_declared,
     adapter_is_wired,
     adapter_setup_steps,
+    complete_build_config,
+    detect_framework,
     install_adapter_package,
     install_commands_text,
     is_static_site,
     pnpm_ignored_builds_hint,
     prebuilt_deploy_command,
-    detect_framework,
     resolve_build_config,
     server_rendering_notice,
     static_site_notice,
@@ -116,8 +128,8 @@ from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )
 from awscli.customizations.amplifygen3.local._auth_config import (
-    app_name_warning,
     auth_config_problems,
+    auth_config_warnings,
 )
 from awscli.customizations.amplifygen3.log_streamer import LogStreamer
 from awscli.customizations.amplifygen3.logs.logs import LogGroupResolver
@@ -134,17 +146,6 @@ from awscli.customizations.amplifygen3.prompts import (
     confirm_deletion,
     confirm_offer,
     is_headless,
-)
-from awscli.customizations.amplifygen3.app.utils import (
-    APP_NAME_FROM_DIRECTORY,
-    APP_NAME_FROM_PACKAGE_JSON,
-    get_root_directory,
-    resolve_filter,
-    resolve_app_name_and_source,
-    stored_backend_status,
-    stored_build_config,
-    validate_aws_credentials,
-    validate_new_app_name,
 )
 from awscli.customizations.amplifygen3.waiter import BACKEND_FAILURE
 
@@ -186,28 +187,46 @@ _PRODUCTION_ENVIRONMENT = 'production'
 _INFERRED_NAME_SOURCES = (APP_NAME_FROM_PACKAGE_JSON, APP_NAME_FROM_DIRECTORY)
 
 
-def check_backend_auth(config_data, config_path):
+def check_backend_auth(config_data, config_path, environment=None):
     """Refuse the deploy when amplify.jsonc's ``backend.auth`` is not valid.
 
     The service reads ``backend.auth`` out of the uploaded amplify.jsonc
     and checks it only once the deployment runs, a minute or more after the
     app, its roles and the upload exist. This holds it to the same schema
     first. An absent, null or empty block is the default auth config.
+    ``env.<environment>.backend.auth``, which replaces the root block for
+    that environment, gets the same warnings but is not validated here.
+    When it is set, the root block is still validated but not warned about,
+    since it is not what this environment runs.
     """
     backend = (config_data or {}).get('backend')
     if not isinstance(backend, dict):
         return
+    env_auth = _env_backend_auth(config_data, environment)
+    _check_root_backend_auth(
+        backend, config_path, warn=not isinstance(env_auth, dict)
+    )
+    if isinstance(env_auth, dict):
+        _warn_backend_auth(
+            config_path,
+            auth_config_warnings(env_auth, default_applies=env_auth == {}),
+            block=f'env.{environment}.backend.auth',
+        )
+
+
+def _check_root_backend_auth(backend, config_path, warn=True):
+    """Refuse an invalid ``backend.auth`` and, when ``warn``, warn about a
+    valid one."""
     auth = backend.get('auth')
     if auth is None:
         # No block: the deployment keeps the environment's current auth settings.
         return
     if auth == {}:
         # An empty block resets the environment to the default auth settings.
-        sys.stderr.write(
-            f'Warning: backend.auth in {config_path} '
-            f'{app_name_warning(auth, default_applies=True)}\n'
-        )
-        sys.stderr.flush()
+        if warn:
+            _warn_backend_auth(
+                config_path, auth_config_warnings(auth, default_applies=True)
+            )
         return
     problems = auth_config_problems(auth)
     if problems:
@@ -217,10 +236,98 @@ def check_backend_auth(config_data, config_path):
             hint=f'Fix backend.auth in {config_path} and deploy again.',
             code='INVALID_AUTH_CONFIG',
         )
-    warning = app_name_warning(auth)
-    if warning:
-        sys.stderr.write(f'Warning: backend.auth in {config_path} {warning}\n')
-        sys.stderr.flush()
+    if warn:
+        _warn_backend_auth(config_path, auth_config_warnings(auth))
+
+
+# The warning for a deploy that creates a backend from an amplify.jsonc with
+# no backend.auth: the new backend starts on the default auth settings, which
+# name the app "App". A later deploy with no block keeps the environment's
+# settings, so only the first is warned about.
+NEW_BACKEND_DEFAULT_AUTH = (
+    'has no backend.auth, so the new backend uses the default auth settings '
+    'and your users see "App" on the sign-in pages and in auth email. Add a '
+    'backend.auth with an appName to set a friendly app name (recommended).'
+)
+
+
+def _new_backend_gets_default_auth(config_data, environment, app_dict):
+    """Whether this deploy creates a backend that starts on the default auth
+    settings: amplify.jsonc declares a ``backend`` and sets no ``auth`` for
+    ``environment`` (neither ``backend.auth`` nor
+    ``env.<environment>.backend.auth``), and the app (``app_dict``, None for
+    one this deploy creates) has no backend yet."""
+    config_data = config_data or {}
+    backend = config_data.get('backend')
+    if not isinstance(backend, dict) or backend.get('auth') is not None:
+        return False
+    if _env_backend_auth(config_data, environment) is not None:
+        return False
+    return app_dict is None or stored_backend_status(app_dict) is None
+
+
+# The warning for a deploy whose amplify.jsonc auth config replaces a
+# different one stored for the environment, ex: by env edit --auth-config.
+STORED_AUTH_REPLACED = (
+    'replaces the auth config stored for environment "{environment}", which '
+    'differs from it (ex: one set with env edit --auth-config). Remove the '
+    'block from amplify.jsonc to keep the stored one.'
+)
+
+
+def _stored_auth_replaced(api, app_name, environment, config_data, app_dict):
+    """The amplify.jsonc block (``backend.auth`` or
+    ``env.<environment>.backend.auth``) whose auth config this deploy puts in
+    place of a different one stored for ``environment``, or None.
+
+    Only a backend that exists can have one stored. A failure to read the
+    environment, or a stored document that is not JSON, says nothing: this
+    only decides a warning.
+    """
+    if app_dict is None or stored_backend_status(app_dict) is None:
+        return None
+    file_auth = _env_backend_auth(config_data, environment)
+    block = f'env.{environment}.backend.auth'
+    if file_auth is None:
+        backend = (config_data or {}).get('backend')
+        file_auth = backend.get('auth') if isinstance(backend, dict) else None
+        block = 'backend.auth'
+    if not isinstance(file_auth, dict):
+        return None
+    try:
+        stored_env = api.get_environment(app_name, environment) or {}
+    except Exception:
+        return None
+    stored_backend = stored_env.get('Backend')
+    stored_document = (
+        stored_backend.get('Auth')
+        if isinstance(stored_backend, dict)
+        else None
+    )
+    if not stored_document:
+        return None
+    try:
+        stored_auth = json.loads(stored_document)
+    except (TypeError, ValueError):
+        return None
+    return block if stored_auth != file_auth else None
+
+
+def _env_backend_auth(config_data, environment):
+    """``env.<environment>.backend.auth`` from amplify.jsonc, or None."""
+    env = (config_data or {}).get('env')
+    env_block = env.get(environment) if isinstance(env, dict) else None
+    env_backend = (
+        env_block.get('backend') if isinstance(env_block, dict) else None
+    )
+    return env_backend.get('auth') if isinstance(env_backend, dict) else None
+
+
+def _warn_backend_auth(config_path, warnings, block='backend.auth'):
+    """Print each of ``warnings`` about amplify.jsonc's ``block``."""
+    for warning in warnings:
+        sys.stderr.write(f'Warning: {block} in {config_path} {warning}\n')
+    sys.stderr.flush()
 
 
 def _uploads_config(prebuilt):
@@ -888,7 +995,7 @@ class DeployCommand(AmplifyBaseCommand):
         # Before anything is created, written or uploaded: a backend.auth the
         # service will refuse fails here, not after the app exists.
         if _uploads_config(parsed_args.prebuilt):
-            check_backend_auth(existing_config, config_path)
+            check_backend_auth(existing_config, config_path, environment)
         # So are the backend's email templates: a file the service would
         # refuse, or a prebuilt output that would collide with them. A
         # prebuilt .zip carries its own and is uploaded as it is.
@@ -993,6 +1100,32 @@ class DeployCommand(AmplifyBaseCommand):
         self._refuse_root_directory_mismatch(
             app_dict, app_name, root_directory
         )
+        # A new backend starts on the default auth settings, which name the
+        # app "App", when amplify.jsonc sets none for it.
+        if _uploads_config(
+            parsed_args.prebuilt
+        ) and _new_backend_gets_default_auth(
+            existing_config, environment, app_dict
+        ):
+            sys.stderr.write(
+                f'Warning: {config_path} {NEW_BACKEND_DEFAULT_AUTH}\n'
+            )
+            sys.stderr.flush()
+        # An auth config in amplify.jsonc replaces the environment's stored
+        # one, so say so when they differ.
+        replaced_block = (
+            _stored_auth_replaced(
+                api, app_name, environment, existing_config, app_dict
+            )
+            if _uploads_config(parsed_args.prebuilt)
+            else None
+        )
+        if replaced_block:
+            _warn_backend_auth(
+                config_path,
+                [STORED_AUTH_REPLACED.format(environment=environment)],
+                block=replaced_block,
+            )
 
         # Where the upload carries the config the CLI read, as amplify.jsonc
         # whatever --config called the local file (see SourceUploader): the

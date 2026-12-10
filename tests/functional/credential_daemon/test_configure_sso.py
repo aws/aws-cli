@@ -139,6 +139,7 @@ def configure_sso(
     args=(),
     client=None,
     ask=None,
+    selector=None,
 ):
     session = Session(profile=profile)
     if client is None:
@@ -175,7 +176,7 @@ def configure_sso(
     command = ConfigureSSOCommand(
         session,
         prompter=prompter,
-        selector=pick(),
+        selector=selector or pick(),
         config_writer=writer,
         sso_login=sso_login,
         storage_flow=flow,
@@ -203,6 +204,22 @@ def fail_write(section):
         real(self, new_values, config_filename)
 
     return mock.patch.object(SpyWriter, 'update_config', update_config)
+
+
+# dev's pair, for a session whose lists name it.
+DEV_ROLE = {
+    'account_id': '111111111111',
+    'account_name': 'sandbox',
+    'role_name': 'Dev',
+}
+
+
+def listings(fake):
+    return [
+        (method, params)
+        for method, params in fake.calls
+        if method in ('credential/accounts', 'credential/roles')
+    ]
 
 
 def profile_write(writer, name='admin'):
@@ -248,6 +265,29 @@ class TestNewSession:
         assert 'Using the role name "ReadOnly"\n' in out
         assert DAEMON_LINE in out
         assert ' now get' not in out
+
+    def test_a_pair_the_daemon_picked_itself_isnt_typed(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # The only account and role: the credential daemon picks them and
+        # says which, so nothing is asked, and the lines are the files
+        # flow's.
+        fake.roles = [{'account_id': '555555555555', 'role_name': 'ReadOnly'}]
+        _, rc, _, prompter, _ = configure_sso(fake)
+        assert rc == 0
+        texts = [c.args[1] for c in prompter.get_value.call_args_list]
+        assert 'SSO account ID' not in texts
+        assert 'SSO role name' not in texts
+        out = capsys.readouterr().out
+        assert (
+            'The only AWS account available to you is: 555555555555\n'
+            'Using the account ID 555555555555\n'
+            'The only role available to you is: ReadOnly\n'
+            'Using the role name "ReadOnly"\n'
+        ) in out
+        config = read_config(aws_dir)
+        assert 'sso_account_id = 555555555555' in config
+        assert 'sso_role_name = ReadOnly' in config
 
     def test_no_signs_in_with_files_and_saves_file(
         self, fake, aws_dir, browser, capsys
@@ -352,47 +392,66 @@ class TestExistingSession:
         assert ask.call_args[0][0] == NEW_SESSION_QUESTION
         assert 'credential_daemon = sso.acme' in read_config(aws_dir)
 
-    def test_a_saved_daemon_in_the_daemon_asks_for_the_account_and_role(
+    def test_a_session_in_the_daemon_picks_from_its_lists(
         self, fake, aws_dir, browser, capsys
     ):
+        # The credential daemon already has sso.acme, so signing in again
+        # asks nothing: the account and role are picked from its lists
+        # first, with the same pickers as for files.
+        fake.roles.append(DEV_ROLE)
         write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
         sso_login(fake)
         capsys.readouterr()
         ask, rc, _, prompter, _ = configure_sso(
-            fake,
-            answers={'SSO account ID': '111111111111', 'SSO role name': 'Dev'},
+            fake, selector=pick('111111111111', 'Dev')
         )
         assert rc == 0
         ask.assert_not_called()
+        assert listings(fake) == [
+            ('credential/accounts', {'credential': 'sso.acme'}),
+            (
+                'credential/roles',
+                {'credential': 'sso.acme', 'account_id': '111111111111'},
+            ),
+        ]
+        # Listed before the browser, and the pick joins allowed_roles.
+        methods = [m for m, _ in fake.calls]
+        assert methods.index('credential/roles') < max(
+            i for i, m in enumerate(methods) if m == 'credential/bootstrap'
+        )
         provider = bootstraps(fake)[1]['provider']
-        assert 'select_account_and_role' not in provider
         assert 'account_id' not in provider
         assert provider['allowed_roles'] == [
             {'account_id': '111111111111', 'role_name': 'Dev'}
         ]
         texts = [c.args[1] for c in prompter.get_value.call_args_list]
-        assert texts.index('SSO account ID') < texts.index('SSO role name')
+        assert 'SSO account ID' not in texts
+        assert 'SSO role name' not in texts
         out = capsys.readouterr().out
-        assert (
-            "The session is already in the credential daemon, which doesn't "
-            'list your AWS accounts and roles. Enter the account ID.\n'
-        ) in out
-        assert 'Enter the role name in account 111111111111.\n' in out
+        assert 'There are 3 AWS accounts available to you.\n' in out
+        assert 'Using the account ID 111111111111\n' in out
+        assert 'needs your approval' not in out
         config = read_config(aws_dir)
         assert config.count('credential_daemon = sso.acme') == 2
+        assert 'sso_role_name = Dev' in config
 
-    def test_a_typed_new_pair_needs_the_daemons_approval(
+    def test_a_pick_the_session_doesnt_serve_needs_approval(
         self, fake, aws_dir, browser, capsys
     ):
         write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
         sso_login(fake)
         before = read_config(aws_dir)
+        capsys.readouterr()
         with pytest.raises(ConfigurationError) as e:
             configure_sso(fake)
         assert 'No profile was changed.' in str(e.value)
+        assert (
+            'The credential daemon needs your approval to serve role '
+            '"ReadOnly" in account 555555555555 from this session.\n'
+        ) in capsys.readouterr().out
         assert bootstraps(fake)[1]['provider']['allowed_roles'] == [
             {'account_id': '111111111111', 'role_name': 'Dev'},
-            {'account_id': '222222222222', 'role_name': 'Admin'},
+            {'account_id': '555555555555', 'role_name': 'ReadOnly'},
         ]
         assert read_config(aws_dir) == before
 
@@ -1009,16 +1068,14 @@ class TestStopsAndFailures:
     def test_a_stopped_run_keeps_a_credential_that_was_there(
         self, fake, aws_dir, browser
     ):
+        fake.roles.append(DEV_ROLE)
         write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
         sso_login(fake)
         with pytest.raises(KeyboardInterrupt):
             configure_sso(
                 fake,
-                answers={
-                    'SSO account ID': '111111111111',
-                    'SSO role name': 'Dev',
-                    'Default client Region': KeyboardInterrupt(),
-                },
+                answers={'Default client Region': KeyboardInterrupt()},
+                selector=pick('111111111111', 'Dev'),
             )
         assert fake.credential('sso.acme') is not None
 
@@ -1111,16 +1168,15 @@ class TestStopsAndFailures:
     def test_a_failed_own_write_keeps_a_credential_that_was_there(
         self, fake, aws_dir, browser, capsys
     ):
+        # Another run made sso.acme, so this one keeps it, and says where
+        # the credentials are.
+        fake.roles.append(DEV_ROLE)
         write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
         sso_login(fake)
         capsys.readouterr()
         with fail_write('profile admin'):
             _, rc, _, _, _ = configure_sso(
-                fake,
-                answers={
-                    'SSO account ID': '111111111111',
-                    'SSO role name': 'Dev',
-                },
+                fake, selector=pick('111111111111', 'Dev')
             )
         assert rc == 1
         assert fake.credential('sso.acme') is not None
@@ -1222,32 +1278,6 @@ class TestStopsAndFailures:
             '\naws: [ERROR]: Storage is locked (INTERNAL)\n',
             255,
         )
-
-    def test_typed_values_dont_default_to_another_profiles(
-        self, fake, aws_dir, browser
-    ):
-        write_config(
-            aws_dir,
-            '''
-            [default]
-            sso_account_id = 999999999999
-            sso_role_name = Other
-            ''',
-            DEV,
-            ACME,
-            'credential_storage = daemon\n',
-        )
-        sso_login(fake, args=('--profile', 'dev'))
-        _, rc, _, prompter, _ = configure_sso(
-            fake,
-            answers={'SSO account ID': '111111111111', 'SSO role name': 'Dev'},
-        )
-        assert rc == 0
-        currents = {
-            c.args[1]: c.args[0] for c in prompter.get_value.call_args_list
-        }
-        assert currents['SSO account ID'] is None
-        assert currents['SSO role name'] is None
 
     def test_an_existing_vanity_session_sends_the_portal_url(
         self, fake, aws_dir, browser

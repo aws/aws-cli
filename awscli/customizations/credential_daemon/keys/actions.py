@@ -150,16 +150,7 @@ def _route(facts, typed):
         # but no sso_role_name, gets the same config error, rather than
         # keys written where nothing would use them.
         return Refuse(KeysErrorCode.BROKEN_POINTER, (pointer.error.message,))
-    if pointer.name is None and facts.other_source is not None:
-        # A profile that gets its credentials another way, such as
-        # role_arn with source_profile, or sso_session with an account and
-        # a role, keeps its own behavior: the keys go to the files.
-        return Upstream()
-    if facts.config_headers > 1:
-        # Two sections for one profile, such as [default] with region
-        # and [profile default] with mfa_serial: the session reads only
-        # the last, while aws configure writes to the first, so a pointer
-        # would land where nothing reads it. Files, as before.
+    if files_as_before(facts):
         return Upstream()
     if pointer.name is not None:
         return _pointer(facts, typed)
@@ -168,6 +159,22 @@ def _route(facts, typed):
     if typed.kind is TypedKind.TEMP:
         return _temporary(facts)
     return _one_key(facts, typed)
+
+
+def files_as_before(facts):
+    """Whether aws configure writes any keys for the profile whose files
+    say ``facts`` to the files as before, whatever the storage says.
+    ``aws configure set`` asks the same."""
+    if facts.pointer.name is None and facts.other_source is not None:
+        # A profile that gets its credentials another way, such as
+        # role_arn with source_profile, or sso_session with an account and
+        # a role, keeps its own behavior: the keys go to the files.
+        return True
+    # Two sections for one profile, such as [default] with region and
+    # [profile default] with mfa_serial: the session reads only the last,
+    # while aws configure writes to the first, so a pointer would land
+    # where nothing reads it. Files, as before.
+    return facts.config_headers > 1
 
 
 def _pair(facts):

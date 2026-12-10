@@ -724,6 +724,7 @@ class KeysErrorCode(enum.Enum):
     POINTER_NOT_KEYS = 'pointer_not_keys'
     POINTER_OTHER_KEYS = 'pointer_other_keys'
     TEMP_TO_DAEMON = 'temp_to_daemon'
+    SET_REFUSED = 'set_refused'
 
 
 def keys_error(error, profile_name):
@@ -1054,6 +1055,15 @@ def _keys_default_section_hidden(config_file, section):
     )
 
 
+def _keys_set_refused(profile_name):
+    return (
+        f"The {CREDENTIAL_DAEMON} doesn't support aws configure set for "
+        'access keys. To store or replace the keys for profile '
+        f"'{strip_control_characters(profile_name)}', run aws configure "
+        f'--profile {command_arg(profile_name)} or aws configure import --csv.'
+    )
+
+
 _KEYS_REFUSAL_TEXTS = {
     # The config error every tool gives for it, as is.
     KeysErrorCode.BROKEN_POINTER: str,
@@ -1064,6 +1074,7 @@ _KEYS_REFUSAL_TEXTS = {
     KeysErrorCode.POINTER_NOT_KEYS: _keys_pointer_not_keys,
     KeysErrorCode.POINTER_OTHER_KEYS: _keys_pointer_other_keys,
     KeysErrorCode.TEMP_TO_DAEMON: _keys_temp_to_daemon,
+    KeysErrorCode.SET_REFUSED: _keys_set_refused,
 }
 
 _KEYS_ERROR_TEXTS = {

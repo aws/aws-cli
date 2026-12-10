@@ -27,6 +27,7 @@ from awscli.customizations.credential_daemon.keys.actions import (
     Replace,
     Store,
     ToFiles,
+    files_as_before,
     keys_action,
     keys_mode,
 )
@@ -41,10 +42,15 @@ from awscli.customizations.credential_daemon.keys.store import (
     Removal,
     remove_cli_keys,
 )
-from awscli.customizations.credential_daemon.keys.typed import TypedKind
+from awscli.customizations.credential_daemon.keys.typed import (
+    CONFIGURE,
+    TypedKind,
+    typed_from,
+)
 from awscli.customizations.credential_daemon.messages import (
     KEYS_CHANGED_REASON,
     UNEDITABLE_SECTION_REASON,
+    KeysErrorCode,
     keys_error,
     keys_kept_error,
     keys_move_kept,
@@ -58,6 +64,7 @@ from awscli.customizations.credential_daemon.messages import (
     other_case_reason,
     pointer_not_read_reason,
     profile_subject,
+    raise_if_refused,
     reread_failed_reason,
     still_there_reason,
     two_sections_reason,
@@ -68,6 +75,7 @@ from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
+from awscli.customizations.credential_daemon.storage.decide import decide
 from awscli.customizations.credential_daemon.storage.lines import (
     KeysNote,
     keys_note,
@@ -75,8 +83,15 @@ from awscli.customizations.credential_daemon.storage.lines import (
     keys_where,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
+    credential_daemon_name,
     profile_or_default,
+    read_target,
     refuse_shadowed_write,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    CREDENTIAL_STORAGE,
+    Storage,
+    parse_storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
@@ -519,6 +534,107 @@ def _print_error(message):
 
 def _print_note(note):
     uni_print(f'{keys_note(*note)}\n', sys.stderr)
+
+
+class KeysSet:
+    """aws configure set's check for access keys on a profile in the
+    credential daemon."""
+
+    def __init__(self, session):
+        self._session = session
+
+    def refuse_in_daemon(self, profile_name, name, value):
+        """Raise ``ConfigurationError`` when setting ``name`` (one of the
+        key settings) to ``value`` on ``profile_name`` would need its keys
+        in the credential daemon."""
+        # One key at a time can't make a pair to store, and a key written to
+        # the files next to credential_daemon would never be used. For
+        # example, with [profile dev] credential_daemon = keys.dev, aws
+        # configure set aws_access_key_id AKIA... --profile dev is refused,
+        # and so it is with credential_storage = daemon and no pointer yet.
+        # A profile with no storage setting, or an invalid saved one, writes
+        # as before: aws configure set checks no storage setting's value.
+        pointer = credential_daemon_name(
+            profile_name, self._session.full_config
+        )
+        if pointer.error is not None:
+            # A credential_daemon tools refuse fails with their error, as
+            # aws configure does: keys written next to it wouldn't be used
+            # either. For example, with credential_daemon = my keys,
+            # 'The credential_daemon "my keys" in profile "dev" is not
+            # valid. ...' rather than a pointer to aws configure, which
+            # would ask for both keys and then fail the same way.
+            raise ConfigurationError(
+                keys_error(
+                    Refuse(
+                        KeysErrorCode.BROKEN_POINTER,
+                        (pointer.error.message,),
+                    ),
+                    profile_name,
+                )
+            )
+        target = read_target(self._session, profile_name)
+        decision = decide(target)
+        if pointer.name is None and _hides_saved_daemon(target, decision):
+            # decide() stops at an invalid variable before it reads the
+            # setting. For example, with credential_storage = daemon in
+            # [profile dev] and AWS_CREDENTIAL_STORAGE=deamon, the key would
+            # go to ~/.aws/credentials, unused once the typo is fixed. So
+            # it's refused with the typo, as aws configure refuses it.
+            raise_if_refused(decision)
+        if pointer.name is None and decision.storage is not Storage.DAEMON:
+            return
+        if pointer.name is None and _files_once_set(
+            self._session, profile_name, name, value
+        ):
+            # Refused only where aws configure would store the keys in the
+            # credential daemon: with no credential_daemon yet, it writes
+            # temporary keys to the files whatever the storage says, and
+            # any keys of a profile with role_arn or two sections. For
+            # example, with credential_storage = daemon in [profile dev],
+            # 'aws configure set aws_session_token tok --profile dev' writes
+            # ~/.aws/credentials [dev], as 'aws configure --profile dev'
+            # would. So do a key ID or secret typed where the keys botocore
+            # reads have a token, and an ASIA key ID. Scripts that write STS credentials
+            # this way keep working.
+            return
+        raise ConfigurationError(
+            keys_error(
+                Refuse(KeysErrorCode.SET_REFUSED, (profile_name,)),
+                profile_name,
+            )
+        )
+
+
+def _files_once_set(session, profile_name, name, value):
+    # Whether aws configure would write the keys to the files once
+    # ``name`` is set to ``value``: a profile it keeps on files
+    # (files_as_before), or temporary keys as it decides them for the same
+    # value typed (typed_from): a token under either name, an ASIA key ID,
+    # or a key typed where the section botocore reads the keys from now
+    # has a token. Each set is judged on its own, so a script that sets
+    # the secret of new STS keys before their token or key ID is refused;
+    # setting the token first works.
+    if not isinstance(value, str):
+        return False
+    if name == 'aws_security_token':
+        name = SESSION_TOKEN_KEY
+    facts = profile_keys.read(session, profile_name)
+    if files_as_before(facts):
+        return True
+    return typed_from(CONFIGURE, {name: value}, facts.key_section).temporary
+
+
+def _hides_saved_daemon(target, decision):
+    # Whether an invalid AWS_CREDENTIAL_STORAGE refused ``decision`` for a
+    # profile that saves credential_storage = daemon. Tools use the files
+    # for an SSO profile with no account and no role, whatever it saves.
+    if decision.refusal is None or target.env_raw is None:
+        return False
+    if target.saved_raw is None or target.sso_without_role_key is not None:
+        return False
+    saved = parse_storage(target.saved_raw, CREDENTIAL_STORAGE)
+    return saved is Storage.DAEMON
 
 
 class Saved:

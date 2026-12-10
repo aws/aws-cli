@@ -45,6 +45,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
+from awscli.customizations.utils import parse_sso_registration_scopes
 
 
 def answer_section(profile_name, config, kind=Kind.SESSION):
@@ -358,10 +359,7 @@ def _session_target(session, sso_session, environ):
 
 
 def _extra_scopes(session, group):
-    # The session's sso_registration_scopes beyond sso:account:access, as
-    # upstream's parse_sso_registration_scopes splits them: commas, spaces
-    # around each, empty ones dropped. The storage code never imports the
-    # sso commands, which import it.
+    # The session's sso_registration_scopes beyond sso:account:access.
     if group is None:
         return ()
     raw = (
@@ -371,11 +369,10 @@ def _extra_scopes(session, group):
     )
     if not isinstance(raw, str):
         return ()
-    scopes = (scope.strip() for scope in raw.split(','))
     return tuple(
         scope
-        for scope in scopes
-        if scope and scope != SSO_ACCOUNT_ACCESS_SCOPE
+        for scope in parse_sso_registration_scopes(raw)
+        if scope != SSO_ACCOUNT_ACCESS_SCOPE
     )
 
 

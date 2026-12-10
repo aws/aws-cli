@@ -444,10 +444,9 @@ class SignInMixin:
         else:
             self._auth_code_step(name, sso_region, port, interaction)
         picked = (settings['account_id'], settings['role_name'])
-        if provider.get('select_account_and_role'):
-            settings.update(self._select_account_and_role(interaction))
-        elif settings['account_id'] is None:
-            settings.update(self._only_account_and_role(interaction))
+        if settings['account_id'] is None:
+            # Neither the request nor a stored credential names a pair.
+            settings.update(self._resolve_pair(name, interaction))
         with self._lock:
             if self._credentials.get(name) is not before:
                 # Changed while the customer was in the browser.
@@ -474,9 +473,11 @@ class SignInMixin:
             credential = self._store_session(
                 name, KIND_SSO, None, None, stored, params
             )
+        # The pair the sign-in is stored with, whatever resolved it.
         return {
-            'name': name,
-            'expires_at': _iso(credential.session_expires_at),
+            'credential': name,
+            'account_id': credential.provider['account_id'],
+            'role_name': credential.provider['role_name'],
         }
 
     def _device_code_step(self, name, sso_region, interaction):
@@ -524,23 +525,6 @@ class SignInMixin:
                     reason=failure,
                 )
             self._browser_step(name, interaction, 'authorize_url', url=url)
-
-    def _only_account_and_role(self, interaction):
-        """The only account and role there is, else ask the client."""
-        with self._lock:
-            roles = [dict(role) for role in self.roles]
-        accounts = {role['account_id'] for role in roles}
-        if len(roles) == 1:
-            return {
-                'account_id': roles[0]['account_id'],
-                'role_name': roles[0]['role_name'],
-            }
-        interaction.notify(
-            'select_account',
-            accounts=[{'id': account} for account in sorted(accounts)],
-        )
-        interaction.answer()
-        raise DomainError('AUTH_CANCELLED', 'No account was chosen')
 
     def _check_sso_replace(self, name, params, provider):
         """Gate an SSO sign-in over ``name`` on approval, under the lock.

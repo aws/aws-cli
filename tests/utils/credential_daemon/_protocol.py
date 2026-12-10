@@ -188,6 +188,8 @@ _PARAMS = {
         'tags',
     ),
     'credential/tag': ('credential', 'set', 'unset'),
+    'credential/accounts': ('credential',),
+    'credential/roles': ('credential', 'account_id'),
     'credential/bootstrap/respond': (
         'request_id',
         'roles',

@@ -1,0 +1,92 @@
+[
+  {
+    "category": "``socialmessaging``",
+    "description": "AWS End User Messaging Social now supports WhatsApp business usernames. Use UpdateWhatsAppUsername, ListWhatsAppUsernameSuggestions, and DeleteWhatsAppUsername to set, suggest, and remove a username. GetLinkedWhatsAppBusinessAccountPhoneNumber now returns the phone number's username.",
+    "type": "api-change"
+  },
+  {
+    "category": "``interconnect``",
+    "description": "Adds the StartPartnerAvailabilitySearch, GetPartnerAvailabilitySearch, and ListPartnerAvailabilitySearches APIs, which let you find Last Mile partners that offer connectivity at a given address.",
+    "type": "api-change"
+  },
+  {
+    "category": "``s3vectors``",
+    "description": "Amazon S3 Vectors now supports server access logging, providing you detailed records of the requests made to your vector buckets.",
+    "type": "api-change"
+  },
+  {
+    "category": "``omics``",
+    "description": "Adds the manifestLogStream field to the logLocation returned by GetRun. It names the CloudWatch Logs log stream that holds the run manifest.",
+    "type": "api-change"
+  },
+  {
+    "category": "amplifygen3",
+    "description": "Give the local console that ``amplifygen3 local run`` starts a link to the app's dev server",
+    "type": "enhancement"
+  },
+  {
+    "category": "``athena``",
+    "description": "Marks the AuthToken fields returned by GetSessionEndpoint and CreatePresignedNotebookUrl as sensitive, so SDKs and the AWS CLI no longer print the session token in logs or default output.",
+    "type": "api-change"
+  },
+  {
+    "category": "``marketplace-discovery``",
+    "description": "GetOffer API now returns seller compliance documents by country, GetOfferTerms API adds payment request approval strategies to variable payment terms, and ListFulfillmentOptions API adds RTB Fabric Module, ECR Public, Data as a Service, and VPC SSE Connect fulfillment options.",
+    "type": "api-change"
+  },
+  {
+    "category": "``elbv2``",
+    "description": "This release adds support for QUIC connection ID encryption on Network Load Balancer target groups. When you create a QUIC target group, you can have your targets encrypt the server ID in QUIC connection IDs using keys that Elastic Load Balancing manages in AWS Secrets Manager.",
+    "type": "api-change"
+  },
+  {
+    "category": "``opensearch``",
+    "description": "Adds APIs to create, get, list, and cancel ingestion jobs, and to create, get, list, and delete ingestion streams, for ingesting data from Amazon S3 into Amazon OpenSearch Service.",
+    "type": "api-change"
+  },
+  {
+    "category": "``marketplace-agreement``",
+    "description": "This release adds invoiceDescription and invoiceId to the AWS Marketplace payment request APIs. Variable payment terms now return paymentRequestApprovalStrategies. GetAgreementRequestApprovalPlans returns the policySource of each buyer approval plan, and organization admins can now call it.",
+    "type": "api-change"
+  },
+  {
+    "category": "``pca-connector-ad``",
+    "description": "AWS Private CA Connector for Active Directory now supports FIPS endpoints in the AWS GovCloud (US-East) and AWS GovCloud (US-West) Regions.",
+    "type": "api-change"
+  },
+  {
+    "category": "``endusermessaging``",
+    "description": "AWS End User Messaging now supports agreements. Use ListAgreements and GetAgreement to view terms, and CreateAgreementAcceptance, GetAgreementAcceptance, ListAgreementAcceptances, UpdateAgreementAcceptance, and DeleteAgreementAcceptance to manage your acceptance.",
+    "type": "api-change"
+  },
+  {
+    "category": "amplifygen3",
+    "description": "``aws amplifygen3 migration list`` and ``aws amplifygen3 local migration list`` now flag a migration that a deploy or local apply would refuse: an applied migration whose file is missing locally, a pending file that sorts before the newest applied migration, and, for the local stack, an applied file that changed since it was applied. They no longer suggest a deploy or apply that would be refused. In ``--output json`` each migration row gains a ``drift`` field.",
+    "type": "bugfix"
+  },
+  {
+    "category": "``ec2``",
+    "description": "Adding new reserved volume parameters",
+    "type": "api-change"
+  },
+  {
+    "category": "``inspector2``",
+    "description": "Amazon Inspector adds support for AWS Lambda package and code scanning for Node.js 26.x, and code scanning for Node.js 24.x.",
+    "type": "api-change"
+  },
+  {
+    "category": "amplifygen3",
+    "description": "Fix ``amplifygen3 deployment authorize`` saying that the build starts now, or that no new deployment was started. The service sends a waiting fork pull-request event on every call, so the messages now say a waiting event is sent, and that otherwise the build starts when the event arrives. The command help and example are corrected the same way.",
+    "type": "bugfix"
+  },
+  {
+    "category": "``dsql``",
+    "description": "Adds support for point-in-time recovery (PITR) in Amazon Aurora DSQL. Create a new cluster from an existing or deleted cluster at a chosen point in time within the configured retention window of 1-35 days.",
+    "type": "api-change"
+  },
+  {
+    "category": "amplifygen3",
+    "description": "``aws amplifygen3 local db`` commands refused a role switch, such as ``SET ROLE authenticated``, without saying what to do instead. The error now says that SQL cannot act as a signed-in user and that row level security policies are tested through the Data API, as the cloud ``aws amplifygen3 db`` commands already say.",
+    "type": "bugfix"
+  }
+]

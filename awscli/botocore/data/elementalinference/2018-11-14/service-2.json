@@ -209,7 +209,8 @@
         {"shape":"ResourceNotFoundException"},
         {"shape":"InternalServerErrorException"},
         {"shape":"AccessDeniedException"},
-        {"shape":"TooManyRequestException"}
+        {"shape":"TooManyRequestException"},
+        {"shape":"ConflictException"}
       ],
       "documentation":"<p>Deletes the resource-based policy attached to the specified feed. After you delete the policy, the operation revokes the cross-account access that the policy granted. </p>",
       "idempotent":true
@@ -1545,7 +1546,9 @@
       "type":"string",
       "enum":[
         "basketball",
-        "american-football"
+        "american-football",
+        "ice-hockey",
+        "soccer"
       ]
     },
     "DeleteDictionaryRequest":{
@@ -3339,7 +3342,7 @@
       "members":{
         "sport":{
           "shape":"DataSourceSport",
-          "documentation":"<p>The sport to search for fixtures. Valid values: basketball (search for basketball fixtures), american-football (search for american-football fixtures). </p>"
+          "documentation":"<p>The sport to search for fixtures. Valid values: </p> <ul> <li> <p>basketball</p> </li> <li> <p>american-football</p> </li> <li> <p>ice-hockey</p> </li> <li> <p>soccer</p> </li> </ul>"
         },
         "startDate":{
           "shape":"FixtureDate",

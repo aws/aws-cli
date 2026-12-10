@@ -13,6 +13,25 @@
     "uid":"endusermessaging-2026-09-21"
   },
   "operations":{
+    "CreateAgreementAcceptance":{
+      "name":"CreateAgreementAcceptance",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v1/agreement-acceptances",
+        "responseCode":200
+      },
+      "input":{"shape":"CreateAgreementAcceptanceInput"},
+      "output":{"shape":"CreateAgreementAcceptanceOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"},
+        {"shape":"ServiceQuotaExceededException"}
+      ],
+      "documentation":"<p>Accepts an agreement for your account. An account has at most one agreement acceptance for each agreement, in any status. If you withdrew an acceptance, use UpdateAgreementAcceptance to accept again. If AWS revoked your acceptance, you can't create a new one.</p>"
+    },
     "CreateBrandProfile":{
       "name":"CreateBrandProfile",
       "http":{
@@ -110,6 +129,25 @@
       ],
       "documentation":"<p>Creates one or more registrations in the DRAFT state and prefills their fields from the attributes of a brand profile. This operation runs asynchronously. Use the GetJob operation to track its progress.</p>"
     },
+    "DeleteAgreementAcceptance":{
+      "name":"DeleteAgreementAcceptance",
+      "http":{
+        "method":"DELETE",
+        "requestUri":"/v1/agreement-acceptances/{acceptanceId+}",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteAgreementAcceptanceInput"},
+      "output":{"shape":"DeleteAgreementAcceptanceOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Deletes an agreement acceptance. A later CreateAgreementAcceptance returns a new ID. You can't delete an agreement acceptance while its status is REVOKED. To withdraw your acceptance but keep the record visible, use UpdateAgreementAcceptance with an acceptanceStatus of WITHDRAWN.</p>",
+      "idempotent":true
+    },
     "DeleteBrandProfile":{
       "name":"DeleteBrandProfile",
       "http":{
@@ -169,6 +207,43 @@
       ],
       "documentation":"<p>Deletes a notify code configuration. Verifications that are already in progress are not affected, because they capture the policy at the time that the passcode was sent.</p>",
       "idempotent":true
+    },
+    "GetAgreement":{
+      "name":"GetAgreement",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v1/agreements/{agreementName}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetAgreementInput"},
+      "output":{"shape":"GetAgreementOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Retrieves an agreement, including a presigned URL for its document. If the agreement name or version doesn't exist, the operation returns a ValidationException. The operation also returns agreements that aren't active, so that you can preview upcoming features.</p>",
+      "readonly":true
+    },
+    "GetAgreementAcceptance":{
+      "name":"GetAgreementAcceptance",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v1/agreement-acceptances/{acceptanceId+}",
+        "responseCode":200
+      },
+      "input":{"shape":"GetAgreementAcceptanceInput"},
+      "output":{"shape":"GetAgreementAcceptanceOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Retrieves an agreement acceptance.</p>",
+      "readonly":true
     },
     "GetBrandProfile":{
       "name":"GetBrandProfile",
@@ -244,6 +319,42 @@
         {"shape":"InternalServerException"}
       ],
       "documentation":"<p>Retrieves a notify code configuration.</p>",
+      "readonly":true
+    },
+    "ListAgreementAcceptances":{
+      "name":"ListAgreementAcceptances",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v1/agreement-acceptances/list",
+        "responseCode":200
+      },
+      "input":{"shape":"ListAgreementAcceptancesInput"},
+      "output":{"shape":"ListAgreementAcceptancesOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Retrieves a paginated list of the agreement acceptances in your account. The response doesn't include the agreements. Use the nextToken parameter to retrieve additional results. You can filter by the agreementName and acceptanceStatus names.</p>",
+      "readonly":true
+    },
+    "ListAgreements":{
+      "name":"ListAgreements",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v1/agreements/list",
+        "responseCode":200
+      },
+      "input":{"shape":"ListAgreementsInput"},
+      "output":{"shape":"ListAgreementsOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"InternalServerException"}
+      ],
+      "documentation":"<p>Retrieves a paginated list of agreements. The response doesn't include the agreementUrl of each agreement. To retrieve the document, use GetAgreement. Use the nextToken parameter to retrieve additional results. You can filter by the agreementName and agreementStatus names.</p>",
       "readonly":true
     },
     "ListBrandProfileAttributes":{
@@ -415,6 +526,26 @@
       "documentation":"<p>Removes the specified tags from a resource.</p>",
       "idempotent":true
     },
+    "UpdateAgreementAcceptance":{
+      "name":"UpdateAgreementAcceptance",
+      "http":{
+        "method":"PUT",
+        "requestUri":"/v1/agreement-acceptances/{acceptanceId+}",
+        "responseCode":200
+      },
+      "input":{"shape":"UpdateAgreementAcceptanceInput"},
+      "output":{"shape":"UpdateAgreementAcceptanceOutput"},
+      "errors":[
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Withdraws an agreement acceptance, accepts again after a withdrawal, or accepts the latest version of the agreement. You can't update an agreement acceptance while its status is REVOKED.</p>",
+      "idempotent":true
+    },
     "UpdateBrandProfile":{
       "name":"UpdateBrandProfile",
       "http":{
@@ -532,6 +663,20 @@
     }
   },
   "shapes":{
+    "AcceptanceIdOrArn":{
+      "type":"string",
+      "max":256,
+      "min":1,
+      "pattern":"[A-Za-z0-9_:/-]+"
+    },
+    "AcceptanceStatus":{
+      "type":"string",
+      "enum":[
+        "ACCEPTED",
+        "WITHDRAWN",
+        "REVOKED"
+      ]
+    },
     "AccessDeniedException":{
       "type":"structure",
       "required":["message"],
@@ -545,19 +690,167 @@
       },
       "exception":true
     },
+    "Agreement":{
+      "type":"structure",
+      "required":[
+        "agreementName",
+        "agreementVersion",
+        "agreementStatus"
+      ],
+      "members":{
+        "agreementName":{
+          "shape":"AgreementName",
+          "documentation":"<p>The name of the agreement.</p>"
+        },
+        "agreementVersion":{
+          "shape":"AgreementVersion",
+          "documentation":"<p>The version of the agreement.</p>"
+        },
+        "agreementUrl":{
+          "shape":"AgreementUrl",
+          "documentation":"<p>A presigned URL for the agreement document. The URL expires after 1 hour. The response includes it only when you request the document, for example with GetAgreement.</p>"
+        },
+        "agreementStatus":{
+          "shape":"AgreementStatus",
+          "documentation":"<p>The status of the agreement: ACTIVE, INACTIVE, or ARCHIVED.</p>"
+        },
+        "archivedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the agreement was archived.</p>"
+        },
+        "effectiveAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the agreement takes effect.</p>"
+        },
+        "expiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the agreement expires.</p>"
+        }
+      },
+      "documentation":"<p>Describes an agreement, such as the terms for a feature.</p>"
+    },
+    "AgreementAcceptance":{
+      "type":"structure",
+      "required":[
+        "acceptanceId",
+        "acceptanceArn",
+        "accountId",
+        "acceptanceStatus",
+        "agreementName",
+        "acceptedAgreementVersion",
+        "createdAt"
+      ],
+      "members":{
+        "acceptanceId":{
+          "shape":"AcceptanceIdOrArn",
+          "documentation":"<p>The unique identifier of the agreement acceptance.</p>"
+        },
+        "acceptanceArn":{
+          "shape":"AmazonResourceName",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the agreement acceptance.</p>"
+        },
+        "accountId":{
+          "shape":"AwsAccountId",
+          "documentation":"<p>The ID of the AWS account that accepted the agreement.</p>"
+        },
+        "homeRegion":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The AWS Region where you created the agreement acceptance. Call GetAgreementAcceptance, UpdateAgreementAcceptance, and DeleteAgreementAcceptance for it in this Region.</p>"
+        },
+        "acceptanceStatus":{
+          "shape":"AcceptanceStatus",
+          "documentation":"<p>The status of the agreement acceptance: ACCEPTED, WITHDRAWN, or REVOKED. Only AWS sets the REVOKED status.</p>"
+        },
+        "agreementName":{
+          "shape":"AgreementName",
+          "documentation":"<p>The name of the agreement that was accepted.</p>"
+        },
+        "acceptedAgreementVersion":{
+          "shape":"AgreementVersion",
+          "documentation":"<p>The version of the agreement that was accepted.</p>"
+        },
+        "agreement":{
+          "shape":"Agreement",
+          "documentation":"<p>The agreement that was accepted. The response includes it only when you request it.</p>"
+        },
+        "createdAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the agreement acceptance was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the agreement acceptance was last updated.</p>"
+        },
+        "tags":{
+          "shape":"TagList",
+          "documentation":"<p>An array of key and value pair tags that you associate with the agreement acceptance.</p>"
+        }
+      },
+      "documentation":"<p>Describes an agreement that your account accepted, and the version that you accepted.</p>"
+    },
+    "AgreementAcceptanceList":{
+      "type":"list",
+      "member":{"shape":"AgreementAcceptance"},
+      "max":100,
+      "min":0
+    },
+    "AgreementList":{
+      "type":"list",
+      "member":{"shape":"Agreement"},
+      "max":100,
+      "min":0
+    },
+    "AgreementName":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"[A-Za-z0-9][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*"
+    },
+    "AgreementStatus":{
+      "type":"string",
+      "enum":[
+        "ACTIVE",
+        "INACTIVE",
+        "ARCHIVED"
+      ]
+    },
+    "AgreementUrl":{
+      "type":"string",
+      "max":4096,
+      "min":1,
+      "sensitive":true
+    },
+    "AgreementVersion":{
+      "type":"string",
+      "max":32,
+      "min":1,
+      "pattern":"[A-Za-z0-9][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*"
+    },
     "AmazonResourceName":{
       "type":"string",
-      "documentation":"<p>Amazon Resource Name.</p>",
+      "documentation":"<p>An Amazon Resource Name (ARN).</p>",
       "max":256,
       "min":20,
       "pattern":"arn:[A-Za-z0-9_:/-]+"
     },
     "AttachmentBody":{
       "type":"blob",
-      "documentation":"<p>Attachment Body</p>",
+      "documentation":"<p>The content of an attachment, up to 5 MiB.</p>",
       "max":5242880,
       "min":1,
       "sensitive":true
+    },
+    "AwsAccountId":{
+      "type":"string",
+      "max":12,
+      "min":12,
+      "pattern":"[0-9]{12}"
+    },
+    "AwsRegion":{
+      "type":"string",
+      "max":32,
+      "min":1,
+      "pattern":"[a-z0-9-]+"
     },
     "Blob":{"type":"blob"},
     "Boolean":{
@@ -566,13 +859,13 @@
     },
     "BrandProfileAttributeCategory":{
       "type":"string",
-      "documentation":"<p>Category for the attribute. Validated against supported values at runtime (see FoodCourtConstants).</p>",
+      "documentation":"<p>The category of the attribute. Specify one of the supported category values.</p>",
       "max":64,
       "min":1
     },
     "BrandProfileAttributeDescription":{
       "type":"string",
-      "documentation":"<p>Attribute description.</p>",
+      "documentation":"<p>A description of the attribute.</p>",
       "max":1024,
       "min":0,
       "sensitive":true
@@ -619,7 +912,7 @@
     },
     "BrandProfileAttributeName":{
       "type":"string",
-      "documentation":"<p>Customer-provided attribute name (unique per brand profile). Alphanumeric, underscore, hyphen, and space only.</p>",
+      "documentation":"<p>The name of the attribute. The name is unique within a brand profile and can contain alphanumeric characters, underscores, hyphens, and spaces.</p>",
       "max":256,
       "min":1,
       "pattern":"[A-Za-z0-9_ -]*[A-Za-z0-9_-][A-Za-z0-9_ -]*",
@@ -697,7 +990,7 @@
     },
     "BrandProfileAttributeType":{
       "type":"string",
-      "documentation":"<p>Type of brand profile attribute. Drives whether a value is inline (TEXT) or referenced via a presigned media upload URL.</p>",
+      "documentation":"<p>The type of the attribute. A TEXT attribute holds its value directly. Other types, such as images and documents, reference media that you upload, and the response returns a presigned URL for the media.</p>",
       "enum":[
         "TEXT",
         "IMAGE",
@@ -706,14 +999,14 @@
     },
     "BrandProfileAttributeValue":{
       "type":"string",
-      "documentation":"<p>Attribute value for TEXT type.</p>",
+      "documentation":"<p>The value of a TEXT attribute.</p>",
       "max":4096,
       "min":0,
       "sensitive":true
     },
     "BrandProfileIdOrArn":{
       "type":"string",
-      "documentation":"<p>System-generated brand profile identifier or full ARN. Accepts either a bare ID (e.g., &quot;bp-abc12345678901234&quot;) or a full ARN (e.g., &quot;arn:aws:end-user-messaging:us-east-1:123456789012:brand-profile/bp-abc12345678901234&quot;). SDKs handle percent-encoding of ARN characters in path parameters transparently.</p>",
+      "documentation":"<p>The unique identifier of a brand profile, or its Amazon Resource Name (ARN). You can specify one of the following:</p> <ul> <li> <p>The bare ID, for example bp-abc12345678901234</p> </li> <li> <p>The full ARN, for example arn:aws:end-user-messaging:aa-example-2:111122223333:brand-profile/bp-abc12345678901234</p> </li> </ul>",
       "max":256,
       "min":1,
       "pattern":"[A-Za-z0-9_:/-]+"
@@ -769,7 +1062,7 @@
     },
     "BrandProfileName":{
       "type":"string",
-      "documentation":"<p>Customer-provided brand profile name. Alphanumeric, underscore, hyphen, and space only.</p>",
+      "documentation":"<p>The name of the brand profile. The name can contain alphanumeric characters, underscores, hyphens, and spaces.</p>",
       "max":64,
       "min":1,
       "pattern":"[A-Za-z0-9_ -]*[A-Za-z0-9_-][A-Za-z0-9_ -]*"
@@ -798,7 +1091,7 @@
     },
     "ClientToken":{
       "type":"string",
-      "documentation":"<p>Idempotency token for safe retries on Create operations.</p>",
+      "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
       "max":128,
       "min":1,
       "pattern":"[\\x21-\\x7E]+",
@@ -828,14 +1121,14 @@
     },
     "CodeLength":{
       "type":"integer",
-      "documentation":"<p>OTP code length (4-8 characters).</p>",
+      "documentation":"<p>The number of characters in a verification code.</p>",
       "box":true,
       "max":8,
       "min":4
     },
     "CodeType":{
       "type":"string",
-      "documentation":"<p>OTP character alphabet used by a NotifyCodeConfiguration.</p>",
+      "documentation":"<p>The characters that a verification code can contain.</p>",
       "enum":[
         "NUMERIC",
         "ALPHA",
@@ -844,7 +1137,7 @@
     },
     "ConfigurationSetName":{
       "type":"string",
-      "documentation":"<p>Configuration set name used to control event delivery for the verification message.</p>",
+      "documentation":"<p>The name of the configuration set that controls event delivery for the verification message.</p>",
       "max":256,
       "min":1,
       "pattern":"[A-Za-z0-9_-]+"
@@ -872,7 +1165,7 @@
     },
     "ContextKey":{
       "type":"string",
-      "documentation":"<p>Caller-supplied context propagated to delivery events for this verification.</p>",
+      "documentation":"<p>A key in the context that you supply. The service passes the context through to the delivery events for the verification.</p>",
       "max":100,
       "min":1,
       "pattern":"\\S+",
@@ -882,17 +1175,41 @@
       "type":"map",
       "key":{"shape":"ContextKey"},
       "value":{"shape":"ContextValue"},
-      "documentation":"<p>Caller-supplied context map propagated to delivery events for this verification.</p>",
+      "documentation":"<p>A map of keys and values that you supply. The service passes the context through to the delivery events for the verification.</p>",
       "max":5,
       "min":0
     },
     "ContextValue":{
       "type":"string",
-      "documentation":"<p>Caller-supplied context value. Blank space is not allowed at the front or end.</p>",
+      "documentation":"<p>A value in the context that you supply. The value can't start or end with a space.</p>",
       "max":800,
       "min":1,
       "pattern":"\\S(?:[\\s\\S]*\\S)?",
       "sensitive":true
+    },
+    "CreateAgreementAcceptanceInput":{
+      "type":"structure",
+      "required":["agreementName"],
+      "members":{
+        "agreementName":{
+          "shape":"AgreementName",
+          "documentation":"<p>The name of the agreement to accept.</p>"
+        },
+        "tags":{
+          "shape":"TagList",
+          "documentation":"<p>An array of key and value pair tags that you associate with the agreement acceptance.</p>"
+        }
+      }
+    },
+    "CreateAgreementAcceptanceOutput":{
+      "type":"structure",
+      "required":["agreementAcceptance"],
+      "members":{
+        "agreementAcceptance":{
+          "shape":"AgreementAcceptance",
+          "documentation":"<p>The agreement acceptance that you created. The acceptance includes the agreement, so you can see the terms that you accepted.</p>"
+        }
+      }
     },
     "CreateBrandProfileAttributesInput":{
       "type":"structure",
@@ -1117,6 +1434,22 @@
         }
       }
     },
+    "DeleteAgreementAcceptanceInput":{
+      "type":"structure",
+      "required":["acceptanceId"],
+      "members":{
+        "acceptanceId":{
+          "shape":"AcceptanceIdOrArn",
+          "documentation":"<p>The unique identifier of the agreement acceptance. You can specify one of the following:</p> <ul> <li> <p>The bare ID</p> </li> <li> <p>The full Amazon Resource Name (ARN)</p> </li> </ul>",
+          "location":"uri",
+          "locationName":"acceptanceId"
+        }
+      }
+    },
+    "DeleteAgreementAcceptanceOutput":{
+      "type":"structure",
+      "members":{}
+    },
     "DeleteBrandProfileAttributeInput":{
       "type":"structure",
       "required":[
@@ -1202,14 +1535,14 @@
     },
     "DestinationCountryParameterKey":{
       "type":"string",
-      "documentation":"<p>Key of a <code>DestinationCountryParameters</code> map entry. Up to 64 non-whitespace characters.</p>",
+      "documentation":"<p>The key of a destination country parameter.</p>",
       "max":64,
       "min":1,
       "pattern":"\\S+"
     },
     "DestinationCountryParameterValue":{
       "type":"string",
-      "documentation":"<p>Value of a <code>DestinationCountryParameters</code> map entry. Up to 64 non-whitespace characters.</p>",
+      "documentation":"<p>The value of a destination country parameter.</p>",
       "max":64,
       "min":1,
       "pattern":"\\S+",
@@ -1219,17 +1552,114 @@
       "type":"map",
       "key":{"shape":"DestinationCountryParameterKey"},
       "value":{"shape":"DestinationCountryParameterValue"},
-      "documentation":"<p>Country-specific OTP delivery parameters as a map of destination-country-parameter keys to values.</p>",
+      "documentation":"<p>Country-specific delivery parameters for the verification message, as a map of parameter keys to values.</p>",
       "max":10,
       "min":1
     },
     "DestinationIdentity":{
       "type":"string",
-      "documentation":"<p>Recipient identifier. E.164 phone number for TEXT/VOICE, WhatsApp address for WHATSAPP.</p>",
+      "documentation":"<p>The recipient of the message. For the TEXT and VOICE channels, specify an E.164 phone number. For the WHATSAPP channel, specify a WhatsApp address.</p>",
       "max":20,
       "min":1,
       "pattern":"[\\x21-\\x22\\x24-\\x7E]+",
       "sensitive":true
+    },
+    "Filter":{
+      "type":"structure",
+      "required":[
+        "name",
+        "values"
+      ],
+      "members":{
+        "name":{
+          "shape":"FilterName",
+          "documentation":"<p>The name of the filter. Each list operation documents the names that it supports.</p>"
+        },
+        "values":{
+          "shape":"FilterValueList",
+          "documentation":"<p>The values to filter on.</p>"
+        }
+      },
+      "documentation":"<p>A filter to apply to a list operation.</p>"
+    },
+    "FilterList":{
+      "type":"list",
+      "member":{"shape":"Filter"},
+      "max":10,
+      "min":0
+    },
+    "FilterName":{
+      "type":"string",
+      "max":128,
+      "min":1,
+      "pattern":"[A-Za-z0-9._-]+"
+    },
+    "FilterValue":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
+    "FilterValueList":{
+      "type":"list",
+      "member":{"shape":"FilterValue"},
+      "max":20,
+      "min":1
+    },
+    "GetAgreementAcceptanceInput":{
+      "type":"structure",
+      "required":["acceptanceId"],
+      "members":{
+        "acceptanceId":{
+          "shape":"AcceptanceIdOrArn",
+          "documentation":"<p>The unique identifier of the agreement acceptance. You can specify one of the following:</p> <ul> <li> <p>The bare ID</p> </li> <li> <p>The full Amazon Resource Name (ARN)</p> </li> </ul>",
+          "location":"uri",
+          "locationName":"acceptanceId"
+        },
+        "includeAgreement":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether to include the agreement, with a presigned URL for its document, in the response. The default is false.</p>",
+          "location":"querystring",
+          "locationName":"includeAgreement"
+        }
+      }
+    },
+    "GetAgreementAcceptanceOutput":{
+      "type":"structure",
+      "required":["agreementAcceptance"],
+      "members":{
+        "agreementAcceptance":{
+          "shape":"AgreementAcceptance",
+          "documentation":"<p>The agreement acceptance.</p>"
+        }
+      }
+    },
+    "GetAgreementInput":{
+      "type":"structure",
+      "required":["agreementName"],
+      "members":{
+        "agreementName":{
+          "shape":"AgreementName",
+          "documentation":"<p>The name of the agreement.</p>",
+          "location":"uri",
+          "locationName":"agreementName"
+        },
+        "agreementVersion":{
+          "shape":"AgreementVersion",
+          "documentation":"<p>The version of the agreement. The default is the latest version.</p>",
+          "location":"querystring",
+          "locationName":"agreementVersion"
+        }
+      }
+    },
+    "GetAgreementOutput":{
+      "type":"structure",
+      "required":["agreement"],
+      "members":{
+        "agreement":{
+          "shape":"Agreement",
+          "documentation":"<p>The agreement.</p>"
+        }
+      }
     },
     "GetBrandProfileAttributeInput":{
       "type":"structure",
@@ -1393,7 +1823,7 @@
     },
     "InlineTemplateBody":{
       "type":"string",
-      "documentation":"<p>Freeform OTP template body. Must contain at least one non-whitespace character.</p>",
+      "documentation":"<p>The body of a message template that you provide directly. The body must include the {{code}} placeholder and at least one character that isn't whitespace.</p>",
       "max":6000,
       "min":1,
       "pattern":"[\\s\\S]*\\S[\\s\\S]*",
@@ -1462,30 +1892,30 @@
           "documentation":"<p>The resources that were created or updated by the job.</p>"
         }
       },
-      "documentation":"<p>Information about an async job tracked by the service. GetJob returns the full <code>Job</code>, which may grow detail-only fields that are not part of the <code>JobSummary</code> list view.</p>"
+      "documentation":"<p>Describes an asynchronous job that the service tracks. GetJob returns all of the details of a job.</p>"
     },
     "JobErrorCode":{
       "type":"string",
-      "documentation":"<p>Machine-readable code identifying why a job failed.</p>",
+      "documentation":"<p>A code that identifies why the job failed.</p>",
       "max":128,
       "min":1
     },
     "JobErrorMessage":{
       "type":"string",
-      "documentation":"<p>Human-readable description of why a job failed.</p>",
+      "documentation":"<p>A description of why the job failed.</p>",
       "max":2048,
       "min":1
     },
     "JobId":{
       "type":"string",
-      "documentation":"<p>System-generated unique identifier for tracking async operations.</p>",
+      "documentation":"<p>The unique identifier of an asynchronous job. Check the job status with GetJob.</p>",
       "max":64,
       "min":1,
       "pattern":"[A-Za-z0-9_-]+"
     },
     "JobOperationType":{
       "type":"string",
-      "documentation":"<p>The type of mutating operation that created the job.</p>",
+      "documentation":"<p>The type of operation that created the job.</p>",
       "max":128,
       "min":1
     },
@@ -1514,14 +1944,14 @@
     },
     "JobResourceId":{
       "type":"string",
-      "documentation":"<p>Identifier of a resource created or updated by a job (registration ID or brand profile ID). This is a distinct type from BrandProfileIdOrArn and RegistrationIdOrArn because:</p> <ol> <li>It represents the <em>result</em> of a job, not an <em>input</em> identifier</li> <li>Jobs can produce different resource types, so this is intentionally generic</li> <li>Semantic clarity: callers see &quot;JobResourceId&quot; and understand it came from a job</li> </ol>",
+      "documentation":"<p>The identifier of a resource that the job created or updated, such as a registration ID or a brand profile ID.</p>",
       "max":256,
       "min":1,
       "pattern":"[A-Za-z0-9_:/-]+"
     },
     "JobResourceIdentifier":{
       "type":"string",
-      "documentation":"<p>Resource identifier echoed back in job results. Can be a registration type, registration ID, or other request-specific identifier.</p>",
+      "documentation":"<p>The identifier from your request that the job is processing. Depending on the operation, it is a registration type, a registration ID, or another identifier from the request.</p>",
       "max":256,
       "min":1,
       "pattern":"[\\S]+"
@@ -1529,13 +1959,13 @@
     "JobResourceList":{
       "type":"list",
       "member":{"shape":"JobResource"},
-      "documentation":"<p>List of job resources.</p>",
+      "documentation":"<p>The resources that the job created or updated.</p>",
       "max":10,
       "min":1
     },
     "JobResourceType":{
       "type":"string",
-      "documentation":"<p>Type of resource associated with a job.</p>",
+      "documentation":"<p>The type of a resource that the job created or updated.</p>",
       "enum":[
         "REGISTRATION",
         "BRAND_PROFILE"
@@ -1562,13 +1992,13 @@
     "JobResults":{
       "type":"list",
       "member":{"shape":"JobResult"},
-      "documentation":"<p>List of job results.</p>",
+      "documentation":"<p>Describes the asynchronous jobs that the operation started. Each result pairs a job ID with the identifier of the resource that the job processes.</p>",
       "max":10,
       "min":1
     },
     "JobStatus":{
       "type":"string",
-      "documentation":"<p>Processing status of an async job.</p>",
+      "documentation":"<p>The processing status of an asynchronous job.</p>",
       "enum":[
         "SUCCESS",
         "PROCESSING",
@@ -1632,10 +2062,72 @@
     },
     "LanguageCode":{
       "type":"string",
-      "documentation":"<p>BCP-47 language code for template rendering.</p>",
+      "documentation":"<p>A BCP 47 language code that renders a message template.</p>",
       "max":35,
       "min":2,
       "pattern":"\\S+"
+    },
+    "ListAgreementAcceptancesInput":{
+      "type":"structure",
+      "members":{
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return for each page. The default and the maximum are 100.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token to retrieve the next page of results. Specify the nextToken value that a previous response returned.</p>"
+        },
+        "filters":{
+          "shape":"FilterList",
+          "documentation":"<p>The filters to apply to the list. The supported filter names are agreementName and acceptanceStatus.</p>"
+        }
+      }
+    },
+    "ListAgreementAcceptancesOutput":{
+      "type":"structure",
+      "required":["agreementAcceptances"],
+      "members":{
+        "agreementAcceptances":{
+          "shape":"AgreementAcceptanceList",
+          "documentation":"<p>The agreement acceptances in your account.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token to retrieve the next page of results. This value is returned when more results are available, and is null when there are no more results to return.</p>"
+        }
+      }
+    },
+    "ListAgreementsInput":{
+      "type":"structure",
+      "members":{
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return for each page. The default and the maximum are 100.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token to retrieve the next page of results. Specify the nextToken value that a previous response returned.</p>"
+        },
+        "filters":{
+          "shape":"FilterList",
+          "documentation":"<p>The filters to apply to the list. The supported filter names are agreementName and agreementStatus.</p>"
+        }
+      }
+    },
+    "ListAgreementsOutput":{
+      "type":"structure",
+      "required":["agreements"],
+      "members":{
+        "agreements":{
+          "shape":"AgreementList",
+          "documentation":"<p>The agreements.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token to retrieve the next page of results. This value is returned when more results are available, and is null when there are no more results to return.</p>"
+        }
+      }
     },
     "ListBrandProfileAttributesInput":{
       "type":"structure",
@@ -1851,42 +2343,42 @@
     },
     "MaxResults":{
       "type":"integer",
-      "documentation":"<p>Maximum number of results to return on a paginated operation.</p>",
+      "documentation":"<p>The maximum number of results to return for each page. The default and the maximum are 100.</p>",
       "box":true,
       "max":100,
       "min":1
     },
     "MaxVerificationAttempts":{
       "type":"integer",
-      "documentation":"<p>Maximum number of verification attempts allowed (1-5).</p>",
+      "documentation":"<p>The maximum number of attempts to validate a verification code.</p>",
       "box":true,
       "max":5,
       "min":1
     },
     "MediaDownloadUrl":{
       "type":"string",
-      "documentation":"<p>Presigned S3 GET URL for downloading attribute media. Marked <code>@sensitive</code> because the URL carries a SigV4 signature that grants object-read for the expiry window (1 hour). Without this trait the value would land in generated SDK <code>Debug</code> output and from there into log retention.</p>",
+      "documentation":"<p>A presigned URL that you can use to download the media of an attribute. The URL expires after 1 hour.</p>",
       "max":4096,
       "min":1,
       "sensitive":true
     },
     "MessageId":{
       "type":"string",
-      "documentation":"<p>Service-generated message id for the OTP delivery message.</p>",
+      "documentation":"<p>The unique identifier of the message that delivered the verification code.</p>",
       "max":256,
       "min":1,
       "pattern":"[A-Za-z0-9_:/-]+"
     },
     "NextToken":{
       "type":"string",
-      "documentation":"<p>Opaque pagination token.</p>",
+      "documentation":"<p>The token to retrieve the next page of results.</p>",
       "max":2048,
       "min":1,
       "pattern":".+"
     },
     "NotifyChannel":{
       "type":"string",
-      "documentation":"<p>Channel used to deliver an OTP to the end user.</p>",
+      "documentation":"<p>The channel that delivers a verification code to the recipient.</p>",
       "enum":[
         "TEXT",
         "VOICE",
@@ -1941,14 +2433,14 @@
     },
     "NotifyCodeConfigurationId":{
       "type":"string",
-      "documentation":"<p>Bare system-generated NotifyCodeConfiguration identifier (output-only). Always a bare id, never an ARN — the ARN is carried separately by <code>NotifyCodeConfiguration$notifyCodeConfigurationArn</code>. Identifiers are opaque tokens; clients must not assume a specific length or format.</p>",
+      "documentation":"<p>The unique identifier of a notify code configuration. This is the bare ID, not an ARN. Treat identifiers as opaque values and don't assume a length or format.</p>",
       "max":64,
       "min":1,
       "pattern":"[A-Za-z0-9_-]+"
     },
     "NotifyCodeConfigurationIdOrArn":{
       "type":"string",
-      "documentation":"<p>System-generated NotifyCodeConfiguration identifier or full ARN. Accepts either a bare id or a full ARN (e.g., &quot;arn:aws:end-user-messaging:us-east-1:123456789012:notify-code-configuration/<id>&quot;). Identifiers are opaque tokens; clients must not assume a specific length or format. SDKs handle percent-encoding of ARN characters in path parameters transparently.</p>",
+      "documentation":"<p>The unique identifier of a notify code configuration. You can specify one of the following:</p> <ul> <li> <p>The bare ID</p> </li> <li> <p>The full Amazon Resource Name (ARN)</p> </li> </ul> <p>Treat identifiers as opaque values and don't assume a length or format.</p>",
       "max":256,
       "min":1,
       "pattern":"[A-Za-z0-9_:/-]+"
@@ -1959,7 +2451,7 @@
     },
     "NotifyCodeConfigurationName":{
       "type":"string",
-      "documentation":"<p>Customer-provided NotifyCodeConfiguration display name. Alphanumeric, underscore, hyphen, and space only.</p>",
+      "documentation":"<p>The name of the notify code configuration. The name can contain alphanumeric characters, underscores, hyphens, and spaces.</p>",
       "max":64,
       "min":1,
       "pattern":"[A-Za-z0-9_ -]*[A-Za-z0-9_-][A-Za-z0-9_ -]*"
@@ -1980,14 +2472,14 @@
     },
     "NotifyTemplateId":{
       "type":"string",
-      "documentation":"<p>Pre-approved SMS / Voice notify template identifier.</p>",
+      "documentation":"<p>The identifier of a pre-approved SMS or voice notify template.</p>",
       "max":256,
       "min":1,
       "pattern":"[A-Za-z0-9_-]+"
     },
     "OnAttributeConflict":{
       "type":"string",
-      "documentation":"<p>Strategy for merging registration data into brand profile attributes.</p>",
+      "documentation":"<p>Specifies how to resolve a conflict between a value in a registration and an existing value in a brand profile attribute.</p>",
       "enum":[
         "REPLACE",
         "PRESERVE"
@@ -1995,14 +2487,14 @@
     },
     "OriginationIdentity":{
       "type":"string",
-      "documentation":"<p>Sender identifier. Phone number ARN, sender ID, or pool ARN owned by the caller's account.</p>",
+      "documentation":"<p>The identity that sends the message. You can specify one of the following:</p> <ul> <li> <p>A phone number ARN</p> </li> <li> <p>A pool ARN in your account</p> </li> <li> <p>A sender ID</p> </li> </ul>",
       "max":256,
       "min":1,
       "pattern":"[A-Za-z0-9_:/+-]+"
     },
     "ReferenceId":{
       "type":"string",
-      "documentation":"<p>Caller-supplied reference id used to bind a Send to a subsequent Validate request.</p>",
+      "documentation":"<p>An identifier that you supply to link a send request to a later validate request.</p>",
       "max":256,
       "min":1,
       "pattern":"[A-Za-z0-9_-]+"
@@ -2043,7 +2535,7 @@
     },
     "RegistrationId":{
       "type":"string",
-      "documentation":"<p>Bare registration identifier (output-only). Always a bare ID, never an ARN.</p>",
+      "documentation":"<p>The unique identifier of a registration. This is the bare ID, not an ARN.</p>",
       "max":256,
       "min":1,
       "pattern":"[A-Za-z0-9_-]+"
@@ -2056,14 +2548,14 @@
     },
     "RegistrationIdOrArn":{
       "type":"string",
-      "documentation":"<p>Registration identifier or ARN.</p>",
+      "documentation":"<p>The unique identifier of a registration. You can specify one of the following:</p> <ul> <li> <p>The bare ID</p> </li> <li> <p>The full Amazon Resource Name (ARN)</p> </li> </ul>",
       "max":256,
       "min":1,
       "pattern":"[A-Za-z0-9_:/-]+"
     },
     "RegistrationType":{
       "type":"string",
-      "documentation":"<p>Registration type identifier (e.g., US_TOLL_FREE_REGISTRATION, SENDER_ID).</p>",
+      "documentation":"<p>The type of a registration, for example US_TOLL_FREE_REGISTRATION or SENDER_ID.</p>",
       "max":64,
       "min":1,
       "pattern":"[A-Za-z0-9_]+"
@@ -2173,7 +2665,7 @@
     },
     "Status":{
       "type":"string",
-      "documentation":"<p>Brand profile lifecycle status. Exposed on brand profile API responses (Get, List, Create, Update).</p>",
+      "documentation":"<p>The lifecycle status of a brand profile.</p>",
       "enum":[
         "ACTIVE",
         "BLOCKED",
@@ -2203,7 +2695,7 @@
     },
     "TagKey":{
       "type":"string",
-      "documentation":"<p>The key of the tag. Tag keys are case-sensitive and must be unique per resource.</p>",
+      "documentation":"<p>The key of the tag. Tag keys are case sensitive.</p>",
       "max":128,
       "min":1,
       "pattern":".+"
@@ -2245,7 +2737,7 @@
     },
     "TagValue":{
       "type":"string",
-      "documentation":"<p>The value of the tag associated with the tag key. May be an empty string.</p>",
+      "documentation":"<p>The value of the tag associated with the tag key.</p>",
       "max":256,
       "min":0,
       "pattern":".*"
@@ -2308,6 +2800,36 @@
     "UntagResourceOutput":{
       "type":"structure",
       "members":{}
+    },
+    "UpdateAgreementAcceptanceInput":{
+      "type":"structure",
+      "required":["acceptanceId"],
+      "members":{
+        "acceptanceId":{
+          "shape":"AcceptanceIdOrArn",
+          "documentation":"<p>The unique identifier of the agreement acceptance. You can specify one of the following:</p> <ul> <li> <p>The bare ID</p> </li> <li> <p>The full Amazon Resource Name (ARN)</p> </li> </ul>",
+          "location":"uri",
+          "locationName":"acceptanceId"
+        },
+        "acceptanceStatus":{
+          "shape":"AcceptanceStatus",
+          "documentation":"<p>The new status of the agreement acceptance: WITHDRAWN or ACCEPTED. You can't specify REVOKED, because only AWS revokes agreement acceptances. To change the status from WITHDRAWN to ACCEPTED, you must also specify acceptedAgreementVersion.</p>"
+        },
+        "acceptedAgreementVersion":{
+          "shape":"AgreementVersion",
+          "documentation":"<p>The version of the agreement to accept. It must be the latest version of the agreement. Don't specify it together with an acceptanceStatus of WITHDRAWN.</p>"
+        }
+      }
+    },
+    "UpdateAgreementAcceptanceOutput":{
+      "type":"structure",
+      "required":["agreementAcceptance"],
+      "members":{
+        "agreementAcceptance":{
+          "shape":"AgreementAcceptance",
+          "documentation":"<p>The agreement acceptance after the update.</p>"
+        }
+      }
     },
     "UpdateBrandProfileAttributeInput":{
       "type":"structure",
@@ -2545,13 +3067,13 @@
       "type":"map",
       "key":{"shape":"DestinationCountryParameterKey"},
       "value":{"shape":"DestinationCountryParameterValue"},
-      "documentation":"<p>Loose variant of <code>DestinationCountryParameters</code> used only in <code>UpdateNotifyCodeConfigurationInput</code>. Accepts an empty map as the sentinel to clear the persisted attribute.</p>",
+      "documentation":"<p>Country-specific delivery parameters for an update request. Specify an empty map to clear the stored parameters.</p>",
       "max":10,
       "min":0
     },
     "UpdateInlineTemplateBody":{
       "type":"string",
-      "documentation":"<p>Loose variant of <code>InlineTemplateBody</code> used only in <code>UpdateNotifyCodeConfigurationInput</code>. Empty (<code>&quot;&quot;</code>) is the clear sentinel; any non-empty value must satisfy the same character class as <code>InlineTemplateBody</code> (at least one non-whitespace character).</p>",
+      "documentation":"<p>The body of a message template for an update request. Specify an empty string to clear the stored value. Any other value must follow the same rules as the template body in a create request.</p>",
       "max":6000,
       "min":0,
       "pattern":"([\\s\\S]*\\S[\\s\\S]*)?",
@@ -2559,7 +3081,7 @@
     },
     "UpdateLanguageCode":{
       "type":"string",
-      "documentation":"<p>Loose variant of <code>LanguageCode</code> used only in <code>UpdateNotifyCodeConfigurationInput</code>. Empty (<code>&quot;&quot;</code>) is the clear sentinel; any non-empty value must satisfy the same character class as <code>LanguageCode</code> (2-35 non-whitespace characters — BCP-47 tag).</p>",
+      "documentation":"<p>A BCP 47 language code for an update request. Specify an empty string to clear the stored value. Any other value must follow the same rules as the language code in a create request.</p>",
       "max":35,
       "min":0,
       "pattern":"(\\S{2,35})?"
@@ -2618,7 +3140,7 @@
     },
     "UpdateNotifyTemplateId":{
       "type":"string",
-      "documentation":"<p>Loose variant of <code>NotifyTemplateId</code> used only in <code>UpdateNotifyCodeConfigurationInput</code>. Empty (<code>&quot;&quot;</code>) is the clear sentinel; any non-empty value must satisfy the same character class as <code>NotifyTemplateId</code> (<code>[A-Za-z0-9_-]</code>).</p>",
+      "documentation":"<p>The identifier of a pre-approved notify template for an update request. Specify an empty string to clear the stored value. Any other value must follow the same rules as the template identifier in a create request.</p>",
       "max":256,
       "min":0,
       "pattern":"[A-Za-z0-9_-]*"
@@ -2681,7 +3203,7 @@
     },
     "UpdateVoiceId":{
       "type":"string",
-      "documentation":"<p>Loose variant of <code>VoiceId</code> used only in <code>UpdateNotifyCodeConfigurationInput</code>. Empty (<code>&quot;&quot;</code>) is the clear sentinel; any non-empty value must satisfy the same character class as <code>VoiceId</code> (<code>[A-Za-z0-9]</code>).</p>",
+      "documentation":"<p>The Amazon Polly voice ID for an update request. Specify an empty string to clear the stored value. Any other value must follow the same rules as the voice ID in a create request.</p>",
       "max":64,
       "min":0,
       "pattern":"[A-Za-z0-9]*"
@@ -2724,7 +3246,7 @@
     },
     "UpdateWhatsAppTemplateName":{
       "type":"string",
-      "documentation":"<p>Loose variant of <code>WhatsAppTemplateName</code> used only in <code>UpdateNotifyCodeConfigurationInput</code>. Empty (<code>&quot;&quot;</code>) is the clear sentinel; non-empty values are validated by the service (lowercase letters, numbers, underscores).</p>",
+      "documentation":"<p>The name of a WhatsApp authentication template for an update request. Specify an empty string to clear the stored value. The service validates any other value.</p>",
       "max":512,
       "min":0,
       "pattern":"\\S*"
@@ -2770,10 +3292,10 @@
         },
         "fieldList":{
           "shape":"ValidationExceptionFieldList",
-          "documentation":"<p>A list of specific failures encountered while validating the input. A member can appear in this list more than once if it failed to satisfy multiple constraints.</p>"
+          "documentation":"<p>A list of the specific failures that were found while validating the input. A member can appear in the list more than once if it failed to satisfy multiple constraints.</p>"
         }
       },
-      "documentation":"<p>A standard error for input validation failures. This should be thrown by services when a member of the input structure falls outside of the modeled or documented constraints.</p>",
+      "documentation":"<p>The input fails to satisfy the constraints specified by the service. Check your request parameters and retry the request.</p>",
       "exception":true
     },
     "ValidationExceptionField":{
@@ -2792,7 +3314,7 @@
           "documentation":"<p>A detailed description of the validation failure.</p>"
         }
       },
-      "documentation":"<p>Describes one specific validation failure for an input member.</p>"
+      "documentation":"<p>Describes a field in the request that failed to satisfy the modeled constraints of the service.</p>"
     },
     "ValidationExceptionFieldList":{
       "type":"list",
@@ -2800,14 +3322,14 @@
     },
     "ValidityPeriodMinutes":{
       "type":"integer",
-      "documentation":"<p>OTP validity window in minutes (1-60).</p>",
+      "documentation":"<p>How long a verification code stays valid, in minutes.</p>",
       "box":true,
       "max":60,
       "min":1
     },
     "VerificationCode":{
       "type":"string",
-      "documentation":"<p>OTP code submitted by the end user for validation.</p>",
+      "documentation":"<p>The code that the recipient submitted for validation.</p>",
       "max":8,
       "min":4,
       "pattern":"[A-Za-z0-9]+",
@@ -2815,14 +3337,14 @@
     },
     "VerificationId":{
       "type":"string",
-      "documentation":"<p>Service-generated verification id returned from SendNotifyCodeVerification.</p>",
+      "documentation":"<p>The unique identifier of a verification, returned by SendNotifyCodeVerification.</p>",
       "max":64,
       "min":1,
       "pattern":"[A-Za-z0-9_:/-]+"
     },
     "VerificationStatus":{
       "type":"string",
-      "documentation":"<p>Outcome of a ValidateNotifyCodeVerification request.</p>",
+      "documentation":"<p>The result of a ValidateNotifyCodeVerification request.</p>",
       "enum":[
         "VALID",
         "INVALID"
@@ -2830,14 +3352,14 @@
     },
     "VoiceId":{
       "type":"string",
-      "documentation":"<p>Amazon Polly voice id for the Voice channel.</p>",
+      "documentation":"<p>The Amazon Polly voice ID for the voice channel.</p>",
       "max":64,
       "min":1,
       "pattern":"[A-Za-z0-9]+"
     },
     "VoiceMessageBodyTextType":{
       "type":"string",
-      "documentation":"<p>The format of the voice message body text.</p>",
+      "documentation":"<p>The format of the text of a voice message: plain text or Speech Synthesis Markup Language (SSML).</p>",
       "enum":[
         "TEXT",
         "SSML"
@@ -2881,7 +3403,7 @@
     },
     "WhatsAppTemplateName":{
       "type":"string",
-      "documentation":"<p>Meta-approved WhatsApp authentication template name. Character-class rules (lowercase letters, numbers, underscores) are enforced by the service.</p>",
+      "documentation":"<p>The name of a Meta-approved WhatsApp authentication template.</p>",
       "max":512,
       "min":1,
       "pattern":"\\S+"

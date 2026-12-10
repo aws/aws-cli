@@ -1141,7 +1141,7 @@
         {"shape":"ResourceInUse"},
         {"shape":"ResourceLimitExceeded"}
       ],
-      "documentation":"<p>Creates a new training plan in SageMaker to reserve compute capacity.</p> <p>Amazon SageMaker Training Plan is a capability within SageMaker that allows customers to reserve and manage GPU capacity for large-scale AI model training. It provides a way to secure predictable access to computational resources within specific timelines and budgets, without the need to manage underlying infrastructure. </p> <p> <b>How it works</b> </p> <p>Plans can be created for specific resources such as SageMaker Training Jobs or SageMaker HyperPod clusters, automatically provisioning resources, setting up infrastructure, executing workloads, and handling infrastructure failures.</p> <p> <b>Plan creation workflow</b> </p> <ul> <li> <p>Users search for available plan offerings based on their requirements (e.g., instance type, count, start time, duration) using the <code> <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_SearchTrainingPlanOfferings.html\">SearchTrainingPlanOfferings</a> </code> API operation.</p> </li> <li> <p>They create a plan that best matches their needs using the ID of the plan offering they want to use. </p> </li> <li> <p>After successful upfront payment, the plan's status becomes <code>Scheduled</code>. </p> </li> <li> <p>The plan can be used to:</p> <ul> <li> <p>Queue training jobs.</p> </li> <li> <p>Allocate to an instance group of a SageMaker HyperPod cluster. </p> </li> </ul> </li> <li> <p>When the plan start date arrives, it becomes <code>Active</code>. Based on available reserved capacity:</p> <ul> <li> <p>Training jobs are launched.</p> </li> <li> <p>Instance groups are provisioned.</p> </li> </ul> </li> </ul> <p> <b>Plan composition</b> </p> <p>A plan can consist of one or more Reserved Capacities, each defined by a specific instance type, quantity, Availability Zone, duration, and start and end times. For more information about Reserved Capacity, see <code> <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_ReservedCapacitySummary.html\">ReservedCapacitySummary</a> </code>.</p>"
+      "documentation":"<p>Creates a new training plan in SageMaker to reserve compute capacity.</p> <p>Amazon SageMaker Training Plan is a capability within SageMaker that allows customers to reserve and manage GPU capacity for large-scale AI model training. It provides a way to secure predictable access to computational resources within specific timelines and budgets, without the need to manage underlying infrastructure. </p> <p> <b>How it works</b> </p> <p>Plans can be created for specific resources such as SageMaker Training Jobs or SageMaker HyperPod clusters, automatically provisioning resources, setting up infrastructure, executing workloads, and handling infrastructure failures.</p> <p>After you create a plan, you can associate it with more target resources by using <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_UpdateTrainingPlan.html\">UpdateTrainingPlan</a>, so that several types of workloads can use one plan's capacity.</p> <p> <b>Plan creation workflow</b> </p> <ul> <li> <p>Users search for available plan offerings based on their requirements (e.g., instance type, count, start time, duration) using the <code> <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_SearchTrainingPlanOfferings.html\">SearchTrainingPlanOfferings</a> </code> API operation.</p> </li> <li> <p>They create a plan that best matches their needs using the ID of the plan offering they want to use. </p> </li> <li> <p>After successful upfront payment, the plan's status becomes <code>Scheduled</code>. </p> </li> <li> <p>The plan can be used to:</p> <ul> <li> <p>Queue training jobs.</p> </li> <li> <p>Allocate to an instance group of a SageMaker HyperPod cluster. </p> </li> </ul> </li> <li> <p>When the plan start date arrives, it becomes <code>Active</code>. Based on available reserved capacity:</p> <ul> <li> <p>Training jobs are launched.</p> </li> <li> <p>Instance groups are provisioned.</p> </li> </ul> </li> </ul> <p> <b>Plan composition</b> </p> <p>A plan can consist of one or more Reserved Capacities, each defined by a specific instance type, quantity, Availability Zone, duration, and start and end times. For more information about Reserved Capacity, see <code> <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_ReservedCapacitySummary.html\">ReservedCapacitySummary</a> </code>.</p>"
     },
     "CreateTrainingSession":{
       "name":"CreateTrainingSession",
@@ -5608,6 +5608,20 @@
         {"shape":"ResourceLimitExceeded"}
       ],
       "documentation":"<p>Update a model training job to request a new Debugger profiling configuration or to change warm pool retention length.</p>"
+    },
+    "UpdateTrainingPlan":{
+      "name":"UpdateTrainingPlan",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateTrainingPlanRequest"},
+      "output":{"shape":"UpdateTrainingPlanResponse"},
+      "errors":[
+        {"shape":"ConflictException"},
+        {"shape":"ResourceNotFound"}
+      ],
+      "documentation":"<p>Use this operation to update a training plan. You can update the target resources that the plan is associated with: add a target resource so that more than one type of workload can use the plan's capacity, or remove one. Specify the complete list of target resources that you want the plan to have. Your list must differ from the plan's current list by exactly one target resource.</p> <p>When you add a target resource, the status of its association is <code>Pending</code> until the target resource can use the plan's capacity, and then <code>Active</code>. If the association fails, its status is <code>Failed</code>. To try again, call UpdateTrainingPlan with the same list. To check the status, call <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_DescribeTrainingPlan.html\">DescribeTrainingPlan</a> and look at <code>ResourceAssociations</code>. To find which target resources a training plan offering supports, see <code>EligibleResources</code> in the response of <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_SearchTrainingPlanOfferings.html\">SearchTrainingPlanOfferings</a>.</p> <p>The following rules apply:</p> <ul> <li> <p>Only the account that owns the training plan can update it.</p> </li> <li> <p>The plan's status must be <code>Scheduled</code> (bought, and waiting for its start time) or <code>Active</code> (its capacity is available now).</p> </li> <li> <p>You can't remove the target resource that the plan was bought for.</p> </li> <li> <p>You can't change the target resources of an UltraServer plan.</p> </li> </ul>"
     },
     "UpdateTrial":{
       "name":"UpdateTrial",
@@ -25087,6 +25101,10 @@
           "shape":"AvailabilityZone",
           "documentation":"<p>The Availability Zone where the reserved capacity is provisioned.</p>"
         },
+        "AvailabilityZoneId":{
+          "shape":"AvailabilityZoneId",
+          "documentation":"<p>The ID of the Availability Zone where the reserved capacity is provisioned, for example <code>usw2-az1</code>.</p>"
+        },
         "DurationHours":{
           "shape":"ReservedCapacityDurationHours",
           "documentation":"<p>The total duration of the reserved capacity in hours.</p>"
@@ -25630,7 +25648,11 @@
         },
         "TargetResources":{
           "shape":"SageMakerResourceNames",
-          "documentation":"<p>The target resources (e.g., SageMaker Training Jobs, SageMaker HyperPod, SageMaker Endpoints, Studio apps) that can use this training plan.</p> <p>Training plans are specific to their target resource.</p> <ul> <li> <p>A training plan designed for SageMaker training jobs can only be used to schedule and run training jobs.</p> </li> <li> <p>A training plan for HyperPod clusters can be used exclusively to provide compute resources to a cluster's instance group.</p> </li> <li> <p>A training plan for SageMaker endpoints can be used exclusively to provide compute resources to SageMaker endpoints for model deployment.</p> </li> <li> <p>A training plan for Studio apps can be used to launch JupyterLab and Code Editor apps on reserved training plan capacity.</p> </li> </ul>"
+          "documentation":"<p>The target resources (e.g., SageMaker Training Jobs, SageMaker HyperPod, SageMaker Endpoints, Studio apps) that can use this training plan.</p> <p>You buy a training plan for one target resource. After you buy it, you can associate the plan with other target resources by using <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_UpdateTrainingPlan.html\">UpdateTrainingPlan</a>.</p> <ul> <li> <p>SageMaker training jobs use the capacity to schedule and run training jobs.</p> </li> <li> <p>HyperPod clusters use the capacity to provide compute resources to a cluster's instance group.</p> </li> <li> <p>SageMaker endpoints use the capacity to provide compute resources for model deployment.</p> </li> <li> <p>Studio apps use the capacity to launch JupyterLab and Code Editor apps.</p> </li> </ul> <p>The first value is the target resource that the plan was bought for. The other values are the other target resources that can use the plan's capacity.</p>"
+        },
+        "ResourceAssociations":{
+          "shape":"ResourceAssociations",
+          "documentation":"<p>The target resources that the training plan is associated with by using <code> <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_UpdateTrainingPlan.html\">UpdateTrainingPlan</a> </code>, and the status of each association. The target resource that the plan was bought for isn't included. A target resource that can use the plan's capacity without an association appears only in <code>TargetResources</code>.</p>"
         },
         "ReservedCapacitySummaries":{
           "shape":"ReservedCapacitySummaries",
@@ -30256,6 +30278,12 @@
       "type":"list",
       "member":{"shape":"HiddenSageMakerImage"},
       "max":5,
+      "min":0
+    },
+    "HiddenSpaceFeaturesList":{
+      "type":"list",
+      "member":{"shape":"SpaceFeature"},
+      "max":3,
       "min":0
     },
     "HolidayConfig":{
@@ -42028,7 +42056,7 @@
       "type":"integer",
       "documentation":"<p>A maximum number of records to sample.</p>",
       "box":true,
-      "max":5000,
+      "max":10000,
       "min":1
     },
     "ModelMonitorSamplingPercentage":{
@@ -49084,6 +49112,10 @@
           "shape":"AvailabilityZone",
           "documentation":"<p>The availability zone for the reserved capacity offering.</p>"
         },
+        "AvailabilityZoneId":{
+          "shape":"AvailabilityZoneId",
+          "documentation":"<p>The ID of the Availability Zone for the reserved capacity offering, for example <code>usw2-az1</code>.</p>"
+        },
         "DurationHours":{
           "shape":"ReservedCapacityDurationHours",
           "documentation":"<p>The number of whole hours in the total duration for this reserved capacity offering.</p>"
@@ -49229,6 +49261,38 @@
       "max":256,
       "min":0,
       "pattern":"arn:aws[a-z-]*:sagemaker:[a-z0-9-]*:[0-9]{12}:.+"
+    },
+    "ResourceAssociation":{
+      "type":"structure",
+      "required":[
+        "TargetResource",
+        "Status"
+      ],
+      "members":{
+        "TargetResource":{
+          "shape":"SageMakerResourceName",
+          "documentation":"<p>The target resource that the training plan is associated with.</p>"
+        },
+        "Status":{
+          "shape":"ResourceAssociationStatus",
+          "documentation":"<p>The status of the association:</p> <ul> <li> <p> <code>Pending</code>: SageMaker is associating the plan with the target resource. This can take several minutes.</p> </li> <li> <p> <code>Active</code>: The target resource can use the plan's capacity.</p> </li> <li> <p> <code>Failed</code>: The association didn't complete. You can try again.</p> </li> <li> <p> <code>Deleting</code>: SageMaker is removing the target resource from the plan.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The association of a training plan with a target resource.</p>"
+    },
+    "ResourceAssociationStatus":{
+      "type":"string",
+      "enum":[
+        "Pending",
+        "Active",
+        "Failed",
+        "Deleting"
+      ]
+    },
+    "ResourceAssociations":{
+      "type":"list",
+      "member":{"shape":"ResourceAssociation"},
+      "min":0
     },
     "ResourceCatalog":{
       "type":"structure",
@@ -50395,7 +50459,7 @@
         },
         "TargetResources":{
           "shape":"SageMakerResourceNames",
-          "documentation":"<p>The target resources (e.g., SageMaker Training Jobs, SageMaker HyperPod, SageMaker Endpoints, Studio apps) to search for in the offerings.</p> <p>Training plans are specific to their target resource.</p> <ul> <li> <p>A training plan designed for SageMaker training jobs can only be used to schedule and run training jobs.</p> </li> <li> <p>A training plan for HyperPod clusters can be used exclusively to provide compute resources to a cluster's instance group.</p> </li> <li> <p>A training plan for SageMaker endpoints can be used exclusively to provide compute resources to SageMaker endpoints for model deployment.</p> </li> <li> <p>A training plan for Studio apps can be used to launch JupyterLab and Code Editor apps on reserved training plan capacity.</p> </li> </ul>"
+          "documentation":"<p>The target resources (e.g., SageMaker Training Jobs, SageMaker HyperPod, SageMaker Endpoints, Studio apps) to search for in the offerings.</p> <p>You buy a training plan for one target resource. After you buy it, you can associate the plan with other target resources by using <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_UpdateTrainingPlan.html\">UpdateTrainingPlan</a>.</p> <ul> <li> <p>SageMaker training jobs use the capacity to schedule and run training jobs.</p> </li> <li> <p>HyperPod clusters use the capacity to provide compute resources to a cluster's instance group.</p> </li> <li> <p>SageMaker endpoints use the capacity to provide compute resources for model deployment.</p> </li> <li> <p>Studio apps use the capacity to launch JupyterLab and Code Editor apps.</p> </li> </ul> <p>SageMaker searches for offerings for the first target resource in the list. Each offering's <code>EligibleResources</code> lists the target resources that you can associate with a plan bought from that offering.</p>"
         },
         "TrainingPlanArn":{
           "shape":"String",
@@ -51161,6 +51225,14 @@
       "box":true,
       "max":16384,
       "min":5
+    },
+    "SpaceFeature":{
+      "type":"string",
+      "enum":[
+        "RemoteAccess",
+        "QuickStartTemplates",
+        "SharedSpaceCreation"
+      ]
     },
     "SpaceIdleSettings":{
       "type":"structure",
@@ -52085,6 +52157,10 @@
         "ExecutionRoleSessionNameMode":{
           "shape":"ExecutionRoleSessionNameMode",
           "documentation":"<p>The execution role session name mode. If this value is set to <code>USER_IDENTITY</code>, the session name of the execution role corresponds to the user's identity. For IAM domains, the session name is the IAM session name used to generate the presigned URL. For IAM Identity Center domains, the session name is the username of the associated IAM Identity Center user. If this value is set to <code>STATIC</code> or is not set, the session name defaults to <code>SageMaker</code>.</p>"
+        },
+        "HiddenSpaceFeatures":{
+          "shape":"HiddenSpaceFeaturesList",
+          "documentation":"<p>The space features that are hidden from the Studio user interface. Valid values:</p> <ul> <li> <p> <code>RemoteAccess</code> - Hides the remote access option for a space.</p> </li> <li> <p> <code>QuickStartTemplates</code> - Hides the space templates.</p> </li> <li> <p> <code>SharedSpaceCreation</code> - Hides the option to create shared spaces.</p> </li> </ul> <p>Hiding a feature changes only what Studio displays. It does not restrict the corresponding API operations.</p>"
         }
       },
       "documentation":"<p>Studio settings. If these settings are applied on a user level, they take priority over the settings applied on a domain level.</p>"
@@ -52785,7 +52861,7 @@
           "documentation":"<p>The ID or ARN of the Key Management Service key that SageMaker uses to encrypt the payloads that it delivers to <code>LargePayloadDeliveryS3Uri</code>. If you specify a key, you also need to specify <code>LargePayloadDeliveryS3Uri</code>.</p> <p>The <code>KmsKeyId</code> can be any of the following formats, in the endpoint's Region:</p> <ul> <li> <p>Key ID – the unique identifier of the key</p> </li> <li> <p>Key ARN – the Amazon Resource Name (ARN) of the key</p> </li> <li> <p>Alias name – an alias for the key, starting with <code>alias/</code> </p> </li> <li> <p>Alias ARN – the ARN of the alias</p> </li> </ul>"
         }
       },
-      "documentation":"<p>The Amazon CloudWatch tracing configuration of a SageMaker endpoint. Traces include the request and response payloads, and SageMaker sends them to the Amazon CloudWatch Logs log group <code>/aws/sagemaker/Endpoints/&lt;endpoint-name&gt;/traces</code>.</p> <p>You can't enable tracing together with data capture (<code>EnableCapture</code> set to <code>True</code> in <code>DataCaptureConfig</code>), with serverless variants, or with multi-model endpoints.</p>"
+      "documentation":"<p>The tracing configuration of a SageMaker endpoint. Traces include the request and response payloads, and SageMaker sends them to the Amazon CloudWatch Logs log group <code>/aws/sagemaker/Endpoints/&lt;endpoint-name&gt;/traces</code>.</p> <p>You can't enable tracing together with data capture (<code>EnableCapture</code> set to <code>True</code> in <code>DataCaptureConfig</code>), with serverless variants, or with multi-model endpoints.</p>"
     },
     "TrackingServerArn":{
       "type":"string",
@@ -53598,7 +53674,7 @@
     "TrainingPlanArnList":{
       "type":"list",
       "member":{"shape":"TrainingPlanArn"},
-      "documentation":"<p>Training plan ARNs for a single instance preference.</p>",
+      "documentation":"<p>Training plan ARNs for a job or for a single instance preference.</p>",
       "max":1,
       "min":1
     },
@@ -53781,7 +53857,11 @@
         },
         "TargetResources":{
           "shape":"SageMakerResourceNames",
-          "documentation":"<p>The target resources (e.g., SageMaker Training Jobs, SageMaker HyperPod, SageMaker Endpoints, Studio apps) for this training plan offering.</p> <p>Training plans are specific to their target resource.</p> <ul> <li> <p>A training plan designed for SageMaker training jobs can only be used to schedule and run training jobs.</p> </li> <li> <p>A training plan for HyperPod clusters can be used exclusively to provide compute resources to a cluster's instance group.</p> </li> <li> <p>A training plan for SageMaker endpoints can be used exclusively to provide compute resources to SageMaker endpoints for model deployment.</p> </li> <li> <p>A training plan for Studio apps can be used to launch JupyterLab and Code Editor apps on reserved training plan capacity.</p> </li> </ul>"
+          "documentation":"<p>The target resources (e.g., SageMaker Training Jobs, SageMaker HyperPod, SageMaker Endpoints, Studio apps) for this training plan offering.</p> <p>You buy a training plan for one target resource. After you buy it, you can associate the plan with other target resources by using <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_UpdateTrainingPlan.html\">UpdateTrainingPlan</a>.</p> <ul> <li> <p>SageMaker training jobs use the capacity to schedule and run training jobs.</p> </li> <li> <p>HyperPod clusters use the capacity to provide compute resources to a cluster's instance group.</p> </li> <li> <p>SageMaker endpoints use the capacity to provide compute resources for model deployment.</p> </li> <li> <p>Studio apps use the capacity to launch JupyterLab and Code Editor apps.</p> </li> </ul>"
+        },
+        "EligibleResources":{
+          "shape":"SageMakerResourceNames",
+          "documentation":"<p>The target resources that a training plan bought from this offering can be associated with by using <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_UpdateTrainingPlan.html\">UpdateTrainingPlan</a>, in addition to the offering's target resource.</p>"
         },
         "RequestedStartTimeAfter":{
           "shape":"Timestamp",
@@ -53925,7 +54005,7 @@
         },
         "TargetResources":{
           "shape":"SageMakerResourceNames",
-          "documentation":"<p>The target resources (e.g., training jobs, HyperPod clusters, Endpoints, Studio apps) that can use this training plan.</p> <p>Training plans are specific to their target resource.</p> <ul> <li> <p>A training plan designed for SageMaker training jobs can only be used to schedule and run training jobs.</p> </li> <li> <p>A training plan for HyperPod clusters can be used exclusively to provide compute resources to a cluster's instance group.</p> </li> <li> <p>A training plan for SageMaker endpoints can be used exclusively to provide compute resources to SageMaker endpoints for model deployment.</p> </li> <li> <p>A training plan for Studio apps can be used to launch JupyterLab and Code Editor apps on reserved training plan capacity.</p> </li> </ul>"
+          "documentation":"<p>The target resources (e.g., training jobs, HyperPod clusters, Endpoints, Studio apps) that can use this training plan.</p> <p>You buy a training plan for one target resource. After you buy it, you can associate the plan with other target resources by using <a href=\"https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_UpdateTrainingPlan.html\">UpdateTrainingPlan</a>.</p> <ul> <li> <p>SageMaker training jobs use the capacity to schedule and run training jobs.</p> </li> <li> <p>HyperPod clusters use the capacity to provide compute resources to a cluster's instance group.</p> </li> <li> <p>SageMaker endpoints use the capacity to provide compute resources for model deployment.</p> </li> <li> <p>Studio apps use the capacity to launch JupyterLab and Code Editor apps.</p> </li> </ul> <p>The first value is the target resource that the plan was bought for. The other values are the other target resources that can use the plan's capacity.</p>"
         },
         "ReservedCapacitySummaries":{
           "shape":"ReservedCapacitySummaries",
@@ -57221,6 +57301,48 @@
         "TrainingJobArn":{
           "shape":"TrainingJobArn",
           "documentation":"<p>The Amazon Resource Name (ARN) of the training job.</p>"
+        }
+      }
+    },
+    "UpdateTrainingPlanRequest":{
+      "type":"structure",
+      "required":[
+        "TrainingPlanArn",
+        "TargetResources"
+      ],
+      "members":{
+        "TrainingPlanArn":{
+          "shape":"TrainingPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN); of the training plan to update.</p>"
+        },
+        "TargetResources":{
+          "shape":"SageMakerResourceNames",
+          "documentation":"<p>The complete list of target resources that you want the training plan to have. Include the plan's current target resources and add or remove exactly one target resource.</p>"
+        }
+      }
+    },
+    "UpdateTrainingPlanResponse":{
+      "type":"structure",
+      "required":[
+        "TrainingPlanArn",
+        "Status"
+      ],
+      "members":{
+        "TrainingPlanArn":{
+          "shape":"TrainingPlanArn",
+          "documentation":"<p>The Amazon Resource Name (ARN); of the updated training plan.</p>"
+        },
+        "Status":{
+          "shape":"TrainingPlanStatus",
+          "documentation":"<p>The current status of the training plan.</p>"
+        },
+        "TargetResources":{
+          "shape":"SageMakerResourceNames",
+          "documentation":"<p>The target resources that can use the training plan now. The first value is the target resource that the plan was bought for. A target resource that you just added appears here once it can use the plan's capacity.</p>"
+        },
+        "ResourceAssociations":{
+          "shape":"ResourceAssociations",
+          "documentation":"<p>The target resources associated with the training plan and the status of each association.</p>"
         }
       }
     },

@@ -40,6 +40,9 @@ import awscli
 from awscli.customizations.amplifygen3.deploy.control import (
     DeploymentAbortCommand,
 )
+from awscli.customizations.amplifygen3.deploy.deployer import (
+    TRAFFIC_PROPAGATION_NOTE,
+)
 
 # ``deployment get`` is the single combined command living in ``deploy/get.py``
 # (always-on deployment detail + an appended rollout block); imported here only
@@ -57,6 +60,7 @@ from awscli.customizations.amplifygen3.exit_codes import (
 
 
 _PATCH_ROOT = 'awscli.customizations.amplifygen3.deploy.control'
+_NOTE = TRAFFIC_PROPAGATION_NOTE + '\n'
 
 
 # ---------------------------------------------------------------------------
@@ -161,6 +165,7 @@ class TestAbortOfARolloutNotInProgress(unittest.TestCase):
                 self.assertEqual(rc, SERVICE_VALIDATION_RC)
                 self.assertIn(message, stderr)
                 self.assertNotIn('Stopped rollout', stdout)
+                self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, stderr)
 
     def test_help_says_a_rollout_not_in_progress_is_refused(self):
         description = ' '.join(DeploymentAbortCommand.DESCRIPTION.split())
@@ -248,7 +253,7 @@ class TestAbortExamples(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn('Production', stdout)
         self.assertIn('reverted', stdout)
-        self.assertEqual(stderr, '')
+        self.assertEqual(stderr, _NOTE)
 
     def test_validates_credentials(self):
         _, _, _, _, _, mock_validate = _run_abort()
@@ -279,7 +284,7 @@ class TestAbortStructuredOutput(unittest.TestCase):
             },
         )
         self.assertNotIn('Stopped rollout', stdout)
-        self.assertEqual(stderr, '')
+        self.assertEqual(stderr, _NOTE)
 
     def test_query_is_applied_to_the_document(self):
         rc, stdout, _, _, _, _ = _run_abort(

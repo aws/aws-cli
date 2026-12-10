@@ -2315,9 +2315,11 @@ class AmplifyApiClient:
 
         Idempotent. A repeat call for the same
         ``(app, environment, commit)`` returns 200 with
-        ``Outcome: ALREADY_ACCEPTED`` and does not replay the pending event, so
-        callers can distinguish "authorized, deployment started" from "already
-        authorized, nothing new started".
+        ``Outcome: ALREADY_ACCEPTED``. The outcome says only whether the
+        authorization was newly recorded. Every call, first or repeat,
+        replays the commit's waiting event if there is one, and the response
+        does not say whether there was, so a caller cannot tell from it
+        whether a build started.
 
         There is no pending-event-specific error, so a
         ``ResourceNotFoundException`` -- meaning the

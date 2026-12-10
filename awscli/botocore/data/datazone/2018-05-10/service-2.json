@@ -4223,6 +4223,10 @@
         "metadataForms":{
           "shape":"MetadataForms",
           "documentation":"<p>The metadata form in the subscription request.</p>"
+        },
+        "defaultSubscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The default location in which subscription grants for this subscription request are fulfilled.</p>"
         }
       }
     },
@@ -5956,6 +5960,10 @@
         "retainPermissions":{
           "shape":"Boolean",
           "documentation":"<p>Specifies whether the permissions to the asset are retained after the subscription is cancelled.</p>"
+        },
+        "defaultSubscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The default location in which grants for this subscription are fulfilled.</p>"
         }
       }
     },
@@ -9410,6 +9418,14 @@
           "shape":"String",
           "documentation":"<p>A unique, case-sensitive identifier that is provided to ensure the idempotency of the request.</p>",
           "idempotencyToken":true
+        },
+        "subscribedPrincipal":{
+          "shape":"SubscribedPrincipalInput",
+          "documentation":"<p>The principal to which the subscription grant is given.</p>"
+        },
+        "subscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The location in which the subscription grant is fulfilled. If you don't specify a location, the grant is fulfilled in place, in the same account and Region as the published resource. If you specify a location, you must provide both the account ID and the Region.</p>"
         }
       }
     },
@@ -9470,6 +9486,14 @@
           "shape":"SubscribedAssets",
           "documentation":"<p>The assets for which the subscription grant is created.</p>"
         },
+        "subscribedPrincipal":{
+          "shape":"SubscribedPrincipal",
+          "documentation":"<p>The principal that has the subscription grant.</p>"
+        },
+        "subscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The location in which the subscription grant is fulfilled.</p>"
+        },
         "subscriptionId":{
           "shape":"SubscriptionId",
           "documentation":"<p>The identifier of the subscription grant.</p>",
@@ -9521,6 +9545,10 @@
         "assetScopes":{
           "shape":"AcceptedAssetScopes",
           "documentation":"<p>The asset scopes of the subscription request.</p>"
+        },
+        "defaultSubscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The default location in which subscription grants for this subscription request are fulfilled. If you don't specify a location, grants are fulfilled in place, in the same account and Region as the published resource.</p>"
         }
       }
     },
@@ -9593,6 +9621,10 @@
         "metadataForms":{
           "shape":"MetadataForms",
           "documentation":"<p>The metadata form included in the subscription request.</p>"
+        },
+        "defaultSubscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The default location in which subscription grants for this subscription request are fulfilled.</p>"
         }
       }
     },
@@ -11386,6 +11418,14 @@
         "assets":{
           "shape":"SubscribedAssets",
           "documentation":"<p>The assets for which the subsctiption grant that is deleted gave access.</p>"
+        },
+        "subscribedPrincipal":{
+          "shape":"SubscribedPrincipal",
+          "documentation":"<p>The principal that has the subscription grant.</p>"
+        },
+        "subscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The location in which the subscription grant is fulfilled.</p>"
         },
         "subscriptionId":{
           "shape":"SubscriptionId",
@@ -16012,6 +16052,14 @@
           "shape":"SubscribedAssets",
           "documentation":"<p>The assets for which the subscription grant is created.</p>"
         },
+        "subscribedPrincipal":{
+          "shape":"SubscribedPrincipal",
+          "documentation":"<p>The principal that has the subscription grant.</p>"
+        },
+        "subscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The location in which the subscription grant is fulfilled.</p>"
+        },
         "subscriptionId":{
           "shape":"SubscriptionId",
           "documentation":"<p>The identifier of the subscription.</p>",
@@ -16097,6 +16145,10 @@
         "retainPermissions":{
           "shape":"Boolean",
           "documentation":"<p>The retain permissions of the subscription.</p>"
+        },
+        "defaultSubscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The default location in which grants for this subscription are fulfilled.</p>"
         }
       }
     },
@@ -16190,6 +16242,10 @@
         "metadataForms":{
           "shape":"MetadataForms",
           "documentation":"<p>The metadata forms included in the subscription request.</p>"
+        },
+        "defaultSubscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The default location in which subscription grants for this subscription request are fulfilled.</p>"
         }
       }
     },
@@ -20075,6 +20131,12 @@
           "location":"querystring",
           "locationName":"owningGroupId"
         },
+        "requesterId":{
+          "shape":"UserProfileId",
+          "documentation":"<p>The identifier of the user who submitted the originating subscription request. Use this parameter to list subscription grants that the caller submitted, either for themselves or on behalf of a group.</p>",
+          "location":"querystring",
+          "locationName":"requesterId"
+        },
         "sortBy":{
           "shape":"SortKey",
           "documentation":"<p>Specifies the way of sorting the results of this action.</p>",
@@ -20169,6 +20231,12 @@
           "documentation":"<p>The ID of the owning group.</p>",
           "location":"querystring",
           "locationName":"owningGroupId"
+        },
+        "requesterId":{
+          "shape":"UserProfileId",
+          "documentation":"<p>The identifier of the user who submitted the originating subscription request. Use this parameter to list subscription requests that the caller submitted, either for themselves or on behalf of a group.</p>",
+          "location":"querystring",
+          "locationName":"requesterId"
         },
         "sortBy":{
           "shape":"SortKey",
@@ -20329,6 +20397,12 @@
           "documentation":"<p>The identifier of the project for the subscription's approver.</p>",
           "location":"querystring",
           "locationName":"approverProjectId"
+        },
+        "requesterId":{
+          "shape":"UserProfileId",
+          "documentation":"<p>The identifier of the user who submitted the originating subscription request. Use this parameter to list subscriptions that the caller submitted, either for themselves or on behalf of a group.</p>",
+          "location":"querystring",
+          "locationName":"requesterId"
         },
         "sortBy":{
           "shape":"SortKey",
@@ -23259,6 +23333,10 @@
         "metadataForms":{
           "shape":"MetadataForms",
           "documentation":"<p>Metadata forms included in the subscription request.</p>"
+        },
+        "defaultSubscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The default location in which subscription grants for this subscription request are fulfilled.</p>"
         }
       }
     },
@@ -23707,6 +23785,10 @@
         "retainPermissions":{
           "shape":"Boolean",
           "documentation":"<p>Specifies whether permissions are retained when the subscription is revoked.</p>"
+        },
+        "defaultSubscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The default location in which grants for this subscription are fulfilled.</p>"
         }
       }
     },
@@ -26145,6 +26227,24 @@
       "documentation":"<p>The published asset for which the subscription grant is created.</p>",
       "union":true
     },
+    "SubscribedLocation":{
+      "type":"structure",
+      "required":[
+        "accountId",
+        "region"
+      ],
+      "members":{
+        "accountId":{
+          "shape":"AwsAccountId",
+          "documentation":"<p>The ID of the Amazon Web Services account in which the subscription grant is fulfilled.</p>"
+        },
+        "region":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region in which the subscription grant is fulfilled.</p>"
+        }
+      },
+      "documentation":"<p>The Amazon Web Services account and Region in which a subscription grant is fulfilled. If you don't specify a location, the grant is fulfilled in place, in the same account and Region as the published resource.</p>"
+    },
     "SubscribedPrincipal":{
       "type":"structure",
       "members":{
@@ -26368,6 +26468,14 @@
           "shape":"SubscribedAssets",
           "documentation":"<p>The assets included in the subscription grant.</p>"
         },
+        "subscribedPrincipal":{
+          "shape":"SubscribedPrincipal",
+          "documentation":"<p>The principal that has the subscription grant.</p>"
+        },
+        "subscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The location in which the subscription grant is fulfilled.</p>"
+        },
         "subscriptionId":{
           "shape":"SubscriptionId",
           "documentation":"<p>The ID of the subscription.</p>",
@@ -26466,6 +26574,10 @@
         "metadataFormsSummary":{
           "shape":"MetadataFormsSummary",
           "documentation":"<p>The summary of the metadata forms.</p>"
+        },
+        "defaultSubscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The default location in which subscription grants for this subscription request are fulfilled.</p>"
         }
       },
       "documentation":"<p>The details of the subscription request.</p>"
@@ -26550,6 +26662,10 @@
         "retainPermissions":{
           "shape":"Boolean",
           "documentation":"<p>The retain permissions included in the subscription.</p>"
+        },
+        "defaultSubscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The default location in which grants for this subscription are fulfilled.</p>"
         }
       },
       "documentation":"<p>The details of the subscription.</p>"
@@ -29220,6 +29336,14 @@
           "shape":"SubscribedAssets",
           "documentation":"<p>The details of the asset for which the subscription grant is created.</p>"
         },
+        "subscribedPrincipal":{
+          "shape":"SubscribedPrincipal",
+          "documentation":"<p>The principal that has the subscription grant.</p>"
+        },
+        "subscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The location in which the subscription grant is fulfilled.</p>"
+        },
         "subscriptionId":{
           "shape":"SubscriptionId",
           "documentation":"<p>The identifier of the subscription.</p>",
@@ -29323,6 +29447,10 @@
         "metadataForms":{
           "shape":"MetadataForms",
           "documentation":"<p>Metadata forms included in the subscription request.</p>"
+        },
+        "defaultSubscribedLocation":{
+          "shape":"SubscribedLocation",
+          "documentation":"<p>The default location in which subscription grants for this subscription request are fulfilled.</p>"
         }
       }
     },

@@ -462,6 +462,17 @@ class TestWatchBudget(unittest.TestCase):
         watch(wait)
         self.assertEqual(seen, [60, 35, 10])
 
+    def test_no_elapsed_time_never_exceeds_the_cap(self):
+        # A coarse clock (Windows) can report no time passing between
+        # waits; at this start time (4.4 + 60) - 4.4 rounds above 60.
+        self._force(60, True)
+        watch = self._budget(_CI)
+        self.clock.t = 4.4
+        seen = []
+        watch(lambda t: seen.append(t) or {'Status': 'ENABLED'})
+        watch(lambda t: seen.append(t) or {'Status': 'ENABLED'})
+        self.assertEqual(seen, [60, 60])
+
 
 class TestBoundedWatch(unittest.TestCase):
     def setUp(self):

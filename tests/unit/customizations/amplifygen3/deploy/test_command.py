@@ -37,6 +37,9 @@ from awscli.customizations.amplifygen3.deploy.command import (
     DeployCommand,
     DeploymentCommand,
 )
+from awscli.customizations.amplifygen3.deploy.deployer import (
+    TRAFFIC_PROPAGATION_NOTE,
+)
 from awscli.customizations.amplifygen3.deploy.source import (
     resolve_deployment_source,
 )
@@ -3059,7 +3062,7 @@ class TestNoWaitFlag(unittest.TestCase):
             }
             with (
                 patch('sys.stdout', new_callable=StringIO) as mock_stdout,
-                patch('sys.stderr', new_callable=StringIO),
+                patch('sys.stderr', new_callable=StringIO) as mock_stderr,
             ):
                 result = cmd._deploy(
                     _make_parsed_args(no_wait=True), _make_parsed_globals()
@@ -3067,6 +3070,9 @@ class TestNoWaitFlag(unittest.TestCase):
         self.assertEqual(result, 0)
         stdout = mock_stdout.getvalue()
         self.assertIn('  Monitor:  ', stdout)
+        # Nothing serves the new deployment yet, so nothing propagates.
+        self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, stdout)
+        self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, mock_stderr.getvalue())
         self.assertTrue(
             stdout.endswith(
                 '\nNext:\n'
@@ -4944,6 +4950,7 @@ class TestReadinessAfterDeploy(unittest.TestCase):
                 patch('sys.stderr', new_callable=StringIO) as err,
             ):
                 globals_ = _make_parsed_globals(output=output)
+                ctx.parsed_globals = globals_
                 args = parsed_args or _make_parsed_args()
                 if output:
                     rc = cmd._execute(args, globals_)
@@ -5010,10 +5017,12 @@ class TestReadinessAfterDeploy(unittest.TestCase):
     def test_a_deploy_that_applied_migrations_runs_the_security_lint(self):
         rc, _, _, ctx = self._run()
         self.assertEqual(rc, 0)
-        # The command's session mints the relay's Sign-In token.
+        # The command's session mints the relay's Sign-In token, in the
+        # region its parsed globals name.
         ctx.mock_warn_security.assert_called_once_with(
             ctx.mock_api,
             ctx.session,
+            ctx.parsed_globals,
             _APP,
             _ENV,
             _DEPLOYMENT_ID,
@@ -5183,12 +5192,25 @@ def _rollout_alias(target, source, status='IN_PROGRESS'):
     }
 
 
+# A repeat deploy: the environment URL is already published.
+_DEFAULT_ENV_ALIAS = {
+    'AliasName': 'production',
+    'Url': 'https://my-app.amplify.app',
+}
+
+
 class TestRolloutHintAfterDeploy(unittest.TestCase):
     """On an environment with a gradual rollout, a succeeded
     deployment does not serve all traffic yet. deploy names the command that
     follows the rollout instead of ending on "Deployment succeeded!"."""
 
-    def _run(self, alias, output=None, alias_error=None):
+    def _run(
+        self,
+        alias,
+        output=None,
+        alias_error=None,
+        environment_alias=_DEFAULT_ENV_ALIAS,
+    ):
         deployment = {
             'DeploymentId': _DEPLOYMENT_ID,
             'Status': 'SUCCEEDED',
@@ -5205,10 +5227,7 @@ class TestRolloutHintAfterDeploy(unittest.TestCase):
             },
         ) as ctx:
             ctx.mock_api.get_deployment.return_value = deployment
-            ctx.mock_api.get_environment_alias.return_value = {
-                'AliasName': 'production',
-                'Url': 'https://my-app.amplify.app',
-            }
+            ctx.mock_api.get_environment_alias.return_value = environment_alias
             if alias_error is not None:
                 ctx.mock_api.get_alias.side_effect = alias_error
             else:
@@ -5287,6 +5306,30 @@ class TestRolloutHintAfterDeploy(unittest.TestCase):
         _, out, _, _ = self._run(alias)
         self.assertNotIn('Next:', out)
 
+    def test_taking_all_traffic_notes_the_propagation_window_on_stderr(self):
+        alias = _rollout_alias(_DEPLOYMENT_ID, 'd-stable', status='COMPLETED')
+        rc, out, err, _ = self._run(alias)
+        self.assertEqual(rc, 0)
+        self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, out)
+        self.assertEqual(err.count(TRAFFIC_PROPAGATION_NOTE), 1)
+        self.assertTrue(err.endswith(TRAFFIC_PROPAGATION_NOTE + '\n'), err)
+
+    def test_a_held_back_rollout_prints_no_propagation_note(self):
+        for alias in (
+            _rollout_alias(_DEPLOYMENT_ID, 'd-stable'),
+            _rollout_alias('d-canary', 'd-stable'),
+        ):
+            with self.subTest(alias=alias):
+                _, out, err, _ = self._run(alias)
+                self.assertIn('Next:', out)
+                self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, out + err)
+
+    def test_a_first_deploy_prints_no_propagation_note(self):
+        # A new URL gets its own note; no earlier deployment served it.
+        _, _, err, _ = self._run(None, environment_alias=None)
+        self.assertIn('A new URL can take up to a minute', err)
+        self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, err)
+
     def test_reads_the_alias_it_already_found_without_listing_again(self):
         _, _, _, ctx = self._run(_rollout_alias(_DEPLOYMENT_ID, 'd-stable'))
         ctx.mock_api.get_environment_alias.assert_called_once_with(
@@ -5316,6 +5359,14 @@ class TestRolloutHintAfterDeploy(unittest.TestCase):
             [{'DeploymentId': _DEPLOYMENT_ID, 'Weight': 100}],
         )
         self.assertIn('traffic moves to it in stages', err)
+
+    def test_output_json_keeps_the_propagation_note_off_stdout(self):
+        alias = _rollout_alias(_DEPLOYMENT_ID, 'd-stable', status='COMPLETED')
+        rc, out, err, _ = self._run(alias, output='json')
+        self.assertEqual(rc, 0)
+        json.loads(out)
+        self.assertNotIn(TRAFFIC_PROPAGATION_NOTE, out)
+        self.assertIn(TRAFFIC_PROPAGATION_NOTE, err)
 
 
 _BRANCH_ARN = (

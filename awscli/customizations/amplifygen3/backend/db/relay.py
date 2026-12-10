@@ -41,7 +41,10 @@ import sys
 from botocore.exceptions import BotoCoreError, ClientError, ProfileNotFound
 
 from awscli.arguments import CustomArgument
-from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.api import (
+    AmplifyApiClient,
+    configured_region,
+)
 from awscli.customizations.amplifygen3.app.utils import _is_ci_mode
 from awscli.customizations.amplifygen3.backend import _db, psql_signin
 from awscli.customizations.amplifygen3.backend.db._leaf import (
@@ -63,11 +66,16 @@ from awscli.customizations.amplifygen3.var.utils import resolve_target_env
 from awscli.customizations.login.login import LoginCommand
 
 __all__ = [
+    'PRINT_FORMATS',
     'RelayConnectMixin',
     'add_relay_args',
     'caller_arn',
     'ensure_signed_in',
 ]
+
+# The clients --print --format can print a command for; the first is the
+# default.
+PRINT_FORMATS = ('psql', 'duckdb')
 
 
 def caller_arn(session, parsed_globals=None):
@@ -163,6 +171,24 @@ def add_relay_args(arg_table):
             'password, instead of running it.'
         ),
     )
+    arg_table['format'] = CustomArgument(
+        name='format',
+        required=False,
+        choices=list(PRINT_FORMATS),
+        help_text=(
+            'With --print, the client the printed command runs: psql (the '
+            'default), or duckdb, which attaches the branch as catalog "app" '
+            'through DuckDB\'s postgres extension. The attach is READ_ONLY, '
+            'which DuckDB enforces on its side: the login is the same '
+            'owner-level user as psql\'s, so the database does not. Its '
+            'libpq predates sslrootcert=system, so the attach verifies the '
+            'server against a CA file: the profile\'s ca_bundle when set, '
+            'else the bundle the CLI trusts. DuckDB '
+            'opens new connections as it needs them, and each one needs a '
+            'token that has not expired, so run the command again after an '
+            'hour.'
+        ),
+    )
     return arg_table
 
 
@@ -170,9 +196,13 @@ def ensure_signed_in(session, remote, parsed_globals):
     """Mint one Sign-In token, so a lapsed sign-in or a missing grant
     fails here rather than inside psql, and return it
     (:func:`psql_signin.mint_access_token`). A lapsed AWS sign-in is offered
-    an AWS Sign-In login first (never in CI or without a terminal)."""
+    an AWS Sign-In login first (never in CI or without a terminal).
+
+    The token is minted in the region the command runs in: ``--region``,
+    else the session's (:func:`configured_region`)."""
+    region = configured_region(session, parsed_globals)
     try:
-        return psql_signin.mint_access_token(session)
+        return psql_signin.mint_access_token(session, region=region)
     except AmplifyError as e:
         if not psql_signin.needs_sign_in(e):
             raise
@@ -205,7 +235,7 @@ def ensure_signed_in(session, remote, parsed_globals):
     )
     _forget_cached_profiles(session)
     try:
-        return psql_signin.mint_access_token(session)
+        return psql_signin.mint_access_token(session, region=region)
     except AmplifyError as e:
         # LoginCommand returns without signing in when the user keeps the
         # profile's existing login_session.
@@ -262,6 +292,14 @@ class RelayConnectMixin:
             return self._write_service(
                 parsed_args.service,
                 fields,
+                parsed_globals,
+            )
+        if parsed_args.print and parsed_args.format == 'duckdb':
+            root_cert = psql_signin.duckdb_root_cert(self._session)
+            return self._print_duckdb(
+                psql_signin.conninfo_of(
+                    psql_signin.with_root_cert(fields, root_cert)
+                ),
                 parsed_globals,
             )
         conninfo = psql_signin.conninfo_of(fields)
@@ -324,11 +362,14 @@ class RelayConnectMixin:
         """Write ``fields`` as service ``name`` and say how to use it."""
         path = psql_signin.service_file()
         replaced = psql_signin.write_service(name, fields, path)
+        profile = parsed_globals.profile
+        # The region this command mints in, so the saved command does too.
+        region = configured_region(self._session, parsed_globals)
         if platform.system() == 'Windows':
-            mint = psql_signin.token_powershell_command(parsed_globals.profile)
+            mint = psql_signin.token_powershell_command(profile, region)
             first = f'$env:PGPASSWORD = ({mint})'
         else:
-            mint = psql_signin.token_shell_command(parsed_globals.profile)
+            mint = psql_signin.token_shell_command(profile, region)
             first = f'export PGPASSWORD="$({mint})"'
         if wants_structured_output(parsed_globals):
             self._display_structured(
@@ -355,11 +396,14 @@ class RelayConnectMixin:
         """Show the command, with the command that mints the password. Never
         a token."""
         windows = platform.system() == 'Windows'
+        profile = parsed_globals.profile
+        # The region this command mints in, so the printed command does too.
+        region = configured_region(self._session, parsed_globals)
         mint = (
             psql_signin.token_powershell_command
             if windows
             else psql_signin.token_shell_command
-        )(parsed_globals.profile)
+        )(profile, region)
         if wants_structured_output(parsed_globals):
             self._display_structured(
                 {
@@ -375,7 +419,8 @@ class RelayConnectMixin:
                 psql_signin.powershell_connect_command(
                     psql,
                     conninfo,
-                    parsed_globals.profile,
+                    profile,
+                    region,
                 )
             )
             return 0
@@ -383,4 +428,40 @@ class RelayConnectMixin:
             f'PGPASSWORD="$({mint})" '
             f'{shlex.quote(psql)} {shlex.quote(conninfo)}'
         )
+        return 0
+
+    def _print_duckdb(self, conninfo, parsed_globals):
+        """Show a duckdb command that attaches the branch (READ_ONLY in DuckDB), with
+        the command that mints the password. Never a token."""
+        attach = psql_signin.duckdb_attach_sql(conninfo)
+        windows = platform.system() == 'Windows'
+        profile = parsed_globals.profile
+        # The region this command mints in, so the printed command does too.
+        region = configured_region(self._session, parsed_globals)
+        mint = (
+            psql_signin.token_powershell_command
+            if windows
+            else psql_signin.token_shell_command
+        )(profile, region)
+        if wants_structured_output(parsed_globals):
+            self._display_structured(
+                {
+                    'duckdb': 'duckdb',
+                    'attach': attach,
+                    'passwordCommand': mint,
+                },
+                parsed_globals,
+            )
+            return 0
+        if windows:
+            print(
+                psql_signin.powershell_duckdb_command(
+                    'duckdb',
+                    attach,
+                    profile,
+                    region,
+                )
+            )
+            return 0
+        print(f'PGPASSWORD="$({mint})" duckdb -cmd {shlex.quote(attach)}')
         return 0

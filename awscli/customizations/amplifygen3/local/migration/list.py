@@ -20,6 +20,11 @@ compared against the local ``migrations/*.sql`` files.
 The cloud counterpart is ``aws amplifygen3 migration list``, which
 reads the applied set from an environment's deployment history; the file and
 row logic both share lives in :mod:`amplifygen3.migration_core`.
+
+A row is flagged (``drift``) as the cloud list flags it, in the order the local
+per-file apply compares (file names), and also when an applied file changed
+since: the stack reports each migration's checksum, which ``local migration
+apply`` compares the same way before it applies anything.
 """
 
 import sys
@@ -28,24 +33,72 @@ import urllib.error
 from awscli.customizations.amplifygen3.deploy._timestamps import (
     format_timestamp,
 )
-from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
-from awscli.customizations.amplifygen3.output import (
-    NextStep,
-    format_next_steps,
-    write_table,
-)
 from awscli.customizations.amplifygen3.local import _config
+from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local.migration.apply import (
+    _compute_checksum,
     _get_remote_migrations,
     _read_local_migrations,
 )
 from awscli.customizations.amplifygen3.migration_core import (
+    CHECKSUM_MISMATCH,
+    MISSING_LOCALLY,
+    OUT_OF_ORDER,
     build_rows,
     migration_id,
+    newest_applied_id,
+    status_text,
+)
+from awscli.customizations.amplifygen3.output import (
+    NextStep,
+    format_next_steps,
+    plural,
+    write_table,
 )
 
-
 __all__ = ['MigrationListCommand']
+
+
+def _drift_notes(rows):
+    """The human lines that say what each kind of flagged row does to the
+    next local apply, and the fix."""
+    lines = []
+
+    def flagged(drift):
+        return [r for r in rows if r["drift"] == drift]
+
+    missing = flagged(MISSING_LOCALLY)
+    if missing:
+        one = len(missing) == 1
+        lines.append(
+            f"  {plural(len(missing), 'applied migration')} {'is' if one else 'are'} "
+            "missing locally, applied from another branch? Restore "
+            f"{'its file' if one else 'their files'}, or {_config.LOCAL_RESET_HINT}."
+        )
+    changed = flagged(CHECKSUM_MISMATCH)
+    if changed:
+        one = len(changed) == 1
+        lines.append(
+            f"  {plural(len(changed), 'applied migration')} changed since "
+            f"{'it was' if one else 'they were'} applied, so 'aws amplifygen3 "
+            "local migration apply' refuses to run. Restore the applied SQL and "
+            f"put the change in a new migration, or {_config.LOCAL_RESET_HINT}."
+        )
+    ahead = flagged(OUT_OF_ORDER)
+    if ahead:
+        one = len(ahead) == 1
+        newest = newest_applied_id(
+            (r["id"] for r in rows if r["applied"] == "yes"),
+            by_file_name=True,
+        )
+        lines.append(
+            f"  {plural(len(ahead), 'pending migration')} {'is' if one else 'are'} "
+            f"out of order: {'it sorts' if one else 'they sort'} before {newest}, "
+            "the newest applied migration, so 'aws amplifygen3 local migration "
+            f"apply' refuses {'it' if one else 'them'}. Give {'it' if one else 'each'} "
+            f"a timestamp later than {newest[:14]}, or {_config.LOCAL_RESET_HINT}."
+        )
+    return lines
 
 
 def cmd_migration_list(args, out):
@@ -97,8 +150,29 @@ def cmd_migration_list(args, out):
     applied_at_by_id = {
         r.get("name"): r.get("applied_at", "") for r in remote if r.get("name")
     }
-    local_ids = [migration_id(name) for name, _sql in local_migrations]
-    rows = build_rows(applied_at_by_id, local_ids)
+    # An empty or missing checksum is a row that predates checksums: unknown,
+    # as the apply treats it.
+    checksum_by_id = {
+        r.get("name"): r.get("checksum")
+        for r in remote
+        if r.get("name")
+        and isinstance(r.get("checksum"), str)
+        and r.get("checksum")
+    }
+    local_ids, changed_ids = [], set()
+    for name, sql in local_migrations:
+        mid = migration_id(name)
+        local_ids.append(mid)
+        if mid in checksum_by_id and checksum_by_id[mid] != _compute_checksum(
+            sql
+        ):
+            changed_ids.add(mid)
+    rows = build_rows(
+        applied_at_by_id,
+        local_ids,
+        changed_ids=changed_ids,
+        by_file_name=True,
+    )
 
     applied = [r["id"] for r in rows if r["applied"] == "yes"]
     pending = [r["id"] for r in rows if r["applied"] == "no"]
@@ -125,7 +199,7 @@ def cmd_migration_list(args, out):
             [
                 (
                     r["id"],
-                    "applied" if r["applied"] == "yes" else "pending",
+                    status_text(r),
                     format_timestamp(r["applied_at"])
                     if r["applied_at"]
                     else "",
@@ -134,16 +208,25 @@ def cmd_migration_list(args, out):
             ],
             indent="  ",
         )
+    for line in _drift_notes(rows):
+        print(line)
     if pending:
         # Only the local step: what is pending here may already be applied in a
-        # cloud environment, or be behind it.
+        # cloud environment, or be behind it. A changed or out-of-order file
+        # makes the apply refuse, so its fix comes first; a missing one does not.
+        blocked = any(
+            r["drift"] in (CHECKSUM_MISMATCH, OUT_OF_ORDER) for r in rows
+        )
         print("")
         print(
             "\n".join(
                 format_next_steps(
                     [
                         NextStep(
-                            "Apply the pending migrations locally",
+                            "Fix the migrations flagged above, then apply the pending "
+                            "migrations locally"
+                            if blocked
+                            else "Apply the pending migrations locally",
                             "aws amplifygen3 local migration apply",
                         ),
                     ]
@@ -158,6 +241,8 @@ class MigrationListCommand(LocalBaseCommand):
         'Show applied vs. pending migrations for the local development stack: '
         'compares the ``migrations/*.sql`` files against the migrations the '
         'running local stack has applied (via its /mgmt/migrations endpoint). '
+        'A row is flagged when its file is missing locally, changed since it '
+        'was applied, or, pending, sorts before the newest applied migration. '
         'Requires the local stack running. For a cloud environment, use '
         '``aws amplifygen3 migration list``.'
     )

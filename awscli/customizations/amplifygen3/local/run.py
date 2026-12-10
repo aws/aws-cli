@@ -160,7 +160,7 @@ from awscli.customizations.amplifygen3.local._shared import (
     read_json_object,
     remove_mailpit,
     amplify_app_name,
-    container_checkout,
+    container_env,
     local_stack_name,
     recorded_stack_name,
     stack_container_name,
@@ -1075,13 +1075,16 @@ _CONTAINER_PORTS = {
 
 
 # Host-side facts passed to the stack container. Every release `run` starts reads
-# them under these names (MINIMUM_IMAGE_VERSION).
+# these six under these names (MINIMUM_IMAGE_VERSION).
 APP_NAME_ENV = "AWS_AMPLIFY_APP_NAME"
 CONTAINER_NAME_ENV = "AWS_AMPLIFY_CONTAINER_NAME"
 HOST_APP_DIR_ENV = "AWS_AMPLIFY_HOST_APP_DIR"
 LOCAL_IMAGE_TAG_ENV = "AWS_AMPLIFY_LOCAL_IMAGE_TAG"
 HOST_DB_PORT_ENV = "AWS_AMPLIFY_HOST_DB_PORT"
 MAILPIT_URL_ENV = "AWS_AMPLIFY_MAILPIT_URL"
+# A host-side fact newer than MINIMUM_IMAGE_VERSION: the app URL the local console
+# links to (FrontendPlan.app_url). A release that does not read it shows no link.
+APP_URL_ENV = "AWS_AMPLIFY_APP_URL"
 
 
 def _host_fact_args(name, value):
@@ -1939,10 +1942,11 @@ def _local_section(config):
 
 
 # The oldest local image release `run` starts: the first that reads the host-side
-# facts, trusted origins, migrations and email templates only under the AWS_AMPLIFY_*
-# names `run` passes, writes its telemetry under /var/log/amplify, and starts with the
-# developer login and database amplify, handing an existing stack's over at start. A
-# release below it boots without the names `run` passes.
+# facts (all but APP_URL_ENV), trusted origins, migrations and email templates only
+# under the AWS_AMPLIFY_* names `run` passes, writes its telemetry under
+# /var/log/amplify, and starts with the developer login and database amplify, handing
+# an existing stack's over at start. A release below it boots without the names `run`
+# passes.
 MINIMUM_IMAGE_VERSION = (1, 1, 0)
 
 
@@ -2008,6 +2012,7 @@ def _stack_config_args(
     image_tag,
     mailpit_ui_port,
     origins,
+    app_url=None,
 ):
     """The config mounts and environment a local backend container boots with.
 
@@ -2116,6 +2121,9 @@ def _stack_config_args(
             if mailpit_ui_port
             else []
         ),
+        # A new dev-server port recreates the container through the origins; an app
+        # URL that changes alone waits for its next recreate.
+        *(_host_fact_args(APP_URL_ENV, app_url) if app_url else []),
     ]
 
 
@@ -2142,7 +2150,7 @@ def _warn_if_another_checkouts_stack(out, container_name, project_name):
     the recorded ports are each checkout's own, so `local db` here can be refused and
     a cold start in either checkout resets the other's password. A warning, not a
     refusal: a folder that was moved reads the same until its next cold start."""
-    owner = container_checkout(container_name, HOST_APP_DIR_ENV)
+    owner = container_env(container_name, HOST_APP_DIR_ENV)
     if owner is None:
         return
     here = os.path.normcase(os.path.realpath(Path.cwd()))
@@ -2166,10 +2174,12 @@ def _boot_backend(args, out, defer_success=False, frontend=None):
     run next, so the terminal "Local backend is running" success + next-steps are
     downgraded to an info line -- the frontend hand-off owns the final output.
     ``frontend`` is the dev server's ``FrontendPlan`` when one runs next: the
-    backend trusts its origins and keeps off its port. Without one, a running
-    container's origins are kept, also when it is recreated.
+    backend trusts its origins, the local console links to its app URL, and the
+    backend keeps off its port. Without one, a running container's origins and app
+    URL are kept, also when it is recreated.
     """
     origins = frontend.origins if frontend else None
+    app_url = frontend.app_url if frontend else None
     config = _read_config()
     # Guard the shape (not just truthiness): load_config returns raw json.load
     # output, so a non-object top level, or a non-dict "project", must be treated
@@ -2231,8 +2241,9 @@ def _boot_backend(args, out, defer_success=False, frontend=None):
         if origins is None:
             # No dev server this run (a static site): the one the container
             # trusts may still be running against it, so a recreated container
-            # trusts it too. Read before any removal below.
+            # trusts it too, and links to it. Read before any removal below.
             origins = container_trusted_origins(container_name)
+            app_url = container_env(container_name, APP_URL_ENV)
         if not rebuild:
             _fail_if_paused(out, container_name)
             # The config files are bind-mounted, but the auth server reads them
@@ -2394,6 +2405,7 @@ def _boot_backend(args, out, defer_success=False, frontend=None):
                 image_tag,
                 mailpit_ui_port=None,
                 origins=origins,
+                app_url=app_url,
             ),
             run_env,
             restarted_for,
@@ -2489,6 +2501,7 @@ def _boot_backend(args, out, defer_success=False, frontend=None):
             image_tag,
             mailpit_ui_port,
             origins,
+            app_url,
         ),
         image,
     ]
@@ -2688,11 +2701,12 @@ def _parse_port_env(out, value):
 # put it there and give it a host (framework.DevServer.port_args, host_args), the
 # origins a browser on it presents, the variables that give it a host
 # (DevServer.host_env), the host it listens on as `run` reports it (None when `run`
-# gives none and reads none), and (warn, message): who can reach it.
+# gives none and reads none), (warn, message): who can reach it, and the URL the
+# local console links to (`_console_app_url`, None for none).
 FrontendPlan = collections.namedtuple(
     "FrontendPlan",
-    "port args origins env host host_note",
-    defaults=(None, None, None),
+    "port args origins env host host_note app_url",
+    defaults=(None, None, None, None),
 )
 
 
@@ -2984,6 +2998,7 @@ def _plan_frontend(args, out, run_backend):
         host_env,
         host,
         host_note,
+        _console_app_url(server, port, host),
     )
 
 
@@ -3205,6 +3220,59 @@ _LINK_RULE = "  " + "─" * 45
 _LINK_LABEL_WIDTH = len("Publishable key") + 2
 # A host that means every interface, so not one to link to or probe.
 _WILDCARD_HOSTS = ("", "0.0.0.0", "::")
+# The hosts the local backend image takes an app URL on (APP_URL_ENV): the
+# loopback names a browser's origin carries for a local dev server.
+_APP_URL_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
+def _app_host(host):
+    """The host `run` links the app at: the dev server's (FrontendPlan.host), or
+    localhost when it names none or every interface."""
+    return host if host and host not in _WILDCARD_HOSTS else "localhost"
+
+
+def _app_url(host, port):
+    """The app's URL: the App row `print_links` prints, and the URL the local
+    console links to (`_console_app_url`)."""
+    host = _app_host(host)
+    return f"http://{f'[{host}]' if ':' in host else host}:{port}"
+
+
+def _console_app_url(server, port, host):
+    """The app URL `run` gives the local console (APP_URL_ENV), or None when run
+    cannot tell the dev server serves the app there.
+
+    It needs a server run recognizes (`server.recognized`): for another, run does
+    not know how its port, host or https are set, even when it sets a port. It
+    needs a port the server is known to listen on (`server.knows_port`), not one
+    Nuxt reads from NUXT_PORT or NITRO_PORT instead (`server.port_overridden_by`),
+    and one the image takes as an exact origin: within 65535 and not http's
+    default 80. Port 0 never gets here (`_plan_frontend`). It needs http, and run
+    sees only the https a dev script or the environment turns on, not one a
+    config file does (`server.serves_https`). For a server that reads its host or
+    https from variables, it needs those variables to be the ones run reads, not
+    ones a wrapper loads (`server.env_unread`). And it needs a host the link
+    reaches: one of _APP_URL_HOSTS as run reads it (`host`), and, for a server
+    whose host run leaves alone, a host it is given (`server.listen_host`) that is
+    every interface or one of _APP_URL_HOSTS. The link then names localhost, which
+    reaches no other loopback address (127.0.0.2, ::ffff:127.0.0.1).
+    """
+    if not server.recognized or not server.knows_port:
+        return None
+    if server.port_overridden_by or port > 65535 or port == 80:
+        return None
+    if server.serves_https or server.env_unread:
+        return None
+    listen_host = server.listen_host
+    if (
+        listen_host is not None
+        and listen_host not in _WILDCARD_HOSTS
+        and listen_host.strip("[]").lower() not in _APP_URL_HOSTS
+    ):
+        return None
+    if _app_host(host) not in _APP_URL_HOSTS:
+        return None
+    return _app_url(host, port)
 
 
 def _dev_server_answers(port, host=None):
@@ -3271,12 +3339,7 @@ def print_links(backend_data, frontend=None, serving=True):
     else:
         title = f"{CHECK_MARK} Local backend is ready"
     if frontend is not None:
-        host = (
-            frontend.host
-            if frontend.host and frontend.host not in _WILDCARD_HOSTS
-            else "localhost"
-        )
-        app = f"http://{f'[{host}]' if ':' in host else host}:{frontend.port}"
+        app = _app_url(frontend.host, frontend.port)
         if not serving:
             app += " (not answering yet)"
         rows.append(("App", app))
@@ -3470,7 +3533,10 @@ class LocalRunCommand(LocalBaseCommand):
         "the backend was started from another checkout, and when the database "
         "holds migrations no file in migrations/ has.\n"
         '- The backend trusts the dev server\'s origin, and the command warns '
-        'when it does not.\n'
+        'when it does not. The local console links to the app when the command '
+        'can tell where the dev server serves it, unless the local backend image '
+        'predates the link. A backend that is already running keeps the link it '
+        'started with until it is recreated.\n'
         '- Next.js and Create React App dev servers are given localhost as their '
         'host, so other devices cannot reach them, unless you set a host '
         '(the command warns when yours is not a loopback address).\n'

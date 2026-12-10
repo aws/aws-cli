@@ -235,6 +235,14 @@ def _answer(result, label=None):
 
 def _site_line(result, app_name, environment):
     text = _answer(result)
+    if result['Status'] == NOT_SERVING and result['HttpStatus'] is None:
+        # No status came back, so there is no error to look up in the app's
+        # logs: check the URL by hand.
+        return (
+            f'{PENDING_MARK} {text}. The deployment succeeded; check the URL '
+            'yourself before you share it, in a browser or with: '
+            f"curl -I {shlex.quote(result['Url'])}"
+        )
     if result['Status'] == NOT_SERVING:
         return (
             f'{PENDING_MARK} {text}. The deployment succeeded; check the URL '

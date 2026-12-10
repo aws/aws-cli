@@ -6,7 +6,7 @@ import datetime
 import re
 import socket
 import textwrap
-import time
+import threading
 
 import pytest
 
@@ -29,6 +29,8 @@ from tests.utils.credential_daemon import (
     KIND_SSO,
     FakeCredentialDaemon,
 )
+from tests.utils.credential_daemon.server import _ConnectionHandler
+from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 DEVICE = 'arn:aws:iam::111122223333:mfa/dev'
 ENV_KEY_ID = 'AKIAI44QH8DHBEXAMPLE'
@@ -315,6 +317,13 @@ class TestRefusals:
     def test_a_code_after_the_daemon_stops_waiting(
         self, aws_dir, monkeypatch, capsys
     ):
+        gave_up = threading.Event()
+        send_error = _ConnectionHandler._send_error
+
+        def sent_error(handler, request_id, error):
+            send_error(handler, request_id, error)
+            gave_up.set()
+
         with FakeCredentialDaemon(auth_timeout=0.2) as fake:
             monkeypatch.setenv(
                 'AWS_CREDENTIAL_DAEMON_SOCKET', fake.socket_path
@@ -323,10 +332,17 @@ class TestRefusals:
             write(aws_dir, DEV)
 
             def slow_code(prompt):
-                time.sleep(0.5)
+                # Answer only after the credential daemon has sent its
+                # AUTH_TIMEOUT, however slow the runner.
+                assert gave_up.wait(SCRIPTED_CALL_TIMEOUT)
                 return '123456'
 
-            with mock.patch(INPUT, side_effect=slow_code):
+            with (
+                mock.patch(INPUT, side_effect=slow_code),
+                mock.patch.object(
+                    _ConnectionHandler, '_send_error', sent_error
+                ),
+            ):
                 rc = aws('configure', 'mfa-login', '--profile', 'dev')
             assert rc == 253
             assert 'The sign-in timed out' in capsys.readouterr().err

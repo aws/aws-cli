@@ -41,6 +41,7 @@ from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
     skip_if_root,
 )
+from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 NEW_ID = 'AKIAIOSFODNN7EXAMPLE'
 NEW_SECRET = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
@@ -149,7 +150,9 @@ def configure(
     keys."""
     capsys.readouterr()
     session = Session(profile=profile)
-    client = CredentialDaemonClient(socket_path=fake.socket_path, timeout=5)
+    client = CredentialDaemonClient(
+        socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
+    )
     if callable(answer):
         ask = mock.Mock(side_effect=answer)
     else:

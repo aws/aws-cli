@@ -34,6 +34,7 @@ from awscli.errorhandler import construct_cli_error_handlers_chain
 from tests import mock
 from tests.utils.credential_daemon import KIND_IAM_USER, KIND_LOGIN
 from tests.utils.credential_daemon.skips import skip_if_root
+from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 GLOBALS = Namespace(region=None, endpoint_url=None, verify_ssl=None)
 DEV_ID = 'AKIAIOSFODNN7EXAMPLE'
@@ -99,7 +100,9 @@ def import_csv(
     fails the test if it's asked."""
     capsys.readouterr()
     session = Session()
-    client = CredentialDaemonClient(socket_path=fake.socket_path, timeout=5)
+    client = CredentialDaemonClient(
+        socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
+    )
     storage = CredentialStorage(
         session,
         credential_daemon_client=client,

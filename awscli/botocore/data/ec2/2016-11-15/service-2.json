@@ -23630,6 +23630,10 @@
           "documentation":"<p>Unique, case-sensitive identifier that you provide to ensure the idempotency of the request. For more information, see <a href=\"https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html\">Ensure Idempotency</a>.</p>",
           "idempotencyToken":true
         },
+        "VolumePlacement":{
+          "shape":"VolumePlacement",
+          "documentation":"<p>Reserved for future use.</p>"
+        },
         "VolumeInitializationRate":{
           "shape":"Integer",
           "documentation":"<p>Specifies the Amazon EBS Provisioned Rate for Volume Initialization (volume initialization rate), in MiB/s, at which to download the snapshot blocks from Amazon S3 to the volume. This is also known as <i>volume initialization</i>. Specifying a volume initialization rate ensures that the volume is initialized at a predictable and consistent rate after creation.</p> <p>This parameter is supported only for volumes created from snapshots. Omit this parameter if:</p> <ul> <li> <p>You want to create the volume using fast snapshot restore. You must specify a snapshot that is enabled for fast snapshot restore. In this case, the volume is fully initialized at creation.</p> <note> <p>If you specify a snapshot that is enabled for fast snapshot restore and a volume initialization rate, the volume will be initialized at the specified rate instead of fast snapshot restore.</p> </note> </li> <li> <p>You want to create a volume that is initialized at the default rate.</p> </li> </ul> <p>For more information, see <a href=\"https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html\"> Initialize Amazon EBS volumes</a> in the <i>Amazon EC2 User Guide</i>.</p> <p>Valid range: 100 - 300 MiB/s</p>"
@@ -39448,6 +39452,10 @@
         "EbsCardIndex":{
           "shape":"Integer",
           "documentation":"<p>The index of the EBS card. Some instance types support multiple EBS cards. The default EBS card index is 0.</p>"
+        },
+        "VolumePlacement":{
+          "shape":"VolumePlacement",
+          "documentation":"<p>Reserved for future use.</p>"
         }
       },
       "documentation":"<p>Describes a block device for an EBS volume.</p>"
@@ -86527,6 +86535,11 @@
           "documentation":"<p>The Amazon EBS Provisioned Rate for Volume Initialization (volume initialization rate) specified for the volume during creation, in MiB/s. If no volume initialization rate was specified, the value is <code>null</code>.</p>",
           "locationName":"volumeInitializationRate"
         },
+        "VolumePlacement":{
+          "shape":"VolumePlacementResponse",
+          "documentation":"<p>Reserved for future use.</p>",
+          "locationName":"volumePlacement"
+        },
         "VolumeArn":{
           "shape":"String",
           "documentation":"<p>The Amazon Resource Name (ARN) of the volume.</p>",
@@ -86889,6 +86902,36 @@
         "completed",
         "failed"
       ]
+    },
+    "VolumePlacement":{
+      "type":"structure",
+      "members":{
+        "GroupId":{
+          "shape":"PlacementGroupId",
+          "documentation":"<p>Reserved for future use.</p>"
+        },
+        "PartitionNumber":{
+          "shape":"Integer",
+          "documentation":"<p>Reserved for future use.</p>"
+        }
+      },
+      "documentation":"<p>Reserved for future use.</p>"
+    },
+    "VolumePlacementResponse":{
+      "type":"structure",
+      "members":{
+        "GroupId":{
+          "shape":"PlacementGroupId",
+          "documentation":"<p>Reserved for future use.</p>",
+          "locationName":"groupId"
+        },
+        "PartitionNumber":{
+          "shape":"Integer",
+          "documentation":"<p>Reserved for future use.</p>",
+          "locationName":"partitionNumber"
+        }
+      },
+      "documentation":"<p>Reserved for future use.</p>"
     },
     "VolumeRecycleBinInfo":{
       "type":"structure",

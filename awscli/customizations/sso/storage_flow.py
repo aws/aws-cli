@@ -50,6 +50,7 @@ from awscli.customizations.credential_daemon.storage.values import (
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.credential_daemon import SSOSignIn
+from awscli.customizations.sso.file_move import MoveOut
 from awscli.customizations.utils import uni_print
 
 
@@ -60,8 +61,9 @@ class SSOWrites:
     ``sections`` maps each ``Section`` to the values written there, in the
     order they're written; a value of None removes the key. ``after`` is
     the steps to run after the write, in order: each has ``release()``,
-    which says what it did and returns 1 if it left something behind,
-    else 0.
+    which returns 1 if it left something behind, else 0. A step may also
+    have ``lines`` and ``notes``, what it did and what it kept or left,
+    which the summary prints.
     """
 
     sections: dict = field(default_factory=dict)
@@ -164,9 +166,7 @@ def keep_session_on_files(flow, choice, writes):
     # sso_registration_scopes = sso:account:access,codewhisperer:
     # completions signs in with files and gets credential_storage = file,
     # with a line naming how to opt back in after removing the scopes. So
-    # does one with [profile ci] on it with only sso_session = acme; its
-    # line names the command too, and says it works only once no profile
-    # on acme reads the token.
+    # does one with [profile ci] on it with only sso_session = acme.
     # AWS_CREDENTIAL_STORAGE=daemon saves nothing, as any variable answer.
     # It recovers by itself: a rewrite that wasn't written is made again.
     target = choice.target
@@ -178,8 +178,42 @@ def keep_session_on_files(flow, choice, writes):
     return None
 
 
+def move_out(flow, choice, writes):
+    """With files, when profiles point at the group's credential: remove
+    the pointers in the write, then sign the credential out of the
+    credential daemon."""
+    # For example, credential_storage = file on acme after it was in the
+    # credential daemon: dev and prod drop credential_daemon = sso.acme and
+    # read the token file this sign-in writes, and sso.acme is signed out.
+    # Also under AWS_CREDENTIAL_STORAGE=file, which saves no answer: the
+    # move itself is lasting. And when extra scopes or a profile reading
+    # the token force files on a session saved as daemon: the same write
+    # changes the answer to file (keep_session_on_files), so nothing is
+    # left pointing at a credential no sign-in renews.
+    #
+    # The pointer removals are the plan's last sections, so a write that
+    # fails leaves at least one pointer, and the next sign-in moves the
+    # session out again. A section an earlier planner added, such as a
+    # profile's own credential_storage, moves to the end with its pointer.
+    target = choice.target
+    peers = target.peers
+    if choice.storage is not Storage.FILE or not peers.in_daemon:
+        return None
+    if choice.source is Source.SSO_WITHOUT_ROLE:
+        # aws sso login --profile ci, where ci has only sso_session = acme:
+        # ci's own sign-in with files leaves acme's saved answer and dev's
+        # credential_daemon = sso.acme. The next sign-in through dev
+        # changes the answer and moves acme out.
+        return None
+    for profile in peers.in_daemon:
+        section = Section(SectionKind.PROFILE, profile)
+        writes.add(section, {CREDENTIAL_DAEMON_KEY: None})
+        writes.sections[section] = writes.sections.pop(section)
+    return MoveOut(flow.session, target, client=flow.sign_in_backend.client())
+
+
 # In order: later planners can update the values earlier ones added.
-PLANNERS = (save_answer, keep_session_on_files, point_profiles)
+PLANNERS = (save_answer, keep_session_on_files, point_profiles, move_out)
 
 
 class SSOStorageFlow:
@@ -331,6 +365,10 @@ class SSOStorageFlow:
         if saved_line is not None:
             out.append(saved_line)
         out.extend(writes.changed)
+        # The moved lines, and what a move kept or left.
+        for step in writes.after:
+            out.extend(getattr(step, 'lines', ()))
+            err.extend(getattr(step, 'notes', ()))
         return out, err
 
     def _write(self, section, values):

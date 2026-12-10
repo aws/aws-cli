@@ -398,10 +398,7 @@ class TestTokenReaderLines:
             "doesn't serve."
         )
         assert lines.token_reader_changed_line(t) == (
-            "Changed credential_storage for sso-session 'acme' to file. To "
-            'use the credential daemon once no profile on it reads the SSO '
-            'token, run: aws configure set credential_storage daemon '
-            '--sso-session acme'
+            "Changed credential_storage for sso-session 'acme' to file."
         )
 
     def test_with_scopes_the_changed_line_says_both(self):
@@ -414,20 +411,14 @@ class TestTokenReaderLines:
             '--sso-session acme'
         )
 
-    def test_the_changed_line_quotes_a_session_name_with_a_space(self):
-        # The label keeps the name as it is; the command quotes it the way
-        # this platform's shell reads it, so it pastes as one argument.
-        quoted = compat_shell_quote('my team')
+    def test_the_changed_line_names_a_session_with_a_space_as_is(self):
         t = replace(
             target(token_readers=('ci',)),
             answer_section=Section(SectionKind.SSO_SESSION, 'my team'),
             group=SessionGroup('my team'),
         )
         assert lines.token_reader_changed_line(t) == (
-            "Changed credential_storage for sso-session 'my team' to file. "
-            'To use the credential daemon once no profile on it reads the '
-            'SSO token, run: aws configure set credential_storage daemon '
-            f'--sso-session {quoted}'
+            "Changed credential_storage for sso-session 'my team' to file."
         )
 
     @pytest.mark.parametrize(

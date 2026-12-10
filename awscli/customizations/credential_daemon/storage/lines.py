@@ -421,15 +421,14 @@ def token_reader_note(target):
 def token_reader_changed_line(target):
     """The line after the saved daemon of a session that a profile reads
     the access token of was changed to file."""
-    # With the command that opts back in, and when it works: the session
-    # can use the credential daemon only once no profile on it reads the
-    # token, such as after giving ci an sso-session of its own. Until then
-    # the next sign-in uses files again, whatever the answer says.
+    # The way back is to stop ci reading acme's token, such as by giving
+    # ci an sso-session of its own, then aws configure set
+    # credential_storage daemon --sso-session acme. Until then a sign-in
+    # uses files whatever the answer says, so the line says only what
+    # changed.
     return (
         f'Changed {CREDENTIAL_STORAGE} for {_shown(target.group.label())} to '
-        f'{FILE}. To use the {CREDENTIAL_DAEMON} '
-        f'{_token_reader_condition(target)}, '
-        f'run: {switch_command(target)}'
+        f'{FILE}.'
     )
 
 

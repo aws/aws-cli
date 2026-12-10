@@ -30,10 +30,6 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     Storage,
 )
-from awscli.customizations.exceptions import (
-    ConfigurationError,
-    ParamValidationError,
-)
 from awscli.customizations.sso.credential_daemon import (
     ACCOUNT_ID_FORM,
     ROLE_NAME_FORM,
@@ -168,33 +164,33 @@ class CredentialDaemonConfigureSSO:
         ``current`` is the config of the profile the command writes, or {}
         when it isn't named yet. ``verify`` is for following a vanity
         start URL."""
-        typed = ()
-        if self._flow.existing:
-            # Signing in again keeps the credential's stored account and
-            # role and asks nothing, and the credential daemon can't list
-            # them, so the profile's are typed first. They join
-            # allowed_roles in the same sign-in: one that's new needs the
-            # credential daemon's approval before anything is written.
-            typed = (self._typed_pair(current, _EXISTING),)
-        answers = {}
         start_url, sso_region = self._resolved(args, verify)
-        result = self._flow.sign_in(
-            choice,
-            start_url,
-            sso_region,
-            on_pending_authorization=on_pending_authorization,
-            use_device_code=parsed_args.use_device_code,
-            redirect_port=parsed_args.redirect_port,
-            on_select=lambda progress: self._answer_picker(progress, answers),
-            extra_pairs=typed,
+
+        def sign_in(**options):
+            return self._flow.sign_in(
+                choice,
+                start_url,
+                sso_region,
+                on_pending_authorization=on_pending_authorization,
+                use_device_code=parsed_args.use_device_code,
+                redirect_port=parsed_args.redirect_port,
+                **options,
+            )
+
+        if self._flow.existing:
+            return self._sign_in_existing(
+                choice.target.peers.credential_name, sign_in, current
+            )
+        answers = {}
+        result = sign_in(
+            on_select=lambda progress: self._answer_step(
+                progress, answers, current
+            )
         )
-        if not self._flow.existing:
-            # Made by this run, and named by no profile until the command's
-            # own writes: a run that stops before them removes it.
-            self._unclaimed = result.get('name')
-        if typed:
-            return typed[0]
-        return self._chosen_pair(result, answers, current)
+        # Made by this run, and named by no profile until the command's
+        # own writes: a run that stops before them removes it.
+        self._unclaimed = result.get('name')
+        return self._signed_in_pair(result, answers)
 
     def unclaimed_credential_guard(self):
         """A context for the command's steps from the sign-in through its
@@ -321,10 +317,53 @@ class CredentialDaemonConfigureSSO:
         for line in err:
             uni_print(f'{line}\n', sys.stderr)
 
-    def _answer_picker(self, progress, answers):
+    def _sign_in_existing(self, name, sign_in, current):
+        # Signing in again keeps the credential's stored account and role
+        # and asks nothing, so they're picked from the credential daemon's
+        # lists first. The pick joins allowed_roles in the same sign-in:
+        # one the credential doesn't serve yet needs the credential
+        # daemon's approval before anything is written.
+        pair = self._picked_from_daemon(name)
+        sign_in(extra_pairs=(pair,))
+        return pair
+
+    def _picked_from_daemon(self, name):
+        # The command's own pickers, as for files, over the accounts and
+        # roles the credential daemon lists for the session it holds.
+        client = self._flow.sign_in_backend.client()
+        listed = _listed(client.list_accounts(name), 'accounts')
+        account_id = self._prompts.choose_account(
+            [_picker_account(account) for account in listed]
+        )
+        listed = _listed(client.list_roles(name, account_id), 'roles')
+        served = {}
+        for role in listed:
+            if not isinstance(role, dict):
+                raise CredentialDaemonProtocolError(
+                    error_msg="The credential daemon sent a role that isn't "
+                    'an object.'
+                )
+            role_name = _checked_from_daemon(role.get('name'), 'role_name')
+            served[role_name] = role.get('servable') is True
+        role_name = self._prompts.choose_role(
+            [{'roleName': role_name} for role_name in served], account_id
+        )
+        if not served.get(role_name):
+            # For example, ReadOnly in 555555555555 when the session was
+            # signed in for Admin in 123456789012 only: the sign-in adds it
+            # to the pairs the credential serves, which the credential
+            # daemon approves first. Said now, before the browser.
+            uni_print(
+                f'The {CREDENTIAL_DAEMON} needs your approval to serve role '
+                f'"{role_name}" in account {account_id} from this session.\n'
+            )
+        return account_id, role_name
+
+    def _answer_step(self, progress, answers, current):
         # The credential daemon's account or role question, shown with the
         # command's own picker, as for files.
-        if progress.get('type') == 'select_account':
+        kind = progress.get('type')
+        if kind == 'select_account':
             accounts = [
                 _picker_account(account)
                 for account in _picker_list(progress, 'accounts')
@@ -340,57 +379,34 @@ class CredentialDaemonConfigureSSO:
         answers['role_name'] = role_name
         return {'selection': role_name}
 
-    def _chosen_pair(self, result, answers, current):
-        # What the pickers chose, or the result's account and role. One the
-        # credential daemon picked itself, the only one there is, without
-        # naming it, is typed: the CLI has no access token to list them.
+    def _signed_in_pair(self, result, answers):
+        # What the pickers chose, which the result must
+        # match, or the pair the credential daemon picked itself: the only
+        # account, or the only role, shown as for files.
         chosen = {}
         for key in _PAIR_KEYS:
             reported = result.get(key) if isinstance(result, dict) else None
-            if reported is not None:
-                reported = _checked_from_daemon(reported, key)
+            if reported is None:
+                raise CredentialDaemonProtocolError(
+                    error_msg=(
+                        "The credential daemon didn't say which account and "
+                        'role it signed in with.'
+                    )
+                )
+            reported = _checked_from_daemon(reported, key)
             picked = answers.get(key)
-            if None not in (picked, reported) and picked != reported:
+            if picked is not None and picked != reported:
                 raise CredentialDaemonProtocolError(
                     error_msg=(
                         "The credential daemon didn't confirm the account "
                         'and role chosen.'
                     )
                 )
-            chosen[key] = picked or reported
-        if None in chosen.values():
-            # Only what it picked itself is typed: for example, the only
-            # account, with the role then picked from several.
-            return self._typed_pair(current, _PICKED_ITSELF, known=chosen)
+            if picked is None:
+                uni_print(_ONLY[key].format(reported))
+                uni_print(_USING[key].format(reported))
+            chosen[key] = reported
         return chosen['account_id'], chosen['role_name']
-
-    def _typed_pair(self, current, intros, known=None):
-        # The account ID and role name, typed. The credential daemon
-        # doesn't hand out the SSO access token, so the CLI can't call
-        # ListAccounts or ListAccountRoles to show the pickers for a
-        # credential it already has, or for the one it picked itself. This
-        # is the one place that asks for them; once the credential daemon
-        # lists accounts and roles for a stored credential, or names the
-        # pair it picked, it goes. ``known`` holds values already chosen,
-        # which aren't asked again.
-        chosen = []
-        for key in _PAIR_KEYS:
-            if known and known.get(key) is not None:
-                chosen.append(known[key])
-                continue
-            uni_print(
-                intros[key].format(account_id=chosen[0] if chosen else None)
-            )
-            value = _profile_value(current, key)
-            entered = self._prompts.get_value(
-                value,
-                _PROMPTS[key],
-                validator=_typed_value_validator(key, value),
-            )
-            value = _checked_typed_value(entered, value, key)
-            uni_print(_USING[key].format(value))
-            chosen.append(value)
-        return tuple(chosen)
 
 
 # The account and role, as the credential daemon's fields name them, with
@@ -401,24 +417,11 @@ _USING = {
     'account_id': 'Using the account ID {}\n',
     'role_name': 'Using the role name "{}"\n',
 }
-# What's said before each typed value: for a session the credential daemon
-# already has, or for one where it picked the only account and role itself.
-_EXISTING = {
-    'account_id': (
-        "The session is already in the credential daemon, which doesn't "
-        'list your AWS accounts and roles. Enter the account ID.\n'
-    ),
-    'role_name': 'Enter the role name in account {account_id}.\n',
-}
-_PICKED_ITSELF = {
-    'account_id': (
-        'The credential daemon chose the only AWS account available to '
-        "you, but didn't say which. Enter its account ID.\n"
-    ),
-    'role_name': (
-        'The credential daemon chose the only role available to you in '
-        "account {account_id}, but didn't say which. Enter its name.\n"
-    ),
+# What the files flow says when there's only one, as the credential daemon
+# picks it itself.
+_ONLY = {
+    'account_id': 'The only AWS account available to you is: {}\n',
+    'role_name': 'The only role available to you is: {}\n',
 }
 # What AWS gives each, so a value from the credential daemon or typed can't
 # change the shape of ~/.aws/config or of the profile name made from it.
@@ -488,6 +491,16 @@ def _picker_list(progress, key):
     return values
 
 
+def _listed(result, key):
+    """A listing's ``accounts`` or ``roles``, refused unless a list."""
+    values = result.get(key) if isinstance(result, dict) else None
+    if not isinstance(values, list):
+        raise CredentialDaemonProtocolError(
+            error_msg=f"The credential daemon sent {key} that aren't a list."
+        )
+    return values
+
+
 def _checked_from_daemon(value, key):
     """An account ID or role name from the credential daemon, refused
     unless it has the form AWS gives it. It goes back to the credential
@@ -521,27 +534,6 @@ def _typed_value_validator(key, current):
                 self._raise_validation_error(document, problem)
 
     return TypedValueValidator(current)
-
-
-def _checked_typed_value(value, current, key):
-    """The account ID or role name typed, or the profile's when nothing
-    was typed, refused unless it has the form AWS gives it."""
-    label, _ = _FORMS[key]
-    if not value and not current:
-        raise ParamValidationError(f'No {label} was entered.')
-    if value:
-        problem = _typed_value_problem(value, key)
-        if problem is not None:
-            raise ParamValidationError(
-                f"The {label} you entered isn't valid. {problem}"
-            )
-        return value
-    problem = _typed_value_problem(current, key)
-    if problem is not None:
-        raise ConfigurationError(
-            f"The profile's sso_{key} isn't valid. {problem}"
-        )
-    return current
 
 
 class _UnclaimedCredentialGuard:

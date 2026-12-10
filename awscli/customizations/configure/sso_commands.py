@@ -412,9 +412,11 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
         # if the command stops before its own writes have all worked.
         with credential_daemon.unclaimed_credential_guard():
             if credential_daemon.uses_daemon(choice):
-                # The credential daemon's pickers choose the account and
-                # role, with the same prompts as for files. Typed values
-                # default to --profile's, never to another profile's.
+                # The account and role are picked from the credential
+                # daemon's lists or steps, with the same pickers as for
+                # files, and typed only when IAM Identity Center won't list
+                # them. Typed values default to --profile's, never to
+                # another profile's.
                 verify = parsed_globals.verify_ssl
                 if verify is None:
                     verify = self._session.get_config_variable('ca_bundle')

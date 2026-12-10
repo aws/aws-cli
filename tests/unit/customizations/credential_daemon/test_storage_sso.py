@@ -1,15 +1,11 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-import os
 from dataclasses import replace
 
 import botocore.session
 import pytest
-from botocore.credentials import JSONFileCache
-from botocore.utils import SSOTokenLoader
 
-from awscli.customizations.credential_daemon.storage import sso_cache
 from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
@@ -64,14 +60,6 @@ class TestSessionGroup:
         assert group.credential_name() == 'sso.acme'
         assert group.label() == "sso-session 'acme'"
         assert group.answer_section('dev') == ACME
-        assert group.members_hold_answer is False
-
-    def test_cache_key_is_upstreams_token_file_name(self):
-        cache = {}
-        SSOTokenLoader(cache=cache).save_token(
-            'https://acme.awsapps.com/start', {}, session_name='acme'
-        )
-        assert list(cache) == [SessionGroup('acme').cache_key()]
 
     def test_a_name_that_isnt_a_credential_name_is_converted(self):
         assert (
@@ -440,7 +428,7 @@ PEERS = [
             'prod': acme_profile(),
         },
         'prod',
-        {'eligible': ('prod',), 'other_credential': ('dev',)},
+        {'eligible': ('prod',)},
         id='one names another credential',
     ),
     pytest.param(
@@ -606,8 +594,7 @@ def test_another_profile_in_the_daemon_decides_for_the_group(files):
 
 def test_a_pointer_to_another_credential_doesnt_decide(files):
     # dev names login.dev, not the group's credential, so prod's eligibility
-    # decides: the session is still asked, and dev keeps its pointer
-    # (other_credential).
+    # decides: the session is still asked, and dev keeps its pointer.
     session = session_for(
         files,
         config_text(dev='credential_daemon = login.dev\n')
@@ -616,7 +603,6 @@ def test_a_pointer_to_another_credential_doesnt_decide(files):
     )
     decision = decide_profile(session, 'dev', {}, SSO)
     assert (decision.storage, decision.source) == (None, None)
-    assert decision.target.peers.other_credential == ('dev',)
     assert decision.target.peers.eligible == ('prod',)
 
 
@@ -704,18 +690,6 @@ class TestRefuseShadowedSections:
             refuse_shadowed_sections(
                 session, {DEV: {'credential_daemon': None}}
             )
-
-
-class TestTokenFile:
-    def test_named_as_upstream_names_it(self, tmp_path):
-        cache = JSONFileCache(str(tmp_path))
-        SSOTokenLoader(cache=cache).save_token(
-            'https://acme.awsapps.com/start', {'a': 'b'}, session_name='acme'
-        )
-        directory = str(tmp_path)
-        assert os.path.isfile(
-            sso_cache.token_file(SessionGroup('acme'), directory)
-        )
 
 
 @pytest.mark.parametrize(

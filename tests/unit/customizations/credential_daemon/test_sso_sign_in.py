@@ -1,8 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-from dataclasses import dataclass, replace
-from typing import ClassVar
+from dataclasses import replace
 
 import pytest
 from botocore.exceptions import (
@@ -51,41 +50,21 @@ ACME = SessionGroup('acme')
 ACME_SECTION = Section(SectionKind.SSO_SESSION, 'acme')
 
 
-@dataclass(frozen=True)
-class DeviceCodeOnlyGroup(SessionGroup):
-    # A group shape that signs in only with the device code flow, as
-    # profiles with sso_start_url and no sso_session do with files.
-    device_code_only: ClassVar[bool] = True
-
-
 @pytest.mark.parametrize(
-    'group, use_device_code, redirect_port, fields',
+    'use_device_code, redirect_port, fields',
     [
-        pytest.param(ACME, False, None, {}, id='default: authorization code'),
+        pytest.param(False, None, {}, id='default: authorization code'),
+        pytest.param(True, None, {'remote': True}, id='--use-device-code'),
         pytest.param(
-            ACME, True, None, {'remote': True}, id='--use-device-code'
+            False, 8400, {'callback_port': 8400}, id='--redirect-port'
         ),
         pytest.param(
-            ACME, False, 8400, {'callback_port': 8400}, id='--redirect-port'
-        ),
-        pytest.param(
-            ACME,
-            True,
-            8400,
-            {'remote': True},
-            id='device code listens on no port',
-        ),
-        pytest.param(
-            DeviceCodeOnlyGroup('x'),
-            False,
-            8400,
-            {'remote': True},
-            id='a group that signs in with device code only',
+            True, 8400, {'remote': True}, id='device code listens on no port'
         ),
     ],
 )
-def test_flow_fields(group, use_device_code, redirect_port, fields):
-    assert flow_fields(group, use_device_code, redirect_port) == fields
+def test_flow_fields(use_device_code, redirect_port, fields):
+    assert flow_fields(use_device_code, redirect_port) == fields
 
 
 @pytest.mark.parametrize(

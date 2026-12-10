@@ -83,15 +83,15 @@ _SELECTION_STEPS = {
 }
 
 
-def flow_fields(group, use_device_code, redirect_port):
+def flow_fields(use_device_code, redirect_port):
     """The ``credential/bootstrap`` provider fields that pick how the
-    sign-in runs, for ``group`` with the command's ``--use-device-code``
-    and ``--redirect-port``."""
+    sign-in runs, for the command's ``--use-device-code`` and
+    ``--redirect-port``."""
     # The device code flow listens on no port, so the port isn't sent:
     # the credential daemon refuses remote with callback_port, and the file
     # sign-in ignores --redirect-port there too. For example, aws sso login
     # --use-device-code --redirect-port 8400 sends only remote: true.
-    if use_device_code or group.device_code_only:
+    if use_device_code:
         return {REMOTE: True}
     if redirect_port is not None:
         return {CALLBACK_PORT: redirect_port}
@@ -297,9 +297,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             'sso_region': sso_region,
             'allowed_roles': self.allowed_roles(target.peers),
         }
-        provider.update(
-            flow_fields(target.group, use_device_code, redirect_port)
-        )
+        provider.update(flow_fields(use_device_code, redirect_port))
         if not existing:
             # Nothing here answers the credential daemon's account and role
             # questions, so a new credential gets a pair the profiles use:

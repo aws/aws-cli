@@ -64,9 +64,9 @@ def answer_section(profile_name, config, kind=Kind.SESSION):
 
 
 def sso_group(config):
-    """The ``SsoGroup`` the profile with ``config`` signs in with, or None
-    for a profile that isn't in one. The one reader of which kind of SSO
-    profile this is."""
+    """The SSO group (``SessionGroup``) the profile with ``config`` signs
+    in with, or None for a profile that isn't in one. The one reader of
+    which kind of SSO profile this is."""
     name = config.get('sso_session')
     # [profile dev] with sso_session = acme signs in through
     # [sso-session acme], even before that section exists: aws configure
@@ -174,7 +174,6 @@ def sso_peers(loaded_config, group, signer=None):
     credential_name = group.credential_name()
     eligible = []
     in_daemon = []
-    other_credential = []
     broken_signer = None
     token_readers = []
     profiles = loaded_config.get('profiles', {})
@@ -219,14 +218,12 @@ def sso_peers(loaded_config, group, signer=None):
         elif pointer.name == credential_name:
             eligible.append(name)
             in_daemon.append(name)
-        else:
-            # Such as credential_daemon = login.dev: it keeps that
-            # credential, and the group's sign-in doesn't change it.
-            other_credential.append(name)
+        # Else it names another credential, such as credential_daemon =
+        # login.dev: it keeps that credential, and the group's sign-in
+        # doesn't change it.
     return SsoPeers(
         eligible=tuple(eligible),
         in_daemon=tuple(in_daemon),
-        other_credential=tuple(other_credential),
         credential_name=credential_name,
         broken_signer=broken_signer,
         token_readers=tuple(token_readers),

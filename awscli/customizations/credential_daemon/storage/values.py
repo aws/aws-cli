@@ -6,9 +6,6 @@ for its answer. Nothing here reads files or the environment."""
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import ClassVar
-
-from botocore.utils import sso_token_cache_key
 
 from awscli.customizations.credential_daemon.names import (
     SSO_TAG,
@@ -92,18 +89,6 @@ class SessionGroup:
     sign-in, one token, and one credential for all of them."""
 
     name: str
-    # Whether each profile in the group holds its own copy of the answer.
-    # No: [sso-session acme] holds it for every profile on the session.
-    members_hold_answer: ClassVar[bool] = False
-    # Whether the group signs in only with the device code flow. No: a
-    # session has a client registration of its own, which the
-    # authorization code flow needs.
-    device_code_only: ClassVar[bool] = False
-
-    def cache_key(self):
-        """The key of the group's token in ~/.aws/sso/cache, as upstream
-        names the file: from the session's name."""
-        return sso_token_cache_key(None, session_name=self.name)
 
     def credential_name(self):
         """The name the CLI gives the group's credential in the credential
@@ -132,12 +117,6 @@ class SsoPeers:
     eligible: tuple = ()
     # The eligible profiles that already name the group's credential.
     in_daemon: tuple = ()
-    # Profiles that could be eligible but name another credential, such as
-    # login.dev: they get no pointer.
-    other_credential: tuple = ()
-    # The credential the signing profile names and the sign-in replaces,
-    # or None.
-    signer_replaces: object = None
     # The name the group's credential has in the credential daemon.
     credential_name: str = None
     # (profile, profiles.BrokenPointer) when tools refuse the signing
@@ -148,12 +127,6 @@ class SsoPeers:
     # the files themselves: no account, no role and no role_arn, such as
     # [profile ci] with only sso_session = acme.
     token_readers: tuple = ()
-
-
-# A group of profiles that share one SSO sign-in. A group class has the
-# attributes SessionGroup has; each kind of SSO profile config gets its own
-# class (profiles.sso_group picks it).
-SsoGroup = SessionGroup
 
 
 @dataclass(frozen=True)

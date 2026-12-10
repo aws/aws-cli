@@ -2135,6 +2135,7 @@ class TestSsoProfileWithoutRole:
         assert not browser.called
         assert fake.calls == []
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('tty', [True, False])
     @pytest.mark.parametrize(
         'value, message',
@@ -2177,6 +2178,7 @@ class TestSsoProfileWithoutRole:
         assert not browser.called
         assert fake.calls == []
 
+    @pytest.mark.fake_only
     def test_the_variable_saying_file_signs_in_with_files(self, fake, aws_dir):
         # The refusal's way out.
         write_config(

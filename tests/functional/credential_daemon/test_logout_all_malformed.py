@@ -41,6 +41,7 @@ class MalformedListCredentialDaemon(FakeCredentialDaemon):
         return self.reply
 
 
+@pytest.mark.fake_only
 @pytest.mark.parametrize(
     'reply',
     [

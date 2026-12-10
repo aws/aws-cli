@@ -134,6 +134,7 @@ class TestDaemonSettingInASectionAwsConfigureDoesNotWrite:
     replace is refused before anything is sent, as the config write would
     add aws configure's section after it and hide the daemon setting."""
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'header, profile, target', DAEMON_SETTING_SECTIONS
     )
@@ -275,6 +276,7 @@ class TestReplace:
         assert len(fake.approval_requests()) == 1
         assert read(home, 'config') == self.CONFIG
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'recorded, new_user',
         [
@@ -305,6 +307,7 @@ class TestReplace:
             'an MFA device with them, set mfa_serial first.'
         )
 
+    @pytest.mark.fake_only
     def test_temporary_keys_are_refused(self, fake, home, capsys):
         run = configure(
             fake,
@@ -388,6 +391,7 @@ class TestReplace:
         )
         assert read(home, 'credentials') == ''
 
+    @pytest.mark.fake_only
     def test_daemon_down_writes_nothing(self, fake, home, capsys):
         fake.stop()
         run = configure(fake, capsys, **new_pair())
@@ -419,6 +423,7 @@ class TestReplace:
         assert read(home, 'credentials') == ''
 
 
+@pytest.mark.fake_only
 class TestReplaceWithDevice:
     def test_a_device_set_after_the_store_is_stored_with_new_keys(
         self, fake, home, capsys
@@ -470,6 +475,7 @@ class TestDaemonSettingToAMissingName:
         )
 
 
+@pytest.mark.fake_only
 class TestNotTheCLIsKeys:
     def test_a_sign_in_is_refused(self, fake, home, capsys):
         fake.seed('login.dev', kind=KIND_LOGIN, tags=CLI_TAGS)
@@ -540,6 +546,7 @@ class TestMoveBackToFiles:
         assert 'aws_session_token = token' in read(home, 'credentials')
         assert DAEMON_SETTING not in read(home, 'config')
 
+    @pytest.mark.fake_only
     def test_a_failed_removal_exits_1(self, fake, home, capsys):
         fake.fail_next('credential/remove', 'INTERNAL', 'busy')
         run = configure(fake, capsys, **new_pair())
@@ -551,6 +558,7 @@ class TestMoveBackToFiles:
             'still there, and no profile uses it.\n'
         )
 
+    @pytest.mark.fake_only
     def test_another_profile_that_names_it_keeps_it(self, fake, home, capsys):
         write(
             home,
@@ -570,6 +578,7 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/list') == []
 
+    @pytest.mark.fake_only
     def test_an_uninstalled_credential_daemon_keeps_it_and_exits_0(
         self, fake, home, capsys
     ):
@@ -601,6 +610,7 @@ class TestMoveBackToFiles:
         )
         assert fake.credential('keys.dev') is not None
 
+    @pytest.mark.fake_only
     def test_keys_written_where_the_session_doesnt_read_keep_the_copy(
         self, fake, home, capsys, monkeypatch, tmp_path
     ):
@@ -718,6 +728,7 @@ class TestMoveBackToFiles:
         assert DAEMON_SETTING in read(home, 'config')
         assert fake.credential('keys.dev') is not None
 
+    @pytest.mark.fake_only
     def test_a_config_file_that_cant_be_written_keeps_the_copy(
         self, fake, home, capsys
     ):
@@ -738,6 +749,7 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
+    @pytest.mark.fake_only
     @skip_if_root('root writes read-only files')
     def test_a_read_only_config_file_keeps_the_copy_and_exits_1(
         self, fake, home, capsys
@@ -806,6 +818,7 @@ class TestMoveBackToFiles:
         assert 'credential_daemon' not in read(home, 'config')
         assert fake.credential('keys.default') is not None
 
+    @pytest.mark.fake_only
     def test_a_credentials_file_daemon_setting_is_refused_first(
         self, fake, home, capsys
     ):
@@ -817,6 +830,7 @@ class TestMoveBackToFiles:
         assert read(home, 'credentials') == '[dev]\n' + DAEMON_SETTING
         assert fake.calls == []
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'values',
         [
@@ -835,6 +849,7 @@ class TestMoveBackToFiles:
         assert read(home, 'credentials') == ''
         assert fake.calls == []
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'config',
         [
@@ -866,6 +881,7 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
+    @pytest.mark.fake_only
     def test_a_refused_daemon_setting_the_write_leaves_keeps_the_credential(
         self, fake, home, capsys
     ):
@@ -945,6 +961,7 @@ class TestTakenName:
             '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('stored', [True, False])
     def test_a_name_another_profile_uses_is_refused(
         self, fake, home, capsys, stored
@@ -974,6 +991,7 @@ class TestTakenName:
         assert run.err == error(f'{taken} Use another profile name.')
         assert bootstraps(fake) == []
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'kind, tags',
         [(KIND_IAM_USER, None), (KIND_LOGIN, CLI_TAGS)],

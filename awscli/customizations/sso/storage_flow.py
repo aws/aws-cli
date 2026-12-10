@@ -54,7 +54,7 @@ from awscli.customizations.utils import uni_print
 
 
 @dataclass
-class SsoWrites:
+class SSOWrites:
     """What one SSO sign-in writes once it has worked.
 
     ``sections`` maps each ``Section`` to the values written there, in the
@@ -260,9 +260,9 @@ class SSOStorageFlow:
         return choice
 
     def plan(self, choice):
-        """The ``SsoWrites`` for ``choice``, before the browser. A write
+        """The ``SSOWrites`` for ``choice``, before the browser. A write
         the credentials file would override is refused now."""
-        writes = SsoWrites()
+        writes = SSOWrites()
         for planner in PLANNERS:
             step = planner(self, choice, writes)
             if step is not None:

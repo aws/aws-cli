@@ -41,7 +41,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     Section,
     SectionKind,
     SessionGroup,
-    SsoPeers,
+    SSOPeers,
     normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -69,9 +69,8 @@ def answer_section(profile_name, config, kind=Kind.SESSION):
 
 
 def sso_group(config):
-    """The SSO group (``SessionGroup``) the profile with ``config`` signs
-    in with, or None for a profile that isn't in one. The one reader of
-    which kind of SSO profile this is."""
+    """The SSO group (``SSOGroup``) the profile with ``config`` signs
+    in with, or None for a profile that isn't in one."""
     name = config.get('sso_session')
     # [profile dev] with sso_session = acme signs in through
     # [sso-session acme], even before that section exists: aws configure
@@ -178,7 +177,7 @@ def _sso_profile_config(profile_name, config, loaded_config):
 
 
 def sso_peers(loaded_config, group, signer=None):
-    """The ``SsoPeers`` of ``group`` among the profiles of
+    """The ``SSOPeers`` of ``group`` among the profiles of
     ``loaded_config`` (the full config, as from ``Session.full_config``,
     profiles in file order), for a sign-in through the profile ``signer``.
     The only place that turns the profiles' pointers into peer facts."""
@@ -236,7 +235,7 @@ def sso_peers(loaded_config, group, signer=None):
         # Else it names another credential, such as credential_daemon =
         # login.dev: it keeps that credential, and the group's sign-in
         # doesn't change it.
-    return SsoPeers(
+    return SSOPeers(
         eligible=tuple(eligible),
         in_daemon=tuple(in_daemon),
         credential_name=credential_name,

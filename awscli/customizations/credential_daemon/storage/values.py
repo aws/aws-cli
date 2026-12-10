@@ -83,8 +83,28 @@ class Section:
     name: str
 
 
+class SSOGroup:
+    """The profiles that sign in to SSO together: one sign-in and one
+    credential for all of them. Each kind of group, such as
+    ``SessionGroup``, says how it's named."""
+
+    def credential_name(self):
+        """The name the CLI gives the group's credential in the credential
+        daemon, such as ``sso.acme``."""
+        raise NotImplementedError
+
+    def label(self):
+        """The group as lines name it, such as ``sso-session 'acme'``."""
+        raise NotImplementedError
+
+    def answer_section(self, profile_name):
+        """The section that holds the group's credential_storage answer
+        when ``profile_name`` signs in."""
+        raise NotImplementedError
+
+
 @dataclass(frozen=True)
-class SessionGroup:
+class SessionGroup(SSOGroup):
     """The profiles that sign in through ``[sso-session name]``: one SSO
     sign-in, one token, and one credential for all of them."""
 
@@ -106,7 +126,7 @@ class SessionGroup:
 
 
 @dataclass(frozen=True)
-class SsoPeers:
+class SSOPeers:
     """The profiles in an SSO group, as one sign-in through ``signer``
     sees them (``profiles.sso_peers``). Profile names are in config file
     order."""

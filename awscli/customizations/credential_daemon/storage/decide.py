@@ -42,9 +42,9 @@ class StorageTarget:
     # and no role, the key the reason names; else None.
     sso_without_role_key: object = None
     # For an SSO sign-in, the SSO group the profile signs in with
-    # (values.SessionGroup); else None.
+    # (values.SSOGroup); else None.
     group: object = None
-    # The profiles in that group (values.SsoPeers), or None.
+    # The profiles in that group (values.SSOPeers), or None.
     peers: object = None
     # For an SSO sign-in whose answer is the group's, credential_storage
     # in the signing profile itself, which the sign-in ignores; else None.

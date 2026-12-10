@@ -33,7 +33,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     SessionGroup,
     Source,
-    SsoPeers,
+    SSOPeers,
     Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -44,7 +44,7 @@ from awscli.customizations.sso.credential_daemon import (
 )
 from awscli.customizations.sso.storage_flow import (
     SSOStorageFlow,
-    SsoWrites,
+    SSOWrites,
 )
 from tests import mock
 
@@ -253,7 +253,7 @@ def target(
         where='sso-session "acme"',
         own_key=False,
         group=ACME,
-        peers=SsoPeers(
+        peers=SSOPeers(
             eligible=eligible,
             in_daemon=in_daemon,
             credential_name='sso.acme',
@@ -582,7 +582,7 @@ class TestFinish:
         writer = mock.Mock()
         step = mock.Mock()
         step.release.return_value = 0
-        writes = SsoWrites(
+        writes = SSOWrites(
             sections={
                 ACME_SECTION: {'credential_storage': 'daemon'},
                 Section(SectionKind.PROFILE, 'dev'): {
@@ -607,7 +607,7 @@ class TestFinish:
         writer = mock.Mock()
         writer.update_config.side_effect = [None, OSError('disk full')]
         step = mock.Mock()
-        writes = SsoWrites(
+        writes = SSOWrites(
             sections={
                 ACME_SECTION: {'credential_storage': 'daemon'},
                 Section(SectionKind.PROFILE, 'dev'): {
@@ -642,4 +642,4 @@ class TestFinish:
     def test_a_step_that_leaves_something_exits_1(self):
         step = mock.Mock()
         step.release.return_value = 1
-        assert flow().finish(choice(), SsoWrites(after=[step])) == 1
+        assert flow().finish(choice(), SSOWrites(after=[step])) == 1

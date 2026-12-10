@@ -28,7 +28,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     SessionGroup,
     Source,
-    SsoPeers,
+    SSOPeers,
     Storage,
     WritePlan,
 )
@@ -405,7 +405,7 @@ ADMIN = {
     'source_profile': 'dev',
 }
 
-# The peers of [sso-session acme]: (profiles, signer) -> SsoPeers fields.
+# The peers of [sso-session acme]: (profiles, signer) -> SSOPeers fields.
 PEERS = [
     pytest.param(
         {'dev': acme_profile(), 'prod': acme_profile()},
@@ -540,7 +540,7 @@ def test_sso_peers(profiles, signer, fields):
         # The value as read, and the config error tools show for it.
         broken = (broken[0], broken[1].text)
         assert peers.broken_signer[1].message
-    assert replace(peers, broken_signer=broken) == SsoPeers(
+    assert replace(peers, broken_signer=broken) == SSOPeers(
         credential_name='sso.acme', **fields
     )
 
@@ -565,7 +565,7 @@ def test_read_target_fills_the_peers(files):
         'sso_account_id = 222222222222\nsso_role_name = Admin\n',
     )
     target = read_target(session, 'dev', {}, SSO)
-    assert target.peers == SsoPeers(
+    assert target.peers == SSOPeers(
         eligible=('dev', 'prod'), credential_name='sso.acme'
     )
 

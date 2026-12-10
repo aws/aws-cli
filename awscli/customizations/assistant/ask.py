@@ -9,8 +9,6 @@ follow-up goes to standard error.
 
 import sys
 
-from botocore.exceptions import EventStreamError
-
 from awscli.customizations.assistant.client import (
     SUPPORTED_REGIONS,
     AssistantClient,
@@ -112,9 +110,11 @@ class AskCommand(BasicCommand):
         try:
             for event in stream:
                 turn.add_event(event)
-        except EventStreamError:
-            # The turn failed after it started. Show what arrived, then
-            # let the CLI report the error and set the return code.
+        except Exception:
+            # Show what arrived so far before re-raising. This is broad on
+            # purpose: the event stream is read from urllib3,
+            # so a read timeout or dropped connection raises
+            # urllib3's exception rather than botocore's
             self._print_turn(turn)
             raise
         self._print_turn(turn)

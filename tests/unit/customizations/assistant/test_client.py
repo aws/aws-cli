@@ -29,7 +29,7 @@ def make_session(config_region=None):
 )
 def test_assistant_region(flag, configured, endpoint_url, expected):
     parsed_globals = Namespace(region=flag, endpoint_url=endpoint_url)
-    session = make_session(config_region=flag or configured)
+    session = make_session(config_region=configured)
     assert resolve_assistant_region(session, parsed_globals) == expected
 
 

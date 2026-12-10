@@ -5,6 +5,7 @@ import json
 import struct
 
 from botocore.awsrequest import AWSResponse
+from urllib3.exceptions import ReadTimeoutError
 
 from awscli.customizations.assistant.client import (
     SERVICE_NAME,
@@ -86,12 +87,21 @@ class RawStream:
         pass
 
 
+class TimingOutStream(RawStream):
+    """Sends its frames, then the socket read times out."""
+
+    def stream(self, **kwargs):
+        yield self._data
+        raise ReadTimeoutError(None, None, 'Read timed out.')
+
+
 class BaseAskTest(BaseCLIDriverTest):
     """Runs ``aws ask`` through real botocore; only the HTTP send is faked."""
 
     def setUp(self):
         super().setUp()
         self.sent = []
+        self.stream_class = RawStream
         self.frames = metadata() + event(
             'assistantResponseEvent', {'content': 'Two buckets.'}
         )
@@ -114,7 +124,7 @@ class BaseAskTest(BaseCLIDriverTest):
             request.url,
             200,
             {'content-type': 'application/vnd.amazon.eventstream'},
-            RawStream(event('initial-response', {}) + self.frames),
+            self.stream_class(event('initial-response', {}) + self.frames),
         )
 
     def run_ask(self, *args):
@@ -259,3 +269,15 @@ class TestAskOutput(BaseAskTest):
         self.assertEqual(rc, 254)
         self.assertEqual(stdout, 'So far\n')
         self.assertIn('InternalFailure', stderr)
+
+    def test_read_timeout_keeps_the_partial_answer(self):
+        # botocore reads the event stream straight from urllib3, so a
+        # timeout mid-stream raises urllib3's error, not botocore's.
+        self.stream_class = TimingOutStream
+        self.frames = metadata() + event(
+            'assistantResponseEvent', {'content': 'So far'}
+        )
+        rc, stdout, stderr = self.run_ask('q')
+        self.assertEqual(rc, 255)
+        self.assertEqual(stdout, 'So far\n')
+        self.assertIn('Read timed out', stderr)

@@ -1,6 +1,8 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import os
+
 import botocore.session
 import pytest
 
@@ -15,6 +17,10 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
 from awscli.customizations.credential_daemon.storage.profiles import (
     BrokenPointer,
     Pointer,
+)
+from tests.markers import skip_if_windows
+from tests.utils.credential_daemon.skips import (
+    skip_if_header_ends_at_first_bracket,
 )
 
 
@@ -105,6 +111,80 @@ class TestKeySection:
     def test_a_profile_in_neither_file_has_nothing(self, aws_files):
         result = profile_keys.key_section(botocore.session.Session(), 'ci')
         assert result == KeySection()
+
+
+class TestUneditable:
+    @pytest.mark.parametrize(
+        'text, uneditable',
+        [
+            (
+                '[dev]\naws_access_key_id = A\naws_secret_access_key = s\n',
+                set(),
+            ),
+            (
+                '  [dev]\naws_access_key_id = A\naws_secret_access_key = s\n',
+                {CREDENTIALS_FILE},
+            ),
+            (
+                '[dev]\nAWS_ACCESS_KEY_ID = A\naws_secret_access_key = s\n',
+                {CREDENTIALS_FILE},
+            ),
+            # A key name under an indented block: the writer would edit
+            # that line instead.
+            (
+                '[dev]\ns3 =\n    aws_access_key_id = x\n'
+                'aws_access_key_id = A\naws_secret_access_key = s\n',
+                {CREDENTIALS_FILE},
+            ),
+            # Only the pair's names count: a token under s3 isn't removed.
+            (
+                '[dev]\ns3 =\n    aws_session_token = x\n'
+                'aws_access_key_id = A\naws_secret_access_key = s\n',
+                set(),
+            ),
+            pytest.param(
+                '[dev]]\nregion = x\n'
+                '[dev]\naws_access_key_id = A\naws_secret_access_key = s\n',
+                {CREDENTIALS_FILE},
+                marks=skip_if_header_ends_at_first_bracket,
+            ),
+        ],
+    )
+    def test_sections_the_writer_cant_remove_keys_from(
+        self, aws_files, text, uneditable
+    ):
+        _, credentials = aws_files
+        credentials.write_text(text)
+        facts = profile_keys.read(botocore.session.Session(), 'dev')
+        assert facts.uneditable == uneditable
+
+    def test_a_config_file_section(self, aws_files):
+        config, credentials = aws_files
+        config.write_text(
+            '[profile dev]\nAWS_ACCESS_KEY_ID = A\naws_secret_access_key = s\n'
+        )
+        facts = profile_keys.read(botocore.session.Session(), 'dev')
+        assert facts.uneditable == {CONFIG_FILE}
+
+    def test_a_section_without_keys_isnt_checked(self, aws_files):
+        # Only the credentials file has keys; the config section, which
+        # the writer can't edit, has none to remove.
+        config, credentials = aws_files
+        config.write_text('  [profile dev]\nregion = x\n')
+        credentials.write_text(
+            '[dev]\naws_access_key_id = A\naws_secret_access_key = s\n'
+        )
+        facts = profile_keys.read(botocore.session.Session(), 'dev')
+        assert facts.uneditable == frozenset()
+
+    def test_a_reread_doesnt_check_the_writer(self, aws_files):
+        _, credentials = aws_files
+        credentials.write_text(
+            '  [dev]\naws_access_key_id = A\naws_secret_access_key = s\n'
+        )
+        facts = profile_keys.read(botocore.session.Session(), 'dev')
+        assert facts.uneditable == {CREDENTIALS_FILE}
+        assert profile_keys.reread(facts).uneditable == frozenset()
 
 
 class TestPaths:
@@ -229,6 +309,65 @@ class TestUsedPair:
             KeysAt(CONFIG_FILE, 'profile ci', PAIR),
         )
 
+    @pytest.mark.parametrize(
+        'link',
+        [
+            None,
+            pytest.param(os.symlink, marks=skip_if_windows),
+            pytest.param(os.link, marks=skip_if_windows),
+        ],
+    )
+    def test_one_file_named_for_both_has_no_unused_copy(self, tmp_path, link):
+        # AWS_CONFIG_FILE and AWS_SHARED_CREDENTIALS_FILE name one file,
+        # directly or through a link: its [default] is read for both.
+        path = str(tmp_path / 'credentials')
+        (tmp_path / 'credentials').write_text('[default]\n')
+        config_path = path
+        if link is not None:
+            config_path = str(tmp_path / 'config')
+            link(path, config_path)
+        result = KeyFacts(
+            'default',
+            config=PAIR,
+            credentials=PAIR,
+            config_headers=1,
+            config_section='default',
+            paths={CREDENTIALS_FILE: path, CONFIG_FILE: config_path},
+        )
+        assert result.used_pair == KeysAt(CREDENTIALS_FILE, 'default', PAIR)
+        assert result.unused_pieces == ()
+
+    def test_the_same_section_name_in_two_files_is_unused(self, tmp_path):
+        result = KeyFacts(
+            'default',
+            config=PAIR,
+            credentials=PAIR,
+            config_headers=1,
+            config_section='default',
+            paths={
+                CREDENTIALS_FILE: str(tmp_path / 'credentials'),
+                CONFIG_FILE: str(tmp_path / 'config'),
+            },
+        )
+        assert result.unused_pieces == (KeysAt(CONFIG_FILE, 'default', PAIR),)
+
+    def test_one_file_with_a_lone_key_id_lists_it_once(self, tmp_path):
+        path = str(tmp_path / 'credentials')
+        (tmp_path / 'credentials').write_text('[default]\n')
+        lone = {'aws_access_key_id': 'AKIAOLD'}
+        result = KeyFacts(
+            'default',
+            config=lone,
+            credentials=lone,
+            config_headers=1,
+            config_section='default',
+            paths={CREDENTIALS_FILE: path, CONFIG_FILE: path},
+        )
+        assert result.used_pair is None
+        assert result.unused_pieces == (
+            KeysAt(CREDENTIALS_FILE, 'default', lone),
+        )
+
 
 class TestOtherSource:
     @pytest.mark.parametrize(
@@ -262,15 +401,27 @@ class TestMergedMfaSerial:
 
 
 class TestRead:
-    def test_source_users_are_other_profiles_naming_it(self, aws_files):
+    def test_source_users_are_role_profiles_naming_it(self, aws_files):
+        # botocore assumes a role only with role_arn, and not for a web
+        # identity profile, one with its own credential_daemon, or one
+        # with credential_source too, so only admin and ops use ci's keys.
         config, credentials = aws_files
         config.write_text(
             '[profile ci]\nregion = x\n'
             '[profile admin]\nrole_arn = a\nsource_profile = ci\n'
-            '[profile ops]\nsource_profile = ci\n'
+            '[profile nobody]\nsource_profile = ci\n'
+            '[profile web]\nrole_arn = a\nsource_profile = ci\n'
+            'web_identity_token_file = /t\n'
+            '[profile pointer]\nrole_arn = a\nsource_profile = ci\n'
+            'credential_daemon = x\n'
+            '[profile both]\nrole_arn = a\nsource_profile = ci\n'
+            'credential_source = Environment\n'
             '[profile other]\nrole_arn = a\nsource_profile = base\n'
         )
-        credentials.write_text('[ci]\naws_access_key_id = AKIA\n')
+        credentials.write_text(
+            '[ci]\naws_access_key_id = AKIA\n'
+            '[ops]\nrole_arn = b\nsource_profile = ci\n'
+        )
         result = profile_keys.read(botocore.session.Session(), 'ci')
         assert result.source_users == ('admin', 'ops')
 
@@ -291,10 +442,23 @@ class TestRead:
         result = profile_keys.read(botocore.session.Session(), 'default')
         assert result.config_section == 'profile default'
 
+
+class TestReread:
+    def test_reads_the_files_as_they_are_now(self, aws_files):
+        config, credentials = aws_files
+        credentials.write_text('[ci]\naws_access_key_id = AKIA\n')
+        before = profile_keys.read(botocore.session.Session(), 'ci')
+        config.write_text('[profile ci]\ncredential_daemon = keys.ci\n')
+        after = profile_keys.reread(before)
+        assert before.pointer.name is None
+        assert after.pointer.name == 'keys.ci'
+        assert (after.files, after.paths) == (before.files, before.paths)
+
     def test_source_users_from_the_credentials_file_count(self, aws_files):
         _, credentials = aws_files
         credentials.write_text(
-            '[ci]\naws_access_key_id = AKIA\n[ops]\nsource_profile = ci\n'
+            '[ci]\naws_access_key_id = AKIA\n'
+            '[ops]\nrole_arn = a\nsource_profile = ci\n'
         )
         result = profile_keys.read(botocore.session.Session(), 'ci')
         assert result.source_users == ('ops',)

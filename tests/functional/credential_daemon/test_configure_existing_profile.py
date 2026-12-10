@@ -6,6 +6,7 @@ import sys
 import textwrap
 from argparse import Namespace
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 import pytest
 
@@ -21,6 +22,7 @@ from awscli.customizations.configure.credential_daemon_keys import (
     TypedKeys,
 )
 from awscli.customizations.configure.set import ConfigureSetCommand
+from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.advice import keys_advice
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
@@ -34,8 +36,11 @@ from awscli.customizations.credential_daemon.storage.setting import (
     files_storage_override,
 )
 from awscli.errorhandler import construct_cli_error_handlers_chain
-from tests import mock
+from tests import StubbedSession, mock
 from tests.utils.credential_daemon import KIND_IAM_USER
+from tests.utils.credential_daemon.skips import (
+    skip_if_header_ends_at_first_bracket,
+)
 
 NEW_ID = 'AKIAIOSFODNN7EXAMPLE'
 NEW_SECRET = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
@@ -53,9 +58,12 @@ QUESTION_END = (
     "Older AWS SDKs can't use this profile (see docs for a workaround). "
     '[Y/n] '
 )
+REMOVAL_LINE = (
+    'The keys for this profile in ~/.aws/credentials [dev] will be removed.\n'
+)
 STORED = 'Stored in the credential daemon.\n'
-STAY = (
-    "Note: The old keys for profile 'dev' stay in ~/.aws/credentials [dev].\n"
+REMOVED = (
+    "Removed the old keys for profile 'dev' from ~/.aws/credentials [dev].\n"
 )
 NOT_STORED = (
     "The keys for profile 'dev' may not have been stored in the credential "
@@ -126,11 +134,19 @@ class Run:
 
 
 def configure(
-    fake, capsys, profile='dev', tty=True, answer=None, environ=None, **values
+    fake,
+    capsys,
+    profile='dev',
+    tty=True,
+    answer=None,
+    environ=None,
+    writer=None,
+    **values,
 ):
     """aws configure against the fake, with the CLI's error handling: the
     exit code, stdout, stderr, and the storage question (None if not
-    asked)."""
+    asked). ``writer`` is the ``ConfigFileWriter`` that removes the old
+    keys."""
     capsys.readouterr()
     session = Session(profile=profile)
     client = CredentialDaemonClient(socket_path=fake.socket_path, timeout=5)
@@ -148,7 +164,7 @@ def configure(
     command = ConfigureCommand(
         session,
         prompter=Prompter(**values),
-        keys=TypedKeys(session, storage=storage, client=client),
+        keys=TypedKeys(session, storage=storage, client=client, writer=writer),
     )
     with mock.patch(
         'awscli.customizations.configure.configure.maybe_prompt_agent_toolkit'
@@ -162,6 +178,24 @@ def configure(
     out = capsys.readouterr()
     question = ask.call_args[0][0] if ask.called else None
     return Run(rc, out.out, out.err, question)
+
+
+class ReadOnlyWriter(ConfigFileWriter):
+    """A writer whose every write fails, as for a read-only file."""
+
+    def update_config(self, new_values, config_filename, **kwargs):
+        raise PermissionError(13, 'Permission denied')
+
+    def remove_options(self, names, section_name, config_filename, **kwargs):
+        raise PermissionError(13, 'Permission denied')
+
+
+class NoEditWriter(ConfigFileWriter):
+    """A writer whose edits change nothing, so its last check finds the
+    names still there."""
+
+    def _update_section_contents(self, contents, section_name, new_values):
+        pass
 
 
 def error(message):
@@ -189,21 +223,21 @@ class TestKeysInFiles:
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
         write(home, 'config', '[profile dev]\nregion = us-west-2\n')
 
-    def test_yes_stores_the_keys_and_keeps_the_old_ones(
+    def test_yes_stores_the_keys_and_removes_the_old_ones(
         self, fake, home, capsys
     ):
         self.given(home)
         run = configure(fake, capsys, answer=True, **new_pair())
-        assert run.question == QUESTION_START + QUESTION_END
+        assert run.question == QUESTION_START + REMOVAL_LINE + QUESTION_END
         assert run.rc == 0
-        assert run.out == STORED
-        assert run.err == PREVIEW_LINE + STAY
+        assert run.out == STORED + REMOVED
+        assert run.err == PREVIEW_LINE
         assert_stored(fake)
         assert read(home, 'config') == (
             '[profile dev]\nregion = us-west-2\n'
             'credential_storage = daemon\n' + POINTER
         )
-        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+        assert read(home, 'credentials') == ''
 
     def test_the_profile_then_gets_its_credentials_from_the_daemon(
         self, fake, home, capsys, daemon_env
@@ -216,7 +250,7 @@ class TestKeysInFiles:
     def test_no_writes_the_new_keys_to_the_files(self, fake, home, capsys):
         self.given(home)
         run = configure(fake, capsys, answer=False, **new_pair())
-        assert run.question == QUESTION_START + QUESTION_END
+        assert run.question == QUESTION_START + REMOVAL_LINE + QUESTION_END
         assert run.rc == 0
         assert run.out == (
             "Saved credential_storage = file for 'dev'. The keys stay in "
@@ -232,28 +266,48 @@ class TestKeysInFiles:
             '[profile dev]\nregion = us-west-2\ncredential_storage = file\n'
         )
 
-    def test_an_old_session_token_stays_with_the_old_keys(
+    def test_other_settings_in_the_section_stay(self, fake, home, capsys):
+        write(
+            home,
+            'credentials',
+            f'[other]\n{OLD_PAIR}[dev]\n{OLD_PAIR}region = eu-west-1\n',
+        )
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 0
+        assert read(home, 'credentials') == (
+            f'[other]\n{OLD_PAIR}[dev]\nregion = eu-west-1\n'
+        )
+
+    def test_an_old_session_token_goes_with_the_old_keys(
         self, fake, home, capsys
     ):
-        old = f'[dev]\n{OLD_PAIR}aws_session_token = oldtoken\n'
-        write(home, 'credentials', old)
+        write(
+            home,
+            'credentials',
+            f'[dev]\n{OLD_PAIR}aws_session_token = oldtoken\n',
+        )
         run = configure(fake, capsys, answer=True, **new_pair())
         assert run.rc == 0
-        assert run.out == STORED
-        assert read(home, 'credentials') == old
+        assert run.out == STORED + REMOVED
+        assert read(home, 'credentials') == ''
 
-    def test_keys_in_the_config_file_stay_there(self, fake, home, capsys):
+    def test_keys_in_the_config_file_are_removed_there(
+        self, fake, home, capsys
+    ):
         write(home, 'config', f'[profile dev]\n{OLD_PAIR}')
         run = configure(fake, capsys, answer=True, **new_pair())
-        assert run.question == QUESTION_START + QUESTION_END
+        assert run.question == (
+            QUESTION_START
+            + 'The keys for this profile in ~/.aws/config [profile dev] '
+            'will be removed.\n' + QUESTION_END
+        )
         assert run.rc == 0
-        assert run.out == STORED
-        assert run.err == PREVIEW_LINE + (
-            "Note: The old keys for profile 'dev' stay in ~/.aws/config "
+        assert run.out == STORED + (
+            "Removed the old keys for profile 'dev' from ~/.aws/config "
             '[profile dev].\n'
         )
         assert read(home, 'config') == (
-            f'[profile dev]\n{OLD_PAIR}credential_storage = daemon\n' + POINTER
+            '[profile dev]\ncredential_storage = daemon\n' + POINTER
         )
         assert read(home, 'credentials') == ''
 
@@ -261,19 +315,18 @@ class TestKeysInFiles:
         write(home, 'credentials', f'[default]\n{OLD_PAIR}')
         run = configure(fake, capsys, profile=None, answer=True, **new_pair())
         assert run.rc == 0
-        assert run.out == STORED
-        assert run.err == PREVIEW_LINE + (
-            "Note: The old keys for profile 'default' stay in "
+        assert run.out == STORED + (
+            "Removed the old keys for profile 'default' from "
             '~/.aws/credentials [default].\n'
         )
         assert read(home, 'config') == (
             '[default]\ncredential_storage = daemon\n'
             'credential_daemon = keys.default\n'
         )
-        assert read(home, 'credentials') == f'[default]\n{OLD_PAIR}'
+        assert read(home, 'credentials') == ''
 
     def test_a_profile_with_only_settings_is_asked(self, fake, home, capsys):
-        # No keys anywhere: no note about old keys.
+        # No keys anywhere: nothing to remove, so no removal line.
         write(home, 'config', '[profile dev]\nregion = us-west-2\n')
         run = configure(fake, capsys, answer=True, **new_pair())
         assert run.question == QUESTION_START + QUESTION_END
@@ -312,13 +365,13 @@ class TestSavedDaemon:
         run = configure(fake, capsys, tty=tty, **new_pair())
         assert run.question is None
         assert run.rc == 0
-        assert run.out == STORED
-        assert run.err == STAY
+        assert run.out == STORED + REMOVED
+        assert run.err == ''
         assert_stored(fake)
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = daemon\n' + POINTER
         )
-        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+        assert read(home, 'credentials') == ''
 
     def test_the_environment_variable_stores_without_asking(
         self, fake, home, capsys
@@ -332,10 +385,9 @@ class TestSavedDaemon:
             **new_pair(),
         )
         assert run.rc == 0
-        assert run.out == STORED
-        assert run.err == STAY
+        assert run.out == STORED + REMOVED
         assert read(home, 'config') == '[profile dev]\n' + POINTER
-        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+        assert read(home, 'credentials') == ''
 
     def test_a_new_secret_is_stored_with_the_current_key_id(
         self, fake, home, capsys
@@ -346,8 +398,8 @@ class TestSavedDaemon:
         run = configure(fake, capsys, aws_secret_access_key=NEW_SECRET)
         assert run.question is None
         assert run.rc == 0
-        assert run.out == STORED
-        assert run.err == STAY
+        assert run.out == STORED + REMOVED
+        assert run.err == ''
         credential = fake.credential('keys.dev')
         assert credential.secrets == {
             'access_key_id': 'AKIAOLD',
@@ -356,7 +408,7 @@ class TestSavedDaemon:
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = daemon\n' + POINTER
         )
-        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+        assert read(home, 'credentials') == ''
 
     def test_a_new_secret_for_a_key_id_in_the_config_file(
         self, fake, home, capsys
@@ -368,16 +420,15 @@ class TestSavedDaemon:
         )
         run = configure(fake, capsys, aws_secret_access_key=NEW_SECRET)
         assert run.rc == 0
-        assert run.out == STORED
-        assert run.err == (
-            "Note: The old keys for profile 'dev' stay in ~/.aws/config "
+        assert run.out == STORED + (
+            "Removed the old keys for profile 'dev' from ~/.aws/config "
             '[profile dev].\n'
         )
         assert fake.credential('keys.dev').secrets['access_key_id'] == (
             'AKIAOLD'
         )
         assert read(home, 'config') == (
-            f'[profile dev]\ncredential_storage = daemon\n{OLD_PAIR}' + POINTER
+            '[profile dev]\ncredential_storage = daemon\n' + POINTER
         )
 
     def test_a_new_secret_with_the_environment_variable(
@@ -392,9 +443,8 @@ class TestSavedDaemon:
             aws_secret_access_key=NEW_SECRET,
         )
         assert run.rc == 0
-        assert run.out == STORED
-        assert run.err == STAY
-        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+        assert run.out == STORED + REMOVED
+        assert read(home, 'credentials') == ''
         assert fake.credential('keys.dev').secrets == {
             'access_key_id': 'AKIAOLD',
             'secret_access_key': NEW_SECRET,
@@ -405,16 +455,17 @@ class TestSavedDaemon:
         write(home, 'config', '[profile dev]\ncredential_storage = daemon\n')
         run = configure(fake, capsys, aws_secret_access_key=NEW_SECRET)
         assert run.rc == 0
-        assert run.out == (
-            f'Stored in the credential daemon with MFA device {DEVICE}.\n'
-            'To start an MFA session: aws configure mfa-login --profile dev\n'
-        )
-        assert run.err == STAY
-        assert fake.credential('keys.dev').mfa_serial == DEVICE
         assert (
-            read(home, 'credentials')
-            == f'[dev]\n{OLD_PAIR}mfa_serial = {DEVICE}\n'
+            run.out
+            == (
+                f'Stored in the credential daemon with MFA device {DEVICE}.\n'
+                'To start an MFA session: aws configure mfa-login --profile dev\n'
+            )
+            + REMOVED
         )
+        assert run.err == ''
+        assert fake.credential('keys.dev').mfa_serial == DEVICE
+        assert read(home, 'credentials') == f'[dev]\nmfa_serial = {DEVICE}\n'
 
     def test_a_new_secret_with_file_storage_goes_to_the_files(
         self, fake, home, capsys
@@ -487,12 +538,16 @@ class TestSavedDaemon:
         self.given(home, config=f'{token_name} = stale\n')
         run = configure(fake, capsys, aws_secret_access_key=NEW_SECRET)
         assert run.rc == 0
-        assert run.out == STORED, run.err
+        assert run.out == STORED + REMOVED, run.err
+        assert run.err == (
+            f'Note: ~/.aws/config [profile dev] still has {token_name}, '
+            "which the CLI doesn't use. Remove it if nothing else uses it.\n"
+        )
         assert fake.credential('keys.dev').secrets == {
             'access_key_id': 'AKIAOLD',
             'secret_access_key': NEW_SECRET,
         }
-        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+        assert read(home, 'credentials') == ''
 
     @pytest.mark.parametrize(
         'token_name', ['aws_session_token', 'aws_security_token']
@@ -510,7 +565,14 @@ class TestSavedDaemon:
         )
         run = configure(fake, capsys, aws_secret_access_key=NEW_SECRET)
         assert run.rc == 0
-        assert run.out == STORED, run.err
+        assert run.out == STORED + (
+            "Removed the old keys for profile 'dev' from ~/.aws/config "
+            '[profile dev].\n'
+        ), run.err
+        assert run.err == (
+            f'Note: ~/.aws/credentials [dev] still has {token_name}, '
+            "which the CLI doesn't use. Remove it if nothing else uses it.\n"
+        )
         assert fake.credential('keys.dev').secrets == {
             'access_key_id': 'AKIAOLD',
             'secret_access_key': NEW_SECRET,
@@ -704,7 +766,7 @@ class TestInterrupted:
             'credential/bootstrap', 'CONFIG_DRIFTED', 'config drifted'
         )
         run = configure(fake, capsys, answer=True, **new_pair())
-        assert run.question == QUESTION_START + QUESTION_END
+        assert run.question == QUESTION_START + REMOVAL_LINE + QUESTION_END
         assert run.rc == 253
         assert (read(home, 'config'), read(home, 'credentials')) == before
 
@@ -721,33 +783,61 @@ class TestInterrupted:
         assert read(home, 'credentials') == before
         assert read(home, 'config') == ''
 
-
-class TestKeptKeys:
-    """Keys another profile uses, and keys botocore doesn't read, stay."""
-
-    def test_keys_another_profile_uses_stay(self, fake, home, capsys):
+    def test_a_failed_removal_says_what_is_left_and_exits_1(
+        self, fake, home, capsys
+    ):
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
-        write(
-            home,
-            'config',
-            '[profile dev]\nregion = us-west-2\n'
-            '[profile admin]\n'
-            'role_arn = arn:aws:iam::111122223333:role/Admin\n'
-            'source_profile = dev\n',
+        run = configure(
+            fake, capsys, answer=True, writer=ReadOnlyWriter(), **new_pair()
         )
-        run = configure(fake, capsys, answer=True, **new_pair())
-        assert run.question == QUESTION_START + QUESTION_END
-        assert run.rc == 0
+        assert run.rc == 1
         assert run.out == STORED
         assert run.err == PREVIEW_LINE + (
-            'Note: The old keys stay in ~/.aws/credentials [dev]: profile '
-            "'admin' may still use them through source_profile.\n"
+            "The old keys in ~/.aws/credentials [dev] couldn't be removed: "
+            '[Errno 13] Permission denied. Remove them from that section '
+            'yourself.\n'
         )
         assert_stored(fake)
-        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
         assert POINTER in read(home, 'config')
+        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
 
-    def test_a_shared_section_named_by_two_profiles_stays(
+
+ADMIN = (
+    '[profile admin]\n'
+    'role_arn = arn:aws:iam::111122223333:role/Admin\n'
+    'source_profile = dev\n'
+)
+
+
+class TestSourceProfileUsers:
+    """Keys another profile uses through source_profile are removed too:
+    the CLI gets that profile's source credentials through this one's
+    credential_daemon."""
+
+    def test_keys_another_profile_uses_are_removed(self, fake, home, capsys):
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        write(home, 'config', '[profile dev]\nregion = us-west-2\n' + ADMIN)
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.question == (
+            QUESTION_START
+            + REMOVAL_LINE
+            + "Profile 'admin' uses these keys through source_profile and "
+            'will get them from the credential daemon too.\n' + QUESTION_END
+        )
+        assert run.rc == 0
+        assert run.out == STORED + REMOVED + (
+            "Profile 'admin' uses these keys through source_profile and now "
+            'gets them from the credential daemon too.\n'
+        )
+        assert run.err == PREVIEW_LINE
+        assert_stored(fake)
+        assert read(home, 'credentials') == ''
+        assert read(home, 'config') == (
+            '[profile dev]\nregion = us-west-2\n'
+            'credential_storage = daemon\n' + POINTER + ADMIN
+        )
+
+    def test_a_shared_section_named_by_two_profiles_is_removed(
         self, fake, home, capsys
     ):
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
@@ -758,25 +848,87 @@ class TestKeptKeys:
             '[profile ops]\nrole_arn = b\nsource_profile = dev\n',
         )
         run = configure(fake, capsys, answer=True, **new_pair())
-        assert run.rc == 0
-        assert run.err == PREVIEW_LINE + (
-            'Note: The old keys stay in ~/.aws/credentials [dev]: profiles '
-            "'admin' and 'ops' may still use them through source_profile.\n"
+        assert run.question == (
+            QUESTION_START
+            + REMOVAL_LINE
+            + "Profiles 'admin' and 'ops' use these keys through "
+            'source_profile and will get them from the credential daemon '
+            'too.\n' + QUESTION_END
         )
-        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+        assert run.rc == 0
+        assert run.out == STORED + REMOVED + (
+            "Profiles 'admin' and 'ops' use these keys through "
+            'source_profile and now get them from the credential daemon '
+            'too.\n'
+        )
+        assert run.err == PREVIEW_LINE
+        assert read(home, 'credentials') == ''
+
+    def test_source_profile_without_role_arn_isnt_named(
+        self, fake, home, capsys
+    ):
+        # botocore ignores source_profile without role_arn, so ops doesn't
+        # use dev's keys.
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        write(home, 'config', '[profile ops]\nsource_profile = dev\n')
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.question == QUESTION_START + REMOVAL_LINE + QUESTION_END
+        assert run.out == STORED + REMOVED
+        assert read(home, 'credentials') == ''
+
+    def test_the_other_profile_still_assumes_its_role(
+        self, fake, home, capsys, daemon_env
+    ):
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        write(home, 'config', '[profile dev]\nregion = us-west-2\n' + ADMIN)
+        configure(fake, capsys, answer=True, **new_pair())
+        assert read(home, 'credentials') == ''
+        session = StubbedSession(profile='admin')
+        stubber = session.stub(
+            'sts', aws_access_key_id='x', aws_secret_access_key='y'
+        )
+        stubber.add_response(
+            'assume_role',
+            {
+                'Credentials': {
+                    'AccessKeyId': 'ASIAROLEEXAMPLE12345',
+                    'SecretAccessKey': 'role-secret',
+                    'SessionToken': 'role-token',
+                    'Expiration': datetime(2099, 1, 1, tzinfo=timezone.utc),
+                },
+                'AssumedRoleUser': {
+                    'AssumedRoleId': 'AROA:a',
+                    'Arn': 'arn:aws:sts::111122223333:assumed-role/Admin/a',
+                },
+            },
+            {
+                'RoleArn': 'arn:aws:iam::111122223333:role/Admin',
+                'RoleSessionName': mock.ANY,
+            },
+        )
+        stubber.activate()
+        credentials = session.get_credentials().get_frozen_credentials()
+        assert credentials.access_key == 'ASIAROLEEXAMPLE12345'
+        gets = [p for m, p in fake.calls if m == 'credential/get']
+        assert gets == [{'credential': 'keys.dev'}]
+        stubber.assert_no_pending_responses()
+
+
+class TestKeptKeys:
+    """Keys botocore doesn't read for the profile stay."""
 
     def test_a_second_pair_in_the_config_file_stays(self, fake, home, capsys):
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
         write(home, 'config', f'[profile dev]\n{OLD_PAIR}')
         run = configure(fake, capsys, answer=True, **new_pair())
         assert run.rc == 0
-        assert run.out == STORED
-        assert run.err == PREVIEW_LINE + STAY + (
+        assert run.out == STORED + REMOVED
+        assert run.err == PREVIEW_LINE + (
             'Note: ~/.aws/config [profile dev] still has aws_access_key_id '
             "and aws_secret_access_key, which the CLI doesn't use. Remove "
             'them if nothing else uses them.\n'
         )
-        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+        assert read(home, 'credentials') == ''
         assert read(home, 'config') == (
             f'[profile dev]\n{OLD_PAIR}credential_storage = daemon\n' + POINTER
         )
@@ -798,6 +950,30 @@ class TestKeptKeys:
         assert read(home, 'credentials') == (
             '[dev]\naws_access_key_id = AKIAOLD\n'
         )
+
+    def test_another_profiles_section_with_the_same_key_is_untouched(
+        self, fake, home, capsys
+    ):
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}[ci]\n{OLD_PAIR}')
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 0
+        assert read(home, 'credentials') == f'[ci]\n{OLD_PAIR}'
+
+
+class TestSymlinkedCredentialsFile:
+    def test_the_removal_edits_the_file_the_link_names(
+        self, fake, home, capsys, tmp_path
+    ):
+        # As aws configure's own writes do: the link stays a link.
+        target = tmp_path / 'real-credentials'
+        target.write_text(f'[dev]\n{OLD_PAIR}')
+        target.chmod(0o600)
+        (home / 'credentials').unlink()
+        (home / 'credentials').symlink_to(target)
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 0
+        assert (home / 'credentials').is_symlink()
+        assert target.read_text() == ''
 
 
 class TestRefused:
@@ -1095,6 +1271,7 @@ class TestMFADevice:
         run = configure(fake, capsys, answer=True, **new_pair())
         assert run.question == (
             QUESTION_START
+            + REMOVAL_LINE
             + 'This profile has an MFA device (mfa_serial), so programs using '
             "it get no credentials until you run 'aws configure mfa-login', "
             'and again after each MFA session ends.\n' + QUESTION_END
@@ -1103,9 +1280,344 @@ class TestMFADevice:
         assert run.out == (
             f'Stored in the credential daemon with MFA device {DEVICE}.\n'
             'To start an MFA session: aws configure mfa-login --profile dev\n'
+            + REMOVED
         )
-        assert run.err == PREVIEW_LINE + STAY
         assert_stored(fake, DEVICE)
+        assert read(home, 'credentials') == f'[dev]\nmfa_serial = {DEVICE}\n'
+
+    def test_a_credentials_file_named_with_a_variable(
+        self, fake, home, capsys, monkeypatch, tmp_path
+    ):
+        # The session reads $HOME/.aws/credentials expanded, so the old
+        # keys are removed from that file.
+        monkeypatch.setenv(
+            'AWS_SHARED_CREDENTIALS_FILE', '$HOME/.aws/credentials'
+        )
+        monkeypatch.chdir(tmp_path)
+        write(home, 'config', f'[profile dev]\nmfa_serial = {DEVICE}\n')
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 0
+        assert run.out.endswith(
+            "Removed the old keys for profile 'dev' from "
+            '$HOME/.aws/credentials [dev].\n'
+        )
+        assert_stored(fake, DEVICE)
+        assert read(home, 'credentials') == ''
+
+
+class TestRemovalChecks:
+    """The old keys are removed only from the section the session reads,
+    once the pointer is where the session reads it; otherwise they stay,
+    the command says so and exits 1."""
+
+    def test_a_config_file_named_with_a_variable_keeps_the_keys(
+        self, fake, home, capsys, monkeypatch, tmp_path
+    ):
+        # aws configure writes the pointer to a literal $HOME folder under
+        # the working directory, as before, while the session reads the
+        # real file: removing the keys would leave no credentials.
+        monkeypatch.setenv('AWS_CONFIG_FILE', '$HOME/.aws/config')
+        monkeypatch.chdir(tmp_path)
+        write(home, 'config', '[profile dev]\nregion = us-west-2\n')
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 1
+        assert run.out == STORED
+        assert run.err == PREVIEW_LINE + (
+            'Kept the old keys in ~/.aws/credentials [dev]: '
+            '$HOME/.aws/config doesn\'t have credential_daemon = keys.dev '
+            "for profile 'dev', so the profile still uses them.\n"
+        )
+        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+        assert read(home, 'config') == '[profile dev]\nregion = us-west-2\n'
+        credentials = Session(profile='dev').get_credentials()
+        assert credentials.access_key == 'AKIAOLD'
+
+    def test_keys_written_in_capitals_are_reported_not_removed(
+        self, fake, home, capsys
+    ):
+        old = (
+            '[dev]\nAWS_ACCESS_KEY_ID = AKIAOLD\n'
+            'Aws_Secret_Access_Key = oldsecret\n'
+        )
+        write(home, 'credentials', old)
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 1
+        assert run.question == QUESTION_START + QUESTION_END
+        assert run.out == STORED
+        assert run.err == PREVIEW_LINE + (
+            "The old keys in ~/.aws/credentials [dev] couldn't be removed: "
+            "AWS_ACCESS_KEY_ID and Aws_Secret_Access_Key aren't in "
+            "lowercase, so the AWS CLI can't remove the keys there. Remove "
+            'them from that section yourself.\n'
+        )
+        assert read(home, 'credentials') == old
+
+    def test_one_key_in_capitals_keeps_both(self, fake, home, capsys):
+        # The writer would remove only the secret, and the profile would
+        # be left with half a pair and no line saying so.
+        old = '[dev]\nAWS_ACCESS_KEY_ID = AKIAOLD\naws_secret_access_key = s\n'
+        write(home, 'credentials', old)
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 1
+        assert run.question == QUESTION_START + QUESTION_END
+        assert run.err == PREVIEW_LINE + (
+            "The old keys in ~/.aws/credentials [dev] couldn't be removed: "
+            "AWS_ACCESS_KEY_ID isn't in lowercase, so the AWS CLI can't "
+            'remove the keys there. Remove them from that section '
+            'yourself.\n'
+        )
+        assert read(home, 'credentials') == old
+
+    @skip_if_header_ends_at_first_bracket
+    def test_another_profiles_header_with_a_second_bracket_is_kept(
+        self, fake, home, capsys
+    ):
+        # The session reads [dev]] as profile 'dev]'. The writer would
+        # match it first for dev and remove that profile's keys.
+        other = '[dev]]\naws_access_key_id = AKIAOTHER\n'
+        write(home, 'credentials', f'{other}[dev]\n{OLD_PAIR}')
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 1
+        assert run.question == QUESTION_START + QUESTION_END
+        assert run.err.endswith(
+            "The old keys in ~/.aws/credentials [dev] couldn't be removed: "
+            "the AWS CLI can't edit that section as it's written. Remove "
+            'them from that section yourself.\n'
+        )
+        assert read(home, 'credentials') == f'{other}[dev]\n{OLD_PAIR}'
+
+    def test_a_file_the_session_cant_read_again_keeps_the_keys(
+        self, fake, home, capsys
+    ):
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+
+        def answer(question, default):
+            # Edited into something the session can't parse while the
+            # question waits.
+            (home / 'credentials').write_text(f'[dev]\n{OLD_PAIR}oops\n')
+            return True
+
+        run = configure(fake, capsys, answer=answer, **new_pair())
+        assert run.rc == 1
+        assert run.out == STORED
+        assert run.err == PREVIEW_LINE + (
+            'Kept the old keys in ~/.aws/credentials [dev]: the AWS CLI '
+            "couldn't read the files again (Unable to parse config file: "
+            f"{home / 'credentials'}).\n"
+        )
+        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}oops\n'
+
+    def test_a_second_section_added_during_the_question_keeps_the_keys(
+        self, fake, home, capsys
+    ):
+        # [profile default] added above [default] while the question
+        # waits: the session reads [default], the last one, but the
+        # customer is editing the profile, so the keys stay.
+        write(home, 'config', f'[default]\n{OLD_PAIR}')
+
+        def answer(question, default):
+            (home / 'config').write_text(
+                f'[profile default]\nregion = us-west-2\n[default]\n{OLD_PAIR}'
+            )
+            return True
+
+        run = configure(
+            fake, capsys, profile=None, answer=answer, **new_pair()
+        )
+        assert run.rc == 1
+        assert run.question == (
+            QUESTION_START
+            + 'The keys for this profile in ~/.aws/config [default] will be '
+            'removed.\n' + QUESTION_END
+        )
+        assert run.out == STORED
+        assert run.err == PREVIEW_LINE + (
+            'Kept the old keys in ~/.aws/config [default]: ~/.aws/config now '
+            "has two sections for profile 'default'.\n"
+        )
+        assert read(home, 'config') == (
+            f'[profile default]\nregion = us-west-2\n[default]\n{OLD_PAIR}'
+            'credential_storage = daemon\ncredential_daemon = keys.default\n'
+        )
+        assert read(home, 'credentials') == ''
+
+    def test_a_second_default_section_doesnt_keep_credentials_file_keys(
+        self, fake, home, capsys
+    ):
+        write(home, 'config', '[profile default]\nregion = us-west-2\n')
+        write(home, 'credentials', f'[default]\n{OLD_PAIR}')
+        run = configure(fake, capsys, profile=None, answer=True, **new_pair())
+        assert run.rc == 0
+        assert run.out == STORED + (
+            "Removed the old keys for profile 'default' from "
+            '~/.aws/credentials [default].\n'
+        )
+        assert read(home, 'credentials') == ''
+
+    def test_a_credentials_file_named_with_a_variable(
+        self, fake, home, capsys, monkeypatch, tmp_path
+    ):
+        # The session expands $HOME, and so does the removal: the keys go
+        # from the file the session reads, and no literal $HOME folder is
+        # made.
+        work = tmp_path / 'work'
+        work.mkdir()
+        monkeypatch.chdir(work)
+        monkeypatch.setenv(
+            'AWS_SHARED_CREDENTIALS_FILE', '$HOME/.aws/credentials'
+        )
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 0
+        start = QUESTION_START.replace('~', '$HOME')
+        assert (
+            run.question
+            == start
+            + (
+                'The keys for this profile in $HOME/.aws/credentials [dev] will '
+                'be removed.\n'
+            )
+            + QUESTION_END
+        )
+        assert run.out == STORED + (
+            "Removed the old keys for profile 'dev' from "
+            '$HOME/.aws/credentials [dev].\n'
+        )
+        assert read(home, 'credentials') == ''
+        assert list(work.iterdir()) == []
+        assert POINTER in read(home, 'config')
+
+    def test_another_profiles_quoted_section_is_never_edited(
+        self, fake, home, capsys
+    ):
+        # The writer would match [my "dev"] for profile 'my dev'.
+        victim = '[my "dev"]\naws_access_key_id = AKIAVICTIM\n'
+        write(home, 'credentials', f'{victim}[my dev]\n{OLD_PAIR}')
+        run = configure(
+            fake, capsys, profile='my dev', answer=True, **new_pair()
+        )
+        assert run.rc == 1
+        assert run.err.endswith(
+            "The old keys in ~/.aws/credentials [my dev] couldn't be "
+            "removed: the AWS CLI can't edit that section as it's written. "
+            'Remove them from that section yourself.\n'
+        )
+        assert read(home, 'credentials') == f'{victim}[my dev]\n{OLD_PAIR}'
+
+    def test_an_indented_header_is_kept_and_no_section_is_added(
+        self, fake, home, capsys
+    ):
+        write(home, 'credentials', f'  [dev]\n{OLD_PAIR}')
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 1
+        # The question doesn't say they'll be removed.
+        assert run.question == QUESTION_START + QUESTION_END
+        assert "can't edit that section" in run.err
+        assert read(home, 'credentials') == f'  [dev]\n{OLD_PAIR}'
+
+    @pytest.mark.parametrize(
+        'wrapped',
+        [
+            # A line with no =, which the session can't parse once the
+            # key's own line is gone.
+            '  ZXIQoJb3JpZ2lu\n',
+            # A line ending in ==, which the session would read as a
+            # junk option.
+            '  ZXIQoJb3JpZ2lu==\n',
+            # After a blank line, still the token's next line.
+            '\n  ZXIQoJb3JpZ2lu\n',
+        ],
+    )
+    def test_a_wrapped_token_keeps_the_keys(self, fake, home, capsys, wrapped):
+        # The writer removes only the token's own line and would leave the
+        # rest of the token behind.
+        old = f'[dev]\n{OLD_PAIR}aws_session_token = IQoJb3JpZ2lu\n{wrapped}'
+        other = '[other]\nregion = us-west-2\n'
+        write(home, 'credentials', old + other)
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 1
+        # The question doesn't say they'll be removed.
+        assert run.question == QUESTION_START + QUESTION_END
+        assert run.err.endswith(
+            "The old keys in ~/.aws/credentials [dev] couldn't be removed: "
+            "the AWS CLI can't edit that section as it's written. Remove "
+            'them from that section yourself.\n'
+        )
+        assert read(home, 'credentials') == old + other
+        assert Session(profile='other').get_scoped_config() == {
+            'region': 'us-west-2'
+        }
+
+    def test_one_file_for_both_variables_has_no_unused_keys_note(
+        self, fake, home, capsys, monkeypatch
+    ):
+        # Its [default] is the profile's section in both files: the pair
+        # removed from it isn't left anywhere.
+        monkeypatch.setenv('AWS_CONFIG_FILE', '~/.aws/credentials')
+        monkeypatch.setenv('AWS_SHARED_CREDENTIALS_FILE', '~/.aws/credentials')
+        write(home, 'credentials', f'[default]\n{OLD_PAIR}')
+        run = configure(fake, capsys, profile=None, answer=True, **new_pair())
+        assert run.rc == 0
+        assert run.out == STORED + (
+            "Removed the old keys for profile 'default' from "
+            '~/.aws/credentials [default].\n'
+        )
+        assert run.err == PREVIEW_LINE
         assert read(home, 'credentials') == (
-            f'[dev]\n{OLD_PAIR}mfa_serial = {DEVICE}\n'
+            '[default]\ncredential_storage = daemon\n'
+            'credential_daemon = keys.default\n'
+        )
+
+    def test_keys_the_edit_would_leave_are_reported(self, fake, home, capsys):
+        # The writer's last check, on the edited contents as the session
+        # reads them, catches an edit that would leave the keys.
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        run = configure(
+            fake, capsys, answer=True, writer=NoEditWriter(), **new_pair()
+        )
+        assert run.rc == 1
+        assert run.out == STORED
+        assert run.err == PREVIEW_LINE + (
+            "The old keys in ~/.aws/credentials [dev] couldn't be removed: "
+            'aws_access_key_id and aws_secret_access_key are still there. '
+            'Remove them from that section yourself.\n'
+        )
+        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+
+    def test_a_source_profile_added_during_the_question_keeps_the_keys(
+        self, fake, home, capsys
+    ):
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        admin = '[profile admin]\nrole_arn = a\nsource_profile = dev\n'
+
+        def answer(question, default):
+            # Another profile starts using dev's keys while the question
+            # waits.
+            (home / 'config').write_text(admin)
+            return True
+
+        run = configure(fake, capsys, answer=answer, **new_pair())
+        assert run.rc == 1
+        assert run.err == PREVIEW_LINE + (
+            'Kept the old keys in ~/.aws/credentials [dev]: they changed '
+            'while aws configure ran.\n'
+        )
+        assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
+
+    def test_a_failed_removal_still_prints_the_notes_after_it(
+        self, fake, home, capsys
+    ):
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        write(home, 'config', f'[profile dev]\n{OLD_PAIR}')
+        run = configure(
+            fake, capsys, answer=True, writer=ReadOnlyWriter(), **new_pair()
+        )
+        assert run.rc == 1
+        assert run.err.endswith(
+            'Remove them from that section yourself.\n'
+            'Note: ~/.aws/config [profile dev] still has aws_access_key_id '
+            "and aws_secret_access_key, which the CLI doesn't use. Remove "
+            'them if nothing else uses them.\n'
         )

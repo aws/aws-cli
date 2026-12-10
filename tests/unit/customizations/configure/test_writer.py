@@ -10,12 +10,25 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import configparser
 import os
 import shutil
 import tempfile
 
-from awscli.customizations.configure.writer import ConfigFileWriter
+import pytest
+
+from awscli.customizations.configure.writer import (
+    ConfigFileWriter,
+    OptionsNotRemovedError,
+)
 from awscli.testutils import mock, skip_if_windows, unittest
+
+# Before Python 3.10, configparser ends a section header at its first "]",
+# as ConfigFileWriter does, so both read [dev]] as section 'dev'.
+skip_if_header_ends_at_first_bracket = pytest.mark.skipif(
+    configparser.RawConfigParser.SECTCRE.match('[a]]').group('header') == 'a',
+    reason="configparser ends a section header at its first ']'",
+)
 
 
 class TestConfigFileWriter(unittest.TestCase):
@@ -534,3 +547,153 @@ class TestRemoveEmptySection(unittest.TestCase):
         os.chmod(self.filename, 0o600)
         self.remove_keys('[ci]\naws_access_key_id = a\n')
         self.assertEqual(os.stat(self.filename).st_mode & 0o777, 0o600)
+
+
+KEYS = ('aws_access_key_id', 'aws_secret_access_key')
+
+
+class TestRemoveOptions:
+    def remove(self, tmp_path, text, section='dev', names=KEYS, **kwargs):
+        path = tmp_path / 'credentials'
+        path.write_text(text)
+        ConfigFileWriter().remove_options(names, section, str(path), **kwargs)
+        return path.read_text()
+
+    def refused(self, tmp_path, text, section='dev', names=KEYS):
+        with pytest.raises(OptionsNotRemovedError) as e:
+            self.remove(tmp_path, text, section, names)
+        # Nothing is written.
+        assert (tmp_path / 'credentials').read_text() == text
+        return e.value
+
+    def test_removes_every_name(self, tmp_path):
+        text = (
+            '[other]\nregion = x\n[dev] # mine\n# aws_access_key_id = old\n'
+            'aws_access_key_id = A\nregion = r\naws_secret_access_key = s\n'
+            '[next]\nregion = y\n'
+        )
+        assert self.remove(tmp_path, text) == (
+            '[other]\nregion = x\n[dev] # mine\n# aws_access_key_id = old\n'
+            'region = r\n[next]\nregion = y\n'
+        )
+
+    def test_removes_the_empty_section(self, tmp_path):
+        text = '[dev]\naws_access_key_id = A\naws_secret_access_key = s\n'
+        assert self.remove(tmp_path, text, remove_empty_section=True) == ''
+
+    def test_check_only_writes_nothing(self, tmp_path):
+        text = '[dev]\naws_access_key_id = A\naws_secret_access_key = s\n'
+        assert self.remove(tmp_path, text, check_only=True) == text
+
+    def test_a_name_in_another_case(self, tmp_path):
+        # The parser reads AWS_ACCESS_KEY_ID as the same key; removing only
+        # the secret would leave half a pair.
+        text = '[dev]\nAWS_ACCESS_KEY_ID = A\naws_secret_access_key = s\n'
+        error = self.refused(tmp_path, text)
+        assert (error.other_case, error.left) == (('AWS_ACCESS_KEY_ID',), ())
+
+    @pytest.mark.parametrize(
+        'wrapped', ['  rest\n', '  rest==\n', '\n  rest\n', '  # c\n  rest\n']
+    )
+    def test_a_value_that_goes_on_to_an_indented_line(self, tmp_path, wrapped):
+        # Blanking the option's own line would leave its next line.
+        text = (
+            f'[dev]\naws_access_key_id = A\naws_secret_access_key = s\n'
+            f'aws_session_token = first\n{wrapped}region = x\n'
+        )
+        error = self.refused(
+            tmp_path, text, names=KEYS + ('aws_session_token',)
+        )
+        assert (error.other_case, error.left) == ((), ())
+
+    def test_another_options_continuation_lines_dont_count(self, tmp_path):
+        text = (
+            '[dev]\naws_access_key_id = A\naws_secret_access_key = s\n'
+            's3 =\n    region = r\n\n  # note\n'
+        )
+        assert (
+            self.remove(tmp_path, text)
+            == '[dev]\ns3 =\n    region = r\n\n  # note\n'
+        )
+
+    def test_a_name_on_an_indented_line(self, tmp_path):
+        # The edit would blank the s3 sub-key, not dev's key ID.
+        text = (
+            '[dev]\ns3 =\n    aws_access_key_id = x\naws_access_key_id = A\n'
+            'aws_secret_access_key = s\n'
+        )
+        self.refused(tmp_path, text)
+
+    def test_another_case_on_an_indented_line_doesnt_count(self, tmp_path):
+        text = (
+            '[dev]\naws_access_key_id = A\naws_secret_access_key = s\n'
+            's3 =\n    AWS_ACCESS_KEY_ID = x\n'
+        )
+        assert self.remove(tmp_path, text) == (
+            '[dev]\ns3 =\n    AWS_ACCESS_KEY_ID = x\n'
+        )
+
+    @pytest.mark.parametrize(
+        'text, section',
+        [
+            # An indented header, which the parser reads but the writer
+            # misses.
+            ('  [dev]\naws_access_key_id = A\n', 'dev'),
+            # A quoted header the writer matches for another section.
+            ('[my "dev"]\naws_access_key_id = A\n', 'my dev'),
+            # Headers the parser reads as 'dev]' and 'd]ev', which the
+            # writer matches for dev and d.
+            pytest.param(
+                '[dev]]\naws_access_key_id = A\n[dev]\naws_access_key_id = B\n',
+                'dev',
+                marks=skip_if_header_ends_at_first_bracket,
+            ),
+            pytest.param(
+                '[d]ev]\naws_access_key_id = A\n[d]\naws_access_key_id = B\n',
+                'd',
+                marks=skip_if_header_ends_at_first_bracket,
+            ),
+            ('[other]\naws_access_key_id = A\n', 'dev'),
+            # An indented header inside the section, which the writer stops
+            # at and the parser reads as foo's next line.
+            ('[dev]\nfoo = bar\n  [other]\naws_access_key_id = A\n', 'dev'),
+        ],
+    )
+    def test_a_header_the_writer_doesnt_edit(self, tmp_path, text, section):
+        error = self.refused(tmp_path, text, section)
+        assert (error.other_case, error.left) == ((), ())
+
+    def test_names_the_edit_would_leave(self, tmp_path):
+        # The parser's view of the edited contents is the last check: here
+        # an edit that changes nothing.
+        class NoEdit(ConfigFileWriter):
+            def _update_section_contents(self, contents, section, values):
+                pass
+
+        path = tmp_path / 'credentials'
+        text = '[dev]\naws_access_key_id = A\naws_secret_access_key = s\n'
+        path.write_text(text)
+        with pytest.raises(OptionsNotRemovedError) as e:
+            NoEdit().remove_options(KEYS, 'dev', str(path))
+        assert e.value.left == KEYS
+        assert path.read_text() == text
+
+    def test_a_missing_file_raises_and_isnt_created(self, tmp_path):
+        with pytest.raises(FileNotFoundError):
+            ConfigFileWriter().remove_options(
+                KEYS, 'dev', str(tmp_path / 'missing')
+            )
+        assert not (tmp_path / 'missing').exists()
+
+    def test_update_config_is_unchanged_for_the_same_edit(self, tmp_path):
+        # The same line edits as update_config with None values.
+        text = (
+            '[dev]\naws_access_key_id = A\nregion = r\n'
+            'aws_secret_access_key = s\n'
+        )
+        other = tmp_path / 'other'
+        other.write_text(text)
+        ConfigFileWriter().update_config(
+            {'__section__': 'dev', **dict.fromkeys(KEYS)}, str(other)
+        )
+        assert self.remove(tmp_path, text) == other.read_text()

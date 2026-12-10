@@ -43,6 +43,7 @@ MODULES = [
     'awscli.customizations.credential_daemon.client',
     'awscli.customizations.credential_daemon.hint',
     'awscli.customizations.credential_daemon.keys.actions',
+    'awscli.customizations.credential_daemon.keys.deletion',
     'awscli.customizations.credential_daemon.keys.profile_keys',
     'awscli.customizations.credential_daemon.keys.store',
     'awscli.customizations.credential_daemon.keys.typed',

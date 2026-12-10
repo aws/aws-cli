@@ -17,10 +17,15 @@ Console session by running the command ``aws login``. For more information, see
 Note: the values you provide for the AWS Access Key ID and the AWS Secret
 Access Key will be written to the shared credentials file
 (``~/.aws/credentials``), unless they are stored in the credential daemon.
-When the keys are stored there, the profile's old keys stay in the files. To
-store the keys with an MFA device, set ``mfa_serial`` on the profile before
-you run ``aws configure``. The device is fixed once the keys are stored; to use
-another device, use a new profile. For more information, see
+When the keys are stored there, the profile's old keys are removed from the
+files. A profile that names this one as its ``source_profile``, with a
+``role_arn``, keeps working: the AWS CLI gets its source credentials from the
+credential daemon too. Keys the AWS CLI doesn't read for the profile, such as
+a second pair in the other file or a key split across the files, and
+temporary keys stay in the files, with a note. To store the keys with an MFA
+device, set ``mfa_serial`` on the profile before you run ``aws configure``.
+The device is fixed once the keys are stored; to use another device, use a
+new profile. For more information, see
 ``aws help config-vars``.
 
 

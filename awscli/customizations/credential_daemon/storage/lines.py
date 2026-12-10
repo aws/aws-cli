@@ -47,6 +47,7 @@ _QUESTIONS = {
         '{credentials_file}?\n'
         f'Programs will get temporary credentials, so some things stop '
         f'working (IAM calls without MFA, long presigned URLs).\n'
+        '{removal_line}'
         '{mfa_line}'
         f'Older AWS SDKs can\'t use this profile (see docs for a '
         f'workaround). [Y/n] '
@@ -94,10 +95,35 @@ SECTION_TEXTS = {
 def question(decision, credentials_file):
     """The storage question for ``decision``'s kind of credentials. The
     keys question names ``credentials_file`` (the setting as written, so
-    ``~`` shows), and says what an MFA device means when the keys would be
-    stored with one (``decision.mode.mfa_device``)."""
+    ``~`` shows), says which keys in the files a yes removes
+    (``decision.mode.replaces_file_keys``) and which other profiles use
+    them through ``source_profile`` (``decision.mode.source_users``), and
+    what an MFA device means when the keys would be stored with one
+    (``decision.mode.mfa_device``).
+    """
     kind = decision.mode.kind
     if kind is Kind.STATIC_KEYS:
+        removal_line = ''
+        if decision.mode.replaces_file_keys:
+            # The one question says what a yes removes, so there's no
+            # second prompt. For example, for keys in ~/.aws/credentials
+            # [dev]:
+            #   The keys for this profile in ~/.aws/credentials [dev] will
+            #   be removed.
+            removal_line = (
+                'The keys for this profile in '
+                f'{_shown(decision.mode.replaces_file_keys)} will be '
+                'removed.\n'
+            )
+            if decision.mode.source_users:
+                # Named after the removal, so the customer knows those
+                # profiles keep working. For example:
+                #   Profile 'admin' uses these keys through source_profile
+                #   and will get them from the credential daemon too.
+                removal_line += (
+                    _source_users_line(decision.mode.source_users, will=True)
+                    + '\n'
+                )
         mfa_line = ''
         if decision.mode.mfa_device:
             # The credential daemon keeps the keys' MFA device and serves
@@ -105,7 +131,9 @@ def question(decision, credentials_file):
             # until a person signs in.
             mfa_line = mfa_login_line('This profile has an MFA device', 'it')
         return _QUESTIONS[kind].format(
-            credentials_file=_shown(credentials_file), mfa_line=mfa_line
+            credentials_file=_shown(credentials_file),
+            removal_line=removal_line,
+            mfa_line=mfa_line,
         )
     return _QUESTIONS[kind]
 
@@ -309,15 +337,15 @@ def _install_hint(stored_unencrypted, only_link_missing=False):
 
 
 class KeysNote(enum.Enum):
-    """A line aws configure prints about access keys it kept in files
-    (``keys_note``)."""
+    """A line aws configure prints about access keys it kept in files or
+    removed from them (``keys_note``)."""
 
     # args: (credentials_file,)
     TEMPORARY_IN_FILES = 'temporary-in-files'
     # args: (profile, where)
-    OLD_KEYS_STAY = 'old-keys-stay'
-    # args: (where, source_users)
-    KEPT_FOR_SOURCE_USERS = 'kept-for-source-users'
+    REMOVED = 'removed'
+    # args: (source_users,)
+    SOURCE_USERS_SERVED = 'source-users-served'
     # args: (where, piece names)
     UNUSED_LEFT = 'unused-left'
 
@@ -341,25 +369,35 @@ def _temporary_in_files(credentials_file):
     )
 
 
-def _old_keys_stay(profile, where):
+def _removed(profile, where):
+    # Every delete prints a line, such as
+    #   Removed the old keys for profile 'dev' from ~/.aws/credentials [dev].
     return (
-        f"Note: The old keys for profile '{_shown(profile)}' stay in {where}."
+        f"Removed the old keys for profile '{_shown(profile)}' from {where}."
     )
 
 
-def _kept_for_source_users(where, users):
-    # A plaintext credential goes only if this profile uses it and no
-    # other profile does. These stay because another profile reaches
-    # them, such as
+def _source_users_served(users):
+    # After the removal line, as the question said it would be.
+    return _source_users_line(users, will=False)
+
+
+def _source_users_line(users, will):
+    # Other profiles that assume a role with the removed keys, such as
     #   [profile admin]
+    #   role_arn = arn:aws:iam::111122223333:role/Admin
     #   source_profile = dev
-    # "may": this CLI resolves admin through dev's credential_daemon once
-    # the keys are stored, so admin no longer reads them here, but other
-    # tools that read the file, such as older SDKs, may.
-    noun = 'profile' if len(users) == 1 else 'profiles'
+    # The CLI gets admin's source credentials through dev's
+    # credential_daemon, so admin keeps working once the keys are gone.
+    one = len(users) == 1
+    noun, uses = ('Profile', 'uses') if one else ('Profiles', 'use')
+    if will:
+        gets = 'will get'
+    else:
+        gets = 'now gets' if one else 'now get'
     return (
-        f'Note: The old keys stay in {where}: {noun} {join_names(users)} '
-        'may still use them through source_profile.'
+        f'{noun} {join_names(users)} {uses} these keys through '
+        f'source_profile and {gets} them from the {CREDENTIAL_DAEMON} too.'
     )
 
 
@@ -381,8 +419,8 @@ def _and_list(words):
 
 _KEYS_NOTES = {
     KeysNote.TEMPORARY_IN_FILES: _temporary_in_files,
-    KeysNote.OLD_KEYS_STAY: _old_keys_stay,
-    KeysNote.KEPT_FOR_SOURCE_USERS: _kept_for_source_users,
+    KeysNote.REMOVED: _removed,
+    KeysNote.SOURCE_USERS_SERVED: _source_users_served,
     KeysNote.UNUSED_LEFT: _unused_left,
 }
 

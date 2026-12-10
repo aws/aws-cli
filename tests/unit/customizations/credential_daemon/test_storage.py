@@ -81,11 +81,19 @@ def known_decision(session, profile_name, environ=None):
     )
 
 
-def choose(storage, profile_name, kind=CredentialKind.SESSION, may_ask=True):
+def choose(
+    storage,
+    profile_name,
+    kind=CredentialKind.SESSION,
+    may_ask=True,
+    mfa_device=None,
+):
     """``storage``'s choice for ``profile_name``, as a command that asks
-    (``may_ask``) about ``kind`` of credentials."""
+    (``may_ask``) about ``kind`` of credentials, stored with
+    ``mfa_device``."""
     decision = storage.decision_for(
-        profile_name, Mode(kind=kind, may_ask=may_ask)
+        profile_name,
+        Mode(kind=kind, may_ask=may_ask, mfa_device=mfa_device),
     )
     return storage.choose(decision)
 
@@ -832,12 +840,13 @@ class TestCredentialStorage:
     def test_static_keys_question_says_a_device_means_no_credentials(
         self, config_file
     ):
-        storage, _, ask = make_storage(
-            config_file,
-            {'ci': {'mfa_serial': 'arn:aws:iam::1:mfa/ci'}},
-            answer=True,
+        storage, _, ask = make_storage(config_file, {'ci': {}}, answer=True)
+        choose(
+            storage,
+            'ci',
+            kind=CredentialKind.STATIC_KEYS,
+            mfa_device='arn:aws:iam::1:mfa/ci',
         )
-        choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
         assert (
             'long presigned URLs).\n'
             'This profile has an MFA device (mfa_serial), so programs using '
@@ -847,13 +856,22 @@ class TestCredentialStorage:
             'workaround). [Y/n] '
         ) in ask.call_args[0][0]
 
-    def test_session_question_has_no_mfa_line(self, config_file):
+    def test_static_keys_question_reads_the_device_from_the_command(
+        self, config_file
+    ):
+        # The command decides whether the keys get a device; mfa_serial
+        # in the config alone doesn't add the line.
         storage, _, ask = make_storage(
             config_file,
             {'ci': {'mfa_serial': 'arn:aws:iam::1:mfa/ci'}},
             answer=True,
         )
-        choose(storage, 'ci')
+        choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
+        assert 'MFA device' not in ask.call_args[0][0]
+
+    def test_session_question_has_no_mfa_line(self, config_file):
+        storage, _, ask = make_storage(config_file, {'ci': {}}, answer=True)
+        choose(storage, 'ci', mfa_device='arn:aws:iam::1:mfa/ci')
         assert 'MFA device' not in ask.call_args[0][0]
 
     def test_static_keys_question_names_the_credentials_file(

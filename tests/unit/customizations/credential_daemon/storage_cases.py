@@ -86,6 +86,8 @@ SESSION_QUESTION = 'session'
 KEYS_QUESTION = 'keys'
 # The keys question with AWS_SHARED_CREDENTIALS_FILE=~/work/aws-keys.
 KEYS_QUESTION_CUSTOM_FILE = 'keys, custom credentials file'
+# The keys question for a profile with an MFA device (mfa_serial).
+KEYS_QUESTION_MFA = 'keys, MFA device'
 CUSTOM_CREDENTIALS_FILE = {'AWS_SHARED_CREDENTIALS_FILE': '~/work/aws-keys'}
 
 # What aws login's sign-in returned, for the lines after it (T4).
@@ -243,6 +245,13 @@ KEYS_QUESTION_TEXT = (
 )
 KEYS_QUESTION_CUSTOM_FILE_TEXT = KEYS_QUESTION_TEXT.replace(
     '~/.aws/credentials', '~/work/aws-keys'
+)
+KEYS_QUESTION_MFA_TEXT = KEYS_QUESTION_TEXT.replace(
+    "Older AWS SDKs",
+    'This profile has an MFA device (mfa_serial), so programs using it get '
+    "no credentials until you run 'aws configure mfa-login', and again "
+    'after each MFA session ends.\n'
+    "Older AWS SDKs",
 )
 # The first line of aws login's summary, from the files and the credential
 # daemon sign-ins.
@@ -972,13 +981,19 @@ T1_COMMAND_CASES = [
         Inputs(
             config=section('dev', mfa_serial='arn:aws:iam::1:mfa/dev'),
             daemon=RUNNING,
-            command=CONFIGURE_EXISTING,
+            answer=False,
+            command=CONFIGURE_NEW,
         ),
-        Expected(daemon_called=False),
+        Expected(
+            storage=FILE,
+            source=NEW_ANSWER,
+            question=KEYS_QUESTION_MFA,
+            stderr=PREVIEW_LINE,
+            daemon_called=True,
+        ),
         note=(
-            'A profile with only mfa_serial exists, and aws configure asks '
-            'only for a new profile, so the keys question with its MFA line '
-            "isn't reached: the keys go to the files."
+            'A profile with only mfa_serial is still new to aws configure, '
+            'so the keys question is asked, with its MFA line.'
         ),
     ),
     Case(

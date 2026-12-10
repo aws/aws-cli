@@ -60,10 +60,11 @@ NODE_SERVER_PACKAGES = {
 #   'dependencies_only': (optional) True to read detect_keys from
 #            ``dependencies`` alone, not ``devDependencies``.
 #   'select_adapter': (optional) callable(version_tuple) -> adapter package
-#            name to install via npm. No framework sets one: the adapters
-#            are installed by the user, following the steps ``create``
-#            prints (see CONFIGURED_ADAPTERS). The build config written to
-#            amplify.jsonc is produced separately by get_build_config().
+#            name to install via npm. No framework sets one: ``create`` and
+#            ``deploy`` offer to install the adapters, and print the steps
+#            when they don't (see CONFIGURED_ADAPTERS). The build config
+#            written to amplify.jsonc is produced separately by
+#            get_build_config().
 # Insertion order is the detection priority, so specific frameworks come
 # before the generic ones they are built on: a SvelteKit app also depends on
 # svelte and vite, and a Nuxt app on vue, so the narrower key has to match
@@ -3441,8 +3442,9 @@ def install_framework_adapter(project_root, framework, version):
     is the caller's responsibility via get_build_config().
 
     No framework sets a ``select_adapter``, so this is a no-op that returns
-    True: the Next.js, Nuxt, Astro and SvelteKit adapters are installed by
-    the user from the steps ``create`` prints (adapter_setup_steps).
+    True: ``create`` and ``deploy`` offer to install the adapters in
+    :data:`CONFIGURED_ADAPTERS` (install_adapter_package), and print the
+    steps when they don't (adapter_setup_steps).
 
     Returns True on success, False on any failure (non-fatal; warnings are
     printed to sys.stderr).

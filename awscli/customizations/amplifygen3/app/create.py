@@ -779,11 +779,11 @@ class CreateCommand(AmplifyBaseCommand):
         if builds_to_amplify_directory(web_config):
             gitignore_summary = _gitignore_build_output(config_path)
 
-        # Nuxt, Astro and SvelteKit need an adapter package before the build
-        # writes .amplify (their output_directory), and Remix, TanStack
-        # Start, SolidStart and Analog the Node.js adapter. Offer to install
-        # it, and fall back to printing all the steps whenever we don't:
-        # declined, or headless without --yes, or the install itself
+        # Next.js, Nuxt, Astro and SvelteKit need an adapter package before
+        # the build writes .amplify (their output_directory), and Remix,
+        # TanStack Start, SolidStart and Analog the Node.js adapter. Offer to
+        # install it, and fall back to printing all the steps whenever we
+        # don't: declined, or headless without --yes, or the install itself
         # failed. Setting the adapter in the framework config, or creating
         # Remix's server.mjs, is always left to the user -- that edits their
         # project's code, which this command does not do.

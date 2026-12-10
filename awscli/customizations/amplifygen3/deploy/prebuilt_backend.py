@@ -22,9 +22,10 @@ the backend's ``/health`` answers.
 
 So once the deployment says which URL it injected, the upload is searched
 for that URL's host: for a directory, exactly the files the uploader put
-in the archive (its ignore rules and link handling already applied). Only a warning: an app whose backend calls are all
-server code reads the variable when it runs, so its upload need not hold
-the URL. ``node_modules`` is skipped (dependencies never hold the app's
+in the archive (its ignore rules and link handling already applied).
+Only a warning: an app whose backend calls are all server code reads the
+variable when it runs, so its upload need not hold the URL.
+``node_modules`` is skipped (dependencies never hold the app's
 URL), and so is the search when the upload is too big to read quickly or
 cannot be read: then nothing is said, rather than a guess.
 """
@@ -183,7 +184,8 @@ def warn_if_backend_url_missing(
         f'backend URL ({host}), so a page built from it cannot reach the '
         'backend. A --prebuilt upload keeps what the local build inlined, '
         f'and that build did not have {BACKEND_URL_ENV} and '
-        f'{BACKEND_PUBLISHABLE_KEY_ENV}. If only server code calls the '
+        f'{BACKEND_PUBLISHABLE_KEY_ENV} set to this environment\'s '
+        'values. If only server code calls the '
         'backend, it reads them when it runs: ignore this. Otherwise set '
         'both to what these print, build again and deploy again:\n'
         f'  {BACKEND_URL_ENV}:  aws amplifygen3 backend info {target} '

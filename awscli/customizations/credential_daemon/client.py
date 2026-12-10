@@ -41,9 +41,15 @@ SIGN_IN_TIMEOUT = 330
 LOGOUT_TIMEOUT = 75
 
 
+# The method that starts a session for a stored credential, waiting on the
+# customer.
+LOGIN_METHOD = 'credential/login'
+
+
 class CredentialDaemonClient(_BaseCredentialDaemonClient):
     """botocore's credential daemon client, with the calls the CLI's
-    commands make: list, store, sign in, sign out, remove and tag.
+    commands make: list, store, sign in, start an MFA session, sign out,
+    remove and tag.
 
     Sign-in calls, which wait on the customer, use ``SIGN_IN_TIMEOUT`` for
     the whole call, and ``logout``, which can wait on SSO, uses
@@ -101,20 +107,26 @@ class CredentialDaemonClient(_BaseCredentialDaemonClient):
         access_key_id,
         secret_access_key,
         region,
+        mfa_serial=None,
     ):
         """Store static keys as credential ``name``, sealed by the
         credential daemon.
 
         This is ``credential/bootstrap`` with the ``aws_iam_user`` provider,
-        for new keys and replaced ones alike. ``region`` is where the
-        credential daemon makes its STS calls with the keys; it's required.
-        No MFA device is sent: this release has no MFA sign-in for keys in
-        the credential daemon.
+        for new keys and replaced ones alike. ``credential/import`` is not
+        used: it drops ``mfa_serial`` without an error. ``region`` is where
+        the credential daemon makes its STS calls with the keys; it's
+        required. With ``mfa_serial``, the credential daemon stores the MFA
+        device with the keys and serves only MFA sessions started with
+        ``login``. Without it, the keys serve credentials with no MFA
+        session.
 
         A new name is stored at once. Over a name that exists, the
-        credential daemon asks for approval first (``APPROVAL_REQUIRED``)
-        and approves only a request with exactly the same params, so the
-        approved retry must send the same keys and region.
+        credential daemon replaces it at once when the new keys are the
+        same IAM user's, with the same region and device; otherwise it
+        asks for approval first (``APPROVAL_REQUIRED``) and approves only
+        a request with exactly the same params, so the approved retry
+        must send the same keys, region and device.
         """
         provider = {
             'type': 'aws_iam_user',
@@ -122,6 +134,8 @@ class CredentialDaemonClient(_BaseCredentialDaemonClient):
             'secret_access_key': secret_access_key,
             'region': region,
         }
+        if mfa_serial is not None:
+            provider['mfa_serial'] = mfa_serial
         params = self._bootstrap_params(
             {'credential': name, 'provider': provider}
         )
@@ -151,6 +165,25 @@ class CredentialDaemonClient(_BaseCredentialDaemonClient):
         """Delete a credential and everything it holds, such as access
         keys."""
         return self._call('credential/remove', {'credential': name})
+
+    def login(self, name, on_progress=None):
+        """Start a session for stored credential ``name``, such as an MFA
+        session for access keys, and return the result.
+
+        For access keys stored with an MFA device, the credential daemon
+        sends ``mfa_required`` with the device's ``serial``, and
+        ``on_progress`` answers with ``{'selection': code}``. The credential
+        daemon then serves that MFA session until it expires. For keys
+        without a device it returns at once, with no progress and no STS
+        call. As in ``bootstrap``, if ``on_progress`` raises, the
+        connection closes and the credential daemon stops the login.
+        """
+        return self._call(
+            LOGIN_METHOD,
+            {'credential': name},
+            on_progress=on_progress,
+            timeout=SIGN_IN_TIMEOUT,
+        )
 
     def bootstrap(
         self, provider, name=None, on_progress=None, name_prefix=None

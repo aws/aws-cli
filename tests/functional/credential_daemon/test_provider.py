@@ -60,11 +60,13 @@ from botocore.stub import ANY
 
 import awscli
 from awscli.clidriver import AWSCLIEntryPoint, create_clidriver
+from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
 from awscli.customizations.credential_daemon.messages import START_HINT
 from awscli.customizations.credential_daemon.model import CredentialRow
+from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.testutils import BaseAWSCommandParamsTest, skip_if_windows
 from tests import CLIRunner, HTTPResponse, StubbedSession, mock
 from tests.functional.botocore.test_useragent import (
@@ -377,10 +379,9 @@ class TestNoFallback:
                 None,
                 CredentialDaemonCredentialNotFoundError,
                 'The credential daemon has no credential named '
-                "'dev'. Run aws login --profile dev to sign in again, or "
-                'remove credential_daemon from the profile and run aws '
-                'configure --profile dev to enter its keys. The credential '
-                'daemon said: No credential named dev',
+                "'dev'. Run aws login --profile dev to sign in again, or run "
+                'aws configure --profile dev to enter its keys again. The '
+                'credential daemon said: No credential named dev',
             ),
         ],
     )
@@ -880,10 +881,41 @@ class TestErrorAdviceByKind:
         name = 'ci' if profile == 'ci' else 'acme'
         assert str(e.value) == (
             f"The credential daemon has no credential named '{name}'. Run "
-            f'aws login --profile {profile} to sign in again, or remove '
-            'credential_daemon from the profile and run aws configure '
-            f'--profile {profile} to enter its keys. The credential daemon '
-            f'said: No credential named {name}'
+            f'aws login --profile {profile} to sign in again, or run aws '
+            f'configure --profile {profile} to enter its keys again. The '
+            f'credential daemon said: No credential named {name}'
+        )
+
+    @pytest.mark.parametrize(
+        'environ, credentials',
+        [
+            ({'AWS_CREDENTIAL_STORAGE': 'daemon'}, ''),
+            ({}, '[ci]\ncredential_storage = daemon\n'),
+            ({}, '[ci]\ncredential_storage = file\n'),
+        ],
+    )
+    def test_not_found_advice_is_the_same_whatever_sets_the_storage(
+        self,
+        fake,
+        aws_dir,
+        no_host_credentials,
+        monkeypatch,
+        environ,
+        credentials,
+    ):
+        # aws configure stores the keys under the name the profile has, or
+        # moves them to files when the storage says file, so one command
+        # works whichever setting decides.
+        write_config(aws_dir, self.KEYS_CONFIG, credentials=credentials)
+        for name, value in environ.items():
+            monkeypatch.setenv(name, value)
+        with pytest.raises(CredentialDaemonCredentialNotFoundError) as e:
+            cli_session(profile='ci').get_credentials()
+        assert str(e.value) == (
+            "The credential daemon has no credential named 'ci'. Run aws "
+            'login --profile ci to sign in again, or run aws configure '
+            '--profile ci to enter its keys again. The credential daemon '
+            'said: No credential named ci'
         )
 
     def test_not_found_names_the_credentials_file_that_set_the_name(
@@ -909,9 +941,8 @@ class TestErrorAdviceByKind:
             "The credential daemon has no credential named 'other' (set by "
             f"credential_daemon in {aws_dir / 'credentials'} [ci]). Remove "
             "it there, or run aws login --profile ci to sign in again, or "
-            'remove credential_daemon from the profile and run aws '
-            'configure --profile ci to enter its keys. The credential '
-            'daemon said: No credential named other'
+            'run aws configure --profile ci to enter its keys again. The '
+            'credential daemon said: No credential named other'
         )
 
     def test_not_found_for_a_name_in_the_config_file_is_unchanged(
@@ -967,7 +998,14 @@ class TestErrorAdviceByKind:
         # The credential daemon's row says what the credential holds,
         # whatever the profile's settings.
         fake.seed('dev', kind='aws_login', status=NO_SESSION)
-        fake.seed('ci', kind='aws_iam_user', status=NO_SESSION)
+        # The credential daemon asks again for keys only when they have an
+        # MFA device.
+        fake.seed(
+            'ci',
+            kind='aws_iam_user',
+            status=NO_SESSION,
+            mfa_serial='arn:aws:iam::111122223333:mfa/ci',
+        )
         write_config(
             aws_dir,
             textwrap.dedent(DEV_PROFILE) + textwrap.dedent(self.KEYS_CONFIG),
@@ -983,12 +1021,11 @@ class TestErrorAdviceByKind:
             're-authentication (complete SSO sign-in in a browser)'
         )
         assert str(keys_error.value) == (
-            "The access keys for profile 'ci' can't be used. To use files "
-            'for it, remove credential_daemon from the profile, then run '
-            'aws configure --profile ci to enter its keys. Or run aws '
-            'configure --profile NEW-NAME to store them in a new profile.'
+            "The MFA session for profile 'ci' has ended or hasn't started. "
+            'Run aws configure mfa-login --profile ci to start one.'
             " The credential daemon said: credential 'ci' requires "
-            're-authentication (complete SSO sign-in in a browser)'
+            're-authentication (enter your MFA code for '
+            'arn:aws:iam::111122223333:mfa/ci)'
         )
 
     def test_an_sso_credential_on_a_login_profile_gets_the_sso_advice(
@@ -1005,30 +1042,42 @@ class TestErrorAdviceByKind:
         )
 
     @pytest.mark.parametrize(
-        'source, advice',
+        'source, tags, advice',
         [
-            ('aws_login', 'Run aws login --profile ci to sign in again.'),
+            ('aws_login', {}, 'Run aws login --profile ci to sign in again.'),
             (
                 'aws_idc_sso',
+                {},
                 "Sign in again with the tool that stored credential 'ci', or "
                 'remove credential_daemon from the profile and run '
                 'aws sso login --profile ci to sign in.',
             ),
             (
                 'aws_iam_user',
-                'To use files for it, remove credential_daemon from the '
-                'profile, then run aws configure --profile ci to enter its '
-                'keys. Or run aws configure --profile NEW-NAME to store them '
+                CLI_TAGS,
+                'Run aws configure --profile ci to enter its keys again. To '
+                'use an MFA device with them, set mfa_serial first.',
+            ),
+            (
+                # Another tool's keys, which aws configure doesn't replace.
+                'aws_iam_user',
+                {},
+                "Store the keys again with the tool that stored credential "
+                "'ci', or run aws configure --profile NEW-NAME to store them "
                 'in a new profile.',
             ),
         ],
     )
     def test_not_found_with_a_listed_source_follows_it(
-        self, fake, aws_dir, no_host_credentials, source, advice
+        self, fake, aws_dir, no_host_credentials, source, tags, advice
     ):
         # Such as keys that were signed out: the list still has the row.
         write_config(aws_dir, self.KEYS_CONFIG)
-        row = [CredentialRow.from_wire({'credential': 'ci', 'source': source})]
+        row = [
+            CredentialRow.from_wire(
+                {'credential': 'ci', 'source': source, 'tags': tags}
+            )
+        ]
         with (
             mock.patch.object(
                 CredentialDaemonClient, 'list_credentials', return_value=row
@@ -1093,10 +1142,9 @@ class TestErrorAdviceByKind:
         )
         assert str(e.value) == (
             f"The credential for profile '{profile}' can't be used{why}. Run "
-            f"aws login --profile {profile} to sign in again, or remove "
-            'credential_daemon from the profile and run aws configure '
-            f"--profile {profile} to enter its keys. The credential daemon "
-            f"said: credential '{name}' requires "
+            f"aws login --profile {profile} to sign in again, or run aws "
+            f'configure --profile {profile} to enter its keys again. The '
+            f"credential daemon said: credential '{name}' requires "
             're-authentication (complete SSO sign-in in a browser)'
         )
         assert e.value.code == 'REAUTH_REQUIRED'
@@ -2219,9 +2267,16 @@ class TestProfileNamesWithSpacesInCommands:
         ],
         'aws_login': ["aws login --profile 'my dev' to sign in again"],
         'aws_idc_sso': ["aws sso login --profile 'my dev' to sign in"],
+        'aws_iam_user': ["aws configure --profile 'my dev' to enter its keys"],
+    }
+
+    # Access keys that ask again hold an MFA device, so the advice starts
+    # an MFA session.
+    REAUTH = {
+        **COMMANDS,
         'aws_iam_user': [
-            "aws configure --profile 'my dev' to enter its keys",
-            'aws configure --profile NEW-NAME to store them',
+            'aws configure mfa-login --profile '
+            f"{compat_shell_quote('my dev')} to start one"
         ],
     }
 
@@ -2232,8 +2287,10 @@ class TestProfileNamesWithSpacesInCommands:
             client.list_credentials.return_value = []
         else:
             client.list_credentials.return_value = [
+                # The CLI's tags: an aws_iam_user row without them is
+                # another tool's keys, with other advice.
                 CredentialRow.from_wire(
-                    {'credential': 'dev', 'source': source}
+                    {'credential': 'dev', 'source': source, 'tags': CLI_TAGS}
                 )
             ]
         fetcher = CredentialDaemonFetcher(
@@ -2249,7 +2306,7 @@ class TestProfileNamesWithSpacesInCommands:
             error_msg='ended', code='REAUTH_REQUIRED'
         )
         message = self.explain(error, source)
-        for command in self.COMMANDS[source]:
+        for command in self.REAUTH[source]:
             assert command in message
         assert '--profile my ' not in message
         assert "'aws " not in message
@@ -2298,9 +2355,8 @@ class TestProfileNamesInMessages:
                 None,
                 "The credential for profile 'dev[2K' can't be used, and the "
                 "CLI couldn't ask the credential daemon how it was stored. "
-                "Run aws login --profile 'dev[2K' to sign in again, or remove "
-                'credential_daemon from the profile and run aws configure '
-                "--profile 'dev[2K' to enter its keys.",
+                "Run aws login --profile 'dev[2K' to sign in again, or run "
+                "aws configure --profile 'dev[2K' to enter its keys again.",
             ),
             (
                 'aws_login',
@@ -2309,11 +2365,9 @@ class TestProfileNamesInMessages:
             ),
             (
                 'aws_iam_user',
-                "The access keys for profile 'dev[2K' can't be used. To use "
-                'files for it, remove credential_daemon from the profile, '
-                "then run aws configure --profile 'dev[2K' to enter its keys. "
-                'Or run aws configure --profile NEW-NAME to store them in a '
-                'new profile.',
+                "The MFA session for profile 'dev[2K' has ended or hasn't "
+                'started. Run aws configure mfa-login --profile '
+                f"{compat_shell_quote('dev[2K')} to start one.",
             ),
         ],
     )
@@ -2322,8 +2376,10 @@ class TestProfileNamesInMessages:
             None
             if source is None
             else [
+                # The CLI's tags: an aws_iam_user row without them is
+                # another tool's keys, with other advice.
                 CredentialRow.from_wire(
-                    {'credential': 'dev', 'source': source}
+                    {'credential': 'dev', 'source': source, 'tags': CLI_TAGS}
                 )
             ]
         )
@@ -2332,14 +2388,37 @@ class TestProfileNamesInMessages:
         )
         assert self.explain(error, rows) == expected
 
+    def test_the_mfa_login_command_quotes_the_name_for_the_shell(self):
+        # Pasted as printed, the command names the same profile.
+        client = mock.Mock()
+        client.get_credentials.side_effect = (
+            CredentialDaemonReauthRequiredError(
+                error_msg='ended', code='REAUTH_REQUIRED'
+            )
+        )
+        client.list_credentials.return_value = [
+            CredentialRow.from_wire(
+                {'credential': 'keys.dev', 'source': 'aws_iam_user'}
+            )
+        ]
+        fetcher = CredentialDaemonFetcher(
+            client, 'my dev', 'keys.dev', event_emitter=cli_event_emitter()
+        )
+        with pytest.raises(CredentialDaemonError) as e:
+            fetcher.fetch_credentials()
+        assert str(e.value) == (
+            "The MFA session for profile 'my dev' has ended or hasn't "
+            'started. Run aws configure mfa-login --profile '
+            f"{compat_shell_quote('my dev')} to start one."
+        )
+
     @pytest.mark.parametrize(
         'source, advice',
         [
             (
                 None,
-                "Run aws login --profile 'dev[2K' to sign in again, or remove "
-                'credential_daemon from the profile and run aws configure '
-                "--profile 'dev[2K' to enter its keys.",
+                "Run aws login --profile 'dev[2K' to sign in again, or run "
+                "aws configure --profile 'dev[2K' to enter its keys again.",
             ),
             (
                 'aws_idc_sso',
@@ -2349,10 +2428,8 @@ class TestProfileNamesInMessages:
             ),
             (
                 'aws_iam_user',
-                'To use files for it, remove credential_daemon from the '
-                "profile, then run aws configure --profile 'dev[2K' to enter "
-                'its keys. Or run aws configure --profile NEW-NAME to store '
-                'them in a new profile.',
+                "Run aws configure --profile 'dev[2K' to enter its keys "
+                'again. To use an MFA device with them, set mfa_serial first.',
             ),
         ],
     )
@@ -2361,8 +2438,10 @@ class TestProfileNamesInMessages:
             None
             if source is None
             else [
+                # The CLI's tags: an aws_iam_user row without them is
+                # another tool's keys, with other advice.
                 CredentialRow.from_wire(
-                    {'credential': 'dev', 'source': source}
+                    {'credential': 'dev', 'source': source, 'tags': CLI_TAGS}
                 )
             ]
         )
@@ -2709,13 +2788,15 @@ class TestCommands(BaseAWSCommandParamsTest):
             "from the profile and run aws sso login --profile dev to sign in."
         )
 
-    def test_export_credentials_with_keys_that_cant_be_used(self):
-        self.fake.seed('dev', kind=KIND_IAM_USER, status=NO_SESSION)
+    def test_export_credentials_after_the_mfa_session_ends(self):
+        self.fake.seed(
+            'dev',
+            kind=KIND_IAM_USER,
+            mfa_serial='arn:aws:iam::111122223333:mfa/dev',
+        )
         self.assert_export_says_sign_in_again(
-            "The access keys for profile 'dev' can't be used. To use files "
-            'for it, remove credential_daemon from the profile, then run '
-            'aws configure --profile dev to enter its keys. Or run aws '
-            'configure --profile NEW-NAME to store them in a new profile.'
+            "The MFA session for profile 'dev' has ended or hasn't started. "
+            'Run aws configure mfa-login --profile dev to start one.'
         )
 
     def test_export_credentials_with_the_daemon_not_running(self):

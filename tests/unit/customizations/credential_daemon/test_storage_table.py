@@ -51,6 +51,7 @@ QUESTIONS = {
     c.SESSION_QUESTION: c.SESSION_QUESTION_TEXT,
     c.KEYS_QUESTION: c.KEYS_QUESTION_TEXT,
     c.KEYS_QUESTION_CUSTOM_FILE: c.KEYS_QUESTION_CUSTOM_FILE_TEXT,
+    c.KEYS_QUESTION_MFA: c.KEYS_QUESTION_MFA_TEXT,
 }
 # The uid an untrusted socket's process runs as (UNTRUSTED).
 OTHER_UID = os.geteuid() + 4242 if hasattr(os, 'geteuid') else None
@@ -421,16 +422,20 @@ class TestRefusedDecisionSkips:
     @pytest.mark.parametrize(
         'config, env',
         [
-            (c.section('dev', credential_storage='bogus'), {}),
-            (c.section('dev'), {'AWS_CREDENTIAL_STORAGE': 'keychain'}),
+            (c.section('dev', credential_storage='bogus', **c.ROLE), {}),
+            (
+                c.section('dev', **c.ROLE),
+                {'AWS_CREDENTIAL_STORAGE': 'keychain'},
+            ),
         ],
     )
     def test_configure_existing_profile_writes_keys_without_a_hint(
         self, world, capsys, config, env
     ):
-        # T5 end to end: aws configure on an existing profile whose storage
+        # End to end: aws configure on a role profile whose storage
         # setting is invalid writes the keys to files, as before, with no
-        # install hint and no error.
+        # install hint and no error: the keys don't read the setting for
+        # a profile that gets its credentials another way.
         world.set_up(c.Inputs(config=config, env=env))
         assert storage_adapter.configure_keys('dev') == 0
         out, err = capsys.readouterr()

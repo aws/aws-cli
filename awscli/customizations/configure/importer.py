@@ -16,6 +16,9 @@ import sys
 
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.configure import warn_if_permissive
+from awscli.customizations.configure.credential_daemon_keys import (
+    KeysImport,
+)
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.utils import uni_print
 
@@ -68,7 +71,12 @@ class ConfigureImportCommand(BasicCommand):
     ]
 
     def __init__(
-        self, session, csv_parser=None, importer=None, out_stream=None
+        self,
+        session,
+        csv_parser=None,
+        importer=None,
+        out_stream=None,
+        keys=None,
     ):
         super().__init__(session)
         if csv_parser is None:
@@ -84,6 +92,10 @@ class ConfigureImportCommand(BasicCommand):
             out_stream = sys.stdout
         self._out_stream = out_stream
 
+        if keys is None:
+            keys = KeysImport(session)
+        self._keys = keys
+
     def _get_config_path(self):
         config_file = self._session.get_config_variable('credentials_file')
         return os.path.expanduser(config_file)
@@ -93,14 +105,20 @@ class ConfigureImportCommand(BasicCommand):
         config_path = self._get_config_path()
         warn_if_permissive(config_path)
         credentials = self._csv_parser.parse_credentials(contents)
-        for credential in credentials:
-            self._importer.import_credential(
+        # Rows whose profile chose the credential daemon are stored there
+        # first; the rest are written to the files as before.
+        plan = self._keys.import_rows(credentials, self._profile_prefix)
+        rc = self._keys.write_rows(
+            plan,
+            lambda credential: self._importer.import_credential(
                 credential,
                 config_path,
                 profile_prefix=self._profile_prefix,
-            )
+            ),
+        )
         import_msg = f'Successfully imported {len(credentials)} profile(s)\n'
         uni_print(import_msg, out_file=self._out_stream)
+        return rc
 
     def _check_possible_filepath(self, csv_data):
         if (
@@ -116,8 +134,7 @@ class ConfigureImportCommand(BasicCommand):
     def _run_main(self, parsed_args, parsed_globals):
         self._csv_parser.strict = not parsed_args.skip_invalid
         self._profile_prefix = parsed_args.profile_prefix
-        self._import_csv(parsed_args.csv)
-        return 0
+        return self._import_csv(parsed_args.csv)
 
 
 class CredentialParserError(Exception):

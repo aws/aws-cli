@@ -10,6 +10,7 @@ a lookup is passed as a function, called only when the text depends on
 it.
 """
 
+import enum
 from dataclasses import dataclass
 
 from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
@@ -20,8 +21,10 @@ from awscli.customizations.credential_daemon.messages import (
     INSTALL_COMMAND,
     LINK_COMMAND,
     command_arg,
+    join_names,
     quoted_names,
     sso_without_role_reason,
+    uses_phrase,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
@@ -45,6 +48,7 @@ _QUESTIONS = {
         '{credentials_file}?\n'
         f'Programs will get temporary credentials, so some things stop '
         f'working (IAM calls without MFA, long presigned URLs).\n'
+        '{removal_line}'
         '{mfa_line}'
         f'Older AWS SDKs can\'t use this profile (see docs for a '
         f'workaround). [Y/n] '
@@ -89,21 +93,48 @@ SECTION_TEXTS = {
 }
 
 
-def question(decision, credentials_file, mfa_device):
+def question(decision, credentials_file):
     """The storage question for ``decision``'s kind of credentials. The
     keys question names ``credentials_file`` (the setting as written, so
-    ``~`` shows), and says what an MFA device means when the profile has
-    one (``mfa_device``)."""
+    ``~`` shows), says which keys in the files a yes removes
+    (``decision.mode.replaces_file_keys``) and which other profiles use
+    them through ``source_profile`` (``decision.mode.source_users``), and
+    what an MFA device means when the keys would be stored with one
+    (``decision.mode.mfa_device``).
+    """
     kind = decision.mode.kind
     if kind is Kind.STATIC_KEYS:
+        removal_line = ''
+        if decision.mode.replaces_file_keys:
+            # The one question says what a yes removes, so there's no
+            # second prompt. For example, for keys in ~/.aws/credentials
+            # [dev]:
+            #   The keys for this profile in ~/.aws/credentials [dev] will
+            #   be removed.
+            removal_line = (
+                'The keys for this profile in '
+                f'{_shown(decision.mode.replaces_file_keys)} will be '
+                'removed.\n'
+            )
+            if decision.mode.source_users:
+                # Named after the removal, so the customer knows those
+                # profiles keep working. For example:
+                #   Profile 'admin' uses these keys through source_profile
+                #   and will get them from the credential daemon too.
+                removal_line += (
+                    _source_users_line(decision.mode.source_users, will=True)
+                    + '\n'
+                )
         mfa_line = ''
-        if mfa_device:
+        if decision.mode.mfa_device:
             # The credential daemon keeps the keys' MFA device and serves
             # only MFA sessions, so scripts using the profile stop working
             # until a person signs in.
             mfa_line = mfa_login_line('This profile has an MFA device', 'it')
         return _QUESTIONS[kind].format(
-            credentials_file=_shown(credentials_file), mfa_line=mfa_line
+            credentials_file=_shown(credentials_file),
+            removal_line=removal_line,
+            mfa_line=mfa_line,
         )
     return _QUESTIONS[kind]
 
@@ -173,9 +204,13 @@ def storage_line(choice, in_terminal, socket_present):
     chose.
     """
     if choice.kind is Kind.STATIC_KEYS:
-        if choice.storage is Storage.DAEMON:
-            return f'Stored in the {CREDENTIAL_DAEMON}.'
-        return None
+        if choice.storage is not Storage.DAEMON:
+            return None
+        return _keys_stored_line(
+            f'Stored in the {CREDENTIAL_DAEMON}',
+            choice.profile,
+            choice.decision.mode.mfa_device,
+        )
     if choice.storage is Storage.DAEMON:
         return f'Credentials are stored in the {CREDENTIAL_DAEMON}.'
     if not in_terminal or choice.source in (
@@ -197,6 +232,48 @@ def storage_line(choice, in_terminal, socket_present):
             f'{switch_command(choice.target)}'
         )
     return plaintext
+
+
+def keys_stored_line(profile, device):
+    """The lines after aws configure import stored ``profile``'s keys in
+    the credential daemon, with MFA ``device`` (None for none). They name
+    the profile, since one import stores many."""
+    return _keys_stored_line(
+        f"Stored the keys for profile '{_shown(profile)}' in the "
+        f'{CREDENTIAL_DAEMON}',
+        profile,
+        device,
+    )
+
+
+def keys_replaced_line(profile, device):
+    """The lines after aws configure replaced ``profile``'s keys in the
+    credential daemon, stored with MFA ``device`` (None for none)."""
+    return _keys_stored_line(
+        f"Replaced the keys for profile '{_shown(profile)}' in the "
+        f'{CREDENTIAL_DAEMON}',
+        profile,
+        device,
+    )
+
+
+def _keys_stored_line(start, profile, device):
+    if not device:
+        return f'{start}.'
+    # Keys stored with a device serve nothing until an MFA session
+    # starts, so the line names the command that starts one, ready to
+    # paste, as switch_command does. For example, aws configure
+    # --profile dev with
+    #   mfa_serial = arn:aws:iam::111122223333:mfa/dev
+    # ends with
+    #   Stored in the credential daemon with MFA device
+    #   arn:aws:iam::111122223333:mfa/dev.
+    #   To start an MFA session: aws configure mfa-login --profile dev
+    return (
+        f'{start} with MFA device {_shown(device)}.\n'
+        'To start an MFA session: aws configure mfa-login --profile '
+        f'{command_arg(profile)}'
+    )
 
 
 def saved_line(choice, credentials_file):
@@ -259,41 +336,176 @@ def keys_install_hint(profile_name, path, only_link_missing=False):
     """The install hint after aws configure wrote ``profile_name``'s
     long-term IAM access keys to ``path`` (as messages show it).
     ``only_link_missing`` as for ``session_install_hint``."""
-    # "for new profiles": installing doesn't move these keys, because
-    # aws configure stores keys in the credential daemon only for a new
-    # profile. For example, [ci] keeps writing ~/.aws/credentials after
-    # the install.
+    # aws configure stores an existing profile's keys in the credential
+    # daemon once it's installed, so the hint no longer says "for new
+    # profiles": after the install, aws configure --profile ci with its
+    # keys asks to move them.
     return _install_hint(
         f'the IAM access keys for {quoted_names([profile_name])} are '
         f'stored unencrypted in {path}',
-        for_new_profiles=True,
         only_link_missing=only_link_missing,
     )
 
 
-def _install_hint(
-    stored_unencrypted, for_new_profiles=False, only_link_missing=False
-):
+def _install_hint(stored_unencrypted, only_link_missing=False):
     # Says it's a developer preview and not for production use, like the
     # notice install prints, but leaves out the docs link to stay one line.
     if only_link_missing:
         # For example, credsd runs system-wide at /run/credsd/credsd.sock
         # but this user has no ~/.aws/credential-daemon.sock: installing
         # again wouldn't help, and link would.
-        use = 'use it for new profiles' if for_new_profiles else 'use it'
         offer = (
             '(not for production use) is installed but isn\'t linked for '
-            f'this user. To {use}, run: {LINK_COMMAND}'
+            f'this user. To use it, run: {LINK_COMMAND}'
         )
     else:
-        available = (
-            'available for new profiles' if for_new_profiles else 'available'
-        )
-        offer = f'is {available} (not for production use): {INSTALL_COMMAND}'
+        offer = f'is available (not for production use): {INSTALL_COMMAND}'
     return (
         f'Note: {stored_unencrypted}. A developer preview of the AWS '
         f'credential daemon {offer}'
     )
+
+
+class KeysNote(enum.Enum):
+    """A line aws configure prints about access keys it kept in files or
+    removed from them (``keys_note``)."""
+
+    # args: (credentials_file,)
+    TEMPORARY_IN_FILES = 'temporary-in-files'
+    # args: (profile, where)
+    REMOVED = 'removed'
+    # args: (source_users,)
+    SOURCE_USERS_SERVED = 'source-users-served'
+    # args: (where, piece names)
+    UNUSED_LEFT = 'unused-left'
+    # args: (profile, credentials_file)
+    MOVED_TO_FILES = 'moved-to-files'
+    # args: (name,)
+    REMOVED_FROM_DAEMON = 'removed-from-daemon'
+    # args: (name, profiles that still name it)
+    STAYS_FOR_USERS = 'stays-for-users'
+    # args: (name,)
+    STAYS_NOT_CLI_KEYS = 'stays-not-cli-keys'
+    # args: (name, other profiles that name it)
+    SHARED_WITH = 'shared-with'
+
+
+def keys_where(file, section):
+    """A section of a file as the keys lines name it: ``file`` as the
+    setting is written, then ``section``'s header, such as
+    ``~/.aws/credentials [dev]``."""
+    return f'{_shown(file)} [{_shown(section)}]'
+
+
+def keys_note(code, args):
+    """The line for ``code`` (``KeysNote``) and its ``args``."""
+    return _KEYS_NOTES[code](*args)
+
+
+def _temporary_in_files(credentials_file):
+    return (
+        f'Note: The {CREDENTIAL_DAEMON} doesn\'t store temporary keys, so '
+        f"they're in {_shown(credentials_file)}."
+    )
+
+
+def _removed(profile, where):
+    # Every delete prints a line, such as
+    #   Removed the old keys for profile 'dev' from ~/.aws/credentials [dev].
+    return (
+        f"Removed the old keys for profile '{_shown(profile)}' from {where}."
+    )
+
+
+def _source_users_served(users):
+    # After the removal line, as the question said it would be.
+    return _source_users_line(users, will=False)
+
+
+def _source_users_line(users, will):
+    # Other profiles that assume a role with the removed keys, such as
+    #   [profile admin]
+    #   role_arn = arn:aws:iam::111122223333:role/Admin
+    #   source_profile = dev
+    # The CLI gets admin's source credentials through dev's
+    # credential_daemon, so admin keeps working once the keys are gone.
+    one = len(users) == 1
+    noun, uses = ('Profile', 'uses') if one else ('Profiles', 'use')
+    if will:
+        gets = 'will get'
+    else:
+        gets = 'now gets' if one else 'now get'
+    return (
+        f'{noun} {join_names(users)} {uses} these keys through '
+        f'source_profile and {gets} them from the {CREDENTIAL_DAEMON} too.'
+    )
+
+
+def _unused_left(where, names):
+    # Pieces botocore doesn't read for the profile, such as a second pair
+    # in ~/.aws/config: they weren't in use, so they aren't removed.
+    pronoun = 'it' if len(names) == 1 else 'them'
+    return (
+        f'Note: {where} still has {_and_list(names)}, which the CLI '
+        f"doesn't use. Remove {pronoun} if nothing else uses {pronoun}."
+    )
+
+
+def _moved_to_files(profile, credentials_file):
+    return (
+        f"Moved profile '{_shown(profile)}' to files: its keys are in "
+        f'{_shown(credentials_file)}.'
+    )
+
+
+def _removed_from_daemon(name):
+    return f'Removed {_shown(name)} from the {CREDENTIAL_DAEMON}.'
+
+
+def _stays_for_users(name, users):
+    # Removing it would leave the other profiles with no credentials.
+    noun = 'profile' if len(users) == 1 else 'profiles'
+    return (
+        f'Note: {_shown(name)} stays in the {CREDENTIAL_DAEMON}: {noun} '
+        f'{uses_phrase(users)}.'
+    )
+
+
+def _stays_not_cli_keys(name):
+    # Such as login.dev, or keys another tool stored: the CLI removes only
+    # the keys it stored.
+    return f'Note: {_shown(name)} stays in the {CREDENTIAL_DAEMON}.'
+
+
+def _shared_with(name, users):
+    # The profiles that name the same credential use the new keys too.
+    if len(users) == 1:
+        who, verb, gets = 'profile', 'uses', 'it gets'
+    else:
+        who, verb, gets = 'profiles', 'use', 'they get'
+    return (
+        f'Note: {who} {join_names(users)} {verb} {_shown(name)} too, so '
+        f'{gets} these keys.'
+    )
+
+
+def _and_list(words):
+    if len(words) == 1:
+        return words[0]
+    return f'{", ".join(words[:-1])} and {words[-1]}'
+
+
+_KEYS_NOTES = {
+    KeysNote.TEMPORARY_IN_FILES: _temporary_in_files,
+    KeysNote.REMOVED: _removed,
+    KeysNote.SOURCE_USERS_SERVED: _source_users_served,
+    KeysNote.UNUSED_LEFT: _unused_left,
+    KeysNote.MOVED_TO_FILES: _moved_to_files,
+    KeysNote.REMOVED_FROM_DAEMON: _removed_from_daemon,
+    KeysNote.STAYS_FOR_USERS: _stays_for_users,
+    KeysNote.STAYS_NOT_CLI_KEYS: _stays_not_cli_keys,
+    KeysNote.SHARED_WITH: _shared_with,
+}
 
 
 def _shown(name):

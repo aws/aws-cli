@@ -86,6 +86,8 @@ SESSION_QUESTION = 'session'
 KEYS_QUESTION = 'keys'
 # The keys question with AWS_SHARED_CREDENTIALS_FILE=~/work/aws-keys.
 KEYS_QUESTION_CUSTOM_FILE = 'keys, custom credentials file'
+# The keys question for a profile with an MFA device (mfa_serial).
+KEYS_QUESTION_MFA = 'keys, MFA device'
 CUSTOM_CREDENTIALS_FILE = {'AWS_SHARED_CREDENTIALS_FILE': '~/work/aws-keys'}
 
 # What aws login's sign-in returned, for the lines after it (T4).
@@ -244,6 +246,13 @@ KEYS_QUESTION_TEXT = (
 KEYS_QUESTION_CUSTOM_FILE_TEXT = KEYS_QUESTION_TEXT.replace(
     '~/.aws/credentials', '~/work/aws-keys'
 )
+KEYS_QUESTION_MFA_TEXT = KEYS_QUESTION_TEXT.replace(
+    "Older AWS SDKs",
+    'This profile has an MFA device (mfa_serial), so programs using it get '
+    "no credentials until you run 'aws configure mfa-login', and again "
+    'after each MFA session ends.\n'
+    "Older AWS SDKs",
+)
 # The first line of aws login's summary, from the files and the credential
 # daemon sign-ins.
 UPDATED_LINE = f'\nUpdated profile dev to use {SESSION_ID} credentials.\n'
@@ -312,7 +321,7 @@ SESSION_HINT = (
 KEYS_HINT = (
     "Note: the IAM access keys for 'dev' are stored unencrypted in "
     '~/.aws/credentials. A developer preview of the AWS credential daemon '
-    f'is available for new profiles {INSTALL}'
+    f'is available {INSTALL}'
 )
 
 
@@ -332,6 +341,11 @@ NOT_STORED = (
 )
 
 SSO_NO_ROLE = section('dev', sso_session='acme')
+# A profile that gets its credentials from a role: aws configure writes its
+# keys to the files without reading its storage.
+ROLE = dict(
+    role_arn='arn:aws:iam::111122223333:role/Admin', source_profile='base'
+)
 SSO_SESSION = '[sso-session acme]\nsso_start_url = https://acme.awsapps.com/start\nsso_region = us-east-1\n'
 
 
@@ -961,10 +975,11 @@ T1_COMMAND_CASES = [
             daemon=RUNNING,
             command=CONFIGURE_EXISTING,
         ),
-        Expected(daemon_called=False),
+        Expected(storage=DAEMON, source=SAVED, daemon_called=True),
         note=(
-            'aws configure decides only for a new profile: keys typed for an '
-            'existing one go to the files as before, whatever it says.'
+            'An existing profile whose storage is '
+            'daemon gets the typed keys in the credential daemon, with no '
+            'question.'
         ),
     ),
     Case(
@@ -972,13 +987,19 @@ T1_COMMAND_CASES = [
         Inputs(
             config=section('dev', mfa_serial='arn:aws:iam::1:mfa/dev'),
             daemon=RUNNING,
-            command=CONFIGURE_EXISTING,
+            answer=False,
+            command=CONFIGURE_NEW,
         ),
-        Expected(daemon_called=False),
+        Expected(
+            storage=FILE,
+            source=NEW_ANSWER,
+            question=KEYS_QUESTION_MFA,
+            stderr=PREVIEW_LINE,
+            daemon_called=True,
+        ),
         note=(
-            'A profile with only mfa_serial exists, and aws configure asks '
-            'only for a new profile, so the keys question with its MFA line '
-            "isn't reached: the keys go to the files."
+            'A profile with only mfa_serial is still new to aws configure, '
+            'so the keys question is asked, with its MFA line.'
         ),
     ),
     Case(
@@ -1347,7 +1368,7 @@ T3_CASES = [
         Expected(
             refusal=(
                 "The credential daemon already has a credential named "
-                f"'keys.dev'. {NOT_STORED} Use another profile name."
+                "'keys.dev'. Use another profile name."
             ),
             exit_code=CONFIG_ERROR,
             daemon_called=True,
@@ -1598,16 +1619,19 @@ T5_CASES = [
     Case(
         'T5-6',
         Inputs(
-            config=section('dev', credential_storage='bogus'),
+            config=section('dev', credential_storage='bogus', **ROLE),
             command=CONFIGURE_EXISTING,
         ),
         Expected(),
-        note='A refused decision prints nothing and raises nothing.',
+        note=(
+            "A role profile's keys go to the files without reading its "
+            'storage, so the invalid credential_storage is never refused.'
+        ),
     ),
     Case(
         'T5-6a',
         Inputs(
-            config=section('dev', region='us-west-2'),
+            config=section('dev', region='us-west-2', **ROLE),
             env={'AWS_CREDENTIAL_STORAGE': 'keychain'},
             command=CONFIGURE_EXISTING,
         ),
@@ -1616,12 +1640,16 @@ T5_CASES = [
     Case(
         'T5-6b',
         Inputs(
-            config=SSO_NO_ROLE + SSO_SESSION,
+            config=section('dev', sso_session='acme', **ROLE) + SSO_SESSION,
             env={'AWS_CREDENTIAL_STORAGE': 'daemon'},
             command=CONFIGURE_EXISTING,
         ),
         Expected(),
-        note='Row 1 refuses, so no hint.',
+        note=(
+            "role_arn gives the profile its credentials, so its keys go to "
+            'the files without reading its storage: the variable is never '
+            'refused, and no hint.'
+        ),
     ),
     Case(
         'T5-7',

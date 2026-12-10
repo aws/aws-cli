@@ -516,15 +516,16 @@ in plaintext files under ``~/.aws``. Two profile settings control it:
     ``sso_role_name``: commands ignore this setting for it. ``aws login`` adds
     this setting when a session moves into the credential daemon. It removes
     the setting when the session moves back to files. ``aws configure`` adds
-    it when it stores a new profile's access keys in the credential daemon.
+    it when it stores a profile's access keys in the credential daemon, and
+    removes it when it moves them back to files.
 
 ``credential_storage``
-    Where the profile's next ``aws login`` session goes, or a new profile's
-    access keys from ``aws configure``: ``daemon`` for the credential daemon,
+    Where the profile's next ``aws login`` session goes, or the access keys
+    you enter with ``aws configure``: ``daemon`` for the credential daemon,
     or ``file`` for files under ``~/.aws``. Other access keys and SSO tokens
-    stay in files. ``aws configure`` writes access keys for a profile that
-    already exists to files, even when it uses the credential daemon; they
-    aren't used while ``credential_daemon`` is set.
+    stay in files. ``aws configure`` writes access keys to files, even when
+    the profile uses the credential daemon, for a profile that gets its
+    credentials another way (see below).
 
 Like other profile settings, the AWS CLI reads both settings from the config
 file and the shared credentials file, and the shared credentials file's value
@@ -550,6 +551,116 @@ If a profile has neither setting, the AWS CLI asks once where to store its
 credentials and saves the answer as ``credential_storage``. It asks only in a
 terminal, with the credential daemon running. Otherwise, the credentials go to
 files and the AWS CLI saves nothing.
+
+``aws configure`` keeps the access keys you enter in files, as before, for a
+profile that gets its credentials another way: ``role_arn``,
+``web_identity_token_file``, ``credential_source``, ``credential_process``,
+``login_session``, or SSO with an account or a role. It also keeps them in
+files for a profile with two sections in the config file, such as both
+``[default]`` and ``[profile default]``. For other profiles, it stores the
+keys in the credential daemon when ``credential_storage`` or
+``AWS_CREDENTIAL_STORAGE`` says ``daemon``, or when you answer yes to its
+question, and removes the profile's old keys from the files: the access key
+ID, secret access key and session token in the one section the AWS CLI reads
+them from (``~/.aws/credentials`` first, then ``~/.aws/config``). The
+question names that section, unless the AWS CLI can't remove the keys there
+as they're written. A profile that names this one as its ``source_profile``,
+with a ``role_arn``, doesn't keep the keys: the question and the result name
+it, and the AWS CLI then assumes its role with this profile's credentials
+from the credential daemon. When the keys are stored with an MFA device, that
+profile also gets credentials only during an MFA session. Keys the AWS CLI
+doesn't read for the profile, such as a second pair in the other file, a key
+split across the files, or keys in another profile's section, stay; a note
+names each. The credential daemon doesn't store temporary keys: when the keys you enter would
+be temporary (an ``ASIA`` key ID, or a session token that stays next to
+them), they stay in files. When the profile's storage is ``daemon``
+(``credential_storage`` or ``AWS_CREDENTIAL_STORAGE``), entering only a new
+secret access key stores it with the profile's current access key ID, and
+entering only an access key ID, or a secret access key for a profile with no
+access key ID, is refused. For the default profile with its keys in
+``[profile default]`` of the config file and no ``[default]``, storing the
+keys in the credential daemon is refused: ``aws configure`` writes the
+default profile to ``[default]``, which would hide ``[profile default]``.
+Rename the section to ``[default]`` first. The keys are stored with the
+region you enter, else the profile's ``region``, else ``us-east-1``:
+``--region`` and ``AWS_REGION`` don't change it. To store a profile's access keys
+with an MFA device, set ``mfa_serial`` on the profile before you run
+``aws configure``.
+The credential daemon then gives the profile credentials only during an MFA
+session, which ``aws configure mfa-login`` starts. The device is fixed once
+the keys are stored: setting another ``mfa_serial`` later doesn't change it.
+To use another device, set ``mfa_serial`` and enter the keys again. With
+``AWS_CREDENTIAL_STORAGE=daemon``, ``aws configure`` stores the keys with the
+device without asking. Example::
+
+  $ aws configure set mfa_serial arn:aws:iam::123456789012:mfa/user --profile dev
+  $ aws configure --profile dev
+  $ aws configure mfa-login --profile dev
+
+For a profile that already has ``credential_daemon``, ``aws configure``
+asks nothing. With ``credential_storage = daemon``, or neither setting, the
+access key ID and secret access key you enter replace the keys the AWS CLI
+stored there (rotation), also for other profiles that name the same
+credential. The credential daemon asks you to approve the replace first
+only when the new keys belong to a different IAM user, have different
+settings (for example region), or replace keys stored before it recorded
+who they belong to.
+After you approve, run the same command again with the same keys and
+region.
+``aws configure`` refuses temporary keys, one key on its own, a credential
+that holds a sign-in such as ``aws login``'s, and access keys another tool
+stored. When the credential daemon doesn't have the credential,
+the keys are stored under that name. With ``credential_storage = file``,
+``aws configure`` moves the profile back to files when you enter both keys:
+it writes them to ``~/.aws/credentials``, removes ``credential_daemon``, and
+removes the old keys from the credential daemon, unless another profile names
+them or the AWS CLI didn't store them. It checks first that the keys are in
+the credentials file the AWS CLI reads; if they aren't, for example because
+``AWS_SHARED_CREDENTIALS_FILE`` holds ``$HOME``, which the write doesn't
+expand, the profile keeps ``credential_daemon`` and its keys in the credential
+daemon, the AWS CLI says where the keys went, and it exits with 1. Once the
+profile uses files, if the old keys can't be removed because the credential
+daemon needs your approval or the removal fails, the AWS CLI says so and exits
+with 1; with no credential daemon running here, it notes the copy left behind
+and exits with 0. Example::
+
+  $ aws configure set credential_storage file --profile dev
+  $ aws configure --profile dev
+
+When a profile with no ``credential_daemon`` stores its keys and the
+credential daemon already has its name (such as ``keys.dev``), the keys
+replace it only if the AWS CLI stored it and no profile names it; otherwise
+``aws configure`` refuses.
+
+For a profile with ``credential_daemon``, ``aws configure set`` for
+``aws_access_key_id``, ``aws_secret_access_key`` or ``aws_session_token`` (or
+its alias ``aws_security_token``) is refused and writes nothing: run ``aws
+configure`` or ``aws configure import --csv`` to store or replace its keys.
+The same goes for long-term keys when ``credential_storage`` or
+``AWS_CREDENTIAL_STORAGE`` says ``daemon`` and the profile has no
+``credential_daemon`` yet. Temporary keys (a session token, an ``ASIA`` key
+ID, or a key set where the profile's keys have a token) still go to the
+shared credentials file, as ``aws configure`` writes them, and so do the keys
+of a profile that ``aws configure`` keeps on files, such as one with
+``role_arn``.
+
+``aws configure import`` follows the same settings for each row of the CSV,
+and never asks. A row whose profile's storage is ``daemon`` (from
+``credential_storage``, ``AWS_CREDENTIAL_STORAGE``, or ``credential_daemon``
+with neither set) is stored in the credential daemon, or replaces the keys
+there, as ``aws configure`` does. A row whose profile has ``credential_daemon``
+and ``credential_storage = file`` moves the profile back to files. The other
+rows go to ``~/.aws/credentials`` as before. Keys stored this way use the
+profile's own ``region``, or ``us-east-1`` when it has none. If any row would
+be refused, nothing is imported. The same goes for a profile that is in the CSV
+more than once, unless all of its rows go to ``~/.aws/credentials`` as before.
+Replaces run before new stores. If a store doesn't work, such as a replace
+that waits for your approval, the rows stored before it stay stored, the
+other rows aren't written, and the error names both: run the command again
+with a CSV of only the rows not imported. Example::
+
+  $ aws configure set credential_storage daemon --profile dev
+  $ aws configure import --csv file://credentials.csv
 
 A profile with ``sso_session`` or ``sso_start_url`` and neither
 ``sso_account_id`` nor ``sso_role_name`` keeps its own credentials in files.

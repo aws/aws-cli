@@ -161,7 +161,7 @@ class TestShown:
 KEYS_NOTE = (
     "Note: the IAM access keys for 'ci' are stored unencrypted in "
     '~/.aws/credentials. A developer preview of the AWS credential daemon '
-    'is available for new profiles (not for production use): aws configure '
+    'is available (not for production use): aws configure '
     'credential-daemon install\n'
 )
 
@@ -191,8 +191,7 @@ LINK_KEYS_NOTE = (
     "Note: the IAM access keys for 'ci' are stored unencrypted in "
     '~/.aws/credentials. A developer preview of the AWS credential daemon '
     '(not for production use) is installed but isn\'t linked for this '
-    'user. To use it for new profiles, run: aws configure credential-daemon '
-    'link\n'
+    'user. To use it, run: aws configure credential-daemon link\n'
 )
 
 

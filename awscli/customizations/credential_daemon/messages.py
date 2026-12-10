@@ -5,6 +5,7 @@ answer, or holds a request for the customer's approval, and the questions it
 asks before a move changes what a profile signs in as."""
 
 import contextlib
+import enum
 import os
 import sys
 
@@ -635,7 +636,7 @@ def print_preview_notice():
     - when ``aws configure credential-daemon install`` starts, after its
       refusals and release checks;
     - before each question about where to store credentials (``aws
-      login``, and ``aws configure`` entering a new profile's keys).
+      login``, and ``aws configure`` entering a profile's keys).
 
     Nothing else prints it. For example, ``aws login`` with no terminal
     asks nothing and stores in files as before, so it says nothing new.
@@ -703,3 +704,521 @@ def command_arg(name, platform=None):
     return compat_shell_quote(
         strip_control_characters(name), platform=platform
     )
+
+
+class KeysErrorCode(enum.Enum):
+    """Why a store of access keys didn't work, or why a command refused
+    the keys typed for it, for ``keys_error``."""
+
+    DAEMON_DOWN = 'daemon_down'
+    NAME_TAKEN = 'name_taken'
+    APPROVAL_NEEDED = 'approval_needed'
+    STORE_FAILED = 'store_failed'
+    REPLACE_APPROVAL = 'replace_approval'
+    # Refusals before anything is sent or written (``keys.actions.Refuse``).
+    BROKEN_POINTER = 'broken_pointer'
+    BOTH_KEYS = 'both_keys'
+    DEFAULT_SECTION_HIDDEN = 'default_section_hidden'
+    POINTER_SECTION_HIDDEN = 'pointer_section_hidden'
+    NAME_IN_USE = 'name_in_use'
+    MOVE_BOTH_KEYS = 'move_both_keys'
+    POINTER_NOT_KEYS = 'pointer_not_keys'
+    POINTER_OTHER_KEYS = 'pointer_other_keys'
+    TEMP_TO_DAEMON = 'temp_to_daemon'
+    SET_REFUSED = 'set_refused'
+
+
+def keys_error(error, profile_name):
+    """The message for ``error``: a ``keys.store.KeysStoreError`` from a
+    store of ``profile_name``'s keys, which ends saying nothing was saved
+    to ~/.aws, or a ``keys.actions.Refuse``."""
+    if error.code in _KEYS_REFUSAL_TEXTS:
+        return _KEYS_REFUSAL_TEXTS[error.code](*error.args)
+    return _KEYS_ERROR_TEXTS[error.code](error, _keys_not_stored(profile_name))
+
+
+def keys_import_refused(refusals):
+    """aws configure import refused the CSV before storing or writing
+    anything: ``refusals`` has the message for each refused row, which
+    names its profile."""
+    lines = [f'Not imported: {message}' for message in refusals]
+    lines.append('Nothing was imported.')
+    return '\n'.join(lines)
+
+
+def keys_import_same_credential(profiles, name):
+    """aws configure import refused rows for ``profiles``: one profile
+    twice, or two or more profiles whose keys would go to the one
+    credential ``name`` in the credential daemon."""
+    if len(set(profiles)) == 1:
+        return (
+            f"Profile '{strip_control_characters(profiles[0])}' is in the "
+            'CSV more than once. Keep one row for it, then run this command '
+            'again.'
+        )
+    return (
+        f'Profiles {join_names(profiles)} in the CSV use the same '
+        f"credential, '{strip_control_characters(name)}', and the "
+        f'{CREDENTIAL_DAEMON} holds one pair of keys for it. Keep one row '
+        'for them, then run this command again.'
+    )
+
+
+_IMPORT_AGAIN = (
+    'run this command again with a CSV of only the rows not imported.'
+)
+
+
+def keys_import_stopped(error, profile_name, imported, not_imported):
+    """aws configure import stopped at ``profile_name``, the first of
+    ``not_imported``: ``error`` is the ``keys.store.KeysStoreError`` from
+    its store. ``imported`` are the profiles done before it, which stay
+    done."""
+    rest = _import_rest(imported, not_imported)
+    if error.code is KeysErrorCode.REPLACE_APPROVAL:
+        # The rows already imported aren't sent again: each would be a
+        # replace that can wait for another approval.
+        return approval_message(
+            error.error, f'{rest} After you approve, {_IMPORT_AGAIN}'
+        )
+    tail = (
+        f"The keys for profile '{strip_control_characters(profile_name)}' "
+        f'may not have been stored in the {CREDENTIAL_DAEMON}. {rest} Fix '
+        f'that, then {_IMPORT_AGAIN}'
+    )
+    return _KEYS_ERROR_TEXTS[error.code](error, tail)
+
+
+def keys_not_pointed(error, profile_name):
+    """aws configure stored ``profile_name``'s keys, but the config write
+    that points the profile at them failed with ``error``."""
+    return (
+        f'{_not_pointed(error, profile_name)} Fix that, then run this '
+        'command again.'
+    )
+
+
+def keys_import_not_pointed(error, profile_name, imported, not_imported):
+    """aws configure import stored ``profile_name``'s keys, the first of
+    ``not_imported``, but the config write that points the profile at them
+    failed with ``error``. ``imported`` are the profiles done before it,
+    which stay done."""
+    rest = _import_rest(imported, not_imported)
+    return (
+        f'{_not_pointed(error, profile_name)} {rest} Fix that, then '
+        f'{_IMPORT_AGAIN}'
+    )
+
+
+def _not_pointed(error, profile_name):
+    shown = strip_control_characters(profile_name)
+    why = end_sentence(strip_control_characters(str(error)))
+    return (
+        f"The keys for profile '{shown}' are in the {CREDENTIAL_DAEMON}, "
+        f"but the profile doesn't use them: it couldn't be pointed at "
+        f'them. {why}'
+    )
+
+
+def keys_import_temporary_move(profile_name):
+    """aws configure import refused to move ``profile_name`` to files with
+    a temporary access key ID from the CSV."""
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' can't move to "
+        'files with a temporary access key ID from the CSV, which has no '
+        'session token for it. To move it to files, run aws configure '
+        f'--profile {command_arg(profile_name)}.'
+    )
+
+
+def keys_import_files_failed(error, imported, not_imported):
+    """aws configure import couldn't write ``not_imported``'s rows to the
+    files (``error``), after ``imported`` were done."""
+    why = end_sentence(strip_control_characters(str(error)))
+    rest = _import_rest(imported, not_imported)
+    return f'{why} {rest} Fix that, then {_IMPORT_AGAIN}'
+
+
+def _import_rest(imported, not_imported):
+    parts = []
+    if imported:
+        parts.append(f'Imported: {join_names(imported)}.')
+    parts.append(f'Not imported: {join_names(not_imported)}.')
+    return ' '.join(parts)
+
+
+def keys_not_removed_error(where, why):
+    """The keys are in the credential daemon, but the old ones in
+    ``where`` (such as ``~/.aws/credentials [dev]``) couldn't be removed:
+    ``why``, an error or a sentence."""
+    return (
+        f'The old keys in {where} couldn\'t be removed: '
+        f'{end_sentence(strip_control_characters(str(why)))} Remove them '
+        'from that section yourself.'
+    )
+
+
+def keys_kept_error(where, why):
+    """The keys are in the credential daemon, but the old ones in
+    ``where`` were kept, because removing them now could leave the
+    profile with no credentials: ``why``."""
+    return f'Kept the old keys in {where}: {end_sentence(why)}'
+
+
+def pointer_not_read_reason(config_file, name, profile_name):
+    """Why the old keys were kept when the config file the CLI reads
+    doesn't name the stored credential."""
+    return (
+        f'{strip_control_characters(config_file)} doesn\'t have '
+        f'credential_daemon = {strip_control_characters(name)} for profile '
+        f"'{strip_control_characters(profile_name)}', so the profile still "
+        'uses them'
+    )
+
+
+KEYS_CHANGED_REASON = 'they changed while aws configure ran'
+UNEDITABLE_SECTION_REASON = (
+    "the AWS CLI can't edit that section as it's written"
+)
+
+
+def reread_failed_reason(error):
+    """Why the old keys were kept when the files couldn't be read again
+    after the config write: ``error``, such as a ``ConfigParseError``."""
+    return (
+        "the AWS CLI couldn't read the files again "
+        f'({strip_control_characters(str(error))})'
+    )
+
+
+def two_sections_reason(config_file, profile_name):
+    """Why the old keys were kept when the config file has a second
+    section for the profile after the write, such as [default] next to
+    [profile default]."""
+    return (
+        f'{strip_control_characters(config_file)} now has two sections for '
+        f"profile '{strip_control_characters(profile_name)}'"
+    )
+
+
+def still_there_reason(names):
+    """Why a removal didn't work: the edit would leave ``names`` in the
+    section."""
+    verb = 'is' if len(names) == 1 else 'are'
+    return f'{" and ".join(names)} {verb} still there'
+
+
+def other_case_reason(names):
+    """Why the old keys weren't removed: ``names``, as written, aren't in
+    lowercase, so the writer can't remove them."""
+    verb = "isn't" if len(names) == 1 else "aren't"
+    return (
+        f"{' and '.join(names)} {verb} in lowercase, so the AWS CLI can't "
+        'remove the keys there'
+    )
+
+
+def _keys_not_stored(profile_name):
+    return (
+        f"The keys for profile '{strip_control_characters(profile_name)}' "
+        f'may not have been stored in the {CREDENTIAL_DAEMON}, and nothing '
+        'was saved to ~/.aws.'
+    )
+
+
+def _keys_daemon_down(error, not_stored):
+    return f'{daemon_down_message(error.error)} {not_stored}'
+
+
+def _keys_store_failed(error, not_stored):
+    # The message may quote the daemon.
+    shown = strip_control_characters(str(error.error))
+    return f'{end_sentence(shown)} {not_stored}'
+
+
+def _keys_name_taken(error, not_stored):
+    return _name_taken_text(error.name, (), error.device, not_stored)
+
+
+def _keys_name_in_use(name, users, device, stored):
+    # Refused before anything is sent, so unlike a store that fails, it
+    # doesn't say the keys may not have been stored: for example, keys.dev
+    # named by [profile ci] ends at "Use another profile name."
+    if stored:
+        return _name_taken_text(name, users, device)
+    # Only another profile's credential_daemon has the name so far.
+    verb = 'uses' if len(users) == 1 else 'use'
+    noun = 'Profile' if len(users) == 1 else 'Profiles'
+    return (
+        f'{noun} {join_names(users)} already {verb} the name '
+        f"'{strip_control_characters(name)}' in the {CREDENTIAL_DAEMON}. "
+        f'Use another profile name.{_device_hint(device)}'
+    )
+
+
+def _device_hint(device):
+    if device is None:
+        return ''
+    # The other profile needs the device too, or its keys are stored
+    # without one.
+    return ' Set mfa_serial on it first.'
+
+
+def _name_taken_text(name, users, device, not_stored=None):
+    # ``not_stored`` is said for a store that failed, between the name and
+    # "Use another profile name."
+    used_by = ''
+    if users:
+        # The profiles that name it would switch to the new keys, so it
+        # isn't replaced, and the message says which they are.
+        noun = 'profile' if len(users) == 1 else 'profiles'
+        used_by = f' (used by {noun} {join_names(users)})'
+    said = f'{not_stored} ' if not_stored else ''
+    return (
+        f"The {CREDENTIAL_DAEMON} already has a credential named "
+        f"'{strip_control_characters(name)}'{used_by}. {said}Use another "
+        f'profile name.{_device_hint(device)}'
+    )
+
+
+def _keys_replace_approval(error, not_stored):
+    # Nothing was replaced or written; the credential daemon approves only
+    # the same request again, region included. The region typed on this
+    # run isn't saved, so it's named: for example, eu-west-1 typed over a
+    # configured us-west-2 needs eu-west-1 typed again, as Enter would
+    # send us-west-2 and ask for a new approval.
+    region = strip_control_characters(error.region)
+    return approval_message(
+        error.error,
+        'After you approve, run this command again with the same keys and '
+        f'region {region}.',
+    )
+
+
+def _keys_pointer_not_keys(profile_name, name):
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' signs in "
+        f'through the {CREDENTIAL_DAEMON} (credential_daemon = '
+        f"{strip_control_characters(name)}), and access keys can't replace "
+        'a sign-in. To use keys for it, remove credential_daemon from the '
+        'profile, then run this command again.'
+    )
+
+
+def _keys_pointer_other_keys(profile_name, name):
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' uses access "
+        f'keys that another tool stored in the {CREDENTIAL_DAEMON} '
+        f'(credential_daemon = {strip_control_characters(name)}), so the '
+        "AWS CLI doesn't replace them. Replace them with that tool, or run "
+        'aws configure --profile NEW-NAME to store the keys in a new '
+        'profile.'
+    )
+
+
+# For ``keys.actions``: AWS_CREDENTIAL_STORAGE decides the profile's storage.
+STORAGE_ENV = 'env'
+
+
+def _keys_temp_to_daemon(profile_name, name, storage_set_in):
+    # The way to files changes the setting that decides: the variable wins
+    # over credential_storage, and ~/.aws/credentials over ~/.aws/config,
+    # where aws configure set writes it, so that command wouldn't help.
+    if storage_set_in == STORAGE_ENV:
+        way = 'run this command again with AWS_CREDENTIAL_STORAGE=file'
+    elif storage_set_in is not None:
+        way = (
+            'set credential_storage = file in '
+            f'{strip_control_characters(storage_set_in)}, then run this '
+            'command again'
+        )
+    else:
+        way = (
+            'run aws configure set credential_storage file --profile '
+            f'{command_arg(profile_name)} and then run this command again'
+        )
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' uses keys in "
+        f'the {CREDENTIAL_DAEMON} (credential_daemon = '
+        f"{strip_control_characters(name)}), which doesn't take temporary "
+        f'keys. To keep them in files, {way}.'
+    )
+
+
+def _keys_move_both_keys(profile_name):
+    return (
+        f"To move profile '{strip_control_characters(profile_name)}' to "
+        'files, enter both the access key ID and the secret access key.'
+    )
+
+
+def keys_pointer_left_error(config_file, name, profile_name):
+    """After a move back to files, the config file still names ``name``
+    for ``profile_name``, so the profile still uses the credential
+    daemon."""
+    shown = strip_control_characters(name)
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' still uses "
+        f'the {CREDENTIAL_DAEMON}: the AWS CLI couldn\'t remove '
+        f'credential_daemon = {shown} from '
+        f'{strip_control_characters(config_file)}. Remove that line '
+        f'yourself; {shown} stays in the {CREDENTIAL_DAEMON}, and the new '
+        'keys are in the files.'
+    )
+
+
+def keys_move_kept(profile_name, name, why, config_file=None):
+    """A move back to files wrote ``profile_name``'s keys to the files but
+    kept the profile on credential ``name``: ``why``, a sentence or an
+    error. ``config_file``, as the setting shows it, when the credentials
+    file the session reads has the new keys, so only credential_daemon is
+    left to remove; None when it doesn't, so aws configure is run again."""
+    shown = strip_control_characters(name)
+    kept = (
+        f"Profile '{strip_control_characters(profile_name)}' still uses "
+        f'{shown} in the {CREDENTIAL_DAEMON}, which keeps it: '
+        f'{end_sentence(strip_control_characters(str(why)))}'
+    )
+    if config_file is None:
+        return (
+            f'{kept} To move it to files, run aws configure --profile '
+            f'{command_arg(profile_name)}.'
+        )
+    return (
+        f"{kept} The new keys are in the files. Once that's fixed, remove "
+        f'credential_daemon = {shown} from '
+        f'{strip_control_characters(config_file)} yourself; {shown} stays '
+        f'in the {CREDENTIAL_DAEMON}.'
+    )
+
+
+def keys_not_written_reason(
+    credentials_file, written_to, profile_name, keys='the new keys'
+):
+    """Why a move back was kept: ``credentials_file``, the one the AWS CLI
+    reads, doesn't have ``keys``, the keys just written. ``written_to`` is
+    the file they went to when it's another one, else None."""
+    reason = (
+        f'{strip_control_characters(credentials_file)} '
+        f"[{strip_control_characters(profile_name)}] doesn't have {keys}"
+    )
+    if written_to is not None:
+        # Such as AWS_SHARED_CREDENTIALS_FILE='$HOME/.aws/credentials': the
+        # write doesn't expand $HOME, so running the command again would
+        # write the keys there again. The plaintext copy there is named so
+        # it can be removed.
+        reason += (
+            f', which went to {strip_control_characters(written_to)}. '
+            'Remove them from that file, and set '
+            'AWS_SHARED_CREDENTIALS_FILE to a path with no environment '
+            'variables'
+        )
+    return reason
+
+
+def keys_token_left_reason(where):
+    """Why a move back was kept: ``where`` has an old session token next
+    to the keys just written."""
+    # aws configure removes only aws_session_token, so a run again would
+    # stop here again until the token is gone.
+    return (
+        f'{where} also has an old session token, which would be sent with '
+        'the new keys. Remove it from there'
+    )
+
+
+def keys_removal_approval(error, name):
+    """After a move back to files, the credential daemon holds the removal
+    of ``name`` for the customer's approval (``error``)."""
+    shown = strip_control_characters(name)
+    return removal_approval_message(
+        error,
+        f'To remove {shown} from the {CREDENTIAL_DAEMON}, approve it:',
+        f'{shown} stays in the {CREDENTIAL_DAEMON} until you approve. No '
+        'profile uses it.',
+    )
+
+
+def keys_not_removed_from_daemon(name, error):
+    """After a move back to files, removing ``name`` from the credential
+    daemon failed with ``error``."""
+    shown = strip_control_characters(name)
+    return (
+        f"Couldn't remove {shown} from the {CREDENTIAL_DAEMON}: "
+        f'{end_sentence(strip_control_characters(str(error)))} It\'s still '
+        'there, and no profile uses it.'
+    )
+
+
+def _keys_both_keys(profile_name):
+    return (
+        f"To store keys for profile '{strip_control_characters(profile_name)}'"
+        f' in the {CREDENTIAL_DAEMON}, enter both the access key ID and the '
+        'secret access key.'
+    )
+
+
+def _keys_default_section_hidden(config_file, section):
+    # The section as written, why only one section would be used after the
+    # write, and the edit that fixes it.
+    section = f'[{strip_control_characters(section)}]'
+    return (
+        "Profile 'default' has its keys in "
+        f'{strip_control_characters(config_file)} {section}, but aws '
+        'configure writes the default profile to [default], '
+        f'{_only_section_used(section, "[default]")}'
+    )
+
+
+def _keys_pointer_section_hidden(profile_name, config_file, section, target):
+    # As _keys_default_section_hidden, for credential_daemon in a section
+    # aws configure doesn't write to.
+    section = f'[{strip_control_characters(section)}]'
+    target = f'[{strip_control_characters(target)}]'
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' is in "
+        f'{strip_control_characters(config_file)} {section}, but aws '
+        f'configure writes it to {target}, '
+        f'{_only_section_used(section, target)}'
+    )
+
+
+def _only_section_used(section, target):
+    return (
+        'which would then be the only section used. Rename '
+        f'{section} to {target}, then run the command again.'
+    )
+
+
+def _keys_set_refused(profile_name):
+    return (
+        f"The {CREDENTIAL_DAEMON} doesn't support aws configure set for "
+        'access keys. To store or replace the keys for profile '
+        f"'{strip_control_characters(profile_name)}', run aws configure "
+        f'--profile {command_arg(profile_name)} or aws configure import --csv.'
+    )
+
+
+_KEYS_REFUSAL_TEXTS = {
+    # The config error every tool gives for it, as is.
+    KeysErrorCode.BROKEN_POINTER: str,
+    KeysErrorCode.BOTH_KEYS: _keys_both_keys,
+    KeysErrorCode.DEFAULT_SECTION_HIDDEN: _keys_default_section_hidden,
+    KeysErrorCode.POINTER_SECTION_HIDDEN: _keys_pointer_section_hidden,
+    KeysErrorCode.NAME_IN_USE: _keys_name_in_use,
+    KeysErrorCode.MOVE_BOTH_KEYS: _keys_move_both_keys,
+    KeysErrorCode.POINTER_NOT_KEYS: _keys_pointer_not_keys,
+    KeysErrorCode.POINTER_OTHER_KEYS: _keys_pointer_other_keys,
+    KeysErrorCode.TEMP_TO_DAEMON: _keys_temp_to_daemon,
+    KeysErrorCode.SET_REFUSED: _keys_set_refused,
+}
+
+_KEYS_ERROR_TEXTS = {
+    KeysErrorCode.DAEMON_DOWN: _keys_daemon_down,
+    KeysErrorCode.NAME_TAKEN: _keys_name_taken,
+    # A store held for approval means something else stored the name
+    # since the list, so it's said as a name taken.
+    KeysErrorCode.APPROVAL_NEEDED: _keys_name_taken,
+    KeysErrorCode.STORE_FAILED: _keys_store_failed,
+    KeysErrorCode.REPLACE_APPROVAL: _keys_replace_approval,
+}

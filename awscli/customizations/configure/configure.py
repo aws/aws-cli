@@ -26,7 +26,7 @@ from awscli.customizations.agenttoolkit.hint import (
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.configure.addmodel import AddModelCommand
 from awscli.customizations.configure.credential_daemon_keys import (
-    NewProfileKeys,
+    TypedKeys,
 )
 from awscli.customizations.configure.credentialdaemon import (
     ConfigureCredentialDaemonCommand,
@@ -47,6 +47,13 @@ from awscli.customizations.configure.sso_commands import (
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.hint import (
     print_keys_install_hint,
+)
+from awscli.customizations.credential_daemon.keys.profile_keys import (
+    key_section,
+)
+from awscli.customizations.credential_daemon.keys.typed import (
+    CONFIGURE,
+    typed_from,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     profile_or_default,
@@ -168,7 +175,7 @@ class ConfigureCommand(BasicCommand):
             config_writer = ConfigFileWriter()
         self._config_writer = config_writer
         if keys is None:
-            keys = NewProfileKeys(session)
+            keys = TypedKeys(session, writer=config_writer)
         self._keys = keys
 
     def _needs_session_token(self, new_values):
@@ -237,22 +244,47 @@ class ConfigureCommand(BasicCommand):
         if new_values:
             region = self._resolve_configured_region(new_values)
             profile = self._session.profile
-            temporary = self._has_temporary_keys(new_values, config)
-            saved = self._keys.save(profile, new_values, region)
+            # Built once and passed to save(), so the storage decision and
+            # the install hint (typed.temporary, the typed values over the
+            # profile's current ones) read the same Typed.
+            typed = typed_from(
+                CONFIGURE, new_values, key_section(self._session, profile)
+            )
+            # The keys are stored with the typed region, else the profile's
+            # own region, else us-east-1, as aws configure import stores
+            # them, not with the region chain. For example, Enter at a
+            # [us-east-1] prompt with AWS_REGION=us-west-2 in the shell
+            # stores us-east-1: the region the prompt showed, and the one a
+            # later run from another shell sends again, so rotating the keys
+            # there doesn't need an approval for a changed region.
+            saved = self._keys.save(profile, typed, new_values.get('region'))
             if saved is not None and saved.name is not None:
                 # The keys are in the credential daemon now, so nothing
-                # goes to ~/.aws/credentials.
-                del new_values['aws_access_key_id']
+                # goes to ~/.aws/credentials: not the keys, and not the
+                # removal of an old session token, which goes with the old
+                # keys (TypedKeys.after_write). Only the secret is there
+                # when the key ID prompt was kept.
+                new_values.pop('aws_access_key_id', None)
                 del new_values['aws_secret_access_key']
+                new_values.pop('aws_session_token', None)
             keys_file = self._write_out_creds_file_values(new_values, profile)
             if saved is not None:
                 new_values.update(saved.values)
             if profile is not None:
                 section = profile_to_section(profile)
                 new_values['__section__'] = section
-            self._config_writer.update_config(new_values, config_filename)
-            self._keys.after_write(saved)
-            if keys_file is not None and not temporary:
+            try:
+                self._config_writer.update_config(new_values, config_filename)
+            except OSError as e:
+                # Only after a store in the credential daemon, or for a
+                # move back from it, is this a credential daemon error;
+                # else it's raised as before.
+                rc = self._keys.config_write_failed(saved, e)
+                if rc is None:
+                    raise
+                return rc
+            rc = self._keys.after_write(saved)
+            if keys_file is not None and not typed.temporary:
                 print_keys_install_hint(
                     self._session,
                     profile_or_default(profile),
@@ -264,6 +296,7 @@ class ConfigureCommand(BasicCommand):
             maybe_prompt_agent_toolkit(
                 self._session, parsed_globals, region=region
             )
+            return rc
         return 0
 
     def _resolve_configured_region(self, new_values):
@@ -273,17 +306,6 @@ class ConfigureCommand(BasicCommand):
             return self._session.get_config_variable('region')
         except ProfileNotFound:
             return None
-
-    def _has_temporary_keys(self, new_values, config):
-        # The profile's keys once written: a session token, or an ASIA key
-        # ID, is temporary.
-        key_id = new_values.get(
-            'aws_access_key_id', config.get('aws_access_key_id')
-        )
-        token = new_values.get(
-            'aws_session_token', config.get('aws_session_token')
-        )
-        return bool(token) or bool(key_id and key_id.startswith('ASIA'))
 
     def _write_out_creds_file_values(self, new_values, profile_name):
         # The access_key/secret_key are now *always* written to the shared

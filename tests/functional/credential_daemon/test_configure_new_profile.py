@@ -16,25 +16,32 @@ if not hasattr(socket, 'AF_UNIX'):
 
 from botocore.exceptions import (
     CredentialDaemonNotRunningError,
+    CredentialDaemonReauthRequiredError,
     CredentialDaemonTimeoutError,
 )
 from botocore.session import Session
 
 from awscli.customizations.configure.configure import ConfigureCommand
 from awscli.customizations.configure.credential_daemon_keys import (
-    NewProfileKeys,
+    TypedKeys,
 )
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
 from awscli.customizations.credential_daemon.messages import PREVIEW_NOTICE
-from awscli.customizations.credential_daemon.names import CLI_TAGS
+from awscli.customizations.credential_daemon.names import (
+    CLI_TAGS,
+    KEYS_TAG,
+    tagged_credential_name,
+)
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
 from awscli.customizations.exceptions import ConfigurationError
+from awscli.testutils import create_clidriver
 from tests import mock
+from tests.functional.credential_daemon.advice_helpers import cli_session
 from tests.utils.credential_daemon import KIND_IAM_USER, KIND_LOGIN
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
@@ -43,6 +50,8 @@ SECRET_KEY = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
 GLOBALS = Namespace(region=None, endpoint_url=None, verify_ssl=None)
 # The developer preview notice, as printed on its own line.
 PREVIEW_LINE = f'{PREVIEW_NOTICE}\n'
+DEVICE = 'arn:aws:iam::111122223333:mfa/ci'
+OTHER_IAM_USER = 'arn:aws:iam::123456789012:user/bob'
 NOT_STORED = (
     "The keys for profile 'ci' may not have been stored in the credential "
     'daemon, and nothing was saved to ~/.aws.'
@@ -101,7 +110,7 @@ def configure(
     command = ConfigureCommand(
         session,
         prompter=Prompter(**values),
-        keys=NewProfileKeys(session, storage=storage, client=client),
+        keys=TypedKeys(session, storage=storage, client=client),
     )
     with mock.patch(
         'awscli.customizations.configure.configure.maybe_prompt_agent_toolkit'
@@ -178,6 +187,14 @@ class TestNewProfile:
             'credential_storage = daemon\n'
             'credential_daemon = keys.ci\n'
         )
+
+    def test_aws_region_isnt_the_stored_region(self, fake, home, monkeypatch):
+        # No region typed or in the profile: us-east-1, as aws configure
+        # import stores it, whatever the shell's AWS_REGION is.
+        monkeypatch.setenv('AWS_REGION', 'eu-west-1')
+        configure(fake, answer=True, **new_keys())
+        (params,) = bootstraps(fake)
+        assert params['provider']['region'] == 'us-east-1'
 
     def test_the_default_profile_is_named_keys_default(self, fake, home):
         configure(fake, profile=None, answer=True, **new_keys())
@@ -323,7 +340,7 @@ class TestStoreFails:
             configure(fake, answer=True, **new_keys())
         assert str(e.value) == (
             "The credential daemon already has a credential named "
-            f"'keys.ci'. {NOT_STORED} Use another profile name."
+            "'keys.ci'. Use another profile name."
         )
         assert bootstraps(fake) == []
         assert_nothing_written(home)
@@ -338,13 +355,18 @@ class TestStoreFails:
         assert_nothing_written(home)
 
     @pytest.mark.parametrize(
-        'error', [OSError('disk full'), KeyboardInterrupt()]
+        'error, raised',
+        [
+            # Said as keys stored that the profile doesn't use.
+            (OSError('disk full'), ConfigurationError),
+            (KeyboardInterrupt(), KeyboardInterrupt),
+        ],
     )
     def test_a_failed_config_write_leaves_the_stored_keys(
-        self, fake, home, capsys, error
+        self, fake, home, capsys, error, raised
     ):
         with fail_config_write(error):
-            with pytest.raises(type(error)):
+            with pytest.raises(raised):
                 configure(fake, answer=True, **new_keys())
         assert fake.credential('keys.ci') is not None
         methods = [m for m, _ in fake.calls]
@@ -352,14 +374,20 @@ class TestStoreFails:
         assert 'credential/clear' not in methods
         assert_nothing_written(home)
         assert capsys.readouterr().err == PREVIEW_LINE
-        # Trying again with the same profile name names the way out.
+        # Trying again with the same profile name, with another IAM user's
+        # keys, replaces the keys the first run left once the credential
+        # daemon's approval is given.
+        fake.iam_user_principal = OTHER_IAM_USER
         with pytest.raises(ConfigurationError) as e:
             configure(fake, answer=True, **new_keys())
-        assert str(e.value) == (
-            "The credential daemon already has a credential named "
-            f"'keys.ci'. {NOT_STORED} Use another profile name."
+        assert str(e.value).endswith(
+            'After you approve, run this command again with the same keys and '
+            'region us-east-1.'
         )
         assert_nothing_written(home)
+        fake.approve()
+        configure(fake, answer=True, **new_keys())
+        assert 'credential_daemon = keys.ci' in read(home, 'config')
 
 
 def store_then_fail(error):
@@ -393,7 +421,7 @@ class TestStoreInterrupted:
             configure(fake, answer=True, **new_keys())
         assert str(e.value) == (
             "The credential daemon already has a credential named "
-            f"'keys.ci'. {NOT_STORED} Use another profile name."
+            "'keys.ci'. Use another profile name."
         )
 
     def test_a_timeout_after_the_keys_were_sent_leaves_them(self, fake, home):
@@ -407,31 +435,11 @@ class TestStoreInterrupted:
 
 
 class TestExistingProfile:
-    @pytest.mark.parametrize(
-        'name, kind', [('keys.ci', KIND_IAM_USER), ('login.ci', KIND_LOGIN)]
-    )
-    def test_a_daemon_profile_gets_the_keys_in_files_as_before(
-        self, fake, home, name, kind
+    def test_keys_in_files_are_replaced_as_before_without_a_terminal(
+        self, fake, home
     ):
-        # The keys aren't used while credential_daemon is set.
-        fake.seed(name, kind=kind)
-        profile = f"""\
-            [profile ci]
-            credential_daemon = {name}
-            credential_storage = daemon
-            """
-        write(home, 'config', profile)
-        ask = configure(fake, **new_keys(region='us-west-2'))
-        ask.assert_not_called()
-        assert fake.calls == []
-        assert SECRET_KEY in read(home, 'credentials')
-        assert read(home, 'config') == (
-            textwrap.dedent(profile) + 'region = us-west-2\n'
-        )
-
-    def test_keys_in_files_are_replaced_as_before(self, fake, home):
         write(home, 'credentials', '[ci]\naws_access_key_id = AKIAOLD\n')
-        ask = configure(fake, **new_keys())
+        ask = configure(fake, tty=False, **new_keys())
         ask.assert_not_called()
         assert fake.calls == []
         assert ACCESS_KEY in read(home, 'credentials')
@@ -441,13 +449,13 @@ class TestExistingProfile:
         self, fake, home
     ):
         # credential_daemon there names the credential too, and the
-        # profile exists, so the keys go to files as before.
+        # profile exists, so the keys replace it, with no question.
         write(home, 'credentials', '[ci]\ncredential_daemon = keys.ci\n')
-        fake.seed('keys.ci', kind=KIND_IAM_USER)
-        ask = configure(fake, **new_keys())
-        ask.assert_not_called()
-        assert fake.calls == []
-        assert SECRET_KEY in read(home, 'credentials')
+        fake.seed('keys.ci', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        with pytest.raises(ConfigurationError) as e:
+            configure(fake, **new_keys())
+        assert 'run this command again with the same keys' in str(e.value)
+        assert SECRET_KEY not in read(home, 'credentials')
 
 
 class TestPreviewNotice:
@@ -472,18 +480,21 @@ class TestPreviewNotice:
         assert not ask.called
         assert PREVIEW_NOTICE not in capsys.readouterr().err
 
-    def test_an_existing_profile_says_nothing(self, fake, home, capsys):
-        write(home, 'credentials', '[ci]\naws_access_key_id = AKIAOLD\n')
+    def test_a_role_profile_says_nothing(self, fake, home, capsys):
+        write(
+            home, 'config', '[profile ci]\nrole_arn = a\nsource_profile = b\n'
+        )
         ask = configure(fake, **new_keys())
         assert not ask.called
         assert PREVIEW_NOTICE not in capsys.readouterr().err
 
 
 class TestSsoProfileWithoutRole:
-    """aws configure on an SSO profile with no account and no role: keys
-    go to ~/.aws/credentials as before, with nothing asked or sent,
-    whether credential_storage or AWS_CREDENTIAL_STORAGE says daemon.
-    aws configure decides only for a new profile, and this one exists."""
+    """aws configure on an SSO profile with no account and no role: the
+    credential daemon can't serve its credentials, so credential_storage =
+    daemon is refused as AWS_CREDENTIAL_STORAGE=daemon is, each named in
+    the message, with nothing asked, sent or written; and an invalid value
+    is refused as on any profile."""
 
     CONFIG = """
         [profile ci]
@@ -494,28 +505,330 @@ class TestSsoProfileWithoutRole:
         sso_region = us-east-1
         """
 
-    def run(self, fake, home, capsys, setting, environ, tty):
+    def run(self, fake, home, setting, environ, tty):
         write(home, 'config', self.CONFIG.format(setting=setting))
         before = read(home, 'config')
-        with mock.patch.dict('os.environ', environ):
-            ask = configure(fake, tty=tty, environ=environ, **new_keys())
-        assert not ask.called
+        with pytest.raises(ConfigurationError) as e:
+            configure(fake, tty=tty, environ=environ, **new_keys())
         assert fake.calls == []
         assert read(home, 'config') == before
-        assert ACCESS_KEY in read(home, 'credentials')
-        return capsys.readouterr()
+        assert read(home, 'credentials') == ''
+        return str(e.value)
 
     @pytest.mark.parametrize('tty', [True, False])
-    @pytest.mark.parametrize('value', ['daemon', 'bogus'])
-    def test_the_setting_writes_the_keys_as_the_variable_does(
-        self, fake, home, capsys, value, tty
-    ):
-        saved = self.run(
-            fake, home, capsys, f'credential_storage = {value}', {}, tty
-        )
-        assert saved.err == ''
-        write(home, 'credentials', '')
+    def test_the_setting_is_refused_as_the_variable_is(self, fake, home, tty):
+        saved = self.run(fake, home, 'credential_storage = daemon', {}, tty)
         from_env = self.run(
-            fake, home, capsys, '', {'AWS_CREDENTIAL_STORAGE': 'daemon'}, tty
+            fake, home, '', {'AWS_CREDENTIAL_STORAGE': 'daemon'}, tty
         )
-        assert saved == from_env
+        for message in (saved, from_env):
+            assert message.startswith(
+                "Profile 'ci' has sso_session without an account or role"
+            )
+        assert "The profile's credential_storage = daemon" in saved
+        assert 'AWS_CREDENTIAL_STORAGE=daemon' in from_env
+
+    def test_an_invalid_setting_is_refused(self, fake, home):
+        message = self.run(fake, home, 'credential_storage = bogus', {}, True)
+        assert message.startswith('Invalid value "bogus"')
+
+    def test_the_keys_go_to_files_with_nothing_set(self, fake, home):
+        write(home, 'config', self.CONFIG.format(setting=''))
+        ask = configure(fake, tty=False, **new_keys())
+        ask.assert_not_called()
+        assert bootstraps(fake) == []
+        assert SECRET_KEY in read(home, 'credentials')
+
+
+def provider(fake):
+    """The provider params of the one ``credential/bootstrap`` call."""
+    (params,) = bootstraps(fake)
+    return params['provider']
+
+
+class TestMFADevice:
+    """A new profile's keys are stored with the mfa_serial its config
+    already has, and serve only MFA sessions."""
+
+    def test_keys_are_stored_with_the_profiles_mfa_serial(
+        self, fake, home, capsys
+    ):
+        write(home, 'config', f'[profile ci]\nmfa_serial = {DEVICE}\n')
+        ask = configure(fake, answer=True, **new_keys(region='us-west-2'))
+        assert ask.call_args[0][0] == (
+            'Store these keys in the credential daemon instead of '
+            '~/.aws/credentials?\n'
+            'Programs will get temporary credentials, so some things stop '
+            'working (IAM calls without MFA, long presigned URLs).\n'
+            'This profile has an MFA device (mfa_serial), so programs using '
+            'it get no credentials until you run \'aws configure mfa-login\', '
+            'and again after each MFA session ends.\n'
+            'Older AWS SDKs can\'t use this profile (see docs for a '
+            'workaround). [Y/n] '
+        )
+        assert provider(fake)['mfa_serial'] == DEVICE
+        assert fake.credential('keys.ci').mfa_serial == DEVICE
+        # mfa_serial stays as the customer wrote it.
+        assert read(home, 'config') == (
+            '[profile ci]\n'
+            f'mfa_serial = {DEVICE}\n'
+            'region = us-west-2\n'
+            'credential_storage = daemon\n'
+            'credential_daemon = keys.ci\n'
+        )
+        assert read(home, 'credentials') == ''
+        assert capsys.readouterr().out.endswith(
+            'Stored in the credential daemon with MFA device '
+            f'{DEVICE}.\n'
+            'To start an MFA session: aws configure mfa-login --profile ci\n'
+        )
+
+    def test_without_mfa_serial_the_keys_get_no_device(
+        self, fake, home, capsys
+    ):
+        configure(fake, answer=True, **new_keys(region='us-west-2'))
+        assert 'mfa_serial' not in provider(fake)
+        assert fake.credential('keys.ci').mfa_serial is None
+        assert 'MFA device' not in capsys.readouterr().out
+
+    def test_settings_next_to_mfa_serial_keep_the_profile_new(
+        self, fake, home
+    ):
+        write(
+            home,
+            'config',
+            f"""\
+            [profile ci]
+            mfa_serial = {DEVICE}
+            region = eu-west-1
+            output = json
+            cli_pager =
+            """,
+        )
+        configure(fake, answer=True, **new_keys())
+        assert provider(fake)['mfa_serial'] == DEVICE
+        assert provider(fake)['region'] == 'eu-west-1'
+
+    def test_the_default_profile_reads_its_mfa_serial(self, fake, home):
+        write(home, 'config', f'[default]\nmfa_serial = {DEVICE}\n')
+        configure(fake, profile=None, answer=True, **new_keys())
+        assert fake.credential('keys.default').mfa_serial == DEVICE
+        assert read(home, 'config') == (
+            f'[default]\nmfa_serial = {DEVICE}\n'
+            'credential_storage = daemon\n'
+            'credential_daemon = keys.default\n'
+        )
+
+    def test_a_quoted_profile_name_reads_its_mfa_serial(self, fake, home):
+        # aws configure writes a name with a space as [profile 'my dev'],
+        # so that section gets credential_daemon and keeps mfa_serial.
+        write(home, 'config', f"[profile 'my dev']\nmfa_serial = {DEVICE}\n")
+        configure(fake, profile='my dev', answer=True, **new_keys())
+        name = tagged_credential_name(KEYS_TAG, 'my dev')
+        assert fake.credential(name).mfa_serial == DEVICE
+        assert read(home, 'config') == (
+            f"[profile 'my dev']\nmfa_serial = {DEVICE}\n"
+            'credential_storage = daemon\n'
+            f'credential_daemon = {name}\n'
+        )
+
+    @pytest.mark.parametrize(
+        'header,profile',
+        [
+            ('profile default', None),
+            ('profile  ci', 'ci'),
+            ('profiles ci', 'ci'),
+            ('profile "my dev"', 'my dev'),
+        ],
+    )
+    def test_a_section_aws_configure_would_not_edit_keeps_files(
+        self, fake, home, header, profile
+    ):
+        # The session reads each of these as the profile's section, but
+        # aws configure writes to [default], [profile ci] or
+        # [profile 'my dev'], so a store would add that section after it
+        # with credential_daemon, and the session, reading only the last,
+        # would lose mfa_serial. Files, as before.
+        config = f'[{header}]\nmfa_serial = {DEVICE}\n'
+        write(home, 'config', config)
+        ask = configure(fake, profile=profile, answer=True, **new_keys())
+        ask.assert_not_called()
+        assert fake.calls == []
+        assert SECRET_KEY in read(home, 'credentials')
+        assert 'credential_daemon' not in read(home, 'config')
+
+    def test_an_invalid_storage_variable_is_refused(self, fake, home):
+        # The profile is new, so the variable decides, as for a profile in
+        # neither file.
+        config = f'[profile ci]\nmfa_serial = {DEVICE}\n'
+        write(home, 'config', config)
+        with pytest.raises(ConfigurationError) as e:
+            configure(
+                fake, environ={'AWS_CREDENTIAL_STORAGE': 'bogus'}, **new_keys()
+            )
+        assert 'bogus' in str(e.value)
+        assert fake.calls == []
+        assert_nothing_written(home, config)
+
+    def test_a_taken_name_says_to_set_mfa_serial_on_the_other_profile(
+        self, fake, home
+    ):
+        config = f'[profile ci]\nmfa_serial = {DEVICE}\n'
+        write(home, 'config', config)
+        fake.seed('keys.ci', kind=KIND_IAM_USER)
+        with pytest.raises(ConfigurationError) as e:
+            configure(fake, answer=True, **new_keys())
+        assert str(e.value) == (
+            "The credential daemon already has a credential named "
+            "'keys.ci'. Use another profile name. Set "
+            'mfa_serial on it first.'
+        )
+        assert_nothing_written(home, config)
+
+    def test_the_session_starts_with_mfa_login(
+        self, fake, home, daemon_env, capsys
+    ):
+        write(home, 'config', f'[profile ci]\nmfa_serial = {DEVICE}\n')
+        configure(fake, answer=True, **new_keys(region='us-west-2'))
+        # No credentials until an MFA session starts.
+        with pytest.raises(CredentialDaemonReauthRequiredError) as e:
+            cli_session(profile='ci').get_credentials()
+        assert str(e.value).startswith(
+            "The MFA session for profile 'ci' has ended or hasn't started. "
+            'Run aws configure mfa-login --profile ci to start one.'
+        )
+        capsys.readouterr()
+        with mock.patch(
+            'awscli.customizations.configure.mfalogin.compat_input',
+            return_value='123456',
+        ):
+            rc = create_clidriver().main(
+                ['configure', 'mfa-login', '--profile', 'ci']
+            )
+        assert rc == 0
+        assert capsys.readouterr().out.startswith(
+            "MFA session started for profile 'ci' in the credential daemon."
+        )
+        credentials = cli_session(profile='ci').get_credentials()
+        assert credentials.method == 'credential-daemon'
+        assert credentials.access_key != ACCESS_KEY
+
+    def test_no_terminal_with_the_variable_stores_the_device(self, fake, home):
+        write(home, 'config', f'[profile ci]\nmfa_serial = {DEVICE}\n')
+        ask = configure(
+            fake,
+            tty=False,
+            environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+            **new_keys(),
+        )
+        ask.assert_not_called()
+        assert provider(fake)['mfa_serial'] == DEVICE
+        assert read(home, 'config') == (
+            f'[profile ci]\nmfa_serial = {DEVICE}\n'
+            'credential_daemon = keys.ci\n'
+        )
+
+    def test_no_keeps_the_keys_and_mfa_serial_in_files(
+        self, fake, home, capsys
+    ):
+        write(home, 'config', f'[profile ci]\nmfa_serial = {DEVICE}\n')
+        configure(fake, answer=False, **new_keys())
+        assert bootstraps(fake) == []
+        assert SECRET_KEY in read(home, 'credentials')
+        assert read(home, 'config') == (
+            f'[profile ci]\nmfa_serial = {DEVICE}\n'
+            'credential_storage = file\n'
+        )
+        assert 'MFA device' not in capsys.readouterr().out
+
+    def test_no_terminal_writes_the_files_without_asking(self, fake, home):
+        write(home, 'config', f'[profile ci]\nmfa_serial = {DEVICE}\n')
+        ask = configure(fake, tty=False, **new_keys())
+        ask.assert_not_called()
+        assert fake.calls == []
+        assert SECRET_KEY in read(home, 'credentials')
+        assert read(home, 'config') == (
+            f'[profile ci]\nmfa_serial = {DEVICE}\n'
+        )
+
+    def test_a_refused_store_saves_nothing(self, fake, home):
+        config = f'[profile ci]\nmfa_serial = {DEVICE}\n'
+        write(home, 'config', config)
+        fake.fail_next(
+            'credential/bootstrap', 'CONFIG_DRIFTED', 'config drifted'
+        )
+        with pytest.raises(ConfigurationError):
+            configure(fake, answer=True, **new_keys())
+        assert fake.credential('keys.ci') is None
+        assert_nothing_written(home, config)
+
+    def test_control_characters_in_the_device_are_not_printed(
+        self, fake, home, capsys
+    ):
+        device = 'arn:aws:iam::111122223333:mfa/ci\x1b[2J'
+        (home / 'config').write_text(f'[profile ci]\nmfa_serial = {device}\n')
+        configure(fake, answer=True, **new_keys())
+        # Sent as written; the credential daemon and STS check it.
+        assert provider(fake)['mfa_serial'] == device
+        out = capsys.readouterr().out
+        assert '\x1b' not in out
+        assert f'with MFA device {DEVICE}[2J.\n' in out
+
+
+class TestMFADeviceExistingProfile:
+    """Profiles that get their credentials another way, or have two
+    config sections, keep today's behavior: the
+    keys go to ~/.aws/credentials, and mfa_serial isn't sent anywhere.
+    Existing profiles with keys in files are in
+    test_configure_existing_profile.py."""
+
+    @pytest.mark.parametrize(
+        'config, credentials',
+        [
+            # A role profile with MFA.
+            (
+                f"""\
+                [profile ci]
+                mfa_serial = {DEVICE}
+                role_arn = arn:aws:iam::111122223333:role/admin
+                source_profile = base
+                """,
+                '',
+            ),
+            # Two sections for the default profile: the session reads the
+            # last one only.
+            (
+                f"""\
+                [default]
+                region = us-west-2
+                [profile default]
+                mfa_serial = {DEVICE}
+                """,
+                '',
+            ),
+        ],
+    )
+    @pytest.mark.parametrize(
+        'environ',
+        [
+            {},
+            {'AWS_CREDENTIAL_STORAGE': 'daemon'},
+            # Not read for these profiles.
+            {'AWS_CREDENTIAL_STORAGE': 'bogus'},
+        ],
+    )
+    def test_keys_go_to_files_as_before(
+        self, fake, home, config, credentials, environ
+    ):
+        write(home, 'config', config)
+        write(home, 'credentials', credentials)
+        profile = 'default' if '[default]' in config else 'ci'
+        ask = configure(fake, profile=profile, environ=environ, **new_keys())
+        ask.assert_not_called()
+        assert fake.calls == []
+        assert SECRET_KEY in read(home, 'credentials')
+        # Nothing typed goes to the config file; aws configure adds the
+        # section header when there was none, as before.
+        assert read(home, 'config') == (
+            textwrap.dedent(config) or f'[profile {profile}]\n'
+        )

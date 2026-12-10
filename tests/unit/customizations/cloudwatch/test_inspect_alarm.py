@@ -917,9 +917,10 @@ def test_still_in_alarm_extends_window_end_to_now():
     assert result["ok"] is True
     window = result["value"]["window"]
     # Start still measured back from the transition; end extended to now
-    # (aligned up to the next 300s boundary).
+    # (aligned down to the last complete 300s period, so the in-progress
+    # 22:10-22:15 period is excluded).
     assert window["start"] == "2023-11-14T19:40:00Z"
-    assert window["end"] == "2023-11-14T22:15:00Z"
+    assert window["end"] == "2023-11-14T22:10:00Z"
     assert any("still in ALARM" in g for g in result["guidance"])
 
 
@@ -1137,6 +1138,12 @@ def test_unsupported_promql_alarm_type_is_detected():
         "AlarmName": "promql-alarm",
         "AlarmArn": "arn:aws:cloudwatch:us-east-1:1:alarm:promql-alarm",
         "StateValue": "ALARM",
+        # PromQL is detected by EvaluationCriteria.PromQLCriteria, not by the
+        # shape of an Expression (an Expression-only alarm is metric-math or
+        # Metrics Insights and is replayed).
+        "EvaluationCriteria": {
+            "PromQLCriteria": {"Query": "rate(http_requests_total[5m]) > 1"}
+        },
         "Metrics": [
             {
                 "Id": "q1",
@@ -1537,3 +1544,124 @@ def test_history_not_skipped_on_state_updated_timestamp_alone():
     call.queue("DescribeAlarmHistory", _history())
     _run(call, include_related_metrics=False)
     assert "DescribeAlarmHistory" in call.ops()
+
+
+# --------------------------------------------- Metrics Insights alarms
+
+_MI_QUERY = 'SELECT MAX(CPUUtilization) FROM "AWS/EC2" GROUP BY InstanceId'
+
+
+def _mi_alarm(**extra):
+    return {
+        "AlarmName": "mi-alarm",
+        "AlarmArn": "arn:aws:cloudwatch:us-east-1:1:alarm:mi-alarm",
+        "StateValue": "OK",
+        "EvaluationPeriods": 1,
+        # A Metrics Insights alarm: one Expression entry, no MetricStat.
+        "Metrics": [
+            {
+                "Id": "q1",
+                "Expression": _MI_QUERY,
+                "Period": 300,
+                "Label": "max-cpu",
+                "ReturnData": True,
+            }
+        ],
+        **extra,
+    }
+
+
+def test_metrics_insights_alarm_replays_expression():
+    call = ScriptedCW()
+    call.queue("DescribeAlarms", _describe(metric=[_mi_alarm()]))
+    call.queue("DescribeAlarmHistory", _history())
+    call.queue("GetMetricData", _metric_data([_series("q1", [42.0])]))
+    result = _run(call, alarm_name="mi-alarm", include_related_metrics=False)
+    assert result["ok"] is True
+    # The SELECT query is replayed through GetMetricData as-is.
+    (sent,) = [p for op, p in call.calls if op == "GetMetricData"]
+    (q,) = sent["MetricDataQueries"]
+    assert q["Id"] == "q1"
+    assert q["Expression"] == _MI_QUERY
+    assert q["Period"] == 300
+    assert q["ReturnData"] is True
+    assert "MetricStat" not in q
+    (orig,) = result["value"]["original_queries"]
+    assert orig["query"]["Expression"] == _MI_QUERY
+    assert orig["role"] == "expression"
+    assert orig["evaluated"] is True
+    assert orig["datapoint_count"] == 1
+
+
+def test_metrics_insights_alarm_related_metrics_is_empty():
+    # No MetricStat means no dimensions to enumerate siblings from; the sweep
+    # must not crash and returns no related metrics.
+    call = ScriptedCW()
+    call.queue("DescribeAlarms", _describe(metric=[_mi_alarm()]))
+    call.queue("DescribeAlarmHistory", _history())
+    call.queue("GetMetricData", _metric_data([_series("q1", [42.0])]))
+    result = _run(call, alarm_name="mi-alarm", include_related_metrics=True)
+    assert result["ok"] is True
+    assert result["value"]["related_metrics"] == []
+    assert "ListMetrics" not in call.ops()
+    assert call.ops().count("GetMetricData") == 1
+
+
+@pytest.mark.parametrize(
+    "expression, label",
+    [(_MI_QUERY, "Metrics Insights"), ("m1/100", "metric-math")],
+)
+def test_entry_without_metric_stat_or_expression_is_unsupported(
+    expression, label
+):
+    alarm = _mi_alarm()
+    alarm["Metrics"][0]["Expression"] = expression
+    alarm["Metrics"].append({"Id": "x1", "Period": 300})  # neither
+    call = ScriptedCW()
+    call.queue("DescribeAlarms", _describe(metric=[alarm]))
+    result = _run(call, alarm_name="mi-alarm")
+    assert result["ok"] is False
+    assert result["code"] == "UNSUPPORTED_ALARM_TYPE"
+    assert result["value"]["detected_type"].startswith(label)
+    assert "GetMetricData" not in call.ops()
+
+
+# --------------------------------------------- window ending at now
+
+
+def test_window_ending_at_now_excludes_in_progress_period():
+    # INSUFFICIENT_DATA -> the window ends at now (06:33:20Z). The in-progress
+    # 06:30-06:35 period has no data yet; it must not count as a trailing gap.
+    now = 1_700_030_000
+    alarm = _metric_alarm()
+    alarm["StateValue"] = "INSUFFICIENT_DATA"
+    alarm["Period"] = 300
+    alarm["EvaluationPeriods"] = 1
+    last_complete = now - now % 300 - 300  # 06:25:00Z, one period ago
+    call = ScriptedCW()
+    call.queue("DescribeAlarms", _describe(metric=[alarm]))
+    call.queue("DescribeAlarmHistory", _history())
+    call.queue(
+        "GetMetricData",
+        _metric_data(
+            [
+                _series(
+                    "alarm_metric", [1.0, 2.0, 3.0], start=last_complete - 600
+                )
+            ]
+        ),
+    )
+    result = inspect_alarm(call, "cpu-high", clock=_fixed_clock(float(now)))
+    assert result["ok"] is True
+    assert result["value"]["window"]["end"] == "2023-11-15T06:30:00Z"
+    (orig,) = result["value"]["original_queries"]
+    assert orig["last_datapoint"] == "2023-11-15T06:25:00Z"
+    assert orig["trailing_missing_count"] == 0
+    assert result["value"]["summary"]["series_stopped_reporting"] == []
+    assert any("In-progress period" in g for g in result["guidance"])
+
+
+def test_explicit_end_time_still_rounds_up():
+    # An explicit --end-time keeps the period containing it in the window.
+    w = _window(None, "2023-11-14T20:02:00Z", 300, 1_700_030_000.0)
+    assert w["end"] == "2023-11-14T20:05:00Z"

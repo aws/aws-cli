@@ -41,7 +41,9 @@ Behaviour contract:
   INSUFFICIENT_DATA), looks back ``(EvaluationPeriods + ceil(240 / Period) + 1)
   * Period`` from the state change, and uses the alarm's own ``Period``; it is
   aligned to the period, which is raised for retention and the
-  1,440-points-per-series budget.
+  1,440-points-per-series budget. A window that ends at now is aligned down to
+  the last complete period, because the in-progress period's data usually has
+  not been delivered yet (ingestion delay).
   Every adjustment is reported in ``guidance``.
 * **Output capping** -- related metrics are capped by ``--max-series`` and per-series
   datapoints by ``--max-datapoints`` (keeping the most recent points); a global
@@ -621,11 +623,17 @@ def _window(
     # The look-back is measured back from the state change (``base``), even
     # when the end is extended to now for a still-firing alarm.
     base = e
+    # True when the end defaulted to "now" (still in ALARM, INSUFFICIENT_DATA
+    # or no anchor) rather than to a state transition or an explicit
+    # --end-time. Such a window is aligned DOWN so the in-progress period,
+    # whose data has usually not been delivered yet, is excluded.
+    end_at_now = False
     if e is None:
         if anchor_end is not None:
             base = datetime.fromtimestamp(anchor_end, UTC)
             if extend_to_now:
                 e = now_dt
+                end_at_now = True
                 notes.append(
                     f"end_time defaulted to now ({_iso(now)}): the alarm is "
                     f"still in ALARM; the look-back is measured from its "
@@ -639,6 +647,7 @@ def _window(
                 )
         else:
             e = base = now_dt
+            end_at_now = True
             notes.append(f"end_time defaulted to now ({_iso(now)}).")
     if s is None:
         if lookback_s:
@@ -709,7 +718,25 @@ def _window(
         period = new
     # Align the window to period boundaries so timestamps line up across series.
     s_ep = int(math.floor(s.timestamp() / period) * period)
-    e_ep = max(int(math.ceil(e.timestamp() / period) * period), s_ep + period)
+    if end_at_now:
+        # Ending at now: round DOWN so the incomplete current period is
+        # excluded. Its bucket is typically empty because recent data arrives
+        # late (ingestion delay), which would otherwise read as a trailing gap
+        # (trailing_missing_count >= 1) on a healthy metric. A still-firing
+        # alarm keeps the period containing its state transition.
+        e_ep = int(math.floor(e.timestamp() / period) * period)
+        if anchor_end is not None:
+            e_ep = max(e_ep, int(math.ceil(anchor_end / period) * period))
+        if e_ep < e.timestamp():
+            notes.append(
+                f"In-progress period after {_iso(e_ep)} excluded: its data "
+                "has usually not been delivered yet."
+            )
+    else:
+        # Ending at a state transition or an explicit --end-time: round UP so
+        # the period containing the event stays in the window.
+        e_ep = int(math.ceil(e.timestamp() / period) * period)
+    e_ep = max(e_ep, s_ep + period)
     if (s_ep, e_ep) != (s.timestamp(), e.timestamp()):
         notes.append(
             f"Window aligned to {period}s boundaries: {_iso(s_ep)} .. {_iso(e_ep)}."
@@ -962,8 +989,16 @@ def _load_from_alarm(
             }
         )
     else:
-        # Metric-math alarm: replay each query (expose the inputs behind the math).
+        # Metric-math / Metrics Insights alarm: replay each query (expose the
+        # inputs behind the math). An Expression entry (metric math, or a
+        # Metrics Insights "SELECT ..." query, which has no MetricStat) is
+        # passed to GetMetricData as-is; entries with neither MetricStat nor
+        # Expression cannot be replayed (see _unsupported_alarm_type).
         for m in alarm.get("Metrics") or []:
+            if not isinstance(m, dict) or not (
+                m.get("MetricStat") or m.get("Expression")
+            ):
+                continue
             q = {
                 k: json.loads(json.dumps(m[k], default=str))
                 for k in (
@@ -1424,7 +1459,12 @@ def _timeline(
     """Build a per-series timeline on the aligned grid.
 
     Missing timestamps are reported separately from zeros; trailing gaps, peak
-    and longest non-zero run are computed. When ``include`` is set the raw
+    and longest non-zero run are computed. Recent data can arrive late
+    (ingestion delay), so an empty last period (``trailing_missing_count`` of
+    1, surfaced in ``series_stopped_reporting``) may mean the data has not been
+    delivered yet rather than that the metric stopped publishing; a window
+    ending at now excludes the in-progress period for this reason (see
+    :func:`_window`). When ``include`` is set the raw
     datapoints are emitted, truncated to ``max_datapoints`` (0 = no per-series
     cap) with the adjustment flagged so trimming is never silent.
     """
@@ -1502,10 +1542,18 @@ def _unsupported_alarm_type(
 
     * ``EvaluationCriteria.PromQLCriteria`` -> PromQL (checked first: such an
       alarm has no ``MetricName`` and no ``Metrics``).
-    * A metric alarm with no ``MetricName`` from which no ``MetricStat`` target
-      could be extracted -> unsupported, whether or not ``Metrics`` is present
-      (metric-math with no resolvable input, Log / Metrics Insights, or an
-      evaluation model this version does not know).
+    * A single-metric alarm (``MetricName``) is supported.
+    * A ``Metrics[]`` alarm is supported when EVERY entry has a ``MetricStat``
+      or an ``Expression`` (metric, metric-math, or a Metrics Insights
+      ``SELECT ...`` query, all of which GetMetricData accepts). Any entry with
+      neither cannot be replayed (Log alarms, or an evaluation model this
+      version does not know); the label says Metrics Insights when the alarm
+      also carries a ``SELECT`` expression, else metric-math.
+    * No ``MetricName`` and no ``Metrics`` -> unknown.
+
+    ``loaded`` is the shaped target from :func:`_load_from_alarm`; detection
+    reads the raw alarm so an unreplayable entry is never hidden by the
+    replayable ones next to it.
     """
     if kind != "metric_alarm":
         return None
@@ -1516,7 +1564,7 @@ def _unsupported_alarm_type(
             "is a PromQL alarm; PromQL alarms are not supported in this "
             "version.",
         )
-    if alarm.get("MetricName") or loaded["metrics"]:
+    if alarm.get("MetricName"):
         return None
     metrics = alarm.get("Metrics") or []
     if not metrics:
@@ -1525,16 +1573,39 @@ def _unsupported_alarm_type(
             if criteria
             else "unknown (no MetricName and no Metrics)"
         )
-    elif any(isinstance(m, dict) and m.get("Expression") for m in metrics):
-        detected = "metric-math or PromQL (an Expression with no resolvable MetricStat)"
     else:
-        detected = (
-            "Log or Metrics Insights (a Metrics entry with no MetricStat)"
-        )
+        unreplayable = [
+            m
+            for m in metrics
+            if not (
+                isinstance(m, dict)
+                and (m.get("MetricStat") or m.get("Expression"))
+            )
+        ]
+        if not unreplayable:
+            return None
+        exprs = [
+            str(m["Expression"]).lstrip()
+            for m in metrics
+            if isinstance(m, dict) and m.get("Expression")
+        ]
+        if any(x[:6].upper() == "SELECT" for x in exprs):
+            detected = (
+                "Metrics Insights (a Metrics entry with neither MetricStat "
+                "nor Expression)"
+            )
+        elif exprs:
+            detected = (
+                "metric-math (a Metrics entry with neither MetricStat nor "
+                "Expression)"
+            )
+        else:
+            detected = "Log (a Metrics entry with no MetricStat or Expression)"
     return (
         detected,
         f"looks like a {detected} alarm; inspect-alarm supports standard "
-        "metric and metric-math alarms only in this version.",
+        "metric, metric-math and Metrics Insights alarms only in this "
+        "version.",
     )
 
 
@@ -1654,8 +1725,8 @@ def _run_sweep(
         alarm_name.strip(),
     )
 
-    # Detect alarm types this command cannot replay (PromQL / Log / Metrics
-    # Insights). PromQL alarms carry EvaluationCriteria.PromQLCriteria and no
+    # Detect alarm types this command cannot replay (PromQL / Log). Metric,
+    # metric-math and Metrics Insights alarms are replayed. PromQL alarms carry EvaluationCriteria.PromQLCriteria and no
     # MetricName/Metrics at all, so they are checked first and explicitly.
     unsupported = _unsupported_alarm_type(alarm, rv["kind"], loaded)
     if unsupported is not None:
@@ -2073,6 +2144,11 @@ class InspectAlarmCommand(BasicCommand):
         "additional context may reduce further investigation of infrastructure, "
         "logs and configuration. --pin-dimensions then keeps named dimensions "
         "at the alarm's value.\n\n"
+        "Recent data can arrive late (ingestion delay): an empty last period "
+        "(trailing_missing_count, series_stopped_reporting) may mean the data "
+        "has not been delivered yet rather than that the metric stopped "
+        "publishing. A window that ends at now therefore ends at the last "
+        "complete period.\n\n"
         "Resolution requires an exact alarm name; a miss returns NOT_FOUND with "
         "candidate names. Pass --fuzzy to allow the prefix/fuzzy fallback.\n\n"
         "Output is capped (related metrics, per-series datapoints, and a global datapoint "
@@ -2108,8 +2184,8 @@ class InspectAlarmCommand(BasicCommand):
             "cli_type_name": "string",
             "help_text": (
                 "Window end (ISO-8601). Default: the alarm's "
-                "StateTransitionedTimestamp, or now while in ALARM or "
-                "INSUFFICIENT_DATA."
+                "StateTransitionedTimestamp, or now (rounded down to the last "
+                "complete period) while in ALARM or INSUFFICIENT_DATA."
             ),
         },
         {

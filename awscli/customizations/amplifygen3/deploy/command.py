@@ -95,11 +95,11 @@ from awscli.customizations.amplifygen3.framework import (
     CONFIGURED_ADAPTERS,
     adapter_config_step,
     adapter_install_commands,
+    adapter_install_offer,
     adapter_is_declared,
     adapter_is_wired,
     adapter_setup_steps,
     install_adapter_package,
-    install_commands_text,
     is_static_site,
     pnpm_ignored_builds_hint,
     prebuilt_deploy_command,
@@ -1640,7 +1640,7 @@ class DeployCommand(AmplifyBaseCommand):
         label = CONFIGURED_ADAPTERS[framework]['label']
         if confirm_offer(
             f'This app needs the {label} framework adapter. '
-            f'Install it with {install_commands_text(commands)}?',
+            f'{adapter_install_offer(framework, commands)}?',
             skip=skip_prompt,
         ):
             sys.stderr.write(f'Installing the {label} adapter...\n')

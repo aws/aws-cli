@@ -3262,6 +3262,26 @@ def install_commands_text(commands):
     return ' and '.join(f'"{command}"' for command in commands)
 
 
+def adapter_install_offer(framework, commands):
+    """What the install offer runs: *commands*, from
+    :func:`adapter_install_commands`, with where each one installs.
+
+    An adapter with the ``dev`` flag is named as going to devDependencies,
+    so its command is not read as an ordinary ``npm install``. What the
+    server needs besides the adapter, the second command, is a regular
+    dependency, named by its ``packages_label``.
+    """
+    adapter = CONFIGURED_ADAPTERS[framework]
+    where = ' to devDependencies' if adapter['dev'] else ''
+    offer = f'Install it{where} with {install_commands_text(commands[:1])}'
+    if commands[1:]:
+        offer += (
+            f", and {adapter['packages_label']} with "
+            f'{install_commands_text(commands[1:])}'
+        )
+    return offer
+
+
 def _adapter_needs(adapter):
     """What the build needs in place before it writes its output."""
     return adapter.get('needs', 'the adapter is set in the framework config')
@@ -3381,10 +3401,13 @@ def adapter_setup_steps(
     install_where = ''
     if os.path.normpath(app_dir) != '.':
         install_where = f' in {app_dir}'
+    # Named as the prompt names it (adapter_install_offer), so the command
+    # is not read as an ordinary ``npm install``.
+    adapter_where = ' to devDependencies' if adapter['dev'] else ''
 
     steps = [
         (
-            f'Install it{install_where}:',
+            f'Install it{adapter_where}{install_where}:',
             [f'       {adapter_install_command(framework, lockfile_root)}'],
         )
     ]

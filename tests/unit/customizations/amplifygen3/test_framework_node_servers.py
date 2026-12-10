@@ -39,6 +39,7 @@ from awscli.customizations.amplifygen3.framework import (
     OUTPUT_DIRECTORIES,
     adapter_config_step,
     adapter_install_commands,
+    adapter_install_offer,
     adapter_is_wired,
     adapter_setup_steps,
     get_build_config,
@@ -389,6 +390,38 @@ class TestSetup(_TempApp):
             install_commands_text(['a b', 'c d']), '"a b" and "c d"'
         )
 
+    def test_the_offer_says_a_dev_adapter_goes_to_devdependencies(self):
+        self.assertEqual(
+            adapter_install_offer(
+                'nodeserver',
+                ['npm install -D @aws-amplifygen3/adapter-nodejs'],
+            ),
+            'Install it to devDependencies with '
+            '"npm install -D @aws-amplifygen3/adapter-nodejs"',
+        )
+
+    def test_the_offer_says_nothing_more_for_a_regular_dependency(self):
+        self.assertEqual(
+            adapter_install_offer(
+                'astro', ['npm install @aws-amplifygen3/adapter-astro']
+            ),
+            'Install it with "npm install @aws-amplifygen3/adapter-astro"',
+        )
+
+    def test_the_offer_names_what_the_server_needs_apart(self):
+        self.assertEqual(
+            adapter_install_offer(
+                'tanstackstart',
+                [
+                    'npm install -D @aws-amplifygen3/adapter-nodejs',
+                    'npm install nitro',
+                ],
+            ),
+            'Install it to devDependencies with '
+            '"npm install -D @aws-amplifygen3/adapter-nodejs", '
+            'and Nitro with "npm install nitro"',
+        )
+
     def test_remix_is_wired_once_server_mjs_exists(self):
         self.assertFalse(adapter_is_wired('remix', self._tmpdir))
         self._write('server.mjs', '// anything\n')
@@ -424,10 +457,26 @@ class TestSetup(_TempApp):
         self.assertIn("process.env.HOST ?? '127.0.0.1'", server)
         self.assertIn('process.env.PORT', server)
 
+    def test_the_steps_say_a_dev_adapter_goes_to_devdependencies(self):
+        steps = adapter_setup_steps('nodeserver', '.', self._tmpdir)
+        self.assertIn(
+            '  1. Install it to devDependencies:\n'
+            '       npm install -D @aws-amplifygen3/adapter-nodejs\n',
+            steps,
+        )
+
+    def test_the_steps_say_nothing_more_for_a_regular_dependency(self):
+        steps = adapter_setup_steps('astro', '.', self._tmpdir)
+        self.assertIn(
+            '  1. Install it:\n'
+            '       npm install @aws-amplifygen3/adapter-astro\n',
+            steps,
+        )
+
     def test_remix_setup_steps_are_numbered(self):
         steps = adapter_setup_steps('remix', self._tmpdir, self._tmpdir)
         self.assertIn('build needs it to write .amplify:', steps)
-        self.assertIn('  1. Install it in ', steps)
+        self.assertIn('  1. Install it to devDependencies in ', steps)
         self.assertIn('npm install -D @aws-amplifygen3/adapter-nodejs', steps)
         self.assertIn(
             '  2. Install Express and the Remix request handler in ', steps
@@ -563,10 +612,35 @@ class TestTheOffer(_TempApp):
         ) as offer:
             self.create._setup_adapter('remix', self._tmpdir, False)
         self.assertIn(
-            'Install it with "npm install -D @aws-amplifygen3/adapter-nodejs"'
-            ' and "npm install express @remix-run/express"?',
+            'Install it to devDependencies with '
+            '"npm install -D @aws-amplifygen3/adapter-nodejs", and Express '
+            'and the Remix request handler with '
+            '"npm install express @remix-run/express"?',
             offer.call_args[0][0],
         )
+
+    def test_create_and_deploy_ask_to_install_to_devdependencies(self):
+        self._app({'express': '^5.0.0'})
+        expected = (
+            'This app needs the Node.js framework adapter. Install it to '
+            'devDependencies with '
+            '"npm install -D @aws-amplifygen3/adapter-nodejs"?'
+        )
+        with mock.patch(
+            'awscli.customizations.amplifygen3.app.create.confirm_offer',
+            return_value=False,
+        ) as offer:
+            self.create._setup_adapter('nodeserver', self._tmpdir, False)
+        self.assertEqual(offer.call_args[0][0], expected)
+        with mock.patch(
+            'awscli.customizations.amplifygen3.deploy.command.confirm_offer',
+            return_value=False,
+        ) as offer:
+            with mock.patch('sys.stderr', new=io.StringIO()):
+                self.deploy._offer_adapter_install(
+                    'nodeserver', self._tmpdir, False
+                )
+        self.assertEqual(offer.call_args[0][0], expected)
 
     def test_an_app_wired_before_the_install_gets_no_step(self):
         # The SolidStart template comes with its Nitro plugin.

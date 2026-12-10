@@ -591,6 +591,7 @@ class TestStaticKeys:
         assert credential.mfa_serial == SERIAL
         assert not fake.approval_requests()
 
+    @pytest.mark.fake_only
     def test_iam_user_bootstrap_over_a_name_needs_approval(self, fake, client):
         import_keys(client)
         # Keys of another IAM user.
@@ -672,6 +673,7 @@ class TestStaticKeys:
         error = domain_error(bootstrap_keys, client)
         assert error.data_code == 'APPROVAL_REQUIRED'
 
+    @pytest.mark.fake_only
     def test_an_approved_replace_records_the_new_user(self, fake, client):
         import_keys(client)
         fake.iam_user_principal = IAM_USER_BOB

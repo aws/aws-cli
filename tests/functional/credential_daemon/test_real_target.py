@@ -34,6 +34,8 @@ def test_a_fake_only_name_says_to_mark_the_test():
     daemon = RealCredentialDaemon('/nowhere')
     with pytest.raises(AttributeError, match='mark the test'):
         daemon.calls
+    with pytest.raises(AttributeError, match='mark the test'):
+        daemon.iam_user_principal = 'arn:aws:iam::123456789012:user/other'
 
 
 @pytest.mark.parametrize(

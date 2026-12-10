@@ -104,13 +104,20 @@ def _pick_first(client, progress):
     )
 
 
+def _fake_only(name):
+    return AttributeError(
+        f'fake.{name} is fake-only: mark the test @pytest.mark.fake_only'
+    )
+
+
 class RealCredentialDaemon:
     """A real credential daemon, with the parts of the fake's Python API a
     test can use against any credential daemon.
 
     Tests that need the rest (fault injection, recorded calls, sign-ins
-    held open) are marked ``fake_only`` and skipped here. A fake-only name
-    raises AttributeError, so a test that needs one fails until it's marked.
+    held open) are marked ``fake_only`` and skipped here. Reading or setting
+    a fake-only name raises AttributeError, so a test that needs one fails
+    until it's marked.
     """
 
     FAKE_ONLY = {
@@ -140,11 +147,15 @@ class RealCredentialDaemon:
 
     def __getattr__(self, name):
         if name in self.FAKE_ONLY:
-            raise AttributeError(
-                f'fake.{name} is fake-only: mark the test '
-                '@pytest.mark.fake_only'
-            )
+            raise _fake_only(name)
         raise AttributeError(name)
+
+    def __setattr__(self, name, value):
+        # Setting one, such as fake.iam_user_principal, would otherwise
+        # pass silently and change nothing in the real credential daemon.
+        if name in self.FAKE_ONLY:
+            raise _fake_only(name)
+        super().__setattr__(name, value)
 
     @property
     def socket_path(self):

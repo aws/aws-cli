@@ -12,21 +12,39 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 """This script is to programatically regenerate the requirements/*-lock.txt
-files. In order to run it you need to have pip-tools installed into the
-currently active virtual environment."""
+files. In order to run it you need to have uv installed into the
+currently active virtual environment.
+
+The lock files are resolved with uv's universal resolution, starting at the
+minimum Python version in pyproject.toml's requires-python. A single lock
+file covers every supported Python version: when the newest version of a
+dependency isn't available on every Python version, the lock file pins a
+version for each range of Python versions, using environment markers."""
 
 import argparse
 import os
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar, List
+from typing import ClassVar, List, Optional
 
 from utils import BadRCError, run
 
 ROOT = Path(__file__).parents[1]
 IS_WINDOWS = sys.platform == "win32"
 LOCK_SUFFIX = "win-lock.txt" if IS_WINDOWS else "lock.txt"
+
+
+def get_min_python_version(pyproject_path: Path) -> str:
+    # Regex instead of tomllib, which is only available on Python 3.11+.
+    content = pyproject_path.read_text()
+    match = re.search(r'^requires-python\s*=\s*">=\s*([0-9.]+)"', content, re.M)
+    if match is None:
+        raise RuntimeError(
+            f"Could not find a requires-python lower bound in {pyproject_path}"
+        )
+    return match.group(1)
 
 
 @dataclass
@@ -41,21 +59,31 @@ class LockFileBuilder:
     source_directory: Path
     build_directory: Path
 
-    def raise_if_no_pip_compile(self):
+    def raise_if_no_uv(self):
         try:
-            self._pip_compile(["-h"])
+            self._uv(["--version"])
         except BadRCError:
             raise RuntimeError(
-                "Must have pip-tools installed to run this script, run the following:\npip install pip-tools"
+                "Must have uv installed to run this script, run the following:\npip install -r requirements-test.txt"
             )
 
     def build_lock_file(
-        self, sources: List[Path], output: Path, allow_unsafe=False
+        self,
+        sources: List[Path],
+        output: Path,
+        allow_unsafe=False,
+        min_python_version: Optional[str] = None,
     ):
+        """Resolve sources into a lock file at output.
+
+        min_python_version defaults to the lower bound of requires-python in
+        pyproject.toml. Only set it for lock files whose dependencies don't
+        support that version.
+        """
         output_path = self._full_output_path(output)
         self._delete_file(output_path)
         args = self._pip_compile_args(sources, output_path)
-        result = self._pip_compile(args, allow_unsafe)
+        self._pip_compile(args, allow_unsafe, min_python_version)
         self._overwrite_paths(output_path)
 
     def _full_output_path(self, output: Path) -> Path:
@@ -75,20 +103,33 @@ class LockFileBuilder:
             args.append(self.source_directory / source)
         return args
 
-    def _pip_compile(self, args: List[str], allow_unsafe: bool = False):
+    def _pip_compile(
+        self,
+        args: List[str],
+        allow_unsafe: bool = False,
+        min_python_version: Optional[str] = None,
+    ):
+        # Options use the --option=value form so the header that uv writes
+        # can be parsed by splitting on whitespace.
+        if min_python_version is None:
+            min_python_version = get_min_python_version(
+                self.source_directory / "pyproject.toml"
+            )
         command = [
-            sys.executable,
-            "-m",
-            "piptools",
+            "pip",
             "compile",
+            "--universal",
+            f"--python-version={min_python_version}",
             "--generate-hashes",
         ]
-        for unsafe in self._UNSAFE_PACKAGES:
-            command.append("--unsafe-package")
-            command.append(unsafe)
-        if allow_unsafe:
-            command += ["--allow-unsafe"]
+        if not allow_unsafe:
+            for unsafe in self._UNSAFE_PACKAGES:
+                command.append(f"--no-emit-package={unsafe}")
         command += args
+        return self._uv(command)
+
+    def _uv(self, args: List[str]):
+        command = [sys.executable, "-m", "uv"] + args
         return run(command, cwd=self.build_directory)
 
     def _overwrite_paths(self, output_path: Path):
@@ -139,7 +180,7 @@ def main(
         source_directory=ROOT,
         build_directory=build_directory,
     )
-    builder.raise_if_no_pip_compile()
+    builder.raise_if_no_uv()
 
     if include_sdist:
         builder.build_lock_file(
@@ -204,6 +245,8 @@ def main(
             ],
             output=Path("requirements-test-blackbox"),
             allow_unsafe=True,
+            # localstub, a blackbox test dependency, requires Python 3.12+.
+            min_python_version="3.12",
         )
     if should_show_files:
         show_files(build_directory, include_sdist, include_base, include_blackbox)

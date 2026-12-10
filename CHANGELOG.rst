@@ -2,6 +2,29 @@
 CHANGELOG
 =========
 
+2.43.7
+======
+
+* api-change:``socialmessaging``: AWS End User Messaging Social now supports WhatsApp business usernames. Use UpdateWhatsAppUsername, ListWhatsAppUsernameSuggestions, and DeleteWhatsAppUsername to set, suggest, and remove a username. GetLinkedWhatsAppBusinessAccountPhoneNumber now returns the phone number's username.
+* api-change:``interconnect``: Adds the StartPartnerAvailabilitySearch, GetPartnerAvailabilitySearch, and ListPartnerAvailabilitySearches APIs, which let you find Last Mile partners that offer connectivity at a given address.
+* api-change:``s3vectors``: Amazon S3 Vectors now supports server access logging, providing you detailed records of the requests made to your vector buckets.
+* api-change:``omics``: Adds the manifestLogStream field to the logLocation returned by GetRun. It names the CloudWatch Logs log stream that holds the run manifest.
+* enhancement:amplifygen3: Give the local console that ``amplifygen3 local run`` starts a link to the app's dev server
+* api-change:``athena``: Marks the AuthToken fields returned by GetSessionEndpoint and CreatePresignedNotebookUrl as sensitive, so SDKs and the AWS CLI no longer print the session token in logs or default output.
+* api-change:``marketplace-discovery``: GetOffer API now returns seller compliance documents by country, GetOfferTerms API adds payment request approval strategies to variable payment terms, and ListFulfillmentOptions API adds RTB Fabric Module, ECR Public, Data as a Service, and VPC SSE Connect fulfillment options.
+* api-change:``elbv2``: This release adds support for QUIC connection ID encryption on Network Load Balancer target groups. When you create a QUIC target group, you can have your targets encrypt the server ID in QUIC connection IDs using keys that Elastic Load Balancing manages in AWS Secrets Manager.
+* api-change:``opensearch``: Adds APIs to create, get, list, and cancel ingestion jobs, and to create, get, list, and delete ingestion streams, for ingesting data from Amazon S3 into Amazon OpenSearch Service.
+* api-change:``marketplace-agreement``: This release adds invoiceDescription and invoiceId to the AWS Marketplace payment request APIs. Variable payment terms now return paymentRequestApprovalStrategies. GetAgreementRequestApprovalPlans returns the policySource of each buyer approval plan, and organization admins can now call it.
+* api-change:``pca-connector-ad``: AWS Private CA Connector for Active Directory now supports FIPS endpoints in the AWS GovCloud (US-East) and AWS GovCloud (US-West) Regions.
+* api-change:``endusermessaging``: AWS End User Messaging now supports agreements. Use ListAgreements and GetAgreement to view terms, and CreateAgreementAcceptance, GetAgreementAcceptance, ListAgreementAcceptances, UpdateAgreementAcceptance, and DeleteAgreementAcceptance to manage your acceptance.
+* bugfix:amplifygen3: ``aws amplifygen3 migration list`` and ``aws amplifygen3 local migration list`` now flag a migration that a deploy or local apply would refuse: an applied migration whose file is missing locally, a pending file that sorts before the newest applied migration, and, for the local stack, an applied file that changed since it was applied. They no longer suggest a deploy or apply that would be refused. In ``--output json`` each migration row gains a ``drift`` field.
+* api-change:``ec2``: Adding new reserved volume parameters
+* api-change:``inspector2``: Amazon Inspector adds support for AWS Lambda package and code scanning for Node.js 26.x, and code scanning for Node.js 24.x.
+* bugfix:amplifygen3: Fix ``amplifygen3 deployment authorize`` saying that the build starts now, or that no new deployment was started. The service sends a waiting fork pull-request event on every call, so the messages now say a waiting event is sent, and that otherwise the build starts when the event arrives. The command help and example are corrected the same way.
+* api-change:``dsql``: Adds support for point-in-time recovery (PITR) in Amazon Aurora DSQL. Create a new cluster from an existing or deleted cluster at a chosen point in time within the configured retention window of 1-35 days.
+* bugfix:amplifygen3: ``aws amplifygen3 local db`` commands refused a role switch, such as ``SET ROLE authenticated``, without saying what to do instead. The error now says that SQL cannot act as a signed-in user and that row level security policies are tested through the Data API, as the cloud ``aws amplifygen3 db`` commands already say.
+
+
 2.43.6
 ======
 

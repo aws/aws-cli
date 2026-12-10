@@ -26,7 +26,7 @@ _MUTATING = {
 }
 
 
-class TestAlarmMetricSweepCommand(BaseAWSCommandParamsTest):
+class TestInspectAlarmCommand(BaseAWSCommandParamsTest):
     def _metric_alarm_responses(self):
         return [
             # resolve_alarm exact hit
@@ -82,7 +82,7 @@ class TestAlarmMetricSweepCommand(BaseAWSCommandParamsTest):
         stdout, _, rc = self.run_cmd(
             [
                 'cloudwatch',
-                'alarm-metric-sweep',
+                'inspect-alarm',
                 '--alarm-name',
                 'cpu-high',
                 '--region',
@@ -110,7 +110,7 @@ class TestAlarmMetricSweepCommand(BaseAWSCommandParamsTest):
         _, stderr, rc = self.run_cmd(
             [
                 'cloudwatch',
-                'alarm-metric-sweep',
+                'inspect-alarm',
                 '--alarm-name',
                 'ghost',
                 '--region',
@@ -125,7 +125,7 @@ class TestAlarmMetricSweepCommand(BaseAWSCommandParamsTest):
         self.run_cmd(
             [
                 'cloudwatch',
-                'alarm-metric-sweep',
+                'inspect-alarm',
                 '--alarm-name',
                 'cpu-high',
                 '--period-s',

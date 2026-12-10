@@ -577,7 +577,7 @@ PLUGIN_REGISTRY = {
     'building-command-table.cloudwatch': [
         ('awscli.customizations.cloudwatch', 'register_rename_otel_commands'),
         (
-            'awscli.customizations.cloudwatch_alarm_metric_sweep',
+            'awscli.customizations.cloudwatch_inspect_alarm',
             'register',
         ),
     ],

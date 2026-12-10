@@ -14,11 +14,11 @@
 
 ``resolve_alarm`` used to live in the shared compositereadonly ``resolve``
 module; it now lives with its owning command in
-:mod:`awscli.customizations.cloudwatch_alarm_metric_sweep`, so its tests live
+:mod:`awscli.customizations.cloudwatch_inspect_alarm`, so its tests live
 here too.
 """
 
-from awscli.customizations import cloudwatch_alarm_metric_sweep as cw
+from awscli.customizations import cloudwatch_inspect_alarm as cw
 from awscli.customizations.compositereadonly.helpers import (
     NOT_FOUND,
     PERMISSION_DENIED,

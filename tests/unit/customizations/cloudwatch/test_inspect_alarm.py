@@ -10,12 +10,16 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-"""Unit tests for ``aws cloudwatch alarm-metric-sweep`` (core sweep logic)."""
+"""Unit tests for ``aws cloudwatch inspect-alarm`` (core sweep logic)."""
 
 from datetime import datetime, timezone
 
-from awscli.customizations.cloudwatch_alarm_metric_sweep import (
-    alarm_metric_sweep,
+import pytest
+
+from awscli.customizations.cloudwatch_inspect_alarm import (
+    _composite_children,
+    _window,
+    inspect_alarm,
 )
 from awscli.customizations.compositereadonly.helpers import (
     assert_read_only,
@@ -135,9 +139,9 @@ def _run(call, alarm_name="cpu-high", **kwargs):
     kwargs.setdefault("end_time", "2023-11-14T21:00:00Z")
     # Dimension/sibling enumeration is now opt-in; most existing cases exercise
     # it, so default it on here. New default-behaviour tests call
-    # alarm_metric_sweep directly (or pass fan_out=False) to assert the default.
+    # inspect_alarm directly (or pass fan_out=False) to assert the default.
     kwargs.setdefault("fan_out", True)
-    return alarm_metric_sweep(call, alarm_name, **kwargs)
+    return inspect_alarm(call, alarm_name, **kwargs)
 
 
 # ------------------------------------------------------- resolution: exact
@@ -242,7 +246,7 @@ def test_bad_period_rejected_before_dispatch():
 
 def test_start_after_end_rejected():
     call = ScriptedCW()
-    result = alarm_metric_sweep(
+    result = inspect_alarm(
         call,
         "cpu-high",
         start_time="2023-11-14T21:00:00Z",
@@ -648,7 +652,7 @@ def test_old_window_raises_period_for_retention_and_point_budget():
     call.queue("DescribeAlarms", _describe(metric=[_metric_alarm()]))
     call.queue("DescribeAlarmHistory", _history())
     call.queue("ListMetrics", _list_metrics())
-    result = alarm_metric_sweep(
+    result = inspect_alarm(
         call,
         "cpu-high",
         start_time=start,
@@ -661,6 +665,28 @@ def test_old_window_raises_period_for_retention_and_point_budget():
     joined = " ".join(result["guidance"])
     assert "retained at" in joined
     assert "points per series" in joined
+    adjustments = result["value"]["window"]["period_adjustments"]
+    assert "clamped" not in result["value"]["window"]
+    assert [a["reason"] for a in adjustments] == ["retention", "point_limit"]
+    assert adjustments[0] == {"from": 60, "to": 300, "reason": "retention"}
+    assert adjustments[1]["from"] == 300
+    assert adjustments[1]["to"] == result["value"]["window"]["period_s"]
+
+
+def test_high_resolution_period_uses_sub_minute_ladder_steps():
+    # A recent 2h window at 1s needs 7,200 points; the ladder's next step that
+    # fits 1,440 points is 5s (previously it jumped straight to 60s).
+    now = 1_700_030_000.0
+    w = _window(
+        "2023-11-15T04:33:20Z",  # now - 2h
+        "2023-11-15T06:33:20Z",  # now
+        1,
+        now,
+    )
+    assert w["period_s"] == 5
+    assert w["period_adjustments"] == [
+        {"from": 1, "to": 5, "reason": "point_limit"}
+    ]
 
 
 # --------------------------------------------- timeline analytics
@@ -703,7 +729,7 @@ def test_timeline_reports_gaps_zero_peak_and_trailing():
         "GetMetricData", _metric_data([_series_iso("alarm_metric", pts)])
     )
     call.queue("GetMetricData", _metric_data([_series_iso("zs0", pts)]))
-    result = alarm_metric_sweep(
+    result = inspect_alarm(
         call,
         "cpu-high",
         start_time="2023-11-14T18:00:00Z",
@@ -789,7 +815,7 @@ def test_max_series_cap_drops_and_marks_partial():
 
 
 def test_internal_exception_is_returned_as_service_error():
-    # Contract: alarm_metric_sweep "never raises". If the injected call bridge
+    # Contract: inspect_alarm "never raises". If the injected call bridge
     # blows up with something that is NOT an errors-as-data result (an
     # unexpected botocore shape, a bug), the outer boundary must convert it into
     # a SERVICE_ERROR result -- mirroring the Athena/Logs/ECS siblings -- rather
@@ -826,9 +852,7 @@ def _anchored_run(alarm, clock=1_700_030_000.0):
     call.queue("DescribeAlarmHistory", _history())
     call.queue("GetMetricData", _metric_data([_series("alarm_metric", [1.0])]))
     call.queue("GetMetricData", _metric_data([_series("zs0", [1.0])]))
-    return alarm_metric_sweep(
-        call, alarm["AlarmName"], clock=_fixed_clock(clock)
-    )
+    return inspect_alarm(call, alarm["AlarmName"], clock=_fixed_clock(clock))
 
 
 def test_window_anchored_to_state_transitioned_timestamp():
@@ -904,7 +928,7 @@ def test_insufficient_data_alarm_anchors_window_end_to_now():
     call.queue("DescribeAlarmHistory", _history())
     call.queue("GetMetricData", _metric_data([_series("alarm_metric", [1.0])]))
     call.queue("GetMetricData", _metric_data([_series("zs0", [1.0])]))
-    result = alarm_metric_sweep(
+    result = inspect_alarm(
         call, "cpu-high", clock=_fixed_clock(1_700_030_000.0)
     )
     assert result["ok"] is True
@@ -922,7 +946,7 @@ def test_pinned_dimensions_by_default_no_fan_out():
     call.queue("GetMetricData", _metric_data([_series("alarm_metric", [1.0])]))
     call.queue("GetMetricData", _metric_data([_series("zs0", [1.0])]))
     # fan_out omitted -> default (no enumeration).
-    result = alarm_metric_sweep(
+    result = inspect_alarm(
         call,
         "cpu-high",
         start_time="2023-11-14T18:00:00Z",
@@ -963,7 +987,7 @@ def test_fan_out_flag_enables_enumeration():
         "GetMetricData",
         _metric_data([_series("zs0", [1.0]), _series("zs1", [2.0])]),
     )
-    result = alarm_metric_sweep(
+    result = inspect_alarm(
         call,
         "cpu-high",
         start_time="2023-11-14T18:00:00Z",
@@ -1070,7 +1094,7 @@ def test_exact_match_required_by_default_lists_candidates():
         "DescribeAlarms",
         _describe(metric=[_metric_alarm("cpu-high-1")]),  # prefix candidate
     )
-    result = alarm_metric_sweep(
+    result = inspect_alarm(
         call,
         "cpu-high",
         start_time="2023-11-14T18:00:00Z",
@@ -1234,3 +1258,157 @@ def test_composite_children_handle_escaped_quotes():
     ]
     # No ARN children -> no ARN hint.
     assert not any("':alarm:'" in g for g in result["guidance"])
+
+
+@pytest.mark.parametrize(
+    "rule, expected",
+    [
+        ('ALARM ("a")', ["a"]),
+        ('ALARM\n("a")', ["a"]),
+        ('OK   (x) OR INSUFFICIENT_DATA ( "y" )', ["x", "y"]),
+        ('AT_LEAST (2, ALARM, ("a", "b"))', ["a", "b"]),
+    ],
+)
+def test_composite_children_allow_whitespace_before_paren(rule, expected):
+    assert _composite_children(rule) == expected
+
+
+def test_composite_children_keep_non_quote_backslashes_literal():
+    # The rule syntax has one escape (\"); any other backslash is literal.
+    assert _composite_children(r'ALARM("a\\b")') == [r"a\\b"]
+    assert _composite_children(r'ALARM("a\b")') == [r"a\b"]
+    assert _composite_children(r'ALARM("a\"b")') == ['a"b']
+
+
+# --------------------------------------------- metric-math ReturnData
+
+
+def _math_alarm(**extra):
+    return {
+        "AlarmName": "math-alarm",
+        "AlarmArn": "arn:aws:cloudwatch:us-east-1:1:alarm:math-alarm",
+        "StateValue": "OK",
+        "Metrics": [
+            {
+                "Id": "m1",
+                "MetricStat": {
+                    "Metric": {
+                        "Namespace": "AWS/EC2",
+                        "MetricName": "CPUUtilization",
+                        "Dimensions": [{"Name": "InstanceId", "Value": "i-1"}],
+                    },
+                    "Period": 300,
+                    "Stat": "Average",
+                },
+                "ReturnData": False,
+            },
+            {
+                "Id": "e1",
+                "Expression": "m1/100",
+                "Label": "ratio",
+                "ReturnData": True,
+            },
+        ],
+        **extra,
+    }
+
+
+def _run_math(alarm):
+    call = ScriptedCW()
+    call.queue("DescribeAlarms", _describe(metric=[alarm]))
+    call.queue("DescribeAlarmHistory", _history())
+    call.queue(
+        "GetMetricData",
+        _metric_data([_series("m1", [50.0]), _series("e1", [0.5])]),
+    )
+    result = _run(call, alarm_name="math-alarm", fan_out=False)
+    assert result["ok"] is True
+    return call, result
+
+
+def test_metric_math_preserves_return_data_and_marks_evaluated():
+    call, result = _run_math(_math_alarm())
+    # GetMetricData is still asked to return every query.
+    sent = next(p for op, p in call.calls if op == "GetMetricData")
+    by_id = {q["Id"]: q for q in sent["MetricDataQueries"]}
+    assert by_id["m1"]["ReturnData"] is True
+    assert by_id["e1"]["ReturnData"] is True
+    assert all("evaluated" not in q for q in sent["MetricDataQueries"])
+    # The output keeps the alarm's own ReturnData and flags the evaluated one.
+    out = {q["id"]: q for q in result["value"]["original_queries"]}
+    assert out["m1"]["query"]["ReturnData"] is False
+    assert out["e1"]["query"]["ReturnData"] is True
+    assert out["e1"]["evaluated"] is True
+    assert "evaluated" not in out["m1"]
+
+
+def test_metric_math_threshold_metric_id_is_evaluated():
+    alarm = _math_alarm(ThresholdMetricId="m1")
+    _, result = _run_math(alarm)
+    out = {q["id"]: q for q in result["value"]["original_queries"]}
+    assert out["m1"]["evaluated"] is True
+    assert "evaluated" not in out["e1"]
+
+
+def test_single_metric_alarm_query_is_evaluated():
+    call = ScriptedCW()
+    call.queue("DescribeAlarms", _describe(metric=[_metric_alarm()]))
+    call.queue("DescribeAlarmHistory", _history())
+    result = _run(call, fan_out=False)
+    (orig,) = result["value"]["original_queries"]
+    assert orig["evaluated"] is True
+
+
+# --------------------------------------------- history call shaping
+
+
+def test_composite_alarm_history_requests_composite_alarm_type():
+    call = ScriptedCW()
+    composite = {
+        "AlarmName": "parent",
+        "AlarmArn": "arn:aws:cloudwatch:us-east-1:1:alarm:parent",
+        "StateValue": "ALARM",
+        "AlarmRule": 'ALARM("a")',
+    }
+    call.queue("DescribeAlarms", _describe(composite=[composite]))
+    call.queue("DescribeAlarmHistory", _history())
+    _run(call, alarm_name="parent")
+    params = next(p for op, p in call.calls if op == "DescribeAlarmHistory")
+    assert params["AlarmTypes"] == ["CompositeAlarm"]
+
+
+def test_metric_alarm_history_omits_alarm_types():
+    call = ScriptedCW()
+    call.queue("DescribeAlarms", _describe(metric=[_metric_alarm()]))
+    call.queue("DescribeAlarmHistory", _history())
+    _run(call, fan_out=False)
+    params = next(p for op, p in call.calls if op == "DescribeAlarmHistory")
+    assert "AlarmTypes" not in params
+
+
+def test_history_skipped_when_last_transition_precedes_window():
+    call = ScriptedCW()
+    alarm = _metric_alarm()
+    alarm["StateTransitionedTimestamp"] = "2023-11-01T00:00:00Z"
+    call.queue("DescribeAlarms", _describe(metric=[alarm]))
+    result = _run(call, fan_out=False)
+    assert result["ok"] is True
+    assert "DescribeAlarmHistory" not in call.ops()
+    history = result["value"]["state_history"]
+    assert history["transitions"] == []
+    assert history["count"] == 0
+    assert history["is_exhaustive"] is True
+    assert history["skipped"] is True
+    assert "StateTransitionedTimestamp" in history["skipped_reason"]
+
+
+def test_history_not_skipped_on_state_updated_timestamp_alone():
+    # Only StateTransitionedTimestamp gates the skip; an old
+    # StateUpdatedTimestamp must not suppress the history read.
+    call = ScriptedCW()
+    alarm = _metric_alarm()
+    alarm["StateUpdatedTimestamp"] = "2023-11-01T00:00:00Z"
+    call.queue("DescribeAlarms", _describe(metric=[alarm]))
+    call.queue("DescribeAlarmHistory", _history())
+    _run(call, fan_out=False)
+    assert "DescribeAlarmHistory" in call.ops()

@@ -10,7 +10,7 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-"""``aws cloudwatch alarm-metric-sweep``: investigate a CloudWatch alarm in ONE call.
+"""``aws cloudwatch inspect-alarm``: investigate a CloudWatch alarm in ONE call.
 
 Replaces the hand-rolled ``describe-alarms -> describe-alarm-history -> list-metrics
 -> get-metric-data`` chain that callers otherwise assemble by hand. A single
@@ -91,7 +91,22 @@ _MAX_POINTS = 1_440
 # series; without a ceiling the JSON grows without bound. 0 disables.
 _DEFAULT_MAX_TOTAL_DATAPOINTS = 50_000
 # Period ladder used when re-perioding to honour the per-series point budget.
-_LADDER = (60, 120, 300, 600, 900, 1800, 3600, 10800, 21600, 43200, 86400)
+_LADDER = (
+    5,
+    10,
+    30,
+    60,
+    120,
+    300,
+    600,
+    900,
+    1800,
+    3600,
+    10800,
+    21600,
+    43200,
+    86400,
+)
 # Accepted CloudWatch statistics (standard + percentile/trimmed forms).
 _STAT_RE = re.compile(
     r"^(SampleCount|Average|Sum|Minimum|Maximum|IQM|p\d{1,2}(\.\d+)?|p100|"
@@ -112,22 +127,40 @@ _SIB_RE = re.compile(
 # intact. Scan for ALARM(/OK(/INSUFFICIENT_DATA(, then read a quoted name to its
 # closing (unescaped) quote or an unquoted name to the matching ')'. Also parse
 # the AT_LEAST(N, STATE, (child1, child2, ...)) form, whose children sit in an
-# inner parenthesised, comma-separated list.
-_CHILD_TOKENS = ("ALARM(", "OK(", "INSUFFICIENT_DATA(")
-_AT_LEAST_TOKEN = "AT_LEAST("
+# inner parenthesised, comma-separated list. Optional whitespace (including
+# newlines) is allowed between a keyword and its '(' (e.g. ``ALARM ("a")``).
+_CHILD_TOKENS = ("ALARM", "OK", "INSUFFICIENT_DATA")
+_AT_LEAST_TOKEN = "AT_LEAST"
+
+
+def _match_call(rule: str, i: int, keyword: str) -> int | None:
+    """Match ``keyword`` + optional whitespace + ``(`` at ``rule[i]``.
+
+    Returns the index just past the ``(``, or None when there is no match.
+    """
+    if not rule.startswith(keyword, i):
+        return None
+    j, n = i + len(keyword), len(rule)
+    while j < n and rule[j].isspace():
+        j += 1
+    if j < n and rule[j] == "(":
+        return j + 1
+    return None
 
 
 def _read_quoted(rule: str, j: int) -> tuple[str, int]:
     """Read a quoted name starting at the opening quote ``rule[j]``.
 
-    Stops only at an unescaped ``"``; ``\\"`` and ``\\\\`` are unescaped in the
-    returned name. Returns ``(name, index just past the closing quote)``.
+    Stops only at an unescaped ``"``. The rule syntax has a single escape,
+    ``\\"``, which is unescaped to ``"``; any other backslash (including
+    ``\\\\``) is kept literally. Returns ``(name, index just past the closing
+    quote)``.
     """
     n = len(rule)
     j += 1  # skip the opening quote
     buf: list[str] = []
     while j < n and rule[j] != '"':
-        if rule[j] == "\\" and j + 1 < n and rule[j + 1] in ('"', "\\"):
+        if rule[j] == "\\" and j + 1 < n and rule[j + 1] == '"':
             buf.append(rule[j + 1])
             j += 2
             continue
@@ -193,20 +226,27 @@ def _composite_children(rule: str) -> list[str]:
             continue
         # Token match only at an identifier boundary (so NOT_OK( is not OK().
         boundary = i == 0 or not (rule[i - 1].isalnum() or rule[i - 1] == "_")
-        if boundary and rule.startswith(_AT_LEAST_TOKEN, i):
-            names, i = _at_least_children(rule, i + len(_AT_LEAST_TOKEN))
+        at_least = _match_call(rule, i, _AT_LEAST_TOKEN) if boundary else None
+        if at_least is not None:
+            names, i = _at_least_children(rule, at_least)
             for name in names:
                 add(name)
             continue
-        tok = (
-            next((t for t in _CHILD_TOKENS if rule.startswith(t, i)), None)
+        j = (
+            next(
+                (
+                    m
+                    for m in (_match_call(rule, i, t) for t in _CHILD_TOKENS)
+                    if m is not None
+                ),
+                None,
+            )
             if boundary
             else None
         )
-        if tok is None:
+        if j is None:
             i += 1
             continue
-        j = i + len(tok)
         while j < n and rule[j].isspace():
             j += 1
         if j < n and rule[j] == '"':
@@ -644,11 +684,10 @@ def _window(
         if age > 3 * 3600
         else 1
     )
-    period, clamped = period_s, []
+    period, period_adjustments = period_s, []
     if period < min_p:
-        clamped.append(
-            f"period_s raised from {period} to {min_p}: data this old is only "
-            f"retained at {min_p}s."
+        period_adjustments.append(
+            {"from": period, "to": min_p, "reason": "retention"}
         )
         period = min_p
     span = e.timestamp() - s.timestamp()
@@ -662,9 +701,8 @@ def _window(
             ),
             86400,
         )
-        clamped.append(
-            f"period_s raised from {period} to {new} to keep <= {_MAX_POINTS} "
-            "points per series; narrow the window for finer resolution."
+        period_adjustments.append(
+            {"from": period, "to": new, "reason": "point_limit"}
         )
         period = new
     # Align the window to period boundaries so timestamps line up across series.
@@ -683,9 +721,23 @@ def _window(
         "period_s": period,
         "min_period_s": min_p,
         "expected_points_per_series": (e_ep - s_ep) // period,
-        "clamped": clamped,
+        "period_adjustments": period_adjustments,
         "notes": notes,
     }
+
+
+def _period_adjustment_text(adj: dict[str, Any]) -> str:
+    """Render one structured ``period_adjustments`` entry as guidance prose."""
+    if adj.get("reason") == "retention":
+        return (
+            f"period_s raised from {adj['from']} to {adj['to']}: data this old "
+            f"is only retained at {adj['to']}s."
+        )
+    return (
+        f"period_s raised from {adj['from']} to {adj['to']} to keep <= "
+        f"{_MAX_POINTS} points per series; narrow the window for finer "
+        "resolution."
+    )
 
 
 def _validate_window_inputs(
@@ -835,6 +887,9 @@ def _load_from_alarm(
             ),
         },
         "originals": [],
+        # Id of the query the alarm actually evaluates (ThresholdMetricId, the
+        # single ReturnData=True entry, or the lone expression); None if unknown.
+        "evaluated_id": None,
         "metrics": [],
         "history": [name],
         "notes": list(resolve_guidance),
@@ -869,6 +924,7 @@ def _load_from_alarm(
             or "Average",
             **({"Unit": alarm["Unit"]} if alarm.get("Unit") else {}),
         }
+        out["evaluated_id"] = "alarm_metric"
         out["originals"].append(
             {
                 "Id": "alarm_metric",
@@ -899,7 +955,13 @@ def _load_from_alarm(
                 )
                 if k in m
             }
-            out["originals"].append({**q, "ReturnData": True})
+            # Keep the alarm's own ReturnData so the output shows which inputs
+            # the alarm returns; GetMetricData is sent ReturnData=True for every
+            # query separately (see _run_sweep) because we need the data back.
+            if "ReturnData" in m:
+                q["ReturnData"] = m["ReturnData"]
+            out["originals"].append(q)
+        out["evaluated_id"] = _evaluated_id(alarm)
     out["metrics"] = [
         t
         for q in out["originals"]
@@ -912,24 +974,55 @@ def _load_from_alarm(
     return out
 
 
+def _evaluated_id(alarm: dict[str, Any]) -> str | None:
+    """Return the Id of the ``Metrics[]`` entry a metric-math alarm evaluates.
+
+    Prefers ``ThresholdMetricId`` (anomaly-detection alarms), then the single
+    entry with ``ReturnData: True``, then the single expression entry.
+    """
+    metrics = [m for m in alarm.get("Metrics") or [] if isinstance(m, dict)]
+    ids = {m.get("Id") for m in metrics}
+    tid = alarm.get("ThresholdMetricId")
+    if tid and tid in ids:
+        return tid
+    returned = [m["Id"] for m in metrics if m.get("ReturnData") is True]
+    if len(returned) == 1:
+        return returned[0]
+    exprs = [m["Id"] for m in metrics if "Expression" in m and "Id" in m]
+    if len(exprs) == 1:
+        return exprs[0]
+    return None
+
+
 # ----------------------------------------------------------- step 2: history
 def _history(
-    call_op: CallFn, names: list[str], w: dict[str, Any], max_pages: int
+    call_op: CallFn,
+    names: list[str],
+    w: dict[str, Any],
+    max_pages: int,
+    composite: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
-    """Read alarm state transitions in the window (bounded NextToken paging)."""
+    """Read alarm state transitions in the window (bounded NextToken paging).
+
+    ``composite`` adds ``AlarmTypes=["CompositeAlarm"]``: DescribeAlarmHistory
+    only returns metric-alarm history unless composite types are requested.
+    """
     transitions: list[dict[str, Any]] = []
     warns: list[str] = []
     for name in names:
+        params: dict[str, Any] = {
+            "AlarmName": name,
+            "HistoryItemType": "StateUpdate",
+            "StartDate": w["start"],
+            "EndDate": w["end"],
+            "ScanBy": "TimestampAscending",
+        }
+        if composite:
+            params["AlarmTypes"] = ["CompositeAlarm"]
         items, done, err = _pages(
             call_op,
             "DescribeAlarmHistory",
-            {
-                "AlarmName": name,
-                "HistoryItemType": "StateUpdate",
-                "StartDate": w["start"],
-                "EndDate": w["end"],
-                "ScanBy": "TimestampAscending",
-            },
+            params,
             "AlarmHistoryItems",
             max_pages,
         )
@@ -1436,13 +1529,13 @@ def _unsupported_alarm_type(
         )
     return (
         detected,
-        f"looks like a {detected} alarm; alarm-metric-sweep supports standard "
+        f"looks like a {detected} alarm; inspect-alarm supports standard "
         "metric and metric-math alarms only in this version.",
     )
 
 
 # ------------------------------------------------------------------- the sweep
-def alarm_metric_sweep(
+def inspect_alarm(
     call_op: CallFn,
     alarm_name: str | None,
     *,
@@ -1498,7 +1591,7 @@ def alarm_metric_sweep(
     except Exception as exc:  # noqa: BLE001 - contract: never raise
         return err_result(
             SERVICE_ERROR,
-            f"alarm-metric-sweep internal error: {exc!r}",
+            f"inspect-alarm internal error: {exc!r}",
             guidance=[
                 "Unexpected response shape; retry once, then fall back to "
                 "cloudwatch:DescribeAlarms / get-metric-data by hand."
@@ -1526,7 +1619,7 @@ def _run_sweep(
     clock: Callable[[], float] = time.time,
     region: str | None = None,
 ) -> dict[str, Any]:
-    """Run the sweep body; wrapped by :func:`alarm_metric_sweep`'s never-raise boundary."""
+    """Run the sweep body; wrapped by :func:`inspect_alarm`'s never-raise boundary."""
     problems = _validate(
         alarm_name,
         stat,
@@ -1599,7 +1692,11 @@ def _run_sweep(
     )
     if isinstance(w, list):
         return invalid_input("; ".join(w), guidance=list(w))
-    guidance = [*w["clamped"], *w["notes"], *loaded["notes"]]
+    guidance = [
+        *(_period_adjustment_text(a) for a in w["period_adjustments"]),
+        *w["notes"],
+        *loaded["notes"],
+    ]
     originals: list[dict[str, Any]] = loaded["originals"]
     for q in originals:
         holder = (
@@ -1616,7 +1713,35 @@ def _run_sweep(
             holder["Period"] = w["min_period_s"]
 
     # 2. State history (bounded paging).
-    history, warnings = _history(call_op, loaded["history"], w, max_pages)
+    #    Skip the call when the alarm last changed state before the window
+    #    starts: no transition can fall inside it. Only the transition time
+    #    counts (StateUpdatedTimestamp also moves on reason-only updates).
+    transitioned = _dt(alarm.get("StateTransitionedTimestamp"))
+    if (
+        transitioned is not None
+        and transitioned.timestamp() < w["start_epoch"]
+    ):
+        history = {
+            "alarm_names": loaded["history"],
+            "transitions": [],
+            "count": 0,
+            "is_exhaustive": True,
+            "skipped": True,
+            "skipped_reason": (
+                "StateTransitionedTimestamp "
+                f"{_iso(transitioned.timestamp())} is before the window start "
+                f"{w['start']}; no state transitions fall in the window."
+            ),
+        }
+        warnings: list[str] = []
+    else:
+        history, warnings = _history(
+            call_op,
+            loaded["history"],
+            w,
+            max_pages,
+            composite="AlarmRule" in alarm,
+        )
 
     # 3. Enumerate sibling series; sweep metric siblings only for error-rate targets.
     texts = [
@@ -1650,7 +1775,14 @@ def _run_sweep(
     orig_res: dict[tuple[str, str], dict[str, Any]] = {}
     if originals:
         attempted += 1
-        orig_res, done, err = _fetch(call_op, originals, w, max_pages)
+        # Force ReturnData=True on every replayed query so GetMetricData
+        # returns each input; the output keeps the alarm's own ReturnData.
+        orig_res, done, err = _fetch(
+            call_op,
+            [{**q, "ReturnData": True} for q in originals],
+            w,
+            max_pages,
+        )
         complete &= done
         if err is not None:
             errors.append(err)
@@ -1731,6 +1863,11 @@ def _run_sweep(
                     "role": "expression"
                     if "Expression" in q
                     else "original_metric",
+                    **(
+                        {"evaluated": True}
+                        if q["Id"] == loaded.get("evaluated_id")
+                        else {}
+                    ),
                     "messages": r["messages"],
                     **_timeline(
                         r["timestamps"],
@@ -1885,20 +2022,20 @@ def _run_sweep(
 
 # ------------------------------------------------------------- CLI plumbing
 def register(event_handlers):
-    """Inject the ``alarm-metric-sweep`` verb into the cloudwatch command table."""
+    """Inject the ``inspect-alarm`` verb into the cloudwatch command table."""
     event_handlers.register(
         "building-command-table.cloudwatch", _inject_commands
     )
 
 
 def _inject_commands(command_table, session, **kwargs):
-    command_table["alarm-metric-sweep"] = AlarmMetricSweepCommand(session)
+    command_table["inspect-alarm"] = InspectAlarmCommand(session)
 
 
-class AlarmMetricSweepCommand(BasicCommand):
-    NAME = "alarm-metric-sweep"
+class InspectAlarmCommand(BasicCommand):
+    NAME = "inspect-alarm"
     # User-agent attribution for this customization's calls (mirrors ecs-deploy).
-    USER_AGENT_EXTRA = "md/customization#alarm-metric-sweep"
+    USER_AGENT_EXTRA = "md/customization#inspect-alarm"
     DESCRIPTION = (
         "Investigate a CloudWatch alarm in one read-only call: resolve it by "
         "exact name, read its state history, pull per-series timelines for the "
@@ -1930,9 +2067,9 @@ class AlarmMetricSweepCommand(BasicCommand):
     )
     EXAMPLES = (
         "To sweep an alarm over the last 3 hours::\n\n"
-        "  aws cloudwatch alarm-metric-sweep --alarm-name my-5xx-alarm\n\n"
+        "  aws cloudwatch inspect-alarm --alarm-name my-5xx-alarm\n\n"
         "To pin a dimension and bound output over an explicit window::\n\n"
-        "  aws cloudwatch alarm-metric-sweep --alarm-name my-5xx-alarm "
+        "  aws cloudwatch inspect-alarm --alarm-name my-5xx-alarm "
         "--start-time 2024-01-15T18:00:00Z --end-time 2024-01-15T21:00:00Z "
         "--pin-dimensions LoadBalancer --max-series 50 --max-datapoints 500\n"
     )
@@ -2068,7 +2205,7 @@ class AlarmMetricSweepCommand(BasicCommand):
         def call_op(operation, params):
             return call(client, operation, params)
 
-        result = alarm_metric_sweep(
+        result = inspect_alarm(
             call_op,
             parsed_args.alarm_name,
             start_time=parsed_args.start_time,

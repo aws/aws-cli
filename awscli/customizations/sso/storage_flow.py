@@ -6,11 +6,13 @@ import os
 import sys
 from dataclasses import dataclass, field
 
+from botocore.configloader import raw_config_parse
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
 )
+from botocore.exceptions import ConfigNotFound, ConfigParseError
 
 from awscli.customizations.configure import (
     get_section_header,
@@ -26,9 +28,11 @@ from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
+    config_sections,
     profile_config,
     profile_or_default,
     refuse_shadowed_sections,
+    session_writable,
     sso_group,
 )
 from awscli.customizations.credential_daemon.storage.values import (
@@ -203,6 +207,9 @@ class SSOStorageFlow:
         group the credential daemon signs in, so the command signs in with
         files as before. Fails before any prompt, write or browser when
         the sign-in can't go where it's decided."""
+        if sso_session is not None and not session_writable(sso_session):
+            # Such as aws sso login --sso-session 'a]b' (session_writable).
+            return None
         if sso_session is None and not _in_a_group(self.session, profile_name):
             # Such as a legacy profile, with sso_start_url and no
             # sso_session: files, as before, and its credential_storage
@@ -280,7 +287,7 @@ class SSOStorageFlow:
             for section, values in writes.sections.items():
                 self._write(section, values)
                 written.append(section)
-        except (ConfigurationError, OSError) as e:
+        except (ConfigurationError, ConfigParseError, OSError) as e:
             # No step runs: each one is for a write that worked. The
             # sign-in itself worked, and signing in again writes what's
             # missing.
@@ -325,16 +332,35 @@ class SSOStorageFlow:
         return out, err
 
     def _write(self, section, values):
-        if section.kind is SectionKind.SSO_SESSION:
-            header = get_section_header('sso-session', section.name)
-        else:
-            header = profile_to_section(section.name)
-        self._config_writer.update_config(
-            dict(values, __section__=header),
-            os.path.expanduser(
-                self.session.get_config_variable('config_file')
-            ),
+        path = os.path.expanduser(
+            self.session.get_config_variable('config_file')
         )
+        self._config_writer.update_config(
+            dict(values, __section__=_section_name(path, section)),
+            path,
+        )
+
+
+def _section_name(path, section):
+    # The section botocore reads, as written, so the writer updates it in
+    # place. For example, [profile "my p"] or [profile default] for a
+    # profile, or [sso-session "my s"]: written as aws configure names them,
+    # [profile 'my p'] or [default], the writer would add a section, and
+    # botocore would read only the new one. With more than one, it's the last,
+    # which botocore reads. The writer still matches a decoy such as
+    # [profile "dev"] above [profile dev] first, as with aws configure set. A
+    # section the file doesn't have yet gets the name aws configure gives
+    # it.
+    try:
+        config = raw_config_parse(path)
+    except ConfigNotFound:
+        config = {}
+    found = config_sections(config, section.kind, section.name)
+    if found:
+        return found[-1]
+    if section.kind is SectionKind.SSO_SESSION:
+        return get_section_header('sso-session', section.name)
+    return profile_to_section(section.name)
 
 
 def _in_a_group(session, profile_name):

@@ -25,6 +25,10 @@ from botocore.session import Session
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
+from awscli.customizations.credential_daemon.names import (
+    SSO_TAG,
+    tagged_credential_name,
+)
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
@@ -803,13 +807,12 @@ class TestPeers:
     def test_a_profile_whose_section_cant_be_written_is_left_out(
         self, fake, aws_dir, browser, file_login
     ):
-        # [profile dev]q] above [profile dev]: a write for dev could land
-        # in it, so neither is pointed.
+        # [profile dev]q]: the writer can't find its section, so it isn't
+        # pointed.
         write_config(
             aws_dir,
             '[profile dev]q]\nsso_session = acme\n'
             'sso_account_id = 333333333333\nsso_role_name = Q\n',
-            DEV,
             PROD,
             ACME,
             'credential_storage = daemon\n',
@@ -882,6 +885,96 @@ class TestPeers:
             "warning: credential_storage in profile 'dev' is ignored, "
             "because the profile uses sso-session 'acme'.\n"
         ) in capsys.readouterr().err
+
+
+class TestSectionsAsWritten:
+    """A sign-in writes to the sections botocore reads, as they're
+    written, rather than adding sections with the names aws configure
+    gives them."""
+
+    @pytest.mark.parametrize(
+        'header, name',
+        [('[profile "my p"]', 'my p'), ('[profile default]', 'default')],
+    )
+    def test_a_peer_is_pointed_in_place(
+        self, fake, aws_dir, browser, file_login, header, name
+    ):
+        peer = (
+            f'{header}\nsso_session = acme\n'
+            'sso_account_id = 222222222222\nsso_role_name = Admin\n'
+        )
+        write_config(aws_dir, DEV, peer, ACME)
+        _, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        config = read_config(aws_dir)
+        assert config.count('[') == 3
+        assert config.index('credential_daemon', config.index(header)) < (
+            config.index('[sso-session acme]')
+        )
+        profiles = cli_session().full_config['profiles']
+        assert profiles[name]['credential_daemon'] == 'sso.acme'
+        assert profiles[name]['sso_role_name'] == 'Admin'
+
+    def test_a_quoted_session_is_updated_in_place(
+        self, fake, aws_dir, browser, file_login
+    ):
+        write_config(
+            aws_dir,
+            DEV.replace('sso_session = acme', 'sso_session = my s'),
+            ACME.replace('[sso-session acme]', '[sso-session "my s"]'),
+        )
+        _, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        config = read_config(aws_dir)
+        assert config.count('[') == 2
+        assert config.rstrip().endswith('credential_storage = daemon')
+        full = cli_session().full_config
+        assert full['sso_sessions']['my s']['credential_storage'] == 'daemon'
+        assert full['profiles']['dev']['credential_daemon'] == (
+            tagged_credential_name(SSO_TAG, 'my s')
+        )
+
+    @skip_if_header_ends_at_first_bracket
+    @pytest.mark.parametrize(
+        'args',
+        [('--profile', 'dev'), ('--sso-session', 'a]b')],
+        ids=['profile', 'sso-session'],
+    )
+    def test_a_session_whose_name_has_a_bracket_uses_files(
+        self, fake, aws_dir, browser, file_login, args
+    ):
+        # The config writer finds a section by its header up to the first
+        # "]", so a write for [sso-session "a]b"] would add it again, and
+        # the file would no longer parse. The sign-in uses files, as
+        # before, without asking or writing.
+        write_config(
+            aws_dir,
+            DEV.replace('sso_session = acme', 'sso_session = a]b'),
+            ACME.replace('[sso-session acme]', '[sso-session "a]b"]'),
+        )
+        before = read_config(aws_dir)
+        ask, rc = sso_login(fake, args=args, answer=True)
+        assert rc == 0
+        ask.assert_not_called()
+        file_login.assert_called_once()
+        assert bootstraps(fake) == []
+        assert read_config(aws_dir) == before
+
+    def test_a_config_that_no_longer_parses_fails_the_write(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # Such as one edited while the browser was open: the sign-in
+        # worked, and the write says what it didn't save.
+        write_config(aws_dir, DEV, ACME)
+
+        def edit(*args, **kwargs):
+            with open(aws_dir / 'config', 'a') as f:
+                f.write('[profile dev]\n')
+
+        file_login.side_effect = edit
+        _, rc = sso_login(fake, answer=False)
+        assert rc == 1
+        assert 'Unable to parse config file' in capsys.readouterr().err
 
 
 class TestEmptyAllowedRoles:

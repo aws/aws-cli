@@ -697,8 +697,7 @@ class TestRefuseShadowedSections:
     [
         # A "]" in the name: the writer can't find its section.
         (('dev]q', 'prod'), ('prod',)),
-        # dev's header would match [profile dev]q] above it.
-        (('dev]q', 'dev'), ()),
+        (('dev]q', 'dev'), ('dev',)),
         (('dev', 'prod'), ('dev', 'prod')),
     ],
 )

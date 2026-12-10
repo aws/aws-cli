@@ -5,7 +5,11 @@
 import os
 from dataclasses import dataclass
 
-from botocore.configloader import load_config, raw_config_parse
+from botocore.configloader import (
+    build_profile_map,
+    load_config,
+    raw_config_parse,
+)
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     CREDENTIAL_LOCATION_KEYS,
@@ -73,9 +77,19 @@ def sso_group(config):
     # sso writes it, and aws sso login refuses a session that isn't there
     # before anything is decided. An empty value, or a dict (an indented
     # line after the key), is in no group, as upstream treats it.
-    if isinstance(name, str) and name.strip():
+    if isinstance(name, str) and name.strip() and session_writable(name):
         return SessionGroup(name)
     return None
+
+
+def session_writable(name):
+    """Whether the config writer can find ``[sso-session name]`` to update
+    it."""
+    # It finds a section by its header up to the first "]", so a write for
+    # [sso-session "a]b"] would add the section again, and the file would
+    # no longer parse. Such a session signs in with files, as before, like
+    # a peer such as [profile dev]q] (sso_peers).
+    return ']' not in name
 
 
 @dataclass(frozen=True)
@@ -193,12 +207,12 @@ def sso_peers(loaded_config, group, signer=None):
                 # keys still gets the note about its broken value.
                 broken_signer = (name, pointer.error)
             continue
-        if not _addressable(name, profiles):
+        if ']' in name:
             # The config writer finds a section by its header up to the
-            # first "]", so a write for [profile dev]q] would land in
-            # [profile dev], and one for [profile dev] could land in
-            # [profile dev]q] above it. Such a profile is left out of the
-            # group's sign-in: no pointer, no role, not listed.
+            # first "]", so it can't find [profile dev]q]: a write for it
+            # would land in [profile dev], or in a new section. Such a
+            # profile is left out of the group's sign-in: no pointer, no
+            # role, not listed.
             continue
         pointer = credential_daemon_name(name, loaded_config)
         if pointer.error is not None:
@@ -237,12 +251,17 @@ def _reads_token(config):
     return is_sso_profile_without_role(config) and 'role_arn' not in config
 
 
-def _addressable(name, profiles_config):
-    """Whether the config writer can write profile ``name``'s section and
-    no other."""
-    if ']' in name:
-        return False
-    return not any(other.startswith(f'{name}]') for other in profiles_config)
+def config_sections(config, kind, name):
+    """The section names in ``config`` (the config file as
+    ``raw_config_parse`` reads it) that botocore reads as ``name``'s
+    section of ``kind`` (``SectionKind``), in file order, such as
+    ``['profile "my p"']`` for profile 'my p'."""
+    key = 'sso_sessions' if kind is SectionKind.SSO_SESSION else 'profiles'
+    return [
+        section
+        for section in config
+        if name in build_profile_map({section: {}})[key]
+    ]
 
 
 def _can_use_group_credential(config):

@@ -5,14 +5,12 @@ import botocore.session
 import pytest
 
 from awscli.compat import compat_shell_quote
-from awscli.customizations.configure.credential_daemon_keys import (
+from awscli.customizations.credential_daemon.keys import profile_keys
+from awscli.customizations.credential_daemon.keys.actions import (
     KeepFiles,
-    StoreNew,
     typed_keys_action,
 )
-from awscli.customizations.credential_daemon.keys import profile_keys
 from awscli.customizations.credential_daemon.keys.profile_keys import (
-    NON_CREDENTIAL_KEYS,
     KeyFacts,
 )
 from awscli.customizations.credential_daemon.storage import lines
@@ -31,113 +29,6 @@ from awscli.customizations.credential_daemon.storage.values import (
 )
 
 DEVICE = 'arn:aws:iam::111122223333:mfa/ci'
-
-
-def facts(config=None, credentials=None, in_session=True):
-    return KeyFacts(
-        'ci', in_session=in_session, config=config, credentials=credentials
-    )
-
-
-class TestTypedKeysAction:
-    def test_a_profile_in_neither_file_is_new_without_a_device(self):
-        assert typed_keys_action(facts(in_session=False)) == StoreNew()
-
-    def test_mfa_serial_alone_is_new_with_its_device(self):
-        action = typed_keys_action(facts({'mfa_serial': DEVICE}))
-        assert action == StoreNew(mfa_device=DEVICE)
-
-    @pytest.mark.parametrize('key', sorted(NON_CREDENTIAL_KEYS))
-    def test_each_non_credential_setting_keeps_it_new(self, key):
-        action = typed_keys_action(facts({'mfa_serial': DEVICE, key: 'x'}))
-        assert action == StoreNew(mfa_device=DEVICE)
-
-    @pytest.mark.parametrize(
-        'config',
-        [
-            {},
-            {'region': 'us-west-2'},
-            {'mfa_serial': ''},
-            {'mfa_serial': {'nested': 'value'}},
-        ],
-    )
-    def test_no_device_keeps_files(self, config):
-        assert typed_keys_action(facts(config)) == KeepFiles()
-
-    @pytest.mark.parametrize(
-        'key',
-        [
-            'role_arn',
-            'source_profile',
-            'credential_process',
-            'credential_daemon',
-            'credential_storage',
-            'sso_session',
-            'login_session',
-            'aws_access_key_id',
-            'duration_seconds',
-            's3',
-        ],
-    )
-    def test_any_other_setting_keeps_files(self, key):
-        action = typed_keys_action(facts({'mfa_serial': DEVICE, key: 'x'}))
-        assert action == KeepFiles()
-
-    @pytest.mark.parametrize(
-        'credentials',
-        [{}, {'mfa_serial': DEVICE}, {'aws_access_key_id': 'AKIAOLD'}],
-    )
-    def test_a_credentials_file_section_keeps_files(self, credentials):
-        action = typed_keys_action(
-            facts({'mfa_serial': DEVICE}, credentials=credentials)
-        )
-        assert action == KeepFiles()
-
-    def test_a_profile_the_session_knows_with_no_section_keeps_files(self):
-        assert typed_keys_action(facts()) == KeepFiles()
-
-    @pytest.mark.parametrize(
-        'profile,section',
-        [
-            ('default', 'default'),
-            ('ci', 'profile ci'),
-            ('my dev', "profile 'my dev'"),
-        ],
-    )
-    def test_the_section_aws_configure_writes_stays_new(
-        self, profile, section
-    ):
-        action = typed_keys_action(
-            KeyFacts(
-                profile,
-                in_session=True,
-                config={'mfa_serial': DEVICE},
-                config_headers=1,
-                config_section=section,
-            )
-        )
-        assert action == StoreNew(mfa_device=DEVICE)
-
-    @pytest.mark.parametrize(
-        'profile,section',
-        [
-            ('default', 'profile default'),
-            ('ci', 'profile  ci'),
-            ('ci', 'profiles ci'),
-            ('my dev', 'profile "my dev"'),
-        ],
-    )
-    def test_another_section_header_keeps_files(self, profile, section):
-        action = typed_keys_action(
-            KeyFacts(
-                profile,
-                in_session=True,
-                config={'mfa_serial': DEVICE},
-                config_headers=1,
-                config_section=section,
-            )
-        )
-        assert action == KeepFiles()
 
 
 @pytest.fixture

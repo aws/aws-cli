@@ -23,7 +23,7 @@ from botocore.session import Session
 
 from awscli.customizations.configure.configure import ConfigureCommand
 from awscli.customizations.configure.credential_daemon_keys import (
-    NewProfileKeys,
+    TypedKeys,
 )
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.client import (
@@ -106,7 +106,7 @@ def configure(
     command = ConfigureCommand(
         session,
         prompter=Prompter(**values),
-        keys=NewProfileKeys(session, storage=storage, client=client),
+        keys=TypedKeys(session, storage=storage, client=client),
     )
     with mock.patch(
         'awscli.customizations.configure.configure.maybe_prompt_agent_toolkit'

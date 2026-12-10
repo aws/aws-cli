@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 import pytest
 
 from awscli.customizations.cloudwatch_inspect_alarm import (
+    _anchor,
     _composite_children,
     _window,
     inspect_alarm,
@@ -137,10 +138,10 @@ def _run(call, alarm_name="cpu-high", **kwargs):
     # Deterministic window so period/time-window math is stable in assertions.
     kwargs.setdefault("start_time", "2023-11-14T18:00:00Z")
     kwargs.setdefault("end_time", "2023-11-14T21:00:00Z")
-    # Dimension/sibling enumeration is now opt-in; most existing cases exercise
-    # it, so default it on here. New default-behaviour tests call
-    # inspect_alarm directly (or pass fan_out=False) to assert the default.
-    kwargs.setdefault("fan_out", True)
+    # Related-metric enumeration is opt-in; most existing cases exercise it, so
+    # default it on here. Default-behaviour tests call inspect_alarm directly
+    # (or pass include_related_metrics=False) to assert the default.
+    kwargs.setdefault("include_related_metrics", True)
     return inspect_alarm(call, alarm_name, **kwargs)
 
 
@@ -324,7 +325,7 @@ def test_composite_alarm_has_no_metrics_lists_children():
     assert result["ok"] is True
     assert result["value"]["target"]["kind"] == "composite_alarm"
     assert result["value"]["target"]["child_alarms"] == ["child-a", "child-b"]
-    assert result["value"]["series"] == []
+    assert result["value"]["related_metrics"] == []
     assert "GetMetricData" not in call.ops()
 
 
@@ -366,7 +367,7 @@ def test_per_series_datapoint_cap_truncates_and_reports():
                 {
                     "Namespace": "AWS/EC2",
                     "MetricName": "CPUUtilization",
-                    "Dimensions": [{"Name": "InstanceId", "Value": "i-1"}],
+                    "Dimensions": [{"Name": "InstanceId", "Value": "i-2"}],
                 }
             ]
         ),
@@ -375,7 +376,7 @@ def test_per_series_datapoint_cap_truncates_and_reports():
     call.queue("GetMetricData", _metric_data([_series("alarm_metric", many)]))
     call.queue("GetMetricData", _metric_data([_series("zs0", many)]))
     result = _run(call, period_s=300, max_datapoints=5)
-    series = result["value"]["series"][0]
+    series = result["value"]["related_metrics"][0]
     assert len(series["datapoints"]) == 5
     assert series["datapoints_truncated"] is True
     assert result["is_exhaustive"] is False
@@ -389,7 +390,8 @@ def test_total_output_cap_drops_later_datapoint_arrays():
     call = ScriptedCW()
     call.queue("DescribeAlarms", _describe(metric=[_metric_alarm()]))
     call.queue("DescribeAlarmHistory", _history())
-    # Two sibling series under the same dimension-name set.
+    # Two sibling series under the same dimension-name set (the alarm's own
+    # i-1 is in original_queries, not related_metrics).
     call.queue(
         "ListMetrics",
         _list_metrics(
@@ -397,12 +399,12 @@ def test_total_output_cap_drops_later_datapoint_arrays():
                 {
                     "Namespace": "AWS/EC2",
                     "MetricName": "CPUUtilization",
-                    "Dimensions": [{"Name": "InstanceId", "Value": "i-1"}],
+                    "Dimensions": [{"Name": "InstanceId", "Value": "i-2"}],
                 },
                 {
                     "Namespace": "AWS/EC2",
                     "MetricName": "CPUUtilization",
-                    "Dimensions": [{"Name": "InstanceId", "Value": "i-2"}],
+                    "Dimensions": [{"Name": "InstanceId", "Value": "i-3"}],
                 },
             ]
         ),
@@ -416,7 +418,7 @@ def test_total_output_cap_drops_later_datapoint_arrays():
     # Budget only allows the first series' datapoints in full; the next series
     # straddles the boundary and keeps only its most-recent point (tail).
     result = _run(call, max_total_datapoints=5)
-    series = result["value"]["series"]
+    series = result["value"]["related_metrics"]
     assert "datapoints" in series[0]
     assert len(series[0]["datapoints"]) == 4
     assert series[-1]["datapoints_truncated"] is True
@@ -436,7 +438,7 @@ def test_no_datapoints_flag_omits_arrays_but_keeps_summary():
                 {
                     "Namespace": "AWS/EC2",
                     "MetricName": "CPUUtilization",
-                    "Dimensions": [{"Name": "InstanceId", "Value": "i-1"}],
+                    "Dimensions": [{"Name": "InstanceId", "Value": "i-2"}],
                 }
             ]
         ),
@@ -446,7 +448,7 @@ def test_no_datapoints_flag_omits_arrays_but_keeps_summary():
     )
     call.queue("GetMetricData", _metric_data([_series("zs0", [1.0, 2.0])]))
     result = _run(call, include_datapoints=False)
-    series = result["value"]["series"][0]
+    series = result["value"]["related_metrics"][0]
     assert "datapoints" not in series
     assert series["datapoint_count"] == 2  # summary stats preserved
 
@@ -560,8 +562,9 @@ def test_error_rate_alarm_sweeps_sibling_metrics():
     assert result["value"]["enumeration"]["sibling_metric_names"] == [
         "RequestCount"
     ]
-    roles = {s["role"] for s in result["value"]["series"]}
-    assert "metric_sibling" in roles
+    roles = {s["role"] for s in result["value"]["related_metrics"]}
+    # The alarm's own metric is in original_queries, never re-fetched.
+    assert roles == {"metric_sibling"}
     assert call.ops().count("ListMetrics") == 2
 
 
@@ -728,7 +731,6 @@ def test_timeline_reports_gaps_zero_peak_and_trailing():
     call.queue(
         "GetMetricData", _metric_data([_series_iso("alarm_metric", pts)])
     )
-    call.queue("GetMetricData", _metric_data([_series_iso("zs0", pts)]))
     result = inspect_alarm(
         call,
         "cpu-high",
@@ -737,7 +739,10 @@ def test_timeline_reports_gaps_zero_peak_and_trailing():
         period_s=300,
         clock=lambda: 1_700_030_000.0,
     )
-    series = result["value"]["series"][0]
+    # Without --include-related-metrics the alarm's data is only in
+    # original_queries, and the summary still covers it.
+    assert result["value"]["related_metrics"] == []
+    series = result["value"]["original_queries"][0]
     assert series["datapoint_count"] == 3
     assert series["zero_count"] == 1
     assert series["max"] == 99.0
@@ -798,14 +803,15 @@ def test_max_series_cap_drops_and_marks_partial():
                     "MetricName": "CPUUtilization",
                     "Dimensions": [{"Name": "InstanceId", "Value": f"i-{n}"}],
                 }
-                for n in range(3)
+                # i-1 is the alarm's own metric; i-0, i-2, i-3 are siblings.
+                for n in range(4)
             ]
         ),
     )
     call.queue("GetMetricData", _metric_data([_series("alarm_metric", [1.0])]))
     call.queue("GetMetricData", _metric_data([_series("zs0", [1.0])]))
     result = _run(call, max_series=1)
-    assert len(result["value"]["series"]) == 1
+    assert len(result["value"]["related_metrics"]) == 1
     assert result["value"]["enumeration"]["series_dropped"] == 2
     assert result["is_exhaustive"] is False
     assert any("max-series" in g for g in result["guidance"])
@@ -851,7 +857,6 @@ def _anchored_run(alarm, clock=1_700_030_000.0):
     call.queue("DescribeAlarms", _describe(metric=[alarm]))
     call.queue("DescribeAlarmHistory", _history())
     call.queue("GetMetricData", _metric_data([_series("alarm_metric", [1.0])]))
-    call.queue("GetMetricData", _metric_data([_series("zs0", [1.0])]))
     return inspect_alarm(call, alarm["AlarmName"], clock=_fixed_clock(clock))
 
 
@@ -936,16 +941,124 @@ def test_insufficient_data_alarm_anchors_window_end_to_now():
     assert result["value"]["window"]["end"].startswith("2023-11-15")
 
 
-# --------------------------------------------- ITEM 2: pin by default / fan-out
+def _ratio_math_alarm():
+    """``e1 = 100 * m1 / m2`` at 60s, 3 evaluation periods, no top-level Period."""
+
+    def mq(id_, name):
+        return {
+            "Id": id_,
+            "MetricStat": {
+                "Metric": {
+                    "Namespace": "AWS/ApplicationELB",
+                    "MetricName": name,
+                    "Dimensions": [{"Name": "LoadBalancer", "Value": "app/x"}],
+                },
+                "Period": 60,
+                "Stat": "Sum",
+            },
+            "ReturnData": False,
+        }
+
+    return {
+        "AlarmName": "ratio-alarm",
+        "AlarmArn": "arn:aws:cloudwatch:us-east-1:1:alarm:ratio-alarm",
+        "StateValue": "OK",
+        "StateTransitionedTimestamp": "2023-11-14T20:00:00Z",
+        "EvaluationPeriods": 3,
+        "Metrics": [
+            mq("m1", "HTTPCode_Target_5XX_Count"),
+            mq("m2", "RequestCount"),
+            {
+                "Id": "e1",
+                "Expression": "100 * m1 / m2",
+                "Label": "ratio",
+                "ReturnData": True,
+            },
+        ],
+    }
 
 
-def test_pinned_dimensions_by_default_no_fan_out():
+def test_anchor_reads_period_from_metrics_for_metric_math_alarm():
+    anchor = _anchor(_ratio_math_alarm(), None)
+    # (3 + ceil(240 / 60) + 1) * 60 = 480s, not the 300s fallback.
+    assert anchor["period"] == 60
+    assert anchor["lookback_s"] == 480
+
+
+def test_anchor_reads_period_from_expression_entry():
+    alarm = _ratio_math_alarm()
+    # Only the expression carries a period: it is still used.
+    for m in alarm["Metrics"]:
+        m.pop("MetricStat", None)
+    alarm["Metrics"][2]["Period"] = 120
+    anchor = _anchor(alarm, None)
+    assert anchor["period"] == 120
+    assert anchor["lookback_s"] == (3 + 2 + 1) * 120
+
+
+def test_anchor_falls_back_to_300_without_any_period():
+    alarm = {"StateValue": "OK", "EvaluationPeriods": 3, "Metrics": [{}]}
+    anchor = _anchor(alarm, None)
+    assert anchor["period"] == 300
+    assert anchor["lookback_s"] is None
+
+
+def test_metric_math_alarm_window_and_series_use_metrics_period():
+    call = ScriptedCW()
+    call.queue("DescribeAlarms", _describe(metric=[_ratio_math_alarm()]))
+    call.queue("DescribeAlarmHistory", _history())
+    sibling = _lm_entry(
+        "HTTPCode_ELB_5XX_Count", [{"Name": "LoadBalancer", "Value": "app/x"}]
+    )
+    # Dimension enumeration for m1 and m2, then the error-rate sibling scan.
+    call.queue("ListMetrics", _list_metrics([]))
+    call.queue("ListMetrics", _list_metrics([]))
+    call.queue("ListMetrics", _list_metrics([sibling]))
+    call.queue(
+        "GetMetricData",
+        _metric_data(
+            [
+                _series("m1", [1.0], period=60),
+                _series("m2", [100.0], period=60),
+                _series("e1", [1.0], period=60),
+            ]
+        ),
+    )
+    call.queue(
+        "GetMetricData", _metric_data([_series("zs0", [1.0], period=60)])
+    )
+    result = inspect_alarm(
+        call,
+        "ratio-alarm",
+        clock=_fixed_clock(),
+        include_related_metrics=True,
+    )
+    assert result["ok"] is True
+    window = result["value"]["window"]
+    # Look-back from the 20:00 transition = 480s at the Metrics[] period.
+    assert window["period_s"] == 60
+    assert window["end"] == "2023-11-14T20:00:00Z"
+    assert window["start"] == "2023-11-14T19:52:00Z"
+    # The related-metric query is issued at the same 60s period.
+    gmd = [p for op, p in call.calls if op == "GetMetricData"]
+    assert len(gmd) == 2
+    assert {
+        q["MetricStat"]["Period"] for q in gmd[1]["MetricDataQueries"]
+    } == {60}
+    (related,) = result["value"]["related_metrics"]
+    assert related["metric_name"] == "HTTPCode_ELB_5XX_Count"
+    assert related["role"] == "metric_sibling"
+
+
+# ------------------------- ITEM 2: pin by default / --include-related-metrics
+
+
+def test_pinned_dimensions_by_default_no_related_metrics():
     call = ScriptedCW()
     call.queue("DescribeAlarms", _describe(metric=[_metric_alarm()]))
     call.queue("DescribeAlarmHistory", _history())
     call.queue("GetMetricData", _metric_data([_series("alarm_metric", [1.0])]))
-    call.queue("GetMetricData", _metric_data([_series("zs0", [1.0])]))
-    # fan_out omitted -> default (no enumeration).
+    # include_related_metrics omitted -> default (no enumeration).
     result = inspect_alarm(
         call,
         "cpu-high",
@@ -954,14 +1067,18 @@ def test_pinned_dimensions_by_default_no_fan_out():
         clock=_fixed_clock(),
     )
     assert result["ok"] is True
-    assert "ListMetrics" not in call.ops()  # no fan-out
-    series = result["value"]["series"]
-    assert len(series) == 1
-    assert series[0]["role"] == "target"
-    assert series[0]["dimensions"] == [{"Name": "InstanceId", "Value": "i-1"}]
+    assert "ListMetrics" not in call.ops()  # no enumeration
+    # The alarm's metric is fetched once (original_queries), not twice.
+    assert call.ops().count("GetMetricData") == 1
+    assert result["value"]["related_metrics"] == []
+    (orig,) = result["value"]["original_queries"]
+    assert orig["query"]["MetricStat"]["Metric"]["Dimensions"] == [
+        {"Name": "InstanceId", "Value": "i-1"}
+    ]
+    assert result["value"]["summary"]["series_with_data"] == 1
 
 
-def test_fan_out_flag_enables_enumeration():
+def test_include_related_metrics_flag_fetches_only_siblings():
     call = ScriptedCW()
     call.queue("DescribeAlarms", _describe(metric=[_metric_alarm()]))
     call.queue("DescribeAlarmHistory", _history())
@@ -993,14 +1110,22 @@ def test_fan_out_flag_enables_enumeration():
         start_time="2023-11-14T18:00:00Z",
         end_time="2023-11-14T21:00:00Z",
         clock=_fixed_clock(),
-        fan_out=True,
+        include_related_metrics=True,
     )
     assert result["ok"] is True
     assert "ListMetrics" in call.ops()
-    assert len(result["value"]["series"]) == 2
-    assert "dimension_sibling" in {
-        s["role"] for s in result["value"]["series"]
-    }
+    related = result["value"]["related_metrics"]
+    # Only the sibling i-2; the alarm's own i-1 stays in original_queries.
+    assert len(related) == 1
+    assert related[0]["role"] == "dimension_sibling"
+    assert related[0]["dimensions"] == [{"Name": "InstanceId", "Value": "i-2"}]
+    gmd = [p for op, p in call.calls if op == "GetMetricData"]
+    assert len(gmd) == 2
+    sibling_dims = [
+        q["MetricStat"]["Metric"]["Dimensions"]
+        for q in gmd[1]["MetricDataQueries"]
+    ]
+    assert sibling_dims == [[{"Name": "InstanceId", "Value": "i-2"}]]
 
 
 # --------------------------------------------- ITEM 4: unsupported alarm types
@@ -1142,7 +1267,7 @@ def test_account_id_preserved_in_get_metric_data():
                 {
                     "Namespace": "AWS/EC2",
                     "MetricName": "CPUUtilization",
-                    "Dimensions": [{"Name": "InstanceId", "Value": "i-1"}],
+                    "Dimensions": [{"Name": "InstanceId", "Value": "i-2"}],
                 }
             ]
         ),
@@ -1154,7 +1279,7 @@ def test_account_id_preserved_in_get_metric_data():
     gmd = [params for op, params in call.calls if op == "GetMetricData"]
     # Replay (original) query carries the alarm's AccountId...
     assert gmd[0]["MetricDataQueries"][0]["AccountId"] == "222233334444"
-    # ...and so does the enumerated series query.
+    # ...and so does the related-metric query.
     assert gmd[1]["MetricDataQueries"][0]["AccountId"] == "222233334444"
 
 
@@ -1172,7 +1297,7 @@ def test_per_series_truncation_keeps_tail_newest():
                 {
                     "Namespace": "AWS/EC2",
                     "MetricName": "CPUUtilization",
-                    "Dimensions": [{"Name": "InstanceId", "Value": "i-1"}],
+                    "Dimensions": [{"Name": "InstanceId", "Value": "i-2"}],
                 }
             ]
         ),
@@ -1181,7 +1306,7 @@ def test_per_series_truncation_keeps_tail_newest():
     call.queue("GetMetricData", _metric_data([_series("alarm_metric", many)]))
     call.queue("GetMetricData", _metric_data([_series("zs0", many)]))
     result = _run(call, period_s=300, max_datapoints=5)
-    dps = result["value"]["series"][0]["datapoints"]
+    dps = result["value"]["related_metrics"][0]["datapoints"]
     assert len(dps) == 5
     # Tail (most recent) kept, not the head.
     assert [v for _, v in dps] == [7.0, 8.0, 9.0, 10.0, 11.0]
@@ -1321,7 +1446,7 @@ def _run_math(alarm):
         "GetMetricData",
         _metric_data([_series("m1", [50.0]), _series("e1", [0.5])]),
     )
-    result = _run(call, alarm_name="math-alarm", fan_out=False)
+    result = _run(call, alarm_name="math-alarm", include_related_metrics=False)
     assert result["ok"] is True
     return call, result
 
@@ -1354,7 +1479,7 @@ def test_single_metric_alarm_query_is_evaluated():
     call = ScriptedCW()
     call.queue("DescribeAlarms", _describe(metric=[_metric_alarm()]))
     call.queue("DescribeAlarmHistory", _history())
-    result = _run(call, fan_out=False)
+    result = _run(call, include_related_metrics=False)
     (orig,) = result["value"]["original_queries"]
     assert orig["evaluated"] is True
 
@@ -1381,7 +1506,7 @@ def test_metric_alarm_history_omits_alarm_types():
     call = ScriptedCW()
     call.queue("DescribeAlarms", _describe(metric=[_metric_alarm()]))
     call.queue("DescribeAlarmHistory", _history())
-    _run(call, fan_out=False)
+    _run(call, include_related_metrics=False)
     params = next(p for op, p in call.calls if op == "DescribeAlarmHistory")
     assert "AlarmTypes" not in params
 
@@ -1391,7 +1516,7 @@ def test_history_skipped_when_last_transition_precedes_window():
     alarm = _metric_alarm()
     alarm["StateTransitionedTimestamp"] = "2023-11-01T00:00:00Z"
     call.queue("DescribeAlarms", _describe(metric=[alarm]))
-    result = _run(call, fan_out=False)
+    result = _run(call, include_related_metrics=False)
     assert result["ok"] is True
     assert "DescribeAlarmHistory" not in call.ops()
     history = result["value"]["state_history"]
@@ -1410,5 +1535,5 @@ def test_history_not_skipped_on_state_updated_timestamp_alone():
     alarm["StateUpdatedTimestamp"] = "2023-11-01T00:00:00Z"
     call.queue("DescribeAlarms", _describe(metric=[alarm]))
     call.queue("DescribeAlarmHistory", _history())
-    _run(call, fan_out=False)
+    _run(call, include_related_metrics=False)
     assert "DescribeAlarmHistory" in call.ops()

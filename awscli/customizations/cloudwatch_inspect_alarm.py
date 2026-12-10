@@ -16,8 +16,10 @@ Replaces the hand-rolled ``describe-alarms -> describe-alarm-history -> list-met
 -> get-metric-data`` chain that callers otherwise assemble by hand. A single
 read-only verb resolves the alarm, reads its state history, pulls per-series
 timelines for the alarm's own metric(s) on a period-aligned grid, and -- with
-``--fan-out`` -- also enumerates every series that shares the alarm metric's
-dimension-name set (plus error-rate siblings).
+``--include-related-metrics`` -- also enumerates every related series that
+shares the alarm metric's dimension-name set (plus error-rate siblings),
+returned as ``related_metrics``. The alarm's own data is always in
+``original_queries`` and is never fetched twice.
 
 This command returns a result object from every call and never raises; it keeps
 an "errors as data" control flow via the shared
@@ -41,7 +43,7 @@ Behaviour contract:
   aligned to the period, which is raised for retention and the
   1,440-points-per-series budget.
   Every adjustment is reported in ``guidance``.
-* **Output capping** -- series are capped by ``--max-series`` and per-series
+* **Output capping** -- related metrics are capped by ``--max-series`` and per-series
   datapoints by ``--max-datapoints`` (keeping the most recent points); a global
   ``--max-total-datapoints`` budget trims later datapoint arrays to the most
   recent points that still fit, then drops the rest (keeping their summaries) so
@@ -784,6 +786,13 @@ def _validate_window_inputs(
     return errs
 
 
+def _positive_int(v: Any) -> int | None:
+    """Return ``v`` when it is a positive (non-bool) int, else ``None``."""
+    return (
+        v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
+    )
+
+
 def _anchor(alarm: dict[str, Any], period_s: Any) -> dict[str, Any]:
     """Derive the default window anchor, look-back and period from the alarm.
 
@@ -802,6 +811,12 @@ def _anchor(alarm: dict[str, Any], period_s: Any) -> dict[str, Any]:
       Period`` seconds, or ``None`` when the alarm carries neither.
     * ``period`` -- the explicit ``period_s`` when given, else the alarm's own
       ``Period``, else 300s.
+
+    Metric-math alarms carry no top-level ``Period`` (PutMetricAlarm rejects
+    ``Period`` together with ``Metrics``); their period lives on the
+    ``Metrics[]`` entries instead (``MetricStat.Period`` on metric queries,
+    ``Period`` on expression queries). CloudWatch requires every query in an
+    alarm to share one period, so the first entry that carries one is used.
     """
     state = alarm.get("StateValue")
     anchor_end: float | None = None
@@ -812,12 +827,18 @@ def _anchor(alarm: dict[str, Any], period_s: Any) -> dict[str, Any]:
             if ts is not None:
                 anchor_end, anchor_field = ts.timestamp(), field
                 break
-    ap = alarm.get("Period")
-    alarm_period = (
-        ap
-        if isinstance(ap, int) and not isinstance(ap, bool) and ap > 0
-        else None
-    )
+    alarm_period = _positive_int(alarm.get("Period"))
+    if alarm_period is None:
+        # Metric-math alarm: read the shared period from Metrics[].
+        for m in alarm.get("Metrics") or []:
+            if not isinstance(m, dict):
+                continue
+            ms = m.get("MetricStat")
+            alarm_period = _positive_int(
+                ms.get("Period") if isinstance(ms, dict) else None
+            ) or _positive_int(m.get("Period"))
+            if alarm_period is not None:
+                break
     ep = alarm.get("EvaluationPeriods")
     lookback_s = (
         (ep + math.ceil(240 / alarm_period) + 1) * alarm_period
@@ -1114,11 +1135,16 @@ def _enumerate(
     max_series: int,
     max_pages: int,
 ) -> dict[str, Any]:
-    """Enumerate every series sharing each target's dimension-name set.
+    """Enumerate every related series sharing each target's dimension-name set.
 
     ``pins`` are dimension names kept at their target value while the rest are
     wildcarded, so the ListMetrics filter finds sibling dimension values. For an
     error-rate target the sibling status-code/success metrics are added too.
+
+    Only siblings (``dimension_sibling`` / ``metric_sibling``) are returned: the
+    alarm's own metric is already fetched as part of ``original_queries``, so
+    the targets are marked seen (to keep ListMetrics echoes of them out) but
+    never re-emitted.
     """
     specs: list[dict[str, Any]] = []
     seen: set[tuple[Any, ...]] = set()
@@ -1130,13 +1156,16 @@ def _enumerate(
     ] = {}
     complete = True
 
-    def add(s: dict[str, Any]) -> None:
-        k = (
+    def key(s: dict[str, Any]) -> tuple[Any, ...]:
+        return (
             s["namespace"],
             s["metric_name"],
             tuple((d["Name"], d["Value"]) for d in s["dimensions"]),
             s["stat"],
         )
+
+    def add(s: dict[str, Any]) -> None:
+        k = key(s)
         if k not in seen:
             seen.add(k)
             specs.append(s)
@@ -1149,17 +1178,20 @@ def _enumerate(
             )
         return cache[ck]
 
-    # The target series themselves always come first.
+    # The target series are already in original_queries: mark them seen so a
+    # ListMetrics echo of the alarm's own dimensions is not fetched again.
     for t in targets:
-        add(
-            _spec(
-                t["namespace"],
-                t["metric_name"],
-                t["dimensions"],
-                stat or t["stat"],
-                t["unit"],
-                "target",
-                t.get("account_id"),
+        seen.add(
+            key(
+                _spec(
+                    t["namespace"],
+                    t["metric_name"],
+                    t["dimensions"],
+                    stat or t["stat"],
+                    t["unit"],
+                    "target",
+                    t.get("account_id"),
+                )
             )
         )
     for t in targets:
@@ -1274,16 +1306,18 @@ def _enumerate(
                             "metric_sibling",
                         )
                     )
-    # Cap the series count last (siblings dropped first via list order).
+    # Cap the related-metric count last (metric siblings dropped first via
+    # list order, after dimension siblings).
     dropped = max(0, len(specs) - max_series)
     if dropped:
         complete = False
         guidance.append(
-            f"{dropped} series dropped by max_series={max_series} (siblings "
-            "last); raise --max-series or pin a dimension with --pin-dimensions."
+            f"{dropped} related metrics dropped by max_series={max_series} "
+            "(metric siblings last); raise --max-series or pin a dimension "
+            "with --pin-dimensions."
         )
     return {
-        "series": specs[:max_series],
+        "related_metrics": specs[:max_series],
         "complete": complete,
         "warnings": warns,
         "guidance": guidance,
@@ -1296,45 +1330,15 @@ def _enumerate(
     }
 
 
-def _target_only_series(
-    targets: list[dict[str, Any]], stat: str | None, max_series: int
-) -> dict[str, Any]:
-    """Build series for the alarm's own dimensions only (no ListMetrics fan-out).
+def _target_only_series(targets: list[dict[str, Any]]) -> dict[str, Any]:
+    """Build the enumeration report for the alarm's own dimensions only.
 
-    The default when ``--fan-out`` is off: every dimension stays pinned to the
-    alarm's value, so the result is exactly the alarm's own metric(s). Shaped
+    The default when ``--include-related-metrics`` is off: every dimension
+    stays pinned to the alarm's value and there is no ListMetrics enumeration.
+    The alarm's own metric data is already fetched as ``original_queries``, so
+    no related metrics are returned (and nothing is fetched twice). Shaped
     like :func:`_enumerate`'s return so the caller is agnostic to which ran.
     """
-    specs: list[dict[str, Any]] = []
-    seen: set[tuple[Any, ...]] = set()
-    for t in targets:
-        s = _spec(
-            t["namespace"],
-            t["metric_name"],
-            t["dimensions"],
-            stat or t["stat"],
-            t["unit"],
-            "target",
-            t.get("account_id"),
-        )
-        k = (
-            s["namespace"],
-            s["metric_name"],
-            tuple((d["Name"], d["Value"]) for d in s["dimensions"]),
-            s["stat"],
-        )
-        if k not in seen:
-            seen.add(k)
-            specs.append(s)
-    dropped = max(0, len(specs) - max_series)
-    guidance = (
-        [
-            f"{dropped} series dropped by max_series={max_series}; raise "
-            "--max-series."
-        ]
-        if dropped
-        else []
-    )
     report = [
         {
             "namespace": t["namespace"],
@@ -1350,15 +1354,15 @@ def _target_only_series(
         for t in targets
     ]
     return {
-        "series": specs[:max_series],
-        "complete": dropped == 0,
+        "related_metrics": [],
+        "complete": True,
         "warnings": [],
-        "guidance": guidance,
+        "guidance": [],
         "report": {
             "metrics": report,
             "sibling_metric_names": [],
-            "series_enumerated": len(specs),
-            "series_dropped": dropped,
+            "series_enumerated": 0,
+            "series_dropped": 0,
         },
     }
 
@@ -1544,7 +1548,7 @@ def inspect_alarm(
     period_s: int | None = None,
     stat: str | None = None,
     pin_dimensions: list[str] | None = None,
-    fan_out: bool = False,
+    include_related_metrics: bool = False,
     fuzzy: bool = False,
     include_sibling_metrics: bool = True,
     include_datapoints: bool = True,
@@ -1577,7 +1581,7 @@ def inspect_alarm(
             period_s=period_s,
             stat=stat,
             pin_dimensions=pin_dimensions,
-            fan_out=fan_out,
+            include_related_metrics=include_related_metrics,
             fuzzy=fuzzy,
             include_sibling_metrics=include_sibling_metrics,
             include_datapoints=include_datapoints,
@@ -1608,7 +1612,7 @@ def _run_sweep(
     period_s: int | None = None,
     stat: str | None = None,
     pin_dimensions: list[str] | None = None,
-    fan_out: bool = False,
+    include_related_metrics: bool = False,
     fuzzy: bool = False,
     include_sibling_metrics: bool = True,
     include_datapoints: bool = True,
@@ -1743,15 +1747,17 @@ def _run_sweep(
             composite="AlarmRule" in alarm,
         )
 
-    # 3. Enumerate sibling series; sweep metric siblings only for error-rate targets.
+    # 3. Enumerate related (sibling) series; sweep metric siblings only for
+    #    error-rate targets. The alarm's own metric is never re-fetched here:
+    #    its data is already in original_queries.
     texts = [
         loaded["target"]["alarm_name"],
         *(t["metric_name"] for t in loaded["metrics"]),
         *(str(q.get("Expression") or "") for q in originals),
     ]
     error_rate = any(_ERR_RE.search(t) for t in texts if t)
-    if fan_out:
-        # Opt-in fan-out: wildcard unpinned dimensions and sweep siblings.
+    if include_related_metrics:
+        # Opt-in: wildcard unpinned dimensions and sweep siblings only.
         enum = _enumerate(
             call_op,
             loaded["metrics"],
@@ -1763,12 +1769,14 @@ def _run_sweep(
         )
     else:
         # Default: every dimension stays pinned to the alarm's own values, so
-        # there is no ListMetrics fan-out and --pin-dimensions is irrelevant.
-        enum = _target_only_series(loaded["metrics"], stat, max_series)
+        # there is no ListMetrics enumeration and --pin-dimensions is irrelevant.
+        # No related metrics are fetched: the alarm's data is already in
+        # original_queries, so a second GetMetricData would be redundant.
+        enum = _target_only_series(loaded["metrics"])
     warnings += enum["warnings"]
     guidance += enum["guidance"]
 
-    # 4. Fetch metric data for the replay queries and the enumerated series.
+    # 4. Fetch metric data for the replay queries and the related metrics.
     period, s_ep, e_ep = w["period_s"], w["start_epoch"], w["end_epoch"]
     errors: list[dict[str, Any]] = []
     complete, attempted = True, 0
@@ -1790,7 +1798,7 @@ def _run_sweep(
                 f"GetMetricData for the original queries failed "
                 f"({err['code']}: {err['error']})."
             )
-    specs = enum["series"]
+    specs = enum["related_metrics"]
     queries = [
         {
             "Id": f"zs{i}",
@@ -1806,7 +1814,7 @@ def _run_sweep(
                 "Stat": s["stat"],
                 **({"Unit": s["unit"]} if s["unit"] else {}),
             },
-            # Replay against the series' source account when one was captured
+            # Replay against the metric's source account when one was captured
             # from the alarm (monitoring-account alarms).
             **({"AccountId": s["account_id"]} if s.get("account_id") else {}),
         }
@@ -1820,13 +1828,13 @@ def _run_sweep(
             _MAX_POINTS_PER_CALL // max(1, w["expected_points_per_series"]),
         ),
     )
-    series_res: dict[str, dict[str, Any]] = {}
+    related_res: dict[str, dict[str, Any]] = {}
     for b in range(0, len(queries), batch):
         attempted += 1
         res, done, err = _fetch(call_op, queries[b : b + batch], w, max_pages)
         complete &= done
         for (rid, _), entry in res.items():
-            series_res.setdefault(rid, entry)
+            related_res.setdefault(rid, entry)
         if err is not None:
             errors.append(err)
             warnings.append(
@@ -1881,13 +1889,13 @@ def _run_sweep(
                 }
             )
 
-    # Global emitted-datapoint budget across the enumerated series (the fan-out
-    # that can overflow). 0 disables. Originals are O(1) and exempt.
+    # Global emitted-datapoint budget across the related metrics (the
+    # enumeration that can overflow). 0 disables. Originals are O(1) and exempt.
     remaining = max_total_datapoints if max_total_datapoints > 0 else None
     output_capped = False
-    series_out = []
+    related_out = []
     for i, s in enumerate(specs):
-        r = series_res.get(f"zs{i}", empty)
+        r = related_res.get(f"zs{i}", empty)
         tl = _timeline(
             r["timestamps"],
             r["values"],
@@ -1912,7 +1920,7 @@ def _run_sweep(
                 remaining = 0
             else:
                 remaining -= n
-        series_out.append(
+        related_out.append(
             {
                 "id": f"zs{i}",
                 **s,
@@ -1923,7 +1931,7 @@ def _run_sweep(
         )
 
     any_truncated = any(
-        x.get("datapoints_truncated") for x in original_out + series_out
+        x.get("datapoints_truncated") for x in original_out + related_out
     )
     if any_truncated and not output_capped:
         guidance.append(
@@ -1933,25 +1941,29 @@ def _run_sweep(
     if output_capped:
         guidance.append(
             f"Total emitted datapoints reached max_total_datapoints="
-            f"{max_total_datapoints}; later series return summary stats only. "
+            f"{max_total_datapoints}; later related metrics return summary "
+            "stats only. "
             "Raise --max-total-datapoints or narrow the sweep."
         )
 
-    with_data = [s for s in series_out if s["datapoint_count"]]
+    # Summary stats cover every returned timeline: the alarm's own queries
+    # (original_queries) and any related metrics. Without
+    # --include-related-metrics the alarm's data lives only in
+    # original_queries, so it must be counted here for gap/peak detection.
+    timelines = original_out + related_out
+    with_data = [s for s in timelines if s["datapoint_count"]]
     not_complete = [
-        s["id"]
-        for s in original_out + series_out
-        if s["status_code"] != "Complete"
+        s["id"] for s in timelines if s["status_code"] != "Complete"
     ]
     if not_complete:
         warnings.append(f"Series without a Complete status: {not_complete}.")
     summary = {
-        "series_count": len(series_out),
+        "series_count": len(timelines),
         "series_with_data": len(with_data),
         "series_without_data": [
-            s["label"] for s in series_out if not s["datapoint_count"]
+            s["label"] for s in timelines if not s["datapoint_count"]
         ],
-        "series_with_gaps": sum(bool(s["missing_count"]) for s in series_out),
+        "series_with_gaps": sum(bool(s["missing_count"]) for s in timelines),
         "series_stopped_reporting": [
             {
                 "id": s["id"],
@@ -1962,7 +1974,7 @@ def _run_sweep(
             for s in with_data
             if s["trailing_missing_count"]
         ],
-        "total_datapoints": sum(s["datapoint_count"] for s in series_out),
+        "total_datapoints": sum(s["datapoint_count"] for s in timelines),
         "top_by_peak": [
             {
                 "id": s["id"],
@@ -1984,7 +1996,7 @@ def _run_sweep(
         "window": {k: v for k, v in w.items() if k != "notes"},
         "state_history": history,
         "original_queries": original_out,
-        "series": series_out,
+        "related_metrics": related_out,
         "summary": summary,
         "enumeration": enum["report"],
         "warnings": warnings,
@@ -2051,16 +2063,19 @@ class InspectAlarmCommand(BasicCommand):
         "change, and uses the alarm's own Period. Pass "
         "--start-time / --end-time / --period-s to override.\n\n"
         "By default every dimension is pinned to the alarm's own values, so the "
-        "sweep returns exactly the alarm's series and issues no ListMetrics "
-        "fan-out. Pass --fan-out to wildcard unpinned dimensions and enumerate "
-        "sibling series (plus error-rate sibling metrics); this is useful when "
+        "sweep returns exactly the alarm's own queries (original_queries) and "
+        "issues no ListMetrics calls; related_metrics is empty. Pass "
+        "--include-related-metrics to wildcard unpinned dimensions and "
+        "enumerate sibling series (plus error-rate sibling metrics) into "
+        "related_metrics; the alarm's own metric is not fetched again. This is "
+        "useful when "
         "the metric-level comparison alone is sufficient, but note that the "
         "additional context may reduce further investigation of infrastructure, "
         "logs and configuration. --pin-dimensions then keeps named dimensions "
         "at the alarm's value.\n\n"
         "Resolution requires an exact alarm name; a miss returns NOT_FOUND with "
         "candidate names. Pass --fuzzy to allow the prefix/fuzzy fallback.\n\n"
-        "Output is capped (series, per-series datapoints, and a global datapoint "
+        "Output is capped (related metrics, per-series datapoints, and a global datapoint "
         "budget) so a wide sweep cannot overflow; per-series datapoints keep the "
         "most recent points. Strictly read-only: only Describe/Get/List calls "
         "are ever issued."
@@ -2115,18 +2130,21 @@ class InspectAlarmCommand(BasicCommand):
             "nargs": "+",
             "cli_type_name": "string",
             "help_text": (
-                "With --fan-out, dimension names to pin to the alarm's value "
-                "while enumerating siblings. Ignored without --fan-out (every "
+                "With --include-related-metrics, dimension names to pin to the "
+                "alarm's value while enumerating siblings. Ignored without "
+                "--include-related-metrics (every "
                 "dimension is already pinned)."
             ),
         },
         {
-            "name": "fan-out",
+            "name": "include-related-metrics",
             "action": "store_true",
             "default": False,
             "help_text": (
                 "Wildcard unpinned dimensions and enumerate sibling series via "
-                "ListMetrics. Off by default (only the alarm's own series)."
+                "ListMetrics, returned as related_metrics (the alarm's own "
+                "metric stays in original_queries and is not fetched again). "
+                "Off by default (related_metrics is empty)."
             ),
         },
         {
@@ -2154,7 +2172,7 @@ class InspectAlarmCommand(BasicCommand):
             "name": "max-series",
             "default": 200,
             "cli_type_name": "integer",
-            "help_text": "Maximum number of series to return (default 200).",
+            "help_text": "Maximum number of related metrics to return (default 200).",
         },
         {
             "name": "max-pages",
@@ -2213,7 +2231,7 @@ class InspectAlarmCommand(BasicCommand):
             period_s=parsed_args.period_s,
             stat=parsed_args.stat,
             pin_dimensions=parsed_args.pin_dimensions,
-            fan_out=parsed_args.fan_out,
+            include_related_metrics=parsed_args.include_related_metrics,
             fuzzy=parsed_args.fuzzy,
             include_sibling_metrics=not parsed_args.no_sibling_metrics,
             include_datapoints=not parsed_args.no_datapoints,

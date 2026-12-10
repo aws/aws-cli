@@ -62,17 +62,6 @@ class TestInspectAlarmCommand(BaseAWSCommandParamsTest):
                     }
                 ]
             },
-            {
-                'MetricDataResults': [
-                    {
-                        'Id': 'zs0',
-                        'Label': 'CPUUtilization',
-                        'Timestamps': ['2023-11-14T19:00:00Z'],
-                        'Values': [42.0],
-                        'StatusCode': 'Complete',
-                    }
-                ]
-            },
         ]
 
     def test_command_is_registered_and_runs_read_only(self):
@@ -100,6 +89,66 @@ class TestInspectAlarmCommand(BaseAWSCommandParamsTest):
         parsed = json.loads(stdout)
         self.assertEqual(parsed['target']['alarm_name'], 'cpu-high')
         self.assertEqual(parsed['target']['match'], 'exact')
+        # Without --include-related-metrics the alarm's metric is fetched once
+        # (original_queries) and related_metrics is empty.
+        self.assertEqual(names.count('GetMetricData'), 1)
+        self.assertNotIn('ListMetrics', names)
+        self.assertEqual(parsed['related_metrics'], [])
+        self.assertEqual(len(parsed['original_queries']), 1)
+
+    def test_include_related_metrics_fetches_only_siblings(self):
+        responses = self._metric_alarm_responses()
+        # ListMetrics returns the alarm's own series and one sibling.
+        responses.insert(
+            2,
+            {
+                'Metrics': [
+                    {
+                        'Namespace': 'AWS/EC2',
+                        'MetricName': 'CPUUtilization',
+                        'Dimensions': [{'Name': 'InstanceId', 'Value': v}],
+                    }
+                    for v in ('i-1', 'i-2')
+                ]
+            },
+        )
+        responses.append(
+            {
+                'MetricDataResults': [
+                    {
+                        'Id': 'zs0',
+                        'Label': 'CPUUtilization',
+                        'Timestamps': ['2023-11-14T19:00:00Z'],
+                        'Values': [7.0],
+                        'StatusCode': 'Complete',
+                    }
+                ]
+            }
+        )
+        self.parsed_responses = responses
+        stdout, _, _ = self.run_cmd(
+            [
+                'cloudwatch',
+                'inspect-alarm',
+                '--alarm-name',
+                'cpu-high',
+                '--include-related-metrics',
+                '--region',
+                'us-east-1',
+            ],
+            expected_rc=0,
+        )
+        names = [c[0].name for c in self.operations_called]
+        self.assertIn('ListMetrics', names)
+        self.assertFalse(_MUTATING.intersection(names))
+        parsed = json.loads(stdout)
+        related = parsed['related_metrics']
+        self.assertEqual(len(related), 1)
+        self.assertEqual(related[0]['role'], 'dimension_sibling')
+        self.assertEqual(
+            related[0]['dimensions'], [{'Name': 'InstanceId', 'Value': 'i-2'}]
+        )
+        self.assertNotIn('series', parsed)
 
     def test_missing_alarm_is_operational_error(self):
         # Exact miss then prefix miss -> NOT_FOUND -> rc 255.

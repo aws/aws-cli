@@ -19,6 +19,9 @@ from awscli.customizations.configure import (
     profile_to_section,
 )
 from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.credential_daemon.command import (
+    refuses_redirect_port,
+)
 from awscli.customizations.credential_daemon.sessions import (
     leftover_credential_process,
     warn_leftover_credential_process,
@@ -46,10 +49,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
-from awscli.customizations.sso.credential_daemon import (
-    SSOSignIn,
-    refuses_redirect_port,
-)
+from awscli.customizations.sso.credential_daemon import SSOSignIn
 from awscli.customizations.utils import uni_print
 
 
@@ -215,7 +215,9 @@ class SSOStorageFlow:
             # sso_session: files, as before, and its credential_storage
             # isn't read, so nothing about it refuses the sign-in.
             return None
-        port_refused = refuses_redirect_port(redirect_port, use_device_code)
+        port_refused = refuses_redirect_port(
+            redirect_port, not use_device_code
+        )
         # A sign-in the credential daemon can't listen for isn't asked
         # about it, as aws login isn't; one that goes there without asking
         # gets the port error.

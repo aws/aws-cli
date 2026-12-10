@@ -20,6 +20,9 @@ from awscli.customizations.agenttoolkit.hint import (
 )
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.credential_daemon.command import (
+    refuses_redirect_port,
+)
 from awscli.customizations.credential_daemon.hint import (
     print_session_install_hint,
 )
@@ -41,7 +44,6 @@ from awscli.customizations.login.backends import (
 from awscli.customizations.login.credential_daemon import (
     DaemonSignIn,
     SessionMove,
-    refuses_redirect_port,
 )
 from awscli.customizations.login.utils import (
     CrossDeviceLoginTokenFetcher,
@@ -260,7 +262,9 @@ class LoginCommand(BasicCommand):
         isn't ready, or if its credential there holds access keys. Returns
         the profile's storage decision, for the storage question."""
         # A refused port gets its own error first.
-        port_refused = refuses_redirect_port(redirect_port, sign_in_type)
+        port_refused = refuses_redirect_port(
+            redirect_port, sign_in_type is not LoginType.CROSS_DEVICE
+        )
         # Don't ask about the credential daemon for a sign-in it can't do.
         # A profile already in the credential daemon gets the port error
         # below, before anything is saved or sent to the credential daemon.

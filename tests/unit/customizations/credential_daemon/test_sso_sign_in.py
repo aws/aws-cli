@@ -11,6 +11,9 @@ from botocore.exceptions import (
 )
 
 from awscli.compat import compat_shell_quote
+from awscli.customizations.credential_daemon.command import (
+    refuses_redirect_port,
+)
 from awscli.customizations.credential_daemon.model import CredentialRow
 from awscli.customizations.credential_daemon.names import is_cli_sso_row
 from awscli.customizations.credential_daemon.storage import lines
@@ -37,7 +40,6 @@ from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.credential_daemon import (
     CredentialDaemonSSOSignInHandler,
     flow_fields,
-    refuses_redirect_port,
     sign_in_failed_message,
 )
 from awscli.customizations.sso.storage_flow import (
@@ -80,7 +82,7 @@ def test_flow_fields(use_device_code, redirect_port, fields):
     ],
 )
 def test_refuses_redirect_port(port, use_device_code, refused):
-    assert refuses_redirect_port(port, use_device_code) is refused
+    assert refuses_redirect_port(port, not use_device_code) is refused
 
 
 class TestSignInFailedMessage:

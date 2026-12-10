@@ -9,7 +9,6 @@ from botocore.credential_daemon.text import (
     strip_control_characters,
 )
 from botocore.exceptions import (
-    CredentialDaemonApprovalRequiredError,
     CredentialDaemonError,
     CredentialDaemonProtocolError,
 )
@@ -19,7 +18,6 @@ from awscli.customizations.credential_daemon.command import (
 )
 from awscli.customizations.credential_daemon.messages import (
     another_kind_message,
-    approval_message,
     daemon_down_is_configuration_error,
     mark_created_by_cli,
     required_progress_text,
@@ -96,21 +94,6 @@ def flow_fields(use_device_code, redirect_port):
     if redirect_port is not None:
         return {CALLBACK_PORT: redirect_port}
     return {}
-
-
-def refuses_redirect_port(redirect_port, use_device_code):
-    """Whether the credential daemon can't listen on ``redirect_port``,
-    which upstream takes from 1 to 65535, for a sign-in that would use it.
-    """
-    # The credential daemon takes 1024 to 65535 and refuses the rest with
-    # an error that names its own field, so the CLI says it in the
-    # customer's terms first, as aws login does. The device code flow
-    # doesn't listen on a port.
-    return (
-        redirect_port is not None
-        and not use_device_code
-        and not 1024 <= redirect_port <= 65535
-    )
 
 
 def sign_in_failed_message(error):
@@ -310,20 +293,11 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             if pair is not None:
                 provider['account_id'], provider['role_name'] = pair
         handler = CredentialDaemonSSOSignInHandler(on_pending_authorization)
-        client = self.client()
         try:
             with daemon_down_is_configuration_error():
-                result = client.bootstrap(
-                    provider, name=name, on_progress=handler
+                result = self.bootstrap(
+                    provider, handler, 'No profile was changed.', name=name
                 )
-        except CredentialDaemonApprovalRequiredError as e:
-            raise ConfigurationError(
-                approval_message(
-                    e,
-                    "Once it's approved, run this command again. No profile "
-                    'was changed.',
-                )
-            ) from e
         except CredentialDaemonError as e:
             message = sign_in_failed_message(e)
             if message is None:
@@ -334,7 +308,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             # message, with no "(Configuration)" label.
             raise type(e)(**dict(e.kwargs, error_msg=message)) from e
         # The bootstrap kept the credential's tags; add the CLI's.
-        mark_created_by_cli(client, name, clears='aws sso logout')
+        mark_created_by_cli(self.client(), name, clears='aws sso logout')
         if not isinstance(result, dict):
             result = {}
         return dict(result, name=name)

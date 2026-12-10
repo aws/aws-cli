@@ -35,6 +35,7 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import time
 import urllib.error
@@ -45,6 +46,9 @@ import pytest
 from tests.integration.customizations.amplifygen3.local_utils import (
     LOCAL_PUBLISHABLE_KEY,
     LocalProject,
+    amplifygen3_command,
+    in_terminal,
+    local_env,
     require_prerequisites,
 )
 
@@ -312,6 +316,88 @@ def test_db_connect_opens_psql_as_amplify_admin_in_the_admin_role(stack):
     assert re.search(
         r'cli-local-amplify_admin/amplify_admin\b', shell.stdout
     ), shell.describe()
+
+
+def _descendants(pid):
+    """(pid, args) of each process under ``pid``, nearest first, from ``ps``."""
+    listing = subprocess.run(
+        # -ww: an exported COLUMNS would otherwise cut the arguments.
+        ['ps', '-A', '-ww', '-o', 'pid=,ppid=,args='],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    children = {}
+    for row in listing.splitlines():
+        parts = row.split(None, 2)
+        if len(parts) >= 2:
+            children.setdefault(int(parts[1]), []).append(
+                (int(parts[0]), parts[2] if len(parts) > 2 else '')
+            )
+    found, todo = [], [pid]
+    while todo:
+        for child in children.get(todo.pop(0), []):
+            found.append(child)
+            todo.append(child[0])
+    return found
+
+
+def _client_sessions(stack):
+    """Sessions a CLI client opened in the stack, other than this query's."""
+    [row] = stack.query(
+        "SELECT count(*) AS n FROM pg_stat_activity "
+        "WHERE application_name LIKE 'amplifygen3_%' "
+        "AND pid <> pg_backend_pid()"
+    )
+    return int(row['n'])
+
+
+def _wait_for(predicate, timeout):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(1)
+    return predicate()
+
+
+@pytest.mark.parametrize('ended_by', ['sigterm', 'terminal_closed'])
+def test_an_ended_db_connect_leaves_no_session_in_the_stack(stack, ended_by):
+    # The runtime forwards no signal to the psql `db connect` runs in the
+    # stack, so a CLI ended by SIGTERM, or by its terminal closing, would
+    # leave psql there, holding its session, until the stack stops.
+    before = _client_sessions(stack)
+    shell = subprocess.Popen(
+        in_terminal(amplifygen3_command() + ['local', 'db', 'connect']),
+        cwd=stack.dir,
+        env=local_env(),
+        stdin=subprocess.PIPE,  # open, so psql waits at its prompt
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        assert _wait_for(
+            lambda: _client_sessions(stack) > before, 60
+        ), 'local db connect never opened its session'
+        if ended_by == 'sigterm':
+            # The deepest process running the command is the CLI itself:
+            # script and its shell carry the command in their arguments too.
+            [*_, (cli, _args)] = [
+                (pid, args)
+                for pid, args in _descendants(shell.pid)
+                if 'local db connect' in args
+            ]
+            os.kill(cli, signal.SIGTERM)
+        else:
+            # Ending script closes the terminal, which hangs up the CLI.
+            shell.kill()
+        assert _wait_for(lambda: _client_sessions(stack) == before, 30), (
+            f'after {ended_by}, {_client_sessions(stack) - before} psql '
+            'session(s) of local db connect are still in the stack'
+        )
+    finally:
+        shell.kill()
+        shell.wait(timeout=30)
 
 
 def test_gen_types_emits_the_tables_row_type(stack):

@@ -43,11 +43,17 @@ import json
 import os
 import secrets
 import subprocess
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import List, NamedTuple, Optional
 from urllib.parse import unquote, urlparse
+
+try:
+    import termios
+except ImportError:  # Windows
+    termios = None
 from awscli.customizations.amplifygen3.local._runtime import (
     UnsupportedRuntimeError,
     runtime_cli,
@@ -56,6 +62,9 @@ from awscli.customizations.amplifygen3.local._runtime import (
 )
 
 from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
+from awscli.customizations.amplifygen3.local._dev_server import (
+    forwards_termination,
+)
 from awscli.customizations.amplifygen3.local._config import (
     LOCAL_STATUS_HINT,
     STACK_DB_PORT,
@@ -420,20 +429,25 @@ def _client(program, conn: StackConnection, env_args=(), tty=False) -> _Client:
     )
 
 
-# Signals the client that carries the tag ($1) in its command line, skipping
-# this shell itself, whose command line carries it too. The image has no
-# pkill.
-_INTERRUPT_SCRIPT = (
-    'for p in /proc/[0-9]*; do [ "$p" = "/proc/$$" ] && continue; '
-    'grep -qsF "$1" "$p/cmdline" && kill -INT "${p#/proc/}"; done; true'
+# Sends each signal in $1 (space-separated, a second apart) to the client
+# that carries the tag ($2) in its command line, skipping this shell itself,
+# whose command line carries it too, as does the subshell that lists them,
+# gone by the time it is signalled. The image has no pkill.
+_SIGNAL_SCRIPT = (
+    'first=1; for s in $1; do [ "$first" ] || sleep 1; first=; '
+    'for f in $(grep -lsF "$2" /proc/[0-9]*/cmdline); do p=${f%/cmdline}; '
+    '[ "$p" = "/proc/$$" ] || kill -"$s" "${p#/proc/}" 2>/dev/null; '
+    'done; done; true'
 )
 
 
-def _interrupt(client: _Client):
-    """SIGINT ``client`` in the stack container, so psql or pg_dump cancels
-    its statement. Stopping the local ``exec`` process does not reach it: the
+def _signal_client(client: _Client, signals):
+    """Send ``signals`` (names, in order) to ``client`` in the stack
+    container. Stopping the local ``exec`` process does not reach it: the
     runtime forwards no signal to an exec'd process, which would run on (an
-    UPDATE would still commit). Best effort: the stack may be gone."""
+    UPDATE would still commit). Best effort: the stack may be gone. Its own
+    session, so a signal still on its way to this process's group (a second
+    hang-up, a second Ctrl-C) does not end it too."""
     try:
         subprocess.run(
             [
@@ -444,15 +458,45 @@ def _interrupt(client: _Client):
                 client.container,
                 "sh",
                 "-c",
-                _INTERRUPT_SCRIPT,
+                _SIGNAL_SCRIPT,
                 "sh",
+                " ".join(signals),
                 f"application_name={client.tag}",
             ],
             capture_output=True,
             timeout=15,
+            start_new_session=os.name == "posix",
         )
     except (OSError, subprocess.SubprocessError):
         pass
+
+
+def _terminal_settings(fd):
+    """The settings of the terminal on ``fd``, else None (not a terminal,
+    or Windows)."""
+    if termios is None or fd is None:
+        return None
+    try:
+        return termios.tcgetattr(fd) if os.isatty(fd) else None
+    except (termios.error, OSError, ValueError):
+        return None
+
+
+def _restore_terminal(fd, settings):
+    """Put back ``settings`` (:func:`_terminal_settings`) on ``fd``. Best
+    effort: a terminal that closed takes none."""
+    if settings is None:
+        return
+    try:
+        termios.tcsetattr(fd, termios.TCSANOW, settings)
+    except (termios.error, OSError, ValueError):
+        pass
+
+
+def _interrupt(client: _Client):
+    """SIGINT ``client`` in the stack container, so psql or pg_dump cancels
+    its statement (:func:`_signal_client`)."""
+    _signal_client(client, ["INT"])
 
 
 def _fail_if_stack_stopped(returncode, stderr, container):
@@ -603,6 +647,14 @@ def run_pg_dump(conn: StackConnection, dump_args: List[str]) -> str:
 # --- interactive shell (db connect) ------------------------------------------
 
 
+def _stdin_fd():
+    """This process's standard input's descriptor, else None (closed)."""
+    try:
+        return sys.stdin.fileno()
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
 def psql_interactive(conn: StackConnection) -> int:
     """Open an interactive ``psql`` shell against the local DB; return its exit code.
 
@@ -611,13 +663,33 @@ def psql_interactive(conn: StackConnection) -> int:
     in, so none is kept, as in the one-shot container this replaced. Raises
     :class:`LocalDbError` only when Docker itself could not be launched, or the
     stack stopped (:func:`_fail_if_stack_stopped`).
+
+    A SIGTERM or a hang-up (the terminal closing) reaches only this process,
+    and the runtime forwards neither to the exec'd psql, which would keep its
+    session, and any transaction it holds open, until the stack stops. Both
+    raise KeyboardInterrupt here (:func:`forwards_termination`), which first
+    ends psql in the stack: SIGINT cancels a running statement, as Ctrl-C
+    does, then SIGTERM ends psql and its session. The runtime's client was
+    killed before it could put the terminal's settings back, so this does.
+    A SIGKILL cannot be caught, so it still leaves psql until the stack stops.
     """
     client = _client(
         "psql", conn, env_args=["-e", "PSQL_HISTORY=/dev/null"], tty=True
     )
+    stdin = _stdin_fd()
+    settings = _terminal_settings(stdin)
     try:
-        # The terminal hands ^C to psql itself, which cancels the statement.
-        returncode = subprocess.run(client.argv, env=client.env).returncode
+        with forwards_termination(ignore_repeats=True):
+            try:
+                # The terminal hands ^C to psql itself, which cancels the
+                # statement.
+                returncode = subprocess.run(
+                    client.argv, env=client.env
+                ).returncode
+            except KeyboardInterrupt:
+                _signal_client(client, ["INT", "TERM"])
+                _restore_terminal(stdin, settings)
+                raise
     except OSError as e:
         raise LocalDbError(f"Failed to launch {runtime_cli()}: {e}")
     # The shell's stderr went to the terminal: nothing tells a refused SQL.

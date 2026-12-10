@@ -73,13 +73,14 @@ def print_keys_install_hint(session, profile_name, path, choice=None):
     ``profile_name`` to ``path``, say how to install or link the credential
     daemon, if it isn't installed.
 
-    ``choice`` is the storage question's ``Choice`` for a new
-    profile; other profiles use what they have. As for a session, only
-    files used because nothing chose otherwise count.
+    ``choice`` is the ``Choice`` aws configure made for the keys, or None
+    when it didn't read the profile's storage (such as for a role
+    profile), which then uses what it has. As for a session, only files
+    used because nothing chose otherwise count.
     """
     try:
-        # The new profile's choice, or the decision an existing profile
-        # has; only its source is read.
+        # aws configure's choice, or the decision the profile has; only
+        # its source is read.
         storage = choice
         if storage is None:
             # A refused decision raises here, and prints nothing.

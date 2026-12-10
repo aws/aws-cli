@@ -6,7 +6,10 @@ import pytest
 
 from awscli.customizations.credential_daemon.keys import profile_keys
 from awscli.customizations.credential_daemon.keys.profile_keys import (
+    CONFIG_FILE,
+    CREDENTIALS_FILE,
     KeyFacts,
+    KeysAt,
     KeySection,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
@@ -26,6 +29,8 @@ def aws_files(tmp_path, monkeypatch):
 
 class TestKeySection:
     def test_the_credentials_file_wins_over_the_config_file(self, aws_files):
+        # A key ID in ~/.aws/credentials [ci] means botocore reads the
+        # keys there, so the config file's token isn't read with them.
         config, credentials = aws_files
         config.write_text(
             '[profile ci]\naws_access_key_id = AKIACONFIG\n'
@@ -33,7 +38,63 @@ class TestKeySection:
         )
         credentials.write_text('[ci]\naws_access_key_id = ASIACREDS\n')
         result = profile_keys.key_section(botocore.session.Session(), 'ci')
-        assert result == KeySection('ASIACREDS', 'token')
+        assert result == KeySection('ASIACREDS')
+
+    @pytest.mark.parametrize(
+        'config_text, credentials_text, expected',
+        [
+            # The pair in the credentials file, a token in the config file.
+            (
+                '[profile ci]\naws_session_token = stale\n',
+                '[ci]\naws_access_key_id = AKIACREDS\n'
+                'aws_secret_access_key = s\n',
+                KeySection('AKIACREDS'),
+            ),
+            # The pair in the config file, a token alone in the credentials
+            # file.
+            (
+                '[profile ci]\naws_access_key_id = AKIACONFIG\n'
+                'aws_secret_access_key = s\n',
+                '[ci]\naws_security_token = stale\n',
+                KeySection('AKIACONFIG'),
+            ),
+            # The token next to the pair counts.
+            (
+                '[profile ci]\naws_access_key_id = AKIACONFIG\n'
+                'aws_secret_access_key = s\naws_session_token = t\n',
+                '',
+                KeySection('AKIACONFIG', 't'),
+            ),
+            # No key ID anywhere: no section, so no token.
+            ('[profile ci]\naws_session_token = stale\n', '', KeySection()),
+        ],
+    )
+    def test_only_the_section_with_the_key_id_counts(
+        self, aws_files, config_text, credentials_text, expected
+    ):
+        config, credentials = aws_files
+        config.write_text(config_text)
+        credentials.write_text(credentials_text)
+        result = profile_keys.key_section(botocore.session.Session(), 'ci')
+        assert result == expected
+
+    @pytest.mark.parametrize(
+        'config, token',
+        [
+            ({'aws_security_token': 'old'}, 'old'),
+            # As botocore reads them: aws_security_token first, even when
+            # it's empty.
+            (
+                {'aws_session_token': 'session', 'aws_security_token': 'x'},
+                'x',
+            ),
+            ({'aws_session_token': 'session', 'aws_security_token': ''}, ''),
+            ({}, None),
+        ],
+    )
+    def test_the_token_under_either_name(self, config, token):
+        section = KeySection.of({'aws_access_key_id': 'AKIAX', **config})
+        assert section == KeySection('AKIAX', token)
 
     def test_none_is_the_default_profile(self, aws_files):
         _, credentials = aws_files
@@ -46,24 +107,51 @@ class TestKeySection:
         assert result == KeySection()
 
 
+class TestPaths:
+    def test_variables_are_expanded_before_the_home_folder(
+        self, tmp_path, monkeypatch
+    ):
+        # As the session reads the file: $X is expanded first, then ~.
+        monkeypatch.setenv('HOME', str(tmp_path))
+        # Where ~ is on Windows.
+        monkeypatch.setenv('USERPROFILE', str(tmp_path))
+        monkeypatch.setenv('X', '~')
+        monkeypatch.setenv('AWS_SHARED_CREDENTIALS_FILE', '$X/creds')
+        monkeypatch.setenv('AWS_CONFIG_FILE', str(tmp_path / 'config'))
+        (tmp_path / 'creds').write_text('[dev]\naws_access_key_id = A\n')
+        facts = profile_keys.read(botocore.session.Session(), 'dev')
+        assert facts.credentials == {'aws_access_key_id': 'A'}
+
+    def test_variables_are_expanded_once(self, tmp_path, monkeypatch):
+        # As the session reads the file: a $ that a variable's value
+        # holds stays as it is. For example, CREDS_DIR=/tmp/lit$B and
+        # B=a is /tmp/lit$B/creds, not /tmp/lita/creds.
+        folder = tmp_path / 'lit$B'
+        folder.mkdir()
+        (folder / 'creds').write_text('[dev]\naws_access_key_id = A\n')
+        monkeypatch.setenv('B', 'a')
+        monkeypatch.setenv('CREDS_DIR', str(folder))
+        monkeypatch.setenv('AWS_SHARED_CREDENTIALS_FILE', '$CREDS_DIR/creds')
+        monkeypatch.setenv('AWS_CONFIG_FILE', str(tmp_path / 'config'))
+        facts = profile_keys.read(botocore.session.Session(), 'dev')
+        assert facts.credentials == {'aws_access_key_id': 'A'}
+
+
 class TestPointer:
     def test_no_credential_daemon(self):
-        facts = KeyFacts('ci', in_session=True, config={'region': 'x'})
+        facts = KeyFacts('ci', config={'region': 'x'})
         assert facts.pointer == Pointer(present=False)
 
     def test_a_profile_in_neither_file(self):
-        assert KeyFacts('ci', in_session=False).pointer == Pointer(False)
+        assert KeyFacts('ci').pointer == Pointer(False)
 
     def test_the_config_files_pointer(self):
-        facts = KeyFacts(
-            'ci', in_session=True, config={'credential_daemon': 'keys.ci'}
-        )
+        facts = KeyFacts('ci', config={'credential_daemon': 'keys.ci'})
         assert facts.pointer == Pointer(present=True, name='keys.ci')
 
     def test_the_credentials_file_wins(self):
         facts = KeyFacts(
             'ci',
-            in_session=True,
             config={'credential_daemon': 'keys.ci'},
             credentials={'credential_daemon': 'keys.other'},
         )
@@ -72,7 +160,6 @@ class TestPointer:
     def test_a_pointer_next_to_role_arn_is_broken(self):
         facts = KeyFacts(
             'ci',
-            in_session=True,
             config={'credential_daemon': 'keys.ci', 'role_arn': 'arn'},
         )
         assert facts.pointer.name is None
@@ -92,7 +179,6 @@ class TestPointer:
     def test_an_sso_profile_without_a_role_is_broken(self):
         facts = KeyFacts(
             'ci',
-            in_session=True,
             config={
                 'sso_session': 'acme',
                 'sso_account_id': '111122223333',
@@ -102,3 +188,113 @@ class TestPointer:
         )
         assert facts.pointer.name is None
         assert 'sso_role_name' in facts.pointer.error.message
+
+
+def facts(config=None, credentials=None, section='profile ci'):
+    return KeyFacts(
+        'ci',
+        config=config,
+        credentials=credentials,
+        config_headers=1,
+        config_section=section,
+    )
+
+
+PAIR = {'aws_access_key_id': 'AKIAOLD', 'aws_secret_access_key': 'old'}
+
+
+class TestUsedPair:
+    def test_the_credentials_file_first(self):
+        result = facts(PAIR, {**PAIR, 'aws_session_token': 't'}).used_pair
+        assert result == KeysAt(
+            CREDENTIALS_FILE, 'ci', {**PAIR, 'aws_session_token': 't'}
+        )
+
+    def test_the_config_file_when_the_credentials_file_has_no_key_id(self):
+        result = facts(PAIR, {'aws_secret_access_key': 's'}).used_pair
+        assert result == KeysAt(CONFIG_FILE, 'profile ci', PAIR)
+
+    def test_a_key_id_without_its_secret_is_no_pair(self):
+        # botocore fails with a partial credentials error there, rather
+        # than reading the config file.
+        result = facts(PAIR, {'aws_access_key_id': 'AKIAOLD'}).used_pair
+        assert result is None
+
+    def test_no_keys(self):
+        assert facts({'region': 'x'}).used_pair is None
+
+    def test_unused_pieces_are_the_rest(self):
+        result = facts(PAIR, PAIR)
+        assert result.unused_pieces == (
+            KeysAt(CONFIG_FILE, 'profile ci', PAIR),
+        )
+
+
+class TestOtherSource:
+    @pytest.mark.parametrize(
+        'config, key',
+        [
+            ({'role_arn': 'a'}, 'role_arn'),
+            ({'credential_process': 'x'}, 'credential_process'),
+            ({'sso_session': 's', 'sso_role_name': 'r'}, 'sso_session'),
+            ({'sso_account_id': '1'}, 'sso_account_id'),
+            ({'region': 'x'}, None),
+            # Tools skip SSO for it and use its keys.
+            ({'sso_session': 's'}, None),
+        ],
+    )
+    def test_the_key_that_gives_credentials(self, config, key):
+        assert facts(config).other_source == key
+
+    def test_the_credentials_file_counts(self):
+        assert facts({}, {'login_session': 'x'}).other_source == (
+            'login_session'
+        )
+
+
+class TestMergedMfaSerial:
+    def test_the_credentials_file_wins(self):
+        result = facts({'mfa_serial': 'a'}, {'mfa_serial': 'b'})
+        assert result.mfa_serial == 'b'
+
+    def test_from_the_credentials_file_alone(self):
+        assert facts(None, {'mfa_serial': 'b'}).mfa_serial == 'b'
+
+
+class TestRead:
+    def test_source_users_are_other_profiles_naming_it(self, aws_files):
+        config, credentials = aws_files
+        config.write_text(
+            '[profile ci]\nregion = x\n'
+            '[profile admin]\nrole_arn = a\nsource_profile = ci\n'
+            '[profile ops]\nsource_profile = ci\n'
+            '[profile other]\nrole_arn = a\nsource_profile = base\n'
+        )
+        credentials.write_text('[ci]\naws_access_key_id = AKIA\n')
+        result = profile_keys.read(botocore.session.Session(), 'ci')
+        assert result.source_users == ('admin', 'ops')
+
+    def test_the_paths_expand_variables(self, aws_files, monkeypatch):
+        _, credentials = aws_files
+        credentials.write_text('[ci]\naws_access_key_id = AKIA\n')
+        monkeypatch.setenv('CREDS_DIR', str(credentials.parent))
+        monkeypatch.setenv(
+            'AWS_SHARED_CREDENTIALS_FILE', '$CREDS_DIR/credentials'
+        )
+        result = profile_keys.read(botocore.session.Session(), 'ci')
+        assert result.files[CREDENTIALS_FILE] == '$CREDS_DIR/credentials'
+        assert result.credentials == {'aws_access_key_id': 'AKIA'}
+
+    def test_the_config_section_as_written(self, aws_files):
+        config, _ = aws_files
+        config.write_text('[profile default]\nregion = x\n')
+        result = profile_keys.read(botocore.session.Session(), 'default')
+        assert result.config_section == 'profile default'
+
+    def test_source_users_from_the_credentials_file_count(self, aws_files):
+        _, credentials = aws_files
+        credentials.write_text(
+            '[ci]\naws_access_key_id = AKIA\n[ops]\nsource_profile = ci\n'
+        )
+        result = profile_keys.read(botocore.session.Session(), 'ci')
+        assert result.source_users == ('ops',)

@@ -4,12 +4,14 @@
 import pytest
 
 from awscli.customizations.credential_daemon.keys.profile_keys import (
+    KeysAt,
     KeySection,
 )
 from awscli.customizations.credential_daemon.keys.typed import (
     CONFIGURE,
     Typed,
     TypedKind,
+    from_files,
     typed_from,
 )
 
@@ -152,3 +154,32 @@ class TestTypedFrom:
     def test_another_command_is_refused(self):
         with pytest.raises(ValueError):
             typed_from('import', {}, NOTHING)
+
+
+class TestFromFiles:
+    def test_a_long_term_pair(self):
+        pair = KeysAt(
+            'credentials_file',
+            'ci',
+            {'aws_access_key_id': 'AKIAX', 'aws_secret_access_key': 's'},
+        )
+        assert from_files(pair) == Typed(
+            TypedKind.PAIR, 'AKIAX', 's', files_complete=True
+        )
+
+    @pytest.mark.parametrize(
+        'token_key', ['aws_session_token', 'aws_security_token']
+    )
+    def test_a_pair_with_a_token_is_temporary(self, token_key):
+        pair = KeysAt(
+            'credentials_file',
+            'ci',
+            {
+                'aws_access_key_id': 'AKIAX',
+                'aws_secret_access_key': 's',
+                token_key: 't',
+            },
+        )
+        assert from_files(pair) == Typed(
+            TypedKind.TEMP, 'AKIAX', 's', 't', True, True
+        )

@@ -516,15 +516,16 @@ in plaintext files under ``~/.aws``. Two profile settings control it:
     ``sso_role_name``: commands ignore this setting for it. ``aws login`` adds
     this setting when a session moves into the credential daemon. It removes
     the setting when the session moves back to files. ``aws configure`` adds
-    it when it stores a new profile's access keys in the credential daemon.
+    it when it stores a profile's access keys in the credential daemon.
 
 ``credential_storage``
-    Where the profile's next ``aws login`` session goes, or a new profile's
-    access keys from ``aws configure``: ``daemon`` for the credential daemon,
+    Where the profile's next ``aws login`` session goes, or the access keys
+    you enter with ``aws configure``: ``daemon`` for the credential daemon,
     or ``file`` for files under ``~/.aws``. Other access keys and SSO tokens
-    stay in files. ``aws configure`` writes access keys for a profile that
-    isn't new (see below) to files, even when it uses the credential
-    daemon; they aren't used while ``credential_daemon`` is set.
+    stay in files. ``aws configure`` writes access keys to files, even when
+    the profile uses the credential daemon, for a profile that already has
+    ``credential_daemon`` (they aren't used while it's set) and for a profile
+    that gets its credentials another way (see below).
 
 Like other profile settings, the AWS CLI reads both settings from the config
 file and the shared credentials file, and the shared credentials file's value
@@ -551,17 +552,33 @@ credentials and saves the answer as ``credential_storage``. It asks only in a
 terminal, with the credential daemon running. Otherwise, the credentials go to
 files and the AWS CLI saves nothing.
 
-For ``aws configure``, a new profile is one that's in neither file, or one
-with no section in the shared credentials file whose only settings in the
-config file are ``mfa_serial`` and settings that don't supply credentials,
-such as ``region`` and ``output``. To store a new profile's access keys with
-an MFA device, set ``mfa_serial`` on the profile before you run
-``aws configure``. The credential daemon then gives the profile credentials
-only during an MFA session, which ``aws configure mfa-login`` starts. The
-device is fixed once the keys are stored: setting another ``mfa_serial``
-later doesn't change it. To use another device, set ``mfa_serial`` on a new
-profile and enter the keys there. With ``AWS_CREDENTIAL_STORAGE=daemon``,
-``aws configure`` stores the keys with the device without asking. Example::
+``aws configure`` keeps the access keys you enter in files, as before, for a
+profile that gets its credentials another way: ``role_arn``,
+``web_identity_token_file``, ``credential_source``, ``credential_process``,
+``login_session``, or SSO with an account or a role. It also keeps them in
+files for a profile with two sections in the config file, such as both
+``[default]`` and ``[profile default]``. For other profiles, it stores the
+keys in the credential daemon when ``credential_storage`` or
+``AWS_CREDENTIAL_STORAGE`` says ``daemon``, or when you answer yes to its
+question. The profile's old keys stay in the files, and a note names each
+section that still has some. Temporary keys (an ``ASIA`` key ID or a session
+token) stay in files. When the profile's storage is ``daemon``
+(``credential_storage`` or ``AWS_CREDENTIAL_STORAGE``), entering only a new
+secret access key stores it with the profile's current access key ID, and
+entering only an access key ID, or a secret access key for a profile with no
+access key ID, is refused. For the default profile with its keys in
+``[profile default]`` of the config file and no ``[default]``, storing the
+keys in the credential daemon is refused: ``aws configure`` writes the
+default profile to ``[default]``, which would hide ``[profile default]``.
+Rename the section to ``[default]`` first. To store a profile's access keys
+with an MFA device, set ``mfa_serial`` on the profile before you run
+``aws configure``.
+The credential daemon then gives the profile credentials only during an MFA
+session, which ``aws configure mfa-login`` starts. The device is fixed once
+the keys are stored: setting another ``mfa_serial`` later doesn't change it.
+To use another device, set ``mfa_serial`` on a new profile and enter the keys
+there. With ``AWS_CREDENTIAL_STORAGE=daemon``, ``aws configure`` stores the
+keys with the device without asking. Example::
 
   $ aws configure set mfa_serial arn:aws:iam::123456789012:mfa/user --profile dev
   $ aws configure --profile dev

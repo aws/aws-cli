@@ -253,9 +253,13 @@ class ConfigureCommand(BasicCommand):
             saved = self._keys.save(profile, typed, region)
             if saved is not None and saved.name is not None:
                 # The keys are in the credential daemon now, so nothing
-                # goes to ~/.aws/credentials.
-                del new_values['aws_access_key_id']
+                # goes to ~/.aws/credentials: not the keys, and not the
+                # removal of an old session token, which stays with the old
+                # keys. Only the secret is there when the key ID prompt was
+                # kept.
+                new_values.pop('aws_access_key_id', None)
                 del new_values['aws_secret_access_key']
+                new_values.pop('aws_session_token', None)
             keys_file = self._write_out_creds_file_values(new_values, profile)
             if saved is not None:
                 new_values.update(saved.values)

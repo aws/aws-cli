@@ -245,12 +245,40 @@ class TestRefusals:
         assert error(capsys) == (
             "The credential daemon has no credential named "
             "'keys.dev' for profile 'dev'. To use files for it, remove "
-            'credential_daemon from the profile, then enter its keys:\n'
-            '  aws configure --profile dev\n'
-            'Or, for MFA sessions in the credential daemon, use a new '
+            'credential_daemon from the profile and run aws configure set '
+            'credential_storage file --profile dev and then aws configure '
+            '--profile dev to enter its keys. Or, for MFA sessions in the '
+            'credential daemon, use a new '
             'profile. ' + NEW_PROFILE_WITH_DEVICE
         )
         assert 'credential/login' not in methods(fake)
+
+    def test_a_missing_name_with_the_variable_says_to_use_it(
+        self, fake, aws_dir, daemon_env, capsys, monkeypatch
+    ):
+        # AWS_CREDENTIAL_STORAGE=daemon wins over credential_storage in the
+        # config file, so the advice uses the variable instead.
+        write(aws_dir, DEV)
+        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'daemon')
+        rc, _ = mfa_login('--profile', 'dev')
+        assert rc == 253
+        assert (
+            'remove credential_daemon from the profile and run aws configure '
+            '--profile dev with AWS_CREDENTIAL_STORAGE=file to enter its '
+            'keys. Or,'
+        ) in error(capsys)
+
+    def test_a_missing_name_with_storage_in_the_credentials_file(
+        self, fake, aws_dir, daemon_env, capsys
+    ):
+        write(aws_dir, DEV, credentials='[dev]\ncredential_storage = daemon\n')
+        rc, _ = mfa_login('--profile', 'dev')
+        assert rc == 253
+        assert (
+            'remove credential_daemon from the profile, set '
+            f"credential_storage = file in {aws_dir / 'credentials'} [dev], "
+            'and then run aws configure --profile dev to enter its keys. Or,'
+        ) in error(capsys)
 
     @pytest.mark.parametrize(
         'kind, advice',

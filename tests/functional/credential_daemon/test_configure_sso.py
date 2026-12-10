@@ -1334,6 +1334,34 @@ class TestStopsAndFailures:
             255,
         )
 
+    def test_typed_values_dont_default_to_another_profiles(
+        self, fake, aws_dir, browser
+    ):
+        # Without --profile, [default] isn't the profile being added.
+        fake.fail_listing('accounts', 'listing_refused')
+        write_config(
+            aws_dir,
+            '''
+            [default]
+            sso_account_id = 999999999999
+            sso_role_name = Other
+            ''',
+            DEV,
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        sso_login(fake, args=('--profile', 'dev'))
+        _, rc, _, prompter, _ = configure_sso(
+            fake,
+            answers={'SSO account ID': '111111111111', 'SSO role name': 'Dev'},
+        )
+        assert rc == 0
+        currents = {
+            c.args[1]: c.args[0] for c in prompter.get_value.call_args_list
+        }
+        assert currents['SSO account ID'] is None
+        assert currents['SSO role name'] is None
+
     def test_an_existing_vanity_session_sends_the_portal_url(
         self, fake, aws_dir, browser
     ):
@@ -1362,6 +1390,196 @@ class TestStopsAndFailures:
         assert provider['sso_region'] == 'us-west-2'
         # The credential keeps the session's name.
         assert bootstraps(fake)[0]['credential'] == 'sso.acme'
+
+
+class TestListingFailures:
+    def test_a_refused_account_listing_asks_for_both(
+        self, fake, aws_dir, browser, capsys
+    ):
+        fake.fail_listing('accounts', 'listing_refused')
+        _, rc, _, prompter, _ = configure_sso(fake)
+        assert rc == 0
+        texts = [c.args[1] for c in prompter.get_value.call_args_list]
+        assert texts.index('SSO account ID') < texts.index('SSO role name')
+        out = capsys.readouterr().out
+        assert (
+            'IAM Identity Center refused to list your AWS accounts: '
+            'ForbiddenException: No access. Enter the account ID.\n'
+            'Using the account ID 222222222222\n'
+            'Enter the role name in account 222222222222.\n'
+            'Using the role name "Admin"\n'
+        ) in out
+        assert [
+            p['selection']
+            for m, p in fake.calls
+            if m == 'credential/bootstrap/respond'
+        ] == ['<redacted>', '<redacted>']
+        config = read_config(aws_dir)
+        assert 'sso_account_id = 222222222222' in config
+        assert 'credential_daemon = sso.acme' in config
+
+    def test_a_failed_role_listing_asks_for_the_role_only(
+        self, fake, aws_dir, browser, capsys
+    ):
+        fake.fail_listing('roles', 'listing_unavailable')
+        _, rc, _, prompter, _ = configure_sso(
+            fake, answers={'SSO role name': 'Ops'}
+        )
+        assert rc == 0
+        texts = [c.args[1] for c in prompter.get_value.call_args_list]
+        assert 'SSO account ID' not in texts
+        assert (
+            "IAM Identity Center couldn't list your roles: "
+            'TooManyRequestsException: Rate exceeded. Enter the role name in '
+            'account 555555555555.\n'
+        ) in capsys.readouterr().out
+        assert 'sso_role_name = Ops' in read_config(aws_dir)
+
+    def test_the_only_account_then_a_failed_role_listing(
+        self, fake, aws_dir, browser, capsys
+    ):
+        fake.roles = [{'account_id': '555555555555', 'role_name': 'Admin'}]
+        fake.fail_listing('roles', 'listing_unavailable')
+        _, rc, _, _, _ = configure_sso(fake, answers={'SSO role name': 'Ops'})
+        assert rc == 0
+        out = capsys.readouterr().out
+        assert (
+            "IAM Identity Center couldn't list your roles: "
+            'TooManyRequestsException: Rate exceeded. Enter the role name.\n'
+        ) in out
+        assert 'The only AWS account available to you is: 555555555555' in out
+        config = read_config(aws_dir)
+        assert 'sso_account_id = 555555555555' in config
+        assert 'sso_role_name = Ops' in config
+
+    def test_a_malformed_answer_isnt_sent(self, fake, aws_dir, browser):
+        # The prompt's validator would ask again; past it, the CLI refuses
+        # it before the credential daemon, which would end the sign-in.
+        fake.fail_listing('accounts', 'listing_refused')
+        with pytest.raises(ParamValidationError) as e:
+            configure_sso(fake, answers={'SSO account ID': '1234'})
+        assert str(e.value) == (
+            "The account ID you entered isn't valid. An account ID is 12 "
+            'digits.'
+        )
+        assert 'credential/bootstrap/respond' not in [m for m, _ in fake.calls]
+        assert fake.credential('sso.acme') is None
+        assert read_config(aws_dir) == ''
+
+    def test_a_refused_token_saves_nothing(self, fake, aws_dir, browser):
+        fake.fail_listing('accounts', 'token_refused')
+        with pytest.raises(CredentialDaemonError) as e:
+            configure_sso(fake)
+        assert e.value.code == 'REAUTH_REQUIRED'
+        assert fake.credential('sso.acme') is None
+        assert read_config(aws_dir) == ''
+
+    def test_no_terminal_says_why_and_saves_nothing(
+        self, fake, aws_dir, browser
+    ):
+        # credential_storage is already set, so the command asks nothing
+        # before the sign-in; the only question is the account ID.
+        write_config(aws_dir, ACME, 'credential_storage = daemon\n')
+        before = read_config(aws_dir)
+        fake.fail_listing('accounts', 'listing_refused')
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(fake, tty=False)
+        assert "There's no terminal to enter the account ID in." in str(
+            e.value
+        )
+        # No answer went back, and the credential daemon stores nothing
+        # for a sign-in whose question wasn't answered.
+        assert 'credential/bootstrap/respond' not in [m for m, _ in fake.calls]
+        assert fake.credential('sso.acme') is None
+        assert read_config(aws_dir) == before
+
+
+class TestExistingSessionListings:
+    def test_an_ended_session_signs_in_first(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # A week later, say: there's no token to list with, so the sign-in
+        # comes first. A pick it serves needs nothing more.
+        fake.roles.append(DEV_ROLE)
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        sso_login(fake)
+        fake.expire('sso.acme')
+        capsys.readouterr()
+        _, rc, _, _, _ = configure_sso(
+            fake, selector=pick('111111111111', 'Dev')
+        )
+        assert rc == 0
+        assert len(bootstraps(fake)) == 2
+        assert (
+            'Your session in the credential daemon has ended. Sign in again, '
+            'then choose the account and role.\n'
+        ) in capsys.readouterr().out
+        assert read_config(aws_dir).count('credential_daemon = sso.acme') == 2
+
+    def test_an_ended_session_and_a_new_pick_sign_in_again(
+        self, fake, aws_dir, browser
+    ):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        sso_login(fake)
+        fake.expire('sso.acme')
+        before = read_config(aws_dir)
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(fake)
+        assert 'No profile was changed.' in str(e.value)
+        first, second = bootstraps(fake)[1:]
+        assert first['provider']['allowed_roles'] == [
+            {'account_id': '111111111111', 'role_name': 'Dev'}
+        ]
+        assert second['provider']['allowed_roles'][-1] == {
+            'account_id': '555555555555',
+            'role_name': 'ReadOnly',
+        }
+        assert read_config(aws_dir) == before
+
+    def test_a_failed_account_listing_types_both(
+        self, fake, aws_dir, browser, capsys
+    ):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        sso_login(fake)
+        fake.fail_listing('accounts', 'listing_unavailable')
+        capsys.readouterr()
+        _, rc, _, _, _ = configure_sso(
+            fake,
+            answers={'SSO account ID': '111111111111', 'SSO role name': 'Dev'},
+        )
+        assert rc == 0
+        assert (
+            "IAM Identity Center couldn't list your AWS accounts: "
+            'TooManyRequestsException: Rate exceeded. Enter the account ID.\n'
+        ) in capsys.readouterr().out
+        assert bootstraps(fake)[1]['provider']['allowed_roles'] == [
+            {'account_id': '111111111111', 'role_name': 'Dev'}
+        ]
+
+    def test_a_failed_role_listing_types_the_role(
+        self, fake, aws_dir, browser, capsys
+    ):
+        fake.roles.append(DEV_ROLE)
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        sso_login(fake)
+        fake.fail_listing('roles', 'listing_refused')
+        _, rc, _, prompter, _ = configure_sso(
+            fake,
+            answers={'SSO role name': 'Dev'},
+            selector=pick('111111111111', 'Dev'),
+        )
+        assert rc == 0
+        texts = [c.args[1] for c in prompter.get_value.call_args_list]
+        assert texts.count('SSO account ID') == 0
+        assert texts.count('SSO role name') == 1
+        assert (
+            'IAM Identity Center refused to list your roles: '
+            'ForbiddenException: No access. Enter the role name in account '
+            '111111111111.\n'
+        ) in capsys.readouterr().out
+        assert bootstraps(fake)[1]['provider']['allowed_roles'] == [
+            {'account_id': '111111111111', 'role_name': 'Dev'}
+        ]
 
 
 LEGACY_ANSWERS = {'SSO session name': None}

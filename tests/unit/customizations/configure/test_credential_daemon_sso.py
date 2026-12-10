@@ -2,11 +2,23 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import pytest
-from botocore.exceptions import CredentialDaemonProtocolError
+from botocore.exceptions import (
+    CredentialDaemonError,
+    CredentialDaemonNotRunningError,
+    CredentialDaemonProtocolError,
+    CredentialDaemonProviderUnavailableError,
+)
+from prompt_toolkit.document import Document
+from prompt_toolkit.validation import ValidationError
 
 from awscli.customizations.configure.credential_daemon_sso import (
     ConfigurePrompts,
     CredentialDaemonConfigureSSO,
+    _typed_value_validator,
+)
+from awscli.customizations.exceptions import (
+    ConfigurationError,
+    ParamValidationError,
 )
 from tests import mock
 
@@ -71,6 +83,332 @@ class TestPickers:
         # They go into ~/.aws/config, and back to the credential daemon.
         with pytest.raises(CredentialDaemonProtocolError):
             part()._answer_step(progress, {}, {})
+
+
+# Per key: the step, its prompt, the label, what IAM Identity Center
+# wouldn't list, and a value of the wrong form with what's wrong with it.
+ENTER = {
+    'account_id': (
+        'enter_account_id',
+        'SSO account ID',
+        'account ID',
+        'your AWS accounts',
+        ('1234', 'An account ID is 12 digits.'),
+    ),
+    'role_name': (
+        'enter_role_name',
+        'SSO role name',
+        'role name',
+        'your roles',
+        (
+            'Read Only',
+            'A role name is 1 to 64 letters, digits, or the characters '
+            '+=,.@_-.',
+        ),
+    ),
+}
+
+
+class TestEnteredValues:
+    def test_a_refused_listing_says_why_and_asks(self, capsys):
+        configure = part(typed={'SSO account ID': '555555555555'})
+        answers = {}
+        reply = configure._answer_step(
+            {
+                'type': 'enter_account_id',
+                'reason': 'listing_refused',
+                'detail': 'ForbiddenException: No access\x1b[2J',
+            },
+            answers,
+            {},
+        )
+        assert reply == {'selection': '555555555555'}
+        assert answers == {'account_id': '555555555555', 'account_typed': True}
+        out = capsys.readouterr().out
+        # IAM Identity Center's text is shown, without control characters:
+        # the ESC goes, and "[2J" without it is plain text.
+        assert out == (
+            'IAM Identity Center refused to list your AWS accounts: '
+            'ForbiddenException: No access[2J. Enter the account ID.\n'
+            'Using the account ID 555555555555\n'
+        )
+
+    def test_an_unavailable_listing_names_the_account(self, capsys):
+        configure = part(typed={'SSO role name': 'Admin'})
+        reply = configure._answer_step(
+            {'type': 'enter_role_name', 'reason': 'listing_unavailable'},
+            {'account_id': '555555555555'},
+            {},
+        )
+        assert reply == {'selection': 'Admin'}
+        assert capsys.readouterr().out == (
+            "IAM Identity Center couldn't list your roles. Enter the role "
+            'name in account 555555555555.\n'
+            'Using the role name "Admin"\n'
+        )
+
+    def test_an_account_the_daemon_picked_isnt_named(self, capsys):
+        # The only account: no select_account step came first.
+        configure = part(typed={'SSO role name': 'Admin'})
+        configure._answer_step(
+            {'type': 'enter_role_name', 'reason': 'listing_unavailable'},
+            {},
+            {},
+        )
+        assert capsys.readouterr().out.startswith(
+            "IAM Identity Center couldn't list your roles. Enter the role "
+            'name.\n'
+        )
+
+    def test_the_profiles_value_is_the_default(self):
+        configure = part()
+        reply = configure._answer_step(
+            {'type': 'enter_role_name', 'reason': 'listing_refused'},
+            {},
+            {'sso_role_name': 'ReadOnly'},
+        )
+        assert reply == {'selection': 'ReadOnly'}
+        assert configure._prompts.get_value.call_args[0][0] == 'ReadOnly'
+
+    @pytest.mark.parametrize('key', ['account_id', 'role_name'])
+    def test_nothing_typed_and_nothing_set_is_refused(self, key):
+        step, _, label, _, _ = ENTER[key]
+        with pytest.raises(ParamValidationError) as e:
+            part()._answer_step(
+                {'type': step, 'reason': 'listing_refused'},
+                {'account_id': '555555555555'},
+                {},
+            )
+        assert str(e.value) == f'No {label} was entered.'
+
+    @pytest.mark.parametrize('key', ['account_id', 'role_name'])
+    def test_no_terminal_says_why_and_asks_nothing(self, key):
+        step, _, label, listed, _ = ENTER[key]
+        configure = part(tty=False)
+        with pytest.raises(ConfigurationError) as e:
+            configure._answer_step(
+                {'type': step, 'reason': 'listing_refused'},
+                {'account_id': '555555555555'},
+                {},
+            )
+        assert str(e.value) == (
+            f'IAM Identity Center refused to list {listed}. '
+            f"There's no terminal to enter the {label} in. Run aws "
+            'configure sso in a terminal.'
+        )
+        configure._prompts.get_value.assert_not_called()
+
+    @pytest.mark.parametrize('key', ['account_id', 'role_name'])
+    def test_a_value_of_the_wrong_form_is_refused_after_the_prompt(self, key):
+        # A prompter that didn't run the validator.
+        step, prompt, label, _, (bad, problem) = ENTER[key]
+        configure = part(typed={prompt: bad})
+        with pytest.raises(ParamValidationError) as e:
+            configure._answer_step(
+                {'type': step, 'reason': 'listing_refused'},
+                {'account_id': '555555555555'},
+                {},
+            )
+        assert str(e.value) == (
+            f"The {label} you entered isn't valid. {problem}"
+        )
+
+    @pytest.mark.parametrize('key', ['account_id', 'role_name'])
+    def test_the_profiles_value_of_the_wrong_form_is_the_profiles_to_fix(
+        self, key
+    ):
+        # Enter on the profile's own sso_* value, from a prompter that
+        # didn't run the validator.
+        step, _, _, _, (bad, problem) = ENTER[key]
+        with pytest.raises(ConfigurationError) as e:
+            part()._answer_step(
+                {'type': step, 'reason': 'listing_refused'},
+                {'account_id': '555555555555'},
+                {f'sso_{key}': bad},
+            )
+        assert str(e.value) == (
+            f"The profile's sso_{key} isn't valid. {problem}"
+        )
+
+    @pytest.mark.parametrize(
+        'key,typed,default,ok',
+        [
+            ('account_id', '1234', None, False),
+            ('account_id', '', '1234', False),
+            ('account_id', '', '555555555555', True),
+            ('account_id', '555555555555', '1234', True),
+            ('role_name', 'Read Only', None, False),
+            ('role_name', '', 'Read Only', False),
+            ('role_name', '', 'ReadOnly', True),
+            ('role_name', 'ReadOnly', 'Read Only', True),
+        ],
+    )
+    def test_the_prompt_asks_again_for_the_wrong_form(
+        self, key, typed, default, ok
+    ):
+        validator = _typed_value_validator(key, default)
+        document = Document(typed)
+        if ok:
+            validator.validate(document)
+        else:
+            with pytest.raises(ValidationError):
+                validator.validate(document)
+
+
+def existing(accounts=None, roles=None, tty=True):
+    configure = part(account='555555555555', role='ReadOnly', tty=tty)
+    client = configure._flow.sign_in_backend.client.return_value
+    for method, listing in (
+        (client.list_accounts, accounts),
+        (client.list_roles, roles),
+    ):
+        if isinstance(listing, Exception):
+            method.side_effect = listing
+        else:
+            method.return_value = listing
+    return configure
+
+
+ACCOUNTS = {'accounts': [{'id': '555555555555', 'servable': True}]}
+
+
+class TestPickedFromDaemon:
+    def test_a_pick_the_session_serves(self):
+        configure = existing(
+            ACCOUNTS, {'roles': [{'name': 'ReadOnly', 'servable': True}]}
+        )
+        assert configure._picked_from_daemon('sso.acme', {}) == (
+            ('555555555555', 'ReadOnly'),
+            True,
+        )
+
+    @pytest.mark.parametrize('servable', [False, None, 'true', 1])
+    def test_only_servable_true_is_served(self, servable, capsys):
+        configure = existing(
+            ACCOUNTS, {'roles': [{'name': 'ReadOnly', 'servable': servable}]}
+        )
+        _, served = configure._picked_from_daemon('sso.acme', {})
+        assert served is False
+        assert 'needs your approval' in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        'accounts,roles',
+        [
+            ({'accounts': 'all'}, None),
+            (None, None),
+            ({'accounts': [{'id': '1234'}]}, None),
+            ({'accounts': ['555555555555']}, None),
+            (ACCOUNTS, {'roles': {}}),
+            (ACCOUNTS, {'roles': ['ReadOnly']}),
+            (ACCOUNTS, {'roles': [{'name': 'Read Only\n'}]}),
+        ],
+    )
+    def test_listings_aws_never_gives_are_refused(self, accounts, roles):
+        with pytest.raises(CredentialDaemonProtocolError):
+            existing(accounts, roles)._picked_from_daemon('sso.acme', {})
+
+    def test_listed_names_and_emails_lose_control_characters(self):
+        configure = existing(
+            {
+                'accounts': [
+                    {
+                        'id': '555555555555',
+                        'name': 'prod\x1b[2J',
+                        'email': 'ops@example.com\u202e',
+                    }
+                ]
+            },
+            {'roles': [{'name': 'ReadOnly', 'servable': True}]},
+        )
+        configure._picked_from_daemon('sso.acme', {})
+        configure._prompts.choose_account.assert_called_once_with(
+            [
+                {
+                    'accountId': '555555555555',
+                    'accountName': 'prod[2J',
+                    'emailAddress': 'ops@example.com',
+                }
+            ]
+        )
+
+    def test_another_error_isnt_a_listing_failure(self):
+        error = CredentialDaemonError(
+            error_msg='not SSO', code='ROLE_SELECTION_UNSUPPORTED'
+        )
+        with pytest.raises(CredentialDaemonError) as e:
+            existing(error)._picked_from_daemon('sso.acme', {})
+        assert e.value is error
+
+    def test_a_stopped_daemon_gets_the_sign_ins_advice(self):
+        configure = existing(
+            ACCOUNTS, CredentialDaemonNotRunningError(error_msg='gone')
+        )
+        with pytest.raises(ConfigurationError):
+            configure._picked_from_daemon('sso.acme', {})
+
+    def test_an_unavailable_role_listing_asks_for_the_role(self, capsys):
+        configure = existing(
+            ACCOUNTS,
+            CredentialDaemonProviderUnavailableError(
+                code='PROVIDER_UNAVAILABLE',
+                daemon_message='TooManyRequestsException: Rate exceeded',
+            ),
+        )
+        configure._prompts.get_value.side_effect = lambda *a, **k: 'Admin'
+        assert configure._picked_from_daemon('sso.acme', {}) == (
+            ('555555555555', 'Admin'),
+            False,
+        )
+        assert capsys.readouterr().out.startswith(
+            "IAM Identity Center couldn't list your roles: "
+            'TooManyRequestsException: Rate exceeded. Enter the role name '
+            'in account 555555555555.\n'
+        )
+
+    def test_a_refused_account_listing_asks_for_both(self, capsys):
+        configure = existing(
+            CredentialDaemonError(
+                error_msg='refused',
+                code='PROVIDER_REFUSED',
+                daemon_message='ForbiddenException: No access',
+            )
+        )
+        configure._prompts.get_value.side_effect = [
+            '555555555555',
+            'Admin',
+        ]
+        assert configure._picked_from_daemon('sso.acme', {}) == (
+            ('555555555555', 'Admin'),
+            False,
+        )
+        out = capsys.readouterr().out
+        assert (
+            'IAM Identity Center refused to list your AWS accounts: '
+            'ForbiddenException: No access. Enter the account ID.\n'
+        ) in out
+        # No role listing was tried, so no reason is given for the role.
+        assert 'your roles' not in out
+        assert 'Enter the role name in account 555555555555.\n' in out
+
+    def test_only_identity_centers_text_is_shown(self, capsys):
+        # No message from the credential daemon: the CLI's own advice for
+        # the error isn't shown as what IAM Identity Center said.
+        configure = existing(
+            CredentialDaemonProviderUnavailableError(
+                code='PROVIDER_UNAVAILABLE'
+            )
+        )
+        configure._prompts.get_value.side_effect = [
+            '555555555555',
+            'Admin',
+        ]
+        configure._picked_from_daemon('sso.acme', {})
+        out = capsys.readouterr().out
+        assert out.startswith(
+            "IAM Identity Center couldn't list your AWS accounts. Enter "
+            'the account ID.\n'
+        )
+        assert 'proxy' not in out
 
 
 class TestSignedInPair:

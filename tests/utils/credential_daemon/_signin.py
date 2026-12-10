@@ -42,7 +42,6 @@ from tests.utils.credential_daemon._protocol import (
     _identity_digest,
     _identity_mismatch,
     _is_base64,
-    _iso,
     _nonce,
     _params_digest,
     _redirect_listener,

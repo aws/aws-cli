@@ -211,7 +211,15 @@ class TestHandler:
         with pytest.raises(CredentialDaemonProtocolError):
             CredentialDaemonSSOSignInHandler(mock.Mock())(progress)
 
-    @pytest.mark.parametrize('kind', ['select_account', 'select_role'])
+    @pytest.mark.parametrize(
+        'kind',
+        [
+            'select_account',
+            'select_role',
+            'enter_account_id',
+            'enter_role_name',
+        ],
+    )
     def test_a_selection_cancels(self, kind):
         with pytest.raises(ConfigurationError) as e:
             CredentialDaemonSSOSignInHandler(mock.Mock())({'type': kind})

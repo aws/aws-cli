@@ -80,6 +80,15 @@ _SELECTION_STEPS = {
         'The credential daemon asked which role to sign in with, and this '
         f"command can't choose one. {_NO_PAIR}"
     ),
+    # Asked when IAM Identity Center won't list them.
+    'enter_account_id': (
+        'The credential daemon asked for an AWS account ID, and this '
+        f"command can't enter one. {_NO_PAIR}"
+    ),
+    'enter_role_name': (
+        'The credential daemon asked for a role name, and this command '
+        f"can't enter one. {_NO_PAIR}"
+    ),
 }
 
 
@@ -253,10 +262,17 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         on_select=None,
         extra_pairs=(),
     ):
-        """Sign ``choice``'s group in and return the result and ``name``.
+        """Sign ``choice``'s group in through the credential daemon at
+        ``start_url`` (the resolved one) in ``sso_region``, and return the
+        result with the credential's ``name``. ``existing`` is the row
+        ``check_credential`` returned.
 
-        With ``on_select``, a new credential's account and role are chosen
-        through it. ``extra_pairs`` join ``allowed_roles``.
+        ``on_pending_authorization`` shows the sign-in URL or device code,
+        opening the browser by default, as the file sign-in does.
+
+        For aws configure sso: ``on_select(progress)`` answers the
+        credential daemon's account and role steps for a new credential.
+        ``extra_pairs`` join ``allowed_roles``.
         """
         if on_pending_authorization is None:
             on_pending_authorization = default_authorization_handler()

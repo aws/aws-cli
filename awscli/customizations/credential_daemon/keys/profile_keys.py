@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a profile's config files say about its access keys."""
 
+import enum
 import os
 from dataclasses import dataclass, field, replace
 
@@ -15,6 +16,15 @@ from botocore.exceptions import ConfigNotFound
 from awscli.customizations.configure.writer import (
     ConfigFileWriter,
     OptionsNotRemovedError,
+)
+from awscli.customizations.credential_daemon.model import (
+    Source,
+    find_credential_row,
+)
+from awscli.customizations.credential_daemon.names import (
+    KEYS_TAG,
+    is_cli_keys_row,
+    tagged_credential_name,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_name,
@@ -50,6 +60,40 @@ CREDENTIALS_FILE = 'credentials_file'
 CONFIG_FILE = 'config_file'
 
 
+class PointerKind(enum.Enum):
+    """What the credential a profile's ``credential_daemon`` names holds
+    (``KeyFacts.pointer_kind``)."""
+
+    # Access keys the CLI stored (``names.is_cli_keys_row``).
+    KEYS = 'keys'
+    # The credential daemon has no credential of that name.
+    MISSING = 'missing'
+    # Access keys another tool stored, or the CLI before it tagged them.
+    OTHER_KEYS = 'other-keys'
+    # Anything else, such as an aws login or SSO sign-in.
+    SIGN_IN = 'sign-in'
+
+
+class CredentialNames:
+    """The credential daemon's credentials and the profiles that name
+    them, read on first use: ``rows()`` lists the credential daemon's
+    credentials (``model.CredentialRow``), once per run, and
+    ``users(name)`` gives the other profiles whose ``credential_daemon``
+    is ``name``."""
+
+    def __init__(self, rows, users):
+        self._rows = rows
+        self._users = users
+
+    def row(self, name):
+        """The credential daemon's row for ``name``, or None."""
+        return find_credential_row(self._rows(), name)
+
+    def users(self, name):
+        """The other profiles that name ``name``, sorted."""
+        return tuple(self._users(name))
+
+
 @dataclass(frozen=True)
 class KeysAt:
     """Pieces of access keys in one section of one file: ``file`` is
@@ -81,8 +125,10 @@ class KeyFacts:
     reads for it, for the writer. ``source_users`` are the other profiles
     that name this one as their ``source_profile``. ``uneditable`` has the
     file of ``used_pair`` when aws configure's writer can't remove that
-    pair as it's written (``ConfigFileWriter.remove_options``). ``sso_sessions`` are the
-    config file's sso-sessions, by name.
+    pair as it's written (``ConfigFileWriter.remove_options``).
+    ``names`` (``CredentialNames``) reads the credential daemon, only for
+    the facts below that need it. ``sso_sessions`` are the config file's
+    sso-sessions, by name.
     """
 
     profile: str
@@ -94,6 +140,7 @@ class KeyFacts:
     paths: dict = field(default_factory=dict)
     source_users: tuple = ()
     uneditable: frozenset = frozenset()
+    names: CredentialNames = field(default=None, compare=False)
     sso_sessions: dict = field(default_factory=dict)
 
     @property
@@ -122,6 +169,42 @@ class KeyFacts:
             'sso_sessions': self.sso_sessions,
         }
         return credential_daemon_name(self.profile, loaded_config)
+
+    @property
+    def keys_name(self):
+        """The name the CLI stores the profile's access keys under, such
+        as ``keys.dev``."""
+        return tagged_credential_name(KEYS_TAG, self.profile)
+
+    @property
+    def name_row(self):
+        """The credential daemon's row for ``keys_name``, or None."""
+        return self.names.row(self.keys_name)
+
+    @property
+    def name_users(self):
+        """The other profiles whose ``credential_daemon`` is
+        ``keys_name``."""
+        return self.names.users(self.keys_name)
+
+    @property
+    def pointer_kind(self):
+        """The ``PointerKind`` of the credential the profile's valid
+        ``credential_daemon`` names."""
+        row = self.names.row(self.pointer.name)
+        if row is None:
+            return PointerKind.MISSING
+        if is_cli_keys_row(row):
+            return PointerKind.KEYS
+        if row.source == Source.IAM_USER:
+            return PointerKind.OTHER_KEYS
+        return PointerKind.SIGN_IN
+
+    @property
+    def pointer_users(self):
+        """The other profiles whose ``credential_daemon`` is the one this
+        profile names."""
+        return self.names.users(self.pointer.name)
 
     @property
     def other_source(self):
@@ -255,9 +338,10 @@ def key_section(session, profile_name):
     return read(session, profile_name).key_section
 
 
-def read(session, profile_name):
+def read(session, profile_name, names=None):
     """The ``KeyFacts`` for ``profile_name`` (None is the default
-    profile)."""
+    profile), with ``names`` (``CredentialNames``) for the facts that read
+    the credential daemon."""
     profile_name = profile_or_default(profile_name)
     files = {
         variable: session.get_config_variable(variable)
@@ -266,8 +350,13 @@ def read(session, profile_name):
     paths = {variable: _path(shown) for variable, shown in files.items()}
     if profile_name not in session.available_profiles:
         # In neither file: nothing to read.
-        return KeyFacts(profile_name, files=files, paths=paths)
-    return _from_files(profile_name, files, paths)
+        return KeyFacts(
+            profile_name,
+            files=files,
+            paths=paths,
+            names=names,
+        )
+    return replace(_from_files(profile_name, files, paths), names=names)
 
 
 def reread(facts):

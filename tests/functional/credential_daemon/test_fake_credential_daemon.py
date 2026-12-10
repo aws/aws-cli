@@ -43,6 +43,7 @@ from tests.utils.credential_daemon import (
 from tests.utils.credential_daemon.__main__ import main
 
 BOB = f'arn:aws:sts::{DEFAULT_ACCOUNT_ID}:assumed-role/ReadOnly/bob'
+IAM_USER_BOB = f'arn:aws:iam::{DEFAULT_ACCOUNT_ID}:user/bob'
 SERIAL = 'arn:aws:iam::123456789012:mfa/alice'
 CLI = 'aws-cli'
 
@@ -576,6 +577,8 @@ class TestStaticKeys:
 
     def test_iam_user_bootstrap_over_a_name_needs_approval(self, fake, client):
         import_keys(client)
+        # Keys of another IAM user.
+        fake.iam_user_principal = IAM_USER_BOB
         before = fake.credential('ci')
         error = domain_error(bootstrap_keys, client)
         assert error.data_code == 'APPROVAL_REQUIRED'
@@ -588,16 +591,21 @@ class TestStaticKeys:
 
     def test_approved_iam_user_bootstrap_replaces_the_keys(self, fake, client):
         import_keys(client)
+        # Keys of another IAM user.
+        fake.iam_user_principal = IAM_USER_BOB
         domain_error(bootstrap_keys, client)
         fake.approve()
         assert bootstrap_keys(client) == {}
         assert fake.credential('ci').secrets['secret_access_key'] == NEW_SECRET
-        # An approval is used once.
+        # An approval is used once: alice's keys again need another.
+        fake.iam_user_principal = DEFAULT_IAM_USER_PRINCIPAL
         error = domain_error(bootstrap_keys, client)
         assert error.data_code == 'APPROVAL_REQUIRED'
 
     def test_approval_is_for_the_same_params_only(self, fake, client):
         import_keys(client)
+        # Keys of another IAM user.
+        fake.iam_user_principal = IAM_USER_BOB
         domain_error(bootstrap_keys, client)
         fake.approve()
         error = domain_error(bootstrap_keys, client, region='eu-west-1')
@@ -606,9 +614,53 @@ class TestStaticKeys:
 
     def test_approve_over_rpc(self, fake, client):
         import_keys(client)
+        # Keys of another IAM user.
+        fake.iam_user_principal = IAM_USER_BOB
         error = domain_error(bootstrap_keys, client)
         request_id = error.data['challenge']['id']
         assert client.call('mock/approve', {}) == {'request_id': request_id}
+        assert bootstrap_keys(client) == {}
+
+    def test_same_user_replace_needs_no_approval(self, fake, client):
+        import_keys(client)
+        assert bootstrap_keys(client) == {}
+        assert fake.credential('ci').secrets['secret_access_key'] == NEW_SECRET
+        assert not fake.approval_requests()
+
+    @pytest.mark.parametrize(
+        'changed',
+        [
+            {'region': 'eu-west-1'},
+            {'duration_seconds': 3600},
+            {'mfa_serial': SERIAL},
+        ],
+    )
+    def test_same_user_with_other_settings_needs_approval(
+        self, fake, client, changed
+    ):
+        import_keys(client)
+        error = domain_error(bootstrap_keys, client, **changed)
+        assert error.data_code == 'APPROVAL_REQUIRED'
+
+    def test_leaving_out_a_stored_device_needs_approval(self, fake, client):
+        # One left out is none, not the stored value.
+        bootstrap_keys(client, mfa_serial=SERIAL)
+        error = domain_error(bootstrap_keys, client)
+        assert error.data_code == 'APPROVAL_REQUIRED'
+
+    def test_no_identity_record_needs_approval(self, fake, client):
+        fake.seed('ci', kind=KIND_IAM_USER, principal=None)
+        error = domain_error(bootstrap_keys, client)
+        assert error.data_code == 'APPROVAL_REQUIRED'
+
+    def test_an_approved_replace_records_the_new_user(self, fake, client):
+        import_keys(client)
+        fake.iam_user_principal = IAM_USER_BOB
+        domain_error(bootstrap_keys, client)
+        fake.approve()
+        bootstrap_keys(client)
+        assert fake.credential('ci').principal == IAM_USER_BOB
+        # Bob's next replace needs no approval.
         assert bootstrap_keys(client) == {}
 
     def test_iam_user_bootstrap_needs_a_region(self, client):

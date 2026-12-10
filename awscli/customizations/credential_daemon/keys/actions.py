@@ -10,20 +10,26 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
     ACCESS_KEY_ID_KEY,
     CONFIG_FILE,
     CREDENTIALS_FILE,
+    PointerKind,
 )
 from awscli.customizations.credential_daemon.keys.typed import (
     TypedKind,
     from_files,
 )
-from awscli.customizations.credential_daemon.messages import KeysErrorCode
-from awscli.customizations.credential_daemon.names import (
-    KEYS_TAG,
-    tagged_credential_name,
+from awscli.customizations.credential_daemon.messages import (
+    STORAGE_ENV,
+    KeysErrorCode,
 )
-from awscli.customizations.credential_daemon.storage.lines import KeysNote
+from awscli.customizations.credential_daemon.names import is_cli_keys_row
+from awscli.customizations.credential_daemon.storage.lines import (
+    KeysNote,
+    keys_where,
+)
 from awscli.customizations.credential_daemon.storage.values import (
+    CREDENTIAL_STORAGE,
     Kind,
     Mode,
+    Source,
     Storage,
 )
 
@@ -40,12 +46,41 @@ class Store:
     the ``removals`` (``deletion.plan``) run on the files.
 
     ``key_id`` is the access key ID stored with the typed secret when the
-    run typed only the secret, or None to store the typed key ID."""
+    run typed only the secret, or None to store the typed key ID.
+    ``replaces`` is whether the credential daemon already has ``name``,
+    as keys the CLI stored that no profile names, so the store replaces
+    them."""
 
     name: str
     device: str = None
     removals: deletion.Removals = field(default_factory=deletion.Removals)
     key_id: str = None
+    replaces: bool = False
+
+
+@dataclass(frozen=True)
+class Replace:
+    """Store the typed pair over credential ``name``, the one the
+    profile's ``credential_daemon`` names, with MFA ``device`` (None for
+    none). ``missing`` is whether the credential daemon doesn't have it,
+    so it's a new store. ``users`` are the other profiles that name it,
+    which get the new keys too. Then the ``removals`` run."""
+
+    name: str
+    device: str = None
+    removals: deletion.Removals = field(default_factory=deletion.Removals)
+    missing: bool = False
+    users: tuple = ()
+
+
+@dataclass(frozen=True)
+class ToFiles:
+    """Move the profile back to files: the command writes the keys to the
+    files, as before, removes ``credential_daemon``, then removes
+    credential ``name`` from the credential daemon if it's the CLI's keys
+    and no other profile names it."""
+
+    name: str
 
 
 @dataclass(frozen=True)
@@ -78,7 +113,8 @@ def keys_mode(facts, typed):
 def keys_action(facts, typed, choice):
     """What to do with ``typed`` (``typed.Typed``) for the profile whose
     files say ``facts`` (``profile_keys.KeyFacts``): ``Upstream``,
-    ``Store``, ``KeepFiles`` or ``Refuse``. First match wins.
+    ``Store``, ``Replace``, ``ToFiles``, ``KeepFiles`` or ``Refuse``. First
+    match wins.
 
     ``choice`` is the profile's storage for ``keys_mode``'s ``Mode``: the
     decision the profile has, or the storage question's answer. It's None
@@ -126,12 +162,7 @@ def _route(facts, typed):
         # would land where nothing reads it. Files, as before.
         return Upstream()
     if pointer.name is not None:
-        # Until the CLI can replace keys in the credential daemon, keys
-        # typed for a profile with, for example,
-        #   credential_daemon = keys.dev
-        # go to ~/.aws/credentials as before, and aren't used while
-        # credential_daemon is set.
-        return Upstream()
+        return _pointer(facts, typed)
     if typed.kind is TypedKind.PAIR:
         return _pair(facts)
     if typed.kind is TypedKind.TEMP:
@@ -179,9 +210,7 @@ def _pair(facts):
         # credential_storage = daemon and its keys in ~/.aws/credentials
         # [dev], stores the typed keys too, with no question, then removes
         # the old ones.
-        return Store(
-            tagged_credential_name(KEYS_TAG, facts.profile), device, removals
-        )
+        return _store(facts, device, removals)
 
     return _Decide(mode, then)
 
@@ -225,14 +254,128 @@ def _one_key(facts, typed):
         # ~/.aws/credentials [dev] with AKIAOLD and its old secret, a new
         # secret stores AKIAOLD with it, then the old keys go as for a
         # typed pair.
-        return Store(
-            tagged_credential_name(KEYS_TAG, facts.profile),
+        return _store(
+            facts,
             device,
             deletion.plan(facts),
             key_id=key_id,
         )
 
     return _Decide(mode, then)
+
+
+def _store(facts, device, removals, key_id=None):
+    # The profile's own name in the credential daemon, such as keys.dev,
+    # is read once for the run.
+    name = facts.keys_name
+    row = facts.name_row
+    users = facts.name_users
+    if users:
+        # Another profile names it, such as [profile ci] with
+        # credential_daemon = keys.dev: storing or replacing it would
+        # switch ci to dev's keys, even while the credential daemon
+        # doesn't have it yet.
+        return Refuse(
+            KeysErrorCode.NAME_IN_USE,
+            (name, users, device, facts.profile, row is not None),
+        )
+    if row is None:
+        return Store(name, device, removals, key_id)
+    if is_cli_keys_row(row):
+        # Keys the CLI stored that no profile names any more, such as
+        # keys.dev left in the credential daemon when its removal after a
+        # move back to files waited for an approval: replaced, with the
+        # credential daemon's approval when it asks for one, rather than a
+        # dead end.
+        return Store(name, device, removals, key_id, replaces=True)
+    # Anything else, such as a sign-in, another tool's keys.dev, or keys
+    # the CLI stored but didn't tag (stopped between the store and
+    # credential/tag), is never replaced.
+    return Refuse(
+        KeysErrorCode.NAME_IN_USE, (name, (), device, facts.profile, True)
+    )
+
+
+def _pointer(facts, typed):
+    # The profile already names a credential, such as
+    #   credential_daemon = keys.dev
+    # Its storage says whether the typed keys replace it there or move the
+    # profile back to files. Nothing is asked: with nothing set, storage
+    # is daemon for a profile with credential_daemon.
+    device = _device(facts)
+    name = facts.pointer.name
+
+    def then(choice):
+        if choice.storage is not Storage.DAEMON:
+            if typed.files_complete and typed.key_id and typed.secret:
+                # credential_storage = file: the keys go to the files and the
+                # profile stops using the credential daemon. No call to it
+                # before the write, so an uninstalled credential daemon
+                # doesn't block the move.
+                return ToFiles(name)
+            # Not both keys, such as only a new secret, or an ASIA key ID and
+            # a token with no secret: the files would get no usable pair, so
+            # a move would leave the profile with no credentials, and staying
+            # would leave a lone plaintext key with nothing said. Both are
+            # needed.
+            return Refuse(KeysErrorCode.MOVE_BOTH_KEYS, (facts.profile,))
+        kind = facts.pointer_kind
+        if kind is PointerKind.SIGN_IN:
+            # Such as credential_daemon = login.dev: keys never replace a
+            # sign-in.
+            return Refuse(
+                KeysErrorCode.POINTER_NOT_KEYS, (facts.profile, name)
+            )
+        if kind is PointerKind.OTHER_KEYS:
+            # Keys the CLI didn't store, or didn't tag: only the CLI's own
+            # keys are replaced.
+            return Refuse(
+                KeysErrorCode.POINTER_OTHER_KEYS, (facts.profile, name)
+            )
+        if typed.kind is TypedKind.TEMP:
+            # The credential daemon doesn't take temporary keys, and the
+            # files would be shadowed by credential_daemon.
+            return Refuse(
+                KeysErrorCode.TEMP_TO_DAEMON,
+                (facts.profile, name, _storage_set_in(facts, choice)),
+            )
+        if typed.kind is not TypedKind.PAIR:
+            # One key can't replace the stored pair: there's no way to know
+            # the stored key ID or secret to pair it with.
+            return Refuse(KeysErrorCode.BOTH_KEYS, (facts.profile,))
+        if kind is PointerKind.MISSING:
+            # A name the credential daemon doesn't have, such as keys.dev
+            # after its removal: stored under that name, with no approval.
+            # The keys left in the files aren't used while credential_daemon
+            # is set, so they stay, with a note.
+            return Replace(
+                name,
+                device,
+                deletion.plan_replace_missing(facts),
+                missing=True,
+                users=facts.pointer_users,
+            )
+        # Rotation: the new pair replaces the stored one, with the credential
+        # daemon's approval when it asks for one. Other profiles that name
+        # it, such as [profile ci] with credential_daemon = keys.dev too,
+        # share it on purpose, so they get the new keys, and a note says so.
+        return Replace(name, device, users=facts.pointer_users)
+
+    return _Decide(Mode(kind=Kind.STATIC_KEYS, mfa_device=device), then)
+
+
+def _storage_set_in(facts, choice):
+    # Where the setting that keeps the profile on the credential daemon is,
+    # so the refusal's way to files changes that one: STORAGE_ENV for
+    # AWS_CREDENTIAL_STORAGE, the section of ~/.aws/credentials (such as
+    # ~/.aws/credentials [dev]) when it sets credential_storage there,
+    # which wins over ~/.aws/config; else None, where aws configure set
+    # writes it.
+    if choice.source is Source.ENV:
+        return STORAGE_ENV
+    if CREDENTIAL_STORAGE in (facts.credentials or {}):
+        return keys_where(facts.files[CREDENTIALS_FILE], facts.profile)
+    return None
 
 
 def _default_section_hidden(facts):

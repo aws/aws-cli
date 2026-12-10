@@ -11,6 +11,8 @@ from botocore.credential_daemon.config import (
     is_valid_credential_name,
 )
 
+from awscli.customizations.credential_daemon.model import Source
+
 # The credential daemon has one name space for every type of credential, so
 # the names the CLI makes start with a tag for what's stored. Today each type
 # has its own place on disk, and [profile acme] and [sso-session acme] don't
@@ -33,6 +35,13 @@ def created_by_cli(row):
     """Whether credential daemon ``row`` (``model.CredentialRow``) has the
     CLI's tags (``CLI_TAGS``)."""
     return isinstance(row.tags, dict) and CLI_TAGS.items() <= row.tags.items()
+
+
+def is_cli_keys_row(row):
+    """Whether credential daemon ``row`` holds access keys the CLI stored:
+    an ``aws_iam_user`` credential with the CLI's tags. Only those are
+    replaced or removed by aws configure."""
+    return row.source == Source.IAM_USER and created_by_cli(row)
 
 
 def tagged_credential_name(tag, name):

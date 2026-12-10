@@ -530,6 +530,29 @@ def principal_of(principal):
     )
 
 
+def _iam_user_settings(fields):
+    """The settings credsd compares for an aws_iam_user replace. One left
+    out is none, not the stored value."""
+    return {
+        key: fields.get(key)
+        for key in ('region', 'mfa_serial', 'duration_seconds')
+    }
+
+
+def _same_iam_user(credential, principal, settings):
+    """Whether replacing ``credential`` with keys STS names ``principal``
+    needs no approval, as credsd's aws-identity-replace: an aws_iam_user
+    credential that records the same principal, with the same settings.
+    One with no record (in the fake, no principal) is gated. A seeded one
+    has no settings, and counts as any."""
+    if credential.kind != KIND_IAM_USER:
+        return False
+    recorded = principal_of(credential.principal)
+    if recorded is None or recorded != principal_of(principal):
+        return False
+    return not credential.provider or credential.provider == settings
+
+
 def _same_login_source(credential, region):
     """Whether ``credential`` is an aws login session in ``region``, as
     credsd's ``same_provider_source``. A seeded one has no region, and

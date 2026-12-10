@@ -1688,41 +1688,23 @@ class TestSso:
             '111111111111'
         )
 
-    def test_picking_another_pair_over_a_stored_one_needs_approval(
+    def test_no_pair_over_a_stored_credential_keeps_its_pair(
         self, fake, client
     ):
+        # credsd asks nothing: the stored pair resolves it, and is
+        # reported.
         sso_login(client)
-
-        def pick(client, notification):
-            if notification['type'] == 'select_account':
-                client.respond(
-                    notification['request_id'], selection='111111111111'
-                )
-            elif notification['type'] == 'select_role':
-                client.respond(
-                    notification['request_id'],
-                    selection=notification['roles'][0],
-                )
-
-        fake.roles = [
-            {
-                'account_id': '111111111111',
-                'account_name': 'a',
-                'role_name': 'Dev',
-            }
+        result = sso_login(client, account_id=None, role_name=None)
+        assert result == {
+            'credential': 'acme',
+            'account_id': '111111111111',
+            'role_name': 'Admin',
+        }
+        assert [n['type'] for n in client.notifications] == [
+            'authorize_url',
+            'authorize_url',
         ]
-        with pytest.raises(RawRpcError) as e:
-            sso_login(
-                client,
-                account_id=None,
-                role_name=None,
-                select_account_and_role=True,
-                on_notification=pick,
-            )
-        assert e.value.data_code == 'APPROVAL_REQUIRED'
-        assert fake.credential('acme').provider['account_id'] == (
-            '111111111111'
-        )
+        assert fake.approval_requests() == []
 
     def test_a_changed_setting_needs_approval(self, fake, client):
         sso_login(client)
@@ -1747,11 +1729,33 @@ class TestSso:
         assert client.read()['params']['type'] == 'device_code'
         select = client.read()['params']
         assert select['type'] == 'select_account'
-        client.respond(select['request_id'], selection='111111111111')
-        with pytest.raises(RawRpcError) as e:
-            client.wait_for(request_id)
-        assert e.value.data_code == 'AUTH_CANCELLED'
-        assert client.call('credential/list')['credentials'] == []
+        assert [a['id'] for a in select['accounts']] == [
+            '123456789012',
+            '555555555555',
+        ]
+        client.respond(select['request_id'], selection='123456789012')
+        select = client.read()['params']
+        assert select == dict(
+            select, type='select_role', roles=['Admin', 'ReadOnly']
+        )
+        client.respond(select['request_id'], selection='ReadOnly')
+        assert client.wait_for(request_id) == {
+            'credential': 'acme',
+            'account_id': '123456789012',
+            'role_name': 'ReadOnly',
+        }
+
+    def test_the_only_account_and_role_are_picked_and_reported(
+        self, fake, client
+    ):
+        fake.roles = [{'account_id': '555555555555', 'role_name': 'ReadOnly'}]
+        result = sso_login(client, account_id=None, role_name=None)
+        assert result == {
+            'credential': 'acme',
+            'account_id': '555555555555',
+            'role_name': 'ReadOnly',
+        }
+        assert [n['type'] for n in client.notifications] == ['authorize_url']
 
     def test_listens_on_the_callback_port(self):
         port = free_port()
@@ -1778,7 +1782,7 @@ class TestSso:
                 )
                 socket.create_connection(('127.0.0.1', port), 1).close()
                 fake.complete_signin('acme')
-                assert client.wait_for(request_id)['name'] == 'acme'
+                assert client.wait_for(request_id)['credential'] == 'acme'
         with pytest.raises(OSError):
             socket.create_connection(('127.0.0.1', port), 1)
 
@@ -1966,6 +1970,183 @@ class TestSso:
                 {'credential': name, 'material': 'access_token'},
             )
         assert e.value.code == -32602
+
+
+class TestSsoListing:
+    def test_accounts_and_roles_say_what_the_credential_serves(
+        self, fake, client
+    ):
+        sso_login(
+            client,
+            account_id='123456789012',
+            role_name='Admin',
+            allowed_roles=[
+                {'account_id': '555555555555', 'role_name': 'ReadOnly'}
+            ],
+        )
+        result = client.call('credential/accounts', {'credential': 'acme'})
+        assert result == {
+            'credential': 'acme',
+            'accounts': [
+                {
+                    'id': '123456789012',
+                    'name': 'dev',
+                    'email': 'dev@example.com',
+                    'servable': True,
+                },
+                {
+                    'id': '555555555555',
+                    'name': 'prod',
+                    'email': 'prod@example.com',
+                    'servable': True,
+                },
+            ],
+        }
+        result = client.call(
+            'credential/roles',
+            {'credential': 'acme', 'account_id': '123456789012'},
+        )
+        assert result == {
+            'credential': 'acme',
+            'account_id': '123456789012',
+            'roles': [
+                {'name': 'Admin', 'servable': True},
+                {'name': 'ReadOnly', 'servable': False},
+            ],
+        }
+
+    def test_a_credential_that_isnt_sso_is_refused(self, fake, client):
+        login(client)
+        error = domain_error(
+            client.call, 'credential/accounts', {'credential': 'dev'}
+        )
+        assert error.data_code == 'ROLE_SELECTION_UNSUPPORTED'
+        error = domain_error(
+            client.call, 'credential/accounts', {'credential': 'nope'}
+        )
+        assert error.data_code == 'CREDENTIAL_NOT_FOUND'
+
+    def test_an_ended_session_needs_a_sign_in(self, fake, client):
+        sso_login(client)
+        fake.expire('acme')
+        error = domain_error(
+            client.call, 'credential/accounts', {'credential': 'acme'}
+        )
+        assert error.data_code == 'REAUTH_REQUIRED'
+        assert error.data['remediation'] == 'creds login --credential acme'
+
+    def test_roles_need_an_account_id(self, fake, client):
+        sso_login(client)
+        with pytest.raises(RawRpcError) as e:
+            client.call('credential/roles', {'credential': 'acme'})
+        assert e.value.code == -32602
+
+    @pytest.mark.parametrize(
+        'failure,code',
+        [
+            ('listing_refused', 'PROVIDER_REFUSED'),
+            ('listing_unavailable', 'PROVIDER_UNAVAILABLE'),
+            ('token_refused', 'REAUTH_REQUIRED'),
+        ],
+    )
+    def test_listing_failures(self, fake, client, failure, code):
+        sso_login(client)
+        fake.fail_listing('roles', failure)
+        client.call('credential/accounts', {'credential': 'acme'})
+        error = domain_error(
+            client.call,
+            'credential/roles',
+            {'credential': 'acme', 'account_id': '123456789012'},
+        )
+        assert error.data_code == code
+
+
+def answer_steps(answers):
+    """Answer each enter_* step with the next of ``answers``."""
+    answers = list(answers)
+
+    def on_notification(client, notification):
+        if notification['type'].startswith('enter_'):
+            client.respond(
+                notification['request_id'], selection=answers.pop(0)
+            )
+
+    return on_notification
+
+
+class TestSsoListingFailuresAtSignIn:
+    def test_a_failed_account_listing_asks_for_both(self, fake, client):
+        fake.fail_listing('accounts', 'listing_refused')
+        result = sso_login(
+            client,
+            account_id=None,
+            role_name=None,
+            on_notification=answer_steps(['999999999999', 'Ops']),
+        )
+        assert result == {
+            'credential': 'acme',
+            'account_id': '999999999999',
+            'role_name': 'Ops',
+        }
+        steps = [
+            n for n in client.notifications if n['type'] != 'authorize_url'
+        ]
+        assert [(n['type'], n['reason'], n.get('detail')) for n in steps] == [
+            (
+                'enter_account_id',
+                'listing_refused',
+                'ForbiddenException: No access',
+            ),
+            # No role listing was tried, so no text from it.
+            ('enter_role_name', 'listing_refused', None),
+        ]
+
+    def test_a_failed_role_listing_asks_for_the_role(self, fake, client):
+        fake.roles = [{'account_id': '555555555555', 'role_name': 'Admin'}]
+        fake.fail_listing('roles', 'listing_unavailable')
+        result = sso_login(
+            client,
+            account_id=None,
+            role_name=None,
+            on_notification=answer_steps(['Ops']),
+        )
+        assert result['account_id'] == '555555555555'
+        assert result['role_name'] == 'Ops'
+        steps = [
+            n for n in client.notifications if n['type'] != 'authorize_url'
+        ]
+        assert [(n['type'], n['detail']) for n in steps] == [
+            ('enter_role_name', 'TooManyRequestsException: Rate exceeded')
+        ]
+
+    def test_a_malformed_answer_ends_the_sign_in(self, fake, client):
+        fake.fail_listing('accounts', 'listing_refused')
+        error = domain_error(
+            sso_login,
+            client,
+            account_id=None,
+            role_name=None,
+            on_notification=answer_steps(['1234', 'Ops']),
+        )
+        assert error.data_code == 'VALIDATION_ERROR'
+        assert error.data['reason'] == 'malformed_step_answer'
+        assert client.call('credential/list')['credentials'] == []
+
+    def test_a_refused_token_stores_nothing(self, fake, client):
+        fake.fail_listing('accounts', 'token_refused')
+        error = domain_error(
+            sso_login, client, account_id=None, role_name=None
+        )
+        assert error.data_code == 'REAUTH_REQUIRED'
+        assert error.data['remediation'] == (
+            'creds bootstrap --credential acme'
+        )
+        assert client.call('credential/list')['credentials'] == []
+
+    def test_a_named_pair_never_lists(self, fake, client):
+        fake.fail_listing('accounts', 'listing_refused')
+        sso_login(client)
+        assert [n['type'] for n in client.notifications] == ['authorize_url']
 
 
 class TestCommandLine:

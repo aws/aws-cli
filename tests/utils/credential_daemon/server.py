@@ -16,6 +16,7 @@ import threading
 import time
 
 from tests.utils.credential_daemon._faults import FaultsMixin
+from tests.utils.credential_daemon._listing import ListingMixin
 from tests.utils.credential_daemon._protocol import (
     _PARAMS,
     _PROVIDER_PARAMS,
@@ -396,7 +397,7 @@ class _BackingProfile:
         return frozen, expiry
 
 
-class FakeCredentialDaemon(StoreMixin, SignInMixin, FaultsMixin):
+class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
     """An in-memory credential daemon on a Unix socket.
 
     Use it as a context manager in tests::
@@ -450,6 +451,8 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, FaultsMixin):
         # Set by fail_auth_code_sign_in.
         self._auth_code_failure = None
         self._sso_renewal_failure = None
+        # How IAM Identity Center fails each listing (fail_listing).
+        self._listing_failures = {}
         self.next_principal = DEFAULT_PRINCIPAL
         self.iam_user_principal = DEFAULT_IAM_USER_PRINCIPAL
         self.roles = [dict(role) for role in DEFAULT_ROLES]
@@ -466,6 +469,8 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, FaultsMixin):
             'credential/logout': self._logout,
             'credential/remove': self._remove,
             'credential/tag': self._tag,
+            'credential/accounts': self._accounts,
+            'credential/roles': self._roles,
             'mock/state': self._mock_state,
             'mock/complete_signin': self._mock_complete_signin,
             'mock/set_principal': self._mock_set_principal,
@@ -544,6 +549,7 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, FaultsMixin):
             self._sso_logout = (SSO_LOGOUT_ENDED, _SESSION_END)
             self._auth_code_failure = None
             self._sso_renewal_failure = None
+            self._listing_failures.clear()
             self.next_principal = DEFAULT_PRINCIPAL
             self.roles = [dict(role) for role in DEFAULT_ROLES]
             self.calls.clear()
@@ -626,34 +632,6 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, FaultsMixin):
                     }
                 )
         return {'credentials': results}
-
-    def _select_account_and_role(self, interaction):
-        """Ask for one account and one of its roles, as the credential daemon
-        does after calling ListAccounts and ListAccountRoles itself."""
-        with self._lock:
-            roles = [dict(role) for role in self.roles]
-        accounts = {}
-        for role in roles:
-            accounts.setdefault(
-                role['account_id'],
-                {
-                    'id': role['account_id'],
-                    'name': role.get('account_name'),
-                    'email': f'{role.get("account_name")}@example.com',
-                },
-            )
-        interaction.notify('select_account', accounts=list(accounts.values()))
-        account_id = interaction.answer().get('selection')
-        if account_id not in accounts:
-            raise InvalidParams(f'Unknown account: {account_id}')
-        names = [
-            r['role_name'] for r in roles if r['account_id'] == account_id
-        ]
-        interaction.notify('select_role', roles=names)
-        role_name = interaction.answer().get('selection')
-        if role_name not in names:
-            raise InvalidParams(f'Unknown role: {role_name}')
-        return {'account_id': account_id, 'role_name': role_name}
 
     def _now(self):
         return self._clock()

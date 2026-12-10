@@ -467,6 +467,10 @@ class SourceUploader:
         #: after an upload to tell the user which links were skipped or
         #: followed.
         self.symlinks = SymlinkReport()
+        #: ``(archive name, path read)`` of every file the most recent
+        #: archive holds, in the order written. Read it after an upload to
+        #: look at exactly what was uploaded.
+        self.archived = []
 
     @classmethod
     def resolve_excluded_output_dir(cls, output_directory):
@@ -687,6 +691,7 @@ class SourceUploader:
             f'{arc_dir}/' for _, arc_dir in extra_dirs or ()
         ) + tuple(f'{d}/' for d in replaced_dirs)
         self.symlinks = SymlinkReport(root_dir)
+        self.archived = []
         buf = io.BytesIO()
         with zipfile.ZipFile(
             buf, mode='w', compression=zipfile.ZIP_DEFLATED
@@ -783,8 +788,7 @@ class SourceUploader:
                 hint='Check that the file exists and is readable.',
             )
 
-    @staticmethod
-    def _write_to_archive(zf, source_path, arcname, shown, hint):
+    def _write_to_archive(self, zf, source_path, arcname, shown, hint):
         """Add *source_path* to *zf* as *arcname*, raising an
         :class:`AmplifyError` that names the file (*shown*) if it cannot be
         read, instead of letting a bare ``OSError`` reach the CLI's generic
@@ -796,6 +800,7 @@ class SourceUploader:
                 f'Could not read {shown} for the upload: {e.strerror or e}.',
                 hint=hint,
             ) from e
+        self.archived.append((arcname, source_path))
 
     def _collect_entries(
         self,

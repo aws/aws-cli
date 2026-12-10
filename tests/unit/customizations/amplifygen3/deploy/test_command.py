@@ -6081,5 +6081,113 @@ class TestDeployNamesTheAgentSkill(unittest.TestCase):
         json.loads(stdout)
 
 
+_INJECTED_URL = 'https://abc123.data.amplify.aws'
+_INJECTED_DEPLOYMENT = {
+    'DeploymentId': _DEPLOYMENT_ID,
+    'Status': 'SUCCEEDED',
+    'EnvironmentVariables': [
+        {'Key': 'AMPLIFY_BACKEND_URL', 'Value': _INJECTED_URL},
+    ],
+}
+
+
+class TestPrebuiltWithoutTheBackendUrl(unittest.TestCase):
+    """A --prebuilt upload keeps what the local build inlined, so once the
+    deployment names the backend URL it injected, deploy warns when no file
+    of the upload holds it."""
+
+    def _deploy(
+        self,
+        bundle,
+        app_dict=_BACKEND_APP,
+        prebuilt=True,
+        backend=True,
+        created=_INJECTED_DEPLOYMENT,
+        left_out=None,
+        **args,
+    ):
+        config_data = {'name': _APP, 'deploy': dict(_DEFAULT_DEPLOY_BLOCK)}
+        if backend:
+            config_data['backend'] = {}
+        with tempfile.TemporaryDirectory() as site:
+            with open(os.path.join(site, 'app.js'), 'w') as f:
+                f.write(bundle)
+            # ``left_out``: a file in the site the upload did not archive.
+            if left_out is not None:
+                with open(os.path.join(site, 'ignored.js'), 'w') as f:
+                    f.write(left_out)
+            cmd, _ = _make_command()
+            with _PatchContext(config_data=config_data) as ctx:
+                ctx.mock_api.get_app.return_value = app_dict
+                ctx.mock_api.get_deployment.return_value = created
+                ctx.mock_uploader.archived = [
+                    ('app.js', os.path.join(site, 'app.js'))
+                ]
+                ctx.mock_deployer.wait_for_deployment.return_value = (
+                    _INJECTED_DEPLOYMENT
+                )
+                with (
+                    patch('sys.stdout', new_callable=StringIO),
+                    patch('sys.stderr', new_callable=StringIO) as stderr,
+                ):
+                    rc = cmd._deploy(
+                        _make_parsed_args(
+                            prebuilt=site if prebuilt else None,
+                            **args,
+                        ),
+                        _make_parsed_globals(),
+                    )
+        return rc, stderr.getvalue()
+
+    def test_WHEN_the_bundle_lacks_the_url_THEN_the_deploy_warns(self):
+        # The created deployment names no URL yet, so a warning proves the
+        # waited path reads the final one.
+        rc, stderr = self._deploy(
+            'createClient("", "")',
+            created={'DeploymentId': _DEPLOYMENT_ID, 'Status': 'PENDING'},
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn(
+            "contains this deployment's backend URL (abc123.data.amplify.aws)",
+            stderr,
+        )
+        self.assertIn('--app my-app --env preview --query BackendUrl', stderr)
+
+    def test_WHEN_the_bundle_inlines_the_url_THEN_no_warning(self):
+        rc, stderr = self._deploy(f'createClient("{_INJECTED_URL}", "k")')
+        self.assertEqual(rc, 0)
+        self.assertNotIn('backend URL', stderr)
+
+    def test_WHEN_no_wait_THEN_it_checks_the_created_deployment(self):
+        rc, stderr = self._deploy('createClient("", "")', no_wait=True)
+        self.assertEqual(rc, 0)
+        self.assertIn("contains this deployment's backend URL", stderr)
+
+    def test_WHEN_deployed_against_a_branch_THEN_the_fix_names_it(self):
+        _, stderr = self._deploy('', branch_arn=_BRANCH_ARN)
+        self.assertIn(f'backend info --branch-arn {_BRANCH_ARN} ', stderr)
+
+    def test_WHEN_only_a_file_the_upload_left_out_has_it_THEN_it_warns(self):
+        # The search reads what the uploader archived, on both paths.
+        for no_wait in (False, True):
+            with self.subTest(no_wait=no_wait):
+                _, stderr = self._deploy(
+                    '', left_out=_INJECTED_URL, no_wait=no_wait
+                )
+                self.assertIn("deployment's backend URL", stderr)
+
+    def test_WHEN_a_source_deploy_THEN_no_warning(self):
+        _, stderr = self._deploy('', prebuilt=False)
+        self.assertNotIn('backend URL', stderr)
+
+    def test_WHEN_the_app_has_no_backend_THEN_no_warning(self):
+        _, stderr = self._deploy(
+            '',
+            app_dict={'AppName': _APP},
+            backend=False,
+        )
+        self.assertNotIn('backend URL', stderr)
+
+
 if __name__ == '__main__':
     unittest.main()

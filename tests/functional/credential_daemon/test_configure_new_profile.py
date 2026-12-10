@@ -43,6 +43,7 @@ from awscli.testutils import create_clidriver
 from tests import mock
 from tests.functional.credential_daemon.advice_helpers import cli_session
 from tests.utils.credential_daemon import KIND_IAM_USER, KIND_LOGIN
+from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 ACCESS_KEY = 'AKIAIOSFODNN7EXAMPLE'
 SECRET_KEY = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
@@ -92,7 +93,9 @@ def configure(
     """Run aws configure against the fake. Returns the storage question's
     mock."""
     session = Session(profile=profile)
-    client = CredentialDaemonClient(socket_path=fake.socket_path, timeout=5)
+    client = CredentialDaemonClient(
+        socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
+    )
     if isinstance(answer, BaseException):
         ask = mock.Mock(side_effect=answer)
     else:

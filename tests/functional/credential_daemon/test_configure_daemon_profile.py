@@ -53,6 +53,7 @@ from tests.utils.credential_daemon import (
 )
 from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
+    skip_if_root,
 )
 
 pytestmark = pytest.mark.usefixtures('no_metadata')
@@ -96,6 +97,72 @@ def set_storage_file():
         ['credential_storage', 'file'], GLOBALS
     )
     assert rc == 0
+
+
+POINTER_SECTIONS = [
+    # The section as written, the profile, and the section aws configure
+    # writes to.
+    ('profile  ci', 'ci', 'profile ci'),
+    ('profiles ci', 'ci', 'profile ci'),
+    ('profile "my dev"', 'my dev', "profile 'my dev'"),
+    ('profile default', 'default', 'default'),
+]
+
+
+def section_refused(header, profile, target):
+    return (
+        f"Profile '{profile}' is in ~/.aws/config [{header}], but aws "
+        f'configure writes it to [{target}], which would then be the only '
+        f'section used. Rename [{header}] to [{target}], then run the '
+        'command again.'
+    )
+
+
+class TestPointerInASectionAwsConfigureDoesNotWrite:
+    """credential_daemon in a section aws configure doesn't write to: a
+    replace is refused before anything is sent, as the config write would
+    add aws configure's section after it and hide the pointer."""
+
+    @pytest.mark.parametrize('header, profile, target', POINTER_SECTIONS)
+    def test_a_replace_is_refused(
+        self, fake, home, capsys, header, profile, target
+    ):
+        fake.seed(
+            'keys.ci',
+            kind=KIND_IAM_USER,
+            tags=CLI_TAGS,
+            principal=DEFAULT_IAM_USER_PRINCIPAL,
+        )
+        before = stored_keys(fake, 'keys.ci')
+        config = (
+            f'[{header}]\nregion = us-west-2\ncredential_daemon = keys.ci\n'
+        )
+        write(home, 'config', config)
+        run = configure(fake, capsys, profile=profile, **new_pair())
+        assert run.rc == 253
+        assert run.out == ''
+        assert run.err == error(section_refused(header, profile, target))
+        assert stored_keys(fake, 'keys.ci') == before
+        assert calls(fake, 'credential/bootstrap') == []
+        assert read(home, 'config') == config
+        assert read(home, 'credentials') == ''
+
+    @pytest.mark.parametrize('header, profile, target', POINTER_SECTIONS)
+    def test_a_move_back_to_files_is_not_refused(
+        self, fake, home, capsys, header, profile, target
+    ):
+        fake.seed('keys.ci', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        write(
+            home,
+            'config',
+            f'[{header}]\ncredential_daemon = keys.ci\n'
+            'credential_storage = file\n',
+        )
+        run = configure(fake, capsys, profile=profile, **new_pair())
+        assert run.rc == 0
+        assert 'credential_daemon' not in read(home, 'config')
+        assert NEW_SECRET in read(home, 'credentials')
+        assert fake.credential('keys.ci') is None
 
 
 class TestReplace:
@@ -668,6 +735,57 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
+    @skip_if_root('root writes read-only files')
+    def test_a_read_only_config_file_keeps_the_copy_and_exits_1(
+        self, fake, home, capsys
+    ):
+        # aws configure's own config write fails after the keys went to
+        # ~/.aws/credentials: running it again with the same keys changes
+        # nothing, so the message says to remove credential_daemon instead.
+        config = read(home, 'config')
+        (home / 'config').chmod(0o444)
+        try:
+            run = configure(fake, capsys, **new_pair())
+        finally:
+            (home / 'config').chmod(0o644)
+        assert run.rc == 1
+        assert run.out == ''
+        assert run.err == (
+            "Profile 'dev' still uses keys.dev in the credential daemon, "
+            'which keeps it: [Errno 13] Permission denied: '
+            f"'{home / 'config'}'. The new keys are in the files. Once "
+            "that's fixed, remove credential_daemon = keys.dev from "
+            '~/.aws/config yourself; keys.dev stays in the credential '
+            'daemon.\n'
+        )
+        assert read(home, 'credentials') == NEW_KEYS_IN_FILES
+        assert read(home, 'config') == config
+        assert fake.credential('keys.dev') is not None
+        assert calls(fake, 'credential/remove') == []
+
+    @skip_if_root('root writes read-only files')
+    def test_a_read_only_config_file_names_a_token_left_too(
+        self, fake, home, capsys
+    ):
+        # aws configure leaves aws_security_token next to the new keys, so
+        # removing credential_daemon alone wouldn't give working keys: the
+        # message names the token.
+        write(home, 'credentials', '[dev]\naws_security_token = old\n')
+        (home / 'config').chmod(0o444)
+        try:
+            run = configure(fake, capsys, **new_pair())
+        finally:
+            (home / 'config').chmod(0o644)
+        assert run.rc == 1
+        assert run.err.startswith(
+            "Profile 'dev' still uses keys.dev in the credential daemon, "
+            'which keeps it: '
+        )
+        assert '~/.aws/credentials [dev] also has an old' in run.err
+        assert 'Permission denied' not in run.err
+        assert POINTER in read(home, 'config')
+        assert fake.credential('keys.dev') is not None
+
     def test_the_default_profile_in_profile_default_moves(
         self, fake, home, capsys
     ):
@@ -848,9 +966,7 @@ class TestTakenName:
                 "Profile 'ci' already uses the name 'keys.dev' in the "
                 'credential daemon.'
             )
-        assert run.err == error(
-            f'{taken} {NOT_STORED} Use another profile name.'
-        )
+        assert run.err == error(f'{taken} Use another profile name.')
         assert bootstraps(fake) == []
 
     @pytest.mark.parametrize(
@@ -868,6 +984,6 @@ class TestTakenName:
         assert run.rc == 253
         assert run.err == error(
             "The credential daemon already has a credential named "
-            f"'keys.dev'. {NOT_STORED} Use another profile name."
+            "'keys.dev'. Use another profile name."
         )
         assert bootstraps(fake) == []

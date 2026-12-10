@@ -581,7 +581,9 @@ access key ID, is refused. For the default profile with its keys in
 ``[profile default]`` of the config file and no ``[default]``, storing the
 keys in the credential daemon is refused: ``aws configure`` writes the
 default profile to ``[default]``, which would hide ``[profile default]``.
-Rename the section to ``[default]`` first. To store a profile's access keys
+Rename the section to ``[default]`` first. The keys are stored with the
+region you enter, else the profile's ``region``, else ``us-east-1``:
+``--region`` and ``AWS_REGION`` don't change it. To store a profile's access keys
 with an MFA device, set ``mfa_serial`` on the profile before you run
 ``aws configure``.
 The credential daemon then gives the profile credentials only during an MFA
@@ -641,6 +643,24 @@ ID, or a key set where the profile's keys have a token) still go to the
 shared credentials file, as ``aws configure`` writes them, and so do the keys
 of a profile that ``aws configure`` keeps on files, such as one with
 ``role_arn``.
+
+``aws configure import`` follows the same settings for each row of the CSV,
+and never asks. A row whose profile's storage is ``daemon`` (from
+``credential_storage``, ``AWS_CREDENTIAL_STORAGE``, or ``credential_daemon``
+with neither set) is stored in the credential daemon, or replaces the keys
+there, as ``aws configure`` does. A row whose profile has ``credential_daemon``
+and ``credential_storage = file`` moves the profile back to files. The other
+rows go to ``~/.aws/credentials`` as before. Keys stored this way use the
+profile's own ``region``, or ``us-east-1`` when it has none. If any row would
+be refused, nothing is imported. The same goes for a profile that is in the CSV
+more than once, unless all of its rows go to ``~/.aws/credentials`` as before.
+Replaces run before new stores. If a store doesn't work, such as a replace
+that waits for your approval, the rows stored before it stay stored, the
+other rows aren't written, and the error names both: run the command again
+with a CSV of only the rows not imported. Example::
+
+  $ aws configure set credential_storage daemon --profile dev
+  $ aws configure import --csv file://credentials.csv
 
 A profile with ``sso_session`` or ``sso_start_url`` and neither
 ``sso_account_id`` nor ``sso_role_name`` keeps its own credentials in files.

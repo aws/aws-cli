@@ -1368,7 +1368,7 @@ T3_CASES = [
         Expected(
             refusal=(
                 "The credential daemon already has a credential named "
-                f"'keys.dev'. {NOT_STORED} Use another profile name."
+                "'keys.dev'. Use another profile name."
             ),
             exit_code=CONFIG_ERROR,
             daemon_called=True,

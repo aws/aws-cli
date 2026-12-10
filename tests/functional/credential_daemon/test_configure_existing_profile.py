@@ -33,9 +33,13 @@ from awscli.customizations.credential_daemon.storage.ask import (
 )
 from awscli.errorhandler import construct_cli_error_handlers_chain
 from tests import StubbedSession, mock
-from tests.utils.credential_daemon import KIND_IAM_USER
+from tests.utils.credential_daemon import (
+    DEFAULT_IAM_USER_PRINCIPAL,
+    KIND_IAM_USER,
+)
 from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
+    skip_if_root,
 )
 
 NEW_ID = 'AKIAIOSFODNN7EXAMPLE'
@@ -234,6 +238,33 @@ class TestKeysInFiles:
             'credential_storage = daemon\n' + POINTER
         )
         assert read(home, 'credentials') == ''
+
+    def test_the_profiles_region_goes_with_the_keys_over_aws_region(
+        self, fake, home, capsys, monkeypatch
+    ):
+        # Enter at the region prompt, which showed [us-east-1]: the keys
+        # are stored with the profile's region, as aws configure import
+        # stores them, not with AWS_REGION from the shell.
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        write(home, 'config', '[profile dev]\nregion = us-east-1\n')
+        monkeypatch.setenv('AWS_REGION', 'us-west-2')
+        run = configure(fake, capsys, answer=True, **new_pair())
+        assert run.rc == 0
+        (params,) = bootstraps(fake)
+        assert params['provider']['region'] == 'us-east-1'
+
+    def test_a_typed_region_goes_with_the_keys(
+        self, fake, home, capsys, monkeypatch
+    ):
+        write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+        write(home, 'config', '[profile dev]\nregion = us-east-1\n')
+        monkeypatch.setenv('AWS_REGION', 'us-west-2')
+        run = configure(
+            fake, capsys, answer=True, **new_pair(region='eu-west-1')
+        )
+        assert run.rc == 0
+        (params,) = bootstraps(fake)
+        assert params['provider']['region'] == 'eu-west-1'
 
     def test_the_profile_then_gets_its_credentials_from_the_daemon(
         self, fake, home, capsys, daemon_env
@@ -701,6 +732,65 @@ class TestInterrupted:
         assert POINTER in read(home, 'config')
         assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
 
+    @skip_if_root('root writes read-only files')
+    def test_a_failed_pointer_write_says_the_keys_are_stored(
+        self, fake, home, capsys
+    ):
+        config = '[profile dev]\ncredential_storage = daemon\n'
+        write(home, 'config', config)
+        (home / 'config').chmod(0o400)
+        try:
+            run = configure(fake, capsys, **new_pair())
+        finally:
+            (home / 'config').chmod(0o600)
+        assert run.rc == 253
+        assert run.out == ''
+        assert run.err == error(
+            "The keys for profile 'dev' are in the credential daemon, but "
+            "the profile doesn't use them: it couldn't be pointed at them. "
+            f"[Errno 13] Permission denied: '{home / 'config'}'. Fix that, "
+            'then run this command again.'
+        )
+        assert_stored(fake)
+        assert read(home, 'config') == config
+
+    @skip_if_root('root writes read-only files')
+    def test_a_failed_config_write_after_a_replace_is_as_before(
+        self, fake, home, capsys
+    ):
+        # The profile already points at the keys, so the error is the
+        # write's own.
+        fake.seed(
+            'keys.dev',
+            kind=KIND_IAM_USER,
+            tags=CLI_TAGS,
+            principal=DEFAULT_IAM_USER_PRINCIPAL,
+        )
+        write(home, 'config', '[profile dev]\n' + POINTER)
+        (home / 'config').chmod(0o400)
+        try:
+            run = configure(fake, capsys, **new_pair(output='json'))
+        finally:
+            (home / 'config').chmod(0o600)
+        assert run.rc == 255
+        assert 'credential daemon' not in run.err
+        assert '[Errno 13] Permission denied' in run.err
+
+    @skip_if_root('root writes read-only files')
+    def test_a_failed_config_write_for_files_is_as_before(
+        self, fake, home, capsys
+    ):
+        write(home, 'config', '[profile dev]\ncredential_storage = file\n')
+        (home / 'config').chmod(0o400)
+        try:
+            run = configure(fake, capsys, **new_pair(region='eu-west-1'))
+        finally:
+            (home / 'config').chmod(0o600)
+        assert run.rc == 255
+        assert 'credential daemon' not in run.err
+        assert '[Errno 13] Permission denied' in run.err
+        assert fake.calls == []
+
 
 ADMIN = (
     '[profile admin]\n'
@@ -976,6 +1066,45 @@ class TestRefused:
             )[:-1]
         )
 
+    def test_a_name_another_profile_uses_isnt_a_failed_store(
+        self, fake, home, capsys
+    ):
+        # Decided before anything is sent, so the message doesn't say the
+        # keys may not have been stored.
+        config = '[profile dev]\nregion = us-west-2\n[profile ci]\n' + POINTER
+        write(home, 'config', config)
+        run = configure(
+            fake,
+            capsys,
+            environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+            **new_pair(),
+        )
+        assert run.rc == 253
+        assert run.err == error(
+            "Profile 'ci' already uses the name 'keys.dev' in the credential "
+            'daemon. Use another profile name.'
+        )
+        assert bootstraps(fake) == []
+        assert read(home, 'config') == config
+
+    def test_a_name_in_the_daemon_isnt_a_failed_store(
+        self, fake, home, capsys
+    ):
+        fake.seed('keys.dev', kind=KIND_IAM_USER)
+        write(home, 'config', '[profile dev]\nregion = us-west-2\n')
+        run = configure(
+            fake,
+            capsys,
+            environ={'AWS_CREDENTIAL_STORAGE': 'daemon'},
+            **new_pair(),
+        )
+        assert run.rc == 253
+        assert run.err == error(
+            "The credential daemon already has a credential named "
+            "'keys.dev'. Use another profile name."
+        )
+        assert bootstraps(fake) == []
+
     @pytest.mark.parametrize(
         'config',
         [
@@ -1055,17 +1184,105 @@ class TestDefaultKeysInProfileDefault:
         assert fake.credential('keys.default') is not None
         assert 'credential_daemon = keys.default\n' in read(home, 'config')
 
-    def test_keys_in_the_credentials_file_are_stored(self, fake, home, capsys):
-        # No keys are left in [profile default]. The new [default] hides it,
-        # as aws configure's own write for the default profile does.
+
+class TestSectionAwsConfigureDoesNotWrite:
+    """A profile whose one config section isn't the one aws configure
+    writes to: the keys go to the files, nothing asked, even with keys
+    already and the storage set to daemon. A store would add aws
+    configure's section after it, and later runs would treat the two
+    sections as files."""
+
+    @pytest.mark.parametrize(
+        'header, profile, section',
+        [
+            ('profile default', None, 'default'),
+            ('profile  ci', 'ci', 'ci'),
+            ('profiles ci', 'ci', 'ci'),
+            ('profile "my dev"', 'my dev', 'my dev'),
+        ],
+    )
+    @pytest.mark.parametrize(
+        'saved, environ',
+        [
+            ('', {'AWS_CREDENTIAL_STORAGE': 'daemon'}),
+            ('credential_storage = daemon\n', {}),
+            ('', {}),
+        ],
+    )
+    def test_keys_stay_in_the_files(
+        self, fake, home, capsys, header, profile, section, saved, environ
+    ):
+        config = f'[{header}]\nregion = us-west-2\n{saved}'
+        write(home, 'config', config)
+        write(home, 'credentials', f'[{section}]\n{OLD_PAIR}')
+        run = configure(
+            fake,
+            capsys,
+            profile=profile,
+            environ=environ,
+            answer=True,
+            **new_pair(),
+        )
+        assert run.question is None
+        assert run.rc == 0
+        assert run.err == ''
+        assert fake.calls == []
+        assert 'credential_daemon' not in read(home, 'config')
+        assert read(home, 'credentials') == (
+            f'[{section}]\naws_access_key_id = {NEW_ID}\n'
+            f'aws_secret_access_key = {NEW_SECRET}\n'
+        )
+
+    def test_the_next_runs_stay_in_the_files(self, fake, home, capsys):
+        # A store, a rotation, then a move back: each
+        # keeps the keys in the files and leaves no credential_daemon.
         write(home, 'config', '[profile default]\nregion = us-west-2\n')
         write(home, 'credentials', f'[default]\n{OLD_PAIR}')
-        run = configure(fake, capsys, profile=None, answer=True, **new_pair())
+        daemon = {'AWS_CREDENTIAL_STORAGE': 'daemon'}
+        for environ in (daemon, {}, {'AWS_CREDENTIAL_STORAGE': 'file'}):
+            run = configure(
+                fake, capsys, profile=None, environ=environ, **new_pair()
+            )
+            assert run.rc == 0
+            assert fake.calls == []
+            assert 'credential_daemon' not in read(home, 'config')
+            write(home, 'credentials', f'[default]\n{OLD_PAIR}')
+
+    def test_a_new_secret_alone_stays_in_the_files(self, fake, home, capsys):
+        # Paired with the key ID in use, it would be stored as for a typed
+        # pair, adding [profile ci] after [profile  ci].
+        config = (
+            '[profile  ci]\nregion = us-west-2\ncredential_storage = daemon\n'
+        )
+        write(home, 'config', config)
+        write(home, 'credentials', f'[ci]\n{OLD_PAIR}')
+        run = configure(
+            fake, capsys, profile='ci', aws_secret_access_key=NEW_SECRET
+        )
         assert run.rc == 0
-        assert fake.credential('keys.default') is not None
-        assert read(home, 'config') == (
-            '[profile default]\nregion = us-west-2\n[default]\n'
-            'credential_storage = daemon\ncredential_daemon = keys.default\n'
+        assert fake.calls == []
+        assert 'credential_daemon' not in read(home, 'config')
+        assert read(home, 'credentials') == (
+            '[ci]\naws_access_key_id = AKIAOLD\n'
+            f'aws_secret_access_key = {NEW_SECRET}\n'
+        )
+
+    def test_a_new_secret_with_no_key_id_stays_in_the_files(
+        self, fake, home, capsys
+    ):
+        # Not refused for want of both keys: both would go to the files too.
+        config = (
+            '[profile  ci]\nregion = us-west-2\ncredential_storage = daemon\n'
+        )
+        write(home, 'config', config)
+        run = configure(
+            fake, capsys, profile='ci', aws_secret_access_key=NEW_SECRET
+        )
+        assert run.rc == 0
+        assert fake.calls == []
+        assert 'credential_daemon' not in read(home, 'config')
+        assert read(home, 'credentials') == (
+            f'[ci]\naws_secret_access_key = {NEW_SECRET}\n'
         )
 
 
@@ -1343,9 +1560,22 @@ class TestRemovalChecks:
     def test_a_second_default_section_doesnt_keep_credentials_file_keys(
         self, fake, home, capsys
     ):
-        write(home, 'config', '[profile default]\nregion = us-west-2\n')
+        # [profile default] added above [default] while the question waits
+        # doesn't make ~/.aws/credentials [default] any less the keys in
+        # use, so they go.
+        write(home, 'config', '[default]\nregion = us-west-2\n')
         write(home, 'credentials', f'[default]\n{OLD_PAIR}')
-        run = configure(fake, capsys, profile=None, answer=True, **new_pair())
+
+        def answer(question, default):
+            (home / 'config').write_text(
+                '[profile default]\nregion = us-west-2\n'
+                '[default]\nregion = us-west-2\n'
+            )
+            return True
+
+        run = configure(
+            fake, capsys, profile=None, answer=answer, **new_pair()
+        )
         assert run.rc == 0
         assert run.out == STORED + (
             "Removed the old keys for profile 'default' from "

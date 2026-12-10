@@ -185,6 +185,14 @@ class TestNewProfile:
             'credential_daemon = keys.ci\n'
         )
 
+    def test_aws_region_isnt_the_stored_region(self, fake, home, monkeypatch):
+        # No region typed or in the profile: us-east-1, as aws configure
+        # import stores it, whatever the shell's AWS_REGION is.
+        monkeypatch.setenv('AWS_REGION', 'eu-west-1')
+        configure(fake, answer=True, **new_keys())
+        (params,) = bootstraps(fake)
+        assert params['provider']['region'] == 'us-east-1'
+
     def test_the_default_profile_is_named_keys_default(self, fake, home):
         configure(fake, profile=None, answer=True, **new_keys())
         assert fake.credential('keys.default').kind == KIND_IAM_USER
@@ -329,7 +337,7 @@ class TestStoreFails:
             configure(fake, answer=True, **new_keys())
         assert str(e.value) == (
             "The credential daemon already has a credential named "
-            f"'keys.ci'. {NOT_STORED} Use another profile name."
+            "'keys.ci'. Use another profile name."
         )
         assert bootstraps(fake) == []
         assert_nothing_written(home)
@@ -344,13 +352,18 @@ class TestStoreFails:
         assert_nothing_written(home)
 
     @pytest.mark.parametrize(
-        'error', [OSError('disk full'), KeyboardInterrupt()]
+        'error, raised',
+        [
+            # Said as keys stored that the profile doesn't use.
+            (OSError('disk full'), ConfigurationError),
+            (KeyboardInterrupt(), KeyboardInterrupt),
+        ],
     )
     def test_a_failed_config_write_leaves_the_stored_keys(
-        self, fake, home, capsys, error
+        self, fake, home, capsys, error, raised
     ):
         with fail_config_write(error):
-            with pytest.raises(type(error)):
+            with pytest.raises(raised):
                 configure(fake, answer=True, **new_keys())
         assert fake.credential('keys.ci') is not None
         methods = [m for m, _ in fake.calls]
@@ -405,7 +418,7 @@ class TestStoreInterrupted:
             configure(fake, answer=True, **new_keys())
         assert str(e.value) == (
             "The credential daemon already has a credential named "
-            f"'keys.ci'. {NOT_STORED} Use another profile name."
+            "'keys.ci'. Use another profile name."
         )
 
     def test_a_timeout_after_the_keys_were_sent_leaves_them(self, fake, home):
@@ -664,7 +677,7 @@ class TestMFADevice:
             configure(fake, answer=True, **new_keys())
         assert str(e.value) == (
             "The credential daemon already has a credential named "
-            f"'keys.ci'. {NOT_STORED} Use another profile name. Set "
+            "'keys.ci'. Use another profile name. Set "
             'mfa_serial on it first.'
         )
         assert_nothing_written(home, config)

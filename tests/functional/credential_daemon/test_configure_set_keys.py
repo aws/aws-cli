@@ -285,6 +285,29 @@ class TestTemporaryKeysGoToFiles:
         assert (rc, err) == (0, '')
         assert files(home)[1] == f'[{profile}]\naws_access_key_id = AKIA\n'
 
+    @pytest.mark.parametrize(
+        'header, profile',
+        [
+            ('profile  ci', 'ci'),
+            ('profiles ci', 'ci'),
+            ('profile "my dev"', 'my dev'),
+            ('profile default', 'default'),
+        ],
+    )
+    @pytest.mark.parametrize(
+        'key', ['aws_access_key_id', 'aws_secret_access_key']
+    )
+    def test_keys_of_a_section_aws_configure_does_not_write(
+        self, home, capsys, header, profile, key
+    ):
+        # aws configure keeps these keys in the files too.
+        (home / 'config').write_text(
+            f'[{header}]\ncredential_storage = daemon\n'
+        )
+        rc, err = configure_set(capsys, [key, 'AKIA'], profile)
+        assert (rc, err) == (0, '')
+        assert files(home)[1] == f'[{profile}]\n{key} = AKIA\n'
+
     @pytest.mark.parametrize('key', ['aws_session_token', 'aws_access_key_id'])
     def test_a_pointer_is_still_refused(self, home, capsys, key):
         (home / 'config').write_text(POINTER)

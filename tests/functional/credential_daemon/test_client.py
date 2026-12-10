@@ -1437,9 +1437,8 @@ class TestErrors:
         assert str(e.value) == f'Sealed snapshot changed ({code})'
 
     def test_identity_mismatch(self, fake, client):
-        # Only the code-to-error mapping: credsd sends IDENTITY_MISMATCH on
-        # credential/login, which this release doesn't call, so any call
-        # shows it.
+        # Only the code-to-error mapping, which is the same for every
+        # method, so credential/get shows it.
         fake.seed('dev')
         fake.fail_next('credential/get', 'IDENTITY_MISMATCH', 'Not them')
         with pytest.raises(CredentialDaemonIdentityMismatchError) as e:

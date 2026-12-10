@@ -166,6 +166,35 @@ def decide_profile(session, profile_name, environ=None, mode=Mode()):
     return decide(read_target(session, profile_name, environ), mode)
 
 
+def credential_daemon_name_in_use(profile_name, loaded_config):
+    """The credential daemon credential the credential provider uses for
+    ``profile_name``, or None when the provider doesn't call the credential
+    daemon for it, as ``credential_daemon_name`` reads it from the full
+    ``loaded_config``.
+
+    Raises ``InvalidConfigError`` for a ``credential_daemon`` the provider
+    refuses, with the provider's message.
+    """
+    pointer = credential_daemon_name(profile_name, loaded_config)
+    if pointer.error is not None:
+        # The provider fails every credential lookup for the profile with
+        # this message, so the command fails with it too. For example,
+        # credential_daemon = keys.ci next to role_arn in [profile ci].
+        raise InvalidConfigError(error_msg=pointer.error.message)
+    return pointer.name
+
+
+def credential_daemon_wins(session, profile_name):
+    """Whether the credential provider gets ``profile_name``'s credentials
+    from the credential daemon, whatever else the profile sets, so
+    credentials a command writes to the files for it would never be used
+    (``credential_daemon_name_in_use``)."""
+    return (
+        credential_daemon_name_in_use(profile_name, session.full_config)
+        is not None
+    )
+
+
 def expanded_path(session, variable):
     """The path the session setting ``variable`` (``config_file`` or
     ``credentials_file``) names, with ``~`` expanded."""

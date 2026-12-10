@@ -335,6 +335,10 @@ class TestTransformName(unittest.TestCase):
             'delete-whatsapp-message-template',
         )
         self.assertEqual(
+            xform_name('DeleteWhatsAppUsername', '-'),
+            'delete-whatsapp-username',
+        )
+        self.assertEqual(
             xform_name('DeprecateWhatsAppFlow', '-'),
             'deprecate-whatsapp-flow',
         )
@@ -387,6 +391,10 @@ class TestTransformName(unittest.TestCase):
             'list-whatsapp-template-library',
         )
         self.assertEqual(
+            xform_name('ListWhatsAppUsernameSuggestions', '-'),
+            'list-whatsapp-username-suggestions',
+        )
+        self.assertEqual(
             xform_name('PostWhatsAppMessageMedia', '-'),
             'post-whatsapp-message-media',
         )
@@ -432,6 +440,10 @@ class TestTransformName(unittest.TestCase):
         self.assertEqual(
             xform_name('UpdateWhatsAppMessageTemplate', '-'),
             'update-whatsapp-message-template',
+        )
+        self.assertEqual(
+            xform_name('UpdateWhatsAppUsername', '-'),
+            'update-whatsapp-username',
         )
 
     def test_special_case_ends_with_s(self):

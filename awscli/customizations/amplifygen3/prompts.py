@@ -324,6 +324,11 @@ def select(
 _HEADLESS_ENV_VAR = 'CI'
 _HEADLESS_FALSE_VALUES = frozenset({'', '0', 'false', 'no'})
 
+# Why a session is headless, for error messages. ``CI`` is also set for
+# the user when an agent runs the command (``base.py``), so naming only
+# ``CI`` would blame a variable the user never set.
+HEADLESS_REASON = 'CI is set or an agent is running the command'
+
 # Split a prompted list reply on commas and/or runs of whitespace so a user
 # can answer a repeatable option (``--subnet`` / ``--security-group``) with
 # either "a,b" or "a b" or "a, b".
@@ -370,7 +375,7 @@ def require_interactive(flag, environ=None):
     if is_headless(environ):
         raise ValidationError(
             f'{flag} is required. A headless environment was detected '
-            f'({_HEADLESS_ENV_VAR} is set), so the value cannot be '
+            f'({HEADLESS_REASON}), so the value cannot be '
             f'prompted for interactively; pass {flag} explicitly.'
         )
 

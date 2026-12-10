@@ -599,6 +599,18 @@ class TestPublishableKeyGetCommand(_StubbedKeyCommandBase):
         payload = json.loads(out)
         self.assertEqual(payload['ApiKey'], 'eyJhbGciOi.payload.sig')
         self.assertNotIn('ResponseMetadata', payload)
+        self.assertNotIn('Client-safe', out)
+
+    def test_the_value_is_labelled_client_safe_with_the_same_words_as_backend_info(self):
+        from awscli.customizations.amplifygen3.backend.publishable_key import (
+            CLIENT_SAFE_NOTE,
+        )
+
+        self._stub_get()
+        _, out, _ = self.run_cmd(id=_KEY_ID)
+        self.assertTrue(out.endswith('\n\n' + '\n'.join(CLIENT_SAFE_NOTE) + '\n'), out)
+        self.assertNotIn('source control', out)
+        self.assertNotIn('live credential', out)
 
 
 class TestPublishableKeyRevokeCommand(_StubbedKeyCommandBase):

@@ -26,7 +26,10 @@ from awscli.customizations.amplifygen3._progress import (
     format_elapsed,
     progress_enabled,
 )
-from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.api import (
+    AmplifyApiClient,
+    configured_region,
+)
 from awscli.customizations.amplifygen3.arn_utils import (
     parse_branch_arn,
 )
@@ -131,6 +134,7 @@ from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
 )
 from awscli.customizations.amplifygen3.prompts import (
+    HEADLESS_REASON,
     confirm_deletion,
     confirm_offer,
     is_headless,
@@ -461,6 +465,21 @@ def _create_deployment(
             )
             sys.stderr.flush()
             time.sleep(delay)
+
+
+def _deploying_to_line(app_name, session, parsed_globals):
+    """``Deploying to App "NAME" in REGION region``, newline included.
+
+    REGION is the one the API client will use (``--region``, else the
+    configured region), and so the one the ``Monitor:`` link names. With none
+    configured the line names the app alone: the client reports the missing
+    region right after, and this line must not change which error comes first.
+    """
+    try:
+        region = configured_region(session, parsed_globals)
+    except ValidationError:
+        return f'Deploying to App "{app_name}"\n'
+    return f'Deploying to App "{app_name}" in {region} region\n'
 
 
 class DeployCommand(AmplifyBaseCommand):
@@ -855,8 +874,11 @@ class DeployCommand(AmplifyBaseCommand):
         name_needs_confirming = (
             config_missing and name_source in _INFERRED_NAME_SOURCES
         )
-        # The first line of every deploy, so the target app is never a guess.
-        sys.stdout.write(f'Deploying to App "{app_name}"\n')
+        # The first line of every deploy, so the target app and the Region
+        # it goes to are never a guess.
+        sys.stdout.write(
+            _deploying_to_line(app_name, self._session, parsed_globals)
+        )
         sys.stdout.flush()
         if (
             parsed_args.yes
@@ -1905,9 +1927,7 @@ class DeployCommand(AmplifyBaseCommand):
             _warn_allow_destroy_no_effect(
                 'amplify.jsonc still declares a backend, so nothing will be '
                 'deleted. The flag deletes the backend only when '
-                'amplify.jsonc no longer declares one. Deploy does not apply '
-                'edits to the backend block\'s settings to an existing '
-                'backend either.'
+                'amplify.jsonc no longer declares one.'
             )
         return cloud_backend_status
 
@@ -2005,8 +2025,8 @@ class DeployCommand(AmplifyBaseCommand):
             raise ValidationError(
                 f'Not deploying to app "{app_name}": with no {config_path} '
                 f'and no --app, its name is taken from {source}, and a '
-                'headless session (CI is set) cannot ask you to confirm '
-                f'it.{new_app_note} Nothing was deployed.',
+                f'headless session ({HEADLESS_REASON}) cannot ask you to '
+                f'confirm it.{new_app_note} Nothing was deployed.',
                 hint=(
                     f'Pass --app {app_name} or --yes/-y to deploy to it, or '
                     '--app <name> to deploy to another app.'

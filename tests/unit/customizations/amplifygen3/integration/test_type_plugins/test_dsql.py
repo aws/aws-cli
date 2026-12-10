@@ -441,6 +441,17 @@ class TestConnectSurface(unittest.TestCase):
     def test_id_flag_help_is_none(self):
         self.assertIsNone(self.plugin.id_flag_help)
 
+    def test_arn_help_names_every_usable_cluster_status(self):
+        # The service accepts ACTIVE, IDLE and INACTIVE clusters; an idle or
+        # inactive one resumes on the next connection.
+        help_text = ' '.join(self.plugin.arn_flag_help.split())
+        self.assertIn(
+            'The cluster must be ACTIVE, IDLE, or INACTIVE '
+            '(an idle or inactive cluster resumes on the next connection).',
+            help_text,
+        )
+        self.assertNotIn('ACTIVE or IDLE', help_text)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -31,6 +31,7 @@ from awscli.customizations.amplifygen3.exceptions import (
     GitLabConnectionError,
     ValidationError,
 )
+from awscli.customizations.amplifygen3.prompts import HEADLESS_REASON
 
 _GITLAB_HOST_RE = re.compile(
     r'^https?://(?:[^/]*\.)?gitlab\.com(?:/|$)', re.IGNORECASE
@@ -61,7 +62,7 @@ def _connect_message(provider, headline, intro, steps, ci_mode):
     if ci_mode:
         intro = (
             f"Connecting a {provider} account needs a browser, so it can't "
-            'be done here (CI is set). From a desktop session:'
+            f'be done here ({HEADLESS_REASON}). From a desktop session:'
         )
     steps = [*steps, 'Run this command again.']
     lines = [headline, ''] if headline else []

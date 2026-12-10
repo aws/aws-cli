@@ -31,7 +31,7 @@ from awscli.customizations.amplifygen3.constants import SERVICE_PRINCIPAL
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     AmplifyQuotaExceededError,
-    ValidationError,
+    AuthError,
 )
 from awscli.customizations.amplifygen3.clients import create_aux_client
 from awscli.customizations.amplifygen3.multi_env import CHECK_MARK
@@ -167,11 +167,15 @@ _ROLE_QUOTA_HINT = (
     'request a higher IAM roles quota in Service Quotas.'
 )
 
-
-# IAM's limit on the tags of one role (the model's tagListType max).
-# Checked here so too many tags fail with that reason before any role is
-# created, rather than as a CreateRole error.
-_MAX_ROLE_TAGS = 50
+# CreateRole with Tags also needs iam:TagRole. Without it IAM denies the
+# whole call, naming iam:TagRole in the message, and no role is created.
+_ACCESS_DENIED_CODES = ('AccessDenied', 'AccessDeniedException')
+_TAG_ROLE_ACTION = 'iam:TagRole'
+_TAG_ROLE_DENIED_HINT = (
+    '--tags also tags the IAM roles this command creates, which needs the '
+    'iam:TagRole permission as well as iam:CreateRole. Add iam:TagRole to '
+    'your permissions, or run the command without --tags.'
+)
 
 
 def _role_tags(tags):
@@ -179,18 +183,19 @@ def _role_tags(tags):
     or ``None`` when there are no tags to send.
 
     *tags* is already checked by ``resource_tags.validate_tags``, whose
-    rules IAM also accepts. Only IAM's own limit on the number of tags is
-    checked here, before any role is created.
+    rules, the limit of 50 tags included, IAM also applies.
     """
     if not tags:
         return None
-    if len(tags) > _MAX_ROLE_TAGS:
-        raise ValidationError(
-            f'--tags gives {len(tags)} tags, but the tags also go on the IAM '
-            f'roles this command creates, and IAM allows up to '
-            f'{_MAX_ROLE_TAGS} tags on a role. Pass fewer tags.'
-        )
     return [{'Key': key, 'Value': value} for key, value in tags.items()]
+
+
+def _is_tag_role_denied(exc):
+    """Return True when a CreateRole error is IAM refusing the role's
+    tags because the caller lacks ``iam:TagRole``."""
+    if _error_code(exc) not in _ACCESS_DENIED_CODES:
+        return False
+    return _TAG_ROLE_ACTION in _error_message(exc)
 
 
 def _error_code(exc):
@@ -290,6 +295,13 @@ def _create_or_get_role(iam, role_name, assume_role_policy, tags=None):
                 e,
                 f'Failed to create app role: {_error_message(e)}',
                 hint=_ROLE_QUOTA_HINT,
+                retryable=False,
+            ) from e
+        if tags and _is_tag_role_denied(e):
+            raise AuthError.from_client_error(
+                e,
+                f'Failed to create app role: {_error_message(e)}',
+                hint=_TAG_ROLE_DENIED_HINT,
                 retryable=False,
             ) from e
         raise AmplifyError(

@@ -22,10 +22,12 @@ from awscli.customizations.amplifygen3.constants import SERVICE_PRINCIPAL
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     AmplifyQuotaExceededError,
+    AuthError,
     ValidationError,
 )
 from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
+    SERVICE_NOT_AUTHORIZED_RC,
     SERVICE_QUOTA_RC,
 )
 from awscli.customizations.amplifygen3.iam import (
@@ -72,6 +74,33 @@ def _role_quota_error():
             'ResponseMetadata': {
                 'HTTPStatusCode': 409,
                 'RequestId': 'req-quota',
+            },
+        },
+        'CreateRole',
+    )
+
+
+_TAG_ROLE_DENIED_MESSAGE = (
+    'User: arn:aws:sts::123456789012:assumed-role/Dev/dev is not '
+    'authorized to perform: iam:TagRole on resource: '
+    f'arn:aws:iam::123456789012:role/{_PROD_ROLE} because no '
+    'identity-based policy allows the iam:TagRole action'
+)
+
+
+def _tag_role_denied_error():
+    """IAM's CreateRole error for a tagged role when the caller lacks
+    iam:TagRole."""
+    return botocore_exceptions.ClientError(
+        {
+            'Error': {
+                'Type': 'Sender',
+                'Code': 'AccessDenied',
+                'Message': _TAG_ROLE_DENIED_MESSAGE,
+            },
+            'ResponseMetadata': {
+                'HTTPStatusCode': 403,
+                'RequestId': 'req-tag-role',
             },
         },
         'CreateRole',
@@ -1131,30 +1160,60 @@ class TestRoleTags(unittest.TestCase):
         )
         self.assertEqual(self._sent_tags(iam), [self._ROLE_TAGS])
 
-    def test_more_tags_than_iam_allows_fail_before_any_role(self):
-        tags = {f'k{i}': 'v' for i in range(51)}
-        for create in (
-            lambda session: create_iam_roles(session, 'proj', tags=tags),
-            lambda session: create_iam_role_for_env(
-                session, 'proj', 'staging', tags=tags
-            ),
-        ):
-            session, iam = _make_session()
-            with self.assertRaises(ValidationError) as caught:
-                create(session)
-            self.assertIn(
-                '--tags gives 51 tags, but the tags also go on the IAM roles',
-                str(caught.exception),
-            )
-            self.assertIn('up to 50 tags on a role', str(caught.exception))
-            iam.create_role.assert_not_called()
-
     def test_fifty_tags_are_allowed(self):
         session, iam = _make_session()
         create_iam_roles(
             session, 'proj', tags={f'k{i}': 'v' for i in range(50)}
         )
         self.assertEqual(len(iam.create_role.call_args.kwargs['Tags']), 50)
+
+    def test_missing_tag_role_permission_gets_its_own_hint(self):
+        denied = _tag_role_denied_error()
+        for create in (
+            lambda session: create_iam_roles(session, 'proj', tags=self._TAGS),
+            lambda session: create_iam_role_for_env(
+                session,
+                'proj',
+                'staging',
+                account_id=_ACCOUNT_ID,
+                tags=self._TAGS,
+            ),
+        ):
+            session, iam = _make_session(create_role_side_effect=[denied])
+            with self.assertRaises(AuthError) as caught:
+                create(session)
+            error = caught.exception
+            self.assertEqual(
+                str(error),
+                f'Failed to create app role: {_TAG_ROLE_DENIED_MESSAGE}',
+            )
+            self.assertIn('iam:TagRole', error.hint)
+            self.assertIn('without --tags', error.hint)
+            self.assertIs(error.retryable, False)
+            self.assertEqual(error.exit_code, SERVICE_NOT_AUTHORIZED_RC)
+            self.assertEqual(error.request_id, 'req-tag-role')
+            self.assertIs(error.__cause__, denied)
+            # IAM denied the whole call, so there is no role to delete.
+            self.assertEqual(iam.create_role.call_count, 1)
+            iam.delete_role.assert_not_called()
+
+    def test_other_access_denied_with_tags_stays_generic(self):
+        session, _ = _make_session(
+            create_role_side_effect=[_client_error('AccessDenied')],
+        )
+        with self.assertRaises(AmplifyError) as caught:
+            create_iam_roles(session, 'proj', tags=self._TAGS)
+        self.assertNotIsInstance(caught.exception, AuthError)
+        self.assertIsNone(caught.exception.hint)
+
+    def test_tag_role_hint_needs_tags_to_have_been_sent(self):
+        session, _ = _make_session(
+            create_role_side_effect=[_tag_role_denied_error()],
+        )
+        with self.assertRaises(AmplifyError) as caught:
+            create_iam_roles(session, 'proj')
+        self.assertNotIsInstance(caught.exception, AuthError)
+        self.assertIsNone(caught.exception.hint)
 
 
 class TestDeleteIamRoleForEnv(unittest.TestCase):

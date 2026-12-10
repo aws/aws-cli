@@ -70,6 +70,10 @@ class TestValidateTags(unittest.TestCase):
         key, value = 'k' * 128, 'v' * 256
         self.assertEqual(validate_tags({key: value}), {key: value})
 
+    def test_fifty_tags_are_allowed(self):
+        tags = {f'k{i}': 'v' for i in range(50)}
+        self.assertEqual(validate_tags(tags), tags)
+
     def test_every_allowed_character_is_accepted(self):
         # The JSON syntax can give a key with '=', and the service takes it.
         allowed = 'aZ09 _.:/=+-@'
@@ -80,6 +84,12 @@ class TestValidateTags(unittest.TestCase):
         with self.assertRaises(ValidationError) as caught:
             validate_tags(tags)
         return str(caught.exception)
+
+    def test_more_than_fifty_tags_are_refused(self):
+        self.assertEqual(
+            self._refused({f'k{i}': 'v' for i in range(51)}),
+            '--tags gives 51 tags. A resource can have up to 50 tags.',
+        )
 
     def test_an_empty_key_is_refused(self):
         # The shorthand '=web' parses to this.
@@ -135,6 +145,10 @@ class TestBuildTagsArgument(unittest.TestCase):
         help_text = build_tags_argument('network connector').documentation
         self.assertIn('Tags to add to the network connector', help_text)
         self.assertIn('--tags team=web,stage=qa', help_text)
+
+    def test_the_help_gives_the_tag_limit(self):
+        help_text = build_tags_argument('app').documentation
+        self.assertIn('You can give up to 50 tags.', help_text)
 
     def test_a_note_follows_the_shared_text(self):
         help_text = build_tags_argument('app', note='Also more.').documentation

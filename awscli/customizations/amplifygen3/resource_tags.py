@@ -37,6 +37,9 @@ _TAGS_SCHEMA = {
 }
 # The service's TagMap limits. It checks the same rules, but only at the
 # Create call, after a command has made IAM roles or uploaded a source.
+# 50 is the limit on user tags that every AWS resource shares, IAM roles
+# included.
+_MAX_TAGS = 50
 _MAX_KEY_LENGTH = 128
 _MAX_VALUE_LENGTH = 256
 _ALLOWED_CHARACTERS = re.compile(r'[a-zA-Z0-9 _.:/=+\-@]*')
@@ -61,7 +64,8 @@ def build_tags_argument(resource, note=''):
     it start on a line of their own.
     """
     help_text = (
-        f'Tags to add to the {resource}, for example ``{_EXAMPLE}``. A key '
+        f'Tags to add to the {resource}, for example ``{_EXAMPLE}``. You '
+        f'can give up to {_MAX_TAGS} tags. A key '
         f'is 1 to {_MAX_KEY_LENGTH} characters and a value is 0 to '
         f'{_MAX_VALUE_LENGTH}, using {_ALLOWED_CHARACTERS_TEXT}. A key '
         f'cannot start with {_RESERVED_KEY_PREFIX}.'
@@ -84,10 +88,16 @@ def validate_tags(tags):
     Every rule the service applies to a tag is checked here, so a bad tag
     fails before the command makes anything.
 
-    Raises :class:`ValidationError` for the first tag that breaks a rule.
+    Raises :class:`ValidationError` for too many tags, or for the first
+    tag that breaks a rule.
     """
     if tags is None:
         return None
+    if len(tags) > _MAX_TAGS:
+        raise ValidationError(
+            f'--tags gives {len(tags)} tags. A resource can have up to '
+            f'{_MAX_TAGS} tags.'
+        )
     for key, value in tags.items():
         _check_key(key)
         _check_value(key, value)

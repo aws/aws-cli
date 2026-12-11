@@ -22,9 +22,7 @@ from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
 )
 from awscli.customizations.credential_daemon.messages import (
-    CREDENTIAL_DAEMON,
     another_kind_message,
-    quoted_names,
 )
 from awscli.customizations.credential_daemon.model import (
     Source,
@@ -40,14 +38,9 @@ from awscli.customizations.credential_daemon.release import (
     Releaser,
     ReleaseStep,
     Wording,
-    reached_by_logout_all,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     profile_config,
-)
-from awscli.customizations.credential_daemon.storage.values import (
-    Section,
-    SectionKind,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.utils import (
@@ -405,8 +398,6 @@ class SignOutReplaced(ReleaseStep):
     """
 
     def __init__(self, session, profile, old_name, client=None):
-        self._profile = profile
-        self._old_name = old_name
         super().__init__(
             Releaser(session, client=client),
             Release(
@@ -422,41 +413,3 @@ class SignOutReplaced(ReleaseStep):
                 profile=profile,
             ),
         )
-
-    def write_failed_note(self, written):
-        """What to say when the config write failed after ``written``
-        (the sections written, in order), so this step never ran, or
-        None. Once ``profile`` is written, its old credential has no
-        reader, and no later sign-in signs it out."""
-        if Section(SectionKind.PROFILE, self._profile) not in written:
-            # profile still names it, so the next sign-in replaces it.
-            return None
-        if self._releaser.users(self._release):
-            return None
-        try:
-            row = find_credential_row(
-                self._releaser.client().list_credentials(), self._old_name
-            )
-        except CredentialDaemonError:
-            row = _UNKNOWN_ROW
-        if row is None or (
-            row is not _UNKNOWN_ROW
-            and (is_cli_sso_row(row) or row.source == Source.IAM_USER)
-        ):
-            # Gone, or kept anyway: another SSO session, or access keys.
-            return None
-        note = (
-            f'Credential {_quoted(self._old_name)} is still in the '
-            f'{CREDENTIAL_DAEMON} and no profile uses it.'
-        )
-        if row is not _UNKNOWN_ROW and reached_by_logout_all(row):
-            note += " To sign it out, run 'aws logout --all'."
-        return note
-
-
-# What write_failed_note has when the credential daemon couldn't list.
-_UNKNOWN_ROW = object()
-
-
-def _quoted(name):
-    return quoted_names([strip_control_characters(name)])

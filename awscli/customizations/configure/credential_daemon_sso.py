@@ -30,8 +30,6 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
-    Section,
-    SectionKind,
     Storage,
 )
 from awscli.customizations.exceptions import (
@@ -75,7 +73,7 @@ class CredentialDaemonConfigureSSO:
             session, config_writer=config_writer
         )
         # A credential this run created in the credential daemon, until the
-        # command's own writes have all worked (unclaimed_credential_guard).
+        # command's write has worked (unclaimed_credential_guard).
         self._unclaimed = None
 
     def choose(
@@ -196,22 +194,20 @@ class CredentialDaemonConfigureSSO:
             )
         )
         # Made by this run, and named by no profile until the command's
-        # own writes: a run that stops before them removes it.
+        # write: a run that stops before it removes it.
         self._unclaimed = result.get('name')
         return self._signed_in_pair(result, answers)
 
     def unclaimed_credential_guard(self):
         """A context for the command's steps from the sign-in through its
-        own writes: a credential this run created is signed out and removed
-        if they don't finish, such as after Ctrl-C at the region prompt.
+        write: a credential this run created is signed out and removed if
+        they don't finish, such as after Ctrl-C at the region prompt.
         Nothing else names it, and a run again would otherwise find it and
         need the credential daemon's approval."""
         return _UnclaimedCredentialGuard(self)
 
-    def _remove_unclaimed(self, named=False):
-        # Returns whether there was one. ``named``: a write that worked
-        # already names it, such as [profile admin] before the sso-session
-        # write failed.
+    def _remove_unclaimed(self):
+        # Returns whether there was one.
         name, self._unclaimed = self._unclaimed, None
         if name is None:
             return False
@@ -222,10 +218,9 @@ class CredentialDaemonConfigureSSO:
         except CredentialDaemonError as e:
             # The error that stopped the command matters more: say what's
             # left, and let it through.
-            unused = '' if named else ', which no profile uses'
             uni_print(
                 f"The {CREDENTIAL_DAEMON} still holds credential '"
-                f"{strip_control_characters(name)}'{unused}: "
+                f"{strip_control_characters(name)}', which no profile uses: "
                 f'{end_sentence(strip_control_characters(str(e)))}\n',
                 sys.stderr,
             )
@@ -256,9 +251,8 @@ class CredentialDaemonConfigureSSO:
 
     def writes_for(self, choice, name, values):
         """Once the profile has its ``name`` and ``values``: ``(choice,
-        writes, session_values, profile_values)``. The command adds
-        ``session_values`` to its sso-session write and ``profile_values``
-        to its profile write; ``write`` writes them and the rest."""
+        writes)``. ``write`` writes them with the command's own
+        sections."""
         choice = self._flow.with_profile(choice, name, values)
         # A profile named only now, such as admin typed at the profile name
         # prompt, is asked now, after the browser, since only now is it
@@ -272,46 +266,35 @@ class CredentialDaemonConfigureSSO:
             choice.target.sso.peers.signer_replaces,
             before_sign_in=False,
         )
-        writes = self._flow.plan(choice)
-        session_values = {}
-        session_name = choice.target.sso.group.session_name
-        if session_name is not None:
-            session_values = writes.pop_for(
-                Section(SectionKind.SSO_SESSION, session_name)
-            )
-        # A legacy profile's answer is its own, so it's in this write too.
-        profile_values = writes.pop_for(Section(SectionKind.PROFILE, name))
-        return choice, writes, session_values, profile_values
+        return choice, self._flow.plan(choice)
 
-    def write(self, choice, writes, own_writes):
-        """The command's own writes, ``own_writes`` (``(section, write)``
-        pairs, in order), then the rest of the writes, the steps after
-        them, and the summary lines. Returns the exit code."""
-        written = []
+    def write(self, choice, writes, own):
+        """The command's own sections, ``own`` (``(section, header,
+        values)`` in order), and the rest of the writes, in one write of
+        the config file; then the steps after it, and the summary lines.
+        Each section is written once: the profile gets its
+        credential_daemon with its other settings. Returns the exit
+        code."""
+        writes.write_first(own)
         try:
-            for section, write in own_writes:
-                write()
-                written.append(section)
+            self._flow.write(writes)
         except WRITE_ERRORS as e:
             if not self.uses_daemon(choice):
                 # With files, the error goes up as upstream's does.
                 raise
-            # The same failure path as a write of the rest that fails, and
-            # no step runs. The run didn't finish, so a credential it made
-            # is removed, as for Ctrl-C at a prompt: a run again starts
-            # over. For example, a full disk at the [profile admin] write,
-            # or at the [sso-session acme] write after it: admin may then
-            # name sso.acme, and the next run signs in and writes it again.
-            exit_code = self._flow.write_failed(writes, written, e)
-            removed = self._remove_unclaimed(named=bool(written))
+            exit_code = self._flow.write_failed(writes, e)
+            # Nothing was written, so a credential this run made is
+            # removed, as for Ctrl-C at a prompt: a run again starts over.
+            # For example, a full disk at the write.
+            removed = self._remove_unclaimed()
             # Without "Credentials are stored in the credential daemon."
             # once the credential is gone.
             self._print_summary(choice, writes, storage_line=not removed)
             return exit_code
-        # The command's own writes name the credential now: a write of the
-        # rest that fails mustn't remove what they name.
+        # The write names the credential now: a step that fails mustn't
+        # remove it.
         self._unclaimed = None
-        exit_code = self._flow.finish(choice, writes, written)
+        exit_code = self._flow.run_after(writes)
         self._print_summary(choice, writes)
         return exit_code
 

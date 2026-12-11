@@ -9,7 +9,6 @@ from botocore.exceptions import CredentialDaemonCredentialNotFoundError
 from awscli.customizations.credential_daemon.model import CredentialRow
 from awscli.customizations.credential_daemon.release import (
     Action,
-    AfterWrite,
     Expect,
     Kept,
     Release,
@@ -204,7 +203,3 @@ class TestReport:
         )
         assert report.exit_code == 0
         assert report.err[0].startswith("warning: profile 'ci' moved to")
-
-
-def test_an_after_write_step_has_no_failed_write_note():
-    assert AfterWrite().write_failed_note([]) is None

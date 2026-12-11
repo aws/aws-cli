@@ -162,9 +162,7 @@ class AfterWrite:
 
     ``release()`` returns 1 if it left something behind, else 0.
     ``lines`` and ``notes`` hold what it did and what it kept or left, for
-    the command's summary. ``write_failed_note(written)`` is what to say
-    when the write failed after ``written`` (the sections written, in
-    order), so the step never ran, or None.
+    the command's summary.
     """
 
     def __init__(self):
@@ -173,9 +171,6 @@ class AfterWrite:
 
     def release(self):
         raise NotImplementedError('release')
-
-    def write_failed_note(self, written):
-        return None
 
 
 class ReleaseStep(AfterWrite):

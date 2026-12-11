@@ -17,6 +17,14 @@ from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.command import (
     refuses_redirect_port,
 )
+from awscli.customizations.credential_daemon.plan import (
+    ABSENT,
+    Edit,
+    Expect,
+    NotAsPlanned,
+    PlanWriter,
+    Stage,
+)
 from awscli.customizations.credential_daemon.release import AfterWrite
 from awscli.customizations.credential_daemon.sessions import (
     leftover_credential_process,
@@ -70,14 +78,15 @@ from awscli.customizations.utils import uni_print
 class SSOWrites:
     """What one SSO sign-in writes once it has worked.
 
-    ``sections`` maps each ``Section`` to the values written there, in the
-    order they're written; a value of None removes the key. ``after`` is
-    the steps (``release.AfterWrite``) to run after the write, in order.
+    ``sections`` maps each ``Section`` to the values written there; a
+    value of None removes the key. ``after`` is the steps
+    (``release.AfterWrite``) to run after the write, in order. ``stage``
+    makes them one write of the config file.
     """
 
     sections: dict = field(default_factory=dict)
     after: list = field(default_factory=list)
-    # Whether a write failed (``write_failed``).
+    # Whether the write failed (``write_failed``).
     failed: bool = False
     # Lines saying what the write changed that the customer didn't ask
     # for, printed once it worked.
@@ -85,6 +94,12 @@ class SSOWrites:
     # Warnings about what the sign-in left as it was, printed after it
     # worked, whether or not the write did.
     warnings: list = field(default_factory=list)
+    # The header each of the command's own sections is written under
+    # (``write_first``); the rest get ``_section_name``'s.
+    headers: dict = field(default_factory=dict)
+    # ``(section, values)`` the command adds after the sign-in's, such as
+    # aws sso login's new sso_region. They aren't read back.
+    also: list = field(default_factory=list)
 
     def add(self, section, values):
         """Add ``values`` to ``section``'s, over any a planner added
@@ -92,10 +107,20 @@ class SSOWrites:
         if values:
             self.sections.setdefault(section, {}).update(values)
 
-    def pop_for(self, section):
-        """Take ``section``'s values out of the write, for a command that
-        writes that section itself (aws configure sso), or {}."""
-        return self.sections.pop(section, {})
+    def write_first(self, own):
+        """The command's own sections, ``own`` (``(section, header,
+        values)`` in order), first in the write, each with what the
+        planners added for it after its own values: aws configure sso's
+        profile and sso-session."""
+        sections = {}
+        for section, header, values in own:
+            merged = {**values, **self.sections.get(section, {})}
+            if merged:
+                sections[section] = merged
+                self.headers[section] = header
+        for section, values in self.sections.items():
+            sections.setdefault(section, values)
+        self.sections = sections
 
     def pointed(self, credential_name):
         """The profiles this write points at ``credential_name``, in
@@ -106,6 +131,37 @@ class SSOWrites:
             if section.kind is SectionKind.PROFILE
             and values.get(CREDENTIAL_DAEMON_KEY) == credential_name
         ]
+
+    def stage(self, path):
+        """The write as one ``Stage`` of the config file at ``path``,
+        expected to leave each storage key where botocore reads it."""
+        edits = []
+        expects = []
+        for section, values in self.sections.items():
+            header = self.headers.get(section) or _section_name(path, section)
+            edits.append(Edit(CONFIG_FILE, header, dict(values)))
+            for key in _CHECKED_KEYS:
+                if key in values:
+                    value = values[key]
+                    expects.append(
+                        Expect(
+                            CONFIG_FILE,
+                            section,
+                            key,
+                            ABSENT if value is None else value,
+                        )
+                    )
+        for section, values in self.also:
+            header = self.headers.get(section) or _section_name(path, section)
+            edits.append(Edit(CONFIG_FILE, header, dict(values)))
+        return Stage(tuple(edits), tuple(expects))
+
+
+# The keys a sign-in's write is read back for: whether a profile uses the
+# credential daemon, and the saved answer. For example, an edit that left
+# Credential_Daemon = login.dev on dev, which botocore reads as
+# credential_daemon, fails the write rather than leaving dev on login.dev.
+_CHECKED_KEYS = (CREDENTIAL_DAEMON_KEY, CREDENTIAL_STORAGE)
 
 
 class LeftoverCredentialProcess(AfterWrite):
@@ -224,13 +280,10 @@ def replace_credential(flow, choice, writes):
     # credential_daemon = login.dev, from an aws login before it got its
     # SSO settings: aws sso login --profile dev points dev at sso.acme
     # (point_profiles, so nothing to add here) and signs login.dev out, as
-    # aws logout would, unless another profile still names it. The write
+    # aws logout would, unless another profile still uses it. The write
     # erases the trigger: once dev names sso.acme, the next sign-in has
-    # nothing to replace. So dev's section is written last: a write that
-    # fails at or before it leaves login.dev on dev, and the next sign-in
-    # replaces it. aws configure sso writes the profile itself, first, so a
-    # write of the rest that fails says what's left
-    # (SignOutReplaced.write_failed_note).
+    # nothing to replace. The write is all or nothing, so one that fails
+    # leaves login.dev on dev, and the next sign-in replaces it.
     peers = choice.target.sso.peers
     if peers.signer_replaces is None:
         return None
@@ -257,8 +310,6 @@ def replace_credential(flow, choice, writes):
         writes.add(signer, {CREDENTIAL_DAEMON_KEY: None})
         writes.changed.append(lines.removed_pointer_line(choice.profile))
         return None
-    if signer in writes.sections:
-        writes.sections[signer] = writes.sections.pop(signer)
     return SignOutReplaced(
         flow.session,
         choice.profile,
@@ -384,12 +435,8 @@ def move_out(flow, choice, writes):
     # left pointing at a credential no sign-in renews. A sign-in through
     # the profile that reads the token, such as aws sso login --profile ci
     # with only sso_session = acme, moves acme out too, as one through dev
-    # does.
-    #
-    # The pointer removals are the plan's last sections, so a write that
-    # fails leaves at least one pointer, and the next sign-in moves the
-    # session out again. A section an earlier planner added, such as a
-    # profile's own credential_storage, moves to the end with its pointer.
+    # does. The write is all or nothing, so one that fails leaves the
+    # pointers, and the next sign-in moves the session out again.
     target = choice.target
     peers = target.sso.peers
     if choice.storage is not Storage.FILE or not peers.in_daemon:
@@ -398,9 +445,10 @@ def move_out(flow, choice, writes):
         # Files for this run only (_still_forced).
         return None
     for profile in peers.in_daemon:
-        section = Section(SectionKind.PROFILE, profile)
-        writes.add(section, {CREDENTIAL_DAEMON_KEY: None})
-        writes.sections[section] = writes.sections.pop(section)
+        writes.add(
+            Section(SectionKind.PROFILE, profile),
+            {CREDENTIAL_DAEMON_KEY: None},
+        )
     return MoveOut(flow.session, target, client=flow.sign_in_backend.client())
 
 
@@ -658,39 +706,39 @@ class SSOStorageFlow:
             choice, start_url, sso_region, existing=self._existing, **options
         )
 
-    def finish(self, choice, writes, written=()):
-        """Once the sign-in has worked: write ``writes.sections`` in one
-        pass, then run each ``after`` step. Returns 1 if the write failed
-        or a step left something behind, else 0. ``written`` is the
-        sections the command wrote itself before (aws configure sso's)."""
-        written = list(written)
+    def finish(self, choice, writes):
+        """Once the sign-in has worked: ``write``, then ``run_after``.
+        Returns 1 if the write failed or a step left something behind,
+        else 0."""
         try:
-            # Again at the write: the credentials file may have changed
-            # while the browser was open.
-            refuse_shadowed_sections(self.session, writes.sections)
-            for section, values in writes.sections.items():
-                self._write(section, values)
-                written.append(section)
+            self.write(writes)
         except WRITE_ERRORS as e:
-            return self.write_failed(writes, written, e)
+            return self.write_failed(writes, e)
+        return self.run_after(writes)
+
+    def write(self, writes):
+        """Write ``writes`` in one write of the config file
+        (``SSOWrites.stage``). Raises one of ``WRITE_ERRORS``, and leaves
+        the file as it was then."""
+        # Again at the write: the credentials file may have changed while
+        # the browser was open.
+        refuse_shadowed_sections(self.session, writes.sections)
+        self._plan_writer().write(writes.stage(self._config_path()))
+
+    def run_after(self, writes):
+        """Once ``writes`` is written: each ``after`` step. Returns 1 if
+        one left something behind, else 0."""
         exit_code = 0
         for step in writes.after:
             if step.release():
                 exit_code = 1
         return exit_code
 
-    def write_failed(self, writes, written, error):
-        """After a write that failed with ``error`` once ``written`` (the
-        sections written, in order): say so, and what's left. Returns 1."""
-        # No step runs: each one is for a write that worked. The sign-in
-        # itself worked, and signing in again writes what's missing.
-        uni_print(f'{_write_failed(written, error)}\n', sys.stderr)
-        # A step whose trigger the written sections erased says how to
-        # finish its part, since signing in again won't.
-        for step in writes.after:
-            note = step.write_failed_note(written)
-            if note is not None:
-                uni_print(f'{note}\n', sys.stderr)
+    def write_failed(self, writes, error):
+        """After a write that failed with ``error``: say so. Nothing was
+        written, so no step runs: each one is for a write that worked.
+        Returns 1."""
+        uni_print(f'{_write_failed(error)}\n', sys.stderr)
         writes.failed = True
         return 1
 
@@ -737,13 +785,14 @@ class SSOStorageFlow:
             err.extend(step.notes)
         return out, err
 
-    def _write(self, section, values):
-        path = os.path.expanduser(
+    def _config_path(self):
+        return os.path.expanduser(
             self.session.get_config_variable('config_file')
         )
-        self._config_writer.update_config(
-            dict(values, __section__=_section_name(path, section)),
-            path,
+
+    def _plan_writer(self):
+        return PlanWriter(
+            {CONFIG_FILE: self._config_path()}, writer=self._config_writer
         )
 
 
@@ -763,23 +812,17 @@ def _group_for(session, profile_name, named):
     return sso_group(profile_config(session, profile_or_default(profile_name)))
 
 
-def _write_failed(written, error):
-    # Says which sections were written, so the customer can tell what the
-    # config holds now.
-    if written:
-        shown = ', '.join(_section_label(section) for section in written)
-        done = f'Written so far: {shown}.'
-    else:
-        done = 'Nothing was written.'
+def _write_failed(error):
     reason = end_sentence(strip_control_characters(str(error)))
+    if isinstance(error, NotAsPlanned):
+        # Signing in again would plan the same edit, such as a removal of
+        # credential_daemon from a section that spells it
+        # Credential_Daemon: the section needs a hand edit first.
+        return (
+            f"Signed in, but the config file wasn't updated: {reason} Edit "
+            'that section, then sign in again.'
+        )
     return (
-        f"Signed in, but the config file wasn't updated: {reason} {done} "
-        'Sign in again to finish.'
+        f"Signed in, but the config file wasn't updated: {reason} Nothing "
+        'was written. Sign in again to finish.'
     )
-
-
-def _section_label(section):
-    shown = strip_control_characters(section.name)
-    if section.kind is SectionKind.SSO_SESSION:
-        return f"sso-session '{shown}'"
-    return f"profile '{shown}'"

@@ -13,6 +13,11 @@ from awscli.customizations.credential_daemon.keys.outcomes import (
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     CREDENTIALS_FILE,
 )
+from awscli.customizations.credential_daemon.plan import (
+    Edit,
+    PlanWriter,
+    Stage,
+)
 from awscli.customizations.credential_daemon.storage.lines import (
     keys_where,
 )
@@ -137,8 +142,9 @@ class NotRemoved(Exception):
 
 def apply(writer, facts, step):
     """Run the ``Delete`` ``step`` with ``writer`` (``ConfigFileWriter``),
-    on the file ``facts`` read. Raises ``NotRemoved``, or the ``OSError``
-    or ``UnicodeDecodeError`` of a file it can't read or write.
+    on the file ``facts`` read, in one write (``removal_stage``). Raises
+    ``NotRemoved``, or the ``OSError`` or ``UnicodeDecodeError`` of a file
+    it can't read or write, and leaves the file as it was then.
     """
     # All or nothing, so a section is never left half removed. For
     # example, with
@@ -155,11 +161,27 @@ def apply(writer, facts, step):
             step.names,
             step.section,
             facts.paths[step.file],
-            check_permissions=step.file == CREDENTIALS_FILE,
             remove_empty_section=True,
+            check_only=True,
         )
     except OptionsNotRemovedError as e:
         raise NotRemoved(e.other_case, e.left) from e
+    PlanWriter(facts.paths, writer=writer).write(removal_stage(step))
+
+
+def removal_stage(step):
+    """The ``Stage`` that removes the ``Delete`` ``step``'s keys."""
+    return Stage(
+        (
+            Edit(
+                step.file,
+                step.section,
+                {name: None for name in step.names},
+                remove_empty_section=True,
+                check_permissions=step.file == CREDENTIALS_FILE,
+            ),
+        )
+    )
 
 
 def _where(facts, pieces):

@@ -19,6 +19,11 @@ from awscli.customizations.credential_daemon.keys.outcomes import (
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     CONFIG_FILE,
 )
+from awscli.customizations.credential_daemon.plan import (
+    Edit,
+    PlanWriter,
+    Stage,
+)
 
 
 class Step(enum.Enum):
@@ -64,7 +69,8 @@ def store_then_point(store, writer, facts, action, typed):
     """For one profile, ``facts`` (``profile_keys.KeyFacts``): send the
     pair ``typed`` (``typed.Typed``) as ``action`` says, with the
     profile's region; then, for a ``Store``, write ``credential_daemon`` to
-    the profile in the config file with ``writer`` (``ConfigFileWriter``).
+    the profile in the config file (``pointer_stage``) with ``writer``
+    (``ConfigFileWriter``).
     Returns the ``Applied``. Removing the old keys from the files is left
     to the caller, after this returns ok."""
     key_id = typed.key_id
@@ -77,14 +83,10 @@ def store_then_point(store, writer, facts, action, typed):
     except KeysStoreError as e:
         return Applied(Step.STORE, e)
     if isinstance(action, Store):
-        values = {
-            # aws configure's section for the profile: keys_action stores
-            # only when that's the profile's one section, or it has none.
-            '__section__': profile_to_section(facts.profile),
-            CREDENTIAL_DAEMON_KEY: action.name,
-        }
         try:
-            writer.update_config(values, facts.paths[CONFIG_FILE])
+            PlanWriter(facts.paths, writer=writer).write(
+                pointer_stage(facts, action.name)
+            )
         except OSError as e:
             # Such as a read-only config file. The keys stay stored with no
             # profile naming them, as when aws configure's own write fails
@@ -92,3 +94,19 @@ def store_then_point(store, writer, facts, action, typed):
             # them.
             return Applied(Step.POINTER_WRITE, e)
     return Applied()
+
+
+def pointer_stage(facts, name):
+    """The ``Stage`` that points ``facts``' profile at credential ``name``
+    in the config file."""
+    # aws configure's section for the profile: keys_action stores only when
+    # that's the profile's one section, or it has none.
+    return Stage(
+        (
+            Edit(
+                CONFIG_FILE,
+                profile_to_section(facts.profile),
+                {CREDENTIAL_DAEMON_KEY: name},
+            ),
+        )
+    )

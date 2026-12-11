@@ -132,9 +132,8 @@ class CredentialDaemonSSOSignInHandler:
         kind = progress.get('type')
         if kind == AUTHORIZE_URL:
             if self._use_device_code:
-                # A credential daemon that ignores remote sends a URL that
-                # redirects to this host's loopback, as for aws login
-                # --remote.
+                # A daemon that ignores remote redirects to this host's
+                # loopback, which a remote browser can't reach (as aws login).
                 raise CredentialDaemonProtocolError(
                     error_msg=(
                         "This version of the credential daemon doesn't "
@@ -190,9 +189,7 @@ class CredentialDaemonSSOSignInHandler:
             complete = _https_url(strip_control_characters(complete))
         else:
             complete = None
-        # The credential daemon may send only the bare URL, without the
-        # code in it. Then that URL is the one to open, and the code is
-        # typed there.
+        # The daemon may send only the bare URL; then the code is typed there.
         self._on_pending_authorization(
             userCode=user_code,
             verificationUri=uri,
@@ -342,8 +339,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         return next(iter(self._pairs(names)), None)
 
     def _pairs(self, profile_names):
-        # In the order given. Eligible profiles have only pairs the
-        # credential daemon takes (profiles.is_role_pair).
+        # In the order given.
         for name in profile_names:
             config = profile_config(self._session, name)
             yield (config.get('sso_account_id'), config.get('sso_role_name'))

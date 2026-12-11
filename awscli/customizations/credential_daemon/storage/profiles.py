@@ -48,9 +48,8 @@ from awscli.customizations.credential_daemon.storage.values import (
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import parse_sso_registration_scopes
 
-# The forms the credential daemon takes for an account ID and role name. A
-# profile's pair of another form could never be served, and the credential
-# daemon refuses a whole bootstrap that lists one.
+# The forms the credential daemon takes for an account ID and role name; it
+# refuses a whole bootstrap that lists a pair of another form.
 ACCOUNT_ID_FORM = re.compile(r'[0-9]{12}')
 ROLE_NAME_FORM = re.compile(r'[A-Za-z0-9+=,.@_-]{1,64}')
 
@@ -218,11 +217,8 @@ def sso_session_profiles(loaded_config, group):
             continue
         pointer = credential_daemon_name(name, loaded_config)
         if pointer.error is not None:
-            # Left out of everything: it names nothing the credential
-            # daemon can hold, and tools refuse the profile with a config
-            # error until it's fixed. For example, credential_daemon = my
-            # keys, or sso.acme on a profile with sso_account_id but no
-            # sso_role_name.
+            # Left out: tools refuse the profile with a config error until
+            # it's fixed, such as credential_daemon = my keys.
             continue
         if not _can_use_group_credential(config):
             continue
@@ -249,9 +245,8 @@ def sso_session_profiles(loaded_config, group):
 
 
 def _broken_signer(profile_name, loaded_config):
-    # Only the signing profile gets a note about its broken
-    # credential_daemon, such as credential_daemon = my keys. Not one the
-    # sign-in leaves out by its name, such as [profile dev]q].
+    # The signing profile's broken credential_daemon, for a note; not one
+    # the sign-in leaves out by its name, such as [profile dev]q].
     config = loaded_config.get('profiles', {}).get(profile_name, {})
     if ']' in profile_name and not _reads_token(config):
         return None

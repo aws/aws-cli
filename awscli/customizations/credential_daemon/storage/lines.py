@@ -40,6 +40,9 @@ from awscli.customizations.credential_daemon.storage.values import (
     normalize,
 )
 
+# How many names a list of profiles shows before "and N more".
+_LISTED_NAMES = 3
+
 _QUESTIONS = {
     Kind.SESSION: (
         f'The {CREDENTIAL_DAEMON} is installed on this machine. Store this '
@@ -107,9 +110,8 @@ def question(decision, credentials_file):
     (``decision.mode.mfa_device``).
     """
     kind = decision.mode.kind
-    builder = _QUESTION_BUILDERS.get(kind)
-    if builder is not None:
-        return builder(decision, credentials_file)
+    if kind is Kind.SSO:
+        return _sso_question(decision)
     if kind is Kind.STATIC_KEYS:
         removal_line = ''
         if decision.mode.replaces_file_keys:
@@ -158,10 +160,6 @@ def mfa_login_line(subject, them):
     )
 
 
-# How many names a list of profiles shows before "and N more".
-_LISTED_NAMES = 3
-
-
 def listed_names(names):
     """Profile names for a line, each in single quotes, the first three
     and then how many more: ``'dev', 'prod', 'qa' and 7 more``."""
@@ -173,7 +171,7 @@ def listed_names(names):
     return shown
 
 
-def _sso_question(decision, credentials_file):
+def _sso_question(decision):
     # The question is about the group, not the profile signing in: the
     # answer is saved on the session and every profile on it follows.
     target = decision.target
@@ -188,13 +186,6 @@ def _sso_question(decision, credentials_file):
         f"Tools built on older AWS SDKs won't be able to use {them} (see "
         'docs for a workaround). [Y/n] '
     )
-
-
-# The question for each kind of credentials that has a builder of its own;
-# the others are in _QUESTIONS.
-_QUESTION_BUILDERS = {
-    Kind.SSO: _sso_question,
-}
 
 
 def pointed_line(names):

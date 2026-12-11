@@ -9,23 +9,14 @@ import unicodedata
 _CONTROL_CHARACTERS = re.compile(r'[\x00-\x1f\x7f-\x9f]')
 # Kept as a space, so the words on either side don't run together.
 _SPACE_CHARACTERS = '\t\n\r'
-# Unicode categories dropped too: Cf holds the bidi overrides and isolates
-# (U+202A-202E, U+2066-2069) and zero-width characters (U+200B-200D),
-# which reorder or hide what the terminal shows. Zl and Zp (U+2028,
-# U+2029) break the line, so they become spaces.
+# Cf (bidi overrides, zero-width characters) is dropped; Zl and Zp break the
+# line, so they become spaces.
 _FORMAT_CATEGORY = 'Cf'
 _SEPARATOR_CATEGORIES = ('Zl', 'Zp')
 
 
 def strip_control_characters(text):
-    """Remove control characters from text the credential daemon sent, before
-    printing.
-
-    Escape sequences in it could otherwise rewrite what the terminal
-    shows, such as a prompt, and bidi or zero-width characters could
-    make a command read differently from what it copies as. Tabs and
-    line breaks become spaces.
-    """
+    """Remove control characters from text the daemon sent, before printing."""
     if not isinstance(text, str):
         return text
     text = _CONTROL_CHARACTERS.sub(

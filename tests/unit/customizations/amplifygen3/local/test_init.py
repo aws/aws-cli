@@ -1216,10 +1216,24 @@ class TestInstallBackendClient(unittest.TestCase):
         )
         self.probe = probe.start()
         self.addCleanup(probe.stop)
+        # So has the npm fetch probe (TestNpmFetchError).
+        fetch_probe = patch.object(
+            init_mod, '_npm_fetch_error', return_value=None
+        )
+        self.fetch_probe = fetch_probe.start()
+        self.addCleanup(fetch_probe.stop)
 
     def _package_json(self, deps=None):
         with open('package.json', 'w') as f:
             json.dump({'name': 'web', 'dependencies': deps or {}}, f)
+
+    def _fresh_project(self):
+        """Move to a new empty project with a new Output and fresh mocks,
+        for a test that runs init once per case."""
+        os.chdir(tempfile.mkdtemp(dir=self.tmpdir))
+        self.out = Output(json_mode=True, defer_warnings=True)
+        self.run.reset_mock()
+        self.fetch_probe.reset_mock()
 
     def _all_but_db_js(self):
         return {
@@ -1380,6 +1394,92 @@ class TestInstallBackendClient(unittest.TestCase):
         self.assertIn(manual, payload['next_steps'])
         self.assertTrue(os.path.exists('amplify.jsonc'))
 
+    def test_npm_install_probes_the_first_missing_package(self):
+        self._package_json({'@aws-amplifygen3/backend-client-js': '^1.0.0'})
+        self._init(type='fullstack')
+        self.fetch_probe.assert_called_once_with(
+            '/bin/npm', '@aws-amplifygen3/auth-js', '.'
+        )
+        self.run.assert_called_once()
+
+    # The fix step the warning names for each fetch probe code, then the
+    # command to run. Listed code by code, so a code dropped from its group
+    # falls through to another group's fix and fails the test.
+    FETCH_ERROR_FIXES = (
+        (
+            (
+                'SELF_SIGNED_CERT_IN_CHAIN',
+                'DEPTH_ZERO_SELF_SIGNED_CERT',
+                'UNABLE_TO_GET_ISSUER_CERT',
+                'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+                'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+                'CERT_UNTRUSTED',
+            ),
+            # npm's cafile setting would replace the CAs npm trusts, breaking
+            # every host the proxy does not re-sign; NODE_EXTRA_CA_CERTS adds.
+            'add its CA certificate for Node.js '
+            '(NODE_EXTRA_CA_CERTS=<path-to-ca.pem>)',
+        ),
+        (
+            ('CERT_HAS_EXPIRED', 'CERT_NOT_YET_VALID'),
+            "Check this computer's date and time",
+        ),
+        (
+            ('ERR_TLS_CERT_ALTNAME_INVALID',),
+            "Check npm's registry and proxy settings",
+        ),
+        (
+            ('ECONNREFUSED', 'ECONNRESET', 'EPROTO', 'ENOTFOUND', 'EAI_AGAIN'),
+            "Check the network connection and npm's proxy settings",
+        ),
+    )
+
+    def test_fetch_error_skips_install_and_names_its_fix(self):
+        manual = 'npm install ' + ' '.join(init_mod.BACKEND_CLIENT_PACKAGES)
+        for codes, fix in self.FETCH_ERROR_FIXES:
+            for code in codes:
+                with self.subTest(code=code):
+                    self._fresh_project()
+                    self._package_json()
+                    self.fetch_probe.return_value = code
+                    payload = self._init(type='fullstack')
+                    self.run.assert_not_called()
+                    self.assertTrue(payload['ok'])
+                    self.assertEqual(
+                        payload['data']['client_sdk'], 'not installed'
+                    )
+                    warning = payload['warnings'][0]
+                    self.assertIn(f'({code})', warning)
+                    self.assertIn('backend client SDK', warning)
+                    self.assertIn(f'{fix}, then run: {manual}', warning)
+                    self.assertNotIn('cafile', warning)
+                    self.assertIn(manual, payload['next_steps'])
+                    self.assertTrue(os.path.exists('amplify.jsonc'))
+
+    def test_other_package_managers_are_not_fetch_probed(self):
+        for lock_file, manager in (
+            ('pnpm-lock.yaml', 'pnpm'),
+            ('yarn.lock', 'yarn'),
+            ('bun.lock', 'bun'),
+            ('bun.lockb', 'bun'),
+        ):
+            with self.subTest(lock_file=lock_file):
+                self._fresh_project()
+                self._package_json()
+                open(lock_file, 'w').close()
+                self._init(type='fullstack')
+                self.fetch_probe.assert_not_called()
+                self.run.assert_called_once()
+                self.assertEqual(
+                    self.run.call_args[0][0][:2], [f'/bin/{manager}', 'add']
+                )
+
+    def test_unreachable_registry_skips_fetch_probe(self):
+        self._package_json()
+        self.probe.return_value = 'https://registry.example/'
+        self._init(type='fullstack')
+        self.fetch_probe.assert_not_called()
+
     def test_missing_package_manager_is_a_warning(self):
         self._package_json()
         self.which.side_effect = lambda c: None
@@ -1470,6 +1570,197 @@ class TestUnreachableRegistry(unittest.TestCase):
         self.run.side_effect = init_mod.subprocess.TimeoutExpired('npm', 30)
         self.assertIsNone(init_mod._unreachable_registry('.'))
         self.connect.assert_not_called()
+
+
+class TestNpmFetchError(unittest.TestCase):
+    """``_npm_fetch_error`` names npm's error code for any fetch error npm
+    would retry, and stays out of the way for anything else."""
+
+    PACKAGE = '@aws-amplifygen3/backend-client-js'
+
+    def setUp(self):
+        # Patched at ``_run_install``: how a command is run (output to
+        # files, the timeout, decoding) is TestRunInstall's subject.
+        run = patch.object(init_mod, '_run_install')
+        self.run = run.start()
+        self.addCleanup(run.stop)
+        self.run.return_value.returncode = 0
+        self.run.return_value.stdout = '"1.0.0"\n'
+        self.run.return_value.stderr = ''
+
+    def _fail(self, stdout, returncode=1):
+        self.run.return_value.returncode = returncode
+        self.run.return_value.stdout = stdout
+
+    def _fail_with(self, code):
+        # What npm prints on stdout for a failed ``npm view --json``.
+        self._fail(
+            json.dumps(
+                {
+                    'error': {
+                        'code': code,
+                        'summary': 'request to https://registry.example/x '
+                        'failed',
+                        'detail': '',
+                    }
+                }
+            )
+        )
+
+    def _probe(self):
+        return init_mod._npm_fetch_error('/bin/npm', self.PACKAGE, '.')
+
+    def _watch_cache(self, error=None):
+        """Make the fake npm record the ``--cache`` directory it is given
+        and what that holds when npm starts, write to it as npm would, then
+        answer as set up or raise ``error``. Returns the record."""
+        seen = {}
+        answer = self.run.return_value
+
+        def fake_npm(argv, **kwargs):
+            (flag,) = (a for a in argv if a.startswith('--cache='))
+            cache = flag[len('--cache=') :]
+            seen['cache'] = cache
+            seen['contents'] = (
+                os.listdir(cache) if os.path.isdir(cache) else None
+            )
+            os.makedirs(os.path.join(cache, '_logs'), exist_ok=True)
+            Path(cache, '_logs', 'debug-0.log').write_text('log')
+            if error is not None:
+                raise error
+            return answer
+
+        self.run.side_effect = fake_npm
+        return seen
+
+    def test_fetch_that_works_is_none(self):
+        self.assertIsNone(self._probe())
+        self.run.assert_called_once()
+        args, kwargs = self.run.call_args
+        self.assertEqual(
+            args[0][:-1],
+            [
+                '/bin/npm',
+                'view',
+                self.PACKAGE,
+                'version',
+                '--json',
+                '--fetch-retries=0',
+            ],
+        )
+        self.assertTrue(args[0][-1].startswith('--cache='))
+        self.assertEqual(kwargs['cwd'], '.')
+        self.assertEqual(
+            kwargs['timeout'], init_mod.REGISTRY_FETCH_PROBE_TIMEOUT_SECONDS
+        )
+        # The probe is part of the install step; it draws no progress of
+        # its own.
+        self.assertFalse(kwargs['ticker'].enabled)
+
+    def test_fetch_runs_in_an_empty_cache_that_is_removed_after(self):
+        # npm answers ``view`` from its cache without contacting the
+        # registry: through the default cache, a machine that fetched the
+        # package before would pass the probe however broken the network.
+        seen = self._watch_cache()
+        self.assertIsNone(self._probe())
+        self.assertTrue(
+            os.path.basename(seen['cache']).startswith(
+                'amplifygen3-npm-probe-'
+            )
+        )
+        self.assertEqual(seen['contents'], [])
+        self.assertFalse(os.path.exists(seen['cache']))
+
+    def test_cache_is_removed_when_npm_is_slow_or_cannot_start(self):
+        for error in (
+            init_mod.subprocess.TimeoutExpired(
+                'npm', init_mod.REGISTRY_FETCH_PROBE_TIMEOUT_SECONDS
+            ),
+            OSError('No such file or directory'),
+        ):
+            with self.subTest(error=type(error).__name__):
+                seen = self._watch_cache(error)
+                self.assertIsNone(self._probe())
+                self.assertEqual(seen['contents'], [])
+                self.assertFalse(os.path.exists(seen['cache']))
+
+    def test_no_directory_for_the_cache_is_none(self):
+        with patch.object(
+            init_mod.tempfile, 'mkdtemp', side_effect=OSError('No space')
+        ):
+            self.assertIsNone(self._probe())
+        self.run.assert_not_called()
+
+    def test_errors_npm_would_retry_are_named(self):
+        # npm retries every fetch error that is not an HTTP status, so each
+        # of these would hold the install for minutes: the certificate
+        # codes, a refused or unreachable proxy or host, a proxy that resets
+        # the connection (ECONNRESET), an https:// proxy URL for a plain-HTTP
+        # proxy (EPROTO), and codes no list names (EAI_AGAIN, ETIMEDOUT).
+        for code in (
+            'CERT_HAS_EXPIRED',
+            'CERT_NOT_YET_VALID',
+            'CERT_UNTRUSTED',
+            'DEPTH_ZERO_SELF_SIGNED_CERT',
+            'ERR_TLS_CERT_ALTNAME_INVALID',
+            'SELF_SIGNED_CERT_IN_CHAIN',
+            'UNABLE_TO_GET_ISSUER_CERT',
+            'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+            'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+            'ECONNREFUSED',
+            'EHOSTUNREACH',
+            'ENETUNREACH',
+            'ENOTFOUND',
+            'ECONNRESET',
+            'EPROTO',
+            'EAI_AGAIN',
+            'ETIMEDOUT',
+        ):
+            with self.subTest(code=code):
+                self._fail_with(code)
+                self.assertEqual(self._probe(), code)
+
+    def test_http_status_errors_are_none(self):
+        # The registry or proxy answered: npm fails these within a second
+        # and the install reports them itself.
+        for code in ('E404', 'E403', 'E407', 'E401'):
+            with self.subTest(code=code):
+                self._fail_with(code)
+                self.assertIsNone(self._probe())
+
+    def test_offline_cache_miss_is_none(self):
+        # With offline=true, npm fails the probe's empty cache without
+        # retrying; the install reads the real cache and may succeed.
+        self._fail_with('ENOTCACHED')
+        self.assertIsNone(self._probe())
+
+    def test_exit_0_is_none_whatever_stdout_says(self):
+        self._fail_with('ECONNREFUSED')
+        self.run.return_value.returncode = 0
+        self.assertIsNone(self._probe())
+
+    def test_output_that_is_not_npm_error_json_is_none(self):
+        for stdout in (
+            '',
+            'npm ERR! code ECONNREFUSED\n',
+            '"1.0.0"',
+            '{"error": "ECONNREFUSED"}',
+            '{"error": {"summary": "no code"}}',
+            '{"error": {"code": ["ECONNREFUSED"]}}',
+        ):
+            with self.subTest(stdout=stdout):
+                self._fail(stdout)
+                self.assertIsNone(self._probe())
+
+    def test_slow_answer_is_none(self):
+        self.run.side_effect = init_mod.subprocess.TimeoutExpired(
+            'npm', init_mod.REGISTRY_FETCH_PROBE_TIMEOUT_SECONDS
+        )
+        self.assertIsNone(self._probe())
+
+    def test_npm_that_cannot_start_is_none(self):
+        self.run.side_effect = OSError('No such file or directory')
+        self.assertIsNone(self._probe())
 
 
 class TestRenderAmplifyJsonc(unittest.TestCase):

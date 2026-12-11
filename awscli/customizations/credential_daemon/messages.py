@@ -41,8 +41,8 @@ from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE_ENV_VAR,
     DAEMON,
     FILE,
-    RefusalCode,
     StorageDecisionSource,
+    StorageRefusalCode,
 )
 from awscli.customizations.exceptions import (
     ConfigurationError,
@@ -547,10 +547,11 @@ def sso_without_role_error(profile_name, key, source):
 
 
 def refusal_error(refusal):
-    """The ``ConfigurationError`` for a storage decision's ``Refusal``."""
-    if refusal.code is RefusalCode.SSO_WITHOUT_ROLE_DAEMON:
+    """The ``ConfigurationError`` for a storage decision's
+    ``StorageRefusal``."""
+    if refusal.code is StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON:
         return sso_without_role_error(*refusal.args)
-    if refusal.code is RefusalCode.NOT_ONE_VALUE:
+    if refusal.code is StorageRefusalCode.NOT_ONE_VALUE:
         (where,) = refusal.args
         return ConfigurationError(
             f'Invalid value for {strip_control_characters(where)}: it '

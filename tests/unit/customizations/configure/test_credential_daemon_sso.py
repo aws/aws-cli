@@ -39,7 +39,6 @@ class TestPickers:
             answers,
         )
         assert reply == {'selection': '555555555555'}
-        # As ListAccounts rows; what wasn't sent is left out.
         assert configure._prompts.choose_account.call_args[0][0] == [
             {'accountId': '555555555555', 'accountName': 'prod'},
             {'accountId': '123456789012'},
@@ -66,7 +65,6 @@ class TestPickers:
         ],
     )
     def test_values_aws_never_gives_are_refused(self, progress):
-        # They go into ~/.aws/config, and back to the credential daemon.
         with pytest.raises(CredentialDaemonProtocolError):
             part()._answer_picker(progress, {})
 
@@ -86,9 +84,7 @@ class TestChosenPair:
             )
 
     def test_one_the_daemon_picked_without_naming_is_typed(self, capsys):
-        # The credential daemon picks the only account and role itself and,
-        # today, doesn't say which: they're typed, with the profile's as
-        # the default.
+        # The credential daemon doesn't say which account and role it picked, so they're typed.
         configure = part(typed={'SSO account ID': '555555555555'})
         pair = configure._chosen_pair({}, {}, {'sso_role_name': 'ReadOnly'})
         assert pair == ('555555555555', 'ReadOnly')
@@ -103,8 +99,6 @@ class TestChosenPair:
         ) in out
 
     def test_only_what_the_daemon_picked_itself_is_typed(self, capsys):
-        # The only account, picked without naming it, then the role picked
-        # from several: only the account is typed.
         configure = part(typed={'SSO account ID': '555555555555'})
         pair = configure._chosen_pair({}, {'role_name': 'ReadOnly'}, {})
         assert pair == ('555555555555', 'ReadOnly')

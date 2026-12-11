@@ -165,16 +165,9 @@ def decide(target, mode=Mode()):
         and not target.session_profiles.eligible
         and not target.session_profiles.adds_profile
     ):
-        # With no answer, a group where no profile could read the group's
-        # credential from the credential daemon signs in with files, and
-        # isn't asked: a credential there would have no reader. For
-        # example, [sso-session acme] whose only profile, admin, has
-        # role_arn. A saved or variable answer wins above: a profile added
-        # later is pointed at its next sign-in.
-        #
-        # Not for aws configure sso, which asks before the profile it adds
-        # has a name, account or role: that profile reads the credential
-        # once it's written, so a new session is asked.
+        # No profile could read the group's credential from the credential
+        # daemon, so there is nothing to ask about. Not for aws configure
+        # sso, whose new profile reads it once written.
         return Decision(target, mode, Storage.FILE, Source.NO_SESSION_PROFILES)
     # A group whose profiles already read its credential from the
     # credential daemon keeps signing in there, without asking.

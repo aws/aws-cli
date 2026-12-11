@@ -342,7 +342,6 @@ class TestLines:
     def test_the_question_for_a_profile_being_added(
         self, eligible, listed, them
     ):
-        # aws configure sso, before the new profile has a name.
         assert self.question(eligible=eligible, adds_profile=True) == (
             f"Store sso-session 'acme' (profiles: {listed}) in the credential "
             "daemon instead of in ~/.aws?\nTools built on older AWS SDKs "

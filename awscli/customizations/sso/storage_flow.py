@@ -50,9 +50,9 @@ from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     DAEMON,
     FILE,
+    ConfigSection,
+    ConfigSectionKind,
     CredentialLocation,
-    Section,
-    SectionKind,
     StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
@@ -98,7 +98,7 @@ class SSOWrites:
         return [
             section.name
             for section, values in self.sections.items()
-            if section.kind is SectionKind.PROFILE
+            if section.kind is ConfigSectionKind.PROFILE
             and values.get(CREDENTIAL_DAEMON_KEY) == credential_name
         ]
 
@@ -131,7 +131,8 @@ def save_answer(flow, choice, writes):
     # A legacy group's first plan has no profile to hold the answer yet.
     if plan.profile_values and plan.profile is not None:
         writes.add(
-            Section(SectionKind.PROFILE, plan.profile), plan.profile_values
+            ConfigSection(ConfigSectionKind.PROFILE, plan.profile),
+            plan.profile_values,
         )
     for section, values in plan.other_sections.items():
         writes.add(section, values)
@@ -151,7 +152,7 @@ def point_profiles(flow, choice, writes):
         if profile in session_profiles.in_daemon:
             continue
         writes.add(
-            Section(SectionKind.PROFILE, profile),
+            ConfigSection(ConfigSectionKind.PROFILE, profile),
             {CREDENTIAL_DAEMON_KEY: name},
         )
         pointed.append(profile)
@@ -187,7 +188,7 @@ def replace_credential(flow, choice, writes):
     session_profiles = choice.target.session_profiles
     if session_profiles.signer_replaces is None:
         return None
-    signer = Section(SectionKind.PROFILE, choice.profile)
+    signer = ConfigSection(ConfigSectionKind.PROFILE, choice.profile)
     if choice.storage is CredentialLocation.FILE and flow.keeps_pointer(
         choice.profile
     ):
@@ -226,7 +227,7 @@ def copy_to_group(flow, choice, writes):
         for profile, raw in target.session_profiles.member_storage:
             if isinstance(raw, str) and normalize(raw) != DAEMON:
                 writes.add(
-                    Section(SectionKind.PROFILE, profile),
+                    ConfigSection(ConfigSectionKind.PROFILE, profile),
                     {CREDENTIAL_STORAGE: DAEMON},
                 )
                 writes.changed.append(
@@ -246,7 +247,8 @@ def copy_to_group(flow, choice, writes):
         if isinstance(raw, str) and normalize(raw) == answer:
             continue
         writes.add(
-            Section(SectionKind.PROFILE, profile), {CREDENTIAL_STORAGE: answer}
+            ConfigSection(ConfigSectionKind.PROFILE, profile),
+            {CREDENTIAL_STORAGE: answer},
         )
         writes.changed.append(lines.member_changed_line(profile, answer))
     return None
@@ -261,7 +263,7 @@ def _change_daemon_members_to_file(choice, writes):
             continue
         if isinstance(raw, str) and normalize(raw) == DAEMON:
             writes.add(
-                Section(SectionKind.PROFILE, profile),
+                ConfigSection(ConfigSectionKind.PROFILE, profile),
                 {CREDENTIAL_STORAGE: FILE},
             )
             writes.changed.append(lines.member_changed_line(profile, FILE))
@@ -303,7 +305,7 @@ def move_out(flow, choice, writes):
         # Files for this run only.
         return None
     for profile in moving:
-        section = Section(SectionKind.PROFILE, profile)
+        section = ConfigSection(ConfigSectionKind.PROFILE, profile)
         writes.add(section, {CREDENTIAL_DAEMON_KEY: None})
         writes.sections[section] = writes.sections.pop(section)
     return MoveToFiles(
@@ -552,7 +554,7 @@ class SSOStorageFlow:
         named = set(profiles.in_daemon + profiles.refused_pointed) | {
             section.name
             for section in written
-            if section.kind is SectionKind.PROFILE
+            if section.kind is ConfigSectionKind.PROFILE
             and writes.sections[section].get(CREDENTIAL_DAEMON_KEY) == name
         }
         if named:
@@ -634,7 +636,7 @@ def _section_name(path, section):
 
 def _new_header(section):
     # The header upstream writes, whatever the file has.
-    if section.kind is SectionKind.SSO_SESSION:
+    if section.kind is ConfigSectionKind.SSO_SESSION:
         return get_section_header('sso-session', section.name)
     return profile_to_section(section.name)
 
@@ -661,6 +663,6 @@ def _write_failed(written, error, retry):
 
 def _section_label(section):
     shown = strip_control_characters(section.name)
-    if section.kind is SectionKind.SSO_SESSION:
+    if section.kind is ConfigSectionKind.SSO_SESSION:
         return f"sso-session '{shown}'"
     return f"profile '{shown}'"

@@ -25,11 +25,11 @@ from awscli.customizations.credential_daemon.storage.setting import (
     raw_setting,
 )
 from awscli.customizations.credential_daemon.storage.values import (
+    ConfigSection,
+    ConfigSectionKind,
     CredentialLocation,
     Refusal,
     RefusalCode,
-    Section,
-    SectionKind,
     StorageContext,
     StorageDecisionSource,
     parse_storage,
@@ -46,7 +46,7 @@ COMMAND = 'awscli.customizations.credential_daemon.command'
 def target(**fields):
     values = {
         'profile': 'dev',
-        'answer_section': Section(SectionKind.PROFILE, 'dev'),
+        'answer_section': ConfigSection(ConfigSectionKind.PROFILE, 'dev'),
         'env_raw': None,
         'saved_raw': None,
         'where': 'profile "dev"',
@@ -100,7 +100,7 @@ class TestSettingReader:
         }
         assert raw_setting(
             session,
-            Section(SectionKind.PROFILE, 'dev'),
+            ConfigSection(ConfigSectionKind.PROFILE, 'dev'),
             {'AWS_CREDENTIAL_STORAGE': 'file'},
         ) == ('file', 'daemon', 'profile "dev"')
 
@@ -112,7 +112,7 @@ class TestSettingReader:
             'sso_sessions': {'acme': {'credential_storage': 'daemon'}},
         }
         assert raw_setting(
-            session, Section(SectionKind.SSO_SESSION, 'acme'), {}
+            session, ConfigSection(ConfigSectionKind.SSO_SESSION, 'acme'), {}
         ) == (None, 'daemon', 'sso-session "acme"')
 
 

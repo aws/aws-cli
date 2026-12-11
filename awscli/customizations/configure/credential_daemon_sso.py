@@ -30,9 +30,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
+    ConfigSection,
+    ConfigSectionKind,
     CredentialLocation,
-    Section,
-    SectionKind,
 )
 from awscli.customizations.exceptions import (
     ConfigurationError,
@@ -222,11 +222,14 @@ class CredentialDaemonConfigureSSO:
         # Added first, in the files order, unless a planner moves one last;
         # the plan's values go over them.
         own = SSOWrites()
-        own.add_own(Section(SectionKind.PROFILE, name), profile_values)
+        own.add_own(
+            ConfigSection(ConfigSectionKind.PROFILE, name), profile_values
+        )
         session_name = choice.target.group.session_name
         if session_name is not None:
             own.add_own(
-                Section(SectionKind.SSO_SESSION, session_name), session_values
+                ConfigSection(ConfigSectionKind.SSO_SESSION, session_name),
+                session_values,
             )
         return choice, self._flow.plan(choice, own)
 

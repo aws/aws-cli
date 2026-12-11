@@ -31,8 +31,8 @@ from awscli.customizations.credential_daemon.storage.lines import (
     keys_stored_line,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Section,
-    SectionKind,
+    ConfigSection,
+    ConfigSectionKind,
     StorageContext,
     StorageQuestionKind,
 )
@@ -40,7 +40,7 @@ from awscli.customizations.credential_daemon.storage.values import (
 DEVICE = 'arn:aws:iam::111122223333:mfa/dev'
 TARGET = StorageTarget(
     profile='dev',
-    answer_section=Section(SectionKind.PROFILE, 'dev'),
+    answer_section=ConfigSection(ConfigSectionKind.PROFILE, 'dev'),
     env_raw=None,
     saved_raw=None,
     where='profile "dev"',

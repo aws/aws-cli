@@ -50,9 +50,9 @@ from awscli.customizations.credential_daemon.storage.setting import env_raw
 from awscli.customizations.credential_daemon.storage.values import (
     DAEMON,
     FILE,
+    ConfigSection,
+    ConfigSectionKind,
     CredentialLocation,
-    Section,
-    SectionKind,
     StorageContext,
     WritePlan,
 )
@@ -102,7 +102,7 @@ def a_choice(storage, source, profile_name='dev'):
     """A ``Choice`` for ``profile_name`` with nothing else set."""
     target = StorageTarget(
         profile=profile_name,
-        answer_section=Section(SectionKind.PROFILE, profile_name),
+        answer_section=ConfigSection(ConfigSectionKind.PROFILE, profile_name),
         env_raw=None,
         saved_raw=None,
         where=f'profile "{profile_name}"',
@@ -134,7 +134,7 @@ def decide_from(env_value, section_value, where, has_credential_daemon):
     blank rule applied as the setting reader applies it."""
     target = StorageTarget(
         profile='dev',
-        answer_section=Section(SectionKind.PROFILE, 'dev'),
+        answer_section=ConfigSection(ConfigSectionKind.PROFILE, 'dev'),
         env_raw=env_raw({'AWS_CREDENTIAL_STORAGE': env_value})
         if env_value is not None
         else None,

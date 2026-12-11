@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The credential daemon's part of ``aws logout``: signing sessions out of
-the credential daemon."""
+"""The credential daemon's part of ``aws logout``."""
 
 import logging
 import os
@@ -56,10 +55,7 @@ LOG = logging.getLogger(__name__)
 
 
 class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
-    """Signs profiles and sessions out of the credential daemon, with any
-    session file an older CLI left beside a profile in it.
-    ``FilesSignOut`` (logout.py) has the other session files.
-    """
+    """Signs profiles and sessions out of the credential daemon."""
 
     def __init__(self, session, cache_dir, client=None):
         super().__init__(session, client=client)
@@ -80,8 +76,7 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
     def sign_out(self, target):
         if target is ALL_SESSIONS:
             sweep = self._logout_all_from_credential_daemon()
-            # cleared is None when the credential daemon couldn't be
-            # checked: it may hold sessions, so it isn't empty.
+            # cleared is None when the daemon couldn't be checked.
             return SignOutResult(
                 ok=sweep.ok, empty=sweep.ok and sweep.cleared == 0
             )
@@ -90,8 +85,6 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
         )
 
     def _logout_from_credential_daemon(self, profile, name, session_id):
-        # An older CLI may have written a plaintext session beside it.
-        # Delete it first: it's local and doesn't need the credential daemon.
         file_ok = self._delete_leftover_session_file(profile, session_id)
         credential_daemon_ok = self.logout_profile(profile, name)
         return 0 if file_ok and credential_daemon_ok else 1
@@ -102,11 +95,7 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
         path = session_file_path(session_id, self._cache_dir)
         users = profiles_using_session_file(self._session, session_id, profile)
         if users and os.path.lexists(path):
-            # The CLI deletes only what no other profile uses. For example,
-            # [profile a] and [profile b] both with login_session =
-            # arn:aws:iam::111122223333:user/dev share one session file:
-            # aws logout --profile a keeps it, since an older CLI signed in
-            # as b still reads it.
+            # Another profile using the file still needs it.
             uni_print(
                 f"Kept the cached login session file for profile "
                 f"'{profile}', because {uses_phrase(users)}.\n",
@@ -114,7 +103,6 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
             )
             return True
         if users:
-            # Nothing to delete or keep.
             return True
         try:
             deleted = delete_session_file(path)
@@ -159,12 +147,8 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
         return row is not None and is_cli_sso_row(row)
 
     def logout_profile(self, profile, name):
-        """Sign the profile out of credential ``name``. Returns whether
-        nothing was left signed in."""
+        """Sign the profile out of credential ``name``; True if none is left."""
         if not self.runs_here():
-            # As for aws logout --all: signing out can't succeed here, so
-            # it's a warning, not an error, whatever
-            # AWS_CREDENTIAL_DAEMON_SOCKET says.
             warn_unsupported_platform([profile])
             return True
         unlisted = self._sso_sessions.get(name)
@@ -179,9 +163,7 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
             return False
         client = self.client()
         try:
-            # The credential daemon decides what it holds: it
-            # signs out a session and refuses access keys, which have no
-            # sign-in.
+            # The daemon refuses access keys, which have no sign-in.
             result = client.logout(name)
         except CredentialDaemonCredentialNotFoundError:
             origin = credentials_file_origin(self._session, profile)
@@ -194,8 +176,6 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
             return True
         except CredentialDaemonError as e:
             if is_logout_unsupported(e):
-                # The credential daemon says it has no sign-in, as for
-                # access keys.
                 _print_no_session_to_clear(profile)
                 return True
             self.report_uncleared(
@@ -206,14 +186,12 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
             )
             return False
         if not result.signed_out:
-            # As for a profile with no session file.
             uni_print(
                 f"warning: no login session found for profile '{profile}' "
                 f"in the {CREDENTIAL_DAEMON}\n",
                 sys.stderr,
             )
             return True
-        # Profiles that name the same credential share its session.
         others = profiles_naming(self._session, name, profile)
         also = ''
         if others:
@@ -228,10 +206,7 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
         return True
 
     def _logout_all_from_credential_daemon(self):
-        """Sign out of every session the CLI made in the credential daemon,
-        except SSO sessions, which aws sso logout signs out. credsd always
-        sends a row's source, so a row without one isn't an SSO session
-        here."""
+        """Sign out of every non-SSO session in the credential daemon."""
         return self.sign_out_tagged(
             select=lambda row: row.source != Source.SSO,
             what='session',
@@ -245,10 +220,7 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
 
 
 def _print_no_session_to_clear(profile):
-    # No advice on the keys: in this release aws configure can't change or
-    # remove keys the credential daemon holds. For example, 'aws configure
-    # --profile ci' on a profile with credential_daemon = keys.ci writes
-    # ~/.aws/credentials and leaves keys.ci in use.
+    # No advice on the keys: aws configure can't change keys the daemon holds.
     uni_print(
         f"warning: profile '{profile}' has no sign-in session to clear in "
         f"the {CREDENTIAL_DAEMON}.\n",

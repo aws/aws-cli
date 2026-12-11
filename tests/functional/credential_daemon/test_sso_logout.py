@@ -265,20 +265,6 @@ def test_nothing_to_sign_out_of(fake, caches, capsys):
     assert [m for m, _ in fake.calls if m == 'credential/logout'] == []
 
 
-def test_credential_daemon_not_running_with_a_credential_daemon_profile(
-    caches, sock_dir, capsys
-):
-    path = str(sock_dir / 'missing.sock')
-    rc = sso_logout(path, {'admin': SSO_PROFILE})
-    assert rc == 1
-    assert capsys.readouterr().err == (
-        "SSO sessions in the credential daemon weren't cleared: "
-        "The credential daemon isn't running: can't connect to "
-        f"{path}: No such file or directory. "
-        f"{START_HINT_TEXT} Then run 'aws sso logout' again.\n"
-    )
-
-
 def test_control_characters_are_stripped_from_the_socket_path(
     caches, sock_dir, capsys
 ):
@@ -347,19 +333,6 @@ def test_clears_them_when_the_config_names_no_sso_session(
     assert capsys.readouterr().out == (
         'Signed out of 1 SSO session in the credential daemon.\n'
     )
-
-
-def test_credential_daemon_not_running_without_credential_daemon_profiles(
-    caches, sock_dir, capsys
-):
-    rc = sso_logout(
-        str(sock_dir / 'missing.sock'),
-        {'admin': {'sso_session': 'x'}},
-        sso_sessions=FILE_SSO_SESSION,
-    )
-    assert rc == 0
-    captured = capsys.readouterr()
-    assert (captured.out, captured.err) == ('', '')
 
 
 def test_doesnt_dial_where_the_credential_daemon_doesnt_run(caches, capsys):
@@ -562,40 +535,6 @@ def test_a_hung_credential_daemon_without_credential_daemon_profiles_warns(
     )
 
 
-def test_a_stopped_credential_daemon_without_credential_daemon_profiles_warns(
-    caches, sock_dir, capsys
-):
-    path = str(sock_dir / 's.sock')
-    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    server.bind(path)
-    server.close()
-    rc = sso_logout(
-        path, {'admin': {'sso_session': 'x'}}, sso_sessions=FILE_SSO_SESSION
-    )
-    assert rc == 0
-    err = capsys.readouterr().err
-    assert err.startswith(
-        "warning: SSO sessions in the credential daemon weren't checked: "
-        "The credential daemon isn't running"
-    )
-    assert err.endswith("'aws sso logout' again to clear them.\n")
-
-
-def test_a_stopped_credential_daemon_with_a_credential_daemon_profile_exits_1(
-    caches, sock_dir, capsys
-):
-    path = str(sock_dir / 's.sock')
-    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    server.bind(path)
-    server.close()
-    rc = sso_logout(path, {'admin': SSO_PROFILE})
-    assert rc == 1
-    assert capsys.readouterr().err.startswith(
-        "SSO sessions in the credential daemon weren't cleared: "
-        "The credential daemon isn't running"
-    )
-
-
 def test_only_an_sso_profile_in_the_daemon_makes_a_stopped_one_an_error(
     caches, sock_dir, capsys
 ):
@@ -713,38 +652,91 @@ def test_control_characters_are_stripped_from_names(fake, caches, capsys):
     )
 
 
-def test_a_failed_list_is_a_warning_without_credential_daemon_profiles(
-    fake, caches, capsys
+# With a daemon SSO profile it's an error; without one, a warning.
+WITH_DAEMON_PROFILE = ({'admin': SSO_PROFILE}, None, 1)
+WITHOUT_DAEMON_PROFILE = (
+    {'admin': {'sso_session': 'x'}},
+    FILE_SSO_SESSION,
+    0,
+)
+
+
+@pytest.mark.parametrize(
+    'profiles, sso_sessions, rc, err',
+    [
+        (
+            *WITH_DAEMON_PROFILE,
+            "SSO sessions in the credential daemon weren't cleared: "
+            "The credential daemon isn't running: can't connect to "
+            '{path}: No such file or directory. '
+            f"{START_HINT_TEXT} Then run 'aws sso logout' again.\n",
+        ),
+        (*WITHOUT_DAEMON_PROFILE, ''),
+    ],
+)
+def test_credential_daemon_not_running(
+    caches, sock_dir, capsys, profiles, sso_sessions, rc, err
 ):
+    path = str(sock_dir / 'missing.sock')
+    assert sso_logout(path, profiles, sso_sessions=sso_sessions) == rc
+    captured = capsys.readouterr()
+    assert (captured.out, captured.err) == ('', err.format(path=path))
+
+
+@pytest.mark.parametrize(
+    'profiles, sso_sessions, rc, start, end',
+    [
+        (
+            *WITH_DAEMON_PROFILE,
+            "SSO sessions in the credential daemon weren't cleared: "
+            "The credential daemon isn't running",
+            "Then run 'aws sso logout' again.\n",
+        ),
+        (
+            *WITHOUT_DAEMON_PROFILE,
+            "warning: SSO sessions in the credential daemon weren't checked: "
+            "The credential daemon isn't running",
+            "'aws sso logout' again to clear them.\n",
+        ),
+    ],
+)
+def test_a_stopped_credential_daemon(
+    caches, sock_dir, capsys, profiles, sso_sessions, rc, start, end
+):
+    path = str(sock_dir / 's.sock')
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(path)
+    server.close()
+    assert sso_logout(path, profiles, sso_sessions=sso_sessions) == rc
+    err = capsys.readouterr().err
+    assert err.startswith(start)
+    assert err.endswith(end)
+
+
+@pytest.mark.parametrize(
+    'profiles, sso_sessions, rc, err',
+    [
+        (
+            *WITH_DAEMON_PROFILE,
+            "SSO sessions in the credential daemon weren't cleared: "
+            'The credential daemon is busy (INTERNAL). Run '
+            "'aws sso logout' again.\n",
+        ),
+        (
+            *WITHOUT_DAEMON_PROFILE,
+            "warning: SSO sessions in the credential daemon weren't checked: "
+            'The credential daemon is busy (INTERNAL). No profile uses it. '
+            "Run 'aws sso logout' again to clear them.\n",
+        ),
+    ],
+)
+def test_a_failed_list(fake, caches, capsys, profiles, sso_sessions, rc, err):
     fake.fail_next(
         'credential/list', 'INTERNAL', 'The credential daemon is busy'
     )
-    rc = sso_logout(
-        fake.socket_path,
-        {'admin': {'sso_session': 'x'}},
-        sso_sessions=FILE_SSO_SESSION,
-    )
-    assert rc == 0
-    assert capsys.readouterr().err == (
-        "warning: SSO sessions in the credential daemon weren't checked: "
-        'The credential daemon is busy (INTERNAL). No profile uses it. Run '
-        "'aws sso logout' again to clear them.\n"
-    )
-
-
-def test_a_failed_list_exits_1_with_a_credential_daemon_profile(
-    fake, caches, capsys
-):
-    fake.fail_next(
-        'credential/list', 'INTERNAL', 'The credential daemon is busy'
-    )
-    rc = sso_logout(fake.socket_path, {'admin': SSO_PROFILE})
-    assert rc == 1
-    assert capsys.readouterr().err == (
-        "SSO sessions in the credential daemon weren't cleared: "
-        'The credential daemon is busy (INTERNAL). Run '
-        "'aws sso logout' again.\n"
-    )
+    rc_got = sso_logout(fake.socket_path, profiles, sso_sessions=sso_sessions)
+    assert rc_got == rc
+    assert capsys.readouterr().err == err
 
 
 class _MalformedListCredentialDaemon(FakeCredentialDaemon):

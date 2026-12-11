@@ -1,6 +1,8 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+from unittest import mock
+
 import pytest
 
 from awscli.customizations.credential_daemon.storage.snapshot import (
@@ -105,17 +107,21 @@ def test_users_of_counts_only_pointers_the_provider_reads(files):
     )
     assert snapshot.users_of('login.dev') == ('dev', 'dev2')
     assert snapshot.users_of('login.dev', excluding={'dev'}) == ('dev2',)
-    assert snapshot.profiles_naming('login.dev', excluding={'dev'}) == (
-        'ci',
-        'dev2',
-        'ops',
-    )
 
 
 def test_users_of_reads_the_credentials_file_too(files):
     snapshot = files('', '[dev]\ncredential_daemon = keys.dev\n')
     assert snapshot.users_of('keys.dev') == ('dev',)
     assert snapshot.resolve_ref('dev').name == 'keys.dev'
+
+
+def test_from_session_reads_the_sessions_view(files):
+    on_disk = files('[profile dev]\ncredential_daemon = login.dev\n')
+    session = mock.Mock(full_config={'profiles': {'ci': {}}})
+    session.get_config_variable.side_effect = on_disk.files.get
+    snapshot = ConfigSnapshot.from_session(session)
+    assert snapshot.users_of('login.dev') == ()
+    assert snapshot.locate(SectionKind.PROFILE, 'dev') == ['profile dev']
 
 
 def test_a_snapshot_keeps_what_it_read(files, tmp_path):

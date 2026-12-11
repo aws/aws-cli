@@ -6,7 +6,6 @@ botocore reads them."""
 from functools import cached_property
 
 from botocore.configloader import build_profile_map, raw_config_parse
-from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 from botocore.exceptions import ConfigNotFound
 
 from awscli.customizations.configure import (
@@ -121,26 +120,21 @@ class ConfigSnapshot:
 
     def users_of(self, name, excluding=()):
         """The profiles that the credential provider sends to credential
-        ``name``, sorted, other than those in ``excluding``."""
+        ``name``, sorted, other than those in ``excluding``: the one rule
+        for who uses a credential.
+
+        A pointer the provider never reads doesn't count, such as
+        credential_daemon = login.dev on [profile ci] with only
+        sso_session = acme, or next to role_arn. Accepted limit: only the
+        files ``files`` names are read. A profile in another config file
+        (``AWS_CONFIG_FILE``) that names the same credential isn't seen.
+        """
         return tuple(
             sorted(
                 profile
                 for profile in self.loaded['profiles']
                 if profile not in excluding
                 and self.resolve_ref(profile).name == name
-            )
-        )
-
-    def profiles_naming(self, name, excluding=()):
-        """The profiles whose ``credential_daemon`` is ``name`` as
-        written, sorted, other than those in ``excluding``, whether or not
-        the credential provider reads it."""
-        return tuple(
-            sorted(
-                profile
-                for profile, values in self.loaded['profiles'].items()
-                if profile not in excluding
-                and values.get(CREDENTIAL_DAEMON_KEY) == name
             )
         )
 

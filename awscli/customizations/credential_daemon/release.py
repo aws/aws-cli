@@ -199,12 +199,6 @@ class Releaser(CredentialDaemonCommandSupport):
     """The one way commands clear an old copy (``release``) and say what
     they did with it (``report``)."""
 
-    def __init__(self, session, client=None, users=None):
-        super().__init__(session, client=client)
-        # The profiles that keep a credential, read from the config as it
-        # is after the write.
-        self._users = users or _resolved_users
-
     def run(self, release):
         """``release``, then its ``Report``."""
         return self.report(release, self.release(release))
@@ -231,28 +225,22 @@ class Releaser(CredentialDaemonCommandSupport):
     def users(self, release):
         """The profiles other than ``release.moved`` that use its
         credential, read from the config as it is now."""
+        # A pointer tools never read, such as credential_daemon =
+        # login.dev on [profile ci] with only sso_session = acme, or one
+        # next to role_arn, doesn't keep it.
         try:
-            snapshot = ConfigSnapshot.load(self._session)
-            return self._users(snapshot, release.name, release.moved)
+            return ConfigSnapshot.load(self._session).users_of(
+                release.name, excluding=release.moved
+            )
         except ConfigParseError:
             # Such as a credentials file edited into something botocore
             # can't parse since the command read it: what the command read
             # first is all there is to go on.
             snapshot = ConfigSnapshot.from_session(self._session)
-            return self._users(snapshot, release.name, release.moved)
+            return snapshot.users_of(release.name, excluding=release.moved)
 
     def report(self, release, released):
         return _REPORTS[release.wording](self, release, released)
-
-
-def _resolved_users(snapshot, name, moved):
-    return snapshot.users_of(name, excluding=moved)
-
-
-def raw_users(snapshot, name, moved):
-    """The profiles whose ``credential_daemon`` is ``name`` as written,
-    whether or not tools read it."""
-    return snapshot.profiles_naming(name, excluding=moved)
 
 
 # What _clear returns for a credential of another kind than expected, and
@@ -390,7 +378,7 @@ def _sso_move_out_report(releaser, release, released):
         return report
     cleared = released.cleared
     if cleared.outcome is ClearOutcome.FAILED:
-        # No profile names it any more, so only aws sso logout reaches it
+        # No profile uses it any more, so only aws sso logout reaches it
         # now.
         e = cleared.error
         report.notes.append(
@@ -464,7 +452,7 @@ def _sso_replaced_report(releaser, release, released):
                 "isn't a sign-in, and the CLI doesn't remove it."
             )
             return report
-        # No profile names it any more. aws logout --all reaches it only if
+        # No profile uses it any more. aws logout --all reaches it only if
         # the CLI tagged it; one another tool made, such as an untagged
         # login.dev, is that tool's to sign out.
         hint = ''

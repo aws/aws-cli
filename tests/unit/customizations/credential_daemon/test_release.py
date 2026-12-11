@@ -15,7 +15,6 @@ from awscli.customizations.credential_daemon.release import (
     Release,
     Releaser,
     Wording,
-    raw_users,
 )
 from awscli.customizations.credential_daemon.results import ClearOutcome
 
@@ -164,13 +163,6 @@ class TestUsers:
         assert released.kept is None
         assert client.calls == [('logout', 'login.dev')]
 
-    def test_raw_users_count_a_pointer_tools_skip(self, make):
-        releaser, client = make([LOGIN], self.CONFIG, users=raw_users)
-        released = releaser.release(
-            release('login.dev', Action.SIGN_OUT, Expect.ANY, moved=['dev'])
-        )
-        assert released.users == ('ci',)
-
     def test_users_are_read_when_it_runs(self, make, tmp_path):
         releaser, client = make([LOGIN], self.CONFIG)
         (tmp_path / 'config').write_text('[profile dev]\nregion = x\n')
@@ -178,6 +170,19 @@ class TestUsers:
             release('login.dev', Action.SIGN_OUT, Expect.ANY)
         )
         assert released.kept is None
+
+    def test_a_file_it_cant_parse_falls_back_to_what_it_read(
+        self, make, tmp_path
+    ):
+        releaser, client = make([LOGIN], '[profile dev\n')
+        releaser._session.full_config = {
+            'profiles': {'dev': {'credential_daemon': 'login.dev'}}
+        }
+        released = releaser.release(
+            release('login.dev', Action.SIGN_OUT, Expect.ANY)
+        )
+        assert released.users == ('dev',)
+        assert client.calls == []
 
 
 class TestReport:

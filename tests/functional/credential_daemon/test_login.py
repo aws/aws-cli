@@ -3443,6 +3443,29 @@ class TestMovingBack:
         ) in out
         assert 'session out' not in out
 
+    @pytest.mark.parametrize(
+        'skipped',
+        ['sso_session = acme\n', 'role_arn = arn:aws:iam::1:role/x\n'],
+        ids=['sso-without-role', 'role-arn'],
+    )
+    def test_a_pointer_tools_skip_doesnt_keep_it(
+        self, fake, aws_dir, capsys, skipped
+    ):
+        # Tools never read ci2's credential_daemon: it doesn't use ci,
+        # which is signed out.
+        self.write_keys_profile(fake, aws_dir)
+        fake.credential('ci').kind = KIND_LOGIN
+        with open(aws_dir / 'config', 'a') as f:
+            f.write(
+                f'[profile ci2]\n{skipped}credential_daemon = ci\n'
+                '[sso-session acme]\nsso_start_url = https://acme\n'
+                'sso_region = us-east-1\n'
+            )
+        self.login_ci_as_old_session(fake, replace=True)
+        assert fake.credential('ci').status == NO_SESSION
+        assert 'credential/logout' in [m for m, _ in fake.calls]
+        assert 'still uses it' not in capsys.readouterr().out
+
     def test_leftover_keys_are_refused_when_moving_back(self, fake, aws_dir):
         # On files the keys would win over login_session.
         fake.seed('login.123456789012-role-Admin')

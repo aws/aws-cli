@@ -76,12 +76,10 @@ from awscli.customizations.credential_daemon.release import (
     Release,
     Releaser,
     Wording,
-    raw_users,
 )
 from awscli.customizations.credential_daemon.sessions import (
     is_credential_daemon_workaround,
     leftover_credential_process,
-    profiles_naming,
     profiles_using_session_file,
     warn_leftover_credential_process,
 )
@@ -90,6 +88,9 @@ from awscli.customizations.credential_daemon.storage.presence import (
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     expanded_path,
+)
+from awscli.customizations.credential_daemon.storage.snapshot import (
+    ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.values import Storage
 from awscli.customizations.exceptions import ConfigurationError
@@ -609,7 +610,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         # Only a credential signed in as this identity before the sign-in
         # is in use. A profile that names a signed-out one isn't using it,
         # so a no signs the new session out again.
-        others = profiles_naming(self._session, name, profile_name)
+        others = _users_of(self._session, name, profile_name)
         before = find_credential_row(rows, name)
         # The credential daemon names it after the account and role that
         # sign in, and saves another one over it only with approval, so a
@@ -665,7 +666,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         """Sign in to a credential named in the profile that aws login
         didn't name, such as one made with creds (stored names win).
 
-        Profiles that name it share it, and a sign-in replaces it in place
+        Profiles that use it share it, and a sign-in replaces it in place
         for all of them. Returns a ``_Bootstrapped``.
         """
         # Access keys were refused in sign_in. Whatever else the credential
@@ -682,7 +683,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             row.signed_in
             or row.status in (Status.EXPIRED, Status.SIGN_IN_REQUIRED)
         )
-        others = profiles_naming(self._session, name, profile_name)
+        others = _users_of(self._session, name, profile_name)
         result = self._bootstrap(profile_name, provider, name=name)
         # The bootstrap kept the credential's tags; add the CLI's.
         mark_created_by_cli(client, name)
@@ -757,7 +758,7 @@ _Bootstrapped = namedtuple(
 )
 _Bootstrapped.__doc__ = """A credential daemon sign-in the profile doesn't
 point at yet: the credential's ``name``, the bootstrap ``result``, the
-``others`` profiles that name it, and what's ``pending`` (``_ByIdentity``
+``others`` profiles that use it, and what's ``pending`` (``_ByIdentity``
 or ``_ToStoredName``)."""
 
 
@@ -942,9 +943,7 @@ class DaemonLeave(Leaving, CredentialDaemonCommandSupport):
         # (credential/clear). For example, `aws login --profile dev` with
         # credential_storage = file signs login.111122223333-role-Admin
         # out, and credential/list still shows it as signed out.
-        releaser = Releaser(
-            self._session, client=self.client(), users=raw_users
-        )
+        releaser = Releaser(self._session, client=self.client())
         report = releaser.run(
             Release(
                 name,
@@ -1117,6 +1116,16 @@ class SessionMove(Leaving):
 
     def session_file_exists(self, session_id):
         return os.path.isfile(login_utils.session_file_path(session_id))
+
+
+def _users_of(session, name, profile_name):
+    """The other profiles the credential provider sends to credential
+    ``name``, as a list."""
+    return list(
+        ConfigSnapshot.from_session(session).users_of(
+            name, excluding={profile_name}
+        )
+    )
 
 
 def _config_file_profile(session, profile_name):

@@ -799,7 +799,7 @@ def _stays_not_cli_keys(note):
 
 def _shared_with(note):
     name, users = note.name, note.users
-    # The profiles that name the same credential use the new keys too.
+    # The profiles that use the same credential get the new keys too.
     if len(users) == 1:
         who, verb, gets = 'profile', 'uses', 'it gets'
     else:

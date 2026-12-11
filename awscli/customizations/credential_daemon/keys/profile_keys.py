@@ -78,11 +78,11 @@ class PointerKind(enum.Enum):
 
 
 class CredentialNames:
-    """The credential daemon's credentials and the profiles that name
+    """The credential daemon's credentials and the profiles that use
     them, read on first use: ``rows()`` lists the credential daemon's
     credentials (``model.CredentialRow``), once per run, and
-    ``users(name)`` gives the other profiles whose ``credential_daemon``
-    is ``name``."""
+    ``users(name)`` gives the other profiles the credential provider
+    sends to ``name`` (``ConfigSnapshot.users_of``)."""
 
     def __init__(self, rows, users):
         self._rows = rows
@@ -93,7 +93,7 @@ class CredentialNames:
         return find_credential_row(self._rows(), name)
 
     def users(self, name):
-        """The other profiles that name ``name``, sorted."""
+        """The other profiles that use ``name``, sorted."""
         return tuple(self._users(name))
 
 
@@ -200,8 +200,7 @@ class KeyFacts:
 
     @property
     def name_users(self):
-        """The other profiles whose ``credential_daemon`` is
-        ``keys_name``."""
+        """The other profiles that use ``keys_name``."""
         return self.names.users(self.keys_name)
 
     @property
@@ -219,8 +218,8 @@ class KeyFacts:
 
     @property
     def pointer_users(self):
-        """The other profiles whose ``credential_daemon`` is the one this
-        profile names."""
+        """The other profiles that use the credential this profile
+        names."""
         return self.names.users(self.pointer.name)
 
     @property

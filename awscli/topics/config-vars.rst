@@ -600,7 +600,7 @@ device without asking. Example::
 For a profile that already has ``credential_daemon``, ``aws configure``
 asks nothing. With ``credential_storage = daemon``, or neither setting, the
 access key ID and secret access key you enter replace the keys the AWS CLI
-stored there (rotation), also for other profiles that name the same
+stored there (rotation), also for other profiles that use the same
 credential. The credential daemon asks you to approve the replace first
 only when the new keys belong to a different IAM user, have different
 settings (for example region), or replace keys stored before it recorded
@@ -613,12 +613,14 @@ stored. When the credential daemon doesn't have the credential,
 the keys are stored under that name. With ``credential_storage = file``,
 ``aws configure`` moves the profile back to files when you enter both keys:
 it writes them to ``~/.aws/credentials``, removes ``credential_daemon``, and
-removes the old keys from the credential daemon, unless another profile names
-them or the AWS CLI didn't store them. It checks first that the keys are in
-the credentials file the AWS CLI reads; if they aren't, for example because
-``AWS_SHARED_CREDENTIALS_FILE`` holds ``$HOME``, which the write doesn't
-expand, the profile keeps ``credential_daemon`` and its keys in the credential
-daemon, the AWS CLI says where the keys went, and it exits with 1. Once the
+removes the old keys from the credential daemon, unless another profile uses
+them or the AWS CLI didn't store them. A profile uses them when the AWS CLI
+reads its ``credential_daemon`` for credentials. It checks first that the
+keys are in the credentials file the AWS CLI reads; if they aren't, for
+example because ``AWS_SHARED_CREDENTIALS_FILE`` holds ``$HOME``, which the
+write doesn't expand, the profile keeps ``credential_daemon`` and its keys
+in the credential daemon, the AWS CLI says where the keys went, and it exits
+with 1. Once the
 profile uses files, if the old keys can't be removed because the credential
 daemon needs your approval or the removal fails, the AWS CLI says so and exits
 with 1; with no credential daemon running here, it notes the copy left behind
@@ -629,7 +631,7 @@ and exits with 0. Example::
 
 When a profile with no ``credential_daemon`` stores its keys and the
 credential daemon already has its name (such as ``keys.dev``), the keys
-replace it only if the AWS CLI stored it and no profile names it; otherwise
+replace it only if the AWS CLI stored it and no profile uses it; otherwise
 ``aws configure`` refuses.
 
 For a profile with ``credential_daemon``, ``aws configure set`` for

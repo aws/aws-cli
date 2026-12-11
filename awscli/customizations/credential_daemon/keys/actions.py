@@ -71,7 +71,7 @@ class Replace:
     """Store the typed pair over credential ``name``, the one the
     profile's ``credential_daemon`` names, with MFA ``device`` (None for
     none). ``missing`` is whether the credential daemon doesn't have it,
-    so it's a new store. ``users`` are the other profiles that name it,
+    so it's a new store. ``users`` are the other profiles that use it,
     which get the new keys too. Then the ``removals`` run."""
 
     name: str
@@ -86,7 +86,7 @@ class ToFiles:
     """Move the profile back to files: the command writes the keys to the
     files, as before, removes ``credential_daemon``, then removes
     credential ``name`` from the credential daemon if it's the CLI's keys
-    and no other profile names it."""
+    and no other profile uses it."""
 
     name: str
 
@@ -291,7 +291,7 @@ def _store(facts, device, removals, key_id=None):
     row = facts.name_row
     users = facts.name_users
     if users:
-        # Another profile names it, such as [profile ci] with
+        # Another profile uses it, such as [profile ci] with
         # credential_daemon = keys.dev: storing or replacing it would
         # switch ci to dev's keys, even while the credential daemon
         # doesn't have it yet.
@@ -379,7 +379,7 @@ def _pointer(facts, typed):
                 users=facts.pointer_users,
             )
         # Rotation: the new pair replaces the stored one, with the credential
-        # daemon's approval when it asks for one. Other profiles that name
+        # daemon's approval when it asks for one. Other profiles that use
         # it, such as [profile ci] with credential_daemon = keys.dev too,
         # share it on purpose, so they get the new keys, and a note says so.
         return Replace(name, device, users=facts.pointer_users)

@@ -85,9 +85,7 @@ from awscli.customizations.credential_daemon.release import (
     Release,
     Releaser,
     Wording,
-    raw_users,
 )
-from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
     raise_if_refused,
@@ -105,6 +103,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     profile_or_default,
     read_target,
     refuse_shadowed_write,
+)
+from awscli.customizations.credential_daemon.storage.snapshot import (
+    ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     Storage,
@@ -193,9 +194,10 @@ class TypedKeys(CredentialDaemonCommandSupport):
         """Returns ``profile_name``'s facts, its storage choice (None when
         the outcome doesn't depend on it) and its ``keys_action``.
         ``may_ask`` is whether the storage question may be asked."""
+        snapshot = ConfigSnapshot.from_session(self._session)
         names = profile_keys.CredentialNames(
             store.rows,
-            lambda name: profiles_naming(self._session, name, profile_name),
+            lambda name: snapshot.users_of(name, excluding={profile_name}),
         )
         facts = profile_keys.read(self._session, profile_name, names)
         choice = None
@@ -365,7 +367,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
     def _move_to_files(self, facts, name):
         # The keys are in the files and credential_daemon is gone, so the
         # move stands whatever happens to the old copy. It's removed only
-        # if it's the CLI's keys and no other profile names it; anything
+        # if it's the CLI's keys and no other profile uses it; anything
         # left says so, and a copy that should have gone but didn't exits
         # 1.
         credentials_file = facts.files[profile_keys.CREDENTIALS_FILE]
@@ -394,9 +396,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         # and ci, both with credential_daemon = keys.shared, in one run, and
         # only the second move removes it.
         subject = profile_subject(facts.profile)
-        releaser = Releaser(
-            self._session, client=self.client(), users=raw_users
-        )
+        releaser = Releaser(self._session, client=self.client())
         report = releaser.run(
             Release(
                 name,

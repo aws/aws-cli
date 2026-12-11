@@ -906,7 +906,7 @@ def _name_taken_text(name, users, device, not_stored=None):
     # "Use another profile name."
     used_by = ''
     if users:
-        # The profiles that name it would switch to the new keys, so it
+        # The profiles that use it would switch to the new keys, so it
         # isn't replaced, and the message says which they are.
         noun = 'profile' if len(users) == 1 else 'profiles'
         used_by = f' (used by {noun} {join_names(users)})'

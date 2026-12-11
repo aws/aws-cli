@@ -200,8 +200,13 @@ def pointed_line(names):
     or None when there are none."""
     if not names:
         return None
+    if len(names) == 1:
+        who, gets = 'Profile', 'gets its'
+    else:
+        who, gets = 'Profiles', 'get their'
     return (
-        f'Pointed profiles {listed_names(names)} at the {CREDENTIAL_DAEMON}.'
+        f'{who} {listed_names(names)} now {gets} credentials from the '
+        f'{CREDENTIAL_DAEMON}.'
     )
 
 

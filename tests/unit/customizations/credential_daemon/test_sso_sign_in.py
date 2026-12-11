@@ -321,12 +321,13 @@ class TestLines:
             ((), None),
             (
                 ('prod',),
-                "Pointed profiles 'prod' at the credential daemon.",
+                "Profile 'prod' now gets its credentials from the credential "
+                'daemon.',
             ),
             (
                 ('a', 'b', 'c', 'd'),
-                "Pointed profiles 'a', 'b', 'c' and 1 more at the credential "
-                'daemon.',
+                "Profiles 'a', 'b', 'c' and 1 more now get their credentials "
+                'from the credential daemon.',
             ),
         ],
     )

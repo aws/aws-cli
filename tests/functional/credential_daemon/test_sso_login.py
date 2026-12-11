@@ -254,7 +254,8 @@ class TestFirstSignIn:
             'Successfully logged into Start URL: '
             'https://acme.awsapps.com/start\n'
             f'{DAEMON_LINE}'
-            "Pointed profiles 'prod' at the credential daemon.\n"
+            "Profile 'prod' now gets its credentials from the credential "
+            'daemon.\n'
         )
         assert url in out
 
@@ -308,8 +309,8 @@ class TestFirstSignIn:
             'more) in'
         )
         assert (
-            "Pointed profiles 'p1', 'p2', 'p3' and 1 more at the credential "
-            'daemon.\n'
+            "Profiles 'p1', 'p2', 'p3' and 1 more now get their credentials "
+            'from the credential daemon.\n'
         ) in capsys.readouterr().out
 
 
@@ -342,7 +343,7 @@ class TestLaterSignIns:
         out = capsys.readouterr().out
         assert DAEMON_LINE in out
         # Every profile was pointed already.
-        assert 'Pointed' not in out
+        assert ' now get' not in out
 
     def test_a_group_already_in_the_daemon_signs_in_there(
         self, fake, aws_dir, browser, file_login, capsys
@@ -370,7 +371,7 @@ class TestLaterSignIns:
         out = capsys.readouterr().out
         assert DAEMON_LINE in out
         # prod signed in, so it isn't named.
-        assert 'Pointed' not in out
+        assert ' now get' not in out
 
     def test_another_tools_session_isnt_tagged(
         self, fake, aws_dir, browser, file_login
@@ -839,7 +840,8 @@ class TestSessionTarget:
         out = capsys.readouterr().out
         # No profile signed in, so the line names each one it pointed.
         assert (
-            "Pointed profiles 'dev', 'prod' at the credential daemon.\n" in out
+            "Profiles 'dev', 'prod' now get their credentials from the "
+            'credential daemon.\n' in out
         )
 
 
@@ -862,7 +864,7 @@ class TestPeers:
             '111111111111',
             'Dev',
         )
-        assert "Pointed profiles 'dev' at the credential daemon." in (
+        assert "Profile 'dev' now gets its credentials from the" in (
             capsys.readouterr().out
         )
 
@@ -944,7 +946,7 @@ class TestPeers:
         assert bootstraps(fake)[0]['provider']['allowed_roles'] == [
             ACME_PAIRS[1]
         ]
-        assert "Pointed profiles 'prod'" in capsys.readouterr().out
+        assert "Profile 'prod' now gets" in capsys.readouterr().out
 
     def test_a_broken_pointer_on_the_signer_gets_a_note(
         self, fake, aws_dir, browser, file_login, capsys
@@ -1255,7 +1257,7 @@ class TestFailedWrite:
         ) in captured.err
         assert ('credential/logout', {'credential': 'sso.acme'}) in fake.calls
         assert DAEMON_LINE not in captured.out
-        assert 'Pointed' not in captured.out
+        assert ' now get' not in captured.out
         assert 'Saved' not in captured.out
 
     def test_a_written_pointer_keeps_the_new_credential(

@@ -628,14 +628,14 @@ class KeysSet:
     def refuse_in_daemon(self, profile_name, name, value):
         """Raise ``ConfigurationError`` when setting ``name`` (one of the
         key settings) to ``value`` on ``profile_name`` would need its keys
-        in the credential daemon."""
+        in the credential daemon, or when its storage setting is invalid
+        (``refuse_invalid_storage``)."""
         # One key at a time can't make a pair to store, and a key written to
         # the files next to credential_daemon would never be used. For
         # example, with [profile dev] credential_daemon = keys.dev, aws
         # configure set aws_access_key_id AKIA... --profile dev is refused,
         # and so it is with credential_storage = daemon and no pointer yet.
-        # A profile with no storage setting, or an invalid saved one, writes
-        # as before: aws configure set checks no storage setting's value.
+        # A profile with no storage setting writes as before.
         pointer = credential_daemon_name(
             profile_name, self._session.full_config
         )
@@ -661,15 +661,7 @@ class KeysSet:
             # Such as credential_daemon = sso.acme on an SSO profile: the
             # key goes to the files, as aws configure writes it there.
             return
-        target = read_target(self._session, profile_name)
-        decision = decide(target)
-        if pointer.name is None and _hides_saved_daemon(target, decision):
-            # decide() stops at an invalid variable before it reads the
-            # setting. For example, with credential_storage = daemon in
-            # [profile dev] and AWS_CREDENTIAL_STORAGE=deamon, the key would
-            # go to ~/.aws/credentials, unused once the typo is fixed. So
-            # it's refused with the typo, as aws configure refuses it.
-            raise_if_refused(decision)
+        decision = refuse_invalid_storage(self._session, profile_name)
         if pointer.name is None and decision.storage is not Storage.DAEMON:
             return
         if pointer.name is None and _files_once_set(
@@ -715,13 +707,35 @@ def _files_once_set(session, profile_name, name, value):
     return typed_from(CONFIGURE, {name: value}, facts.key_section).temporary
 
 
-def _hides_saved_daemon(target, decision):
-    # Whether an invalid AWS_CREDENTIAL_STORAGE refused ``decision`` for a
-    # profile that saves credential_storage = daemon. Tools use the files
-    # for an SSO profile with no account and no role, whatever it saves.
-    if decision.env.refusal is None or target.sso_without_role_key:
-        return False
-    return decision.saved.says(Storage.DAEMON)
+def refuse_invalid_storage(session, profile_name):
+    """``profile_name``'s storage ``Decision`` for its keys, with an
+    invalid AWS_CREDENTIAL_STORAGE or credential_storage raised as aws
+    configure raises it, for aws configure set and aws configure
+    mfa-login. Only where aws configure would decide the profile's storage
+    for keys typed for it; elsewhere the decision is returned, refusal
+    and all, and the keys go to the files as before."""
+    # For example, with AWS_CREDENTIAL_STORAGE=deamon, aws configure set
+    # aws_access_key_id AKIA... --profile dev fails with 'Invalid value
+    # "deamon" for AWS_CREDENTIAL_STORAGE. Use "daemon" or "file".', exit
+    # 253, and writes nothing, as aws configure --profile dev does: the
+    # typo may have meant daemon, so keys written to ~/.aws/credentials
+    # could be keys the customer meant to keep out of it. So does
+    # credential_storage = deamon in [profile dev].
+    target = read_target(session, profile_name)
+    decision = decide(target)
+    if decision.refusal is None or target.sso_without_role_key is not None:
+        # An SSO profile with no account and no role, such as [profile
+        # ci] with only sso_session = acme, keeps today's behavior: the
+        # keys go to the files whatever its storage says, since tools
+        # read its keys from the files.
+        return decision
+    facts = profile_keys.read(session, profile_name)
+    if files_as_before(facts) or section_keeps_files(facts):
+        # Such as a profile with role_arn and source_profile: aws
+        # configure writes keys typed for it to the files without reading
+        # its storage, so the typo refuses nothing there either.
+        return decision
+    return raise_if_refused(decision)
 
 
 class Saved:

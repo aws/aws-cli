@@ -428,6 +428,22 @@ def read_target(
     )
 
 
+def new_profile_target(profile_name, environ=None):
+    """The ``StorageTarget`` for ``profile_name``, a profile in neither
+    file, read from ``environ`` (default ``os.environ``) alone: only
+    ``AWS_CREDENTIAL_STORAGE`` can say anything for it. Reads no config,
+    for a command that checks a profile it's about to create."""
+    section = Section(SectionKind.PROFILE, profile_name)
+    return StorageTarget(
+        profile=profile_name,
+        answer_section=section,
+        env_raw=variable_raw(environ),
+        saved_raw=None,
+        where=section_where(section),
+        own_key=False,
+    )
+
+
 def _group_target(
     session, group, environ, adds_profile=False, overlay=None, **answer
 ):

@@ -30,7 +30,6 @@ from awscli.customizations.credential_daemon.model import (
     is_logout_unsupported,
 )
 from awscli.customizations.credential_daemon.names import (
-    CLI_TAGS,
     created_by_cli,
     is_cli_sso_row,
 )
@@ -341,8 +340,9 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
                 )
                 return 0
             # aws logout --all reaches only credentials the CLI tagged.
+            row = seen.get('row')
             hint = ''
-            if _reached_by_logout_all(seen.get('row')):
+            if row is not None and created_by_cli(row):
                 hint = self.logout_all_hint(e)
             self.notes.append(
                 f"Profile '{self._shown()}' no longer uses credential "
@@ -394,19 +394,8 @@ def _sign_out_replaced(client, name, seen):
     row = find_credential_row(client.list_credentials(), name)
     seen['row'] = row
     if row is not None and is_cli_sso_row(row):
-        return _KeptSsoSession(_tagged_by_cli(row))
+        return _KeptSsoSession(created_by_cli(row))
     return client.logout(name)
-
-
-def _tagged_by_cli(row):
-    tags = row.tags if isinstance(row.tags, dict) else {}
-    return all(tags.get(key) == value for key, value in CLI_TAGS.items())
-
-
-def _reached_by_logout_all(row):
-    # aws logout --all signs out the CLI-tagged credentials that aren't SSO
-    # sessions.
-    return row is not None and _tagged_by_cli(row) and not is_cli_sso_row(row)
 
 
 def _quoted(name):

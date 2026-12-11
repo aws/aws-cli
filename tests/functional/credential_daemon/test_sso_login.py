@@ -2108,13 +2108,27 @@ class TestMoveToDaemon:
             assert path.exists()
         assert 'Moved' not in capsys.readouterr().out
 
-    def test_no_token_file_no_move(self, fake, aws_dir, browser, caches):
+    def test_files_left_without_a_token_are_deleted(
+        self, fake, aws_dir, browser, caches, capsys
+    ):
+        # As after aws sso logout, which keeps the registration.
         token_dir, creds_dir = caches
+        registration = registration_file(token_dir)
         role = role_file(creds_dir, '111111111111', 'Dev')
         write_config(aws_dir, DEV, ACME)
         _, rc = sso_login(fake, answer=True)
         assert rc == 0
-        assert role.exists()
+        assert not registration.exists()
+        assert not role.exists()
+        assert "Moved sso-session 'acme' into the credential daemon" in (
+            capsys.readouterr().out
+        )
+
+    def test_no_files_no_move(self, fake, aws_dir, browser, caches, capsys):
+        write_config(aws_dir, DEV, ACME)
+        _, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        assert 'Moved' not in capsys.readouterr().out
 
     def test_the_registration_is_named_with_the_sessions_scopes(
         self, fake, aws_dir, browser, caches
@@ -2250,6 +2264,46 @@ class TestMoveToDaemon:
             "Moved sso-session 'acme' into the credential daemon and deleted "
             f'its cached role credentials in {creds_dir}.\n'
         ) in captured.out
+
+    @skip_if_header_ends_at_first_bracket
+    def test_a_kept_registration_alone_is_no_move(
+        self, fake, aws_dir, browser, caches, capsys
+    ):
+        token_dir, _ = caches
+        registration = registration_file(token_dir)
+        write_config(
+            aws_dir,
+            DEV.replace('[profile dev]', '[profile dev]q]'),
+            PROD,
+            ACME,
+        )
+        _, rc = sso_login(fake, args=('--profile', 'prod'), answer=True)
+        assert rc == 0
+        assert registration.exists()
+        captured = capsys.readouterr()
+        assert 'Kept the SSO token file' not in captured.err
+        assert 'Moved' not in captured.out
+
+    @skip_if_header_ends_at_first_bracket
+    def test_no_kept_note_without_a_token(
+        self, fake, aws_dir, browser, caches, capsys
+    ):
+        _, creds_dir = caches
+        prod = role_file(creds_dir, '222222222222', 'Admin')
+        write_config(
+            aws_dir,
+            DEV.replace('[profile dev]', '[profile dev]q]'),
+            PROD,
+            ACME,
+        )
+        _, rc = sso_login(fake, args=('--profile', 'prod'), answer=True)
+        assert rc == 0
+        assert not prod.exists()
+        captured = capsys.readouterr()
+        assert 'Kept the SSO token file' not in captured.err
+        assert "Moved sso-session 'acme' into the credential daemon" in (
+            captured.out
+        )
 
     @skip_if_header_ends_at_first_bracket
     def test_each_sign_in_says_the_token_is_kept(

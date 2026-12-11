@@ -45,9 +45,6 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     session_writable,
     sso_group,
 )
-from awscli.customizations.credential_daemon.storage.sso_cache import (
-    token_file_exists,
-)
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     FILE,
@@ -193,16 +190,15 @@ def replace_credential(flow, choice, writes):
 
 
 def move_in(flow, choice, writes):
-    """Delete the file-cached SSO token and client registration."""
+    """Delete the files a sign-in with files cached for the group."""
     # The token file goes last, so a failure leaves it for the next
     # sign-in to retry.
     if choice.storage is not Storage.DAEMON:
         return None
-    if not token_file_exists(choice.target.group, flow.token_dir()):
-        return None
-    return MoveToDaemon(
+    step = MoveToDaemon(
         flow.session, choice.target, flow.token_dir(), flow.credentials_dir()
     )
+    return step if step.has_files() else None
 
 
 def move_out(flow, choice, writes):

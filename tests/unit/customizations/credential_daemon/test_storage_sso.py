@@ -732,12 +732,11 @@ class TestTokenFile:
             'https://acme.awsapps.com/start', {'a': 'b'}, session_name='acme'
         )
         directory = str(tmp_path)
-        assert sso_cache.token_file_exists(SessionGroup('acme'), directory)
-        assert not sso_cache.token_file_exists(
-            SessionGroup('other'), directory
-        )
         assert os.path.isfile(
             sso_cache.token_file(SessionGroup('acme'), directory)
+        )
+        assert not os.path.lexists(
+            sso_cache.token_file(SessionGroup('other'), directory)
         )
 
 

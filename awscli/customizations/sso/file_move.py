@@ -61,13 +61,15 @@ class MoveToDaemon:
         label = _shown(target.group.label())
         kept = target.session_profiles.kept_on_files
         role_files, kept_role_files = self._role_credential_files()
-        if kept:
+        token = self._sso_cache_files()[-1][1]
+        if kept and os.path.lexists(token):
             # Files a profile left on files still reads stay.
             self.notes.append(
                 f'Kept the SSO token file and client registration for '
                 f'{label} in {_dir_shown(self._token_dir)}, because '
                 f'{join_names(kept)} still {_verb(kept)} them.'
             )
+        if kept:
             sso_cache_files = []
         else:
             sso_cache_files = self._sso_cache_files()
@@ -84,6 +86,8 @@ class MoveToDaemon:
         # next sign-in.
         for what, path in role_files + sso_cache_files:
             if left and what == _TOKEN_FILE:
+                if not os.path.lexists(path):
+                    continue
                 self.notes.append(
                     f'Kept the SSO token file for {label}, so the next '
                     'sign-in deletes what was left.'
@@ -107,6 +111,15 @@ class MoveToDaemon:
         if deleted or not kept:
             self.lines.append(moved_in_line(label, deleted))
         return 1 if left else 0
+
+    def has_files(self):
+        """Whether a file ``release`` would delete, or the token, is there."""
+        files = self._role_credential_files()[0]
+        if self._target.session_profiles.kept_on_files:
+            files = files + self._sso_cache_files()[-1:]
+        else:
+            files = files + self._sso_cache_files()
+        return any(os.path.lexists(path) for _, path in files)
 
     def _sso_cache_files(self):
         # Named by botocore's functions, as a sign-in with files names them.

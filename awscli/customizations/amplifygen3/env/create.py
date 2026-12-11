@@ -13,11 +13,11 @@
 """``aws amplifygen3 env create`` -- create a new named environment.
 
 Creates a custom environment via ``CreateEnvironment``. Order is fixed
-so the cheapest check fails first: validate the name shape and any
-``--git-branch`` patterns, resolve the app, validate credentials,
-pre-flight check for a name collision, check the app is connected to a
-repository when ``--git-branch`` is passed, then create the IAM
-execution role and the environment.
+so the cheapest check fails first: validate the name shape, any
+``--git-branch`` patterns and any ``--tags``, resolve the app, validate
+credentials, pre-flight check for a name collision, check the app is
+connected to a repository when ``--git-branch`` is passed, then create
+the IAM execution role and the environment.
 
 The pre-flight ``get_environment`` check exists because creating the
 role and waiting for it to propagate before letting the service reject a
@@ -83,6 +83,10 @@ from awscli.customizations.amplifygen3.output import (
     progress_to_stderr,
     strip_response_metadata,
     wants_structured_output,
+)
+from awscli.customizations.amplifygen3.resource_tags import (
+    build_tags_argument,
+    validate_tags,
 )
 
 
@@ -190,6 +194,13 @@ class EnvCreateCommand(AmplifyBaseCommand):
         )
         git_branch_arg.argument_model = None
         arg_table['git-branch'] = git_branch_arg
+        arg_table['tags'] = build_tags_argument(
+            'environment',
+            note=(
+                'The command also adds the tags to the IAM role it creates '
+                'for the environment, which needs the iam:TagRole permission.'
+            ),
+        )
         return arg_table
 
     @staticmethod
@@ -216,6 +227,7 @@ class EnvCreateCommand(AmplifyBaseCommand):
     def _execute(self, parsed_args, parsed_globals):
         env_name = validate_environment_name(parsed_args.name)
         git_branch = _git_branch_patterns(parsed_args.git_branch)
+        tags = validate_tags(parsed_args.tags)
         app_name = _resolve_app_or_exit(parsed_args)
 
         role_permissions_mode = None
@@ -280,6 +292,7 @@ class EnvCreateCommand(AmplifyBaseCommand):
                     region_name=parsed_globals.region,
                     account_id=account_id,
                     parsed_globals=parsed_globals,
+                    tags=tags,
                 )
                 response = api.create_environment(
                     app_name,
@@ -288,6 +301,7 @@ class EnvCreateCommand(AmplifyBaseCommand):
                     role_permissions_mode=role_permissions_mode,
                     backend_config=backend_config,
                     git_branch=git_branch,
+                    tags=tags,
                 )
         except BaseException:
             if role_result is not None:

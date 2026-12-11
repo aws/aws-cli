@@ -89,6 +89,10 @@ from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
 )
 from awscli.customizations.amplifygen3.prompts import confirm_offer
+from awscli.customizations.amplifygen3.resource_tags import (
+    build_tags_argument,
+    validate_tags,
+)
 from awscli.customizations.amplifygen3.app.utils import (
     _is_ci_mode,
     app_name_error,
@@ -334,6 +338,15 @@ class CreateCommand(AmplifyBaseCommand):
             default=False,
             required=False,
         )
+        arg_table['tags'] = build_tags_argument(
+            'app',
+            note=(
+                'Amplify also adds the tags to the preview and production '
+                'environments it creates with the app, and the command adds '
+                'them to the IAM role it creates for each environment, which '
+                'needs the iam:TagRole permission.'
+            ),
+        )
         return arg_table
 
     def _execute(self, parsed_args, parsed_globals):
@@ -429,6 +442,7 @@ class CreateCommand(AmplifyBaseCommand):
         permission_mode = normalize_role_permissions_mode(
             parsed_args.role_permissions_mode
         )
+        tags = validate_tags(parsed_args.tags)
 
         # Validate --git-owner and --git-branch here too, alongside the
         # other pure flag checks, so an empty value fails before any IAM
@@ -685,6 +699,7 @@ class CreateCommand(AmplifyBaseCommand):
                 region_name=parsed_globals.region,
                 account_id=account_id,
                 parsed_globals=parsed_globals,
+                tags=tags,
             )
             state.role_names = [r['role_name'] for r in role_arns]
             try:
@@ -698,6 +713,7 @@ class CreateCommand(AmplifyBaseCommand):
                     role_permissions_mode=permission_mode,
                     backend_config=backend_request(backend_config),
                     production_branch=production_branch,
+                    tags=tags,
                 )
                 state.app_created = True
             except GitConnectionError as e:

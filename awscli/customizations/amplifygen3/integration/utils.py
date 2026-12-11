@@ -526,38 +526,6 @@ def _descriptors_for_type(catalog, type_id):
     return []
 
 
-# ---------------------------------------------------------------------
-# Shared tag-parsing helper for `integration connect`
-# ---------------------------------------------------------------------
-
-
-def parse_tags_string(raw):
-    """Parse a ``k=v,k=v`` string into ``dict[str, str]``, or ``{}``
-    for ``None``/empty. Keys and values are stripped.
-
-    Raises :class:`ValidationError` on a malformed pair (missing
-    ``=``), an empty key, or a duplicate key.
-    """
-    tags = {}
-    if not raw:
-        return tags
-    seen = set()
-    for pair in raw.split(','):
-        if '=' not in pair:
-            raise ValidationError(
-                f"Invalid tag '{pair}'. Expected format: key=value."
-            )
-        key, value = pair.split('=', 1)
-        key = key.strip()
-        if not key:
-            raise ValidationError('Tag key cannot be empty.')
-        if key in seen:
-            raise ValidationError(f"Duplicate tag key: '{key}'.")
-        seen.add(key)
-        tags[key] = value.strip()
-    return tags
-
-
 def resolve_resource_region(parsed_globals, session=None):
     """Resolve the AWS region for integration resources, ARNs, and
     connections -- the single source of truth used across every

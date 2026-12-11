@@ -7793,5 +7793,47 @@ class TestResolveAccountId(unittest.TestCase):
             resolve_account_id(session)
 
 
+class TestCreateCallsSendTags(unittest.TestCase):
+    """Each create wrapper behind a ``--tags`` flag sends ``tags`` as
+    ``Tags``, and sends no ``Tags`` member when it gets none.
+    (``create_network_connector`` and
+    ``create_integration_configuration`` have their own tests above.)
+    """
+
+    _SOURCE = {'ManualUploadSource': {'SourceUploadId': 'u1'}}
+
+    def _calls(self):
+        """``(client method, positional args)`` for each wrapper."""
+        return [
+            ('create_app', ('p', _ROLE_ARNS)),
+            ('create_environment', ('p', 'staging', 'arn:r')),
+            (
+                'create_deployment',
+                ('p', 'preview', self._SOURCE, 'description'),
+            ),
+            (
+                'create_domain_association',
+                ('p', 'www.acme.com', _ALIAS_ROUTING, 'MANUAL'),
+            ),
+        ]
+
+    def _sent(self, method, args, **kwargs):
+        client, _ = _make_client()
+        setattr(client._client, method, MagicMock(return_value={}))
+        getattr(client, method)(*args, **kwargs)
+        return getattr(client._client, method).call_args.kwargs
+
+    def test_tags_are_sent(self):
+        for method, args in self._calls():
+            with self.subTest(method=method):
+                sent = self._sent(method, args, tags={'team': 'web'})
+                self.assertEqual(sent['Tags'], {'team': 'web'})
+
+    def test_no_tags_member_without_tags(self):
+        for method, args in self._calls():
+            with self.subTest(method=method):
+                self.assertNotIn('Tags', self._sent(method, args))
+
+
 if __name__ == '__main__':
     unittest.main()

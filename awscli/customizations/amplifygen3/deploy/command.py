@@ -157,6 +157,21 @@ from awscli.customizations.amplifygen3.prompts import (
     confirm_offer,
     is_headless,
 )
+from awscli.customizations.amplifygen3.resource_tags import (
+    build_tags_argument,
+    validate_tags,
+)
+from awscli.customizations.amplifygen3.app.utils import (
+    APP_NAME_FROM_DIRECTORY,
+    APP_NAME_FROM_PACKAGE_JSON,
+    get_root_directory,
+    resolve_filter,
+    resolve_app_name_and_source,
+    stored_backend_status,
+    stored_build_config,
+    validate_aws_credentials,
+    validate_new_app_name,
+)
 from awscli.customizations.amplifygen3.waiter import BACKEND_FAILURE
 
 # Even after ``iam.create_iam_roles`` / ``iam.create_iam_role_for_env``
@@ -523,6 +538,7 @@ def _create_deployment(
     deployment_source,
     branch_arn=None,
     publishable_key_action=None,
+    tags=None,
 ):
     """Call ``api.create_deployment``, retrying on
     ``RoleNotAssumableException``.
@@ -532,8 +548,9 @@ def _create_deployment(
     ``publishable_key_action`` is ``'CREATE_NEW'`` when
     ``--create-publishable-key`` was passed and ``None`` otherwise,
     which leaves the service reusing the branch's current key.
+    ``tags`` is ``--tags``, already checked by ``validate_tags``.
 
-    Both are forwarded on every retry: a retry is the same deployment
+    All three are forwarded on every retry: a retry is the same deployment
     attempt, so dropping the key action on the second try would silently
     deploy without rotating.
 
@@ -561,6 +578,7 @@ def _create_deployment(
                 _CLI_DEPLOYMENT_DESCRIPTION,
                 branch_arn=branch_arn,
                 publishable_key_action=publishable_key_action,
+                tags=tags,
             )
         except AmplifyError as e:
             if not _is_role_not_assumable(e):
@@ -877,6 +895,15 @@ class DeployCommand(AmplifyBaseCommand):
     # entries in place so argparse accepts both forms.
     _SHORT_ALIASES = {'app': '-a', 'env': '-e', 'config': '-c', 'yes': '-y'}
 
+    _TAG_HELP_NOTE = (
+        'The tags go on this deployment. When the deploy creates the app, '
+        'they also go on the app, and Amplify adds them to the preview and '
+        'production environments it creates with the app. The command adds '
+        'them to the IAM role it creates for each of those environments, '
+        'which needs the iam:TagRole permission. An existing app, its '
+        'environments and their roles are not tagged.'
+    )
+
     def _build_arg_table(self):
         arg_table = super()._build_arg_table()
         specs = {arg['name']: arg for arg in self.ARG_TABLE}
@@ -889,6 +916,9 @@ class DeployCommand(AmplifyBaseCommand):
             arg_table[name] = _ShortAliasArgument(
                 name=name, short_name=short_name, **spec
             )
+        arg_table['tags'] = build_tags_argument(
+            'deployment', note=self._TAG_HELP_NOTE
+        )
         return arg_table
 
     INTERRUPT_MESSAGE = 'Deploy interrupted.'
@@ -927,6 +957,10 @@ class DeployCommand(AmplifyBaseCommand):
                 '--allow-destroy can delete the backend with all of its '
                 'branches.'
             )
+        # Before anything is created or uploaded: the first calls that send
+        # the tags are the new app's CreateRole calls, or CreateDeployment
+        # after the upload.
+        tags = validate_tags(parsed_args.tags)
 
         # --filter targets a subdirectory of a monorepo. The config file is
         # read from inside that directory and the build is rooted there
@@ -1271,6 +1305,7 @@ class DeployCommand(AmplifyBaseCommand):
                 build_config,
                 backend_config=backend_request(existing_config.get('backend')),
                 parsed_globals=parsed_globals,
+                tags=tags,
             )
 
         # Manually adding 'CREATING' as initial status for a new app
@@ -1380,6 +1415,7 @@ class DeployCommand(AmplifyBaseCommand):
             publishable_key_action=(
                 'CREATE_NEW' if parsed_args.create_publishable_key else None
             ),
+            tags=tags,
         )
         deployment_id = deployment['DeploymentId']
         self._deployment_id = deployment_id
@@ -1910,6 +1946,7 @@ class DeployCommand(AmplifyBaseCommand):
         build_config,
         backend_config=None,
         parsed_globals=None,
+        tags=None,
     ):
         """Create the app when the account has none by that name.
 
@@ -1937,6 +1974,11 @@ class DeployCommand(AmplifyBaseCommand):
         caller's ``amplify.jsonc`` (``config.backend_request``; None when
         there is no file or no ``backend`` section), the same one
         ``app create`` sends.
+
+        ``tags`` is ``--tags``, already checked by ``validate_tags``. They
+        go on the new app and its IAM roles as they do for ``app create
+        --tags``, and the service also puts them on the two environments it
+        creates with the app.
         """
         sys.stdout.write(
             f'{IN_PROGRESS_MARK} App "{app_name}" not found in '
@@ -1959,6 +2001,7 @@ class DeployCommand(AmplifyBaseCommand):
             region_name=region_name,
             account_id=account_id,
             parsed_globals=parsed_globals,
+            tags=tags,
         )
 
         # The roles exist only for this app, so a failed CreateApp (or a
@@ -1970,6 +2013,7 @@ class DeployCommand(AmplifyBaseCommand):
                 role_arns=role_arns,
                 build_config=build_config,
                 backend_config=backend_config,
+                tags=tags,
             )
         except BaseException:
             for role_info in role_arns:

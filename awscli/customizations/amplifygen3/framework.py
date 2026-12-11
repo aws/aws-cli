@@ -694,7 +694,7 @@ RUN_SCRIPT_COMMANDS = {
 # Run the package.json ``dev`` script to start a local development server.
 # Like BUILD_COMMANDS these put node_modules/.bin on PATH, so no exec prefix is
 # needed. ``yarn dev`` / ``pnpm dev`` run a named script on every Yarn/pnpm major
-# version, so -- unlike install/exec -- no berry-specific spelling is required.
+# version, so -- unlike install -- no berry-specific spelling is required.
 DEV_COMMANDS = {
     'npm': 'npm run dev',
     'yarn': 'yarn dev',
@@ -859,9 +859,7 @@ def _node_server_build_command(entrypoint, package_manager, root='.'):
     )
 
 
-def resolve_build_command(
-    framework, package_manager, project_root='.', version=None
-):
+def resolve_build_command(framework, package_manager, version=None):
     """Return the build command for *framework* under *package_manager*.
 
     Frameworks in :data:`FRAMEWORK_ADAPTER_PACKAGES` build through their
@@ -981,9 +979,7 @@ def get_build_config(framework, version, lockfile_root='.', app_dir=None):
     package_manager = detect_package_manager(lockfile_root)
     return {
         'install': install_command(package_manager, lockfile_root),
-        'build': resolve_build_command(
-            framework, package_manager, lockfile_root, version
-        ),
+        'build': resolve_build_command(framework, package_manager, version),
         'output_directory': resolve_output_directory(framework, version),
     }
 
@@ -1061,7 +1057,7 @@ def get_default_build_config(lockfile_root='.'):
 def dev_command(package_manager, project_root='.'):
     """Return the command that starts *package_manager*'s dev server.
 
-    Runs the package.json ``dev`` script. Unlike install/exec there is no
+    Runs the package.json ``dev`` script. Unlike install there is no
     version-dependent spelling: ``yarn dev`` / ``pnpm dev`` run a named script on
     every major version, so the lock file in *project_root* is not consulted.
     """

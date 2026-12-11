@@ -1030,6 +1030,21 @@ class DeployCommand(AmplifyBaseCommand):
             None,
         )
 
+        # pnpm refuses to run a dependency's install script unless the
+        # project allows it, and fails the install rather than warning, so a
+        # pnpm app cannot deploy until it does: the same step create prints,
+        # outside the adapter branch for the same reason. Said only on a
+        # deploy that has just detected the framework, like the offer below,
+        # so an app that is already set up is not told on every deploy, and
+        # not for --prebuilt, which runs no install. It comes before the
+        # offer, as in create: pnpm 11+ writes the adapter to package.json
+        # and the lock file and then fails its install on a blocked build
+        # script, so the install step only works once this one is done.
+        if parsed_args.prebuilt is None and detected_framework is not None:
+            pnpm_step = pnpm_allow_builds_step(detected_framework)
+            if pnpm_step:
+                sys.stderr.write(f'\n{pnpm_step}')
+                sys.stderr.flush()
         # Next.js writes .amplify only once its adapter is installed, Nuxt,
         # Astro and SvelteKit only once theirs is installed and named in the
         # framework config, and Remix, TanStack Start, SolidStart and Analog
@@ -1048,18 +1063,6 @@ class DeployCommand(AmplifyBaseCommand):
                 parsed_args.allow_install,
                 framework_version,
             )
-        # pnpm refuses to run a dependency's install script unless the
-        # project allows it, and fails the install rather than warning, so a
-        # pnpm app cannot deploy until it does: the same step create prints,
-        # outside the adapter branch for the same reason. Said only on a
-        # deploy that has just detected the framework, like the offer above,
-        # so an app that is already set up is not told on every deploy, and
-        # not for --prebuilt, which runs no install.
-        if parsed_args.prebuilt is None and detected_framework is not None:
-            pnpm_step = pnpm_allow_builds_step(detected_framework)
-            if pnpm_step:
-                sys.stderr.write(f'\n{pnpm_step}')
-                sys.stderr.flush()
         # React Router's server rendering cannot be deployed yet: warn before
         # a deploy publishes pages that return 404. The framework is read
         # here because an app whose amplify.jsonc has a deploy block skips

@@ -552,12 +552,6 @@ class TestResolveBuildCommand(unittest.TestCase):
                     resolve_build_command('nextjs', package_manager), command
                 )
 
-    def test_nextjs_falls_back_to_npx_when_undetected(self):
-        self.assertEqual(
-            resolve_build_command('nextjs', None),
-            'npx @aws-amplifygen3/adapter-nextjs',
-        )
-
     def test_other_frameworks_use_the_managers_run_command(self):
         self.assertEqual(resolve_build_command('nuxtjs', 'pnpm'), 'pnpm build')
         self.assertEqual(resolve_build_command('astro', 'yarn'), 'yarn build')

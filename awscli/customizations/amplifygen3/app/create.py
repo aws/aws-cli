@@ -804,13 +804,16 @@ class CreateCommand(AmplifyBaseCommand):
         # project allows it, and fails the install rather than warning, so a
         # pnpm app cannot deploy until it does. Not an adapter concern --
         # a framework with no adapter needs it just the same --
-        # so it is appended outside the adapter branch above.
+        # so it is added outside the adapter branch above. It comes before
+        # the adapter steps: pnpm 11+ writes the adapter to package.json and
+        # the lock file and then fails its install on a blocked build script,
+        # so the install step only works once this one is done.
         # No app_dir: pnpm reads allowBuilds from the pnpm-workspace.yaml
         # that defines the workspace root, which sits beside the lock file
         # at the upload root, not inside the --filter subdirectory.
         pnpm_step = pnpm_allow_builds_step(framework_name)
         if pnpm_step:
-            adapter_summary += f'\n{pnpm_step}'
+            adapter_summary = f'\n{pnpm_step}{adapter_summary}'
         # React Router's server rendering cannot be deployed yet: say so
         # before the first deploy publishes pages that return 404. A build
         # that writes an adapter's output was set up some other way.

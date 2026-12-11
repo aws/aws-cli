@@ -639,15 +639,18 @@ class TestHappyPathLocalSource(unittest.TestCase):
         'output_directory': '.amplify',
     }
 
-    def _pnpm_step_after(self, parsed_args=None, **context):
+    def _pnpm_step_after(self, parsed_args=None, offer=None, **context):
         """The patched pnpm_allow_builds_step and what deploy wrote to
-        stderr, after a deploy set up by *context* (see _PatchContext)."""
+        stderr, after a deploy set up by *context* (see _PatchContext).
+        *offer* stands in for the adapter offer."""
         cmd, _ = _make_command()
         stderr = StringIO()
         with (
             _PatchContext(**context),
             # The 'y' must not accept a real adapter install.
-            patch.object(DeployCommand, '_offer_adapter_install'),
+            patch.object(
+                DeployCommand, '_offer_adapter_install', side_effect=offer
+            ),
             patch(
                 'awscli.customizations.amplifygen3.deploy.command'
                 '.pnpm_allow_builds_step',
@@ -674,6 +677,23 @@ class TestHappyPathLocalSource(unittest.TestCase):
         )
         step.assert_called_once_with('nextjs')
         self.assertIn('<pnpm step>', written)
+
+    def test_the_pnpm_step_comes_before_the_adapter_steps(self):
+        # pnpm 11+ writes the adapter to package.json and the lock file and
+        # then fails its install on a blocked build script, so the install
+        # step the offer prints only works once allowBuilds is set.
+        def offer(*args):
+            sys.stderr.write('<adapter steps>\n')
+
+        _, written = self._pnpm_step_after(
+            offer=offer,
+            config_file_exists=False,
+            framework_result=('nextjs', (16, 2, 0)),
+            build_config=self._NEXTJS_PNPM_BUILD,
+        )
+        self.assertLess(
+            written.index('<pnpm step>'), written.index('<adapter steps>')
+        )
 
     def test_a_static_build_still_gets_the_pnpm_step(self):
         # Not an adapter concern: a framework's own dependencies can need

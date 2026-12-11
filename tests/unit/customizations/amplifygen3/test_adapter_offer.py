@@ -174,7 +174,10 @@ class TestCreateOffersTheAdapterOnlyForAnAdapterBuild(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return patcher.start()
 
-    def _offers_adapter(self, output_directory):
+    def _offers_adapter(self, output_directory, summary=''):
+        """Run create on an Astro app whose build writes *output_directory*,
+        with ``_setup_adapter`` patched to return *summary*; returns that
+        patch, and leaves what create printed in ``self.stdout``."""
         args = mock.MagicMock()
         args.name = 'my-app'
         args.git = None
@@ -210,14 +213,15 @@ class TestCreateOffersTheAdapterOnlyForAnAdapterBuild(unittest.TestCase):
         self._patch('exists', return_value=False)
         # Would add .amplify to a real .gitignore in the working directory.
         self._patch('_gitignore_build_output', return_value='')
-        stdout = mock.patch('sys.stdout', new=io.StringIO())
+        self.stdout = io.StringIO()
+        stdout = mock.patch('sys.stdout', new=self.stdout)
         stdout.start()
         self.addCleanup(stdout.stop)
         command = CreateCommand(mock.MagicMock())
         with mock.patch.object(
             CreateCommand,
             '_setup_adapter',
-            return_value='',
+            return_value=summary,
         ) as setup:
             command._run_main(args, parsed_globals)
         return setup
@@ -235,6 +239,17 @@ class TestCreateOffersTheAdapterOnlyForAnAdapterBuild(unittest.TestCase):
         # kit 3 refuses to run with.
         setup = self._offers_adapter('.amplify')
         setup.assert_called_once_with('astro', '.', False, (5,))
+
+    def test_the_pnpm_step_comes_before_the_adapter_steps(self):
+        # pnpm 11+ writes the adapter to package.json and the lock file and
+        # then fails its install on a blocked build script, so the install
+        # step only works once allowBuilds is set.
+        self._patch('pnpm_allow_builds_step', return_value='<pnpm step>\n')
+        self._offers_adapter('.amplify', summary='\n<adapter steps>\n')
+        printed = self.stdout.getvalue()
+        self.assertLess(
+            printed.index('<pnpm step>'), printed.index('<adapter steps>')
+        )
 
 
 class TestDeployAdapterOffer(_AdapterOfferCase):

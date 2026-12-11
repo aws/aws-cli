@@ -1663,7 +1663,7 @@ class TestTokenReader:
         assert read_config(aws_dir) == before
 
 
-class TestMoveOut:
+class TestMoveToFiles:
     @pytest.fixture
     def pointed(self, fake, aws_dir):
         fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)

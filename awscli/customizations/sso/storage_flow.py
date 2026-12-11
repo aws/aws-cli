@@ -55,7 +55,7 @@ from awscli.customizations.credential_daemon.storage.values import (
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.credential_daemon import SSOSignIn
-from awscli.customizations.sso.file_move import MoveOut
+from awscli.customizations.sso.file_move import MoveToFiles
 from awscli.customizations.utils import uni_print
 
 
@@ -214,7 +214,9 @@ def move_out(flow, choice, writes):
         section = Section(SectionKind.PROFILE, profile)
         writes.add(section, {CREDENTIAL_DAEMON_KEY: None})
         writes.sections[section] = writes.sections.pop(section)
-    return MoveOut(flow.session, target, client=flow.sign_in_backend.client())
+    return MoveToFiles(
+        flow.session, target, client=flow.sign_in_backend.client()
+    )
 
 
 # In order: later planners can update the values earlier ones added.

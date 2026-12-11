@@ -35,7 +35,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 _SSO_CACHE_SHOWN = os.path.join('~', '.aws', 'sso', 'cache')
 
 
-class MoveOut(CredentialDaemonCommandSupport):
+class MoveToFiles(CredentialDaemonCommandSupport):
     """After a sign-in of ``target``'s group with files whose write
     removed the profiles' pointers to the group's credential: sign that
     credential out of the credential daemon.

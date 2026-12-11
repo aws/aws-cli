@@ -30,6 +30,7 @@ import shutil
 import sys
 
 from botocore.config import Config
+from botocore.httpsession import get_cert_path
 from botocore.exceptions import (
     BotoCoreError,
     ClientError,
@@ -41,10 +42,8 @@ from botocore.exceptions import (
     TokenRetrievalError,
 )
 
-from awscli.customizations.amplifygen3.constants import (
-    SERVICE_PRINCIPAL,
-    SIGNIN_REGION,
-)
+from awscli.customizations.amplifygen3.api import configured_region
+from awscli.customizations.amplifygen3.constants import SERVICE_PRINCIPAL
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     ConfigError,
@@ -59,9 +58,13 @@ __all__ = [
     'conninfo_of',
     'connection_fields',
     'connect_failure_hint',
+    'duckdb_attach_sql',
+    'duckdb_root_cert',
+    'with_root_cert',
     'mint_access_token',
     'needs_sign_in',
     'powershell_connect_command',
+    'powershell_duckdb_command',
     'service_file',
     'signed_in_line',
     'token_powershell_command',
@@ -221,7 +224,7 @@ def connect_failure_hint(caller_arn, branch_arn):
 GRANT_TYPE = 'client_credentials'
 
 
-def _token_words(profile=None):
+def _token_words(profile=None, region=None):
     words = [
         'aws',
         'signin',
@@ -230,19 +233,20 @@ def _token_words(profile=None):
         GRANT_TYPE,
         '--resource',
         SERVICE_PRINCIPAL,
-        '--region',
-        SIGNIN_REGION,
     ]
+    if region:
+        words += ['--region', region]
     if profile:
         words += ['--profile', profile]
     words += ['--query', 'accessToken', '--output', 'text']
     return words
 
 
-def token_shell_command(profile=None):
+def token_shell_command(profile=None, region=None):
     """A POSIX shell command that prints a Sign-In token the relay takes as
-    the password, as :func:`mint_access_token` mints it."""
-    return ' '.join(shlex.quote(w) for w in _token_words(profile))
+    the password, as :func:`mint_access_token` mints it: in ``region`` when
+    given, else in the region the shell's AWS CLI resolves."""
+    return ' '.join(shlex.quote(w) for w in _token_words(profile, region))
 
 
 def _powershell_quote(word):
@@ -251,22 +255,77 @@ def _powershell_quote(word):
     return "'" + word.replace("'", "''") + "'"
 
 
-def token_powershell_command(profile=None):
+def token_powershell_command(profile=None, region=None):
     """:func:`token_shell_command` for PowerShell."""
-    return ' '.join(_powershell_quote(w) for w in _token_words(profile))
+    return ' '.join(
+        _powershell_quote(w) for w in _token_words(profile, region)
+    )
 
 
-def powershell_connect_command(psql, conninfo, profile=None):
-    """A PowerShell command that runs ``psql`` with a freshly minted token as
-    PGPASSWORD, and clears it from the session afterwards (``$env:`` sets it
-    for the whole PowerShell process)."""
+def _powershell_with_token(words, profile=None, region=None):
+    """A PowerShell command that runs ``words`` with a freshly minted token
+    as PGPASSWORD, and clears it from the session afterwards (``$env:`` sets
+    it for the whole PowerShell process)."""
     return (
         'try { $env:PGPASSWORD = '
-        f'({token_powershell_command(profile)}); '
-        f'& {_powershell_quote(psql)} {_powershell_quote(conninfo)} '
+        f'({token_powershell_command(profile, region)}); '
+        f'& {" ".join(_powershell_quote(w) for w in words)} '
         '} finally { '
         'Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }'
     )
+
+
+def powershell_connect_command(psql, conninfo, profile=None, region=None):
+    """A PowerShell command that runs ``psql`` against ``conninfo`` with a
+    freshly minted token as PGPASSWORD."""
+    return _powershell_with_token((psql, conninfo), profile, region)
+
+
+# The schema name a DuckDB ATTACH gives the branch.
+DUCKDB_ALIAS = 'app'
+
+
+def duckdb_root_cert(session):
+    """The CA file DuckDB verifies the relay's certificate against: the
+    profile's ``ca_bundle`` (or AWS_CA_BUNDLE) when set, else the bundle the
+    CLI's own AWS calls trust.
+
+    DuckDB's postgres extension ships a libpq older than 16, which reads
+    ``sslrootcert=system`` as a file named "system" and fails, so the DuckDB
+    conninfo names a file instead."""
+    configured = session.get_config_variable('ca_bundle')
+    if isinstance(configured, str) and configured:
+        return configured
+    return get_cert_path(True)
+
+
+def with_root_cert(fields, root_cert):
+    """:func:`connection_fields`' pairs with ``sslrootcert`` set to
+    ``root_cert``."""
+    return [
+        (key, root_cert if key == 'sslrootcert' else value)
+        for key, value in fields
+    ]
+
+
+def duckdb_attach_sql(conninfo, alias=DUCKDB_ALIAS):
+    """A DuckDB statement that attaches the branch at ``conninfo`` through
+    DuckDB's postgres extension. The extension connects with libpq, so the
+    password, a Sign-In token, comes from PGPASSWORD as it does for psql.
+
+    ``READ_ONLY`` is DuckDB's own check: the login is the relay's user for the
+    branch, which may write, so the database does not enforce it.
+
+    ``conninfo`` is a SQL string literal here, so its ``'`` are doubled;
+    DuckDB keeps ``\\`` as is, and libpq then reads the value it quoted."""
+    literal = conninfo.replace("'", "''")
+    return f"ATTACH '{literal}' AS {alias} (TYPE postgres, READ_ONLY)"
+
+
+def powershell_duckdb_command(duckdb, attach, profile=None, region=None):
+    """A PowerShell command that runs ``duckdb`` with ``attach`` as its first
+    statement and a freshly minted token as PGPASSWORD."""
+    return _powershell_with_token((duckdb, '-cmd', attach), profile, region)
 
 
 # Credential failures a fresh sign-in fixes: no credentials at all, or an
@@ -315,15 +374,22 @@ def mint_access_token(session, resource=None, region=None):
     """Mint a Sign-In access token for ``resource`` (default: the service
     principal), the password the relay takes.
 
+    Minted in ``region``: callers pass the region the command runs in
+    (:func:`configured_region` of their ``parsed_globals``, so ``--region``
+    counts), and without one it is the session's. Sign-In mints the token in
+    every region and the relay takes it from any, while an account an SCP
+    limits to one region can call Sign-In only there.
+
     Returns ``{'token', 'expiresIn', 'expiresAt', 'resource'}``.
     """
     resource = resource or SERVICE_PRINCIPAL
+    region = region or configured_region(session)
     client = None
     try:
         # create_client resolves credentials, so a lapsed sign-in can fail here.
         client = session.create_client(
             'signin',
-            region_name=region or SIGNIN_REGION,
+            region_name=region,
             config=SIGNIN_CLIENT_CONFIG,
         )
         response = client.create_o_auth2_token_with_iam(

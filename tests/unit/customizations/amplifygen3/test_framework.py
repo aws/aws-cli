@@ -317,10 +317,16 @@ class TestOutputDirectories(unittest.TestCase):
             'webpack': 'dist',
             'hydrogen': 'dist',
             'tanstackstart': '.output/.amplify',
+            # Not in the console. The Node.js adapter packages the server.
+            'nodeserver': '.amplify',
         }
         self.assertEqual(OUTPUT_DIRECTORIES, expected)
 
     def test_get_build_config_uses_the_table(self):
+        # A Node.js server app builds into the table's folder once the file
+        # that starts its server is found.
+        with open(os.path.join(self._tmpdir, 'server.js'), 'w') as f:
+            f.write('// the server\n')
         for framework, expected in OUTPUT_DIRECTORIES.items():
             with self.subTest(framework=framework):
                 result = get_build_config(framework, None, self._tmpdir)
@@ -2341,6 +2347,26 @@ class TestDevServer(unittest.TestCase):
                 self.assertTrue(DevServer(script).knows_port)
         self.assertFalse(DevServer('vite --port $VITE_PORT').knows_port)
 
+    def test_only_the_servers_named_are_recognized(self):
+        for script, recognized in (
+            ('vite', True),
+            ('remix vite:dev', True),
+            ('astro dev', True),
+            ('ng serve', True),
+            ('next dev', True),
+            ('react-scripts start', True),
+            ('nuxi dev', True),
+            # A port they set does not tell how they read a host or https.
+            ('node server.js --port 4200', False),
+            ('PORT=4000 node server.js', False),
+            ('webpack serve --port 8080', False),
+            ('remix dev', False),
+            ('vite > dev.log', False),
+            (None, False),
+        ):
+            with self.subTest(script=script):
+                self.assertIs(DevServer(script).recognized, recognized)
+
 
 class TestDevServerHost(unittest.TestCase):
     """DevServer reads how the dev script's server is told its host: only `next dev`
@@ -2544,6 +2570,150 @@ class TestDevServerHost(unittest.TestCase):
                 self.assertEqual(server.host_args('localhost'), [])
                 self.assertEqual(server.host_env('localhost'), {})
                 self.assertIsNone(server.host)
+
+
+class TestDevServerListenHostAndHttps(unittest.TestCase):
+    """DevServer reads the host the servers that listen on localhost by default are
+    given, and whether the dev script or the environment turns on https."""
+
+    def setUp(self):
+        self._tmpdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self._tmpdir, True)
+
+    def _file(self, name, text):
+        with open(os.path.join(self._tmpdir, name), 'w') as f:
+            f.write(text)
+
+    def test_the_host_a_server_is_given(self):
+        for script, environ, host in (
+            ('vite --host 192.168.1.5', {}, '192.168.1.5'),
+            ('vite --host=10.0.0.2', {}, '10.0.0.2'),
+            ('react-router dev --host 10.0.0.2', {}, '10.0.0.2'),
+            ('astro dev --host 10.0.0.2', {}, '10.0.0.2'),
+            ('ng serve --host 0.0.0.0', {}, '0.0.0.0'),
+            ('nuxt dev --host 10.0.0.2', {'HOST': 'localhost'}, '10.0.0.2'),
+            # A bare --host is every interface.
+            ('vite --host', {}, ''),
+            ('vite --host --open', {}, ''),
+            ('astro dev --host', {}, ''),
+            # Nuxt reads `--host || NUXT_HOST || NITRO_HOST || HOST`.
+            ('nuxt dev', {'HOST': '10.0.0.2'}, '10.0.0.2'),
+            ('nuxi dev', {'NITRO_HOST': '10.0.0.3'}, '10.0.0.3'),
+            (
+                'nuxt dev',
+                {'NUXT_HOST': 'localhost', 'HOST': '10.0.0.2'},
+                'localhost',
+            ),
+            ('HOST=10.0.0.2 nuxt dev', {}, '10.0.0.2'),
+            # An empty --host is no host to `||`, so the variables still apply.
+            ('nuxt dev --host', {'HOST': '10.0.0.2'}, '10.0.0.2'),
+            ('nuxt dev --host', {}, ''),
+            ('NUXT_HOST= nuxt dev', {'NUXT_HOST': '10.0.0.2'}, None),
+            ('nuxt dev', {'HOST': ''}, None),
+        ):
+            with self.subTest(script=script, environ=environ):
+                self.assertEqual(
+                    DevServer(script, environ=environ).listen_host, host
+                )
+
+    def test_no_host_for_a_server_whose_host_is_read_or_unread(self):
+        # Next.js and Create React App: their host is `host`. Vite and Astro read
+        # no HOST, and a server of no known kind is not read.
+        for script, environ in (
+            ('vite', {'HOST': '10.0.0.2'}),
+            ('next dev -H 10.0.0.2', {}),
+            ('react-scripts start', {'HOST': '10.0.0.2'}),
+            ('node server.js --host 10.0.0.2', {}),
+        ):
+            with self.subTest(script=script):
+                self.assertIsNone(
+                    DevServer(script, environ=environ).listen_host
+                )
+
+    def test_https_from_a_flag(self):
+        for script, https in (
+            ('next dev --experimental-https', True),
+            ('ng serve --ssl', True),
+            ('ng serve --ssl=true', True),
+            ('ng serve --ssl=false', False),
+            ('nuxt dev --https', True),
+            ('npx -y nuxi dev --https', True),
+            ('vite', False),
+            ('next dev', False),
+        ):
+            with self.subTest(script=script):
+                self.assertIs(
+                    DevServer(script, environ={}).serves_https, https
+                )
+
+    def test_https_from_create_react_apps_https_variable(self):
+        for script, environ, https in (
+            ('HTTPS=true react-scripts start', {}, True),
+            ('react-scripts start', {'HTTPS': 'true'}, True),
+            ('react-scripts start', {'HTTPS': 'false'}, False),
+            ('HTTPS=false react-scripts start', {'HTTPS': 'true'}, False),
+            # Only Create React App reads HTTPS.
+            ('next dev', {'HTTPS': 'true'}, False),
+        ):
+            with self.subTest(script=script, environ=environ):
+                self.assertIs(
+                    DevServer(script, environ=environ).serves_https, https
+                )
+
+    def test_https_from_create_react_apps_env_files(self):
+        self._file('.env.development', 'HTTPS=true\n')
+        self.assertTrue(
+            DevServer('react-scripts start', self._tmpdir, {}).serves_https
+        )
+        # The environment beats the files, as for HOST.
+        self.assertFalse(
+            DevServer(
+                'react-scripts start', self._tmpdir, {'HTTPS': ''}
+            ).serves_https
+        )
+
+    def test_the_variable_that_gives_nuxt_its_port_over_port(self):
+        for script, environ, name in (
+            ('nuxt dev', {'NUXT_PORT': '4000'}, 'NUXT_PORT'),
+            ('nuxi dev', {'NITRO_PORT': '4000'}, 'NITRO_PORT'),
+            ('NUXT_PORT=4000 nuxt dev', {}, 'NUXT_PORT'),
+            ('NITRO_PORT=4000 PORT=3000 nuxt dev', {}, 'NITRO_PORT'),
+            (
+                'nuxt dev',
+                {'NITRO_PORT': '5000', 'NUXT_PORT': '4000'},
+                'NUXT_PORT',
+            ),
+            # A port flag beats them.
+            ('nuxt dev --port 4000', {'NUXT_PORT': '5000'}, None),
+            ('nuxt dev -p $PORT', {'NITRO_PORT': '5000'}, None),
+            # An empty one is no port to `||`.
+            ('NUXT_PORT= nuxt dev', {'NUXT_PORT': '5000'}, None),
+            ('nuxt dev', {}, None),
+            # Only Nuxt reads them.
+            ('next dev', {'NUXT_PORT': '4000'}, None),
+            ('vite', {'NITRO_PORT': '4000'}, None),
+        ):
+            with self.subTest(script=script, environ=environ):
+                self.assertEqual(
+                    DevServer(script, environ=environ).port_overridden_by,
+                    name,
+                )
+
+    def test_env_unread_past_a_wrapper_that_loads_variables(self):
+        for script, unread in (
+            ('dotenv -e .env.lan -- nuxt dev', True),
+            ('dotenvx run -- nuxi dev', True),
+            ('dotenv -e .env.lan -- react-scripts start', True),
+            ('env -u HOST react-scripts start', True),
+            ('nuxt dev', False),
+            ('react-scripts start', False),
+            ('cross-env HOST=localhost react-scripts start', False),
+            # Servers that read neither their host nor https from variables.
+            ('dotenv -e .env.lan -- vite', False),
+            ('dotenv -e .env.lan -- next dev', False),
+        ):
+            with self.subTest(script=script):
+                self.assertIs(DevServer(script, environ={}).env_unread, unread)
 
 
 class TestHostIsLoopback(unittest.TestCase):

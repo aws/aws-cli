@@ -3122,6 +3122,13 @@
         "WORKFLOW"
       ]
     },
+    "AgenticManagementMode":{
+      "type":"string",
+      "enum":[
+        "SELF_MANAGED",
+        "AMAZON_MANAGED"
+      ]
+    },
     "AgenticModelIdList":{
       "type":"list",
       "member":{"shape":"ModelId"},
@@ -3177,6 +3184,10 @@
         "AgentEnforcedPolicyId":{
           "shape":"AgentEnforcedPolicyId",
           "documentation":"<p>The identifier of the agent-enforced policy.</p>"
+        },
+        "AgenticManagementMode":{
+          "shape":"AgenticManagementMode",
+          "documentation":"<p>The management mode of the persona configuration: <code>AMAZON_MANAGED</code> or <code>SELF_MANAGED</code>. For what each value means, see <code>CreateAgenticPersonaConfiguration</code>.</p>"
         }
       },
       "documentation":"<p>Describes an agentic persona configuration, which is a template of models, connectors, contexts, and enforced policies. When you create a WorkSpace with a persona configuration, the WorkSpace receives a copy of its settings.</p>"
@@ -3260,6 +3271,10 @@
         "Description":{
           "shape":"AgenticPersonaConfigurationDescription",
           "documentation":"<p>The description of the persona configuration.</p>"
+        },
+        "AgenticManagementMode":{
+          "shape":"AgenticManagementMode",
+          "documentation":"<p>The management mode of the persona configuration.</p>"
         }
       },
       "documentation":"<p>Summary information about an agentic persona configuration.</p>"
@@ -3360,6 +3375,10 @@
         "AgenticRuntimeState":{
           "shape":"AgenticRuntimeState",
           "documentation":"<p>The health of the agent on the WorkSpace. This field isn't returned if the service can't get the agent's health.</p>"
+        },
+        "AgenticManagementMode":{
+          "shape":"AgenticManagementMode",
+          "documentation":"<p>The management mode of the persona configuration that the WorkSpace was created from.</p>"
         }
       },
       "documentation":"<p>Describes the agentic configuration of a WorkSpace.</p>"
@@ -4576,6 +4595,10 @@
         "AgentEnforcedPolicyId":{
           "shape":"AgentEnforcedPolicyId",
           "documentation":"<p>The identifier of the agent-enforced policy to apply to WorkSpaces created with this configuration.</p>"
+        },
+        "AgenticManagementMode":{
+          "shape":"AgenticManagementMode",
+          "documentation":"<p>The management mode of WorkSpaces that you create with this persona configuration. The management mode specifies who manages the agent. Valid values:</p> <ul> <li> <p> <code>AMAZON_MANAGED</code> – WorkSpaces applies the configuration's models, connectors, contexts, and policies to the WorkSpace, and routes the agent's model requests through the WorkSpaces gateway.</p> </li> <li> <p> <code>SELF_MANAGED</code> – You manage how the agent is configured and used, and users sign in with the methods that you allow. WorkSpaces stores the configuration but doesn't apply any of it or use the WorkSpaces gateway. WorkSpaces that you create with this configuration don't enforce its WorkSpace-enforced or agent-enforced policies.</p> </li> </ul> <p>If you don't specify a management mode, the persona configuration is <code>AMAZON_MANAGED</code>.</p> <p>You can't change the management mode after you create the configuration.</p>"
         },
         "Tags":{
           "shape":"TagList",

@@ -8319,7 +8319,7 @@
           "documentation": "<p>The Amazon Resource Name (ARN) of the IAM Identity Center instance associated with the IAM OIDC provider resource object.</p> <p>For the format, see <a href=\"https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_InstanceMetadata.html\">InstanceMetadata</a> in the <i>IAM Identity Center API Reference</i>.</p> <p>This element is returned only when an IAM Identity Center instance is associated with the OIDC provider.</p>"
         },
         "IdentityStoreArn": {
-          "shape": "arnType",
+          "shape": "identityStoreArnType",
           "documentation": "<p>The Amazon Resource Name (ARN) of the identity store that is resolved from the associated IAM Identity Center instance.</p> <p>For the format, see <a href=\"https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_InstanceMetadata.html\">InstanceMetadata</a> in the <i>IAM Identity Center API Reference</i>.</p> <p>This element is returned only when an IAM Identity Center instance is associated with the OIDC provider.</p>"
         }
       },
@@ -8604,7 +8604,7 @@
           "documentation": "<p>The Amazon Resource Name (ARN) of the IAM Identity Center instance associated with the SAML provider.</p> <p>For the format, see <a href=\"https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_InstanceMetadata.html\">InstanceMetadata</a> in the <i>IAM Identity Center API Reference</i>.</p> <p>This element is returned only when an IAM Identity Center instance is associated with the SAML provider.</p>"
         },
         "IdentityStoreArn": {
-          "shape": "arnType",
+          "shape": "identityStoreArnType",
           "documentation": "<p>The Amazon Resource Name (ARN) of the identity store that is resolved from the associated IAM Identity Center instance.</p> <p>For the format, see <a href=\"https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_InstanceMetadata.html\">InstanceMetadata</a> in the <i>IAM Identity Center API Reference</i>.</p> <p>This element is returned only when an IAM Identity Center instance is associated with the SAML provider.</p>"
         }
       },
@@ -14681,9 +14681,14 @@
     },
     "identityCenterInstanceArnType": {
       "type": "string",
-      "documentation": "<p>Contains the Amazon Resource Name (ARN) of an IAM Identity Center instance. The value can be from 1 to 1224 characters in length.</p> <p>For the format, see <a href=\"https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_InstanceMetadata.html\">InstanceMetadata</a> in the <i>IAM Identity Center API Reference</i>.</p>",
+      "documentation": "<p>Contains the Amazon Resource Name (ARN) of an IAM Identity Center instance. The value can be from 10 to 1224 characters in length.</p> <p>For the format, see <a href=\"https://docs.aws.amazon.com/singlesignon/latest/APIReference/API_InstanceMetadata.html\">InstanceMetadata</a> in the <i>IAM Identity Center API Reference</i>.</p>",
       "max": 1224,
-      "min": 1
+      "min": 10
+    },
+    "identityStoreArnType": {
+      "type": "string",
+      "max": 93,
+      "min": 62
     },
     "inlinePolicyTemplateListType": {
       "type": "list",

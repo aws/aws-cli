@@ -71,7 +71,7 @@
           "shape": "ResourceNotFoundException"
         }
       ],
-      "documentation": "<p>Creates a <code>Config</code> with the specified <code>configData</code> parameters.</p> <p>Only one type of <code>configData</code> can be specified.</p>"
+      "documentation": "<p>Creates a <code>Config</code> with the specified <code>configData</code> parameters.</p> <p>If you omit <code>bandwidth</code> from an <code>antennaUplinkConfig</code>, AWS Ground Station uses an effective bandwidth of 15 MHz for provisioning.</p> <p>Only one type of <code>configData</code> can be specified.</p>"
     },
     "CreateDataflowEndpointGroup": {
       "name": "CreateDataflowEndpointGroup",
@@ -2119,6 +2119,10 @@
         "errorMessage": {
           "shape": "String",
           "documentation": "<p>Error message for a dataflow.</p>"
+        },
+        "dataflowId": {
+          "shape": "Uuid",
+          "documentation": "<p>The UUID of the dataflow.</p>"
         }
       },
       "documentation": "<p>Information about a dataflow edge used in a contact.</p>"
@@ -2718,7 +2722,7 @@
       "members": {
         "agentConnectionDetails": {
           "shape": "DownlinkConnectionDetails",
-          "documentation": "<p>Downlink connection details for customer to Agent and Agent to Ground Station</p>"
+          "documentation": "<p>Downlink connection details for Ground Station to Agent and Agent to customer</p>"
         }
       },
       "documentation": "<p>Dataflow details for a downlink endpoint</p>",
@@ -3112,14 +3116,14 @@
       "members": {
         "value": {
           "shape": "Double",
-          "documentation": "<p>Frequency value. Valid values are between 2200 to 2300 MHz and 7750 to 8400 MHz for downlink and 2025 to 2120 MHz for uplink.</p>"
+          "documentation": "<p>Specifies the frequency value. Valid values depend on the antenna capabilities at the ground station used for the contact. For the frequency ranges supported at public ground stations, see the <a href=\"https://docs.aws.amazon.com/ground-station/latest/ug/locations.capabilities.html\">AWS Ground Station Site Capabilities</a>. If you have access to a Dedicated Antenna, the Dedicated Antenna contract holder can provide this information.</p>"
         },
         "units": {
           "shape": "FrequencyUnits",
           "documentation": "<p>Frequency units.</p>"
         }
       },
-      "documentation": "<p>Object that describes the frequency.</p>"
+      "documentation": "<p>Describes the frequency.</p>"
     },
     "FrequencyBandwidth": {
       "type": "structure",
@@ -3129,15 +3133,20 @@
       ],
       "members": {
         "value": {
-          "shape": "Double",
-          "documentation": "<p>Frequency bandwidth value. AWS Ground Station currently has the following bandwidth limitations:</p> <ul> <li> <p>For <code>AntennaDownlinkDemodDecodeconfig</code>, valid values are between 125 kHz to 650 MHz.</p> </li> <li> <p>For <code>AntennaDownlinkconfig</code>, valid values are between 10 kHz to 54 MHz.</p> </li> <li> <p>For <code>AntennaUplinkConfig</code>, valid values are between 10 kHz to 54 MHz.</p> </li> </ul>"
+          "shape": "FrequencyBandwidthValueDouble",
+          "documentation": "<p>Specifies the signal bandwidth value. Valid values depend on the <code>Config</code> type and on the antenna capabilities at the ground station used for the contact. For the bandwidths supported at public ground stations, see the <a href=\"https://docs.aws.amazon.com/ground-station/latest/ug/locations.capabilities.html\">AWS Ground Station Site Capabilities</a>. If you have access to a Dedicated Antenna, the Dedicated Antenna contract holder can provide this information.</p>"
         },
         "units": {
           "shape": "BandwidthUnits",
-          "documentation": "<p>Frequency bandwidth units.</p>"
+          "documentation": "<p>Signal bandwidth units.</p>"
         }
       },
-      "documentation": "<p>Object that describes the frequency bandwidth. </p>"
+      "documentation": "<p>Describes the signal bandwidth.</p>"
+    },
+    "FrequencyBandwidthValueDouble": {
+      "type": "double",
+      "box": true,
+      "min": 0.0
     },
     "FrequencyUnits": {
       "type": "string",
@@ -4717,11 +4726,11 @@
       "members": {
         "centerFrequency": {
           "shape": "Frequency",
-          "documentation": "<p>Center frequency of a spectral <code>Config</code>. Valid values are between 2200 to 2300 MHz and 7750 to 8400 MHz for downlink and 2025 to 2120 MHz for uplink.</p>"
+          "documentation": "<p>Specifies the center frequency of a spectral <code>Config</code>. Valid values depend on the antenna capabilities at the ground station used for the contact. For the frequency ranges supported at public ground stations, see the <a href=\"https://docs.aws.amazon.com/ground-station/latest/ug/locations.capabilities.html\">AWS Ground Station Site Capabilities</a>. If you have access to a Dedicated Antenna, the Dedicated Antenna contract holder can provide this information.</p>"
         },
         "bandwidth": {
           "shape": "FrequencyBandwidth",
-          "documentation": "<p>Bandwidth of a spectral <code>Config</code>. AWS Ground Station currently has the following bandwidth limitations:</p> <ul> <li> <p>For <code>AntennaDownlinkDemodDecodeconfig</code>, valid values are between 125 kHz to 650 MHz.</p> </li> <li> <p>For <code>AntennaDownlinkconfig</code> valid values are between 10 kHz to 54 MHz.</p> </li> <li> <p>For <code>AntennaUplinkConfig</code>, valid values are between 10 kHz to 54 MHz.</p> </li> </ul>"
+          "documentation": "<p>Specifies the signal bandwidth of a spectral <code>Config</code>. Valid values depend on the <code>Config</code> type and on the antenna capabilities at the ground station used for the contact. For the bandwidths supported at public ground stations, see the <a href=\"https://docs.aws.amazon.com/ground-station/latest/ug/locations.capabilities.html\">AWS Ground Station Site Capabilities</a>. If you have access to a Dedicated Antenna, the Dedicated Antenna contract holder can provide this information.</p> <p>For the uplink bandwidth, use the <code>bandwidth</code> field of <code>UplinkSpectrumConfig</code>.</p>"
         },
         "polarization": {
           "shape": "Polarization",
@@ -4800,10 +4809,16 @@
       },
       "documentation": "<p>Two-line element set (TLE) ephemeris.</p> <p> For more detail about providing Two-line element sets to AWS Ground Station, see the <a href=\"https://docs.aws.amazon.com/ground-station/latest/ug/providing-tle-ephemeris-data.html\">TLE section</a> of the AWS Ground Station user guide. </p>"
     },
+    "TagKey": {
+      "type": "string",
+      "max": 128,
+      "min": 1,
+      "pattern": "[a-zA-Z0-9 _.:/=+@-]+"
+    },
     "TagKeys": {
       "type": "list",
       "member": {
-        "shape": "UnboundedString"
+        "shape": "TagKey"
       },
       "max": 500,
       "min": 0
@@ -4833,13 +4848,19 @@
       "members": {},
       "documentation": "<p>Output for the <code>TagResource</code> operation.</p>"
     },
+    "TagValue": {
+      "type": "string",
+      "max": 256,
+      "min": 0,
+      "pattern": "[a-zA-Z0-9 _.:/=+@-]*"
+    },
     "TagsMap": {
       "type": "map",
       "key": {
-        "shape": "String"
+        "shape": "TagKey"
       },
       "value": {
-        "shape": "String"
+        "shape": "TagValue"
       }
     },
     "TelemetrySinkConfig": {
@@ -5165,7 +5186,7 @@
         },
         "contactPrePassDurationSeconds": {
           "shape": "DurationInSeconds",
-          "documentation": "<p>Amount of time after a contact ends that you'd like to receive a Ground Station Contact State Change event indicating the pass has finished.</p>"
+          "documentation": "<p>Amount of time prior to contact start you'd like to receive a Ground Station Contact State Change event indicating an upcoming pass.</p>"
         },
         "contactPostPassDurationSeconds": {
           "shape": "DurationInSeconds",
@@ -5295,11 +5316,15 @@
       "members": {
         "centerFrequency": {
           "shape": "Frequency",
-          "documentation": "<p>Center frequency of an uplink spectral <code>Config</code>. Valid values are between 2025 to 2120 MHz.</p>"
+          "documentation": "<p>Specifies the center frequency of an uplink spectral <code>Config</code>. Valid values depend on the antenna capabilities at the ground station used for the contact. For the frequency ranges supported at public ground stations, see the <a href=\"https://docs.aws.amazon.com/ground-station/latest/ug/locations.capabilities.html\">AWS Ground Station Site Capabilities</a>. If you have access to a Dedicated Antenna, the Dedicated Antenna contract holder can provide this information.</p>"
         },
         "polarization": {
           "shape": "Polarization",
           "documentation": "<p>Polarization of an uplink spectral <code>Config</code>. Capturing both <code>\"RIGHT_HAND\"</code> and <code>\"LEFT_HAND\"</code> polarization requires two separate configs.</p>"
+        },
+        "bandwidth": {
+          "shape": "FrequencyBandwidth",
+          "documentation": "<p>Specifies the signal bandwidth of an uplink spectral <code>Config</code>. Valid values depend on the antenna capabilities at the ground station used for the contact. For the bandwidths supported at public ground stations, see the <a href=\"https://docs.aws.amazon.com/ground-station/latest/ug/locations.capabilities.html\">AWS Ground Station Site Capabilities</a>. If you have access to a Dedicated Antenna, the Dedicated Antenna contract holder can provide this information.</p> <p>If you don't provide a value, AWS Ground Station uses an effective bandwidth of 15 MHz for provisioning.</p> <p>Provide the <code>bandwidth</code> field so that AWS Ground Station validates your request against the antenna capabilities at scheduling time. If the bandwidth isn't supported at the selected ground station, the contact ends in <code>FAILED_TO_SCHEDULE</code> status. This lets you correct the configuration before the contact runs. The service can also use this value to configure the data streams, which further reduces the likelihood of data loss.</p>"
         }
       },
       "documentation": "<p>Information about the uplink spectral <code>Config</code>.</p>"

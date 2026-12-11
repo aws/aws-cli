@@ -25,6 +25,7 @@ from awscli.customizations.amplifygen3._progress import (
     format_elapsed,
 )
 from awscli.customizations.amplifygen3.api import console_url_host
+from awscli.customizations.amplifygen3.base import safe_stderr_write
 from awscli.customizations.amplifygen3.constants import (
     CONSOLE_PATH_PREFIX,
 )
@@ -112,6 +113,15 @@ URL_PROPAGATION_NOTE = (
     'A new URL can take up to a minute to reach every edge location, so '
     'the first visitors may see intermittent errors. No action is needed.'
 )
+# Printed once a command has changed which deployment an environment
+# serves: ``deploy`` (when its deployment takes all traffic), ``deployment
+# promote``, ``deployment abort`` and ``rollback``. The routers that serve
+# the environment URL each cache which deployment it maps to for a few
+# seconds and refresh on their own schedule, so for a short window some
+# requests still get the deployment served before.
+TRAFFIC_PROPAGATION_NOTE = (
+    'The change reaches all visitors in about 5 to 10 seconds.'
+)
 # Printed when a deployment's migrations fail while the environment serves
 # another deployment. A failed migration ends the deployment before it takes
 # traffic, but the database keeps what was committed: the files before the
@@ -191,6 +201,17 @@ def deployment_logs_step(app_name, environment, deployment_id):
             ]
         )
     )
+
+
+def note_traffic_propagation():
+    """Write :data:`TRAFFIC_PROPAGATION_NOTE` to stderr.
+
+    stderr, so ``--output json`` and ``--query`` keep one document on
+    stdout. stdout is flushed first so the note follows the success line.
+    """
+    sys.stdout.flush()
+    sys.stderr.write(TRAFFIC_PROPAGATION_NOTE + '\n')
+    sys.stderr.flush()
 
 
 def deployment_watch_hint(app_name, environment, deployment_id, comment=None):
@@ -278,6 +299,13 @@ class AmplifyDeployer:
         # See :data:`URL_PROPAGATION_NOTE`.
         self._environment_url_unpublished = False
 
+    @property
+    def environment_url_is_new(self):
+        """True on a first deploy, whose URL gets
+        :data:`URL_PROPAGATION_NOTE` instead of
+        :data:`TRAFFIC_PROPAGATION_NOTE`: no earlier deployment served it."""
+        return self._environment_url_unpublished
+
     def wait_for_deployment(
         self,
         app_name,
@@ -291,9 +319,25 @@ class AmplifyDeployer:
         self._wait_started = time.monotonic()
         self._phase_started = self._wait_started
         for _ in range(MAX_ATTEMPTS):
-            resp = self._api.get_deployment(
-                app_name, environment, deployment_id
-            )
+            try:
+                resp = self._api.get_deployment(
+                    app_name, environment, deployment_id
+                )
+            except AmplifyError as e:
+                # A failed poll means only that watching failed: the
+                # deployment keeps running on the service. A retryable
+                # error (a throttled or 5xx read) is retried on the next
+                # poll, as ``deployment get --watch`` does, so one
+                # throttled read cannot end the wait with an error that
+                # reads as a failed deploy. Any other error still ends it.
+                if not e.retryable:
+                    raise
+                if spinner_active:
+                    self._clear_spinner_line()
+                    spinner_active = False
+                safe_stderr_write(f'  Transient error (retrying): {e}\n')
+                time.sleep(POLL_DELAY_SECONDS)
+                continue
             status = resp.get('Status')
             # Each finished step leaves a permanent line behind, so the work
             # done and its timing stay on screen while the spinner counts the

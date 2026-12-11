@@ -339,7 +339,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Retrieves the approval plans that apply to an agreement request. Only the acceptor of the agreement request can call this operation. Each approval plan lists its approval levels and the approvers at each level. Pass the <code>planReference</code> of an approval plan to <code>StartAgreementApprovals</code> to start an agreement approval for it.</p>",
+      "documentation":"<p>Retrieves the approval plans that apply to an agreement request. The acceptor, or the management account or a delegated administrator of the acceptor's AWS organization, can call this operation. Each approval plan lists its approval levels and the approvers at each level. Pass the <code>planReference</code> of an approval plan to <code>StartAgreementApprovals</code> to start an agreement approval for it.</p>",
       "readonly":true
     },
     "GetAgreementRequestTerms":{
@@ -2200,6 +2200,10 @@
         "levels":{
           "shape":"BuyerAgreementApprovalPlanLevels",
           "documentation":"<p>The approval levels of the plan, in the order they are evaluated. Approvers at a level can act only after the previous level is approved.</p>"
+        },
+        "policySource":{
+          "shape":"BuyerAgreementApprovalPolicySource",
+          "documentation":"<p>The approval policy that requires this approval plan, and the approval rules in it that matched the agreement request.</p>"
         }
       },
       "documentation":"<p>An approval plan that the buyer's organization requires, with its approval levels and the approvers at each level.</p>"
@@ -2263,6 +2267,62 @@
       "member":{"shape":"BuyerAgreementApprovalPlanLevel"},
       "max":6,
       "min":1
+    },
+    "BuyerAgreementApprovalPolicyId":{
+      "type":"string",
+      "max":64,
+      "min":1,
+      "pattern":"[\\w\\-]+"
+    },
+    "BuyerAgreementApprovalPolicyRevision":{
+      "type":"long",
+      "box":true,
+      "min":1
+    },
+    "BuyerAgreementApprovalPolicyRule":{
+      "type":"structure",
+      "required":["name"],
+      "members":{
+        "name":{
+          "shape":"BuyerAgreementApprovalPolicyRuleName",
+          "documentation":"<p>The name of the approval rule, as defined in the approval policy.</p>"
+        }
+      },
+      "documentation":"<p>An approval rule in an approval policy.</p>"
+    },
+    "BuyerAgreementApprovalPolicyRuleName":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"(.)+"
+    },
+    "BuyerAgreementApprovalPolicyRules":{
+      "type":"list",
+      "member":{"shape":"BuyerAgreementApprovalPolicyRule"},
+      "max":10,
+      "min":1
+    },
+    "BuyerAgreementApprovalPolicySource":{
+      "type":"structure",
+      "required":[
+        "approvalPolicyId",
+        "matchedRules"
+      ],
+      "members":{
+        "approvalPolicyId":{
+          "shape":"BuyerAgreementApprovalPolicyId",
+          "documentation":"<p>The identifier of the approval policy, a <code>ProcurementPolicy</code> entity in the AWS Marketplace Catalog API.</p>"
+        },
+        "approvalPolicyRevision":{
+          "shape":"BuyerAgreementApprovalPolicyRevision",
+          "documentation":"<p>The revision of the approval policy that was evaluated for the agreement request.</p>"
+        },
+        "matchedRules":{
+          "shape":"BuyerAgreementApprovalPolicyRules",
+          "documentation":"<p>The approval rules in the approval policy that matched the agreement request and require this approval plan.</p>"
+        }
+      },
+      "documentation":"<p>The approval policy, and the approval rules in it that matched the agreement request, that require an approval plan. One approval plan can come from several matched rules. Rules that use the same approval chain share one approval plan.</p>"
     },
     "BuyerAgreementApprovalRejectionInput":{
       "type":"structure",
@@ -3359,6 +3419,10 @@
           "shape":"PaymentRequestDescription",
           "documentation":"<p>The detailed description of the payment request, if provided.</p>"
         },
+        "invoiceDescription":{
+          "shape":"InvoiceDescription",
+          "documentation":"<p>The description included on the invoice for the payment request.</p>"
+        },
         "chargeId":{
           "shape":"ChargeId",
           "documentation":"<p>The unique identifier of the charge created after the payment request is approved. This field is only present for approved payment requests and follows the pattern <code>ch-[a-zA-Z0-9]+</code>.</p>"
@@ -3370,6 +3434,10 @@
         "currencyCode":{
           "shape":"CurrencyCode",
           "documentation":"<p>The currency code for the charge amount.</p>"
+        },
+        "invoiceId":{
+          "shape":"InvoiceId",
+          "documentation":"<p>The unique identifier of the invoice generated for the payment request.</p>"
         },
         "createdAt":{
           "shape":"Timestamp",
@@ -3688,6 +3756,12 @@
       "box":true,
       "max":2050,
       "min":2023
+    },
+    "InvoiceDescription":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "sensitive":true
     },
     "InvoiceId":{
       "type":"string",
@@ -4164,8 +4238,15 @@
       "type":"string",
       "enum":[
         "AUTO_APPROVE_ON_EXPIRATION",
-        "WAIT_FOR_APPROVAL"
+        "WAIT_FOR_APPROVAL",
+        "AUTO_APPROVE_ON_CREATION"
       ]
+    },
+    "PaymentRequestApprovalStrategyList":{
+      "type":"list",
+      "member":{"shape":"PaymentRequestApprovalStrategy"},
+      "max":3,
+      "min":0
     },
     "PaymentRequestDescription":{
       "type":"string",
@@ -4232,6 +4313,10 @@
         "currencyCode":{
           "shape":"CurrencyCode",
           "documentation":"<p>The currency code for the charge amount.</p>"
+        },
+        "invoiceId":{
+          "shape":"InvoiceId",
+          "documentation":"<p>The unique identifier of the invoice generated for the payment request.</p>"
         },
         "createdAt":{
           "shape":"Timestamp",
@@ -5058,6 +5143,10 @@
         "description":{
           "shape":"PaymentRequestDescription",
           "documentation":"<p>An optional detailed description of the payment request (1-2000 characters).</p>"
+        },
+        "invoiceDescription":{
+          "shape":"InvoiceDescription",
+          "documentation":"<p>An optional description to include on the invoice generated for the payment request.</p>"
         }
       }
     },
@@ -5083,6 +5172,10 @@
         "description":{
           "shape":"PaymentRequestDescription",
           "documentation":"<p>The detailed description of the payment request, if provided.</p>"
+        },
+        "invoiceDescription":{
+          "shape":"InvoiceDescription",
+          "documentation":"<p>The description included on the invoice for the payment request.</p>"
         },
         "chargeAmount":{
           "shape":"PositiveAmountUpto8Decimals",
@@ -5554,6 +5647,10 @@
         "configuration":{
           "shape":"VariablePaymentTermConfiguration",
           "documentation":"<p>Additional parameters specified by the acceptor while accepting the term.</p>"
+        },
+        "paymentRequestApprovalStrategies":{
+          "shape":"PaymentRequestApprovalStrategyList",
+          "documentation":"<p>The payment request approval strategies that the proposer allows acceptors to select when accepting the term. Supported values are <code>AUTO_APPROVE_ON_EXPIRATION</code>, <code>WAIT_FOR_APPROVAL</code>, and <code>AUTO_APPROVE_ON_CREATION</code>.</p>"
         }
       },
       "documentation":"<p>Defines a payment model where sellers can submit variable payment requests up to a maximum charge amount, with configurable approval strategies and expiration timelines.</p>"

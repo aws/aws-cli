@@ -434,6 +434,42 @@
       "documentation":"<p>Retrieves a resilience policy by ARN.</p>",
       "readonly":true
     },
+    "GetResilienceScore":{
+      "name":"GetResilienceScore",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v2/get-resilience-score",
+        "responseCode":200
+      },
+      "input":{"shape":"GetResilienceScoreRequest"},
+      "output":{"shape":"GetResilienceScoreResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Retrieves the resilience score of a service, or previews it under a proposed scoring configuration.</p>",
+      "readonly":true
+    },
+    "GetScoringConfiguration":{
+      "name":"GetScoringConfiguration",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v2/get-scoring-configuration",
+        "responseCode":200
+      },
+      "input":{"shape":"GetScoringConfigurationRequest"},
+      "output":{"shape":"GetScoringConfigurationResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Retrieves the active resilience scoring configuration for your account.</p>",
+      "readonly":true
+    },
     "GetService":{
       "name":"GetService",
       "http":{
@@ -797,6 +833,24 @@
       "documentation":"<p>Lists service functions for a service.</p>",
       "readonly":true
     },
+    "ListServiceScoreEvents":{
+      "name":"ListServiceScoreEvents",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v2/list-service-score-events",
+        "responseCode":200
+      },
+      "input":{"shape":"ListServiceScoreEventsRequest"},
+      "output":{"shape":"ListServiceScoreEventsResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Lists score events for a service.</p>",
+      "readonly":true
+    },
     "ListServiceTopologyEdges":{
       "name":"ListServiceTopologyEdges",
       "http":{
@@ -1046,6 +1100,23 @@
       ],
       "documentation":"<p>Lists user journeys for a system.</p>",
       "readonly":true
+    },
+    "PutScoringConfiguration":{
+      "name":"PutScoringConfiguration",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v2/put-scoring-configuration",
+        "responseCode":200
+      },
+      "input":{"shape":"PutScoringConfigurationRequest"},
+      "output":{"shape":"PutScoringConfigurationResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ValidationException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Sets the resilience scoring configuration for your account.</p>",
+      "idempotent":true
     },
     "PutTestSources":{
       "name":"PutTestSources",
@@ -2819,6 +2890,14 @@
       "max":10,
       "min":1
     },
+    "EnablementStatus":{
+      "type":"string",
+      "documentation":"<p>The enablement status of scoring or of a signal.</p>",
+      "enum":[
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
     "EntityDescription":{
       "type":"string",
       "documentation":"<p>Resource description.</p>",
@@ -2918,6 +2997,118 @@
         "MISCONFIGURATION_AND_BUGS",
         "SINGLE_POINT_OF_FAILURE"
       ]
+    },
+    "FailureModeAssessmentRecencySignal":{
+      "type":"structure",
+      "members":{
+        "status":{
+          "shape":"EnablementStatus",
+          "documentation":"<p>The enablement status of the signal.</p>"
+        },
+        "weight":{
+          "shape":"SignalWeight",
+          "documentation":"<p>The weight of the signal in the resilience score.</p>"
+        },
+        "stalenessThresholdDays":{
+          "shape":"SignalDays",
+          "documentation":"<p>The number of days after which the latest assessment counts as stale, from 1 to 90.</p>"
+        }
+      },
+      "documentation":"<p>Defines the settings of the failure mode assessment recency signal.</p>"
+    },
+    "FailureModeAssessmentSignals":{
+      "type":"structure",
+      "members":{
+        "failureModeFindingSeverity":{
+          "shape":"FailureModeFindingSeveritySignal",
+          "documentation":"<p>The settings of the failure mode finding severity signal.</p>"
+        },
+        "failureModeFindingResolutionRate":{
+          "shape":"FailureModeFindingResolutionRateSignal",
+          "documentation":"<p>The settings of the failure mode finding resolution rate signal.</p>"
+        },
+        "policyAchievability":{
+          "shape":"PolicyAchievabilitySignal",
+          "documentation":"<p>The settings of the policy achievability signal.</p>"
+        },
+        "failureModeAssessmentRecency":{
+          "shape":"FailureModeAssessmentRecencySignal",
+          "documentation":"<p>The settings of the failure mode assessment recency signal.</p>"
+        }
+      },
+      "documentation":"<p>Contains the settings of the signals that use failure mode assessment results.</p>"
+    },
+    "FailureModeFindingResolutionRateDetails":{
+      "type":"structure",
+      "members":{
+        "resolvedFindingCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of resolved findings that the signal counted.</p>"
+        },
+        "totalResolutionDays":{
+          "shape":"Integer",
+          "documentation":"<p>The total number of days that your team took to resolve those findings.</p>"
+        },
+        "openFindingCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of open findings that the signal counted.</p>"
+        },
+        "totalOpenDays":{
+          "shape":"Integer",
+          "documentation":"<p>The total number of days that those findings have been open, counted when the score was calculated.</p>"
+        }
+      },
+      "documentation":"<p>Contains the data behind the failure mode finding resolution rate signal.</p>"
+    },
+    "FailureModeFindingResolutionRateSignal":{
+      "type":"structure",
+      "members":{
+        "status":{
+          "shape":"EnablementStatus",
+          "documentation":"<p>The enablement status of the signal.</p>"
+        },
+        "weight":{
+          "shape":"SignalWeight",
+          "documentation":"<p>The weight of the signal in the resilience score.</p>"
+        },
+        "resolutionTargetDays":{
+          "shape":"SignalDays",
+          "documentation":"<p>The target average number of days to resolve a finding, from 1 to 90.</p>"
+        }
+      },
+      "documentation":"<p>Defines the settings of the failure mode finding resolution rate signal.</p>"
+    },
+    "FailureModeFindingSeverityDetails":{
+      "type":"structure",
+      "members":{
+        "openHighFindingCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of open high severity findings.</p>"
+        },
+        "openMediumFindingCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of open medium severity findings.</p>"
+        },
+        "openLowFindingCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of open low severity findings.</p>"
+        }
+      },
+      "documentation":"<p>Contains the data behind the failure mode finding severity signal.</p>"
+    },
+    "FailureModeFindingSeveritySignal":{
+      "type":"structure",
+      "members":{
+        "status":{
+          "shape":"EnablementStatus",
+          "documentation":"<p>The enablement status of the signal.</p>"
+        },
+        "weight":{
+          "shape":"SignalWeight",
+          "documentation":"<p>The weight of the signal in the resilience score.</p>"
+        }
+      },
+      "documentation":"<p>Defines the settings of the failure mode finding severity signal.</p>"
     },
     "Finding":{
       "type":"structure",
@@ -3151,6 +3342,52 @@
         "policy":{
           "shape":"Policy",
           "documentation":"<p>The requested resilience policy.</p>"
+        }
+      }
+    },
+    "GetResilienceScoreRequest":{
+      "type":"structure",
+      "required":["serviceArn"],
+      "members":{
+        "serviceArn":{
+          "shape":"Arn",
+          "documentation":"<p>The ARN of the service to retrieve the score for.</p>"
+        },
+        "signals":{
+          "shape":"ScoringSignals",
+          "documentation":"<p>The signal settings of a proposed scoring configuration to preview.</p>"
+        },
+        "scoreThresholds":{
+          "shape":"ScoreThresholds",
+          "documentation":"<p>The score thresholds of a proposed scoring configuration to preview.</p>"
+        }
+      }
+    },
+    "GetResilienceScoreResponse":{
+      "type":"structure",
+      "required":["serviceArn"],
+      "members":{
+        "serviceArn":{
+          "shape":"Arn",
+          "documentation":"<p>The ARN of the service.</p>"
+        },
+        "resilienceScore":{
+          "shape":"ResilienceScore",
+          "documentation":"<p>The resilience score of the service.</p>"
+        }
+      }
+    },
+    "GetScoringConfigurationRequest":{
+      "type":"structure",
+      "members":{}
+    },
+    "GetScoringConfigurationResponse":{
+      "type":"structure",
+      "required":["scoringConfiguration"],
+      "members":{
+        "scoringConfiguration":{
+          "shape":"ScoringConfiguration",
+          "documentation":"<p>The active scoring configuration for your account.</p>"
         }
       }
     },
@@ -4051,6 +4288,56 @@
         "nextToken":{"shape":"NextToken"}
       }
     },
+    "ListServiceScoreEventsRequest":{
+      "type":"structure",
+      "required":["serviceArn"],
+      "members":{
+        "serviceArn":{
+          "shape":"Arn",
+          "documentation":"<p>The ARN of the service to list score events for.</p>",
+          "location":"querystring",
+          "locationName":"serviceArn"
+        },
+        "startTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The start time for filtering events.</p>",
+          "location":"querystring",
+          "locationName":"startTime"
+        },
+        "endTime":{
+          "shape":"Timestamp",
+          "documentation":"<p>The end time for filtering events.</p>",
+          "location":"querystring",
+          "locationName":"endTime"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of events to return, from 1 to 100. The default is 100.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListServiceScoreEventsResponse":{
+      "type":"structure",
+      "required":["events"],
+      "members":{
+        "events":{
+          "shape":"ServiceScoreEventList",
+          "documentation":"<p>The list of score events.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>"
+        }
+      }
+    },
     "ListServiceTopologyEdgesRequest":{
       "type":"structure",
       "required":["serviceArn"],
@@ -4886,6 +5173,20 @@
       },
       "documentation":"<p>Represents a resilience policy that defines availability and disaster recovery requirements.</p>"
     },
+    "PolicyAchievabilitySignal":{
+      "type":"structure",
+      "members":{
+        "status":{
+          "shape":"EnablementStatus",
+          "documentation":"<p>The enablement status of the signal.</p>"
+        },
+        "weight":{
+          "shape":"SignalWeight",
+          "documentation":"<p>The weight of the signal in the resilience score.</p>"
+        }
+      },
+      "documentation":"<p>Defines the settings of the policy achievability signal.</p>"
+    },
     "PolicyAttachedToServiceMetadata":{
       "type":"structure",
       "members":{
@@ -5100,6 +5401,41 @@
         "CROSS_ACCOUNT"
       ]
     },
+    "PutScoringConfigurationRequest":{
+      "type":"structure",
+      "required":[
+        "status",
+        "scope"
+      ],
+      "members":{
+        "status":{
+          "shape":"EnablementStatus",
+          "documentation":"<p>The enablement status of scoring for your account.</p>"
+        },
+        "scope":{
+          "shape":"ScoringConfigurationScope",
+          "documentation":"<p>The scope of the scoring configuration.</p>"
+        },
+        "signals":{
+          "shape":"ScoringSignals",
+          "documentation":"<p>The settings of the signals that contribute to the resilience score.</p>"
+        },
+        "scoreThresholds":{
+          "shape":"ScoreThresholds",
+          "documentation":"<p>The score thresholds that define the score bands.</p>"
+        }
+      }
+    },
+    "PutScoringConfigurationResponse":{
+      "type":"structure",
+      "required":["scoringConfiguration"],
+      "members":{
+        "scoringConfiguration":{
+          "shape":"ScoringConfiguration",
+          "documentation":"<p>The saved scoring configuration.</p>"
+        }
+      }
+    },
     "PutTestSourcesRequest":{
       "type":"structure",
       "required":[
@@ -5292,6 +5628,48 @@
         "FAILURE_MODE",
         "TESTING"
       ]
+    },
+    "ResilienceScore":{
+      "type":"structure",
+      "members":{
+        "score":{
+          "shape":"Double",
+          "documentation":"<p>The resilience score of the service, from 0 to 100.</p>"
+        },
+        "band":{
+          "shape":"ScoreBand",
+          "documentation":"<p>The band that the resilience score falls into.</p>"
+        },
+        "signals":{
+          "shape":"ScoreSignalList",
+          "documentation":"<p>The signals that make up the resilience score.</p>"
+        }
+      },
+      "documentation":"<p>Contains the resilience score of a service and the signals behind it.</p>"
+    },
+    "ResilienceScoreSummary":{
+      "type":"structure",
+      "members":{
+        "score":{
+          "shape":"Double",
+          "documentation":"<p>The resilience score of the service, from 0 to 100.</p>"
+        },
+        "band":{
+          "shape":"ScoreBand",
+          "documentation":"<p>The band that the resilience score falls into.</p>"
+        }
+      },
+      "documentation":"<p>Contains the resilience score of a service, without its signals.</p>"
+    },
+    "ResilienceTestingSignals":{
+      "type":"structure",
+      "members":{
+        "testRunSuccessRate":{
+          "shape":"TestRunSuccessRateSignal",
+          "documentation":"<p>The settings of the test run success rate signal.</p>"
+        }
+      },
+      "documentation":"<p>Contains the settings of the signals that use resilience test results.</p>"
     },
     "ResolvedTargetInformation":{
       "type":"map",
@@ -5564,6 +5942,175 @@
       "min":1,
       "pattern":"((https://([^/]+)\\.s3[^/]*\\.[^/]+)|(s3://([^/]+)))/\\S{1,2000}"
     },
+    "ScoreBand":{
+      "type":"string",
+      "documentation":"<p>The band that a resilience score falls into.</p>",
+      "enum":[
+        "GOOD",
+        "FAIR",
+        "NEEDS_ATTENTION"
+      ]
+    },
+    "ScoreSignal":{
+      "type":"structure",
+      "required":[
+        "name",
+        "weight",
+        "status"
+      ],
+      "members":{
+        "name":{
+          "shape":"ScoreSignalName",
+          "documentation":"<p>The name of the signal.</p>"
+        },
+        "weight":{
+          "shape":"Integer",
+          "documentation":"<p>The weight of the signal in the resilience score.</p>"
+        },
+        "status":{
+          "shape":"ScoreSignalStatus",
+          "documentation":"<p>The status of the signal.</p>"
+        },
+        "subScore":{
+          "shape":"Double",
+          "documentation":"<p>The sub-score of the signal, from 0 to 100.</p>"
+        },
+        "details":{
+          "shape":"ScoreSignalDetails",
+          "documentation":"<p>The data behind the sub-score of the signal.</p>"
+        }
+      },
+      "documentation":"<p>Contains one signal that contributes to the resilience score.</p>"
+    },
+    "ScoreSignalDetails":{
+      "type":"structure",
+      "members":{
+        "failureModeFindingSeverity":{
+          "shape":"FailureModeFindingSeverityDetails",
+          "documentation":"<p>The data behind the failure mode finding severity signal.</p>"
+        },
+        "failureModeFindingResolutionRate":{
+          "shape":"FailureModeFindingResolutionRateDetails",
+          "documentation":"<p>The data behind the failure mode finding resolution rate signal.</p>"
+        },
+        "testRunSuccessRate":{
+          "shape":"TestRunSuccessRateDetails",
+          "documentation":"<p>The data behind the test run success rate signal.</p>"
+        }
+      },
+      "documentation":"<p>Contains the data behind the sub-score of a signal.</p>",
+      "union":true
+    },
+    "ScoreSignalList":{
+      "type":"list",
+      "member":{"shape":"ScoreSignal"}
+    },
+    "ScoreSignalName":{
+      "type":"string",
+      "documentation":"<p>The name of a signal that contributes to the resilience score.</p>",
+      "enum":[
+        "FAILURE_MODE_FINDING_SEVERITY",
+        "FAILURE_MODE_FINDING_RESOLUTION_RATE",
+        "POLICY_ACHIEVABILITY",
+        "FAILURE_MODE_ASSESSMENT_RECENCY",
+        "TEST_RUN_SUCCESS_RATE"
+      ]
+    },
+    "ScoreSignalStatus":{
+      "type":"string",
+      "documentation":"<p>The status of a signal, based on whether the service has data for it.</p>",
+      "enum":[
+        "SCORED",
+        "INSUFFICIENT_DATA"
+      ]
+    },
+    "ScoreThresholds":{
+      "type":"structure",
+      "members":{
+        "good":{
+          "shape":"ScoreThresholdsGoodInteger",
+          "documentation":"<p>The lowest score, from 0 to 100, in the GOOD band.</p>"
+        },
+        "fair":{
+          "shape":"ScoreThresholdsFairInteger",
+          "documentation":"<p>The lowest score, from 0 to 100, in the FAIR band.</p>"
+        }
+      },
+      "documentation":"<p>Contains the score thresholds that map a resilience score to a band.</p>"
+    },
+    "ScoreThresholdsFairInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":0
+    },
+    "ScoreThresholdsGoodInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":0
+    },
+    "ScoringConfiguration":{
+      "type":"structure",
+      "required":["status"],
+      "members":{
+        "status":{
+          "shape":"EnablementStatus",
+          "documentation":"<p>The enablement status of scoring for the account.</p>"
+        },
+        "scope":{
+          "shape":"ScoringConfigurationScope",
+          "documentation":"<p>The scope of the scoring configuration.</p>"
+        },
+        "source":{
+          "shape":"ScoringConfigurationSource",
+          "documentation":"<p>The source of the active scoring configuration.</p>"
+        },
+        "signals":{
+          "shape":"ScoringSignals",
+          "documentation":"<p>The settings of the signals that contribute to the resilience score.</p>"
+        },
+        "scoreThresholds":{
+          "shape":"ScoreThresholds",
+          "documentation":"<p>The score thresholds that define the score bands.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp when the configuration was last updated.</p>"
+        }
+      },
+      "documentation":"<p>Contains the resilience scoring configuration of an account.</p>"
+    },
+    "ScoringConfigurationScope":{
+      "type":"string",
+      "documentation":"<p>The scope of a scoring configuration.</p>",
+      "enum":[
+        "ACCOUNT",
+        "ORG_STANDARD"
+      ]
+    },
+    "ScoringConfigurationSource":{
+      "type":"string",
+      "documentation":"<p>The source of the active scoring configuration of an account.</p>",
+      "enum":[
+        "SELF",
+        "ORG"
+      ]
+    },
+    "ScoringSignals":{
+      "type":"structure",
+      "members":{
+        "failureModeAssessment":{
+          "shape":"FailureModeAssessmentSignals",
+          "documentation":"<p>The settings of the signals that use failure mode assessment results.</p>"
+        },
+        "resilienceTesting":{
+          "shape":"ResilienceTestingSignals",
+          "documentation":"<p>The settings of the signals that use resilience test results.</p>"
+        }
+      },
+      "documentation":"<p>Contains the settings of the signals that contribute to the resilience score.</p>"
+    },
     "Service":{
       "type":"structure",
       "required":[
@@ -5642,6 +6189,10 @@
           "shape":"DevOpsAgentConfigurationView",
           "documentation":"<p>The current DevOps Agent integration state for the service.</p>"
         },
+        "resilienceScore":{
+          "shape":"ResilienceScore",
+          "documentation":"<p>The resilience score of the service.</p>"
+        },
         "createdAt":{
           "shape":"Timestamp",
           "documentation":"<p>The timestamp when the service was created.</p>"
@@ -5671,6 +6222,10 @@
         "multiRegionRtoRpo":{
           "shape":"String",
           "documentation":"<p>The updated achievability status of the multi-Region RTO and RPO targets.</p>"
+        },
+        "dataRecoveryTimeBetweenBackups":{
+          "shape":"String",
+          "documentation":"<p>Specifies the updated achievability status of the data recovery time between backups.</p>"
         }
       },
       "documentation":"<p>Metadata for a service achievability updated event.</p>"
@@ -6160,6 +6715,80 @@
       },
       "documentation":"<p>Metadata for a service resources disassociated event.</p>"
     },
+    "ServiceScoreEvent":{
+      "type":"structure",
+      "required":[
+        "eventId",
+        "timestamp",
+        "serviceArn",
+        "eventType"
+      ],
+      "members":{
+        "eventId":{
+          "shape":"Uuid",
+          "documentation":"<p>The unique identifier of the event.</p>"
+        },
+        "timestamp":{
+          "shape":"Timestamp",
+          "documentation":"<p>The timestamp of the event.</p>"
+        },
+        "serviceArn":{
+          "shape":"Arn",
+          "documentation":"<p>The ARN of the service the event belongs to.</p>"
+        },
+        "eventType":{
+          "shape":"ServiceScoreEventType",
+          "documentation":"<p>The type of the event.</p>"
+        },
+        "oldScore":{
+          "shape":"Double",
+          "documentation":"<p>The score of the service before the change.</p>"
+        },
+        "newScore":{
+          "shape":"Double",
+          "documentation":"<p>The score of the service after the change.</p>"
+        },
+        "band":{
+          "shape":"ScoreBand",
+          "documentation":"<p>The band of the score after the change.</p>"
+        },
+        "eventDetails":{
+          "shape":"ServiceScoreEventDetails",
+          "documentation":"<p>The title and description of the event.</p>"
+        }
+      },
+      "documentation":"<p>Contains a change in the resilience score of a service and its cause.</p>"
+    },
+    "ServiceScoreEventDetails":{
+      "type":"structure",
+      "required":["title"],
+      "members":{
+        "title":{
+          "shape":"String",
+          "documentation":"<p>The title of the event.</p>"
+        },
+        "description":{
+          "shape":"String",
+          "documentation":"<p>The description of the event.</p>"
+        }
+      },
+      "documentation":"<p>Contains the title and description of a score event.</p>"
+    },
+    "ServiceScoreEventList":{
+      "type":"list",
+      "member":{"shape":"ServiceScoreEvent"}
+    },
+    "ServiceScoreEventType":{
+      "type":"string",
+      "documentation":"<p>The type of a score event, which is the cause of the change in the score.</p>",
+      "enum":[
+        "FAILURE_MODE_ASSESSMENT_COMPLETED",
+        "FAILURE_MODE_FINDING_CHANGED",
+        "TEST_RUN_COMPLETED",
+        "FAILURE_MODE_ASSESSMENT_RECENCY_THRESHOLD_CROSSED",
+        "SCORING_CONFIGURATION_CHANGED"
+      ]
+    },
     "ServiceSummary":{
       "type":"structure",
       "required":[
@@ -6217,6 +6846,10 @@
         "accountId":{
           "shape":"AccountId",
           "documentation":"<p>Displayed only if caller has access.</p>"
+        },
+        "resilienceScore":{
+          "shape":"ResilienceScoreSummary",
+          "documentation":"<p>The resilience score of the service, without its signals.</p>"
         },
         "createdAt":{
           "shape":"Timestamp",
@@ -6314,6 +6947,20 @@
         }
       },
       "documentation":"<p>Metadata for a service workflow updated event.</p>"
+    },
+    "SignalDays":{
+      "type":"integer",
+      "documentation":"<p>The number of days that a signal uses as its target or threshold, from 1 to 90.</p>",
+      "box":true,
+      "max":90,
+      "min":1
+    },
+    "SignalWeight":{
+      "type":"integer",
+      "documentation":"<p>The weight of a signal in the resilience score, from 0 to 100.</p>",
+      "box":true,
+      "max":100,
+      "min":0
     },
     "SloSource":{
       "type":"structure",
@@ -7088,6 +7735,10 @@
           "shape":"String",
           "documentation":"<p>A human-readable reason for test run failure. Only present when the status is FAILED or ERROR.</p>"
         },
+        "reasonCode":{
+          "shape":"TestRunReasonCode",
+          "documentation":"<p>Reason code for a FAILED, FAILED_TO_COMPLETE, or ERROR run.</p>"
+        },
         "stopConditions":{
           "shape":"StopConditionList",
           "documentation":"<p>The stop conditions snapshotted from the test when the run was started.</p>"
@@ -7398,6 +8049,21 @@
       },
       "documentation":"<p>A snapshot of the resilience policy captured onto a test run from the service when the run was started.</p>"
     },
+    "TestRunReasonCode":{
+      "type":"string",
+      "enum":[
+        "SUCCESS_CRITERIA_NOT_MET",
+        "PERMISSION_DENIED",
+        "INVALID_CONFIGURATION",
+        "STOP_CONDITION_NOT_OK",
+        "TARGET_NOT_FOUND",
+        "QUOTA_EXCEEDED",
+        "POLICY_NOT_CONFIGURED",
+        "POLICY_RTO_MISMATCH",
+        "TIMEOUT",
+        "INTERNAL_ERROR"
+      ]
+    },
     "TestRunReportConfiguration":{
       "type":"structure",
       "required":["reportOutput"],
@@ -7540,7 +8206,8 @@
         "PASSED",
         "FAILED",
         "STOPPED",
-        "ERROR"
+        "ERROR",
+        "FAILED_TO_COMPLETE"
       ]
     },
     "TestRunSuccessCriteriaAlarmSummary":{
@@ -7579,6 +8246,34 @@
       },
       "documentation":"<p>Summary information about a success criteria alarm snapshot captured for a test run.</p>"
     },
+    "TestRunSuccessRateDetails":{
+      "type":"structure",
+      "members":{
+        "totalTestRunCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of recommended test templates whose latest run passed or failed.</p>"
+        },
+        "passedTestRunCount":{
+          "shape":"Integer",
+          "documentation":"<p>The number of recommended test templates whose latest run passed.</p>"
+        }
+      },
+      "documentation":"<p>Contains the data behind the test run success rate signal.</p>"
+    },
+    "TestRunSuccessRateSignal":{
+      "type":"structure",
+      "members":{
+        "status":{
+          "shape":"EnablementStatus",
+          "documentation":"<p>The enablement status of the signal.</p>"
+        },
+        "weight":{
+          "shape":"SignalWeight",
+          "documentation":"<p>The weight of the signal in the resilience score.</p>"
+        }
+      },
+      "documentation":"<p>Defines the settings of the test run success rate signal.</p>"
+    },
     "TestRunSummary":{
       "type":"structure",
       "required":[
@@ -7615,6 +8310,10 @@
         "errorMessage":{
           "shape":"String",
           "documentation":"<p>A human-readable reason for test run failure. Only present when the status is FAILED or ERROR.</p>"
+        },
+        "reasonCode":{
+          "shape":"TestRunReasonCode",
+          "documentation":"<p>Reason code for a FAILED, FAILED_TO_COMPLETE, or ERROR run.</p>"
         },
         "accountTargeting":{
           "shape":"AccountTargeting",

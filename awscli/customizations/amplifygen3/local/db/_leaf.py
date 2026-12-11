@@ -40,12 +40,12 @@ from awscli.customizations.amplifygen3.local._config import (
     not_initialized_error,
     project_name,
 )
+from awscli.customizations.amplifygen3.local._runtime import (
+    require_runtime_answers,
+)
 from awscli.customizations.amplifygen3.local._shared import (
     container_running,
     stack_container_name,
-)
-from awscli.customizations.amplifygen3.local._runtime import (
-    require_runtime_answers,
 )
 
 
@@ -95,11 +95,14 @@ PRIVILEGE_NOTE = (
     "The local db commands log in as amplify_admin, the login a deployed backend's "
     "database uses, so they are refused what a deployed backend refuses: creating a "
     "schema with a reserved name, creating an extension not on the allowed list, "
-    "switching to another role, and reading the auth schema, which holds the sign-in "
-    "users, beyond the id, name, email, emailVerified and createdAt columns of "
-    "auth.\"user\" (manage the users with 'aws amplifygen3 local backend user': create, "
-    "list, get, edit or delete). They can create schemas of their own and extensions on "
-    "the allowed list."
+    "and reading the auth schema, which holds the sign-in users, beyond the id, "
+    "name, email, emailVerified and createdAt columns of auth.\"user\" (manage the "
+    "users with 'aws amplifygen3 local backend user': create, list, get, edit or "
+    "delete). They can create schemas of their own and extensions on the allowed "
+    "list. They cannot switch to another role, such as authenticated or "
+    "anon (SET ROLE is refused), so SQL cannot act as a signed-in user: to test row "
+    "level security policies, call the Data API as the owner, as a second signed-in "
+    "user and signed out."
 )
 
 

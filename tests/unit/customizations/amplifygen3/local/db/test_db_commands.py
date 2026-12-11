@@ -22,20 +22,14 @@ from unittest.mock import MagicMock, patch
 
 import jmespath
 
-from awscli.customizations.amplifygen3.error_kinds import exit_code_for_kind
-from awscli.customizations.amplifygen3.local import _base, _runtime
 from awscli.customizations.amplifygen3 import dbexec_core
-from awscli.customizations.amplifygen3.local import _db
+from awscli.customizations.amplifygen3.error_kinds import exit_code_for_kind
+from awscli.customizations.amplifygen3.local import _base, _db, _runtime
 from awscli.customizations.amplifygen3.local._output import (
     LocalCommandExit,
     Output,
 )
 from awscli.customizations.amplifygen3.local.db import _leaf
-from tests.unit.customizations.amplifygen3 import psql_output
-from tests.unit.customizations.amplifygen3.loopback_http import (
-    LoopbackServer,
-    QuietHandler,
-)
 from awscli.customizations.amplifygen3.local.db import (
     connect as connect_mod,
 )
@@ -49,13 +43,18 @@ from awscli.customizations.amplifygen3.local.db import (
     lint as lint_mod,
 )
 from awscli.customizations.amplifygen3.local.db import (
-    report as report_mod,
-)
-from awscli.customizations.amplifygen3.local.db import (
     query as query_mod,
 )
 from awscli.customizations.amplifygen3.local.db import (
+    report as report_mod,
+)
+from awscli.customizations.amplifygen3.local.db import (
     token as token_mod,
+)
+from tests.unit.customizations.amplifygen3 import psql_output
+from tests.unit.customizations.amplifygen3.loopback_http import (
+    LoopbackServer,
+    QuietHandler,
 )
 
 
@@ -724,6 +723,63 @@ class TestQuery(unittest.TestCase):
         self.assertEqual(err["kind"], "sql_error")
         self.assertIn(_leaf.PRIVILEGE_NOTE, err["message"])
         self.assertEqual(err["resolution"], "Check your SQL.")
+
+    def test_a_refused_role_switch_points_at_the_data_api(self):
+        # amplify_admin cannot SET ROLE authenticated, locally as deployed,
+        # so a policy is tested through the Data API, as its users.
+        out = Output(json_mode=True)
+        with (
+            patch.object(_leaf, "resolve_running_db", return_value=_CONN),
+            patch.object(
+                _db,
+                "_run_sql",
+                side_effect=_db.LocalDbError(
+                    'ERROR:  42501: permission denied to set role "authenticated"'
+                ),
+            ),
+        ):
+            _, err, _ = _capture(
+                lambda: query_mod.cmd_db_query(
+                    Args(
+                        sql="begin; set local role authenticated; select 1; "
+                        "rollback;",
+                        file=None,
+                    ),
+                    out,
+                ),
+                out,
+            )
+        self.assertEqual(err["kind"], "sql_error")
+        self.assertIn("permission denied to set role", err["message"])
+        self.assertIn(
+            "cannot switch to another role, such as authenticated or anon",
+            err["message"],
+        )
+        self.assertIn(
+            "call the Data API as the owner, as a second signed-in user and "
+            "signed out",
+            err["message"],
+        )
+
+
+class TestBothPrivilegeNotesSayHowToTestPolicies(unittest.TestCase):
+    """The local and the cloud db commands log in as the same role, so a
+    refused role switch tells the user the same way to test a policy."""
+
+    def test_both_notes_point_at_the_data_api(self):
+        from awscli.customizations.amplifygen3.backend import _db as cloud_db
+
+        for name, note in (
+            ("local", _leaf.PRIVILEGE_NOTE),
+            ("cloud", cloud_db.CLOUD_PRIVILEGE_NOTE),
+        ):
+            with self.subTest(target=name):
+                self.assertIn(
+                    "so SQL cannot act as a signed-in user: to test row level "
+                    "security policies, call the Data API as the owner, as a "
+                    "second signed-in user and signed out",
+                    note,
+                )
 
 
 class TestQueryResultSets(unittest.TestCase):

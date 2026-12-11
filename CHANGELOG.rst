@@ -2,6 +2,93 @@
 CHANGELOG
 =========
 
+2.43.7
+======
+
+* api-change:``socialmessaging``: AWS End User Messaging Social now supports WhatsApp business usernames. Use UpdateWhatsAppUsername, ListWhatsAppUsernameSuggestions, and DeleteWhatsAppUsername to set, suggest, and remove a username. GetLinkedWhatsAppBusinessAccountPhoneNumber now returns the phone number's username.
+* api-change:``interconnect``: Adds the StartPartnerAvailabilitySearch, GetPartnerAvailabilitySearch, and ListPartnerAvailabilitySearches APIs, which let you find Last Mile partners that offer connectivity at a given address.
+* api-change:``s3vectors``: Amazon S3 Vectors now supports server access logging, providing you detailed records of the requests made to your vector buckets.
+* api-change:``omics``: Adds the manifestLogStream field to the logLocation returned by GetRun. It names the CloudWatch Logs log stream that holds the run manifest.
+* enhancement:amplifygen3: Give the local console that ``amplifygen3 local run`` starts a link to the app's dev server
+* api-change:``athena``: Marks the AuthToken fields returned by GetSessionEndpoint and CreatePresignedNotebookUrl as sensitive, so SDKs and the AWS CLI no longer print the session token in logs or default output.
+* api-change:``marketplace-discovery``: GetOffer API now returns seller compliance documents by country, GetOfferTerms API adds payment request approval strategies to variable payment terms, and ListFulfillmentOptions API adds RTB Fabric Module, ECR Public, Data as a Service, and VPC SSE Connect fulfillment options.
+* api-change:``elbv2``: This release adds support for QUIC connection ID encryption on Network Load Balancer target groups. When you create a QUIC target group, you can have your targets encrypt the server ID in QUIC connection IDs using keys that Elastic Load Balancing manages in AWS Secrets Manager.
+* api-change:``opensearch``: Adds APIs to create, get, list, and cancel ingestion jobs, and to create, get, list, and delete ingestion streams, for ingesting data from Amazon S3 into Amazon OpenSearch Service.
+* api-change:``marketplace-agreement``: This release adds invoiceDescription and invoiceId to the AWS Marketplace payment request APIs. Variable payment terms now return paymentRequestApprovalStrategies. GetAgreementRequestApprovalPlans returns the policySource of each buyer approval plan, and organization admins can now call it.
+* api-change:``pca-connector-ad``: AWS Private CA Connector for Active Directory now supports FIPS endpoints in the AWS GovCloud (US-East) and AWS GovCloud (US-West) Regions.
+* api-change:``endusermessaging``: AWS End User Messaging now supports agreements. Use ListAgreements and GetAgreement to view terms, and CreateAgreementAcceptance, GetAgreementAcceptance, ListAgreementAcceptances, UpdateAgreementAcceptance, and DeleteAgreementAcceptance to manage your acceptance.
+* bugfix:amplifygen3: ``aws amplifygen3 migration list`` and ``aws amplifygen3 local migration list`` now flag a migration that a deploy or local apply would refuse: an applied migration whose file is missing locally, a pending file that sorts before the newest applied migration, and, for the local stack, an applied file that changed since it was applied. They no longer suggest a deploy or apply that would be refused. In ``--output json`` each migration row gains a ``drift`` field.
+* api-change:``ec2``: Adding new reserved volume parameters
+* api-change:``inspector2``: Amazon Inspector adds support for AWS Lambda package and code scanning for Node.js 26.x, and code scanning for Node.js 24.x.
+* bugfix:amplifygen3: Fix ``amplifygen3 deployment authorize`` saying that the build starts now, or that no new deployment was started. The service sends a waiting fork pull-request event on every call, so the messages now say a waiting event is sent, and that otherwise the build starts when the event arrives. The command help and example are corrected the same way.
+* api-change:``dsql``: Adds support for point-in-time recovery (PITR) in Amazon Aurora DSQL. Create a new cluster from an existing or deleted cluster at a chosen point in time within the configured retention window of 1-35 days.
+* bugfix:amplifygen3: ``aws amplifygen3 local db`` commands refused a role switch, such as ``SET ROLE authenticated``, without saying what to do instead. The error now says that SQL cannot act as a signed-in user and that row level security policies are tested through the Data API, as the cloud ``aws amplifygen3 db`` commands already say.
+
+
+2.43.6
+======
+
+* api-change:``healthlake``: Updates documentation for AWS HealthLake backup and restore operations, adds a length constraint to the ProfileName parameter, and adds warnings to the TransformData documentation
+* api-change:``connect``: This release updates the UpdateInstanceAttribute, DescribeInstanceAttribute, and ListInstanceAttributes APIs. You can use them to programmatically enable or disable recording of live screen monitoring sessions on the specified Amazon Connect Customer instance.
+* enhancement:agent-toolkit: ``aws configure agent-toolkit`` now supports AWS MCP Server endpoint ``ca-central-1``.
+* bugfix:amplifygen3: Fix ``deploy`` ending with an error when a status check is throttled while it waits for the deployment; retryable errors are now retried, so the command reports the deployment's real outcome.
+* api-change:``elementalinference``: Adds soccer and ice hockey as supported sports for play-by-play event clipping and fixture search. DeleteFeedPolicy can now return ConflictException.
+* api-change:``ec2``: Adds support for applying your organization path as a stamp on your EC2 images (AMIs) and configuring organization paths as ImageProviders in Allowed AMIs
+* api-change:``lambda``: Adds the CreateLayer, GetLayer, UpdateLayer, and DeleteLayer APIs to manage Lambda layers as resources. You can tag layers and use tags for attribute-based access control (ABAC) on layers and layer versions. ListLayers now supports filtering by layer state.
+* api-change:``agent-registry``: Minor formatting changes, no functional change
+* api-change:``mediatailor``: AWS Elemental MediaTailor - Channel assembly programs can now optionally emit SCTE-35 program start (0x10) and program end (0x11) markers in HLS and DASH output. Set Scte35Markers with ProgramStartEndMarkers on CreateProgram, UpdateProgram, or an AlternateMedia item to turn the markers on.
+* api-change:``mailmanager``: Amazon SES Mail Manager now supports the Reply rule action. Use it in a rule set to send replies that an AWS Lambda function or an Amazon Bedrock AgentCore Harness generates. GetArchiveMessage now also returns the conversation thread of an archived message.
+* api-change:``sesv2``: Amazon SES now supports message threading for conversational email. Use the new MessageThreading option in TrackingOptions of CreateConfigurationSet and UpdateConfigurationSet to add a unique Reply-To address to your emails and route replies to a Mail Manager rule set.
+* api-change:``iotsitewise``: Adds RedrivePipelineExecution to resume a failed Scenario Discovery pipeline execution by re-running only failed compute nodes, DeletePipelineExecutionArtifacts to delete retained artifacts, and artifact retention configuration on pipelines and executions.
+* enhancement:Loaders: Support for loading gzip compressed model files.
+* bugfix:amplifygen3: Fix the ``--firewall-web-acl`` help of ``amplifygen3 app edit``, which listed only ``wafv2:AssociateWebACL`` or ``wafv2:DisassociateWebACL`` as the permissions needed. It now also lists ``amplifygen3:AssociateWebACL`` or ``amplifygen3:DisassociateWebACL``, and ``wafv2:GetPermissionPolicy`` and ``wafv2:PutPermissionPolicy`` on the web ACL, so an IAM policy written from it is not denied.
+* api-change:``security-ir``: Adds additional response fields to GetFindingMetrics API to support more accurate lifecycle metrics.
+* api-change:``cloudformation``: Adds the PutTypePolicy, GetTypePolicy, and DeleteTypePolicy APIs. An AWS Organizations management account can use them to share a private CloudFormation resource type with accounts and organizational units in its organization.
+* api-change:``datazone``: Adds subscribedLocation (account ID and Region) support for identity-based subscriptions. Adds defaultSubscribedLocation to CreateSubscriptionRequest and subscribedLocation to CreateSubscriptionGrant, and returns them in the subscription, subscription request, and subscription grant APIs.
+* api-change:``elbv2``: Update documentation for ELB SslPolicies
+* bugfix:amplifygen3: Fixes `#11066 <https://github.com/aws/aws-cli/issues/11066>`__. Database commands mint their AWS Sign-In token in the configured Region (``--region``, else the environment or profile) instead of always us-east-2, so they work in accounts restricted to one Region.
+* api-change:``agent-registry-control``: Minor formatting changes, no functional difference
+* api-change:``eks``: Adds support for worker node Certificate Authorities (CA) cluster insights.
+* bugfix:amplifygen3: Fix ``amplifygen3 deploy`` suggesting ``logs get`` when its check of the site URL after a successful deploy got no response at all. It now says the deployment succeeded and suggests checking the URL in a browser or with ``curl -I``. A URL that answered with an error status still points to ``logs get``.
+
+
+2.43.5
+======
+
+* enhancement:amplifygen3: `app create`/`app edit` now normalize GitHub and GitLab URLs passed to `--git` into the format the service accepts.
+* api-change:``resiliencehubv2``: AWS Resilience Hub adds resilience scores for services, with configurable weights and thresholds, score history, and the score on each service. It also adds the "Failed to complete" test run status and a reasonCode field explaining why a test run did not pass.
+* api-change:``lambda``: Added ResourceConflictException to the RemovePermission API error list, returned when concurrent policy updates conflict. Added InvalidParameterValueException to the GetAccountSettings API error list, returned when a request is malformed.
+* api-change:``connect-contact-lens``: Amazon Connect Contact Lens real-time analysis now returns automated interaction summaries, interaction stage, and DTMF or voice input type for self-service IVR segments.
+* api-change:``sagemaker``: Adds HiddenSpaceFeatures to StudioWebPortalSettings, letting administrators hide the remote access, space templates, and share-with-domain options in SageMaker Studio.
+* bugfix:amplifygen3: Fix watch budget floating-point overflow by tracking passed time instead of subtracting from deadline.
+* api-change:``evs``: Amazon EVS adds support for the i7ie.metal-24xl EC2 bare metal instance type for self-deployed VMware Cloud Foundation environments. This instance type uses local NVMe instance storage with vSAN, like i7i.metal-24xl.
+* api-change:``medialive``: AWS Elemental MediaLive adds motion graphics overlays for Smart crop outputs, letting you render separate HTML graphics on smart-cropped video descriptions.
+* enhancement:amplifygen3: Detect Express, Fastify, Koa and Hono servers in create and deploy, package them with the Node.js adapter, and warn when the server would not be deployed
+* api-change:``s3tables``: Adds support for Amazon CloudWatch metrics for S3 Tables replication. PutTableBucketReplication and PutTableReplication now support a metrics configuration for each replication destination, and GetTableBucketReplication and GetTableReplication return it.
+* enhancement:amplifygen3: Say that ``deploy``, ``deployment promote``, ``deployment abort`` and ``rollback`` take about 5 to 10 seconds to reach all visitors, in a note on stderr and in the help and examples.
+* api-change:``startups``: Initial release of the AWS Startups service
+* api-change:``invoicing``: Adds the GetEinvoiceDocument operation, which returns one of your e-invoices as a document in a standard e-invoicing format, and adds the CUSTOM procurement portal option with optional contacts for procurement portal preferences.
+
+
+2.43.4
+======
+
+* api-change:``iam``: Updates length limits for IdentityCenterInstanceArn and IdentityStoreArn, and AWS service reference information for identity provider deletion, delegation requests, and agent and workload identity.
+* api-change:``partnercentral-account``: Adds business plan APIs to AWS Partner Central. Partners can create and manage business plans with plan items and attachments, link plan items to opportunities and Demand Generator campaigns, submit plans for AWS review, and choose whether AWS can make changes to their plans.
+* api-change:``sagemaker``: SageMaker Training Plans can now be used with multiple SageMaker resource types
+* api-change:``connect``: Adds RegionalAccessUrl to DescribeInstance replication status summaries for Amazon Connect Global Resiliency instances.
+* api-change:``storagegateway``: Adds LDAPS support for S3 File Gateway connections to Active Directory. Use the new UpdateSMBLdapsSettings API to switch directory traffic to LDAPS and upload your CA certificate bundle. DescribeSMBSettings now returns the LDAP transport and each stored certificate's common name, issuer and expiry.
+* api-change:``groundstation``: Provides ability for customers to specify signal bandwidth in their UplinkSpectrumConfig for their AntennaUplinkConfig. Added dataflowId to DescribeContact, and DescribeContactVersion API calls.
+* api-change:``sts``: AssumeRoleWithWebIdentity no longer requires the RoleSessionName parameter, and now reads optional RoleSessionName and SessionDuration claims from the OpenID Connect identity token, letting an identity provider name and time-limit the session it issues.
+* api-change:``organizations``: This release adds one-time passcode verification for organization invitations. It introduces the ResendOneTimePasscode API and an optional OneTimePasscode parameter for AcceptHandshake.
+* api-change:``redshift-data``: Documentation updates for using the Amazon Redshift Data API on Amazon Redshift Serverless with express configuration
+* api-change:``chime-sdk-voice``: Amazon Chime SDK Voice Connector write operations now list ConflictException as a possible error when concurrent updates to the same Voice Connector conflict.
+* api-change:``pcs``: Change API Reference Documentation for JobSubmitPlugin name
+* api-change:``cloudhsmv2``: Add PENDING ROLLBACK as a possible CloudHSM Cluster state
+* api-change:``workspaces``: Adds an optional AgenticManagementMode to agentic persona configurations, so customers can choose whether Amazon or the customer manages the agent on WorkSpaces created from them. If omitted, the persona configuration is Amazon managed.
+* api-change:``assurance``: Minor formatting updates - no functional change
+
+
 2.43.3
 ======
 

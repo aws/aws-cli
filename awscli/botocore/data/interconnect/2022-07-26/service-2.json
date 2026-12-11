@@ -33,9 +33,10 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
-      "documentation":"<p>Accepts a connection proposal which was generated at a supported partner's portal.</p> <p>The proposal contains the Environment and bandwidth that were chosen on the partner's portal and cannot be modified.</p> <p>Upon accepting the proposal a connection will be made between the AWS network as accessed via the selected Attach Point and the network previously selected network on the partner's portal.</p>",
+      "documentation":"<p>Accepts a connection proposal which was generated at a supported partner's portal.</p> <p>The proposal contains the <a>Environment</a> and bandwidth that were chosen on the partner's portal and cannot be modified.</p> <p>Upon accepting the proposal a connection will be made between the Amazon Web Services network as accessed via the selected <a>AttachPoint</a> and the network previously selected network on the partner's portal.</p>",
       "idempotent":true
     },
     "CreateConnection":{
@@ -53,9 +54,10 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
-      "documentation":"<p>Initiates the process to create a Connection across the specified Environment. </p> <p>The Environment dictates the specified partner and location to which the other end of the connection should attach. You can see a list of the available Environments by calling <a>ListEnvironments</a> </p> <p>The Attach Point specifies where within the AWS Network your connection will logically connect.</p> <p>After a successful call to this method, the resulting <a>Connection</a> will return an Activation Key which will need to be brought to the specific partner's portal to confirm the <a>Connection</a> on both sides. (See <a>Environment$activationPageUrl</a> for a direct link to the partner portal). </p>",
+      "documentation":"<p>Initiates the process to create a Connection across the specified Environment. </p> <p>The Environment dictates the specified partner and location to which the other end of the connection should attach. You can see a list of the available Environments by calling <a>ListEnvironments</a> </p> <p>The <a>AttachPoint</a> specifies where within the Amazon Web Services Network your connection will logically connect.</p> <p>After a successful call to this method, the resulting <a>Connection</a> will return an Activation Key which will need to be brought to the specific partner's portal to confirm the <a>Connection</a> on both sides. (See <a>Environment$activationPageUrl</a> for a direct link to the partner portal). </p>",
       "idempotent":true
     },
     "DeleteConnection":{
@@ -73,9 +75,10 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
-      "documentation":"<p>Deletes an existing Connection with the supplied identifier.</p> <p>This operation will also inform the remote partner of your intention to delete your connection. Note, the partner may still require you to delete to fully clean up resources, but the network connectivity provided by the <a>Connection</a> will cease to exist.</p>",
+      "documentation":"<p>Deletes an existing <a>Connection</a> with the supplied identifier.</p> <p>This operation will also inform the remote partner of your intention to delete your connection. Note, the partner may still require you to delete to fully clean up resources, but the network connectivity provided by the <a>Connection</a> will cease to exist.</p>",
       "idempotent":true
     },
     "DescribeConnectionProposal":{
@@ -93,9 +96,10 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
-      "documentation":"<p>Describes the details of a connection proposal generated at a partner's portal.</p>",
+      "documentation":"<p>Describes the details of a connection proposal generated at a partner's portal. This proposal is delivered in the form of an Activation Key.</p>",
       "readonly":true
     },
     "GetConnection":{
@@ -113,6 +117,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
       "documentation":"<p>Describes the current state of a Connection resource as specified by the identifier. </p>",
@@ -133,9 +138,31 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
       "documentation":"<p>Describes a specific <a>Environment</a> </p>",
+      "readonly":true
+    },
+    "GetPartnerAvailabilitySearch":{
+      "name":"GetPartnerAvailabilitySearch",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetPartnerAvailabilitySearchRequest"},
+      "output":{"shape":"GetPartnerAvailabilitySearchResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InterconnectClientException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"InterconnectValidationException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
+        {"shape":"InterconnectServerException"}
+      ],
+      "documentation":"<p>Retrieves the status and results of a partner availability search started with <a>StartPartnerAvailabilitySearch</a>.</p> <p>Partners add results as they respond. While the search is still running, the response contains the results received so far.</p> <p>The search and its results remain available for 24 hours after the search starts.</p>",
       "readonly":true
     },
     "ListAttachPoints":{
@@ -153,9 +180,10 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
-      "documentation":"<p>Lists all Attach Points the caller has access to that are valid for the specified <a>Environment</a>.</p>",
+      "documentation":"<p>Lists all <a>AttachPoint</a> options the caller has access to that are valid for the specified <a>Environment</a>.</p>",
       "readonly":true
     },
     "ListConnections":{
@@ -173,6 +201,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
       "documentation":"<p>Lists all connection objects to which the caller has access.</p> <p>Allows for optional filtering by the following properties:</p> <ul> <li> <p> <code>state</code> </p> </li> <li> <p> <code>environmentId</code> </p> </li> <li> <p> <code>provider</code> </p> </li> <li> <p> <code>attach point</code> </p> </li> </ul> <p>Only <a>Connection</a> objects matching all filters will be returned.</p>",
@@ -193,9 +222,31 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
-      "documentation":"<p>Lists all of the environments that can produce connections that will land in the called AWS region.</p>",
+      "documentation":"<p>Provides the list of all <a>Environment</a> objects known to the service.</p> <p>When creating a <a>Connection</a>, the selected <a>Environment</a> is used to determine the partner and location the resulting connectivity provides access to.</p>",
+      "readonly":true
+    },
+    "ListPartnerAvailabilitySearches":{
+      "name":"ListPartnerAvailabilitySearches",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListPartnerAvailabilitySearchesRequest"},
+      "output":{"shape":"ListPartnerAvailabilitySearchesResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InterconnectClientException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"InterconnectValidationException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
+        {"shape":"InterconnectServerException"}
+      ],
+      "documentation":"<p>Lists the partner availability searches that you started in the last 24 hours. Each item is a summary that doesn't include the searched address. For more information about the address and the partner results, see <a>GetPartnerAvailabilitySearch</a>.</p> <p>We recommend using pagination to ensure that the operation returns quickly and successfully.</p>",
       "readonly":true
     },
     "ListTagsForResource":{
@@ -213,10 +264,31 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
-      "documentation":"<p>List all current tags on the specified resource. Currently this supports <a>Connection</a> resources. </p>",
+      "documentation":"<p>List all current tags on the specified resource.</p> <p>Currently this only supports <a>Connection</a> resources. </p>",
       "readonly":true
+    },
+    "StartPartnerAvailabilitySearch":{
+      "name":"StartPartnerAvailabilitySearch",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"StartPartnerAvailabilitySearchRequest"},
+      "output":{"shape":"StartPartnerAvailabilitySearchResponse"},
+      "errors":[
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"InterconnectClientException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"InterconnectValidationException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
+        {"shape":"InterconnectServerException"}
+      ],
+      "documentation":"<p>Starts a search for Last Mile partners that can provide connectivity at the specified address.</p> <p>The search runs in the background. Use <a>GetPartnerAvailabilitySearch</a> with the returned identifier to get the results.</p> <important> <p>By calling <code>StartPartnerAvailabilitySearch</code>, you authorize Amazon Web Services to share the address, Amazon Web Services Region, and bandwidth in your request with the partners that Amazon Web Services queries for availability. You certify that you have the authority to share this information. Providing the partner with your information might involve transferring it to another country or region.</p> </important>"
     },
     "TagResource":{
       "name":"TagResource",
@@ -233,9 +305,10 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
-      "documentation":"<p>Add new tags to the specified resource.</p>"
+      "documentation":"<p>Add new tags to the specified resource.</p> <p>Currently this only supports <a>Connection</a> resources. </p>"
     },
     "UntagResource":{
       "name":"UntagResource",
@@ -252,9 +325,10 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
-      "documentation":"<p>Removes tags from the specified resource.</p>"
+      "documentation":"<p>Removes tags from the specified resource.</p> <p>Currently this only supports <a>Connection</a> resources. </p>"
     },
     "UpdateConnection":{
       "name":"UpdateConnection",
@@ -271,6 +345,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"InterconnectValidationException"},
         {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ConflictException"},
         {"shape":"InterconnectServerException"}
       ],
       "documentation":"<p>Modifies an existing connection. Currently we support modifications to the connection's description and/or bandwidth.</p>",
@@ -287,7 +362,7 @@
       "members":{
         "attachPoint":{
           "shape":"AttachPoint",
-          "documentation":"<p>The Attach Point to which the connection should be associated.</p>"
+          "documentation":"<p>The <a>AttachPoint</a> to which the connection should be associated.</p>"
         },
         "activationKey":{
           "shape":"ActivationKey",
@@ -335,6 +410,74 @@
       "min":1,
       "sensitive":true
     },
+    "Address":{
+      "type":"structure",
+      "required":[
+        "street",
+        "locality",
+        "region",
+        "postalCode",
+        "country"
+      ],
+      "members":{
+        "street":{
+          "shape":"AddressStreetString",
+          "documentation":"<p>The street name.</p>"
+        },
+        "addressNumber":{
+          "shape":"AddressAddressNumberString",
+          "documentation":"<p>The building or street number.</p>"
+        },
+        "locality":{
+          "shape":"AddressLocalityString",
+          "documentation":"<p>The city or locality.</p>"
+        },
+        "region":{
+          "shape":"AddressRegionString",
+          "documentation":"<p>The state, province or region.</p>"
+        },
+        "postalCode":{
+          "shape":"AddressPostalCodeString",
+          "documentation":"<p>The postal code.</p>"
+        },
+        "country":{
+          "shape":"AddressCountryString",
+          "documentation":"<p>The ISO 3166 two-letter or three-letter country code.</p>"
+        }
+      },
+      "documentation":"<p>A physical street address.</p>",
+      "sensitive":true
+    },
+    "AddressAddressNumberString":{
+      "type":"string",
+      "max":64,
+      "min":0
+    },
+    "AddressCountryString":{
+      "type":"string",
+      "max":3,
+      "min":2
+    },
+    "AddressLocalityString":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "AddressPostalCodeString":{
+      "type":"string",
+      "max":32,
+      "min":1
+    },
+    "AddressRegionString":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "AddressStreetString":{
+      "type":"string",
+      "max":256,
+      "min":1
+    },
     "AmazonResourceName":{
       "type":"string",
       "max":150,
@@ -353,7 +496,7 @@
           "documentation":"<p>Identifies an attach point by full ARN.</p>"
         }
       },
-      "documentation":"<p>Identifies an attach point to use with a Connection.</p>",
+      "documentation":"<p>A generalization of an Amazon Web Services network location to which a <a>Connection</a> can be attached.</p> <p>Currently, the only supported type of AttachPoint is a DirectConnect Gateway.</p>",
       "union":true
     },
     "AttachPointDescriptor":{
@@ -366,7 +509,7 @@
       "members":{
         "type":{
           "shape":"AttachPointType",
-          "documentation":"<p>The type of this AttachPoint, which will dictate the syntax of the identifier.</p> <p>Current types include:</p> <ul> <li> <p>ARN</p> </li> <li> <p>DirectConnect Gateway</p> </li> </ul>"
+          "documentation":"<p>The type of identifier for the AttachPoint, which will dictate the syntax of the identifier.</p> <p>Current types include:</p> <ul> <li> <p>ARN</p> </li> <li> <p>DirectConnect Gateway</p> </li> </ul>"
         },
         "identifier":{
           "shape":"String",
@@ -416,6 +559,18 @@
       "max":32,
       "min":0
     },
+    "ConflictException":{
+      "type":"structure",
+      "members":{
+        "message":{"shape":"String"}
+      },
+      "documentation":"<p>The request was denied due to a conflict.</p>",
+      "error":{
+        "httpStatusCode":409,
+        "senderFault":true
+      },
+      "exception":true
+    },
     "Connection":{
       "type":"structure",
       "required":[
@@ -444,19 +599,19 @@
         },
         "description":{
           "shape":"ConnectionDescription",
-          "documentation":"<p>A descriptive name for the connection.</p>"
+          "documentation":"<p>A descriptive name for the <a>Connection</a>.</p>"
         },
         "bandwidth":{
           "shape":"ConnectionBandwidth",
-          "documentation":"<p>The specific selected bandwidth of this connection.</p>"
+          "documentation":"<p>The specific selected bandwidth of this <a>Connection</a>.</p>"
         },
         "attachPoint":{
           "shape":"AttachPoint",
-          "documentation":"<p>The Attach Point to which the connection should be associated.\"</p>"
+          "documentation":"<p>The Attach Point to which the <a>Connection</a> should be associated.</p>"
         },
         "environmentId":{
           "shape":"EnvironmentId",
-          "documentation":"<p>The specific <a>Environment</a> this connection is placed upon.</p>"
+          "documentation":"<p>The specific <a>Environment</a> this <a>Connection</a> is placed upon.</p>"
         },
         "provider":{
           "shape":"Provider",
@@ -472,15 +627,15 @@
         },
         "state":{
           "shape":"ConnectionState",
-          "documentation":"<ul> <li> <p> <code>requested</code>: The initial state of a connection. The state will remain here until the Connection is accepted on the Partner portal.</p> </li> <li> <p> <code>pending</code>: The connection has been accepted and is being provisioned between AWS and the Partner.</p> </li> <li> <p> <code>available</code>: The connection has been fully provisioned between AWS and the Partner.</p> </li> <li> <p> <code>deleting</code>: The connection is being deleted.</p> </li> <li> <p> <code>deleted</code>: The connection has been deleted.</p> </li> <li> <p> <code>failed</code>: The connection has failed to be created.</p> </li> <li> <p> <code>updating</code>: The connection is being updated.</p> </li> </ul>"
+          "documentation":"<ul> <li> <p> <code>requested</code>: The initial state of a connection. The state will remain here until the Connection is accepted on the Partner portal.</p> </li> <li> <p> <code>pending</code>: The connection has been accepted and is being provisioned between Amazon Web Services and the Partner.</p> </li> <li> <p> <code>available</code>: The connection has been fully provisioned between Amazon Web Services and the Partner.</p> </li> <li> <p> <code>deleting</code>: The connection is being deleted.</p> </li> <li> <p> <code>deleted</code>: The connection has been deleted.</p> </li> <li> <p> <code>failed</code>: The connection has failed to be created.</p> </li> <li> <p> <code>updating</code>: The connection is being updated.</p> </li> </ul>"
         },
         "sharedId":{
           "shape":"ConnectionSharedId",
-          "documentation":"<p>An identifier used by both AWS and the remote partner to identify the specific connection.</p>"
+          "documentation":"<p>An identifier used by both Amazon Web Services and the remote partner to identify the specific <a>Connection</a>.</p>"
         },
         "billingTier":{
           "shape":"BillingTier",
-          "documentation":"<p>The billing tier this connection is currently assigned.</p>"
+          "documentation":"<p>The billing tier this <a>Connection</a> is currently assigned.</p>"
         },
         "ownerAccount":{
           "shape":"OwnerAccountId",
@@ -488,14 +643,14 @@
         },
         "activationKey":{
           "shape":"ActivationKey",
-          "documentation":"<p>The Activation Key associated to this connection.</p>"
+          "documentation":"<p>The Activation Key associated to this <a>Connection</a>.</p>"
         },
         "tags":{
           "shape":"TagMap",
           "documentation":"<p>The tags on the <a>Connection</a> </p>"
         }
       },
-      "documentation":"<p>The object describing the provided connectivity from the AWS region to the partner location.</p>"
+      "documentation":"<p>The object describing the provided connectivity from the Amazon Web Services region to the partner location.</p>"
     },
     "ConnectionBandwidth":{
       "type":"string",
@@ -572,7 +727,7 @@
         },
         "attachPoint":{
           "shape":"AttachPoint",
-          "documentation":"<p>The Attach Point to which the connection should be associated.</p>"
+          "documentation":"<p>The Attach Point to which the <a>Connection</a> should be associated.</p>"
         },
         "environmentId":{
           "shape":"EnvironmentId",
@@ -592,18 +747,18 @@
         },
         "state":{
           "shape":"ConnectionState",
-          "documentation":"<ul> <li> <p> <code>requested</code>: The initial state of a connection. The state will remain here until the Connection is accepted on the Partner portal.</p> </li> <li> <p> <code>pending</code>: The connection has been accepted and is being provisioned between AWS and the Partner.</p> </li> <li> <p> <code>available</code>: The connection has been fully provisioned between AWS and the Partner.</p> </li> <li> <p> <code>deleting</code>: The connection is being deleted.</p> </li> <li> <p> <code>deleted</code>: The connection has been deleted.</p> </li> <li> <p> <code>failed</code>: The connection has failed to be created.</p> </li> <li> <p> <code>updating</code>: The connection is being updated.</p> </li> </ul>"
+          "documentation":"<ul> <li> <p> <code>requested</code>: The initial state of a connection. The state will remain here until the Connection is accepted on the Partner portal.</p> </li> <li> <p> <code>pending</code>: The connection has been accepted and is being provisioned between Amazon Web Services and the Partner.</p> </li> <li> <p> <code>available</code>: The connection has been fully provisioned between Amazon Web Services and the Partner.</p> </li> <li> <p> <code>deleting</code>: The connection is being deleted.</p> </li> <li> <p> <code>deleted</code>: The connection has been deleted.</p> </li> <li> <p> <code>failed</code>: The connection has failed to be created.</p> </li> <li> <p> <code>updating</code>: The connection is being updated.</p> </li> </ul>"
         },
         "sharedId":{
           "shape":"ConnectionSharedId",
-          "documentation":"<p>An identifier used by both AWS and the remote partner to identify the specific connection.</p>"
+          "documentation":"<p>An identifier used by both Amazon Web Services and the remote partner to identify the specific <a>Connection</a>.</p>"
         },
         "billingTier":{
           "shape":"BillingTier",
-          "documentation":"<p>The billing tier this connection is currently assigned.</p>"
+          "documentation":"<p>The billing tier this <a>Connection</a> is currently assigned.</p>"
         }
       },
-      "documentation":"<p>Summarized view of a Connection object.</p>"
+      "documentation":"<p>Summarized view of a <a>Connection</a> object.</p>"
     },
     "CreateConnectionRequest":{
       "type":"structure",
@@ -623,7 +778,7 @@
         },
         "attachPoint":{
           "shape":"AttachPoint",
-          "documentation":"<p>The Attach Point to which the connection should be associated.\"</p>"
+          "documentation":"<p>The <a>AttachPoint</a> to which the connection should be associated.</p>"
         },
         "environmentId":{
           "shape":"EnvironmentId",
@@ -765,7 +920,7 @@
           "documentation":"<p>The type of identifying information that should be supplied to the <code>remoteAccount</code> parameter of a <a>CreateConnection</a> call for this specific Environment.</p>"
         }
       },
-      "documentation":"<p>Defines the logical topology that an AWS Interconnect Connection is created upon.</p> <p>Specifically, an Environment defines the partner The remote Cloud Service Provider of this resource. or The remote Last Mile Provider of this resource. and the region or location specification to which an AWS Interconnect Connection can be made.</p>"
+      "documentation":"<p>Defines the logical topology that an Amazon Web Services Interconnect <a>Connection</a> is created upon.</p> <p>Specifically, an Environment defines the partner The remote Cloud Service Provider of this resource. or The remote Last Mile Provider of this resource. and the region or location specification to which an Amazon Web Services Interconnect Connection can be made.</p>"
     },
     "EnvironmentId":{
       "type":"string",
@@ -782,6 +937,47 @@
         "available",
         "limited",
         "unavailable"
+      ]
+    },
+    "EstimatedInstallationTime":{
+      "type":"structure",
+      "required":[
+        "min",
+        "max",
+        "unit"
+      ],
+      "members":{
+        "min":{
+          "shape":"EstimatedInstallationTimeMinInteger",
+          "documentation":"<p>The low end of the estimated range.</p>"
+        },
+        "max":{
+          "shape":"EstimatedInstallationTimeMaxInteger",
+          "documentation":"<p>The high end of the estimated range.</p>"
+        },
+        "unit":{
+          "shape":"EstimatedInstallationTimeUnit",
+          "documentation":"<p>The unit of the range. Possible values:</p> <ul> <li> <p> <code>CALENDAR_DAYS</code> – Calendar days.</p> </li> <li> <p> <code>BUSINESS_DAYS</code> – Business days.</p> </li> <li> <p> <code>WEEKS</code> – Weeks.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Contains the estimated range of time for a partner to install connectivity at the searched address, expressed as a low and high value with a unit.</p>"
+    },
+    "EstimatedInstallationTimeMaxInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
+    },
+    "EstimatedInstallationTimeMinInteger":{
+      "type":"integer",
+      "box":true,
+      "min":1
+    },
+    "EstimatedInstallationTimeUnit":{
+      "type":"string",
+      "enum":[
+        "CALENDAR_DAYS",
+        "BUSINESS_DAYS",
+        "WEEKS"
       ]
     },
     "GetConnectionRequest":{
@@ -820,6 +1016,33 @@
         "environment":{
           "shape":"Environment",
           "documentation":"<p>The requested <a>Environment</a> structure.</p>"
+        }
+      }
+    },
+    "GetPartnerAvailabilitySearchRequest":{
+      "type":"structure",
+      "required":["searchIdentifier"],
+      "members":{
+        "searchIdentifier":{
+          "shape":"SearchIdentifier",
+          "documentation":"<p>The identifier of the search, as returned by <a>StartPartnerAvailabilitySearch</a>.</p>"
+        }
+      }
+    },
+    "GetPartnerAvailabilitySearchResponse":{
+      "type":"structure",
+      "required":[
+        "metadata",
+        "results"
+      ],
+      "members":{
+        "metadata":{
+          "shape":"PartnerAvailabilitySearchMetadata",
+          "documentation":"<p>The <a>PartnerAvailabilitySearchMetadata</a> of the search, including its status.</p>"
+        },
+        "results":{
+          "shape":"PartnerAvailabilitySearchResultList",
+          "documentation":"<p>The <a>PartnerAvailabilitySearchResult</a> objects received so far, one for each partner that has responded.</p>"
         }
       }
     },
@@ -974,13 +1197,40 @@
         }
       }
     },
+    "ListPartnerAvailabilitySearchesRequest":{
+      "type":"structure",
+      "members":{
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The max number of list results in a single paginated response. The default is 100.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>A pagination token from a previous paginated response indicating you wish to get the next page of results.</p>"
+        }
+      }
+    },
+    "ListPartnerAvailabilitySearchesResponse":{
+      "type":"structure",
+      "required":["items"],
+      "members":{
+        "items":{
+          "shape":"PartnerAvailabilitySearchSummaryList",
+          "documentation":"<p>The list of <a>PartnerAvailabilitySearchSummary</a> objects.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>A pagination token for use in subsequent calls to fetch the next page of results.</p>"
+        }
+      }
+    },
     "ListTagsForResourceRequest":{
       "type":"structure",
       "required":["arn"],
       "members":{
         "arn":{
           "shape":"AmazonResourceName",
-          "documentation":"<p>The resource ARN for which to list tags. </p>"
+          "documentation":"<p>The resource ARN for which to list tags.</p> <p>Currently this must be an ARN for a <a>Connection</a> resource.</p>"
         }
       }
     },
@@ -1015,6 +1265,159 @@
       "min":12,
       "pattern":"[0-9]{12}"
     },
+    "PartnerAvailabilitySearchMetadata":{
+      "type":"structure",
+      "required":[
+        "id",
+        "status",
+        "createdAt",
+        "updatedAt",
+        "address"
+      ],
+      "members":{
+        "id":{
+          "shape":"SearchIdentifier",
+          "documentation":"<p>The identifier of the search.</p>"
+        },
+        "status":{
+          "shape":"SearchStatus",
+          "documentation":"<p>The status of the search. Possible values:</p> <ul> <li> <p> <code>PENDING</code> – The search is running and is waiting for partners to respond.</p> </li> <li> <p> <code>COMPLETE</code> – All partners responded.</p> </li> <li> <p> <code>PARTIAL</code> – Some partners responded and some did not.</p> </li> <li> <p> <code>FAILED</code> – No partner responded.</p> </li> </ul>"
+        },
+        "createdAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the search started.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the search was last updated.</p>"
+        },
+        "address":{
+          "shape":"Address",
+          "documentation":"<p>The standardized <a>Address</a> that was searched.</p>"
+        }
+      },
+      "documentation":"<p>Contains metadata about a partner availability search, including its identifier, status, searched address, and timestamps.</p>"
+    },
+    "PartnerAvailabilitySearchResult":{
+      "type":"structure",
+      "required":[
+        "partnerId",
+        "partnerName",
+        "canonicalAddress",
+        "availableBandwidths",
+        "status"
+      ],
+      "members":{
+        "partnerId":{
+          "shape":"String",
+          "documentation":"<p>The identifier of the partner.</p>"
+        },
+        "partnerName":{
+          "shape":"String",
+          "documentation":"<p>The name of the partner.</p>"
+        },
+        "canonicalAddress":{
+          "shape":"Address",
+          "documentation":"<p>The <a>Address</a> as standardized by the partner.</p>"
+        },
+        "availableBandwidths":{
+          "shape":"BandwidthList",
+          "documentation":"<p>The bandwidths the partner offers at the address.</p>"
+        },
+        "status":{
+          "shape":"String",
+          "documentation":"<p>The partner's coverage at the address. Possible values:</p> <ul> <li> <p> <code>ON_NET</code> – The address is on the partner's network.</p> </li> <li> <p> <code>NEAR_BY_FACILITY</code> – The partner has a facility near the address.</p> </li> <li> <p> <code>AVAILABLE</code> – The partner can provide connectivity at the address.</p> </li> <li> <p> <code>NOT_AVAILABLE</code> – The partner cannot provide connectivity at the address.</p> </li> </ul>"
+        },
+        "estimatedInstallationTime":{
+          "shape":"EstimatedInstallationTime",
+          "documentation":"<p>The <a>EstimatedInstallationTime</a> for the partner to install connectivity at the address.</p>"
+        },
+        "portTypes":{
+          "shape":"PortTypeList",
+          "documentation":"<p>The port types the partner offers at the address.</p>"
+        },
+        "sla":{
+          "shape":"PartnerAvailabilitySearchResultSlaDouble",
+          "documentation":"<p>The partner's service level agreement (SLA), as an availability percentage. For example, <code>99.95</code>.</p>"
+        },
+        "partnerPortal":{
+          "shape":"PartnerAvailabilitySearchResultPartnerPortalString",
+          "documentation":"<p>A link to the partner's portal, where you can order connectivity at the address.</p>"
+        },
+        "moreInformationUri":{
+          "shape":"PartnerAvailabilitySearchResultMoreInformationUriString",
+          "documentation":"<p>A link to more information from the partner about connectivity at the address.</p>"
+        }
+      },
+      "documentation":"<p>The connectivity that one partner offers at the searched address.</p>"
+    },
+    "PartnerAvailabilitySearchResultList":{
+      "type":"list",
+      "member":{"shape":"PartnerAvailabilitySearchResult"},
+      "max":100,
+      "min":0
+    },
+    "PartnerAvailabilitySearchResultMoreInformationUriString":{
+      "type":"string",
+      "max":2048,
+      "min":1
+    },
+    "PartnerAvailabilitySearchResultPartnerPortalString":{
+      "type":"string",
+      "max":2048,
+      "min":1
+    },
+    "PartnerAvailabilitySearchResultSlaDouble":{
+      "type":"double",
+      "box":true,
+      "max":100,
+      "min":0
+    },
+    "PartnerAvailabilitySearchSummary":{
+      "type":"structure",
+      "required":[
+        "id",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ],
+      "members":{
+        "id":{
+          "shape":"SearchIdentifier",
+          "documentation":"<p>The identifier of the search.</p>"
+        },
+        "status":{
+          "shape":"SearchStatus",
+          "documentation":"<p>The status of the search. Possible values:</p> <ul> <li> <p> <code>PENDING</code> – The search is running and is waiting for partners to respond.</p> </li> <li> <p> <code>COMPLETE</code> – All partners responded.</p> </li> <li> <p> <code>PARTIAL</code> – Some partners responded and some did not.</p> </li> <li> <p> <code>FAILED</code> – No partner responded.</p> </li> </ul>"
+        },
+        "createdAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the search started.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The time the search was last updated.</p>"
+        }
+      },
+      "documentation":"<p>Contains summary information about a partner availability search: its identifier, status, and timestamps. For more information about the searched address, see <a>GetPartnerAvailabilitySearch</a>.</p>"
+    },
+    "PartnerAvailabilitySearchSummaryList":{
+      "type":"list",
+      "member":{"shape":"PartnerAvailabilitySearchSummary"},
+      "max":100,
+      "min":0
+    },
+    "PortType":{
+      "type":"string",
+      "max":64,
+      "min":1
+    },
+    "PortTypeList":{
+      "type":"list",
+      "member":{"shape":"PortType"},
+      "max":10,
+      "min":0
+    },
     "ProductType":{
       "type":"string",
       "max":32,
@@ -1032,7 +1435,7 @@
           "documentation":"<p>The provider's name. Specifically, connections to/from this Last Mile Provider will be considered LastMile connections.</p>"
         }
       },
-      "documentation":"<p>Describes the respective AWS Interconnect Partner organization.</p>",
+      "documentation":"<p>Describes the respective Amazon Web Services Interconnect Partner organization.</p>",
       "union":true
     },
     "RemoteAccountIdentifier":{
@@ -1071,6 +1474,21 @@
       },
       "exception":true
     },
+    "SearchIdentifier":{
+      "type":"string",
+      "max":36,
+      "min":36,
+      "pattern":"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+    },
+    "SearchStatus":{
+      "type":"string",
+      "enum":[
+        "PENDING",
+        "PARTIAL",
+        "COMPLETE",
+        "FAILED"
+      ]
+    },
     "ServiceQuotaExceededException":{
       "type":"structure",
       "members":{
@@ -1082,6 +1500,47 @@
         "senderFault":true
       },
       "exception":true
+    },
+    "StartPartnerAvailabilitySearchRequest":{
+      "type":"structure",
+      "required":["address"],
+      "members":{
+        "address":{
+          "shape":"Address",
+          "documentation":"<p>The <a>Address</a> to search for partner connectivity.</p>"
+        },
+        "bandwidth":{
+          "shape":"ConnectionBandwidth",
+          "documentation":"<p>Limit results to partners that offer this bandwidth, for example <code>1Gbps</code>.</p>"
+        },
+        "clientToken":{
+          "shape":"StartPartnerAvailabilitySearchRequestClientTokenString",
+          "documentation":"<p>A unique, case-sensitive identifier to ensure that the operation completes no more than one time. If this token matches a previous request, the service returns the result of the original request and does not start a new search.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "StartPartnerAvailabilitySearchRequestClientTokenString":{
+      "type":"string",
+      "max":128,
+      "min":1
+    },
+    "StartPartnerAvailabilitySearchResponse":{
+      "type":"structure",
+      "required":[
+        "id",
+        "canonicalAddress"
+      ],
+      "members":{
+        "id":{
+          "shape":"SearchIdentifier",
+          "documentation":"<p>The identifier of the search.</p>"
+        },
+        "canonicalAddress":{
+          "shape":"Address",
+          "documentation":"<p>The standardized form of the requested <a>Address</a> that the search uses.</p>"
+        }
+      }
     },
     "String":{"type":"string"},
     "TagKey":{
@@ -1107,7 +1566,7 @@
       "members":{
         "arn":{
           "shape":"AmazonResourceName",
-          "documentation":"<p>The ARN of the resource that should receive the new tags.</p>"
+          "documentation":"<p>The ARN of the resource that should receive the new tags.</p> <p>Currently this must be an ARN for a <a>Connection</a> resource.</p>"
         },
         "tags":{
           "shape":"TagMap",
@@ -1136,6 +1595,7 @@
       },
       "exception":true
     },
+    "Timestamp":{"type":"timestamp"},
     "UntagResourceRequest":{
       "type":"structure",
       "required":[
@@ -1145,7 +1605,7 @@
       "members":{
         "arn":{
           "shape":"AmazonResourceName",
-          "documentation":"<p>The ARN of the resource from which the specified tags should be removed.</p>"
+          "documentation":"<p>The ARN of the resource from which the specified tags should be removed.</p> <p>Currently this must be an ARN for a <a>Connection</a> resource.</p>"
         },
         "tagKeys":{
           "shape":"TagKeyList",
@@ -1190,5 +1650,5 @@
       }
     }
   },
-  "documentation":"<p>Provides managed connections between your AWS network resources and select partner network resources.</p>"
+  "documentation":"<p>Provides managed connections between your Amazon Web Services network resources and select partner network resources.</p>"
 }

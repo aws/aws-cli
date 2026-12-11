@@ -26,6 +26,7 @@ from awscli.customizations.amplifygen3.deploy.deployer import (
 from awscli.customizations.amplifygen3.exceptions import (
     AmplifyError,
     AmplifyResourceNotFoundError,
+    AmplifyThrottledError,
     DeploymentFailedError,
 )
 from awscli.customizations.amplifygen3.error_category import (
@@ -836,6 +837,143 @@ class TestPollingTimeout(unittest.TestCase):
                     'my-app', 'd-abc123', environment='preview'
                 )
         self.assertIn('30 minutes', str(ctx.exception))
+
+
+_THROTTLED = 'Failed to get deployment: Too Many Requests'
+
+
+class TestTransientPollErrors(unittest.TestCase):
+    """A poll that fails with a retryable error is retried on the next
+    poll instead of ending the wait: the deployment keeps running on the
+    service, so ending the wait would report a failure that did not
+    happen. Any other error still ends the wait."""
+
+    def _wait(self, deployer):
+        return deployer.wait_for_deployment(
+            'my-app', 'd-abc123', environment='preview'
+        )
+
+    def test_a_throttled_poll_is_retried_and_the_outcome_returned(self):
+        deployer, api = _make_deployer()
+        api.get_deployment.side_effect = [
+            AmplifyThrottledError(_THROTTLED),
+            _deployment('IN_PROGRESS'),
+            _deployment('SUCCEEDED'),
+        ]
+        with (
+            patch('time.sleep'),
+            patch('sys.stdout') as mock_stdout,
+            patch('sys.stderr') as mock_stderr,
+        ):
+            result = self._wait(deployer)
+        self.assertEqual(result['Status'], 'SUCCEEDED')
+        self.assertEqual(api.get_deployment.call_count, 3)
+        errors = ''.join(c.args[0] for c in mock_stderr.write.call_args_list)
+        self.assertIn(f'  Transient error (retrying): {_THROTTLED}\n', errors)
+        # The note goes to stderr only, so --output json's stdout stays
+        # a single document.
+        output = ''.join(c.args[0] for c in mock_stdout.write.call_args_list)
+        self.assertNotIn('Transient error', output)
+
+    def test_a_retryable_server_error_is_retried(self):
+        deployer, api = _make_deployer()
+        api.get_deployment.side_effect = [
+            AmplifyError(
+                'Failed to get deployment: Internal Server Error',
+                retryable=True,
+            ),
+            _deployment('SUCCEEDED'),
+        ]
+        with patch('time.sleep'), patch('sys.stdout'), patch('sys.stderr'):
+            result = self._wait(deployer)
+        self.assertEqual(result['Status'], 'SUCCEEDED')
+        self.assertEqual(api.get_deployment.call_count, 2)
+
+    def test_an_error_that_is_not_retryable_still_ends_the_wait(self):
+        for error in (
+            AmplifyError('Failed to get deployment: denied', retryable=False),
+            # Unknown retryability is not treated as retryable.
+            AmplifyError('Failed to get deployment: unknown'),
+            AmplifyResourceNotFoundError('Deployment d-abc123 not found'),
+        ):
+            with self.subTest(error=str(error)):
+                deployer, api = _make_deployer()
+                api.get_deployment.side_effect = [error]
+                with (
+                    patch('time.sleep'),
+                    patch('sys.stdout'),
+                    patch('sys.stderr') as mock_stderr,
+                ):
+                    with self.assertRaises(AmplifyError) as ctx:
+                        self._wait(deployer)
+                self.assertIs(ctx.exception, error)
+                self.assertEqual(api.get_deployment.call_count, 1)
+                mock_stderr.write.assert_not_called()
+
+    def test_a_retried_poll_waits_one_poll_interval(self):
+        # The retry comes one poll interval later, not at once.
+        deployer, api = _make_deployer()
+        api.get_deployment.side_effect = [
+            AmplifyThrottledError(_THROTTLED),
+            _deployment('SUCCEEDED'),
+        ]
+        with (
+            patch.object(_deployer_mod, 'POLL_DELAY_SECONDS', 5),
+            patch('time.sleep') as mock_sleep,
+            patch('sys.stdout'),
+            patch('sys.stderr'),
+        ):
+            self._wait(deployer)
+        mock_sleep.assert_any_call(5)
+
+    def test_retried_polls_count_toward_the_30_minute_limit(self):
+        deployer, api = _make_deployer()
+        api.get_deployment.side_effect = AmplifyThrottledError(_THROTTLED)
+        with patch('time.sleep'), patch('sys.stdout'), patch('sys.stderr'):
+            with self.assertRaises(WaitTimeout) as ctx:
+                self._wait(deployer)
+        self.assertEqual(api.get_deployment.call_count, MAX_ATTEMPTS)
+        self.assertIn('30 minutes', str(ctx.exception))
+
+    def test_the_spinner_line_is_cleared_before_the_note(self):
+        api = MagicMock()
+        api.get_environment_alias.return_value = {}
+        deployer = AmplifyDeployer(api, progress_ticker_enabled=True)
+        api.get_deployment.side_effect = [
+            _deployment('IN_PROGRESS'),
+            AmplifyThrottledError(_THROTTLED),
+            _deployment('SUCCEEDED'),
+        ]
+        # A clock that advances 3s per read: each poll's 5s wait draws
+        # one spinner frame and then ends, without a busy loop.
+        clock = iter(range(0, 100000, 3))
+        events = []
+        with (
+            patch.object(_deployer_mod, 'POLL_DELAY_SECONDS', 5),
+            patch(
+                'awscli.customizations.amplifygen3.deploy.deployer.'
+                'time.monotonic',
+                side_effect=lambda: float(next(clock)),
+            ),
+            patch('time.sleep'),
+            patch('sys.stdout') as mock_stdout,
+            patch('sys.stderr') as mock_stderr,
+        ):
+            mock_stdout.write.side_effect = lambda t: events.append(('out', t))
+            mock_stderr.write.side_effect = lambda t: events.append(('err', t))
+            self._wait(deployer)
+        note = next(
+            i
+            for i, (s, t) in enumerate(events)
+            if s == 'err' and 'Transient error' in t
+        )
+        clear = [
+            i
+            for i, (s, t) in enumerate(events)
+            if s == 'out' and '\r' in t and set(t) <= {'\r', ' '}
+        ]
+        self.assertTrue(clear)
+        self.assertLess(clear[0], note)
 
 
 class TestResolveSuccessUrl(unittest.TestCase):

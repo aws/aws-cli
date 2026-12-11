@@ -24204,7 +24204,8 @@
         "ENHANCED_CONTACT_MONITORING",
         "ENHANCED_CHAT_MONITORING",
         "MULTI_PARTY_CHAT_CONFERENCE",
-        "MESSAGE_STREAMING"
+        "MESSAGE_STREAMING",
+        "LIVE_SCREEN_MONITORING"
       ]
     },
     "InstanceAttributeValue":{
@@ -32917,6 +32918,10 @@
         "ReplicationStatusReason":{
           "shape":"ReplicationStatusReason",
           "documentation":"<p>A description of the replication status. Use this information to resolve any issues that are preventing the successful replication of your Connect Customer instance to another Region.</p>"
+        },
+        "RegionalAccessUrl":{
+          "shape":"Url",
+          "documentation":"<p>The URL that you use to access your Connect Customer instance in this Region. This value is returned only when <code>ReplicationStatus</code> is <code>INSTANCE_REPLICATION_COMPLETE</code>.</p>"
         }
       },
       "documentation":"<p>Status information about the replication process, where you use the <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_ReplicateInstance.html\">ReplicateInstance</a> API to create a replica of your Connect Customer instance in another Amazon Web Services Region. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/setup-connect-global-resiliency.html\">Set up Connect Customer Global Resiliency</a> in the <i>Connect Customer Administrator Guide</i>. </p>"
@@ -40061,7 +40066,7 @@
         },
         "AttributeType":{
           "shape":"InstanceAttributeType",
-          "documentation":"<p>The type of attribute.</p> <note> <p>Only allowlisted customers can consume USE_CUSTOM_TTS_VOICES. To access this feature, contact Amazon Web Services Support for allowlisting.</p> </note> <note> <p>If you set the attribute type as <code>MESSAGE_STREAMING</code>, you need to update the Lex bot alias resource based policy to include the <code>lex:RecognizeMessageAsync</code> action for the connect instance ARN resource.</p> </note> <note> <p>If you set the attribute type <code>AUTO_MUTE_AGENT_ON_HOLD</code> to <code>true</code>, the system automatically mutes agents while they're on hold and unmutes them when they resume the contact. Agents can't change their mute state while on hold.</p> </note>",
+          "documentation":"<p>The type of attribute.</p> <note> <p>Only allowlisted customers can consume USE_CUSTOM_TTS_VOICES. To access this feature, contact Amazon Web Services Support for allowlisting.</p> </note> <note> <p>If you set the attribute type as <code>MESSAGE_STREAMING</code>, you need to update the Lex bot alias resource based policy to include the <code>lex:RecognizeMessageAsync</code> action for the connect instance ARN resource.</p> </note> <note> <p>If you set the attribute type <code>AUTO_MUTE_AGENT_ON_HOLD</code> to <code>true</code>, the system automatically mutes agents while they're on hold and unmutes them when they resume the contact. Agents can't change their mute state while on hold.</p> </note> <note> <p>If you set the attribute type <code>LIVE_SCREEN_MONITORING</code> to <code>true</code>, Amazon Connect records live screen monitoring sessions. The instance must also have a storage configuration for the <code>SCREEN_RECORDINGS</code> resource type.</p> <p>For more information about storage configurations, see <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_AssociateInstanceStorageConfig.html\">AssociateInstanceStorageConfig</a>.</p> </note>",
           "location":"uri",
           "locationName":"AttributeType"
         },

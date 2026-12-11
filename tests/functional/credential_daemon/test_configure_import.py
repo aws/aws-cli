@@ -623,8 +623,8 @@ class TestStopped:
         assert run.err.startswith(
             error(
                 "The keys for profile 'dev' are in the credential daemon, "
-                "but the profile doesn't use them: it couldn't be pointed at "
-                'them. '
+                "but the profile doesn't use them: its credential_daemon "
+                "setting couldn't be saved. "
             )[:-1]
         )
         assert "Not imported: 'dev' and 'ci'." in run.err

@@ -750,7 +750,8 @@ class TestInterrupted:
         assert run.out == ''
         assert run.err == error(
             "The keys for profile 'dev' are in the credential daemon, but "
-            "the profile doesn't use them: it couldn't be pointed at them. "
+            "the profile doesn't use them: its credential_daemon setting "
+            "couldn't be saved. "
             f"[Errno 13] Permission denied: '{home / 'config'}'. Fix that, "
             'then run this command again.'
         )

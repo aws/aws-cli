@@ -695,8 +695,8 @@ def _daemon_setting_not_set(error, profile_name):
     why = end_sentence(strip_control_characters(str(error)))
     return (
         f"The keys for profile '{shown}' are in the {CREDENTIAL_DAEMON}, "
-        f"but the profile doesn't use them: it couldn't be pointed at "
-        f'them. {why}'
+        f"but the profile doesn't use them: its {CREDENTIAL_DAEMON_KEY} "
+        f"setting couldn't be saved. {why}"
     )
 
 

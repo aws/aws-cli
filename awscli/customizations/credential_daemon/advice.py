@@ -165,8 +165,8 @@ class _Advice:
         advice = self._sign_in_advice()
         if not self._credential_origin:
             return advice
-        # The commands reuse the name, so only removing the line points the
-        # profile at another credential.
+        # The commands reuse the name, so only removing the line lets the
+        # profile use another credential.
         return f'Remove it there, or {advice[0].lower()}{advice[1:]}'
 
     def _sign_in_advice(self):

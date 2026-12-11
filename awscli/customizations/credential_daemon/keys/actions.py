@@ -41,7 +41,7 @@ class Upstream:
 
 @dataclass(frozen=True)
 class Store:
-    """Store the typed pair under ``name``, point the profile at it, then run the removals."""
+    """Store the typed pair under ``name``, set the profile to name it, then run the removals."""
 
     name: str
     device: str = None

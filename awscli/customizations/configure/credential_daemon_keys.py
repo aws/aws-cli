@@ -58,16 +58,16 @@ from awscli.customizations.credential_daemon.messages import (
     KeysErrorCode,
     daemon_setting_not_read_reason,
     keys_daemon_setting_left_error,
+    keys_daemon_setting_not_set,
     keys_error,
+    keys_import_daemon_setting_not_set,
     keys_import_files_failed,
-    keys_import_not_pointed,
     keys_import_refused,
     keys_import_same_credential,
     keys_import_stopped,
     keys_import_temporary_move,
     keys_kept_error,
     keys_move_kept,
-    keys_not_pointed,
     keys_not_removed_error,
     keys_not_removed_from_daemon,
     keys_not_written_reason,
@@ -222,10 +222,10 @@ class TypedKeys(CredentialDaemonCommandSupport):
             )
             return 1
         if saved is None or not isinstance(saved.action, Store):
-            # A replace: the profile already points at the keys.
+            # A replace: the profile already names the keys.
             return None
         raise ConfigurationError(
-            keys_not_pointed(error, saved.facts.profile)
+            keys_daemon_setting_not_set(error, saved.facts.profile)
         ) from error
 
     def after_write(self, saved):
@@ -606,7 +606,7 @@ class KeysImport(TypedKeys):
         stores.sort(key=lambda row: not row.replaces)
         plan = ImportPlan(rows)
         for index, row in enumerate(stores):
-            applied = apply.store_then_point(
+            applied = apply.store_then_set(
                 store, self._writer, row.facts, row.action, row.typed
             )
             if not applied.ok:
@@ -615,7 +615,7 @@ class KeysImport(TypedKeys):
                 not_done.extend(r.profile for r in rows if not r.to_daemon)
                 stopped = keys_import_stopped
                 if applied.failed is apply.Step.DAEMON_SETTING_WRITE:
-                    stopped = keys_import_not_pointed
+                    stopped = keys_import_daemon_setting_not_set
                 raise ConfigurationError(
                     stopped(
                         applied.error, row.profile, plan.imported, not_done

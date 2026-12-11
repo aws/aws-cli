@@ -301,7 +301,8 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             self._listed = rows
             self._refuse_access_keys(rows, profile_name, name)
         elif _holds_access_keys(rows, name):
-            # Moving back to files would leave the keys in the daemon unpointed.
+            # Moving back to files would leave the keys in the daemon with no
+            # profile naming them.
             raise login_utils.move_back_keys_error(command, profile_name)
 
     def sign_in(self, request):
@@ -372,7 +373,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
     def _check_new_credential(
         self, client, profile_name, signed_in, old_session
     ):
-        """Check the daemon can hand out the new credential before the profile points at it."""
+        """Check the daemon can hand out the new credential before the profile names it."""
         name = signed_in.name
         try:
             client.get_credentials(name)
@@ -595,7 +596,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
 _Bootstrapped = namedtuple(
     '_Bootstrapped', ['name', 'result', 'others', 'pending']
 )
-_Bootstrapped.__doc__ = """A sign-in the profile doesn't point at yet."""
+_Bootstrapped.__doc__ = """A sign-in the profile doesn't name yet."""
 
 
 class _ByIdentity:

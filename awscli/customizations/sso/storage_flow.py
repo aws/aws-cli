@@ -90,8 +90,8 @@ class SSOWrites:
         """Take ``section``'s values out of the write, or {}."""
         return self.sections.pop(section, {})
 
-    def pointed(self, credential_name):
-        """The profiles this write points at ``credential_name``."""
+    def naming(self, credential_name):
+        """The profiles this write sets to name ``credential_name``."""
         return [
             section.name
             for section, values in self.sections.items()
@@ -101,7 +101,7 @@ class SSOWrites:
 
 
 class LeftoverCredentialProcess:
-    """Warns for each pointed profile that has a ``credential_process``."""
+    """Warns for each profile naming the credential with a ``credential_process``."""
 
     def __init__(self, session, profiles, credential_name):
         self._session = session
@@ -136,15 +136,15 @@ def save_answer(flow, choice, writes):
     return None
 
 
-def point_profiles(flow, choice, writes):
-    """Points every profile that can read the group's credential at it."""
+def set_daemon_settings(flow, choice, writes):
+    """Sets each profile that can read the group's credential to name it."""
     if choice.storage is not CredentialLocation.DAEMON:
         return None
     session_profiles = choice.target.session_profiles
     name = choice.target.group.credential_name()
-    # Profiles already pointed, or naming another credential, get no write;
+    # Profiles already naming it, or naming another credential, get no write;
     # replace_credential replaces it for the profile signing in.
-    pointed = list(session_profiles.in_daemon)
+    named = list(session_profiles.in_daemon)
     for profile in session_profiles.eligible:
         if profile in session_profiles.in_daemon:
             continue
@@ -152,8 +152,8 @@ def point_profiles(flow, choice, writes):
             ConfigSection(ConfigSectionKind.PROFILE, profile),
             {CREDENTIAL_DAEMON_KEY: name},
         )
-        pointed.append(profile)
-    return LeftoverCredentialProcess(flow.session, pointed, name)
+        named.append(profile)
+    return LeftoverCredentialProcess(flow.session, named, name)
 
 
 def _still_forced(choice):
@@ -297,7 +297,7 @@ def move_out(flow, choice, writes):
     # write leaves one and the next sign-in retries.
     target = choice.target
     session_profiles = target.session_profiles
-    moving = session_profiles.in_daemon + session_profiles.refused_pointed
+    moving = session_profiles.in_daemon + session_profiles.refused_named
     if choice.storage is not CredentialLocation.FILE or not moving:
         return None
     if not _still_forced(choice):
@@ -320,7 +320,7 @@ PLANNERS = (
     save_answer,
     keep_session_on_files,
     copy_to_group,
-    point_profiles,
+    set_daemon_settings,
     replace_credential,
     move_in,
     move_out,
@@ -540,7 +540,7 @@ class SSOStorageFlow:
         name = choice.target.group.credential_name()
         profiles = choice.target.session_profiles
         # A profile the command wrote itself names it when it's eligible.
-        named = set(profiles.in_daemon + profiles.refused_pointed) | {
+        named = set(profiles.in_daemon + profiles.refused_named) | {
             section.name
             for section in written
             if section.kind is ConfigSectionKind.PROFILE
@@ -585,16 +585,16 @@ class SSOStorageFlow:
             return out, err
         if choice.storage is CredentialLocation.DAEMON:
             # Not the profile signing in.
-            pointed = [
+            named = [
                 name
-                for name in writes.pointed(
+                for name in writes.naming(
                     choice.target.group.credential_name()
                 )
                 if name != choice.profile
             ]
-            pointed_line = lines.pointed_line(pointed)
-            if pointed_line is not None:
-                out.append(pointed_line)
+            named_line = lines.daemon_setting_line(named)
+            if named_line is not None:
+                out.append(named_line)
         saved_line = self.storage.saved_line(choice)
         if saved_line is not None:
             out.append(saved_line)

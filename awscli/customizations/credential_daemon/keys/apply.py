@@ -1,6 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Store a profile's access keys in the credential daemon, then point the profile at them."""
+"""Store a profile's access keys in the credential daemon, then set the profile to name them."""
 
 import enum
 from dataclasses import dataclass
@@ -21,7 +21,7 @@ from awscli.customizations.credential_daemon.keys.store import (
 
 
 class Step(enum.Enum):
-    """A step of ``store_then_point``."""
+    """A step of ``store_then_set``."""
 
     STORE = 'store'
     DAEMON_SETTING_WRITE = 'daemon setting write'
@@ -29,7 +29,7 @@ class Step(enum.Enum):
 
 @dataclass(frozen=True)
 class Applied:
-    """What ``store_then_point`` did; ``failed`` is None when every step worked."""
+    """What ``store_then_set`` did; ``failed`` is None when every step worked."""
 
     failed: Step = None
     error: Exception = None
@@ -52,8 +52,8 @@ def send(store, action, key_id, secret, region):
         store.replace(action.name, key_id, secret, region, action.device)
 
 
-def store_then_point(store, writer, facts, action, typed):
-    """Send the typed keys, then for a ``Store`` point the profile at them."""
+def store_then_set(store, writer, facts, action, typed):
+    """Send the typed keys, then for a ``Store`` set the profile to name them."""
     key_id = typed.key_id
     if isinstance(action, Store) and action.key_id is not None:
         # Only a new secret was typed: it goes with the current key ID.

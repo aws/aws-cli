@@ -404,7 +404,7 @@ class TestRefused:
         assert bootstraps(fake) == []
 
     def test_the_same_profile_twice_once_for_files(self, fake, home, capsys):
-        # A long-term pair would be stored and dev pointed at it, and the
+        # A long-term pair would be stored and dev set to name it, and the
         # temporary pair written to files, where nothing uses it.
         write(home, 'config', '[profile dev]\ncredential_storage = daemon\n')
         rows = (

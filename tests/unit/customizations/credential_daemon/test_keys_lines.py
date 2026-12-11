@@ -9,14 +9,14 @@ from awscli.customizations.credential_daemon.keys.actions import Refuse
 from awscli.customizations.credential_daemon.keys.store import StoreFailed
 from awscli.customizations.credential_daemon.messages import (
     KeysErrorCode,
+    keys_daemon_setting_not_set,
     keys_error,
+    keys_import_daemon_setting_not_set,
     keys_import_files_failed,
-    keys_import_not_pointed,
     keys_import_refused,
     keys_import_same_credential,
     keys_import_stopped,
     keys_move_kept,
-    keys_not_pointed,
     keys_not_removed_error,
 )
 from awscli.customizations.credential_daemon.storage import lines
@@ -263,7 +263,7 @@ class TestImportMessages:
         )
 
     def test_stopped_at_the_pointer_write(self):
-        assert keys_import_not_pointed(
+        assert keys_import_daemon_setting_not_set(
             OSError('Read-only file system'), 'dev', ['qa'], ['dev', 'ci']
         ) == (
             "The keys for profile 'dev' are in the credential daemon, but the "
@@ -274,7 +274,9 @@ class TestImportMessages:
         )
 
     def test_not_pointed_after_aws_configure_stored_them(self):
-        assert keys_not_pointed(OSError('Read-only file system'), 'dev') == (
+        assert keys_daemon_setting_not_set(
+            OSError('Read-only file system'), 'dev'
+        ) == (
             "The keys for profile 'dev' are in the credential daemon, but the "
             "profile doesn't use them: it couldn't be pointed at them. "
             'Read-only file system. Fix that, then run this command again.'

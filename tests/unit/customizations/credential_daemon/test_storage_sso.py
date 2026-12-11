@@ -559,7 +559,7 @@ SESSION_PROFILES = [
             ),
         },
         'dev',
-        {'eligible': ('dev',), 'refused_pointed': ('bad',)},
+        {'eligible': ('dev',), 'refused_named': ('bad',)},
         id='a pointed profile whose pair the daemon refuses still moves',
     ),
     pytest.param(

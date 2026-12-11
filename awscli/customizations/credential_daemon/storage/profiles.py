@@ -164,7 +164,7 @@ def sso_session_profiles(
     credential_name = group.credential_name()
     eligible = []
     in_daemon = []
-    refused_pointed = []
+    refused_named = []
     signer_replaces = None
     token_readers = []
     kept_on_files = []
@@ -196,7 +196,7 @@ def sso_session_profiles(
         if not _has_role_pair(config):
             # The daemon refuses its pair, so it gets no daemon setting.
             if daemon_setting.name == credential_name:
-                refused_pointed.append(name)
+                refused_named.append(name)
             continue
         if daemon_setting.name is None:
             eligible.append(name)
@@ -211,7 +211,7 @@ def sso_session_profiles(
     return SSOSessionProfiles(
         eligible=tuple(eligible),
         in_daemon=tuple(in_daemon),
-        refused_pointed=tuple(refused_pointed),
+        refused_named=tuple(refused_named),
         signer_replaces=signer_replaces,
         token_readers=tuple(token_readers),
         kept_on_files=tuple(kept_on_files),

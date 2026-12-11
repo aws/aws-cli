@@ -257,14 +257,14 @@ SSO_DECISIONS = [
         'credential_storage = file\n',
         {},
         (CredentialLocation.FILE, StorageDecisionSource.SAVED),
-        id='a saved answer wins over the pointers',
+        id='a saved answer wins over the daemon settings',
     ),
     pytest.param(
         'credential_daemon = sso.acme\n',
         '',
         {'AWS_CREDENTIAL_STORAGE': 'file'},
         (CredentialLocation.FILE, StorageDecisionSource.ENV),
-        id='the variable wins over the pointers',
+        id='the variable wins over the daemon settings',
     ),
     pytest.param(
         '',
@@ -431,7 +431,7 @@ SESSION_PROFILES = [
         },
         'dev',
         {'eligible': ('dev', 'prod'), 'in_daemon': ('dev',)},
-        id='one already points at the group',
+        id="one already has the group's daemon setting",
     ),
     pytest.param(
         {
@@ -470,7 +470,7 @@ SESSION_PROFILES = [
         {'admin': ADMIN},
         'admin',
         {},
-        id='no profile can get a pointer',
+        id='no profile can get a daemon setting',
     ),
     pytest.param(
         {
@@ -509,13 +509,13 @@ SESSION_PROFILES = [
         },
         'dev',
         {'eligible': ('prod',), 'broken_signer': ('dev', 'my keys')},
-        id='a signer whose pointer is not a name gets a note, no pointer',
+        id='a signer whose daemon setting is not a name gets a note, no setting',
     ),
     pytest.param(
         {'dev': acme_profile(), 'admin': {**ADMIN, 'credential_daemon': 'x'}},
         'admin',
         {'eligible': ('dev',)},
-        id="a role-less signer's pointer is ignored, as tools ignore it",
+        id="a role-less signer's daemon setting is ignored, as tools do",
     ),
     pytest.param(
         {
@@ -526,7 +526,7 @@ SESSION_PROFILES = [
         },
         'both',
         {'eligible': ('dev',), 'broken_signer': ('both', 'x')},
-        id='a pointer next to role_arn, which tools refuse, gets the note',
+        id='a daemon setting next to role_arn, which tools refuse, gets the note',
     ),
     pytest.param(
         {
@@ -539,7 +539,7 @@ SESSION_PROFILES = [
         },
         'dev',
         {'eligible': ('dev',)},
-        id='a pointer on a profile without both an account and a role is '
+        id='a daemon setting on a profile without both an account and a role is '
         'left alone',
     ),
     pytest.param(
@@ -549,7 +549,7 @@ SESSION_PROFILES = [
         },
         'dev',
         {'eligible': ('dev',)},
-        id="a profile whose pointer is not a name is left out quietly",
+        id="a profile whose daemon setting is not a name is left out quietly",
     ),
     pytest.param(
         {
@@ -560,7 +560,7 @@ SESSION_PROFILES = [
         },
         'dev',
         {'eligible': ('dev',), 'refused_named': ('bad',)},
-        id='a pointed profile whose pair the daemon refuses still moves',
+        id='a named profile whose pair the daemon refuses still moves',
     ),
     pytest.param(
         {'dev': acme_profile(), 'prod': acme_profile()},
@@ -634,7 +634,7 @@ def test_another_profile_in_the_daemon_decides_for_the_group(files):
         assert (decision.storage, decision.source) == expected
 
 
-def test_a_pointed_profile_the_daemon_refuses_doesnt_decide(files):
+def test_a_named_profile_the_daemon_refuses_doesnt_decide(files):
     session = session_for(
         files,
         config_text() + '[profile bad]\nsso_session = acme\n'
@@ -645,7 +645,7 @@ def test_a_pointed_profile_the_daemon_refuses_doesnt_decide(files):
     assert (decision.storage, decision.source) == (None, None)
 
 
-def test_a_pointer_to_another_credential_doesnt_decide(files):
+def test_a_daemon_setting_for_another_credential_doesnt_decide(files):
     session = session_for(
         files,
         config_text(dev='credential_daemon = login.dev\n')
@@ -986,7 +986,9 @@ def test_the_token_reader_signing_in_gets_the_token_reader_row(files):
         )
 
 
-def test_a_token_reader_signer_with_a_broken_pointer_gets_the_note(files):
+def test_a_token_reader_signer_with_a_broken_daemon_setting_gets_the_note(
+    files,
+):
     session = session_for(
         files,
         config_text() + CI_ON_ACME + 'credential_daemon = my keys\n',
@@ -1190,7 +1192,9 @@ class TestAddsProfile:
         new = with_new_profile(target, session.full_config, 'prod', ON_ACME)
         assert new.session_profiles.in_daemon == ('dev',)
 
-    def test_with_new_profile_gives_a_role_arn_profile_no_pointer(self, files):
+    def test_with_new_profile_gives_a_role_arn_profile_no_daemon_setting(
+        self, files
+    ):
         session = session_for(files, config_text())
         target = read_target(
             session, None, {}, SSO, sso_session='acme', adds_profile=True

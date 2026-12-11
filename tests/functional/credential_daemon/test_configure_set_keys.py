@@ -102,11 +102,11 @@ class TestRefusedForAProfileInTheDaemon:
             args = ['default.aws_access_key_id', 'AKIA']
         assert_refused(home, capsys, args, profile, name='default')
 
-    def test_pointer_in_the_credentials_file(self, home, capsys):
+    def test_daemon_setting_in_the_credentials_file(self, home, capsys):
         (home / 'credentials').write_text('[dev]\ncredential_daemon = k.d\n')
         assert_refused(home, capsys, ['aws_session_token', 'token'])
 
-    def test_saved_storage_daemon_without_a_pointer(self, home, capsys):
+    def test_saved_storage_daemon_without_a_daemon_setting(self, home, capsys):
         (home / 'config').write_text(
             '[profile dev]\ncredential_storage = daemon\n'
         )
@@ -154,7 +154,7 @@ class TestRefusedForAProfileInTheDaemon:
         assert 'Invalid value "deamon" for AWS_CREDENTIAL_STORAGE' in err
         assert files(home) == before
 
-    def test_pointer_wins_over_an_invalid_variable(
+    def test_daemon_setting_wins_over_an_invalid_variable(
         self, home, capsys, monkeypatch
     ):
         (home / 'config').write_text(
@@ -163,7 +163,9 @@ class TestRefusedForAProfileInTheDaemon:
         monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'deamon')
         assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'])
 
-    def test_pointer_wins_over_storage_file(self, home, capsys, monkeypatch):
+    def test_daemon_setting_wins_over_storage_file(
+        self, home, capsys, monkeypatch
+    ):
         (home / 'config').write_text(
             DAEMON_SETTING + 'credential_storage = file\n'
         )
@@ -188,7 +190,9 @@ class TestRefusedForAProfileInTheDaemon:
             ),
         ],
     )
-    def test_a_pointer_tools_refuse(self, home, capsys, config, message):
+    def test_a_daemon_setting_tools_refuse(
+        self, home, capsys, config, message
+    ):
         # Refused even with credential_storage = file, with the error every
         # tool gives for the daemon setting: keys in the files wouldn't be used
         # either, and aws configure fails on it the same way.
@@ -314,7 +318,7 @@ class TestTemporaryKeysGoToFiles:
         assert files(home)[1] == f'[{profile}]\n{key} = AKIA\n'
 
     @pytest.mark.parametrize('key', ['aws_session_token', 'aws_access_key_id'])
-    def test_a_pointer_is_still_refused(self, home, capsys, key):
+    def test_a_daemon_setting_is_still_refused(self, home, capsys, key):
         (home / 'config').write_text(DAEMON_SETTING)
         (home / 'credentials').write_text('[dev]\naws_session_token = tok\n')
         assert_refused(home, capsys, [key, 'tok'])
@@ -361,7 +365,9 @@ class TestWrittenAsBefore:
         monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'deamon')
         assert_written(home, capsys, ['aws_access_key_id', 'AKIA'])
 
-    def test_variable_file_without_a_pointer(self, home, capsys, monkeypatch):
+    def test_variable_file_without_a_daemon_setting(
+        self, home, capsys, monkeypatch
+    ):
         (home / 'config').write_text(
             '[profile dev]\ncredential_storage = daemon\n'
         )

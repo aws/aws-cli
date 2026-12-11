@@ -392,7 +392,7 @@ class TestLines:
             ),
         ],
     )
-    def test_pointed_line(self, names, line):
+    def test_daemon_setting_line(self, names, line):
         assert lines.daemon_setting_line(names) == line
 
     def test_saved_line_names_the_session(self):
@@ -604,7 +604,7 @@ class TestPlan:
             self.refuse = refuse
             yield
 
-    def test_a_yes_saves_the_answer_and_points_every_profile(self):
+    def test_a_yes_saves_the_answer_and_sets_every_daemon_setting(self):
         writes = flow().plan(choice())
         assert writes.sections == {
             ACME_SECTION: {'credential_storage': 'daemon'},
@@ -624,7 +624,7 @@ class TestPlan:
         }
         assert writes.after == []
 
-    def test_profiles_already_pointed_get_no_write(self):
+    def test_named_profiles_get_no_write(self):
         writes = flow().plan(choice(new_answer=False, in_daemon=('dev',)))
         assert list(writes.sections) == [
             ConfigSection(ConfigSectionKind.PROFILE, 'prod')
@@ -679,7 +679,7 @@ class TestPlan:
             assert writes.sections == {}
             assert writes.changed == []
 
-    def test_a_move_out_removes_the_pointers(self):
+    def test_a_move_out_removes_the_daemon_settings(self):
         writes = flow().plan(
             choice(
                 storage=CredentialLocation.FILE,
@@ -694,7 +694,7 @@ class TestPlan:
         }
         assert [type(step) for step in writes.after] == [MoveToFiles]
 
-    def test_a_move_out_needs_a_pointed_profile(self):
+    def test_a_move_out_needs_a_named_profile(self):
         writes = flow().plan(
             choice(storage=CredentialLocation.FILE, new_answer=False)
         )

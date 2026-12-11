@@ -48,8 +48,8 @@ def writer():
     return mock.Mock()
 
 
-class TestStoreThenPoint:
-    def test_a_store_sends_then_points(self, store, writer):
+class TestStoreThenSet:
+    def test_a_store_sends_then_sets_the_daemon_setting(self, store, writer):
         applied = store_then_set(
             store, writer, facts('us-west-2'), Store('keys.dev'), PAIR
         )
@@ -70,7 +70,7 @@ class TestStoreThenPoint:
             'keys.dev', KEY_ID, SECRET, None, None
         )
 
-    def test_a_replace_writes_no_pointer(self, store, writer):
+    def test_a_replace_writes_no_daemon_setting(self, store, writer):
         applied = store_then_set(
             store, writer, facts(), Replace('keys.dev', 'arn:d'), PAIR
         )
@@ -96,7 +96,7 @@ class TestStoreThenPoint:
         assert applied == Applied(Step.STORE, failed)
         writer.update_config.assert_not_called()
 
-    def test_a_failed_pointer_write_is_named(self, store, writer):
+    def test_a_failed_daemon_setting_write_is_named(self, store, writer):
         failed = PermissionError('read-only')
         writer.update_config.side_effect = failed
         applied = store_then_set(

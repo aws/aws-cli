@@ -221,7 +221,7 @@ def seed_acme(fake, tags=None, status=None):
 
 
 class TestFirstSignIn:
-    def test_yes_stores_the_session_and_points_every_profile(
+    def test_yes_stores_the_session_and_sets_every_daemon_setting(
         self, fake, aws_dir, browser, file_login, capsys
     ):
         write_config(aws_dir, DEV, PROD, ACME)
@@ -816,7 +816,7 @@ class TestVanityStartUrl:
 
 
 class TestSessionTarget:
-    def test_sso_session_lists_and_points_every_profile(
+    def test_sso_session_lists_and_sets_every_daemon_setting(
         self, fake, aws_dir, browser, file_login, capsys
     ):
         write_config(aws_dir, DEV, PROD, ACME)
@@ -831,7 +831,7 @@ class TestSessionTarget:
 
 
 class TestSessionProfiles:
-    def test_a_role_arn_profile_follows_the_session_and_gets_no_pointer(
+    def test_a_role_arn_profile_follows_the_session_and_gets_no_daemon_setting(
         self, fake, aws_dir, browser, file_login, capsys
     ):
         write_config(aws_dir, DEV, ADMIN, ACME)
@@ -852,7 +852,7 @@ class TestSessionProfiles:
             capsys.readouterr().out
         )
 
-    def test_a_malformed_pair_is_neither_asked_about_nor_pointed(
+    def test_a_malformed_pair_gets_no_question_and_no_daemon_setting(
         self, fake, aws_dir, browser, file_login
     ):
         write_config(aws_dir, DEV, PROD.replace('222222222222', '2222'), ACME)
@@ -910,7 +910,7 @@ class TestSessionProfiles:
         ]
         assert "Signed out" not in capsys.readouterr().out
 
-    def test_a_broken_pointer_on_the_signer_gets_a_note(
+    def test_a_broken_daemon_setting_on_the_signer_gets_a_note(
         self, fake, aws_dir, browser, file_login, capsys
     ):
         write_config(
@@ -967,7 +967,7 @@ class TestSectionsAsWritten:
         'header, name',
         [('[profile "my p"]', 'my p'), ('[profile default]', 'default')],
     )
-    def test_a_session_profile_is_pointed_in_place(
+    def test_a_session_profile_gets_its_daemon_setting_in_place(
         self, fake, aws_dir, browser, file_login, header, name
     ):
         other = (
@@ -1135,7 +1135,7 @@ class TestAnotherKind:
 
 
 class TestLeftoverCredentialProcess:
-    def test_a_pointed_profile_with_credential_process_gets_a_warning(
+    def test_a_named_profile_with_credential_process_gets_a_warning(
         self, fake, aws_dir, browser, file_login, capsys
     ):
         write_config(
@@ -1152,7 +1152,7 @@ class TestLeftoverCredentialProcess:
 
 
 class TestCredentialsFile:
-    def test_a_pointer_in_the_credentials_file_is_kept(
+    def test_a_daemon_setting_in_the_credentials_file_is_kept(
         self, fake, aws_dir, browser, file_login
     ):
         write_config(aws_dir, DEV, PROD, ACME, 'credential_storage = daemon\n')
@@ -1205,7 +1205,7 @@ class TestFailedWrite:
         assert ' now get' not in captured.out
         assert 'Saved' not in captured.out
 
-    def test_a_written_pointer_keeps_the_new_credential(
+    def test_a_written_daemon_setting_keeps_the_new_credential(
         self, fake, aws_dir, browser, file_login, capsys
     ):
         write_config(aws_dir, DEV, PROD, ACME)
@@ -1646,7 +1646,7 @@ class TestLegacyGroups:
         assert read_config(aws_dir) == before
         assert 'Changed credential_storage' not in capsys.readouterr().out
 
-    def test_a_failed_write_leaves_the_pointer_for_the_next_sign_in(
+    def test_a_failed_write_leaves_the_daemon_setting_for_the_next_sign_in(
         self, fake, aws_dir, browser, file_login, capsys
     ):
         fake.seed(LEGACY_NAME, kind=KIND_SSO, principal=None, tags=CLI_TAGS)
@@ -1963,7 +1963,7 @@ class TestScopes:
         assert rc == 0
         file_login.assert_called_once()
 
-    def test_profiles_already_pointed_are_moved_out(
+    def test_named_profiles_are_moved_out(
         self, fake, aws_dir, file_login, capsys
     ):
         assert_moved_out_for_good(fake, aws_dir, file_login, capsys, SCOPES)
@@ -2063,7 +2063,7 @@ class TestTokenReader:
         assert (SCOPES_NOTE + SCOPES_READER_CHANGED) in out
         assert TOKEN_READER_NOTE not in out
 
-    def test_profiles_already_pointed_are_moved_out(
+    def test_named_profiles_are_moved_out(
         self, fake, aws_dir, file_login, capsys
     ):
         assert_moved_out_for_good(fake, aws_dir, file_login, capsys, None)
@@ -2135,7 +2135,7 @@ class TestTokenReader:
 
 class TestMoveToFiles:
     @pytest.fixture
-    def pointed(self, fake, aws_dir):
+    def in_daemon(self, fake, aws_dir):
         fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
         write_config(
             aws_dir,
@@ -2147,7 +2147,7 @@ class TestMoveToFiles:
         )
 
     def test_a_saved_file_moves_the_session_out(
-        self, fake, aws_dir, pointed, file_login, capsys
+        self, fake, aws_dir, in_daemon, file_login, capsys
     ):
         with open(aws_dir / 'config', 'a') as f:
             f.write('credential_storage = file\n')
@@ -2159,7 +2159,7 @@ class TestMoveToFiles:
         assert MOVED_OUT in capsys.readouterr().out
 
     def test_the_variable_moves_it_out_for_good(
-        self, fake, aws_dir, pointed, file_login, capsys
+        self, fake, aws_dir, in_daemon, file_login, capsys
     ):
         _, rc = sso_login(
             fake, tty=False, environ={'AWS_CREDENTIAL_STORAGE': 'file'}
@@ -2170,7 +2170,7 @@ class TestMoveToFiles:
         assert 'credential_storage' not in config
         assert MOVED_OUT in capsys.readouterr().out
 
-    def test_a_pointed_profile_with_a_malformed_pair_moves_out_too(
+    def test_a_named_profile_with_a_malformed_pair_moves_out_too(
         self, fake, aws_dir, file_login, capsys
     ):
         fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
@@ -2216,7 +2216,7 @@ class TestMoveToFiles:
         assert 'without an account or role' not in err
 
     def test_a_credential_another_profile_names_is_kept(
-        self, fake, aws_dir, pointed, file_login, capsys
+        self, fake, aws_dir, in_daemon, file_login, capsys
     ):
         with open(aws_dir / 'config', 'a') as f:
             f.write(
@@ -2239,7 +2239,7 @@ class TestMoveToFiles:
         assert 'Moved' not in out
 
     def test_a_stopped_daemon_exits_1_and_names_the_credential(
-        self, fake, aws_dir, pointed, file_login, sock_dir, capsys
+        self, fake, aws_dir, in_daemon, file_login, sock_dir, capsys
     ):
         with open(aws_dir / 'config', 'a') as f:
             f.write('credential_storage = file\n')
@@ -2262,7 +2262,7 @@ class TestMoveToFiles:
         assert "'aws sso logout' to sign it out." in err
 
     def test_no_daemon_here_is_a_note(
-        self, fake, aws_dir, pointed, file_login, sock_dir, capsys
+        self, fake, aws_dir, in_daemon, file_login, sock_dir, capsys
     ):
         with open(aws_dir / 'config', 'a') as f:
             f.write('credential_storage = file\n')
@@ -2287,7 +2287,7 @@ class TestMoveToFiles:
         assert "clear credential 'sso.acme' there." in err
 
     def test_sso_that_didnt_end_the_session_warns(
-        self, fake, aws_dir, pointed, file_login, capsys
+        self, fake, aws_dir, in_daemon, file_login, capsys
     ):
         with open(aws_dir / 'config', 'a') as f:
             f.write('credential_storage = file\n')
@@ -2366,7 +2366,7 @@ class TestMoveToFiles:
         )
         assert 'Moved' not in out
 
-    def test_a_pointer_tools_ignore_doesnt_keep_it(
+    def test_a_daemon_setting_tools_ignore_doesnt_keep_it(
         self, fake, aws_dir, file_login, capsys
     ):
         fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
@@ -2384,7 +2384,7 @@ class TestMoveToFiles:
         assert 'Kept credential' not in capsys.readouterr().err
 
     def test_where_the_daemon_doesnt_run_it_warns(
-        self, fake, aws_dir, pointed, file_login, capsys
+        self, fake, aws_dir, in_daemon, file_login, capsys
     ):
         printed_before = []
         with open(aws_dir / 'config', 'a') as f:
@@ -2413,7 +2413,7 @@ class TestMoveToFiles:
         )
 
     def test_a_failed_write_is_finished_by_the_next_sign_in(
-        self, fake, aws_dir, pointed, file_login, capsys
+        self, fake, aws_dir, in_daemon, file_login, capsys
     ):
         with open(aws_dir / 'config', 'a') as f:
             f.write('credential_storage = file\n')
@@ -2518,7 +2518,7 @@ class TestMoveToDaemon:
         assert MOVED_IN in out
         assert out.index(DAEMON_LINE) < out.index(MOVED_IN)
 
-    def test_a_saved_daemon_with_pointers_deletes_them_too(
+    def test_a_saved_daemon_with_daemon_settings_deletes_them_too(
         self, fake, aws_dir, browser, files, capsys
     ):
         fake.seed('sso.acme', kind=KIND_SSO, principal=None).provider = {
@@ -2907,7 +2907,7 @@ class TestReplaceAnotherCredential:
         assert 'credential_daemon = login.dev' not in read_config(aws_dir)
         assert fake.credential('login.dev').status == NO_SESSION
 
-    def test_a_no_removes_the_pointer_and_keeps_the_old_credential(
+    def test_a_no_removes_the_daemon_setting_and_keeps_the_old_credential(
         self, fake, aws_dir, browser, file_login, capsys
     ):
         # login.dev isn't signed out: the customer said no.
@@ -2986,7 +2986,7 @@ class TestReplaceAnotherCredential:
         return ask, rc, seen
 
     @pytest.mark.parametrize('how', ['stopped', 'port'])
-    def test_not_asked_a_yes_removes_the_pointer(
+    def test_not_asked_a_yes_removes_the_daemon_setting(
         self, fake, aws_dir, capsys, how
     ):
         self.seed_login_dev(fake)
@@ -3004,7 +3004,7 @@ class TestReplaceAnotherCredential:
         assert 'warning:' not in captured.err
 
     @pytest.mark.parametrize('how', ['stopped', 'port'])
-    def test_not_asked_a_no_keeps_the_pointer(
+    def test_not_asked_a_no_keeps_the_daemon_setting(
         self, fake, aws_dir, capsys, how
     ):
         self.seed_login_dev(fake)
@@ -3091,7 +3091,7 @@ class TestReplaceAnotherCredential:
         assert 'credential_daemon' not in read_config(aws_dir)
         assert REMOVED_DAEMON_SETTING in capsys.readouterr().out
 
-    def test_a_pointer_in_the_credentials_file_is_refused_on_a_no(
+    def test_a_daemon_setting_in_the_credentials_file_is_refused_on_a_no(
         self, fake, aws_dir, browser, file_login
     ):
         from awscli.customizations.credential_daemon.storage.profiles import (
@@ -3110,7 +3110,7 @@ class TestReplaceAnotherCredential:
         assert read_config(aws_dir) == before
         assert fake.credential('login.dev').status == ACTIVE
 
-    def test_a_no_keeps_another_profiles_pointer(
+    def test_a_no_keeps_another_profiles_daemon_setting(
         self, fake, aws_dir, browser, file_login, capsys
     ):
         # dev2 still names login.dev, which stays signed in.
@@ -3133,7 +3133,7 @@ class TestReplaceAnotherCredential:
         assert fake.credential('login.dev').status == ACTIVE
         assert capsys.readouterr().out.count(REMOVED_DAEMON_SETTING) == 1
 
-    def test_files_with_the_sessions_own_pointer_move_it_out(
+    def test_files_with_the_sessions_own_daemon_setting_move_it_out(
         self, fake, aws_dir, browser, file_login, capsys
     ):
         fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
@@ -3266,7 +3266,7 @@ class TestReplaceAnotherCredential:
         assert rc == 0
         assert fake.credential('login.dev').status == NO_SESSION
 
-    def test_a_pointer_in_the_credentials_file_is_refused_first(
+    def test_a_daemon_setting_in_the_credentials_file_is_refused_first(
         self, fake, aws_dir, browser, file_login
     ):
         from awscli.customizations.credential_daemon.storage.profiles import (
@@ -3471,7 +3471,9 @@ class TestForcedFilesReplaceAnotherCredential:
         return ask, rc, seen
 
     @pytest.mark.parametrize('case', list(FORCED_FILES))
-    def test_a_yes_removes_the_pointer(self, fake, aws_dir, capsys, case):
+    def test_a_yes_removes_the_daemon_setting(
+        self, fake, aws_dir, capsys, case
+    ):
         signer, old = self.seed_case(fake, aws_dir, case)
         _, _, question, removed, _, _ = FORCED_FILES[case][1:]
         ask, rc, seen = self.sign_in(fake, signer, capsys, answer=True)
@@ -3488,7 +3490,7 @@ class TestForcedFilesReplaceAnotherCredential:
         assert 'warning:' not in captured.err
 
     @pytest.mark.parametrize('case', list(FORCED_FILES))
-    def test_a_no_keeps_the_pointer(self, fake, aws_dir, capsys, case):
+    def test_a_no_keeps_the_daemon_setting(self, fake, aws_dir, capsys, case):
         signer, old = self.seed_case(fake, aws_dir, case)
         _, _, question, _, kept, _ = FORCED_FILES[case][1:]
         before = read_config(aws_dir)
@@ -3619,7 +3621,7 @@ class TestForcedFilesReplaceSavedAnswers:
         fake.seed('login.dev', kind=KIND_LOGIN, tags=CLI_TAGS)
         write_config(aws_dir, DEV_ON_LOGIN, ACME, SCOPES, *configs)
 
-    def test_a_no_with_a_saved_daemon_keeps_the_pointer_and_saves_file(
+    def test_a_no_with_a_saved_daemon_keeps_the_daemon_setting_and_saves_file(
         self, fake, aws_dir, file_login, capsys
     ):
         # The session's daemon still changes to file; only dev's daemon

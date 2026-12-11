@@ -1711,7 +1711,7 @@ class TestRefuseShadowedWrite:
         # The same value isn't refused.
         refuse_shadowed_write(session, 'dev', {'credential_storage': 'file'})
 
-    def test_an_answer_and_a_removed_pointer_are_checked_together(
+    def test_an_answer_and_a_removed_daemon_setting_are_checked_together(
         self, tmp_path
     ):
         # A move back to files: the new no and the removed credential_daemon

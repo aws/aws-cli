@@ -736,7 +736,7 @@ class TestInterrupted:
         assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
 
     @skip_if_root('root writes read-only files')
-    def test_a_failed_pointer_write_says_the_keys_are_stored(
+    def test_a_failed_daemon_setting_write_says_the_keys_are_stored(
         self, fake, home, capsys
     ):
         config = '[profile dev]\ncredential_storage = daemon\n'
@@ -1053,12 +1053,14 @@ class TestRefused:
         assert read(home, 'config') == config
         assert read(home, 'credentials') == credentials
 
-    def test_a_broken_pointer_names_the_value(self, fake, home, capsys):
+    def test_a_broken_daemon_setting_names_the_value(self, fake, home, capsys):
         write(home, 'config', '[profile dev]\ncredential_daemon = my keys\n')
         run = configure(fake, capsys, **new_pair())
         assert 'my keys' in run.err
 
-    def test_a_pointer_next_to_role_arn_names_both(self, fake, home, capsys):
+    def test_a_daemon_setting_next_to_role_arn_names_both(
+        self, fake, home, capsys
+    ):
         write(
             home,
             'config',

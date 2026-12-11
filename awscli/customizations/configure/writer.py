@@ -194,10 +194,9 @@ class ConfigFileWriter:
         # Raises OptionsNotRemovedError when the line edits of
         # _update_section_contents wouldn't remove ``names`` from the
         # section as a config parser reads it.
-        try:
-            start = self._find_section_start(contents, section_name)
-        except SectionNotFoundError:
-            raise OptionsNotRemovedError(section_name) from None
+        start = self.find_section(contents, section_name)
+        if start is None:
+            raise OptionsNotRemovedError(section_name)
         line = contents[start]
         # The header as the parser reads it: up to the last ], so [dev]]
         # is 'dev]', where SECTION_REGEX stops at the first. And an
@@ -302,7 +301,13 @@ class ConfigFileWriter:
             )
             f.write(''.join(contents))
 
-    def _find_section_start(self, contents, section_name):
+    def find_section(self, contents, section_name):
+        """Return the index of the header line for ``section_name``.
+
+        ``contents`` is a list of the file's lines. When several headers
+        name the section, this is the one botocore reads. Returns None
+        when the section isn't in ``contents``.
+        """
         typed_section = self._split_typed_section(section_name)
         section_start = None
         for i in range(len(contents)):
@@ -322,8 +327,6 @@ class ConfigFileWriter:
                 # [profile 'my dev'], botocore uses the last one, so
                 # update that one.
                 section_start = i
-        if section_start is None:
-            raise SectionNotFoundError(section_name)
         return section_start
 
     def _update_section_contents(self, contents, section_name, new_values):
@@ -331,9 +334,9 @@ class ConfigFileWriter:
         # This will be the value of i.
         new_values = new_values.copy()
         # ``contents`` is a list of file line contents.
-        section_start_line_num = self._find_section_start(
-            contents, section_name
-        )
+        section_start_line_num = self.find_section(contents, section_name)
+        if section_start_line_num is None:
+            raise SectionNotFoundError(section_name)
         # If we get here, then we've found the section.  We now need
         # to figure out if we're updating a value or adding a new value.
         # There's 2 cases.  Either we're setting a normal scalar value
@@ -388,7 +391,7 @@ class ConfigFileWriter:
             )
 
     def _remove_section_if_empty(self, contents, section_name):
-        start = self._find_section_start(contents, section_name)
+        start = self.find_section(contents, section_name)
         for entry in contents[start + 1 :]:
             if self.SECTION_REGEX.search(entry) is not None:
                 break

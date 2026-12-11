@@ -345,6 +345,27 @@ class TestConfigFileWriter(unittest.TestCase):
             'foo = 2\n',
         )
 
+    def test_find_section_returns_header_index(self):
+        contents = ['[default]\n', 'foo = 1\n', '[profile "my dev"]\n']
+        self.assertEqual(
+            self.writer.find_section(contents, "profile 'my dev'"), 2
+        )
+
+    def test_find_section_returns_last_header_for_same_profile(self):
+        contents = [
+            '[profile "my dev"]\n',
+            'foo = 1\n',
+            "[profile 'my dev']\n",
+            'foo = 2\n',
+        ]
+        self.assertEqual(
+            self.writer.find_section(contents, "profile 'my dev'"), 2
+        )
+
+    def test_find_section_returns_none_when_missing(self):
+        contents = ['[default]\n', 'foo = 1\n']
+        self.assertIsNone(self.writer.find_section(contents, 'profile dev'))
+
     def test_typed_section_matches_header_with_trailing_comment(self):
         original = '[profile "my dev"] ; comment\n' 'foo = 1\n'
         self.assert_update_config(

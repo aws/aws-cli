@@ -140,7 +140,9 @@ class TestNothingTyped:
 
 class TestBrokenDaemonSetting:
     @pytest.mark.parametrize('typed', [PAIR, TEMP, ONE_KEY])
-    def test_a_broken_pointer_refuses_with_the_config_error(self, typed):
+    def test_a_broken_daemon_setting_refuses_with_the_config_error(
+        self, typed
+    ):
         decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(
             facts({'credential_daemon': 'my keys'}), typed, decision_of
@@ -151,7 +153,7 @@ class TestBrokenDaemonSetting:
         assert 'my keys' in message
         assert decision_of.contexts == []
 
-    def test_a_pointer_next_to_role_arn_refuses(self):
+    def test_a_daemon_setting_next_to_role_arn_refuses(self):
         action = decide(
             facts({'credential_daemon': 'keys.ci', 'role_arn': 'arn'}),
             PAIR,
@@ -337,7 +339,7 @@ class TestValidDaemonSetting:
         )
         assert action == Refuse(KeysErrorCode.BOTH_KEYS, ('ci',))
 
-    def test_an_sso_profile_without_a_role_ignores_its_pointer(self):
+    def test_an_sso_profile_without_a_role_ignores_its_daemon_setting(self):
         # Tools skip credential_daemon for it, so the storage decides.
         decision_of = DecisionOf(CredentialLocation.FILE)
         action = decide(
@@ -664,20 +666,20 @@ def expected_row(daemon_setting, other, headers, kind, storage):
     if kind == 'none':
         return 'nothing typed', Upstream
     if daemon_setting == 'broken':
-        return 'broken pointer', Refuse
+        return 'broken daemon setting', Refuse
     if daemon_setting == 'none' and other != 'none':
         return 'other source', Upstream
     if headers > 1:
         return 'two sections', Upstream
     if daemon_setting == 'valid' and storage is not CredentialLocation.DAEMON:
-        return 'storage: files, pointer', {
+        return 'storage: files, daemon setting', {
             'pair': ToFiles,
             'temp': ToFiles,
             'one_key': Refuse,
         }[kind]
     if daemon_setting == 'valid':
         # The fake has no keys.ci, so a pair stores it.
-        return f'storage: daemon, pointer, {kind}', {
+        return f'storage: daemon, daemon setting, {kind}', {
             'pair': Replace,
             'temp': Refuse,
             'one_key': Refuse,

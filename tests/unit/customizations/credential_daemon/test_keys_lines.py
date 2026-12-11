@@ -188,7 +188,7 @@ class TestKeysError:
             'both the access key ID and the secret access key.'
         )
 
-    def test_broken_pointer_is_the_config_error(self):
+    def test_broken_daemon_setting_is_the_config_error(self):
         refusal = Refuse(KeysErrorCode.BROKEN_DAEMON_SETTING, ('Bad name.',))
         assert keys_error(refusal, 'dev') == 'Bad name.'
 
@@ -262,7 +262,7 @@ class TestImportMessages:
             'run this command again with a CSV of only the rows not imported.'
         )
 
-    def test_stopped_at_the_pointer_write(self):
+    def test_stopped_at_the_daemon_setting_write(self):
         assert keys_import_daemon_setting_not_set(
             OSError('Read-only file system'), 'dev', ['qa'], ['dev', 'ci']
         ) == (
@@ -274,7 +274,7 @@ class TestImportMessages:
             'the rows not imported.'
         )
 
-    def test_not_pointed_after_aws_configure_stored_them(self):
+    def test_daemon_setting_not_set_after_aws_configure_stored_them(self):
         assert keys_daemon_setting_not_set(
             OSError('Read-only file system'), 'dev'
         ) == (

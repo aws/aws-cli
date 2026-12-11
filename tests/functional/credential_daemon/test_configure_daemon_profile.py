@@ -807,7 +807,7 @@ class TestMoveBackToFiles:
         assert 'credential_daemon' not in read(home, 'config')
         assert fake.credential('keys.default') is None
 
-    def test_a_credentials_file_pointer_is_refused_first(
+    def test_a_credentials_file_daemon_setting_is_refused_first(
         self, fake, home, capsys
     ):
         write(home, 'config', '[profile dev]\ncredential_storage = file\n')
@@ -851,7 +851,7 @@ class TestMoveBackToFiles:
             ),
         ],
     )
-    def test_a_pointer_the_write_leaves_keeps_the_credential(
+    def test_a_daemon_setting_the_write_leaves_keeps_the_credential(
         self, fake, home, capsys, config
     ):
         write(home, 'config', config)
@@ -867,7 +867,7 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
-    def test_a_refused_pointer_the_write_leaves_keeps_the_credential(
+    def test_a_refused_daemon_setting_the_write_leaves_keeps_the_credential(
         self, fake, home, capsys
     ):
         # Such as credential_daemon = keys.dev next to a role_arn written by

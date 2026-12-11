@@ -338,7 +338,7 @@ class TestRefused:
             ('profile default', 'default', 'default'),
         ],
     )
-    def test_a_pointer_in_a_section_aws_configure_does_not_write(
+    def test_a_daemon_setting_in_a_section_aws_configure_does_not_write(
         self, fake, home, capsys, header, user, target
     ):
         # Refused as aws configure refuses it, so the next aws configure
@@ -612,7 +612,9 @@ class TestStopped:
         assert read(home, 'credentials') == ''
 
     @skip_if_root('root writes read-only files')
-    def test_a_failed_pointer_write_names_the_step(self, fake, home, capsys):
+    def test_a_failed_daemon_setting_write_names_the_step(
+        self, fake, home, capsys
+    ):
         write(home, 'config', '[profile dev]\ncredential_storage = daemon\n')
         (home / 'config').chmod(0o400)
         try:
@@ -904,7 +906,7 @@ class TestMoveBackChecks:
         )
         assert fake.credential('keys.dev') is None
 
-    def test_a_pointer_the_write_leaves_keeps_the_shared_credential(
+    def test_a_daemon_setting_the_write_leaves_keeps_the_shared_credential(
         self, fake, home, capsys
     ):
         # The writer matches key names in lowercase only, so dev's daemon
@@ -921,7 +923,7 @@ class TestMoveBackChecks:
         assert fake.credential('keys.dev') is not None
         assert "profile 'dev' still uses it" in run.err
 
-    def test_the_default_profiles_own_section_loses_the_pointer(
+    def test_the_default_profiles_own_section_loses_the_daemon_setting(
         self, fake, home, capsys
     ):
         fake.seed('keys.default', kind=KIND_IAM_USER, tags=CLI_TAGS)

@@ -239,7 +239,7 @@ class TestDaemonSetting:
     def test_a_profile_in_neither_file(self):
         assert KeyFacts('ci').daemon_setting == CredentialDaemonSetting(False)
 
-    def test_the_config_files_pointer(self):
+    def test_the_config_files_daemon_setting(self):
         facts = KeyFacts('ci', config={'credential_daemon': 'keys.ci'})
         assert facts.daemon_setting == CredentialDaemonSetting(
             present=True, name='keys.ci'
@@ -253,7 +253,7 @@ class TestDaemonSetting:
         )
         assert facts.daemon_setting.name == 'keys.other'
 
-    def test_a_pointer_next_to_role_arn_is_broken(self):
+    def test_a_daemon_setting_next_to_role_arn_is_broken(self):
         facts = KeyFacts(
             'ci',
             config={'credential_daemon': 'keys.ci', 'role_arn': 'arn'},
@@ -432,7 +432,7 @@ class TestRead:
             '[profile nobody]\nsource_profile = ci\n'
             '[profile web]\nrole_arn = a\nsource_profile = ci\n'
             'web_identity_token_file = /t\n'
-            '[profile pointer]\nrole_arn = a\nsource_profile = ci\n'
+            '[profile daemon]\nrole_arn = a\nsource_profile = ci\n'
             'credential_daemon = x\n'
             '[profile both]\nrole_arn = a\nsource_profile = ci\n'
             'credential_source = Environment\n'

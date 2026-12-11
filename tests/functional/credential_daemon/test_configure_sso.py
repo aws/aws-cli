@@ -226,7 +226,7 @@ def profile_write(writer, name='admin'):
 
 
 class TestNewSession:
-    def test_yes_signs_in_with_the_pickers_and_points_the_profile(
+    def test_yes_signs_in_with_the_pickers_and_sets_the_daemon_setting(
         self, fake, aws_dir, browser, capsys
     ):
         ask, rc, writer, _, file_login = configure_sso(fake)
@@ -520,7 +520,7 @@ class TestExistingSession:
             capsys.readouterr().out
         )
 
-    def test_a_saved_file_with_pointers_moves_out(
+    def test_a_saved_file_with_daemon_settings_moves_out(
         self, fake, aws_dir, browser, capsys
     ):
         write_config(
@@ -547,7 +547,9 @@ class TestQuotedProfileHeader:
         ],
         ids=['no sso keys', 'on the session'],
     )
-    def test_the_profile_is_pointed(self, fake, aws_dir, browser, existing):
+    def test_the_profile_gets_the_daemon_setting(
+        self, fake, aws_dir, browser, existing
+    ):
         from botocore.configloader import load_config
 
         write_config(aws_dir, '[profile "my p"]\n' + existing, ACME)
@@ -576,7 +578,7 @@ class TestNamesWithABracket:
         assert bootstraps(fake) == []
 
     @skip_if_header_ends_at_first_bracket
-    def test_a_new_profile_named_with_a_bracket_is_pointed(
+    def test_a_new_profile_named_with_a_bracket_gets_the_daemon_setting(
         self, fake, aws_dir, browser
     ):
         from botocore.configloader import load_config
@@ -614,7 +616,7 @@ class TestReplace:
             'as shown:\n\naws sts get-caller-identity --profile admin\n'
         )
 
-    def test_a_no_removes_the_pointer_and_keeps_the_old_credential(
+    def test_a_no_removes_the_daemon_setting_and_keeps_the_old_credential(
         self, fake, aws_dir, browser, capsys
     ):
         fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)

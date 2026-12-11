@@ -40,12 +40,12 @@ from awscli.customizations.credential_daemon.storage.setting import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     SSO_ACCOUNT_ACCESS_SCOPE,
-    Mode,
     Section,
     SectionKind,
     SessionGroup,
     SSOSessionProfiles,
     StartUrlGroup,
+    StorageContext,
     StorageQuestionKind,
     normalize,
 )
@@ -293,7 +293,7 @@ def read_target(
     session,
     profile_name,
     environ=None,
-    mode=Mode(),
+    mode=StorageContext(),
     sso_session=None,
     adds_profile=False,
     session_config=None,
@@ -499,7 +499,7 @@ def decide_profile(
     session,
     profile_name,
     environ=None,
-    mode=Mode(),
+    mode=StorageContext(),
     sso_session=None,
     **session_facts,
 ):

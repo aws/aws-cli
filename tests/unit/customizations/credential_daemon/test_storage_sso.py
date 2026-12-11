@@ -29,7 +29,6 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
-    Mode,
     Refusal,
     RefusalCode,
     Section,
@@ -37,6 +36,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SessionGroup,
     SSOSessionProfiles,
     StartUrlGroup,
+    StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
     WritePlan,
@@ -46,9 +46,9 @@ from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
 )
 
-SSO = Mode(StorageQuestionKind.SSO)
-SESSION = Mode(StorageQuestionKind.SESSION)
-KEYS = Mode(StorageQuestionKind.STATIC_KEYS)
+SSO = StorageContext(StorageQuestionKind.SSO)
+SESSION = StorageContext(StorageQuestionKind.SESSION)
+KEYS = StorageContext(StorageQuestionKind.STATIC_KEYS)
 
 ACME = Section(SectionKind.SSO_SESSION, 'acme')
 DEV = Section(SectionKind.PROFILE, 'dev')

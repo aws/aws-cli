@@ -33,7 +33,7 @@ from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.customizations.credential_daemon.storage.lines import KeysNote
 from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
-    Mode,
+    StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
 )
@@ -117,7 +117,7 @@ class DecisionOf:
 
 
 def keys_mode(device=None, replaces=None, source_users=()):
-    return Mode(
+    return StorageContext(
         kind=StorageQuestionKind.STATIC_KEYS,
         may_ask=True,
         mfa_device=device,
@@ -220,7 +220,7 @@ class TestValidPointer:
         assert action == ToFiles('keys.ci')
         assert names.row_reads == 0
         assert decision_of.modes == [
-            Mode(kind=StorageQuestionKind.STATIC_KEYS)
+            StorageContext(kind=StorageQuestionKind.STATIC_KEYS)
         ]
 
     def test_file_storage_with_one_key_is_refused(self):
@@ -485,7 +485,7 @@ class TestTemporary:
             (KeysNote.TEMPORARY_IN_FILES, ('~/.aws/credentials',))
         )
         assert decision_of.modes == [
-            Mode(kind=StorageQuestionKind.STATIC_KEYS)
+            StorageContext(kind=StorageQuestionKind.STATIC_KEYS)
         ]
 
     def test_file_storage_is_upstream(self):
@@ -509,7 +509,7 @@ class TestOneKey:
             key_id='AKIAOLD',
         )
         assert decision_of.modes == [
-            Mode(kind=StorageQuestionKind.STATIC_KEYS)
+            StorageContext(kind=StorageQuestionKind.STATIC_KEYS)
         ]
 
     def test_a_secret_is_stored_with_the_device(self):
@@ -521,7 +521,9 @@ class TestOneKey:
         )
         assert (action.key_id, action.device) == ('AKIAOLD', DEVICE)
         assert decision_of.modes == [
-            Mode(kind=StorageQuestionKind.STATIC_KEYS, mfa_device=DEVICE)
+            StorageContext(
+                kind=StorageQuestionKind.STATIC_KEYS, mfa_device=DEVICE
+            )
         ]
 
     @pytest.mark.parametrize(

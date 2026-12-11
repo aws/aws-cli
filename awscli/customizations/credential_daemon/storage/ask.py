@@ -25,8 +25,8 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CredentialLocation,
-    Mode,
     SectionKind,
+    StorageContext,
     StorageDecisionSource,
     WritePlan,
 )

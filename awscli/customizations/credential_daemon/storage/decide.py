@@ -10,10 +10,10 @@ from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
     CredentialLocation,
-    Mode,
     Refusal,
     RefusalCode,
     Section,
+    StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
     parse_storage,
@@ -66,13 +66,13 @@ class Decision:
     (``refusal``; ``messages.raise_if_refused`` raises it)."""
 
     target: StorageTarget
-    mode: Mode
+    mode: StorageContext
     storage: object = None
     source: object = None
     refusal: object = None
 
 
-def decide(target, mode=Mode()):
+def decide(target, mode=StorageContext()):
     """The ``Decision`` for ``target``. First match wins:
 
     - an invalid ``AWS_CREDENTIAL_STORAGE`` is refused;
@@ -233,7 +233,10 @@ def files_without_setting(target):
     for a command that always keeps credentials in files, whatever the
     setting says (``aws signup``)."""
     return Decision(
-        target, Mode(), CredentialLocation.FILE, StorageDecisionSource.DEFAULT
+        target,
+        StorageContext(),
+        CredentialLocation.FILE,
+        StorageDecisionSource.DEFAULT,
     )
 
 

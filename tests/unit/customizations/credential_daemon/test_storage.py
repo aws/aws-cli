@@ -51,9 +51,9 @@ from awscli.customizations.credential_daemon.storage.values import (
     DAEMON,
     FILE,
     CredentialLocation,
-    Mode,
     Section,
     SectionKind,
+    StorageContext,
     WritePlan,
 )
 from awscli.customizations.credential_daemon.storage.values import (
@@ -77,7 +77,7 @@ def known_decision(session, profile_name, environ=None):
     """The decision a profile already has, without asking, its refusal
     raised (``CredentialStorage.decision_for``)."""
     return CredentialStorage(session, environ=environ).decision_for(
-        profile_name, Mode()
+        profile_name, StorageContext()
     )
 
 
@@ -93,7 +93,7 @@ def choose(
     ``mfa_device``."""
     decision = storage.decision_for(
         profile_name,
-        Mode(kind=kind, may_ask=may_ask, mfa_device=mfa_device),
+        StorageContext(kind=kind, may_ask=may_ask, mfa_device=mfa_device),
     )
     return storage.choose(decision)
 
@@ -108,7 +108,7 @@ def a_choice(storage, source, profile_name='dev'):
         where=f'profile "{profile_name}"',
         own_key=False,
     )
-    return Choice(Decision(target, Mode()), storage, source)
+    return Choice(Decision(target, StorageContext()), storage, source)
 
 
 def own_storage(session, profile_name, environ=None):

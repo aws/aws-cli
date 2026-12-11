@@ -28,7 +28,7 @@ from awscli.customizations.credential_daemon.storage.lines import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CredentialLocation,
-    Mode,
+    StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
 )
@@ -101,11 +101,11 @@ class Refuse:
 
 
 def keys_mode(facts, typed):
-    """The storage ``Mode`` to decide for ``typed`` (``typed.Typed``) for
-    the profile whose files say ``facts`` (``profile_keys.KeyFacts``), or
-    None when the outcome doesn't depend on the profile's storage. The
-    caller's decision for it raises its refusals, such as an invalid
-    ``credential_storage``."""
+    """The ``StorageContext`` to decide storage with for ``typed``
+    (``typed.Typed``) for the profile whose files say ``facts``
+    (``profile_keys.KeyFacts``), or None when the outcome doesn't depend
+    on the profile's storage. The caller's decision for it raises its
+    refusals, such as an invalid ``credential_storage``."""
     route = _route(facts, typed)
     return route.mode if isinstance(route, _Decide) else None
 
@@ -116,9 +116,10 @@ def keys_action(facts, typed, choice):
     ``Store``, ``Replace``, ``ToFiles``, ``KeepFiles`` or ``Refuse``. First
     match wins.
 
-    ``choice`` is the profile's storage for ``keys_mode``'s ``Mode``: the
-    decision the profile has, or the storage question's answer. It's None
-    when ``keys_mode`` is None, and isn't read then.
+    ``choice`` is the profile's storage for ``keys_mode``'s
+    ``StorageContext``: the decision the profile has, or the storage
+    question's answer. It's None when ``keys_mode`` is None, and isn't
+    read then.
     """
     route = _route(facts, typed)
     if not isinstance(route, _Decide):
@@ -131,7 +132,7 @@ class _Decide:
     """The outcome depends on the profile's storage for ``mode``:
     ``then(choice)`` gives it."""
 
-    mode: Mode
+    mode: StorageContext
     then: object
 
 
@@ -197,7 +198,7 @@ def _pair(facts):
     # device the keys are stored with. It isn't asked when a yes would be
     # refused (_default_section_hidden), so the keys go to the files as
     # before.
-    mode = Mode(
+    mode = StorageContext(
         kind=StorageQuestionKind.STATIC_KEYS,
         may_ask=not hidden,
         mfa_device=device,
@@ -231,14 +232,16 @@ def _temporary(facts):
             (KeysNote.TEMPORARY_IN_FILES, (facts.files[CREDENTIALS_FILE],))
         )
 
-    return _Decide(Mode(kind=StorageQuestionKind.STATIC_KEYS), then)
+    return _Decide(StorageContext(kind=StorageQuestionKind.STATIC_KEYS), then)
 
 
 def _one_key(facts, typed):
     device = _device(facts)
     # The device is only shown: in the line after a store, with the
     # mfa-login hint.
-    mode = Mode(kind=StorageQuestionKind.STATIC_KEYS, mfa_device=device)
+    mode = StorageContext(
+        kind=StorageQuestionKind.STATIC_KEYS, mfa_device=device
+    )
 
     def then(choice):
         if choice.storage is not CredentialLocation.DAEMON:
@@ -384,7 +387,10 @@ def _pointer(facts, typed):
         return Replace(name, device, users=facts.pointer_users)
 
     return _Decide(
-        Mode(kind=StorageQuestionKind.STATIC_KEYS, mfa_device=device), then
+        StorageContext(
+            kind=StorageQuestionKind.STATIC_KEYS, mfa_device=device
+        ),
+        then,
     )
 
 

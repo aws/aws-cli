@@ -28,12 +28,12 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
-    Mode,
     Section,
     SectionKind,
     SessionGroup,
     SSOSessionProfiles,
     StartUrlGroup,
+    StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
 )
@@ -306,7 +306,8 @@ def choice(
     **target_args,
 ):
     decision = Decision(
-        target(**target_args), Mode(StorageQuestionKind.SSO, may_ask=True)
+        target(**target_args),
+        StorageContext(StorageQuestionKind.SSO, may_ask=True),
     )
     if source is None:
         source = (
@@ -320,7 +321,7 @@ def choice(
 class TestLines:
     def question(self, **target_args):
         decision = Decision(
-            target(**target_args), Mode(StorageQuestionKind.SSO)
+            target(**target_args), StorageContext(StorageQuestionKind.SSO)
         )
         return lines.question(decision, '~/.aws/credentials')
 
@@ -368,7 +369,9 @@ class TestLines:
         )
 
     def test_other_kinds_keep_their_questions(self):
-        decision = Decision(target(), Mode(StorageQuestionKind.SESSION))
+        decision = Decision(
+            target(), StorageContext(StorageQuestionKind.SESSION)
+        )
         assert lines.question(decision, '~/.aws/credentials').startswith(
             'The credential daemon is installed on this machine.'
         )
@@ -459,7 +462,7 @@ class TestScopesLines:
 
         t = replace(target(), saved_raw=saved, env_raw=env)
         c = Choice(
-            Decision(t, Mode(StorageQuestionKind.SSO)),
+            Decision(t, StorageContext(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             StorageDecisionSource.SCOPES,
         )
@@ -468,7 +471,7 @@ class TestScopesLines:
 
     def test_no_eligible_profile_prints_nothing(self):
         c = Choice(
-            Decision(target(), Mode(StorageQuestionKind.SSO)),
+            Decision(target(), StorageContext(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             StorageDecisionSource.NO_SESSION_PROFILES,
         )
@@ -483,7 +486,7 @@ class TestFilesNoteBeforeTheSignIn:
     def test_before_the_sign_in_only_the_tense_changes(self, source):
         t = target(token_readers=('ci',))
         c = Choice(
-            Decision(t, Mode(StorageQuestionKind.SSO)),
+            Decision(t, StorageContext(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             source,
         )
@@ -546,7 +549,7 @@ class TestTokenReaderLines:
             target(token_readers=('ci',)), saved_raw=saved, env_raw=env
         )
         c = Choice(
-            Decision(t, Mode(StorageQuestionKind.SSO)),
+            Decision(t, StorageContext(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             StorageDecisionSource.TOKEN_READER,
         )
@@ -634,7 +637,7 @@ class TestPlan:
 
         t = replace(target(), saved_raw=saved)
         c = Choice(
-            Decision(t, Mode(StorageQuestionKind.SSO)),
+            Decision(t, StorageContext(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             StorageDecisionSource.SCOPES,
         )
@@ -656,7 +659,7 @@ class TestPlan:
 
         t = replace(target(token_readers=('ci',)), saved_raw=saved)
         c = Choice(
-            Decision(t, Mode(StorageQuestionKind.SSO)),
+            Decision(t, StorageContext(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             StorageDecisionSource.TOKEN_READER,
         )
@@ -697,7 +700,7 @@ class TestPlan:
             sso_without_role_key='sso_session',
         )
         c = Choice(
-            Decision(t, Mode(StorageQuestionKind.SSO)),
+            Decision(t, StorageContext(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             StorageDecisionSource.TOKEN_READER,
         )

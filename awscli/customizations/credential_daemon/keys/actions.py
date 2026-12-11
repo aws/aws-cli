@@ -83,14 +83,14 @@ class Refuse:
     args: tuple = ()
 
 
-def keys_mode(facts, typed):
+def keys_context(facts, typed):
     """The ``StorageContext`` to decide storage with, or None when storage doesn't matter."""
     route = _route(facts, typed)
-    return route.mode if isinstance(route, _Decide) else None
+    return route.context if isinstance(route, _Decide) else None
 
 
 def keys_action(facts, typed, choice):
-    """What to do with ``typed``; ``choice`` is None when ``keys_mode`` is."""
+    """What to do with ``typed``; ``choice`` is None if ``keys_context`` is."""
     route = _route(facts, typed)
     if not isinstance(route, _Decide):
         return route
@@ -101,7 +101,7 @@ def keys_action(facts, typed, choice):
 class _Decide:
     """The outcome depends on the profile's storage; ``then(choice)`` gives it."""
 
-    mode: StorageContext
+    context: StorageContext
     then: object
 
 
@@ -152,7 +152,7 @@ def _pair(facts):
     device = _device(facts)
     hidden = _default_section_hidden(facts)
     # Not asked when a yes would be refused (_default_section_hidden).
-    mode = StorageContext(
+    context = StorageContext(
         kind=StorageQuestionKind.STATIC_KEYS,
         may_ask=not hidden,
         mfa_device=device,
@@ -167,7 +167,7 @@ def _pair(facts):
             return _refuse_hidden(facts)
         return _store(facts, device, removals)
 
-    return _Decide(mode, then)
+    return _Decide(context, then)
 
 
 def _temporary(facts):
@@ -185,7 +185,7 @@ def _temporary(facts):
 def _one_key(facts, typed):
     device = _device(facts)
     # The device is only shown, not asked about.
-    mode = StorageContext(
+    context = StorageContext(
         kind=StorageQuestionKind.STATIC_KEYS, mfa_device=device
     )
 
@@ -209,7 +209,7 @@ def _one_key(facts, typed):
             key_id=key_id,
         )
 
-    return _Decide(mode, then)
+    return _Decide(context, then)
 
 
 def _store(facts, device, removals, key_id=None):

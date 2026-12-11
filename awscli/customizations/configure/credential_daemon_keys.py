@@ -31,7 +31,7 @@ from awscli.customizations.credential_daemon.keys.actions import (
     ToFiles,
     files_as_before,
     keys_action,
-    keys_mode,
+    keys_context,
     section_keeps_files,
     sso_keeps_daemon_setting,
 )
@@ -170,8 +170,8 @@ class TypedKeys(CredentialDaemonCommandSupport):
         facts = profile_keys.read(self._session, profile_name, names)
         choice = None
         try:
-            mode = keys_mode(facts, typed)
-            choice = self._choice(profile_name, mode, may_ask)
+            context = keys_context(facts, typed)
+            choice = self._choice(profile_name, context, may_ask)
             return (
                 facts,
                 choice,
@@ -186,13 +186,13 @@ class TypedKeys(CredentialDaemonCommandSupport):
                 raise self.unavailable_here(choice.decision) from e
             raise ConfigurationError(keys_error(e, profile_name)) from e
 
-    def _choice(self, profile_name, mode, may_ask=True):
-        if mode is None:
+    def _choice(self, profile_name, context, may_ask=True):
+        if context is None:
             return None
         if not may_ask:
             # aws configure import never asks.
-            mode = dataclasses.replace(mode, may_ask=False)
-        decision = self._storage.decision_for(profile_name, mode)
+            context = dataclasses.replace(context, may_ask=False)
+        decision = self._storage.decision_for(profile_name, context)
         return self._storage.choose(decision)
 
     def _store(self, store, action, typed, region, profile_name):

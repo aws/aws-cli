@@ -48,11 +48,11 @@ TARGET = StorageTarget(
 )
 
 
-def question(**mode):
+def question(**context):
     decision = StorageDecision(
         TARGET,
         StorageContext(
-            kind=StorageQuestionKind.STATIC_KEYS, may_ask=True, **mode
+            kind=StorageQuestionKind.STATIC_KEYS, may_ask=True, **context
         ),
     )
     return lines.question(decision, '~/.aws/credentials')

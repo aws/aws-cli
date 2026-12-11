@@ -1,14 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Every informational line about where credentials are stored: the
-storage question, the notes before it, the lines after a sign-in or a
-store, and the install hints. Errors are in ``messages``.
-
-Each function takes the facts it needs and returns text; nothing here
-reads files, the environment or a terminal, or prints. A fact that costs
-a lookup is passed as a function, called only when the text depends on
-it.
-"""
+"""Informational lines about where credentials are stored."""
 
 import enum
 from dataclasses import dataclass
@@ -43,10 +35,8 @@ from awscli.customizations.credential_daemon.storage.values import (
     normalize,
 )
 
-# How many names a list of profiles shows before "and N more".
 _LISTED_NAMES = 3
 
-# What the storage question calls the profile aws configure sso adds.
 _NEW_PROFILE = 'the new profile'
 
 _QUESTIONS = {
@@ -71,13 +61,7 @@ _QUESTIONS = {
 
 @dataclass(frozen=True)
 class SectionText:
-    """How lines and errors name one kind of config section. Each field
-    is a template over the section's name (``{name}``).
-
-    ``where`` names the section in error messages, such as
-    ``profile "dev"``. ``switch_command`` moves the section's next sign-in
-    to the credential daemon, and ``file_command`` moves it to files.
-    """
+    """How lines and errors name one kind of config section, as ``{name}`` templates."""
 
     where: str
     switch_command: str
@@ -90,8 +74,6 @@ def _set_storage_command(value, option):
     )
 
 
-# Every per-section text, by the kind of section that holds the answer, so
-# a new kind of section adds its texts in one place.
 SECTION_TEXTS = {
     ConfigSectionKind.PROFILE: SectionText(
         where='profile "{name}"',
@@ -107,44 +89,28 @@ SECTION_TEXTS = {
 
 
 def question(decision, credentials_file):
-    """The storage question for ``decision``'s kind of credentials. The
-    keys question names ``credentials_file`` (the setting as written, so
-    ``~`` shows), says which keys in the files a yes removes
-    (``decision.mode.replaces_file_keys``) and which other profiles use
-    them through ``source_profile`` (``decision.mode.source_users``), and
-    what an MFA device means when the keys would be stored with one
-    (``decision.mode.mfa_device``).
-    """
+    """The storage question for ``decision``'s kind of credentials."""
     kind = decision.mode.kind
     if kind is StorageQuestionKind.SSO:
         return _sso_question(decision)
     if kind is StorageQuestionKind.STATIC_KEYS:
         removal_line = ''
         if decision.mode.replaces_file_keys:
-            # The one question says what a yes removes, so there's no
-            # second prompt. For example, for keys in ~/.aws/credentials
-            # [dev]:
-            #   The keys for this profile in ~/.aws/credentials [dev] will
-            #   be removed.
+            # The one question says what a yes removes, so there's no second prompt.
             removal_line = (
                 'The keys for this profile in '
                 f'{_shown(decision.mode.replaces_file_keys)} will be '
                 'removed.\n'
             )
             if decision.mode.source_users:
-                # Named after the removal, so the customer knows those
-                # profiles keep working. For example:
-                #   Profile 'admin' uses these keys through source_profile
-                #   and will get them from the credential daemon too.
+                # Named after the removal, so those profiles are known to keep working.
                 removal_line += (
                     _source_users_line(decision.mode.source_users, will=True)
                     + '\n'
                 )
         mfa_line = ''
         if decision.mode.mfa_device:
-            # The credential daemon keeps the keys' MFA device and serves
-            # only MFA sessions, so scripts using the profile stop working
-            # until a person signs in.
+            # The daemon serves only MFA sessions for keys with a device.
             mfa_line = mfa_login_line('This profile has an MFA device', 'it')
         return _QUESTIONS[kind].format(
             credentials_file=_shown(credentials_file),
@@ -155,10 +121,7 @@ def question(decision, credentials_file):
 
 
 def mfa_login_line(subject, them):
-    """``subject`` (``mfa_serial``), such as ``'ci' has an MFA device``,
-    gets no credentials until ``aws configure mfa-login``, said of
-    ``them``: the credential daemon serves only MFA sessions for keys with
-    a device."""
+    """Says ``subject`` gets no credentials until ``aws configure mfa-login``."""
     return (
         f'{subject} (mfa_serial), so programs using {them} get no '
         f'credentials until you run \'aws configure mfa-login\', and '
@@ -177,7 +140,6 @@ def listed_names(names):
 
 
 def _sso_question(decision):
-    # The question is about the group; every profile on it follows.
     target = decision.target
     eligible = (
         target.session_profiles.eligible
@@ -204,8 +166,7 @@ def _sso_question(decision):
 
 
 def pointed_line(names):
-    """The line after an SSO sign-in pointed ``names`` at the credential
-    daemon, or None."""
+    """The line after an SSO sign-in pointed ``names`` at the daemon, or None."""
     if not names:
         return None
     if len(names) == 1:
@@ -235,8 +196,7 @@ def answer_label(target):
 
 
 def redirect_port_files_note(port):
-    """The note that a sign-in uses files because the credential daemon
-    can't listen on ``port``."""
+    """The note that a sign-in uses files because the daemon can't listen on ``port``."""
     return (
         f"Note: The {CREDENTIAL_DAEMON} can't listen on port {port}, so this "
         f'sign-in uses files. To store it in the {CREDENTIAL_DAEMON}, use a '
@@ -279,8 +239,7 @@ def chose_files(target):
         and session_profiles is not None
         and group.members_hold_answer
     ):
-        # A legacy profile named after the target was read holds its own
-        # answer.
+        # A legacy profile holds its own answer.
         raws.extend(
             raw
             for name, raw in session_profiles.member_storage
@@ -323,8 +282,7 @@ def _same_value(raw, other):
 
 
 def broken_signer_note(broken_signer):
-    """The note that the signing profile's credential_daemon was not
-    used, or None."""
+    """The note that the signing profile's credential_daemon wasn't used, or None."""
     if broken_signer is None:
         return None
     profile, broken = broken_signer
@@ -335,20 +293,14 @@ def broken_signer_note(broken_signer):
 
 
 def discovery_note(note):
-    """A socket discovery note (``sockets.socket_discovery_notes``), as
-    printed."""
+    """A socket discovery note, as printed."""
     return f'Note: {note}'
 
 
 def unusable_note(error, named_socket):
-    """Why an installed credential daemon can't be used, so this command
-    keeps credentials in files. ``named_socket`` is
-    AWS_CREDENTIAL_DAEMON_SOCKET when the failure is at the socket it
-    names."""
+    """Why an installed credential daemon can't be used."""
     if named_socket is not None:
-        # Nothing answers at the socket the customer set, such as
-        # AWS_CREDENTIAL_DAEMON_SOCKET=/x/missing.sock: name it rather
-        # than say the credential daemon isn't running.
+        # Name the socket the customer set rather than say the daemon isn't running.
         where = (
             f'{DAEMON_SOCKET_ENV_VAR} is '
             f'{strip_control_characters(named_socket)}, and the '
@@ -364,8 +316,7 @@ def unusable_note(error, named_socket):
 
 
 def sso_without_role_note(target):
-    """Why an SSO profile with no account and no role keeps its
-    credentials in files."""
+    """Why an SSO profile with no account and no role uses files."""
     reason = sso_without_role_reason(
         target.profile, target.sso_without_role_key
     )
@@ -373,19 +324,7 @@ def sso_without_role_note(target):
 
 
 def storage_line(choice, in_terminal, socket_present, before_sign_in=False):
-    """The lines for a sign-in's or store's summary that say where the
-    credentials are stored, or None.
-
-    aws configure's keys get a line only when they went to the credential
-    daemon. For a session in files there's a line ``in_terminal`` with a
-    credential daemon socket here, running or not (``socket_present()``,
-    called only when the line depends on it), or when the variable or the
-    saved answer said daemon, so scripts and machines without the
-    credential daemon see the output of an AWS CLI without credential
-    daemon support. After a saved no it reminds the customer how to
-    switch; under ``AWS_CREDENTIAL_STORAGE`` it doesn't, because an admin
-    chose. ``before_sign_in``: the line prints before the browser.
-    """
+    """The lines saying where a sign-in's or store's credentials are stored, or None."""
     if choice.kind is StorageQuestionKind.STATIC_KEYS:
         if choice.storage is not CredentialLocation.DAEMON:
             return None
@@ -424,9 +363,7 @@ def storage_line(choice, in_terminal, socket_present, before_sign_in=False):
 
 
 def keys_stored_line(profile, device):
-    """The lines after aws configure import stored ``profile``'s keys in
-    the credential daemon, with MFA ``device`` (None for none). They name
-    the profile, since one import stores many."""
+    """The lines after an import stored ``profile``'s keys in the daemon."""
     return _keys_stored_line(
         f"Stored the keys for profile '{_shown(profile)}' in the "
         f'{CREDENTIAL_DAEMON}',
@@ -436,8 +373,7 @@ def keys_stored_line(profile, device):
 
 
 def keys_replaced_line(profile, device):
-    """The lines after aws configure replaced ``profile``'s keys in the
-    credential daemon, stored with MFA ``device`` (None for none)."""
+    """The lines after aws configure replaced ``profile``'s keys in the daemon."""
     return _keys_stored_line(
         f"Replaced the keys for profile '{_shown(profile)}' in the "
         f'{CREDENTIAL_DAEMON}',
@@ -449,15 +385,7 @@ def keys_replaced_line(profile, device):
 def _keys_stored_line(start, profile, device):
     if not device:
         return f'{start}.'
-    # Keys stored with a device serve nothing until an MFA session
-    # starts, so the line names the command that starts one, ready to
-    # paste, as switch_command does. For example, aws configure
-    # --profile dev with
-    #   mfa_serial = arn:aws:iam::111122223333:mfa/dev
-    # ends with
-    #   Stored in the credential daemon with MFA device
-    #   arn:aws:iam::111122223333:mfa/dev.
-    #   To start an MFA session: aws configure mfa-login --profile dev
+    # Keys stored with a device serve nothing until an MFA session starts.
     return (
         f'{start} with MFA device {_shown(device)}.\n'
         'To start an MFA session: aws configure mfa-login --profile '
@@ -466,7 +394,6 @@ def _keys_stored_line(start, profile, device):
 
 
 def _files_note_lead(before_sign_in):
-    # Tense: before the browser the sign-in hasn't happened yet.
     if before_sign_in:
         return 'Signs in with files'
     return 'Signed in with files'
@@ -501,9 +428,8 @@ def scopes_changed_line(target):
 def token_reader_note(target, before_sign_in=False):
     """Why a session whose token a profile reads uses files, or None."""
     if not target.session_profiles.token_readers:
-        # The profile aws configure sso was adding no longer reads the token.
+        # The profile aws configure sso was adding no longer reads it.
         return None
-    # The profile signing in if it is a reader, else the first.
     readers = target.session_profiles.token_readers
     reader = target.profile if target.profile in readers else readers[0]
     return (
@@ -525,13 +451,11 @@ def _token_reader_condition(target):
     return 'once no profile on it reads the SSO token'
 
 
-# The note for each reason a session signs in with files.
 _FILES_NOTES = {
     StorageDecisionSource.SCOPES: scopes_note,
     StorageDecisionSource.TOKEN_READER: token_reader_note,
 }
 
-# The line after such a session's saved daemon became file.
 FILES_CHANGED_LINES = {
     StorageDecisionSource.SCOPES: scopes_changed_line,
     StorageDecisionSource.TOKEN_READER: token_reader_changed_line,
@@ -556,7 +480,6 @@ def _says_daemon(target):
 
 
 def _member_saves_daemon(target):
-    # For a legacy SSO group, any member's saved daemon.
     group, session_profiles = target.group, target.session_profiles
     if (
         group is None
@@ -571,8 +494,7 @@ def _member_saves_daemon(target):
 
 
 def saved_line(choice, credentials_file):
-    """The line for a new no, once it's saved, or None. The keys' line
-    names ``credentials_file`` (the setting as written)."""
+    """The line for a new no, once it's saved, or None."""
     if not choice.new_answer or choice.storage is not CredentialLocation.FILE:
         return None
     return (
@@ -582,15 +504,13 @@ def saved_line(choice, credentials_file):
 
 
 def _saved_for(choice):
-    # An SSO sign-in's answer is the group's.
     if choice.target.group is not None:
         return answer_label(choice.target)
     return f"'{_shown(choice.profile)}'"
 
 
 def _later_hint(choice, credentials_file):
-    # Setting credential_storage moves nothing: a session moves at its
-    # next sign-in, and keys already in ~/.aws/credentials stay there.
+    # Setting credential_storage moves nothing already stored.
     if choice.kind is StorageQuestionKind.STATIC_KEYS:
         return f'The keys stay in {_shown(credentials_file)}.'
     return (
@@ -600,8 +520,7 @@ def _later_hint(choice, credentials_file):
 
 
 def switch_command(target):
-    """The command that stores ``target``'s next sign-in in the credential
-    daemon, for the section that holds its answer."""
+    """The command that stores ``target``'s next sign-in in the daemon."""
     section = target.answer_section
     return SECTION_TEXTS[section.kind].switch_command.format(
         name=command_arg(section.name)
@@ -609,23 +528,19 @@ def switch_command(target):
 
 
 def file_command(section):
-    """The command that keeps ``section``'s next sign-in in files, such as
-    ``aws configure set credential_storage file --profile dev``."""
+    """The command that keeps ``section``'s next sign-in in files."""
     return SECTION_TEXTS[section.kind].file_command.format(
         name=command_arg(section.name)
     )
 
 
 def section_where(section):
-    """``section`` as error messages name it, such as ``profile "dev"``.
-    The name is as read; messages remove its control characters."""
+    """``section`` as error messages name it."""
     return SECTION_TEXTS[section.kind].where.format(name=section.name)
 
 
 def session_install_hint(cache_dir, only_link_missing=False):
-    """The install hint after a sign-in kept its session in ``cache_dir``
-    (as messages show it). ``only_link_missing``: the credential daemon is
-    installed but this user's socket isn't linked to it."""
+    """The install hint after a sign-in kept its session in ``cache_dir``."""
     return _install_hint(
         f'this session is stored unencrypted in {cache_dir}',
         only_link_missing=only_link_missing,
@@ -633,13 +548,7 @@ def session_install_hint(cache_dir, only_link_missing=False):
 
 
 def keys_install_hint(profile_name, path, only_link_missing=False):
-    """The install hint after aws configure wrote ``profile_name``'s
-    long-term IAM access keys to ``path`` (as messages show it).
-    ``only_link_missing`` as for ``session_install_hint``."""
-    # aws configure stores an existing profile's keys in the credential
-    # daemon once it's installed, so the hint no longer says "for new
-    # profiles": after the install, aws configure --profile ci with its
-    # keys asks to move them.
+    """The install hint after aws configure wrote ``profile_name``'s keys to ``path``."""
     return _install_hint(
         f'the IAM access keys for {quoted_names([profile_name])} are '
         f'stored unencrypted in {path}',
@@ -648,12 +557,8 @@ def keys_install_hint(profile_name, path, only_link_missing=False):
 
 
 def _install_hint(stored_unencrypted, only_link_missing=False):
-    # Says it's a developer preview and not for production use, like the
-    # notice install prints, but leaves out the docs link to stay one line.
     if only_link_missing:
-        # For example, credsd runs system-wide at /run/credsd/credsd.sock
-        # but this user has no ~/.aws/credential-daemon.sock: installing
-        # again wouldn't help, and link would.
+        # Installed (maybe system-wide) but not linked for this user.
         offer = (
             '(not for production use) is installed but isn\'t linked for '
             f'this user. To use it, run: {LINK_COMMAND}'
@@ -667,8 +572,7 @@ def _install_hint(stored_unencrypted, only_link_missing=False):
 
 
 class KeysNote(enum.Enum):
-    """A line aws configure prints about access keys it kept in files or
-    removed from them (``keys_note``)."""
+    """A line aws configure prints about access keys it kept in files or removed."""
 
     # args: (credentials_file,)
     TEMPORARY_IN_FILES = 'temporary-in-files'
@@ -691,9 +595,7 @@ class KeysNote(enum.Enum):
 
 
 def keys_where(file, section):
-    """A section of a file as the keys lines name it: ``file`` as the
-    setting is written, then ``section``'s header, such as
-    ``~/.aws/credentials [dev]``."""
+    """A section of a file as the keys lines name it."""
     return f'{_shown(file)} [{_shown(section)}]'
 
 
@@ -710,25 +612,17 @@ def _temporary_in_files(credentials_file):
 
 
 def _removed(profile, where):
-    # Every delete prints a line, such as
-    #   Removed the old keys for profile 'dev' from ~/.aws/credentials [dev].
     return (
         f"Removed the old keys for profile '{_shown(profile)}' from {where}."
     )
 
 
 def _source_users_served(users):
-    # After the removal line, as the question said it would be.
     return _source_users_line(users, will=False)
 
 
 def _source_users_line(users, will):
-    # Other profiles that assume a role with the removed keys, such as
-    #   [profile admin]
-    #   role_arn = arn:aws:iam::111122223333:role/Admin
-    #   source_profile = dev
-    # The CLI gets admin's source credentials through dev's
-    # credential_daemon, so admin keeps working once the keys are gone.
+    # Other profiles that assume a role with the removed keys.
     one = len(users) == 1
     noun, uses = ('Profile', 'uses') if one else ('Profiles', 'use')
     if will:
@@ -742,8 +636,7 @@ def _source_users_line(users, will):
 
 
 def _unused_left(where, names):
-    # Pieces botocore doesn't read for the profile, such as a second pair
-    # in ~/.aws/config: they weren't in use, so they aren't removed.
+    # Pieces botocore doesn't read for the profile aren't removed.
     pronoun = 'it' if len(names) == 1 else 'them'
     return (
         f'Note: {where} still has {_and_list(names)}, which the CLI '
@@ -772,13 +665,11 @@ def _stays_for_users(name, users):
 
 
 def _stays_not_cli_keys(name):
-    # Such as login.dev, or keys another tool stored: the CLI removes only
-    # the keys it stored.
+    # The CLI removes only the keys it stored.
     return f'Note: {_shown(name)} stays in the {CREDENTIAL_DAEMON}.'
 
 
 def _shared_with(name, users):
-    # The profiles that name the same credential use the new keys too.
     if len(users) == 1:
         who, verb, gets = 'profile', 'uses', 'it gets'
     else:
@@ -809,6 +700,5 @@ _KEYS_NOTES = {
 
 
 def _shown(name):
-    """A name from a config file as messages show it, with its control
-    characters removed."""
+    """A config file name without control characters."""
     return strip_control_characters(name)

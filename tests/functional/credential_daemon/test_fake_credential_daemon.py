@@ -35,6 +35,7 @@ from tests.utils.credential_daemon import (
     MAX_LINE_BYTES,
     NO_SESSION,
     PROTOCOL_VERSION,
+    UNRECOGNIZED_KEY_PREFIX,
     FakeCredentialDaemon,
     RawClient,
     RawRpcError,
@@ -287,6 +288,17 @@ class TestStaticKeys:
         assert material['account_id'] == DEFAULT_ACCOUNT_ID
         assert 'EXAMPLE' not in json.dumps(material)
         assert result['expires_at'].endswith('Z')
+
+    def test_get_refuses_keys_sts_does_not_recognize(self, client):
+        # Stored without trying them, as credsd does; refused when used.
+        import_keys(client, access_key_id=UNRECOGNIZED_KEY_PREFIX + 'EXAMPLE1')
+        error = domain_error(
+            client.call, 'credential/get', {'credential': 'ci'}
+        )
+        assert error.data_code == 'PROVIDER_REFUSED'
+        assert str(error).endswith(
+            'The security token included in the request is invalid.'
+        )
 
     def test_list_has_no_secrets(self, client):
         import_keys(client)
@@ -1242,8 +1254,36 @@ class TestLogin:
 
     def test_remote_sign_in_refuses_a_callback_port(self, client):
         error = domain_error(login, client, remote=True, callback_port=8400)
-        assert error.data_code == 'PROVIDER_UNAVAILABLE'
+        assert error.data_code == 'PROVIDER_REFUSED'
         assert client.notifications == []
+
+    @pytest.mark.parametrize(
+        'region, message',
+        [
+            (
+                'xx-east-1',
+                "region 'xx-east-1' is not in a known AWS partition",
+            ),
+            ('us-east-1x', "region 'us-east-1x' is not in a known AWS"),
+            ('US-EAST-1', 'invalid aws-login region'),
+        ],
+    )
+    def test_refuses_a_region_in_no_partition(
+        self, fake, client, region, message
+    ):
+        for sign_in in (login, login_by_identity):
+            error = domain_error(sign_in, client, region=region)
+            assert error.data_code == 'PROVIDER_REFUSED'
+            assert message in str(error)
+        assert client.notifications == []
+        assert fake.list_rows() == []
+
+    @pytest.mark.parametrize(
+        'region', ['us-gov-west-1', 'cn-north-1', 'eusc-de-east-1']
+    )
+    def test_signs_in_to_other_partitions(self, fake, client, region):
+        login(client, region=region)
+        assert fake.credential('dev') is not None
 
     def test_refuses_redirect_port(self, client):
         # The credential daemon names the field callback_port and drops

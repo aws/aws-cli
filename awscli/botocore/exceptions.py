@@ -956,9 +956,11 @@ class CredentialDaemonProviderUnavailableError(CredentialDaemonError):
     """The credential daemon couldn't get credentials from AWS: it couldn't
     reach AWS, or AWS refused the request.
 
-    The credential daemon uses this code for both, so the message doesn't
-    say which. It runs as a service and calls AWS with its own settings,
-    never the caller's, so the message says where proxy settings go.
+    A refusal the credential daemon can tell apart is ``PROVIDER_REFUSED``
+    (``CredentialDaemonProviderRefusedError``). Others still come with this
+    code, so the message doesn't say which. It runs as a service and calls
+    AWS with its own settings, never the caller's, so the message says where
+    proxy settings go.
     """
 
     fmt = (
@@ -977,6 +979,18 @@ class CredentialDaemonProviderUnavailableError(CredentialDaemonError):
         if said and not said.endswith(('.', '!', '?')):
             said += '.'
         return said
+
+
+class CredentialDaemonProviderRefusedError(CredentialDaemonError):
+    """AWS refused what the credential daemon sent for a sign-in or a
+    credential, such as a sign-in region in no AWS partition or access keys
+    AWS doesn't recognize (``PROVIDER_REFUSED``). The same request
+    fails again, so the message says what to change, never to try again.
+
+    ``advice`` says what was refused and what to change.
+    """
+
+    fmt = '{advice}{daemon_said}'
 
 
 class CredentialDaemonCredentialUnusableError(CredentialDaemonError):

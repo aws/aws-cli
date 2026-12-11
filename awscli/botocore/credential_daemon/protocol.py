@@ -10,6 +10,7 @@ from botocore.exceptions import (
     CredentialDaemonCredentialUnusableError,
     CredentialDaemonIdentityMismatchError,
     CredentialDaemonProtocolError,
+    CredentialDaemonProviderRefusedError,
     CredentialDaemonProviderUnavailableError,
     CredentialDaemonReauthRequiredError,
     CredentialDaemonRequestRejectedError,
@@ -22,6 +23,12 @@ _ERRORS_BY_CODE = {
     'REAUTH_REQUIRED': CredentialDaemonReauthRequiredError,
     'CREDENTIAL_NOT_FOUND': CredentialDaemonCredentialNotFoundError,
     'PROVIDER_UNAVAILABLE': CredentialDaemonProviderUnavailableError,
+    # AWS refused what the credential daemon sent, so the same request
+    # fails again. For example, a sign-in region in no AWS partition, such
+    # as xx-east-1, or access keys AWS doesn't recognize. Without
+    # this name the error would be the SEP's REQUEST_REJECTED, which can't
+    # say what to change.
+    'PROVIDER_REFUSED': CredentialDaemonProviderRefusedError,
     'APPROVAL_REQUIRED': CredentialDaemonApprovalRequiredError,
     'CONFIG_DRIFTED': CredentialDaemonCredentialUnusableError,
     # The caller's config.toml or credentials.toml parses but doesn't

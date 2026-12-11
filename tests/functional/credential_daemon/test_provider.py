@@ -47,6 +47,7 @@ from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
+    CredentialDaemonProviderRefusedError,
     CredentialDaemonProviderUnavailableError,
     CredentialDaemonReauthRequiredError,
     CredentialDaemonRequestRejectedError,
@@ -89,6 +90,7 @@ from tests.utils.credential_daemon import (
     KIND_LOGIN,
     KIND_SSO,
     NO_SESSION,
+    UNRECOGNIZED_KEY_PREFIX,
     FakeCredentialDaemon,
 )
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
@@ -485,8 +487,8 @@ class TestNoFallback:
         write_config(aws_dir, DEV_PROFILE)
         with pytest.raises(CredentialDaemonProviderUnavailableError) as e:
             cli_session(profile='dev').get_credentials()
-        # credsd uses this code for refused keys and bad regions too, so the
-        # message doesn't say AWS couldn't be reached.
+        # credsd still uses this code for some refusals it can't tell
+        # apart, so the message doesn't say AWS couldn't be reached.
         assert str(e.value) == (
             'The credential daemon couldn\'t get credentials from AWS. The '
             'credential daemon said: Injected PROVIDER_UNAVAILABLE. If you '
@@ -1026,6 +1028,43 @@ class TestErrorAdviceByKind:
             " The credential daemon said: credential 'ci' requires "
             're-authentication (enter your MFA code for '
             'arn:aws:iam::111122223333:mfa/ci)'
+        )
+
+    def test_refused_keys_say_to_check_them(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        # The credential daemon stores keys without trying them, so a
+        # mistyped pair is first refused here, with STS's message.
+        fake.seed('ci', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        fake.credential('ci').secrets['access_key_id'] = (
+            UNRECOGNIZED_KEY_PREFIX + 'EXAMPLE'
+        )
+        write_config(aws_dir, self.KEYS_CONFIG)
+        with pytest.raises(CredentialDaemonProviderRefusedError) as e:
+            cli_session(profile='ci').get_credentials()
+        assert str(e.value) == (
+            "AWS refused the access keys for profile 'ci'. Check the access "
+            'key ID and secret access key. Run aws configure --profile ci to '
+            'enter its keys again. To use an MFA device with them, set '
+            'mfa_serial first. The credential daemon said: The security '
+            'token included in the request is invalid.'
+        )
+        assert e.value.code == 'PROVIDER_REFUSED'
+
+    def test_a_refused_login_credential_keeps_botocores_message(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        # Only keys get advice: for other sources the credential daemon's
+        # message says what AWS refused.
+        fake.seed('dev', kind='aws_login')
+        fake.fail_next('credential/get', 'PROVIDER_REFUSED', 'Denied.')
+        write_config(aws_dir, DEV_PROFILE)
+        with pytest.raises(CredentialDaemonProviderRefusedError) as e:
+            cli_session(profile='dev').get_credentials()
+        assert str(e.value) == (
+            "AWS refused the credential for profile 'dev'. Trying again "
+            "won't help until it's fixed. The credential daemon said: "
+            'Denied.'
         )
 
     def test_an_sso_credential_on_a_login_profile_gets_the_sso_advice(
@@ -2413,6 +2452,56 @@ class TestProfileNamesInMessages:
         )
 
     @pytest.mark.parametrize(
+        'source, tags, expected',
+        [
+            # The list failed, so nothing says the credential holds keys.
+            (
+                None,
+                {},
+                "AWS refused the credential for profile 'dev[2K'. Trying "
+                "again won't help until it's fixed.",
+            ),
+            (
+                'aws_login',
+                {},
+                "AWS refused the credential for profile 'dev[2K'. Trying "
+                "again won't help until it's fixed.",
+            ),
+            (
+                'aws_iam_user',
+                CLI_TAGS,
+                "AWS refused the access keys for profile 'dev[2K'. Check the "
+                'access key ID and secret access key. Run aws configure '
+                "--profile 'dev[2K' to enter its keys again. To use an MFA "
+                'device with them, set mfa_serial first.',
+            ),
+            (
+                # Another tool's keys, which aws configure doesn't replace.
+                'aws_iam_user',
+                {},
+                "AWS refused the access keys for profile 'dev[2K'. Check the "
+                'access key ID and secret access key. Store the keys again '
+                "with the tool that stored credential 'dev', or run aws "
+                'configure --profile NEW-NAME to store them in a new profile.',
+            ),
+        ],
+    )
+    def test_refused(self, source, tags, expected):
+        rows = (
+            None
+            if source is None
+            else [
+                CredentialRow.from_wire(
+                    {'credential': 'dev', 'source': source, 'tags': tags}
+                )
+            ]
+        )
+        error = CredentialDaemonProviderRefusedError(
+            error_msg='refused', code='PROVIDER_REFUSED'
+        )
+        assert self.explain(error, rows) == expected
+
+    @pytest.mark.parametrize(
         'source, advice',
         [
             (
@@ -2754,6 +2843,46 @@ class TestCommands(BaseAWSCommandParamsTest):
             stderr,
         )
 
+    def test_api_call_with_refused_keys(self):
+        # A failed credential fetch exits 255, as for an ended session.
+        self.fake.seed('dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        self.fake.credential('dev').secrets['access_key_id'] = (
+            UNRECOGNIZED_KEY_PREFIX + 'EXAMPLE'
+        )
+        _, stderr, _ = self.run_cmd(
+            'sts get-caller-identity --profile dev', expected_rc=255
+        )
+        self.assertIn(
+            "AWS refused the access keys for profile 'dev'. Check the access "
+            'key ID and secret access key. Run aws configure --profile dev '
+            'to enter its keys again.',
+            stderr,
+        )
+        self.assertNotIn('try again', stderr.lower())
+
+    def test_login_with_a_refused_region(self):
+        # A refused sign-in exits 255, as any other failed sign-in, and
+        # writes nothing.
+        config = textwrap.dedent('''
+            [profile ld]
+            credential_storage = daemon
+        ''')
+        with open(self.environ['AWS_CONFIG_FILE'], 'w') as f:
+            f.write(config)
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        _, stderr, _ = self.run_cmd(
+            'login --profile ld --region xx-east-1', expected_rc=255
+        )
+        self.assertIn(
+            "AWS refused the sign-in. Check the AWS Region 'xx-east-1' and "
+            "run this command again. Profile 'ld' wasn't changed.",
+            stderr,
+        )
+        with open(self.environ['AWS_CONFIG_FILE']) as f:
+            self.assertEqual(f.read(), config)
+        self.assertEqual(self.fake.list_rows(), [])
+
     def test_export_credentials(self):
         self.fake.seed('dev')
         stdout, _, _ = self.run_cmd(
@@ -2848,6 +2977,24 @@ class TestBotocoreAlone:
             're-authentication (complete SSO sign-in in a browser)'
         )
         # Only the CLI's advice asks credential/list for the source.
+        assert [method for method, _ in fake.calls] == ['credential/get']
+
+    def test_a_refusal_says_trying_again_wont_help(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        # PROVIDER_REFUSED: the same request fails again, so there's no
+        # proxy advice and no command to sign in again.
+        fake.seed('dev', kind=KIND_IAM_USER)
+        fake.fail_next('credential/get', 'PROVIDER_REFUSED', 'Not valid.')
+        write_config(aws_dir, DEV_PROFILE)
+        with pytest.raises(CredentialDaemonProviderRefusedError) as e:
+            botocore.session.Session(profile='dev').get_credentials()
+        assert str(e.value) == (
+            "AWS refused the credential for profile 'dev'. Trying again "
+            "won't help until it's fixed. The credential daemon said: Not "
+            'valid.'
+        )
+        assert e.value.code == 'PROVIDER_REFUSED'
         assert [method for method, _ in fake.calls] == ['credential/get']
 
     def test_not_found_names_no_command(

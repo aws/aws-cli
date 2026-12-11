@@ -31,6 +31,7 @@ from botocore.exceptions import (
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
     CredentialDaemonProtocolError,
+    CredentialDaemonProviderRefusedError,
     LoginAuthorizationCodeError,
 )
 from botocore.utils import get_login_token_cache_directory
@@ -721,6 +722,29 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
                     "Once it's approved, run this command again. Profile "
                     f"'{profile_name}' wasn't changed.",
                 )
+            ) from e
+        except CredentialDaemonProviderRefusedError as e:
+            # AWS refused the region, so the same command fails again and
+            # nothing was saved. The credential daemon refuses an aws login
+            # region in two places: before the browser step, for a region
+            # in no AWS partition (aws login --region xx-east-1), and after
+            # it, when STS in that region won't confirm who signed in, as
+            # for an opt-in Region the account hasn't enabled. It saves
+            # nothing in either case. A bad pasted code isn't a refusal
+            # (PROVIDER_UNAVAILABLE), and the CLI never sends remote with
+            # callback_port, its other refusal. So the advice names the
+            # region. Exits 255, as any other failed sign-in.
+            region = strip_control_characters(provider['region'])
+            raise type(e)(
+                advice=(
+                    "AWS refused the sign-in. Check the AWS Region "
+                    f"'{region}' and run this command again. Profile "
+                    f"'{strip_control_characters(profile_name)}' wasn't "
+                    'changed.'
+                ),
+                code=e.code,
+                data=e.data,
+                daemon_message=e.daemon_message,
             ) from e
 
     def _clear_declined(self, profile_name, name, others=()):

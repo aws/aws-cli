@@ -53,7 +53,13 @@ a name that exists already, whoever created it, gets ``status:
 skipped`` with a ``reason`` and nothing is stored. A new one gets
 ``status: imported``. Like credsd's, it has no ``mfa_serial`` or
 ``duration_seconds`` and drops them with no error, so imported keys never
-have an MFA device. These parts are assumptions, because the
+have an MFA device. As in credsd, an aws-login ``credential/bootstrap``
+refuses a region in no AWS partition (``xx-east-1``) with
+``PROVIDER_REFUSED`` before any sign-in step, naming the region, and
+``credential/get`` refuses keys STS doesn't recognize with
+``PROVIDER_REFUSED`` and STS's message: keys whose access key ID starts with
+``AKIAINVALID``. credsd stores keys without trying them, so a mistyped pair
+is first refused when it's used. These parts are assumptions, because the
 credential daemon hasn't defined them yet:
 
 * ``credential/login`` is a working name for the credential daemon's
@@ -183,7 +189,7 @@ credential daemon hasn't defined them yet:
   code that isn't base64 with the credential daemon's decode message, and an
   empty code or one that starts with ``invalid`` with its state message, both
   as ``PROVIDER_UNAVAILABLE``. Like the credential daemon, the fake refuses
-  ``remote`` with ``callback_port``.
+  ``remote`` with ``callback_port`` (``PROVIDER_REFUSED``).
 * Closing the connection cancels a running ``credential/bootstrap`` or
   ``credential/login``. ``aws configure mfa-login`` relies on it when the
   customer gives no MFA code.

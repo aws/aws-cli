@@ -57,6 +57,11 @@ class TestRunInstances(BaseAWSCommandParamsTest):
         result = {'ImageId': 'ami-foobar', 'MaxCount': 10, 'MinCount': 5}
         self.assert_run_instances_call(args, result)
 
+    def test_invalid_count(self):
+        args = ' --image-id ami-foobar --count foo'
+        _, stderr, _ = self.run_cmd(self.prefix + args, expected_rc=252)
+        self.assertIn('count parameter should be of form min[:max]', stderr)
+
     def test_count_in_json_only(self):
         input_json = '{"ImageId":"ami-xxxx","MaxCount":9,"MinCount":5}'
         args = ' --cli-input-json ' + input_json

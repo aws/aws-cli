@@ -190,9 +190,9 @@ def move_out(flow, choice, writes):
     # For example, credential_storage = file on acme after it was in the
     # credential daemon: dev and prod drop credential_daemon = sso.acme and
     # read the token file this sign-in writes, and sso.acme is signed out.
-    # Also under AWS_CREDENTIAL_STORAGE=file, which saves no answer: the
-    # move itself is lasting. And when extra scopes or a profile reading
-    # the token force files on a session saved as daemon: the same write
+    # Also under AWS_CREDENTIAL_STORAGE=file, which saves no answer. And
+    # when extra scopes or a profile reading the token force files on a
+    # session saved as daemon: the same write
     # changes the answer to file (keep_session_on_files), so nothing is
     # left pointing at a credential no sign-in renews.
     #

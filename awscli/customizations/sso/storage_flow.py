@@ -204,7 +204,8 @@ def move_out(flow, choice, writes):
     # profile's own credential_storage, moves to the end with its pointer.
     target = choice.target
     session_profiles = target.session_profiles
-    if choice.storage is not Storage.FILE or not session_profiles.in_daemon:
+    moving = session_profiles.in_daemon + session_profiles.refused_pointed
+    if choice.storage is not Storage.FILE or not moving:
         return None
     if choice.source is Source.SSO_WITHOUT_ROLE:
         # aws sso login --profile ci, where ci has only sso_session = acme:
@@ -212,7 +213,7 @@ def move_out(flow, choice, writes):
         # credential_daemon = sso.acme. The next sign-in through dev
         # changes the answer and moves acme out.
         return None
-    for profile in session_profiles.in_daemon:
+    for profile in moving:
         section = Section(SectionKind.PROFILE, profile)
         writes.add(section, {CREDENTIAL_DAEMON_KEY: None})
         writes.sections[section] = writes.sections.pop(section)
@@ -363,7 +364,8 @@ class SSOStorageFlow:
             # Signed in before, or another tool's (aws sso logout's rule).
             return ''
         name = choice.target.group.credential_name()
-        named = set(choice.target.session_profiles.in_daemon) | {
+        profiles = choice.target.session_profiles
+        named = set(profiles.in_daemon + profiles.refused_pointed) | {
             section.name
             for section in written
             if section.kind is SectionKind.PROFILE

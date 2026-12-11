@@ -118,7 +118,8 @@ class MoveToFiles(CredentialDaemonCommandSupport):
         # tools use, and names ``name``. Not one tools ignore or refuse,
         # such as a leftover credential_daemon = sso.acme on [profile ci]
         # with only sso_session = acme.
-        moving = set(self._target.session_profiles.in_daemon)
+        profiles = self._target.session_profiles
+        moving = set(profiles.in_daemon + profiles.refused_pointed)
         loaded_config = self._session.full_config
         return sorted(
             other

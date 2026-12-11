@@ -195,6 +195,7 @@ def sso_session_profiles(loaded_config, group):
     credential_name = group.credential_name()
     eligible = []
     in_daemon = []
+    refused_pointed = []
     token_readers = []
     profiles = loaded_config.get('profiles', {})
     for name, config in profiles.items():
@@ -225,6 +226,12 @@ def sso_session_profiles(loaded_config, group):
             continue
         if not _can_use_group_credential(config):
             continue
+        if not _has_role_pair(config):
+            # The daemon refuses its pair, so it gets no pointer; one it has
+            # still moves out with the group's.
+            if pointer.name == credential_name:
+                refused_pointed.append(name)
+            continue
         if pointer.name is None:
             eligible.append(name)
         elif pointer.name == credential_name:
@@ -236,6 +243,7 @@ def sso_session_profiles(loaded_config, group):
     return SSOSessionProfiles(
         eligible=tuple(eligible),
         in_daemon=tuple(in_daemon),
+        refused_pointed=tuple(refused_pointed),
         token_readers=tuple(token_readers),
     )
 
@@ -281,13 +289,14 @@ def _can_use_group_credential(config):
     # either: the sign-in still refreshes the group for it.
     if not all(key in config for key in SSO_ROLE_CONFIG_VARS):
         return False
-    if not is_role_pair(
-        (config.get('sso_account_id'), config.get('sso_role_name'))
-    ):
-        # The credential daemon would refuse every call from it.
-        return False
     return not any(
         key in config for key in ('role_arn', 'web_identity_token_file')
+    )
+
+
+def _has_role_pair(config):
+    return is_role_pair(
+        (config.get('sso_account_id'), config.get('sso_role_name'))
     )
 
 

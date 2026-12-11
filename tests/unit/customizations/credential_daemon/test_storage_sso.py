@@ -526,6 +526,17 @@ SESSION_PROFILES = [
         id="a profile whose pointer is not a name is left out quietly",
     ),
     pytest.param(
+        {
+            'dev': acme_profile(),
+            'bad': acme_profile(
+                sso_account_id='2222', credential_daemon='sso.acme'
+            ),
+        },
+        'dev',
+        {'eligible': ('dev',), 'refused_pointed': ('bad',)},
+        id='a pointed profile whose pair the daemon refuses still moves',
+    ),
+    pytest.param(
         {'dev': acme_profile(), 'prod': acme_profile()},
         None,
         {'eligible': ('dev', 'prod')},
@@ -595,6 +606,18 @@ def test_another_profile_in_the_daemon_decides_for_the_group(files):
     ]:
         decision = decide_profile(session, 'prod', {}, mode)
         assert (decision.storage, decision.source) == expected
+
+
+def test_a_pointed_profile_the_daemon_refuses_doesnt_decide(files):
+    # bad names sso.acme but can't use it, so dev's session is still asked.
+    session = session_for(
+        files,
+        config_text() + '[profile bad]\nsso_session = acme\n'
+        'sso_account_id = 2222\nsso_role_name = Admin\n'
+        'credential_daemon = sso.acme\n',
+    )
+    decision = decide_profile(session, 'dev', {}, SSO)
+    assert (decision.storage, decision.source) == (None, None)
 
 
 def test_a_pointer_to_another_credential_doesnt_decide(files):

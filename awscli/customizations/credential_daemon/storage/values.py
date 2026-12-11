@@ -135,6 +135,9 @@ class SSOSessionProfiles:
     eligible: tuple = ()
     # The eligible profiles that already name the group's credential.
     in_daemon: tuple = ()
+    # Profiles that name the group's credential but whose account or role
+    # the daemon refuses: they move out with it, and decide nothing.
+    refused_pointed: tuple = ()
     # Profiles in the group that read the group's SSO access token from
     # the files themselves: no account, no role and no role_arn, such as
     # [profile ci] with only sso_session = acme.

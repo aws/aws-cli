@@ -1740,6 +1740,25 @@ class TestMoveToFiles:
         assert 'credential_storage' not in config
         assert MOVED_OUT in capsys.readouterr().out
 
+    def test_a_pointed_profile_with_a_malformed_pair_moves_out_too(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_daemon = sso.acme\n',
+            PROD.replace('222222222222', '2222'),
+            'credential_daemon = sso.acme\n',
+            ACME,
+            'credential_storage = file\n',
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert ('credential/logout', {'credential': 'sso.acme'}) in fake.calls
+        assert MOVED_OUT in capsys.readouterr().out
+
     def test_a_credential_another_profile_names_is_kept(
         self, fake, aws_dir, pointed, file_login, capsys
     ):

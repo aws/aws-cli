@@ -22,6 +22,7 @@ from botocore.exceptions import (
 )
 from botocore.session import Session
 
+from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
@@ -1157,9 +1158,62 @@ class TestFailedWrite:
         assert rc == 1
         captured = capsys.readouterr()
         assert "the config file wasn't updated: disk full." in captured.err
-        assert DAEMON_LINE in captured.out
+        # Nothing names the new sso.acme, so it's signed out again.
+        assert (
+            'Sign in again to finish. The new session was signed out of the '
+            'credential daemon.\n'
+        ) in captured.err
+        assert ('credential/logout', {'credential': 'sso.acme'}) in fake.calls
+        assert DAEMON_LINE not in captured.out
         assert 'Pointed' not in captured.out
         assert 'Saved' not in captured.out
+
+    def test_a_written_pointer_keeps_the_new_credential(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, PROD, ACME)
+        original = ConfigFileWriter.update_config
+        calls = []
+
+        def update_config(values, path):
+            # acme's answer and dev's pointer are written; prod's fails.
+            calls.append(values)
+            if len(calls) == 3:
+                raise OSError('disk full')
+            original(ConfigFileWriter(), values, path)
+
+        with mock.patch(
+            'awscli.customizations.configure.writer.ConfigFileWriter.'
+            'update_config',
+            side_effect=update_config,
+        ):
+            _, rc = sso_login(fake, answer=True)
+        assert rc == 1
+        # dev names sso.acme now, so the next sign-in finishes the write.
+        assert read_config(aws_dir).count('credential_daemon = sso.acme') == 1
+        assert ('credential/logout', {'credential': 'sso.acme'}) not in (
+            fake.calls
+        )
+        captured = capsys.readouterr()
+        assert 'signed out' not in captured.err
+        assert DAEMON_LINE in captured.out
+
+    def test_a_credential_in_use_isnt_signed_out(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        seed_acme(fake, tags=CLI_TAGS)
+        with mock.patch(
+            'awscli.customizations.configure.writer.ConfigFileWriter.'
+            'update_config',
+            side_effect=OSError('disk full'),
+        ):
+            _, rc = sso_login(fake)
+        assert rc == 1
+        assert ('credential/logout', {'credential': 'sso.acme'}) not in (
+            fake.calls
+        )
+        assert DAEMON_LINE in capsys.readouterr().out
 
 
 class TestAfterTheSessionEnds:

@@ -12,7 +12,11 @@ from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
 )
-from botocore.exceptions import ConfigNotFound, ConfigParseError
+from botocore.exceptions import (
+    ConfigNotFound,
+    ConfigParseError,
+    CredentialDaemonError,
+)
 
 from awscli.customizations.configure import (
     get_section_header,
@@ -22,6 +26,7 @@ from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.command import (
     refuses_redirect_port,
 )
+from awscli.customizations.credential_daemon.messages import CREDENTIAL_DAEMON
 from awscli.customizations.credential_daemon.sessions import (
     leftover_credential_process,
     warn_leftover_credential_process,
@@ -228,6 +233,8 @@ class SSOStorageFlow:
         self.sign_in_backend = sign_in or SSOSignIn(session)
         self._config_writer = config_writer or ConfigFileWriter()
         self._existing = None
+        # Whether a failed write signed the new credential out.
+        self._signed_out = False
 
     def choose(
         self,
@@ -327,7 +334,8 @@ class SSOStorageFlow:
             # No step runs: each one is for a write that worked. The
             # sign-in itself worked, and signing in again writes what's
             # missing.
-            uni_print(f'{_write_failed(written, e)}\n', sys.stderr)
+            signed_out = self._sign_out_unnamed(choice, writes, written)
+            uni_print(f'{_write_failed(written, e)}{signed_out}\n', sys.stderr)
             writes.failed = True
             return 1
         exit_code = 0
@@ -336,12 +344,42 @@ class SSOStorageFlow:
                 exit_code = 1
         return exit_code
 
+    def _sign_out_unnamed(self, choice, writes, written):
+        """After a failed write, sign out a credential this sign-in signed
+        in that no profile names, as aws login does: nothing else would
+        sign it out. Returns a sentence for the error, or ''."""
+        if choice.storage is not Storage.DAEMON:
+            return ''
+        if self._existing is not None and self._existing.signed_in:
+            return ''
+        name = choice.target.peers.credential_name
+        named = set(choice.target.peers.in_daemon) | {
+            section.name
+            for section in written
+            if section.kind is SectionKind.PROFILE
+            and writes.sections[section].get(CREDENTIAL_DAEMON_KEY) == name
+        }
+        if named:
+            return ''
+        try:
+            self.sign_in_backend.client().logout(name)
+        except CredentialDaemonError as e:
+            return (
+                f' The new session is still in the {CREDENTIAL_DAEMON} as '
+                f"'{strip_control_characters(name)}', because it couldn't be "
+                f'signed out: {end_sentence(strip_control_characters(str(e)))}'
+            )
+        self._signed_out = True
+        return f' The new session was signed out of the {CREDENTIAL_DAEMON}.'
+
     def summary_lines(self, choice, writes):
         """The lines after a sign-in that worked, as ``(stdout, stderr)``
         lists. After a write that failed, not the lines that say what the
         write did."""
         out = []
-        storage_line = self.storage.storage_line(choice)
+        storage_line = None
+        if not self._signed_out:
+            storage_line = self.storage.storage_line(choice)
         if storage_line is not None:
             out.append(storage_line)
         err = []

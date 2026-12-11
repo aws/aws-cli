@@ -611,7 +611,8 @@ class TestFinish:
         step.release.assert_not_called()
         assert capsys.readouterr().err == (
             "Signed in, but the config file wasn't updated: disk full. "
-            "Written so far: sso-session 'acme'. Sign in again to finish.\n"
+            "Written so far: sso-session 'acme'. Sign in again to finish. "
+            'The new session was signed out of the credential daemon.\n'
         )
 
     def test_after_a_failed_write_only_the_storage_line_prints(self):
@@ -620,8 +621,10 @@ class TestFinish:
         f = flow(writer)
         f.storage.storage_line.return_value = 'stored'
         f.storage.saved_line.return_value = 'saved'
+        # prod names sso.acme already, so it isn't signed out.
         c = choice(
-            broken_signer=('dev', BrokenPointer('my keys', 'bad value'))
+            in_daemon=('prod',),
+            broken_signer=('dev', BrokenPointer('my keys', 'bad value')),
         )
         writes = f.plan(c)
         assert f.finish(c, writes) == 1

@@ -36,10 +36,10 @@ from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     DAEMON,
     FILE,
+    CredentialLocation,
     Kind,
     SectionKind,
     Source,
-    Storage,
     normalize,
 )
 
@@ -387,14 +387,14 @@ def storage_line(choice, in_terminal, socket_present, before_sign_in=False):
     chose. ``before_sign_in``: the line prints before the browser.
     """
     if choice.kind is Kind.STATIC_KEYS:
-        if choice.storage is not Storage.DAEMON:
+        if choice.storage is not CredentialLocation.DAEMON:
             return None
         return _keys_stored_line(
             f'Stored in the {CREDENTIAL_DAEMON}',
             choice.profile,
             choice.decision.mode.mfa_device,
         )
-    if choice.storage is Storage.DAEMON:
+    if choice.storage is CredentialLocation.DAEMON:
         return f'Credentials are stored in the {CREDENTIAL_DAEMON}.'
     if choice.source in _FILES_NOTES:
         # Always when daemon was asked for and files were used.
@@ -573,7 +573,7 @@ def _member_saves_daemon(target):
 def saved_line(choice, credentials_file):
     """The line for a new no, once it's saved, or None. The keys' line
     names ``credentials_file`` (the setting as written)."""
-    if not choice.new_answer or choice.storage is not Storage.FILE:
+    if not choice.new_answer or choice.storage is not CredentialLocation.FILE:
         return None
     return (
         f'Saved {CREDENTIAL_STORAGE} = {FILE} for {_saved_for(choice)}. '

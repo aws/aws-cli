@@ -27,10 +27,10 @@ from awscli.customizations.credential_daemon.storage.lines import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
+    CredentialLocation,
     Kind,
     Mode,
     Source,
-    Storage,
 )
 
 
@@ -206,7 +206,7 @@ def _pair(facts):
     )
 
     def then(choice):
-        if choice.storage is not Storage.DAEMON:
+        if choice.storage is not CredentialLocation.DAEMON:
             # Files: a no, a saved file, or nothing asked.
             return Upstream()
         if hidden:
@@ -225,7 +225,7 @@ def _temporary(facts):
     # temporary keys (an ASIA key ID or a session token), so they go to
     # the files, with a note when the profile's storage is daemon.
     def then(choice):
-        if choice.storage is not Storage.DAEMON:
+        if choice.storage is not CredentialLocation.DAEMON:
             return Upstream()
         return KeepFiles(
             (KeysNote.TEMPORARY_IN_FILES, (facts.files[CREDENTIALS_FILE],))
@@ -241,7 +241,7 @@ def _one_key(facts, typed):
     mode = Mode(kind=Kind.STATIC_KEYS, mfa_device=device)
 
     def then(choice):
-        if choice.storage is not Storage.DAEMON:
+        if choice.storage is not CredentialLocation.DAEMON:
             return Upstream()
         if _default_section_hidden(facts):
             return _refuse_hidden(facts)
@@ -315,7 +315,7 @@ def _pointer(facts, typed):
     name = facts.pointer.name
 
     def then(choice):
-        if choice.storage is not Storage.DAEMON:
+        if choice.storage is not CredentialLocation.DAEMON:
             if typed.files_complete and typed.key_id and typed.secret:
                 # credential_storage = file: the keys go to the files and the
                 # profile stops using the credential daemon. No call to it

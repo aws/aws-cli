@@ -104,7 +104,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
-    Storage,
+    CredentialLocation,
     parse_storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -671,7 +671,10 @@ class KeysSet:
             # go to ~/.aws/credentials, unused once the typo is fixed. So
             # it's refused with the typo, as aws configure refuses it.
             raise_if_refused(decision)
-        if pointer.name is None and decision.storage is not Storage.DAEMON:
+        if (
+            pointer.name is None
+            and decision.storage is not CredentialLocation.DAEMON
+        ):
             return
         if pointer.name is None and _files_once_set(
             self._session, profile_name, name, value
@@ -725,7 +728,7 @@ def _hides_saved_daemon(target, decision):
     if target.saved_raw is None or target.sso_without_role_key is not None:
         return False
     saved = parse_storage(target.saved_raw, CREDENTIAL_STORAGE)
-    return saved is Storage.DAEMON
+    return saved is CredentialLocation.DAEMON
 
 
 class Saved:

@@ -56,9 +56,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
+    CredentialLocation,
     SectionKind,
     Source,
-    Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
@@ -135,7 +135,7 @@ class CredentialDaemonCommandSupport:
         Where it doesn't run, such as Windows, the refusal names the
         profile and how to use files for it (``unavailable_here``).
         """
-        if decision.storage is Storage.DAEMON:
+        if decision.storage is CredentialLocation.DAEMON:
             self.require_daemon(
                 unavailable=lambda: self.unavailable_here(decision),
                 files_command=self.files_command(decision),
@@ -174,7 +174,7 @@ class CredentialDaemonCommandSupport:
         subject = profile_subject(target.profile)
         from_env = decision.source is Source.ENV
         if target.own_key:
-            if from_env and decision.storage is Storage.DAEMON:
+            if from_env and decision.storage is CredentialLocation.DAEMON:
                 # The variable wins over the profile, so editing the
                 # profile alone would be refused again.
                 return unavailable_here_error(subject, USE_FILES_HERE_ENV_HINT)
@@ -203,7 +203,7 @@ class CredentialDaemonCommandSupport:
         """Refuse a --redirect-port the credential daemon can't listen on
         (``port_refused``) when ``decision`` sends the sign-in there without
         asking."""
-        if port_refused and decision.storage is Storage.DAEMON:
+        if port_refused and decision.storage is CredentialLocation.DAEMON:
             raise redirect_port_refused_error()
 
     def runs_here(self):

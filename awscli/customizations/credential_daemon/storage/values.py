@@ -24,7 +24,7 @@ DAEMON = 'daemon'
 FILE = 'file'
 
 
-class Storage(Enum):
+class CredentialLocation(Enum):
     """Where a profile's credentials go. Config files and messages use the
     setting's values, ``DAEMON`` and ``FILE`` (``.value``), never the
     member."""
@@ -240,17 +240,17 @@ class Refusal:
 
 
 def parse_storage(raw, where):
-    """The ``Storage`` that ``raw``, a value read from ``where`` (such as
-    ``AWS_CREDENTIAL_STORAGE`` or ``credential_storage in profile "dev"``),
-    names, or a ``Refusal`` if it names none. Case and spaces around it
-    don't count."""
+    """The ``CredentialLocation`` that ``raw``, a value read from ``where``
+    (such as ``AWS_CREDENTIAL_STORAGE`` or ``credential_storage in profile
+    "dev"``), names, or a ``Refusal`` if it names none. Case and spaces
+    around it don't count."""
     if not isinstance(raw, str):
         # An indented line after the key makes the value a dict.
         return Refusal(RefusalCode.NOT_ONE_VALUE, (where,))
     normalized = normalize(raw)
     if normalized not in (DAEMON, FILE):
         return Refusal(RefusalCode.INVALID_VALUE, (raw, where))
-    return Storage(normalized)
+    return CredentialLocation(normalized)
 
 
 @dataclass(frozen=True)

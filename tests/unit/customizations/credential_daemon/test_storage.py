@@ -50,10 +50,10 @@ from awscli.customizations.credential_daemon.storage.setting import env_raw
 from awscli.customizations.credential_daemon.storage.values import (
     DAEMON,
     FILE,
+    CredentialLocation,
     Mode,
     Section,
     SectionKind,
-    Storage,
     WritePlan,
 )
 from awscli.customizations.credential_daemon.storage.values import (
@@ -122,7 +122,7 @@ def stores_in_daemon(session, profile_name, environ=None):
     """Whether the profile's new credentials go to the credential daemon
     without asking; a refusal raises."""
     decision = raise_if_refused(decide_profile(session, profile_name, environ))
-    return decision.storage is Storage.DAEMON
+    return decision.storage is CredentialLocation.DAEMON
 
 
 def pair(decision):
@@ -316,11 +316,36 @@ class TestDecideStorage:
     @pytest.mark.parametrize(
         'env_value, section_value, has_credential_daemon, expected',
         [
-            ('daemon', 'file', False, (Storage.DAEMON, DecisionSource.ENV)),
-            (' File ', None, True, (Storage.FILE, DecisionSource.ENV)),
-            ('', 'daemon', False, (Storage.DAEMON, DecisionSource.SAVED)),
-            (None, 'FILE', True, (Storage.FILE, DecisionSource.SAVED)),
-            (' ', None, True, (Storage.DAEMON, DecisionSource.PROFILE)),
+            (
+                'daemon',
+                'file',
+                False,
+                (CredentialLocation.DAEMON, DecisionSource.ENV),
+            ),
+            (
+                ' File ',
+                None,
+                True,
+                (CredentialLocation.FILE, DecisionSource.ENV),
+            ),
+            (
+                '',
+                'daemon',
+                False,
+                (CredentialLocation.DAEMON, DecisionSource.SAVED),
+            ),
+            (
+                None,
+                'FILE',
+                True,
+                (CredentialLocation.FILE, DecisionSource.SAVED),
+            ),
+            (
+                ' ',
+                None,
+                True,
+                (CredentialLocation.DAEMON, DecisionSource.PROFILE),
+            ),
             (None, None, False, (None, None)),
         ],
     )
@@ -343,14 +368,14 @@ class TestDecideStorage:
         assert "credential_storage in profile 'dev'" in str(e.value)
 
     def test_values_are_the_settings(self):
-        assert [s.value for s in Storage] == [DAEMON, FILE]
+        assert [s.value for s in CredentialLocation] == [DAEMON, FILE]
 
 
 class TestKnownDecision:
     def test_credential_daemon_counts_without_an_answer(self):
         session = make_session({'dev': {'credential_daemon': 'x'}})
         assert pair(known_decision(session, 'dev', {})) == (
-            Storage.DAEMON,
+            CredentialLocation.DAEMON,
             DecisionSource.PROFILE,
         )
 
@@ -359,7 +384,7 @@ class TestKnownDecision:
             {'dev': {'credential_daemon': 'x', 'credential_storage': 'file'}}
         )
         assert pair(known_decision(session, 'dev', {})) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.SAVED,
         )
 
@@ -426,7 +451,7 @@ class TestSsoProfileWithoutRole:
     def test_files_whatever_the_profile_says(self, profile):
         session = make_session({'ci': profile})
         assert pair(known_decision(session, 'ci', {})) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.SSO_WITHOUT_ROLE,
         )
         assert own_storage(session, 'ci', {}) == FILE
@@ -493,7 +518,7 @@ class TestSsoProfileWithoutRole:
         )
         environ = {'AWS_CREDENTIAL_STORAGE': 'file'}
         assert pair(known_decision(session, 'ci', environ)) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.ENV,
         )
 
@@ -501,7 +526,7 @@ class TestSsoProfileWithoutRole:
         session = make_session({'ci': {'sso_session': 'acme'}})
         environ = {'AWS_CREDENTIAL_STORAGE': 'file'}
         assert pair(known_decision(session, 'ci', environ)) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.ENV,
         )
 
@@ -518,7 +543,7 @@ class TestSsoProfileWithoutRole:
         for _ in range(2):
             choice = choose(storage, 'ci', kind=kind)
             assert (choice.storage, choice.source) == (
-                Storage.FILE,
+                CredentialLocation.FILE,
                 DecisionSource.SSO_WITHOUT_ROLE,
             )
             assert storage.values_for_write(choice).profile_values == {}
@@ -542,7 +567,7 @@ class TestSsoProfileWithoutRole:
             tty=tty,
             available=available,
         )
-        assert choose(storage, 'ci').storage is Storage.FILE
+        assert choose(storage, 'ci').storage is CredentialLocation.FILE
         assert capsys.readouterr().err == ''
 
     def test_no_storage_line_after_the_note(self, config_file):
@@ -623,7 +648,7 @@ class TestCredentialStorage:
         )
         choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
-            Storage.DAEMON,
+            CredentialLocation.DAEMON,
             DecisionSource.ENV,
         )
         assert not ask.called
@@ -635,7 +660,7 @@ class TestCredentialStorage:
         )
         choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.SAVED,
         )
         assert not ask.called
@@ -648,7 +673,7 @@ class TestCredentialStorage:
         )
         choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
-            Storage.DAEMON,
+            CredentialLocation.DAEMON,
             DecisionSource.PROFILE,
         )
         assert not ask.called
@@ -664,7 +689,7 @@ class TestCredentialStorage:
                 }
             },
         )
-        assert choose(storage, 'dev').storage == Storage.FILE
+        assert choose(storage, 'dev').storage == CredentialLocation.FILE
 
     def test_no_terminal_means_files_and_nothing_saved(self, config_file):
         storage, client, ask = make_storage(
@@ -672,7 +697,7 @@ class TestCredentialStorage:
         )
         choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.DEFAULT,
         )
         assert not ask.called
@@ -687,7 +712,7 @@ class TestCredentialStorage:
         )
         choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.DEFAULT,
         )
         assert not ask.called
@@ -699,7 +724,7 @@ class TestCredentialStorage:
         )
         choice = choose(storage, 'dev', may_ask=False)
         assert (choice.storage, choice.source) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.DEFAULT,
         )
         assert not choice.new_answer
@@ -713,17 +738,17 @@ class TestCredentialStorage:
             (
                 {'credential_storage': 'daemon'},
                 {},
-                (Storage.DAEMON, DecisionSource.SAVED),
+                (CredentialLocation.DAEMON, DecisionSource.SAVED),
             ),
             (
                 {'credential_daemon': 'dev'},
                 {},
-                (Storage.DAEMON, DecisionSource.PROFILE),
+                (CredentialLocation.DAEMON, DecisionSource.PROFILE),
             ),
             (
                 {},
                 {'AWS_CREDENTIAL_STORAGE': 'daemon'},
-                (Storage.DAEMON, DecisionSource.ENV),
+                (CredentialLocation.DAEMON, DecisionSource.ENV),
             ),
         ],
     )
@@ -742,7 +767,7 @@ class TestCredentialStorage:
         storage, _, ask = make_storage(config_file, {'dev': {}}, answer=True)
         choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
-            Storage.DAEMON,
+            CredentialLocation.DAEMON,
             DecisionSource.NEW_ANSWER,
         )
         question = ask.call_args[0][0]
@@ -759,7 +784,7 @@ class TestCredentialStorage:
         storage, _, _ = make_storage(config_file, {'dev': {}}, answer=False)
         choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.NEW_ANSWER,
         )
         assert storage.values_for_write(choice) == WritePlan(
@@ -778,7 +803,7 @@ class TestCredentialStorage:
         choice = choose(storage, 'new')
         assert choice.new_answer
         assert (choice.storage, choice.source) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.NEW_ANSWER,
         )
         assert config_file.read_text() == ''
@@ -927,7 +952,9 @@ class TestCredentialStorage:
         )
         choose(storage, 'dev')
         choose(storage, 'ci')
-        storage.storage_line(a_choice(Storage.FILE, DecisionSource.SAVED))
+        storage.storage_line(
+            a_choice(CredentialLocation.FILE, DecisionSource.SAVED)
+        )
         assert client.list_calls == 1
 
     def test_default_client_uses_the_call_timeout(self, config_file):
@@ -962,7 +989,7 @@ class TestCredentialStorage:
         )
         choice = choose(storage, 'sso')
         assert (choice.storage, choice.source) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.SAVED,
         )
         ask.assert_not_called()
@@ -990,7 +1017,7 @@ class TestQuestionAndShownNames:
         ):
             choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.DEFAULT,
         )
         ask.assert_not_called()
@@ -1015,7 +1042,7 @@ class TestQuestionAndShownNames:
         for may_ask in (True, False):
             choice = choose(storage, None, may_ask=may_ask)
             assert (choice.storage, choice.source) == (
-                Storage.FILE,
+                CredentialLocation.FILE,
                 DecisionSource.SAVED,
             )
             assert choice.profile == 'default'
@@ -1062,7 +1089,7 @@ class TestQuestionAndShownNames:
         self, config_file, source
     ):
         storage, client, _ = make_storage(config_file, {'dev': {}})
-        line = storage.storage_line(a_choice(Storage.FILE, source))
+        line = storage.storage_line(a_choice(CredentialLocation.FILE, source))
         assert line.startswith(
             'Credentials are stored in ~/.aws, in plaintext'
         )
@@ -1073,7 +1100,7 @@ class TestQuestionAndShownNames:
             config_file, {'dev': {}}, available=False
         )
         line = storage.storage_line(
-            a_choice(Storage.FILE, DecisionSource.SAVED)
+            a_choice(CredentialLocation.FILE, DecisionSource.SAVED)
         )
         assert line is None
         assert client.list_calls == 0
@@ -1117,7 +1144,7 @@ class TestStorageLine:
             config_file, {'dev': {}}, tty=tty, available=available
         )
         line = asker.storage_line(
-            a_choice(Storage(storage), DecisionSource(source))
+            a_choice(CredentialLocation(storage), DecisionSource(source))
         )
         if expected is None:
             assert line is None
@@ -1128,7 +1155,7 @@ class TestStorageLine:
     def test_reminder_names_the_profile(self, config_file):
         storage, _, _ = make_storage(config_file, {'dev': {}})
         line = storage.storage_line(
-            a_choice(Storage.FILE, DecisionSource.SAVED)
+            a_choice(CredentialLocation.FILE, DecisionSource.SAVED)
         )
         assert line == (
             'Credentials are stored in ~/.aws, in plaintext '
@@ -1184,7 +1211,7 @@ class TestQuietDowngradeLines:
         socket_path.write_text('')
         error = CredentialDaemonNotRunningError(error_msg='timed out')
         storage = self.storage(config_file, SocketClient(error, socket_path))
-        assert choose(storage, 'dev').storage == Storage.FILE
+        assert choose(storage, 'dev').storage == CredentialLocation.FILE
         assert capsys.readouterr().err == (
             'Note: The credential daemon can\'t be used, so this command '
             'keeps credentials in files, in plaintext: timed out\n'
@@ -1268,7 +1295,7 @@ class TestQuietDowngradeLines:
         monkeypatch.setenv('HOME', 'relative')
         monkeypatch.delenv('AWS_CREDENTIAL_DAEMON_SOCKET', raising=False)
         storage = self.storage(config_file, None)
-        assert choose(storage, 'dev').storage == Storage.FILE
+        assert choose(storage, 'dev').storage == CredentialLocation.FILE
         assert capsys.readouterr().err == ''
 
     def test_nothing_said_where_the_daemon_doesnt_run(
@@ -1281,7 +1308,7 @@ class TestQuietDowngradeLines:
             'botocore.credential_daemon.host.Host.runs_credential_daemon',
             return_value=False,
         ):
-            assert choose(storage, 'dev').storage == Storage.FILE
+            assert choose(storage, 'dev').storage == CredentialLocation.FILE
         assert capsys.readouterr().err == ''
 
     def test_the_daemon_isnt_dialed_where_it_doesnt_run(
@@ -1300,7 +1327,7 @@ class TestQuietDowngradeLines:
                 side_effect=InvalidConfigError(error_msg='not a pipe'),
             ),
         ):
-            assert choose(storage, 'dev').storage == Storage.FILE
+            assert choose(storage, 'dev').storage == CredentialLocation.FILE
         assert capsys.readouterr().err == ''
 
     def test_files_by_choice_get_no_notes(
@@ -1324,7 +1351,7 @@ class TestQuietDowngradeLines:
         storage = self.storage(config_file, None)
         choice = choose(storage, 'dev')
         assert (choice.storage, choice.source) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.DEFAULT,
         )
         err = capsys.readouterr().err

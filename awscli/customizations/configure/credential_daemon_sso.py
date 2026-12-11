@@ -31,9 +31,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
+    CredentialLocation,
     Section,
     SectionKind,
-    Storage,
 )
 from awscli.customizations.exceptions import (
     ConfigurationError,
@@ -122,7 +122,9 @@ class CredentialDaemonConfigureSSO:
 
     def uses_daemon(self, choice):
         """Whether ``choice`` signs in through the credential daemon."""
-        return choice is not None and choice.storage is Storage.DAEMON
+        return (
+            choice is not None and choice.storage is CredentialLocation.DAEMON
+        )
 
     def sign_in(
         self,
@@ -636,7 +638,7 @@ class _UnclaimedCredentialGuard:
 def _profile_keys(choice):
     # The storage keys known before the browser.
     keys = {}
-    if choice.storage is Storage.DAEMON:
+    if choice.storage is CredentialLocation.DAEMON:
         keys[CREDENTIAL_DAEMON_KEY] = choice.target.group.credential_name()
     if choice.new_answer and choice.target.group.members_hold_answer:
         keys[CREDENTIAL_STORAGE] = choice.storage.value

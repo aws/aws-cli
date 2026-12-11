@@ -25,13 +25,13 @@ from awscli.customizations.credential_daemon.storage.setting import (
     raw_setting,
 )
 from awscli.customizations.credential_daemon.storage.values import (
+    CredentialLocation,
     Mode,
     Refusal,
     RefusalCode,
     Section,
     SectionKind,
     Source,
-    Storage,
     parse_storage,
 )
 from awscli.customizations.exceptions import (
@@ -59,7 +59,10 @@ def target(**fields):
 class TestParseStorage:
     @pytest.mark.parametrize(
         'raw, storage',
-        [('daemon', Storage.DAEMON), (' File\n', Storage.FILE)],
+        [
+            ('daemon', CredentialLocation.DAEMON),
+            (' File\n', CredentialLocation.FILE),
+        ],
     )
     def test_values_ignore_case_and_spaces(self, raw, storage):
         assert parse_storage(raw, 'X') is storage

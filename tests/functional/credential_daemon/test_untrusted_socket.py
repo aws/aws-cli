@@ -31,8 +31,8 @@ from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.values import (
+    CredentialLocation,
     Mode,
-    Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.testutils import create_clidriver
@@ -383,7 +383,7 @@ def test_storage_question_treats_it_as_unavailable(
     choice = storage.choose(
         storage.decision_for('new-profile', Mode(may_ask=True))
     )
-    assert choice.storage is Storage.FILE
+    assert choice.storage is CredentialLocation.FILE
     ask.assert_not_called()
     assert fake.calls == []
     err = capsys.readouterr().err

@@ -83,7 +83,9 @@ from awscli.customizations.credential_daemon.storage.presence import (
 from awscli.customizations.credential_daemon.storage.profiles import (
     expanded_path,
 )
-from awscli.customizations.credential_daemon.storage.values import Storage
+from awscli.customizations.credential_daemon.storage.values import (
+    CredentialLocation,
+)
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.login import utils as login_utils
 from awscli.customizations.login.backends import (
@@ -356,7 +358,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         name = credential_daemon_value(profile_name, config)
         if name is None:
             return
-        to_credential_daemon = decision.storage is Storage.DAEMON
+        to_credential_daemon = decision.storage is CredentialLocation.DAEMON
         if to_credential_daemon and not daemon_path:
             return
         client = self.client()

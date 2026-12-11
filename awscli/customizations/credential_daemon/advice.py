@@ -43,7 +43,7 @@ from awscli.customizations.credential_daemon.names import (
 from awscli.customizations.credential_daemon.storage.setting import env_raw
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE_ENV_VAR,
-    Storage,
+    CredentialLocation,
     parse_storage,
 )
 
@@ -321,4 +321,7 @@ def _env_says_daemon():
     raw = env_raw()
     if raw is None:
         return False
-    return parse_storage(raw, CREDENTIAL_STORAGE_ENV_VAR) is Storage.DAEMON
+    return (
+        parse_storage(raw, CREDENTIAL_STORAGE_ENV_VAR)
+        is CredentialLocation.DAEMON
+    )

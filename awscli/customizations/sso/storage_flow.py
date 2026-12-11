@@ -50,12 +50,12 @@ from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     DAEMON,
     FILE,
+    CredentialLocation,
     Kind,
     Mode,
     Section,
     SectionKind,
     Source,
-    Storage,
     normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -137,7 +137,7 @@ def save_answer(flow, choice, writes):
 
 def point_profiles(flow, choice, writes):
     """Points every profile that can read the group's credential at it."""
-    if choice.storage is not Storage.DAEMON:
+    if choice.storage is not CredentialLocation.DAEMON:
         return None
     session_profiles = choice.target.session_profiles
     name = choice.target.group.credential_name()
@@ -185,7 +185,9 @@ def replace_credential(flow, choice, writes):
     if session_profiles.signer_replaces is None:
         return None
     signer = Section(SectionKind.PROFILE, choice.profile)
-    if choice.storage is Storage.FILE and flow.keeps_pointer(choice.profile):
+    if choice.storage is CredentialLocation.FILE and flow.keeps_pointer(
+        choice.profile
+    ):
         # A no: nothing is written and dev keeps its credential.
         writes.warnings.append(
             lines.kept_pointer_warning(
@@ -193,7 +195,7 @@ def replace_credential(flow, choice, writes):
             )
         )
         return None
-    if choice.storage is Storage.FILE:
+    if choice.storage is CredentialLocation.FILE:
         # With files, remove only the signing-in profile's pointer, without
         # signing the credential out.
         writes.add(signer, {CREDENTIAL_DAEMON_KEY: None})
@@ -269,7 +271,7 @@ def _answer_after_write(choice, writes):
     if CREDENTIAL_STORAGE in planned:
         return planned[CREDENTIAL_STORAGE]
     if choice.source is Source.SAVED:
-        return DAEMON if choice.storage is Storage.DAEMON else FILE
+        return DAEMON if choice.storage is CredentialLocation.DAEMON else FILE
     return None
 
 
@@ -277,7 +279,7 @@ def move_in(flow, choice, writes):
     """Delete the files a sign-in with files cached for the group."""
     # The token file goes last, so a failure leaves it for the next
     # sign-in to retry.
-    if choice.storage is not Storage.DAEMON:
+    if choice.storage is not CredentialLocation.DAEMON:
         return None
     step = MoveToDaemon(
         flow.session, choice.target, flow.token_dir(), flow.credentials_dir()
@@ -292,7 +294,7 @@ def move_out(flow, choice, writes):
     target = choice.target
     session_profiles = target.session_profiles
     moving = session_profiles.in_daemon + session_profiles.refused_pointed
-    if choice.storage is not Storage.FILE or not moving:
+    if choice.storage is not CredentialLocation.FILE or not moving:
         return None
     if not _still_forced(choice):
         # Files for this run only.
@@ -411,7 +413,7 @@ class SSOStorageFlow:
         if warning is not None:
             uni_print(f'{warning}\n', sys.stderr)
         choice = self.storage.choose(decision)
-        if choice.storage is Storage.DAEMON:
+        if choice.storage is CredentialLocation.DAEMON:
             # After the question, which may keep the sign-in on files.
             self._existing = self.sign_in_backend.check_credential(
                 choice.decision
@@ -433,7 +435,7 @@ class SSOStorageFlow:
         if (
             replaces is None
             or profile in self._pointer_answers
-            or choice.storage is not Storage.FILE
+            or choice.storage is not CredentialLocation.FILE
             or not self.storage.in_a_terminal()
         ):
             return
@@ -525,7 +527,7 @@ class SSOStorageFlow:
 
     def _sign_out_unnamed(self, choice, writes, written):
         """Sign out a new credential no profile names; return a sentence."""
-        if choice.storage is not Storage.DAEMON:
+        if choice.storage is not CredentialLocation.DAEMON:
             return ''
         existing = self._existing
         if existing is not None and (
@@ -579,7 +581,7 @@ class SSOStorageFlow:
         err.extend(writes.warnings)
         if writes.failed:
             return out, err
-        if choice.storage is Storage.DAEMON:
+        if choice.storage is CredentialLocation.DAEMON:
             # Not the profile signing in.
             pointed = [
                 name

@@ -24,10 +24,10 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
+    CredentialLocation,
     Mode,
     SectionKind,
     Source,
-    Storage,
     WritePlan,
 )
 from awscli.customizations.prompts import yes_no_choice
@@ -41,7 +41,7 @@ class Choice:
     ``source``, from ``decision`` or from the storage question."""
 
     decision: Decision
-    storage: Storage
+    storage: CredentialLocation
     source: Source
 
     @property
@@ -131,22 +131,24 @@ class CredentialStorage:
             if decision.source is Source.SSO_WITHOUT_ROLE:
                 self._print_sso_without_role(decision.target)
             choice = Choice(decision, decision.storage, decision.source)
-            if choice.storage is Storage.DAEMON and self._is_tty():
+            if choice.storage is CredentialLocation.DAEMON and self._is_tty():
                 self._print_notes()
             return choice
         # A command that can't use the credential daemon for this sign-in,
         # such as aws login on a --redirect-port the credential daemon
         # refuses, doesn't ask, and doesn't call the credential daemon.
         if not decision.mode.may_ask or not self._is_tty():
-            return Choice(decision, Storage.FILE, Source.DEFAULT)
+            return Choice(decision, CredentialLocation.FILE, Source.DEFAULT)
         if not self._answers_for_question():
-            return Choice(decision, Storage.FILE, Source.DEFAULT)
+            return Choice(decision, CredentialLocation.FILE, Source.DEFAULT)
         # Each time the question is asked, not once per command: for
         # example, a command asked about profiles dev and ci says it before
         # each question.
         print_preview_notice()
         answer = self._ask_or_stop(self._question(decision), default=True)
-        storage = Storage.DAEMON if answer else Storage.FILE
+        storage = (
+            CredentialLocation.DAEMON if answer else CredentialLocation.FILE
+        )
         return Choice(decision, storage, Source.NEW_ANSWER)
 
     def would_ask(self, decision):

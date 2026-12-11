@@ -187,16 +187,10 @@ def keep_session_on_files(flow, choice, writes):
 
 def move_out(flow, choice, writes):
     """With files, when profiles point at the group's credential: remove
-    the pointers in the write, then sign the credential out of the
-    credential daemon."""
+    the pointers in the write, then sign the credential out
+    (``MoveToFiles``)."""
     # For example, credential_storage = file on acme after it was in the
-    # credential daemon: dev and prod drop credential_daemon = sso.acme and
-    # read the token file this sign-in writes, and sso.acme is signed out.
-    # Also under AWS_CREDENTIAL_STORAGE=file, which saves no answer. And
-    # when extra scopes or a profile reading the token force files on a
-    # session saved as daemon: the same write
-    # changes the answer to file (keep_session_on_files), so nothing is
-    # left pointing at a credential no sign-in renews.
+    # credential daemon: dev and prod drop credential_daemon = sso.acme.
     #
     # The pointer removals are the plan's last sections, so a write that
     # fails leaves at least one pointer, and the next sign-in moves the

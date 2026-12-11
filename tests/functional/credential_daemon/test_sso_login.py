@@ -1910,8 +1910,8 @@ class TestMoveToFiles:
         out = capsys.readouterr().out
         assert out.endswith(
             "Signed in to sso-session 'acme' with files. Kept credential "
-            "'sso.acme' in the credential daemon: the AWS CLI didn't store "
-            'it.\n'
+            "'sso.acme' in the credential daemon: it isn't tagged as created "
+            'by the AWS CLI.\n'
         )
         assert 'Moved' not in out
 

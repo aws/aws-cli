@@ -38,11 +38,10 @@ _SSO_CACHE_SHOWN = os.path.join('~', '.aws', 'sso', 'cache')
 class MoveToFiles(CredentialDaemonCommandSupport):
     """After a sign-in of ``target``'s group with files whose write
     removed the profiles' pointers to the group's credential: sign that
-    credential out of the credential daemon.
+    credential out, if the CLI stored it and no other profile uses it.
 
-    ``release()`` returns 1 when it's still signed in there, else 0.
-    ``lines`` then holds the moved line and ``notes`` what was kept or
-    left, for the summary.
+    ``release()`` returns 1 when the sign-out failed, else 0. ``lines``
+    then holds the summary line and ``notes`` any notes.
     """
 
     def __init__(self, session, target, client=None):
@@ -98,9 +97,7 @@ class MoveToFiles(CredentialDaemonCommandSupport):
             )
             return 1
         if isinstance(cleared.result, _Kept):
-            # Such as an aws login session someone stored as sso.acme, or
-            # another tool's SSO session: not this CLI's to sign out. The
-            # profiles still moved to files.
+            # Not the CLI's to sign out; the profiles still moved to files.
             self.lines.append(
                 _kept_line(label, name, f': {cleared.result.reason}')
             )
@@ -143,7 +140,7 @@ def _sign_out(client, name):
     if row is not None and not is_cli_sso_row(row):
         return _Kept("it isn't an SSO session.")
     if row is not None and not created_by_cli(row):
-        return _Kept("the AWS CLI didn't store it.")
+        return _Kept("it isn't tagged as created by the AWS CLI.")
     return client.logout(name)
 
 

@@ -3,6 +3,7 @@
 """Moving an SSO group out of the credential daemon, after a sign-in's
 config write has worked."""
 
+import os
 from dataclasses import dataclass
 
 from botocore.credential_daemon.text import strip_control_characters
@@ -29,6 +30,9 @@ from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_name,
 )
+
+# Where a sign-in with files keeps the SSO token, as lines show it.
+_SSO_CACHE_SHOWN = os.path.join('~', '.aws', 'sso', 'cache')
 
 
 class MoveOut(CredentialDaemonCommandSupport):
@@ -147,10 +151,6 @@ class _Kept:
     """What _sign_out returns for a credential it leaves, and why."""
 
     reason: str
-
-
-# Where a sign-in with files keeps the SSO token, as lines show it.
-_SSO_CACHE_SHOWN = '~/.aws/sso/cache'
 
 
 def _shown(text):

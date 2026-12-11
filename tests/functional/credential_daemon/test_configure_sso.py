@@ -422,15 +422,9 @@ class TestExistingSession:
                 {'credential': 'sso.acme', 'account_id': '111111111111'},
             ),
         ]
-        methods = [m for m, _ in fake.calls]
-        assert methods.index('credential/roles') < max(
-            i for i, m in enumerate(methods) if m == 'credential/bootstrap'
-        )
-        provider = bootstraps(fake)[1]['provider']
-        assert 'account_id' not in provider
-        assert provider['allowed_roles'] == [
-            {'account_id': '111111111111', 'role_name': 'Dev'}
-        ]
+        # Dev is served already, so the sso login's sign-in is the only one.
+        assert len(bootstraps(fake)) == 1
+        browser.assert_called_once()
         texts = [c.args[1] for c in prompter.get_value.call_args_list]
         assert 'SSO account ID' not in texts
         assert 'SSO role name' not in texts
@@ -441,6 +435,40 @@ class TestExistingSession:
         config = read_config(aws_dir)
         assert config.count('credential_daemon = sso.acme') == 2
         assert 'sso_role_name = Dev' in config
+
+    def test_configure_sso_twice_signs_in_once(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # As files reuse the cached token, a pick the session serves
+        # already doesn't open the browser again.
+        write_config(aws_dir, ACME, 'credential_storage = daemon\n')
+        configure_sso(fake, selector=pick())
+        assert len(bootstraps(fake)) == 1
+        browser.reset_mock()
+        capsys.readouterr()
+        _, rc, _, _, _ = configure_sso(
+            fake, answers={'Profile name': 'again'}, selector=pick()
+        )
+        assert rc == 0
+        assert len(bootstraps(fake)) == 1
+        browser.assert_not_called()
+        assert 'needs your approval' not in capsys.readouterr().out
+        config = read_config(aws_dir)
+        assert config.count('credential_daemon = sso.acme') == 2
+        assert '[profile again]' in config
+
+    def test_a_new_session_named_like_a_stored_one_signs_in(
+        self, fake, aws_dir, browser
+    ):
+        # Files sign a new sso-session in even with a token cached.
+        write_config(aws_dir, ACME, 'credential_storage = daemon\n')
+        configure_sso(fake, selector=pick())
+        write_config(aws_dir, '')
+        _, rc, _, _, _ = configure_sso(
+            fake, answers={'Profile name': 'again'}, selector=pick()
+        )
+        assert rc == 0
+        assert len(bootstraps(fake)) == 2
 
     def test_a_pick_the_session_doesnt_serve_needs_approval(
         self, fake, aws_dir, browser, capsys
@@ -456,7 +484,9 @@ class TestExistingSession:
             'The credential daemon needs your approval to serve role '
             '"ReadOnly" in account 555555555555 from this session.\n'
         ) in capsys.readouterr().out
-        assert bootstraps(fake)[1]['provider']['allowed_roles'] == [
+        provider = bootstraps(fake)[1]['provider']
+        assert 'account_id' not in provider
+        assert provider['allowed_roles'] == [
             {'account_id': '111111111111', 'role_name': 'Dev'},
             {'account_id': '555555555555', 'role_name': 'ReadOnly'},
         ]

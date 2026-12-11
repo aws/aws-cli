@@ -154,6 +154,7 @@ class CredentialDaemonConfigureSSO:
                 sign_in,
                 current,
                 self._flow.sign_in_backend.files_command(choice.decision),
+                args.get('force_refresh', False),
             )
         answers = {}
         result = sign_in(
@@ -262,11 +263,15 @@ class CredentialDaemonConfigureSSO:
         for line in err:
             uni_print(f'{line}\n', sys.stderr)
 
-    def _sign_in_existing(self, name, sign_in, current, files_command):
+    def _sign_in_existing(
+        self, name, sign_in, current, files_command, force_refresh
+    ):
         # Pick from the daemon's lists first; the pick joins allowed_roles,
         # and a pair not served yet needs approval.
         try:
-            pair, _ = self._picked_from_daemon(name, current, files_command)
+            pair, served = self._picked_from_daemon(
+                name, current, files_command
+            )
         except CredentialDaemonReauthRequiredError:
             # The session ended: sign in again, then read the lists. A pick
             # it doesn't serve needs a second sign-in.
@@ -279,6 +284,10 @@ class CredentialDaemonConfigureSSO:
                 name, current, files_command
             )
             if served:
+                return pair
+        else:
+            if served and not force_refresh:
+                # Signed in already, as files reuse the cached token.
                 return pair
         sign_in(extra_pairs=(pair,))
         return pair

@@ -26,11 +26,11 @@ from awscli.customizations.credential_daemon.storage.setting import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
-    Mode,
     Refusal,
     RefusalCode,
     Section,
     SectionKind,
+    StorageContext,
     StorageDecisionSource,
     parse_storage,
 )
@@ -118,7 +118,7 @@ class TestSettingReader:
 
 class TestDecide:
     def test_never_raises_and_keeps_target_and_mode(self):
-        mode = Mode(may_ask=True)
+        mode = StorageContext(may_ask=True)
         t = target(env_raw='bogus', saved_raw='also bogus')
         decision = decide(t, mode)
         assert decision == Decision(

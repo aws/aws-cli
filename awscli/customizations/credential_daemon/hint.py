@@ -29,7 +29,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Mode,
+    StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
 )
@@ -91,7 +91,7 @@ def print_keys_install_hint(session, profile_name, path, choice=None):
                 decide_profile(
                     session,
                     profile_name,
-                    mode=Mode(kind=StorageQuestionKind.STATIC_KEYS),
+                    mode=StorageContext(kind=StorageQuestionKind.STATIC_KEYS),
                 )
             )
         if (

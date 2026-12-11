@@ -51,9 +51,9 @@ from awscli.customizations.credential_daemon.storage.values import (
     DAEMON,
     FILE,
     CredentialLocation,
-    Mode,
     Section,
     SectionKind,
+    StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
     normalize,
@@ -394,7 +394,7 @@ class SSOStorageFlow:
         # A port the credential daemon can't listen on means no question.
         decision = self.storage.decision_for(
             profile_name,
-            Mode(StorageQuestionKind.SSO, may_ask=not port_refused),
+            StorageContext(StorageQuestionKind.SSO, may_ask=not port_refused),
             sso_session,
             **session_facts,
         )

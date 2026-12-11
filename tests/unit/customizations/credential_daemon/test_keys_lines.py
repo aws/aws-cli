@@ -31,9 +31,9 @@ from awscli.customizations.credential_daemon.storage.lines import (
     keys_stored_line,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Mode,
     Section,
     SectionKind,
+    StorageContext,
     StorageQuestionKind,
 )
 
@@ -51,7 +51,9 @@ TARGET = StorageTarget(
 def question(**mode):
     decision = Decision(
         TARGET,
-        Mode(kind=StorageQuestionKind.STATIC_KEYS, may_ask=True, **mode),
+        StorageContext(
+            kind=StorageQuestionKind.STATIC_KEYS, may_ask=True, **mode
+        ),
     )
     return lines.question(decision, '~/.aws/credentials')
 

@@ -195,7 +195,7 @@ class StartUrlGroup(SSOGroup):
 
 
 @dataclass(frozen=True)
-class Mode:
+class StorageContext:
     """The command's call context. The defaults are a command that doesn't
     ask.
 

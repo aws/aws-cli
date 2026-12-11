@@ -190,7 +190,7 @@ class TestRefusedForAProfileInTheDaemon:
     )
     def test_a_pointer_tools_refuse(self, home, capsys, config, message):
         # Refused even with credential_storage = file, with the error every
-        # tool gives for the setting: keys in the files wouldn't be used
+        # tool gives for the daemon setting: keys in the files wouldn't be used
         # either, and aws configure fails on it the same way.
         (home / 'config').write_text(config + 'credential_storage = file\n')
         before = files(home)

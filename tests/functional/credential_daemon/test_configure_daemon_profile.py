@@ -121,7 +121,7 @@ def section_refused(header, profile, target):
 class TestDaemonSettingInASectionAwsConfigureDoesNotWrite:
     """credential_daemon in a section aws configure doesn't write to: a
     replace is refused before anything is sent, as the config write would
-    add aws configure's section after it and hide the setting."""
+    add aws configure's section after it and hide the daemon setting."""
 
     @pytest.mark.parametrize(
         'header, profile, target', DAEMON_SETTING_SECTIONS

@@ -181,7 +181,7 @@ def sso_session_profiles(
             continue
         if ']' in name and name != written:
             # The config writer can't find a section whose name has "]".
-            # The added profile is kept; its setting goes in its own write.
+            # The added profile is kept; its own write sets its daemon setting.
             if _can_use_group_credential(config) and (
                 CREDENTIAL_DAEMON_KEY not in config
             ):

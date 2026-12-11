@@ -342,7 +342,7 @@ class TestRefused:
         self, fake, home, capsys, header, user, target
     ):
         # Refused as aws configure refuses it, so the next aws configure
-        # for the profile doesn't hide the setting either.
+        # for the profile doesn't hide the daemon setting either.
         fake.seed('keys.ci', kind=KIND_IAM_USER, tags=CLI_TAGS)
         config = f'[{header}]\ncredential_daemon = keys.ci\n'
         write(home, 'config', config)
@@ -707,9 +707,9 @@ class TestStoredRowsExitCode:
     def test_a_section_aws_configure_would_not_edit_keeps_files(
         self, fake, home, capsys, header, user, old
     ):
-        # As for aws configure: a setting in this section would be hidden
-        # by the one aws configure adds at the profile's next run, so the
-        # keys go to the files as before, even with the storage set to
+        # As for aws configure: a daemon setting in this section would be
+        # hidden by the one aws configure adds at the profile's next run, so
+        # the keys go to the files as before, even with the storage set to
         # daemon.
         config = (
             f'[{header}]\nregion = us-west-2\ncredential_storage = daemon\n'
@@ -907,8 +907,8 @@ class TestMoveBackChecks:
     def test_a_pointer_the_write_leaves_keeps_the_shared_credential(
         self, fake, home, capsys
     ):
-        # The writer matches key names in lowercase only, so dev's setting
-        # stays: ci's move must not remove what dev still uses.
+        # The writer matches key names in lowercase only, so dev's daemon
+        # setting stays: ci's move must not remove what dev still uses.
         fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
         config = (
             '[profile dev]\nCREDENTIAL_DAEMON = keys.dev\n'

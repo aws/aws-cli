@@ -179,7 +179,7 @@ def keep_session_on_files(flow, choice, writes):
 
 
 def replace_credential(flow, choice, writes):
-    """Sign out the credential the profile named, or remove the setting."""
+    """Sign out the profile's credential, or remove its daemon setting."""
     # dev's section is written last: a failed write then leaves the old
     # credential for the next sign-in to replace.
     session_profiles = choice.target.session_profiles
@@ -197,8 +197,8 @@ def replace_credential(flow, choice, writes):
         )
         return None
     if choice.storage is CredentialLocation.FILE:
-        # With files, remove only the signing-in profile's setting, without
-        # signing the credential out.
+        # With files, remove only the signing-in profile's daemon setting,
+        # without signing the credential out.
         writes.add(signer, {CREDENTIAL_DAEMON_KEY: None})
         writes.changed.append(
             lines.removed_daemon_setting_line(choice.profile)
@@ -293,8 +293,8 @@ def move_in(flow, choice, writes):
 
 def move_out(flow, choice, writes):
     """With files, remove the daemon settings, then sign the credential out."""
-    # The setting removals are the plan's last sections, so a failed write
-    # leaves one and the next sign-in retries.
+    # The daemon setting removals are the plan's last sections, so a failed
+    # write leaves one and the next sign-in retries.
     target = choice.target
     session_profiles = target.session_profiles
     moving = session_profiles.in_daemon + session_profiles.refused_pointed

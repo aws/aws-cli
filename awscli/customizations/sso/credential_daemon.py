@@ -26,7 +26,10 @@ from awscli.customizations.credential_daemon.model import (
     Source,
     find_credential_row,
 )
-from awscli.customizations.credential_daemon.names import is_cli_sso_row
+from awscli.customizations.credential_daemon.names import (
+    created_by_cli,
+    is_cli_sso_row,
+)
 from awscli.customizations.credential_daemon.storage.profiles import (
     profile_config,
 )
@@ -223,21 +226,20 @@ class SSOSignIn(CredentialDaemonCommandSupport):
     """Signs an SSO group in through the credential daemon."""
 
     def check_credential(self, target):
-        """Whether the credential daemon has ``target``'s group credential
-        already. One whose row doesn't hold an SSO session is refused
-        before anything is sent: signing in again under it would share an
-        aws login session or access keys with every profile in the group.
+        """The credential daemon's row for ``target``'s group credential,
+        or None when it has none. One whose row doesn't hold an SSO session
+        is refused before anything is sent: signing in again under it would
+        share an aws login session or access keys with every profile in the
+        group.
         """
         name = target.peers.credential_name
         with daemon_down_is_configuration_error():
             row = find_credential_row(self.client().list_credentials(), name)
-        if row is None:
-            return False
-        if not is_cli_sso_row(row):
+        if row is not None and not is_cli_sso_row(row):
             raise ConfigurationError(
                 another_kind_message(name, target.peers.in_daemon)
             )
-        return True
+        return row
 
     def allowed_roles(self, peers):
         """The account and role pairs the credential allows: every distinct
@@ -260,12 +262,12 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         on_pending_authorization=None,
         use_device_code=False,
         redirect_port=None,
-        existing=False,
+        existing=None,
     ):
         """Sign ``choice``'s group in through the credential daemon at
         ``start_url`` (the resolved one) in ``sso_region``, and return the
-        result with the credential's ``name``. ``existing`` is what
-        ``check_credential`` said.
+        result with the credential's ``name``. ``existing`` is the row
+        ``check_credential`` returned.
 
         ``on_pending_authorization`` shows the sign-in URL or device code,
         opening the browser by default, as the file sign-in does.
@@ -281,7 +283,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             'allowed_roles': self.allowed_roles(target.peers),
         }
         provider.update(flow_fields(use_device_code, redirect_port))
-        if not existing:
+        if existing is None:
             # Nothing here answers the credential daemon's account and role
             # questions, so a new credential gets a pair the profiles use:
             # the signing profile's, else the first one's. One sign-in
@@ -307,8 +309,10 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             # SSO sign-in failures and aws login do: "aws: [ERROR]:" and the
             # message, with no "(Configuration)" label.
             raise type(e)(**dict(e.kwargs, error_msg=message)) from e
-        # The bootstrap kept the credential's tags; add the CLI's.
-        mark_created_by_cli(self.client(), name, clears='aws sso logout')
+        # The bootstrap kept the credential's tags. Another tool's session
+        # stays untagged, so aws sso logout leaves it to that tool.
+        if existing is None or created_by_cli(existing):
+            mark_created_by_cli(self.client(), name, clears='aws sso logout')
         if not isinstance(result, dict):
             result = {}
         return dict(result, name=name)

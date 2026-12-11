@@ -227,7 +227,7 @@ class SSOStorageFlow:
         self.storage = storage or CredentialStorage(session)
         self.sign_in_backend = sign_in or SSOSignIn(session)
         self._config_writer = config_writer or ConfigFileWriter()
-        self._existing = False
+        self._existing = None
 
     def choose(
         self,

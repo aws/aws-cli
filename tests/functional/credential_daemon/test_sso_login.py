@@ -26,6 +26,7 @@ from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
 from awscli.customizations.credential_daemon.names import (
+    CLI_TAGS,
     SSO_TAG,
     tagged_credential_name,
 )
@@ -181,6 +182,19 @@ def sso_login(
     )
     rc = LoginCommand(session, storage_flow=flow)(args, GLOBALS)
     return ask, rc
+
+
+def seed_acme(fake, tags=None):
+    """sso.acme signed in to acme with dev's pair, as a sign-in left it."""
+    fake.seed(
+        'sso.acme', kind=KIND_SSO, principal=None, tags=tags
+    ).provider = {
+        'start_url': 'https://acme.awsapps.com/start',
+        'sso_region': 'us-east-1',
+        'account_id': '111111111111',
+        'role_name': 'Dev',
+        'allowed_roles': [ACME_PAIRS[0]],
+    }
 
 
 class TestFirstSignIn:
@@ -354,6 +368,25 @@ class TestLaterSignIns:
         assert DAEMON_LINE in out
         # prod signed in, so it isn't named.
         assert 'Pointed' not in out
+
+    def test_another_tools_session_isnt_tagged(
+        self, fake, aws_dir, browser, file_login
+    ):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        seed_acme(fake)
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert len(bootstraps(fake)) == 1
+        assert fake.credential('sso.acme').tags == {}
+
+    def test_the_clis_own_session_keeps_its_tag(
+        self, fake, aws_dir, browser, file_login
+    ):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        seed_acme(fake, tags=CLI_TAGS)
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert fake.credential('sso.acme').tags == CLI_TAGS
 
     def test_a_changed_pair_list_needs_approval_and_saves_nothing(
         self, fake, aws_dir, browser, file_login, capsys

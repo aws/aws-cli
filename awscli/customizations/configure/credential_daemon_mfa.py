@@ -17,6 +17,9 @@ from botocore.exceptions import (
 )
 from dateutil.parser import parse
 
+from awscli.customizations.configure.credential_daemon_keys import (
+    refuse_invalid_storage,
+)
 from awscli.customizations.credential_daemon.advice import (
     sign_in_advice,
 )
@@ -28,6 +31,7 @@ from awscli.customizations.credential_daemon.messages import (
     USE_FILES_HERE_HINT,
     daemon_down_is_configuration_error,
     profile_subject,
+    raise_if_refused,
     required_progress_text,
     unavailable_here_error,
 )
@@ -36,13 +40,14 @@ from awscli.customizations.credential_daemon.model import (
     find_credential_row,
 )
 from awscli.customizations.credential_daemon.names import is_cli_keys_row
+from awscli.customizations.credential_daemon.storage.decide import decide
 from awscli.customizations.credential_daemon.storage.lines import (
     command_arg,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_name_in_use,
     credential_daemon_wins,
-    decide_profile,
+    new_profile_target,
     profile_or_default,
 )
 from awscli.customizations.credential_daemon.storage.values import (
@@ -161,7 +166,11 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
         # A profile that's in neither file can't name the credential daemon
         # or save credential_storage, so it's created as before. For
         # example, the prompted default '123456789012-dev' on a first run.
+        # An invalid AWS_CREDENTIAL_STORAGE still refuses it, as aws
+        # configure refuses keys typed for a new profile; nothing else is
+        # read for it.
         if target not in self._session.available_profiles:
+            raise_if_refused(decide(new_profile_target(target)))
             return
         try:
             wins = credential_daemon_wins(self._session, target)
@@ -182,7 +191,10 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
             raise ConfigurationError(
                 _target_wins_message(target, self._credentials_file())
             )
-        if self._saves_daemon(target):
+        # An invalid AWS_CREDENTIAL_STORAGE or credential_storage, as aws
+        # configure set refuses it (refuse_invalid_storage).
+        decision = refuse_invalid_storage(self._session, target)
+        if self._saves_daemon(decision):
             # For example, with credential_storage = daemon in [profile ci]
             # and no credential_daemon, the keys would work, but they'd be
             # plaintext on a profile the customer chose to keep out of
@@ -197,10 +209,9 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
             self._session.get_config_variable('credentials_file')
         )
 
-    def _saves_daemon(self, target):
-        """Whether ``target`` saves credential_storage = daemon, and
-        AWS_CREDENTIAL_STORAGE doesn't say file."""
-        decision = decide_profile(self._session, target)
+    def _saves_daemon(self, decision):
+        """Whether ``decision``'s profile saves credential_storage =
+        daemon, and AWS_CREDENTIAL_STORAGE doesn't say file."""
         if decision.target.sso_without_role_key is not None:
             # The credential daemon is never used for an SSO profile with
             # no account and no role, whatever it saves.
@@ -211,10 +222,9 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
         # keeps its credentials in files. For example, with
         # credential_storage = daemon in [profile ci],
         # 'AWS_CREDENTIAL_STORAGE=file aws configure mfa-login
-        # --update-profile ci' writes the keys. Unset, daemon, or a value
-        # that isn't valid still refuses. The variable alone, with nothing
-        # saved, refuses nothing: it would refuse every files mfa-login in
-        # that shell.
+        # --update-profile ci' writes the keys. Unset or daemon still
+        # refuses. A valid variable alone, with nothing saved, refuses
+        # nothing: it would refuse every files mfa-login in that shell.
         return not decision.env.says(Storage.FILE)
 
     def _env_keys_win(self):

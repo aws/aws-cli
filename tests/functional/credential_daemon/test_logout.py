@@ -504,7 +504,7 @@ class TestSsoProfileWithRole:
             }
         }
         assert logout(fake, profiles, cache_dir=tmp_path) == 0
-        assert fake.calls == []
+        assert [method for method, _ in fake.calls] == ['credential/list']
         assert fake.credential(name).status == ACTIVE
         captured = capsys.readouterr()
         assert captured.out == ''
@@ -530,9 +530,47 @@ class TestSsoProfileWithRole:
         }
         assert logout(fake, profiles, cache_dir=tmp_path) == 0
         assert not session_file.exists()
-        assert fake.calls == []
+        assert [method for method, _ in fake.calls] == ['credential/list']
         assert (
             "Removed cached login credentials for profile 'dev'."
+            in capsys.readouterr().out
+        )
+
+    def test_a_failed_list_signs_nothing_out(self, fake, capsys):
+        fake.seed('sso.acme', kind=KIND_SSO)
+        fake.fail_next('credential/list', 'INTERNAL', 'Busy')
+        profiles = {
+            'dev': {
+                'sso_session': 'acme',
+                'sso_account_id': '123456789012',
+                'sso_role_name': 'Admin',
+                'credential_daemon': 'sso.acme',
+            }
+        }
+        assert logout(fake, profiles) == 1
+        assert [method for method, _ in fake.calls] == ['credential/list']
+        assert fake.credential('sso.acme').status == ACTIVE
+        assert capsys.readouterr().err == (
+            "The session for profile 'dev' in the credential daemon wasn't "
+            "cleared: Busy (INTERNAL). Run 'aws logout' again.\n"
+        )
+
+    def test_a_login_credential_it_names_is_signed_out(self, fake, capsys):
+        # As after a no to removing the setting on an SSO sign-in with files:
+        # tools still sign with login.dev.
+        fake.seed('login.dev')
+        profiles = {
+            'dev': {
+                'sso_session': 'acme',
+                'sso_account_id': '123456789012',
+                'sso_role_name': 'Admin',
+                'credential_daemon': 'login.dev',
+            }
+        }
+        assert logout(fake, profiles) == 0
+        assert fake.credential('login.dev').status == NO_SESSION
+        assert (
+            "Signed out of profile 'dev' in the credential daemon."
             in capsys.readouterr().out
         )
 

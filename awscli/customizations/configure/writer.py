@@ -11,6 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import configparser
+import copy
 import os
 import re
 import shlex
@@ -99,6 +100,31 @@ class ConfigFileWriter:
 
         """
         section_name = new_values.pop('__section__', 'default')
+        self._validate_new_values(section_name, new_values)
+        is_new_file = not os.path.isfile(config_filename)
+        if is_new_file:
+            self._create_file(config_filename)
+            contents = []
+        else:
+            with open(config_filename) as f:
+                contents = f.readlines()
+        section_found = self.find_section(contents, section_name) is not None
+        lines = self.render_sections(contents, {section_name: new_values})
+        if section_found and remove_empty_section:
+            self._remove_section_if_empty(lines, section_name)
+        rendered = ''.join(lines)
+        if section_found:
+            with open(config_filename, 'w') as f:
+                f.write(rendered)
+        else:
+            # render_sections() only adds a new section at the end, so
+            # append those lines and leave the rest of the file as it is.
+            with open(config_filename, 'a') as f:
+                f.write(rendered[len(''.join(contents)) :])
+        if check_permissions and not is_new_file:
+            warn_if_permissive(config_filename)
+
+    def _validate_new_values(self, section_name, new_values):
         self._validate_no_newlines_or_carriage_returns(
             section_name,
             'section name'
@@ -131,24 +157,40 @@ class ConfigFileWriter:
                             f"returns are not allowed."
                         )
                     )
-        if not os.path.isfile(config_filename):
-            self._create_file(config_filename)
-            self._write_new_section(section_name, new_values, config_filename)
-            return
-        with open(config_filename) as f:
-            contents = f.readlines()
-        # We can only update a single section at a time so we first need
-        # to find the section in question
-        try:
-            self._update_section_contents(contents, section_name, new_values)
-            if remove_empty_section:
-                self._remove_section_if_empty(contents, section_name)
-            with open(config_filename, 'w') as f:
-                f.write(''.join(contents))
-        except SectionNotFoundError:
-            self._write_new_section(section_name, new_values, config_filename)
-        if check_permissions:
-            warn_if_permissive(config_filename)
+
+    def render_sections(self, lines, edits):
+        """Return ``lines`` with ``edits`` applied.
+
+        ``lines`` is a list of the file's lines as ``readlines()`` returns
+        them, and isn't changed. ``edits`` maps each section name to the
+        values to write to it, in the form ``update_config`` takes,
+        without ``__section__``. A section that isn't found is added at
+        the end. Nothing is read from or written to disk. Raises
+        ValueError for a name or value with a newline in it, as
+        ``update_config`` does.
+        """
+        lines = list(lines)
+        for section_name, new_values in edits.items():
+            self._validate_new_values(section_name, new_values)
+            # The helpers below consume the values as they write them.
+            new_values = copy.deepcopy(new_values)
+            try:
+                self._update_section_contents(lines, section_name, new_values)
+            except SectionNotFoundError:
+                self._append_section(lines, section_name, new_values)
+            # The helpers insert several lines as one string; split them
+            # so the next edit, and the caller, see one line per item.
+            lines = self._split_lines(''.join(lines))
+        return lines
+
+    def _split_lines(self, text):
+        # Split only on "\n", as readlines() does on a file opened in
+        # text mode, not on the other line breaks str.splitlines() uses.
+        lines = [line + '\n' for line in text.split('\n')]
+        lines[-1] = lines[-1][:-1]
+        if not lines[-1]:
+            lines.pop()
+        return lines
 
     def remove_options(
         self,
@@ -278,28 +320,13 @@ class ConfigFileWriter:
         ):
             pass
 
-    def _check_file_needs_newline(self, filename):
-        # check if the last byte is a newline
-        with open(filename, 'rb') as f:
-            # check if the file is empty
-            f.seek(0, os.SEEK_END)
-            if not f.tell():
-                return False
-            f.seek(-1, os.SEEK_END)
-            last = f.read()
-            return last != b'\n'
-
-    def _write_new_section(self, section_name, new_values, config_filename):
-        needs_newline = self._check_file_needs_newline(config_filename)
-        with open(config_filename, 'a') as f:
-            if needs_newline:
-                f.write('\n')
-            f.write(f'[{section_name}]\n')
-            contents = []
-            self._insert_new_values(
-                line_number=0, contents=contents, new_values=new_values
-            )
-            f.write(''.join(contents))
+    def _append_section(self, lines, section_name, new_values):
+        if lines and not lines[-1].endswith('\n'):
+            lines.append('\n')
+        lines.append(f'[{section_name}]\n')
+        self._insert_new_values(
+            line_number=len(lines) - 1, contents=lines, new_values=new_values
+        )
 
     def find_section(self, contents, section_name):
         """Return the index of the header line for ``section_name``.

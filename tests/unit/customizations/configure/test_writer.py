@@ -345,6 +345,66 @@ class TestConfigFileWriter(unittest.TestCase):
             'foo = 2\n',
         )
 
+    def test_render_sections_updates_and_adds_sections(self):
+        lines = ['[default]\n', 'foo = 1\n']
+        edits = {
+            'default': {'foo': 'newvalue', 'bar': '2'},
+            "profile 'my dev'": {'foo': '3'},
+        }
+        rendered = self.writer.render_sections(lines, edits)
+        self.assertEqual(
+            rendered,
+            [
+                '[default]\n',
+                'foo = newvalue\n',
+                'bar = 2\n',
+                "[profile 'my dev']\n",
+                'foo = 3\n',
+            ],
+        )
+
+    def test_render_sections_changes_neither_input(self):
+        lines = ['[default]\n', 'foo = 1\n']
+        edits = {'default': {'foo': None, 's3': {'addressing_style': 'path'}}}
+        self.writer.render_sections(lines, edits)
+        self.assertEqual(lines, ['[default]\n', 'foo = 1\n'])
+        self.assertEqual(
+            edits,
+            {'default': {'foo': None, 's3': {'addressing_style': 'path'}}},
+        )
+
+    def test_render_sections_rejects_newline_in_value(self):
+        with self.assertRaises(ValueError):
+            self.writer.render_sections(
+                ['[default]\n'], {'default': {'foo': 'x\n[profile other]'}}
+            )
+
+    def test_render_sections_rejects_newline_in_section_name(self):
+        with self.assertRaises(ValueError):
+            self.writer.render_sections([], {'a]\n[b': {'foo': '1'}})
+
+    def test_render_sections_adds_newline_before_new_section(self):
+        self.assertEqual(
+            self.writer.render_sections(['[default]\n', 'foo = 1'], {'a': {}}),
+            ['[default]\n', 'foo = 1\n', '[a]\n'],
+        )
+
+    @skip_if_windows('A rewrite also writes CRLF line endings on Windows.')
+    def test_new_section_is_appended_without_rewriting_file(self):
+        with open(self.config_filename, 'wb') as f:
+            f.write(b'[default]\r\nfoo = 1\r\n')
+        self.writer.update_config(
+            {'__section__': 'profile dev', 'foo': '2'}, self.config_filename
+        )
+        with open(self.config_filename, 'rb') as f:
+            self.assertEqual(
+                f.read(),
+                b'[default]\r\nfoo = 1\r\n'
+                + b'[profile dev]\nfoo = 2\n'.replace(
+                    b'\n', os.linesep.encode()
+                ),
+            )
+
     def test_find_section_returns_header_index(self):
         contents = ['[default]\n', 'foo = 1\n', '[profile "my dev"]\n']
         self.assertEqual(
@@ -585,6 +645,15 @@ class TestConfigFileWriter(unittest.TestCase):
             check_permissions=True,
         )
         mock_warn.assert_called_once_with(self.config_filename)
+
+    @mock.patch('awscli.customizations.configure.writer.warn_if_permissive')
+    def test_check_permissions_skipped_for_new_file(self, mock_warn):
+        self.writer.update_config(
+            {'__section__': 'default', 'key': 'value'},
+            self.config_filename,
+            check_permissions=True,
+        )
+        mock_warn.assert_not_called()
 
     @mock.patch('awscli.customizations.configure.writer.warn_if_permissive')
     def test_no_check_permissions_by_default(self, mock_warn):

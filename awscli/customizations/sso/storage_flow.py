@@ -593,14 +593,16 @@ class SSOStorageFlow:
         name = choice.target.group.credential_name()
         profiles = choice.target.session_profiles
         # A profile aws configure sso wrote itself (not in writes.sections)
-        # is its new profile, which names it.
+        # names it when it's eligible.
         named = set(profiles.in_daemon + profiles.refused_pointed) | {
             section.name
             for section in written
             if section.kind is SectionKind.PROFILE
             and (
-                section not in writes.sections
-                or writes.sections[section].get(CREDENTIAL_DAEMON_KEY) == name
+                section.name in profiles.eligible
+                if section not in writes.sections
+                else writes.sections[section].get(CREDENTIAL_DAEMON_KEY)
+                == name
             )
         }
         if named:

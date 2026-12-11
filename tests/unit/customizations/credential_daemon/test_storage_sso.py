@@ -1154,7 +1154,7 @@ class TestAddsProfile:
         assert new.session_profiles.signer_replaces == 'login.dev'
         assert new.broken_signer is None
 
-    def test_a_session_not_written_yet_keeps_its_peers_in_the_daemon(
+    def test_a_session_not_written_yet_keeps_its_profiles_in_the_daemon(
         self, files
     ):
         # dev already points at sso.acme, and aws configure sso writes acme

@@ -46,6 +46,9 @@ class StorageTarget:
     group: object = None
     # The profiles in that group (values.SSOPeers), or None.
     peers: object = None
+    # For an SSO sign-in, (profile, profiles.BrokenPointer) when tools
+    # refuse the signing profile's credential_daemon; else None.
+    broken_signer: object = None
     # For an SSO sign-in whose answer is the group's, credential_storage
     # in the signing profile itself, which the sign-in ignores; else None.
     ignored_profile_raw: object = None

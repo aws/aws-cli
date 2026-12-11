@@ -127,19 +127,14 @@ class SessionGroup(SSOGroup):
 
 @dataclass(frozen=True)
 class SSOPeers:
-    """The profiles in an SSO group, as one sign-in through ``signer``
-    sees them (``profiles.sso_peers``). Profile names are in config file
-    order."""
+    """The profiles in an SSO group (``profiles.sso_peers``). Profile
+    names are in config file order."""
 
     # The profiles the group's credential is for: each names it when the
     # group is in the credential daemon.
     eligible: tuple = ()
     # The eligible profiles that already name the group's credential.
     in_daemon: tuple = ()
-    # (profile, profiles.BrokenPointer) when tools refuse the signing
-    # profile's credential_daemon, such as credential_daemon = my keys;
-    # else None.
-    broken_signer: object = None
     # Profiles in the group that read the group's SSO access token from
     # the files themselves: no account, no role and no role_arn, such as
     # [profile ci] with only sso_session = acme.

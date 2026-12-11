@@ -269,9 +269,9 @@ def target(
         peers=SSOPeers(
             eligible=eligible,
             in_daemon=in_daemon,
-            broken_signer=broken_signer,
             token_readers=token_readers,
         ),
+        broken_signer=broken_signer,
         ignored_profile_raw=ignored,
     )
 

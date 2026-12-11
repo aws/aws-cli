@@ -183,11 +183,11 @@ def _sso_profile_config(profile_name, config, loaded_config):
         )
 
 
-def sso_peers(loaded_config, group, signer=None):
+def sso_peers(loaded_config, group):
     """The ``SSOPeers`` of ``group`` among the profiles of
     ``loaded_config`` (the full config, as from ``Session.full_config``,
-    profiles in file order), for a sign-in through the profile ``signer``.
-    The only place that turns the profiles' pointers into peer facts."""
+    profiles in file order). The only place that turns the profiles'
+    pointers into peer facts."""
     # The group's name is made from its config, so a profile that points
     # at the group stores that same name: any other name is another
     # credential. For example, with [sso-session acme], sso.acme is the
@@ -195,7 +195,6 @@ def sso_peers(loaded_config, group, signer=None):
     credential_name = group.credential_name()
     eligible = []
     in_daemon = []
-    broken_signer = None
     token_readers = []
     profiles = loaded_config.get('profiles', {})
     for name, config in profiles.items():
@@ -208,11 +207,6 @@ def sso_peers(loaded_config, group, signer=None):
             # name and pointer don't matter: it reads the token file
             # whatever they say.
             token_readers.append(name)
-            pointer = credential_daemon_name(name, loaded_config)
-            if name == signer and pointer.error is not None:
-                # aws sso login --profile ci with credential_daemon = my
-                # keys still gets the note about its broken value.
-                broken_signer = (name, pointer.error)
             continue
         if ']' in name:
             # The config writer finds a section by its header up to the
@@ -225,12 +219,9 @@ def sso_peers(loaded_config, group, signer=None):
         if pointer.error is not None:
             # Left out of everything: it names nothing the credential
             # daemon can hold, and tools refuse the profile with a config
-            # error until it's fixed. Only the signing profile gets a
-            # note, since it's the one the customer asked about. For
-            # example, credential_daemon = my keys, or sso.acme on a
-            # profile with sso_account_id but no sso_role_name.
-            if name == signer:
-                broken_signer = (name, pointer.error)
+            # error until it's fixed. For example, credential_daemon = my
+            # keys, or sso.acme on a profile with sso_account_id but no
+            # sso_role_name.
             continue
         if not _can_use_group_credential(config):
             continue
@@ -245,9 +236,19 @@ def sso_peers(loaded_config, group, signer=None):
     return SSOPeers(
         eligible=tuple(eligible),
         in_daemon=tuple(in_daemon),
-        broken_signer=broken_signer,
         token_readers=tuple(token_readers),
     )
+
+
+def _broken_signer(profile_name, loaded_config):
+    # Only the signing profile gets a note about its broken
+    # credential_daemon, such as credential_daemon = my keys. Not one the
+    # sign-in leaves out by its name, such as [profile dev]q].
+    config = loaded_config.get('profiles', {}).get(profile_name, {})
+    if ']' in profile_name and not _reads_token(config):
+        return None
+    error = credential_daemon_name(profile_name, loaded_config).error
+    return None if error is None else (profile_name, error)
 
 
 def _reads_token(config):
@@ -336,9 +337,11 @@ def read_target(
         # none.
         sso_key = _sso_without_role_key(config)
     peers = None
+    broken_signer = None
     ignored = None
     if group is not None:
-        peers = sso_peers(session.full_config, group, profile_name)
+        peers = sso_peers(session.full_config, group)
+        broken_signer = _broken_signer(profile_name, session.full_config)
     if section.kind is SectionKind.SSO_SESSION:
         # The session's answer wins for the sign-in, so the profile's own
         # is ignored, with a warning. For example, credential_storage =
@@ -355,6 +358,7 @@ def read_target(
         sso_without_role_key=sso_key,
         group=group,
         peers=peers,
+        broken_signer=broken_signer,
         ignored_profile_raw=ignored,
         extra_scopes=_extra_scopes(session, group),
     )

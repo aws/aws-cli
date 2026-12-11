@@ -385,7 +385,7 @@ class SSOStorageFlow:
         if storage_line is not None:
             out.append(storage_line)
         err = []
-        note = lines.broken_signer_note(choice.target.peers.broken_signer)
+        note = lines.broken_signer_note(choice.target.broken_signer)
         if note is not None:
             err.append(note)
         if writes.failed:

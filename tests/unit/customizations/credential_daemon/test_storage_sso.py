@@ -12,6 +12,7 @@ from awscli.customizations.credential_daemon.storage.ask import (
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
+    _broken_signer,
     answer_section,
     decide_profile,
     read_target,
@@ -405,7 +406,8 @@ ADMIN = {
     'source_profile': 'dev',
 }
 
-# The peers of [sso-session acme]: (profiles, signer) -> SSOPeers fields.
+# The peers of [sso-session acme], and the signer's broken pointer:
+# (profiles, signer) -> SSOPeers fields and broken_signer.
 PEERS = [
     pytest.param(
         {'dev': acme_profile(), 'prod': acme_profile()},
@@ -534,13 +536,16 @@ PEERS = [
 
 @pytest.mark.parametrize('profiles, signer, fields', PEERS)
 def test_sso_peers(profiles, signer, fields):
-    peers = sso_peers(loaded(profiles), SessionGroup('acme'), signer)
-    broken = peers.broken_signer
+    config = loaded(profiles)
+    fields = dict(fields)
+    want_broken = fields.pop('broken_signer', None)
+    assert sso_peers(config, SessionGroup('acme')) == SSOPeers(**fields)
+    broken = _broken_signer(signer, config) if signer else None
     if broken is not None:
         # The value as read, and the config error tools show for it.
+        assert broken[1].message
         broken = (broken[0], broken[1].text)
-        assert peers.broken_signer[1].message
-    assert replace(peers, broken_signer=broken) == SSOPeers(**fields)
+    assert broken == want_broken
 
 
 def test_a_peer_the_provider_refuses_is_left_out():
@@ -550,10 +555,10 @@ def test_a_peer_the_provider_refuses_is_left_out():
         'profiles': {'dev': acme_profile(credential_daemon='sso.acme')},
         'sso_sessions': {},
     }
-    peers = sso_peers(config, SessionGroup('acme'), 'dev')
-    assert peers.eligible == ()
-    assert peers.broken_signer[0] == 'dev'
-    assert 'does not exist' in peers.broken_signer[1].message
+    assert sso_peers(config, SessionGroup('acme')).eligible == ()
+    broken = _broken_signer('dev', config)
+    assert broken[0] == 'dev'
+    assert 'does not exist' in broken[1].message
 
 
 def test_read_target_fills_the_peers(files):
@@ -910,12 +915,12 @@ def test_a_token_reader_signer_with_a_broken_pointer_gets_the_note(files):
         files,
         config_text() + CI_ON_ACME + 'credential_daemon = my keys\n',
     )
-    peers = read_target(session, 'ci', {}, SSO).peers
-    assert peers.token_readers == ('ci',)
-    assert peers.broken_signer[0] == 'ci'
-    assert peers.broken_signer[1].text == 'my keys'
+    target = read_target(session, 'ci', {}, SSO)
+    assert target.peers.token_readers == ('ci',)
+    assert target.broken_signer[0] == 'ci'
+    assert target.broken_signer[1].text == 'my keys'
     # Only the signer's.
-    assert read_target(session, 'dev', {}, SSO).peers.broken_signer is None
+    assert read_target(session, 'dev', {}, SSO).broken_signer is None
 
 
 def test_a_profile_with_only_a_role_reads_no_token(files):

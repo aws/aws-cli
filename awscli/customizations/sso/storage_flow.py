@@ -179,7 +179,7 @@ def keep_session_on_files(flow, choice, writes):
 
 
 def replace_credential(flow, choice, writes):
-    """Sign out the credential the profile named, or remove its pointer."""
+    """Sign out the credential the profile named, or remove the setting."""
     # dev's section is written last: a failed write then leaves the old
     # credential for the next sign-in to replace.
     session_profiles = choice.target.session_profiles
@@ -197,7 +197,7 @@ def replace_credential(flow, choice, writes):
         )
         return None
     if choice.storage is CredentialLocation.FILE:
-        # With files, remove only the signing-in profile's pointer, without
+        # With files, remove only the signing-in profile's setting, without
         # signing the credential out.
         writes.add(signer, {CREDENTIAL_DAEMON_KEY: None})
         writes.changed.append(
@@ -292,8 +292,8 @@ def move_in(flow, choice, writes):
 
 
 def move_out(flow, choice, writes):
-    """With files, remove the pointers in the write, then sign the credential out."""
-    # The pointer removals are the plan's last sections, so a failed write
+    """With files, remove the daemon settings, then sign the credential out."""
+    # The setting removals are the plan's last sections, so a failed write
     # leaves one and the next sign-in retries.
     target = choice.target
     session_profiles = target.session_profiles
@@ -457,7 +457,7 @@ class SSOStorageFlow:
         )
 
     def keeps_daemon_setting(self, profile):
-        """Whether the customer said no to removing ``profile``'s pointer."""
+        """Whether the customer said no to removing ``profile``'s setting."""
         return self._daemon_setting_answers.get(profile) is False
 
     @property

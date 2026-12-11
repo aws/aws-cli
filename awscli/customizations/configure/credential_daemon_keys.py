@@ -376,7 +376,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         return 0
 
     def _why_keep(self, facts, action, delete):
-        # Read the files again: the pointer must be where the session reads
+        # Read the files again: the setting must be where the session reads
         # it, and the keys to remove must be the ones the question named.
         try:
             now = profile_keys.reread(facts)
@@ -515,7 +515,7 @@ class KeysSet:
         if daemon_setting.name is not None and sso_keeps_daemon_setting(
             profile_keys.read(self._session, profile_name)
         ):
-            # An SSO profile's pointer stays; the key goes to the files.
+            # An SSO profile's daemon setting stays; the key goes to the files.
             return
         target = read_target(self._session, profile_name)
         decision = decide(target)

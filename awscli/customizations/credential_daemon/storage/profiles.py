@@ -181,7 +181,7 @@ def sso_session_profiles(
             continue
         if ']' in name and name != written:
             # The config writer can't find a section whose name has "]".
-            # The profile the command adds is kept: its pointer goes in its own write.
+            # The added profile is kept; its setting goes in its own write.
             if _can_use_group_credential(config) and (
                 CREDENTIAL_DAEMON_KEY not in config
             ):
@@ -194,7 +194,7 @@ def sso_session_profiles(
         if not _can_use_group_credential(config):
             continue
         if not _has_role_pair(config):
-            # The daemon refuses its pair, so it gets no pointer.
+            # The daemon refuses its pair, so it gets no daemon setting.
             if daemon_setting.name == credential_name:
                 refused_pointed.append(name)
             continue
@@ -204,7 +204,7 @@ def sso_session_profiles(
             eligible.append(name)
             in_daemon.append(name)
         elif name == signer:
-            # The group's sign-in replaces the signing profile's pointer.
+            # The group's sign-in replaces the signer's daemon setting.
             eligible.append(name)
             signer_replaces = daemon_setting.name
         # Else it keeps its own credential.

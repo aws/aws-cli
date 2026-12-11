@@ -432,11 +432,8 @@ class SSOStorageFlow:
     def confirm_daemon_setting_removal(
         self, choice, profile, replaces, before_sign_in=True
     ):
-        """Ask once per profile whether to remove the credential it names,
-        ``replaces`` (None: nothing to ask)."""
-        # Nobody chose files, so ask before the browser. A saved file,
-        # AWS_CREDENTIAL_STORAGE=file, or no terminal removes it without asking.
-        # A session its config keeps on files is asked too.
+        """Asks once per profile whether to remove the credential ``replaces``."""
+        # Asked before the browser unless files were chosen or there's no terminal.
         if (
             replaces is None
             or profile in self._daemon_setting_answers

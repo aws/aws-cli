@@ -237,8 +237,7 @@ class CredentialDaemonConfigureSSO:
         return choice, writes, session_values, profile_values
 
     def write(self, choice, writes, own_writes):
-        """Run ``own_writes`` (``(section, write)`` pairs), then the rest
-        of the writes and the summary. Returns the exit code."""
+        """Runs ``own_writes``, then the rest of the writes; returns the exit code."""
         written = []
         try:
             for section, write in own_writes:

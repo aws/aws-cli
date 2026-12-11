@@ -123,8 +123,7 @@ def sign_in_failed_message(error):
 
 
 class CredentialDaemonSSOSignInHandler:
-    """Shows the sign-in URL or device code; account and role questions go
-    to ``on_select``, and are refused without it."""
+    """Shows the sign-in URL or device code, and passes account and role questions on."""
 
     def __init__(
         self, on_pending_authorization, use_device_code=False, on_select=None
@@ -261,9 +260,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         on_select=None,
         extra_pairs=(),
     ):
-        """Sign ``choice``'s group in through the credential daemon and
-        return the result with the credential's ``name``.
-        """
+        """Signs ``choice``'s group in and returns the result with its ``name``."""
         if on_pending_authorization is None:
             on_pending_authorization = default_authorization_handler()
         target = choice.target

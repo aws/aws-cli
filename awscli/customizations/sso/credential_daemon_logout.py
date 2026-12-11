@@ -8,10 +8,10 @@ import logging
 from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
 )
-from awscli.customizations.credential_daemon.messages import (
+from awscli.customizations.credential_daemon.names import is_cli_sso_row
+from awscli.customizations.credential_daemon.notices import (
     warn_if_sso_session_live,
 )
-from awscli.customizations.credential_daemon.names import is_cli_sso_row
 from awscli.customizations.credential_daemon.sessions import (
     profiles_using_credential_daemon,
 )

@@ -15,7 +15,7 @@ from botocore.credential_daemon.config import (
 )
 from botocore.credential_daemon.text import strip_control_characters
 
-from awscli.customizations.credential_daemon.messages import (
+from awscli.customizations.credential_daemon.notices import (
     warn_ignored_next_to_daemon,
 )
 

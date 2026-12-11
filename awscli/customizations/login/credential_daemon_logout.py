@@ -23,11 +23,13 @@ from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     quoted_names,
     uses_phrase,
-    warn_unsupported_platform,
 )
 from awscli.customizations.credential_daemon.model import (
     Source,
     is_logout_unsupported,
+)
+from awscli.customizations.credential_daemon.notices import (
+    warn_unsupported_platform,
 )
 from awscli.customizations.credential_daemon.sessions import (
     profiles_naming,

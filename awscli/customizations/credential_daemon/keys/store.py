@@ -10,16 +10,16 @@ from botocore.exceptions import (
     CredentialDaemonError,
 )
 
+from awscli.customizations.credential_daemon.client import (
+    DAEMON_UNAVAILABLE_ERRORS,
+    mark_created_by_cli,
+)
 from awscli.customizations.credential_daemon.keys.outcomes import (
     ApprovalNeeded,
     KeysDaemonDown,
     NameTaken,
     ReplaceApprovalNeeded,
     StoreFailed,
-)
-from awscli.customizations.credential_daemon.messages import (
-    DAEMON_UNAVAILABLE_ERRORS,
-    mark_created_by_cli,
 )
 from awscli.customizations.credential_daemon.model import (
     find_credential_row,

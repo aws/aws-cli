@@ -4,9 +4,7 @@
 answer, or holds a request for the customer's approval, and the questions it
 asks before a move changes what a profile signs in as."""
 
-import contextlib
 import os
-import sys
 
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
@@ -27,9 +25,7 @@ from botocore.credential_daemon.text import (
     strip_control_characters,
 )
 from botocore.exceptions import (
-    CredentialDaemonError,
     CredentialDaemonNotRunningError,
-    CredentialDaemonProtocolError,
     CredentialDaemonUnsupportedPlatformError,
     CredentialDaemonUntrustedSocketError,
 )
@@ -66,9 +62,6 @@ from awscli.customizations.exceptions import (
     ConfigurationError,
     ParamValidationError,
 )
-from awscli.customizations.prompts import yes_no_choice
-from awscli.customizations.utils import uni_print
-from awscli.utils import is_stdin_a_tty
 
 # What messages call it.
 CREDENTIAL_DAEMON = 'credential daemon'
@@ -207,30 +200,6 @@ def _rebuilt(error, message, **fields):
     )
 
 
-@contextlib.contextmanager
-def cli_advice_added():
-    """Raise a connection error from botocore's client again, as
-    ``with_cli_advice`` words it, with the same cause and traceback."""
-    try:
-        yield
-    except CredentialDaemonError as e:
-        advised = with_cli_advice(e)
-        if advised is e:
-            raise
-        raise advised.with_traceback(e.__traceback__) from e.__cause__
-
-
-# The errors a command reports as the credential daemon being unavailable:
-# nothing answers on the socket (NOT_RUNNING, a timeout included), the
-# CLI didn't trust what's there (UNTRUSTED_SOCKET) and sent nothing, or it
-# doesn't run on this platform, such as Windows.
-DAEMON_UNAVAILABLE_ERRORS = (
-    CredentialDaemonNotRunningError,
-    CredentialDaemonUntrustedSocketError,
-    CredentialDaemonUnsupportedPlatformError,
-)
-
-
 def daemon_down_message(error, files_command=None):
     """What to say when the credential daemon is unavailable. For
     NOT_RUNNING, a timeout included: the reason, how to start the
@@ -271,44 +240,6 @@ def daemon_down_message(error, files_command=None):
     if not hint:
         return f'{error} {try_again}'
     return f'{error} {hint} {try_again}'
-
-
-def check_credential_daemon_ready(client, files_command=None):
-    """Check that the credential daemon is there for ``client``'s next
-    call, before a command asks for input or changes anything. Nothing is
-    sent. An unavailable credential daemon is a ``ConfigurationError`` with
-    ``daemon_down_message`` (with ``files_command``), as the command's own
-    call would raise it, so the command fails before its first prompt
-    rather than after it."""
-    with daemon_down_is_configuration_error(files_command=files_command):
-        client.probe()
-
-
-@contextlib.contextmanager
-def daemon_down_is_configuration_error(other_errors=False, files_command=None):
-    """Turn an unavailable credential daemon (``DAEMON_UNAVAILABLE_ERRORS``)
-    into a ``ConfigurationError`` with ``daemon_down_message`` (with
-    ``files_command``), caused by the client's error. With
-    ``other_errors``, any other credential daemon error is one too, with
-    the error's own message. Anything else passes through."""
-    try:
-        yield
-    except DAEMON_UNAVAILABLE_ERRORS as e:
-        raise ConfigurationError(daemon_down_message(e, files_command)) from e
-    except CredentialDaemonError as e:
-        if not other_errors:
-            raise
-        raise ConfigurationError(str(e)) from e
-
-
-def required_progress_text(progress, key, error_msg):
-    """The text a credential daemon progress message sent under ``key``,
-    with control characters removed. It fails the sign-in with
-    ``error_msg`` if that's missing, not text, or empty once stripped."""
-    value = progress.get(key)
-    if not isinstance(value, str) or not strip_control_characters(value):
-        raise CredentialDaemonProtocolError(error_msg=error_msg)
-    return strip_control_characters(value)
 
 
 def unavailable_here_error(subject=None, way_out=None):
@@ -387,55 +318,33 @@ def profile_subject(profile_name):
     return f"profile '{strip_control_characters(profile_name)}'"
 
 
-def warn_copy_left_on_unsupported_platform(subject, where, name):
-    """Warn that ``subject``, such as ``profile 'ci'``, moved to ``where``,
-    but its copy in the credential daemon, credential ``name``, can't be
-    cleared because the credential daemon doesn't run on this platform. A
-    warning, not an error, as in ``warn_unsupported_platform``: running the
-    command again can never help."""
-    uni_print(
+def copy_left_on_unsupported_platform_warning(subject, where, name):
+    """The warning that ``subject``, such as ``profile 'ci'``, moved to
+    ``where``, but its copy in the credential daemon, credential ``name``,
+    can't be cleared because the credential daemon doesn't run on this
+    platform (``notices.warn_copy_left_on_unsupported_platform``)."""
+    return (
         f'warning: {strip_control_characters(subject)} moved to {where}. '
         f'Its copy in the {CREDENTIAL_DAEMON} '
         f'(credential {quoted_names([name])}) can\'t be cleared on this '
         f'platform; clear it on the machine where the {CREDENTIAL_DAEMON} '
-        'runs.\n',
-        sys.stderr,
+        'runs.'
     )
 
 
-def note_copy_left_uninstalled(
+def copy_left_uninstalled_note(
     socket_path, name, what="this profile's credential"
 ):
-    """Say that the copy of ``what``, credential ``name``, wasn't cleared
-    on a move back to files, because nothing is at ``socket_path``. A
-    note, not an error: there's nothing here to clear it with.
-
-    The credential daemon may run elsewhere, such as on the host of a
-    container that mounts ``~/.aws``. The move back already took
-    credential_daemon out of that shared config, so a command run there
-    for this profile wouldn't reach the copy. The note names the
-    credential instead.
-    """
+    """The note that the copy of ``what``, credential ``name``, wasn't
+    cleared on a move back to files, because nothing is at
+    ``socket_path`` (``notices.note_copy_left_uninstalled``)."""
     shown = strip_control_characters(socket_path or SHOWN_HOME_SOCKET)
-    uni_print(
+    return (
         f'Note: no {CREDENTIAL_DAEMON} is running at {shown}, so its old '
         f'copy of {strip_control_characters(what)} wasn\'t cleared. If the '
         f'{CREDENTIAL_DAEMON} runs elsewhere (for example, on the host of '
-        f'this container), clear credential {quoted_names([name])} there.\n',
-        sys.stderr,
+        f'this container), clear credential {quoted_names([name])} there.'
     )
-
-
-def warn_if_sso_session_live(name, result):
-    """Warn when SSO didn't end the session that ``credential/logout``
-    signed out of credential ``name``, so it may still be live.
-
-    ``result`` is the ``LogoutResult``. The sign-out here still worked, so
-    this changes no exit code. Nothing is printed for any other result.
-    """
-    warning = sso_session_live_warning(name, result)
-    if warning is not None:
-        uni_print(f'{warning}\n', sys.stderr)
 
 
 def sso_session_live_warning(name, result):
@@ -584,20 +493,6 @@ def refusal_error(refusal):
     )
 
 
-def raise_if_refused(decision):
-    """``decision``, or its refusal raised (``refusal_error``). The one
-    place a storage decision's refusal is raised."""
-    # decide() returns a refusal instead of raising it, so every command
-    # raises the same text from here, before it asks or changes anything.
-    # For example, with AWS_CREDENTIAL_STORAGE=deamon, aws login --profile
-    # dev fails before the region prompt with 'Invalid value "deamon" for
-    # AWS_CREDENTIAL_STORAGE. Use "daemon" or "file".', and nothing is
-    # signed in or written.
-    if decision.refusal is not None:
-        raise refusal_error(decision.refusal)
-    return decision
-
-
 def run_hint_start(error):
     """How a hint to run a command starts: with how to start the credential
     daemon first when ``error`` says it isn't running."""
@@ -623,19 +518,12 @@ def display_path(path):
     return path
 
 
-def mark_created_by_cli(
-    client, name, done='Signed in', clears='aws logout --all'
-):
-    """Tag credential ``name`` created-by=aws-cli after a bootstrap.
-
-    The bootstrap sends no tags, so the credential keeps any it had, and
-    this adds the CLI's. If the credential daemon doesn't tag it, the
-    sign-in or store still worked, so this only warns: ``done`` says what
+def not_tagged_warning(name, done, clears):
+    """The warning when the credential daemon didn't tag credential
+    ``name`` created-by=aws-cli after a bootstrap: ``done`` says what
     worked, and ``clears`` names the command that signs out only tagged
-    credentials, or is None when none does. Returns whether it was tagged.
+    credentials, or is None when none does (``client.mark_created_by_cli``).
     """
-    if client.mark_created_by_cli(name):
-        return True
     shown = strip_control_characters(name)
     message = (
         f"{done}, but the {CREDENTIAL_DAEMON} didn't tag '{shown}' "
@@ -643,11 +531,9 @@ def mark_created_by_cli(
     )
     if clears is not None:
         message += f", so {clears} won't sign it out"
-    message += (
+    return message + (
         f'. To tag it: creds tag set --credential {shown} created-by=aws-cli'
     )
-    uni_print(f'{message}\n', sys.stderr)
-    return False
 
 
 def join_names(names):
@@ -665,31 +551,29 @@ def uses_phrase(names, still=True):
     return f'{join_names(names)} {still}{verb} it'
 
 
-def warn_ignored_next_to_daemon(profile_name, what, ignored, used):
-    """Warn that profile ``profile_name`` also has ``what``, which the
-    AWS CLI ignores (``ignored``, such as ``it``) because credential_daemon
-    wins, but older tools use (``used``, such as ``that line``)."""
-    uni_print(
+def ignored_next_to_daemon_warning(profile_name, what, ignored, used):
+    """The warning that profile ``profile_name`` also has ``what``, which
+    the AWS CLI ignores (``ignored``, such as ``it``) because
+    credential_daemon wins, but older tools use (``used``, such as ``that
+    line``)."""
+    return (
         f"warning: profile '{profile_name}' also has {what}. The AWS CLI "
         f'ignores {ignored} and uses the {CREDENTIAL_DAEMON}, but older '
-        f'SDKs and tools use {used} instead.\n',
-        sys.stderr,
+        f'SDKs and tools use {used} instead.'
     )
 
 
-def warn_unsupported_platform(profiles):
-    """Warn that ``profiles`` use the credential daemon, which doesn't run on
-    this platform (such as a config copied from a Mac to Windows), so their
-    credentials can't be cleared here. A warning, not an error: running the
-    command again can never help."""
+def unsupported_platform_warning(profiles):
+    """The warning that ``profiles`` use the credential daemon, which
+    doesn't run on this platform, so their credentials can't be cleared
+    here (``notices.warn_unsupported_platform``)."""
     one = len(profiles) == 1
-    uni_print(
+    return (
         f"warning: {'profile' if one else 'profiles'} "
         f"{join_names(profiles)} {'uses' if one else 'use'} the "
         f"{CREDENTIAL_DAEMON}, which isn't available on this platform; "
         f"{'its' if one else 'their'} credentials can't be cleared "
-        "here.\n",
-        sys.stderr,
+        'here.'
     )
 
 
@@ -701,10 +585,6 @@ def signed_out_count_message(count, what):
     return (
         f'Signed out of {count} {what}{plural} in the {CREDENTIAL_DAEMON}.\n'
     )
-
-
-def print_notice(text):
-    uni_print(text, sys.stderr)
 
 
 # The developer preview notice, as the credential daemon docs word it.
@@ -721,66 +601,42 @@ PREVIEW_NOTICE = (
 )
 
 
-def print_preview_notice():
-    """Say on stderr, on its own line, that credential daemon support is a
-    developer preview.
-
-    The support may still change, so the customer hears it each time they
-    choose to use the credential daemon:
-
-    - when ``aws configure credential-daemon install`` starts, after its
-      refusals and release checks;
-    - before each question about where to store credentials (``aws
-      login``, and ``aws configure`` entering a profile's keys).
-
-    Nothing else prints it. For example, ``aws login`` with no terminal
-    asks nothing and stores in files as before, so it says nothing new.
-    """
-    print_notice(f'{PREVIEW_NOTICE}\n')
-
-
-def confirm_session_overwrite(
-    profile_name, old, new, is_tty=None, ask=None, notice=print_notice
-):
-    """Ask before a profile signs in as a different identity, in the words
-    aws login uses for session files.
-
-    With no terminal the answer is no, so a script never changes who a
-    profile signs in as. ``notice`` gets the text that says so.
-    """
-    profile_name = strip_control_characters(profile_name)
-    if (is_tty or is_stdin_a_tty)():
-        return (ask or yes_no_choice)(
-            f'\nProfile {profile_name} is already configured to use session '
-            f'{old}. Do you want to overwrite it to use {new} instead? '
-            f'(y/n): '
-        )
-    notice(
-        f'\nProfile {profile_name} is already configured to use session '
-        f'{old}. Run \'aws login\' in a terminal to overwrite it to use '
-        f'{new}.\n'
+def session_overwrite_question(profile_name, old, new):
+    """The question before ``profile_name`` signs in as a different
+    identity, in the words aws login uses for session files
+    (``questions.confirm_session_overwrite``)."""
+    return (
+        f'\nProfile {strip_control_characters(profile_name)} is already '
+        f'configured to use session {old}. Do you want to overwrite it to '
+        f'use {new} instead? (y/n): '
     )
-    return False
 
 
-def confirm_delete_leftover(profile_name, path, is_tty=None, ask=None):
-    """Offer to delete a session file an older CLI left next to a
-    profile in the credential daemon.
+def session_overwrite_notice(profile_name, old, new):
+    """What aws login says instead of ``session_overwrite_question`` with
+    no terminal."""
+    return (
+        f'\nProfile {strip_control_characters(profile_name)} is already '
+        f'configured to use session {old}. Run \'aws login\' in a terminal '
+        f'to overwrite it to use {new}.\n'
+    )
 
-    With no terminal the answer is no, so a script never deletes it.
-    """
-    if (is_tty or is_stdin_a_tty)():
-        return (ask or yes_no_choice)(
-            'Delete it? Older AWS CLIs then can\'t use this profile. [y/N] ',
-            default=False,
-        )
-    uni_print(
+
+# The question before deleting a session file an older CLI left next to a
+# profile in the credential daemon (questions.confirm_delete_leftover).
+DELETE_LEFTOVER_QUESTION = (
+    'Delete it? Older AWS CLIs then can\'t use this profile. [y/N] '
+)
+
+
+def delete_leftover_notice(profile_name):
+    """What aws login says instead of ``DELETE_LEFTOVER_QUESTION`` with no
+    terminal."""
+    return (
         f'Run aws login in a terminal to delete it, or run aws logout '
         f'--profile {command_arg(profile_name)} to sign out and delete '
-        f'it.\n',
-        sys.stderr,
+        f'it.'
     )
-    return False
 
 
 def command_arg(name, platform=None):

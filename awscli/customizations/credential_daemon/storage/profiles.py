@@ -7,7 +7,6 @@ from dataclasses import dataclass
 
 from botocore.configloader import (
     build_profile_map,
-    load_config,
     raw_config_parse,
 )
 from botocore.credential_daemon.config import (
@@ -20,8 +19,6 @@ from botocore.credential_daemon.config import (
 from botocore.credential_daemon.text import strip_control_characters
 from botocore.credentials import load_sso_profile_config
 from botocore.exceptions import (
-    BotoCoreError,
-    ConfigNotFound,
     InvalidConfigError,
 )
 
@@ -215,7 +212,7 @@ def decide_profile(
     (``decide``, with a command kind's ``rules``). ``read`` reads the
     target, with ``read_args``: ``read_target`` by default, or an SSO
     sign-in's own reader. A refusal is in the decision, not raised
-    (``messages.raise_if_refused``)."""
+    (``ask.raise_if_refused``)."""
     target = read(session, profile_name, environ, **read_args)
     return decide(target, mode, rules)
 

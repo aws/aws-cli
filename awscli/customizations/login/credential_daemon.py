@@ -37,30 +37,26 @@ from botocore.utils import get_login_token_cache_directory
 from awscli.compat import compat_input
 from awscli.customizations.configure import profile_to_section
 from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.credential_daemon.client import (
+    DAEMON_UNAVAILABLE_ERRORS,
+    daemon_down_is_configuration_error,
+    mark_created_by_cli,
+    required_progress_text,
+)
 from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
     refuses_redirect_port,
 )
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
-    DAEMON_UNAVAILABLE_ERRORS,
-    confirm_delete_leftover,
-    confirm_session_overwrite,
     copy_not_cleared_message,
-    daemon_down_is_configuration_error,
     daemon_down_message,
     display_path,
     join_names,
-    mark_created_by_cli,
     moved_out_message,
-    note_copy_left_uninstalled,
-    print_notice,
     profile_subject,
     redirect_port_refused_error,
-    required_progress_text,
     uses_phrase,
-    warn_copy_left_on_unsupported_platform,
-    warn_ignored_next_to_daemon,
 )
 from awscli.customizations.credential_daemon.model import (
     Source,
@@ -69,6 +65,16 @@ from awscli.customizations.credential_daemon.model import (
     is_logout_unsupported,
 )
 from awscli.customizations.credential_daemon.names import LOGIN_TAG
+from awscli.customizations.credential_daemon.notices import (
+    note_copy_left_uninstalled,
+    print_notice,
+    warn_copy_left_on_unsupported_platform,
+    warn_ignored_next_to_daemon,
+)
+from awscli.customizations.credential_daemon.questions import (
+    confirm_delete_leftover,
+    confirm_session_overwrite,
+)
 from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.sessions import (
     is_credential_daemon_workaround,

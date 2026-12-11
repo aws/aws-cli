@@ -21,14 +21,16 @@ from awscli.customizations.credential_daemon.messages import (
     display_path,
     join_names,
     moved_out_message,
-    note_copy_left_uninstalled,
     quoted_names,
     sso_session_live_warning,
     uses_phrase,
-    warn_copy_left_on_unsupported_platform,
 )
 from awscli.customizations.credential_daemon.model import find_credential_row
 from awscli.customizations.credential_daemon.names import is_cli_sso_row
+from awscli.customizations.credential_daemon.notices import (
+    note_copy_left_uninstalled,
+    warn_copy_left_on_unsupported_platform,
+)
 from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.storage import sso_cache
 from awscli.customizations.credential_daemon.storage.profiles import (

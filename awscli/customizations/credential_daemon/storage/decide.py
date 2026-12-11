@@ -52,7 +52,7 @@ class StorageTarget:
 class Decision:
     """Where ``target``'s credentials go (``storage``, ``source``), None
     for both when nothing decides yet, or why the command is refused
-    (``refusal``; ``messages.raise_if_refused`` raises it).
+    (``refusal``; ``ask.raise_if_refused`` raises it).
 
     ``env`` and ``saved`` are AWS_CREDENTIAL_STORAGE and the saved
     credential_storage, each parsed once here (``StorageSetting``), so no

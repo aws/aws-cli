@@ -2,11 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """The credential daemon client the CLI's commands use."""
 
+import contextlib
 import logging
+import sys
 
 from botocore.credential_daemon.client import (
     CredentialDaemonClient as _BaseCredentialDaemonClient,
 )
+from botocore.credential_daemon.text import strip_control_characters
 from botocore.credential_daemon.transport import (
     CONNECT_TIMEOUT,
     DEFAULT_TIMEOUT,
@@ -14,17 +17,24 @@ from botocore.credential_daemon.transport import (
 )
 from botocore.exceptions import (
     CredentialDaemonError,
+    CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
+    CredentialDaemonUnsupportedPlatformError,
+    CredentialDaemonUntrustedSocketError,
 )
 
 from awscli.customizations.credential_daemon.messages import (
-    cli_advice_added,
+    daemon_down_message,
+    not_tagged_warning,
+    with_cli_advice,
 )
 from awscli.customizations.credential_daemon.model import (
     CredentialRow,
     LogoutResult,
 )
 from awscli.customizations.credential_daemon.names import CLI_TAGS
+from awscli.customizations.exceptions import ConfigurationError
+from awscli.customizations.utils import uni_print
 
 logger = logging.getLogger(__name__)
 
@@ -281,3 +291,83 @@ def command_client():
     in another daemon.
     """
     return CredentialDaemonClient(pin_socket=True)
+
+
+# The errors a command reports as the credential daemon being unavailable:
+# nothing answers on the socket (NOT_RUNNING, a timeout included), the
+# CLI didn't trust what's there (UNTRUSTED_SOCKET) and sent nothing, or it
+# doesn't run on this platform, such as Windows.
+DAEMON_UNAVAILABLE_ERRORS = (
+    CredentialDaemonNotRunningError,
+    CredentialDaemonUntrustedSocketError,
+    CredentialDaemonUnsupportedPlatformError,
+)
+
+
+@contextlib.contextmanager
+def cli_advice_added():
+    """Raise a connection error from botocore's client again, as
+    ``with_cli_advice`` words it, with the same cause and traceback."""
+    try:
+        yield
+    except CredentialDaemonError as e:
+        advised = with_cli_advice(e)
+        if advised is e:
+            raise
+        raise advised.with_traceback(e.__traceback__) from e.__cause__
+
+
+def check_credential_daemon_ready(client, files_command=None):
+    """Check that the credential daemon is there for ``client``'s next
+    call, before a command asks for input or changes anything. Nothing is
+    sent. An unavailable credential daemon is a ``ConfigurationError`` with
+    ``daemon_down_message`` (with ``files_command``), as the command's own
+    call would raise it, so the command fails before its first prompt
+    rather than after it."""
+    with daemon_down_is_configuration_error(files_command=files_command):
+        client.probe()
+
+
+@contextlib.contextmanager
+def daemon_down_is_configuration_error(other_errors=False, files_command=None):
+    """Turn an unavailable credential daemon (``DAEMON_UNAVAILABLE_ERRORS``)
+    into a ``ConfigurationError`` with ``daemon_down_message`` (with
+    ``files_command``), caused by the client's error. With
+    ``other_errors``, any other credential daemon error is one too, with
+    the error's own message. Anything else passes through."""
+    try:
+        yield
+    except DAEMON_UNAVAILABLE_ERRORS as e:
+        raise ConfigurationError(daemon_down_message(e, files_command)) from e
+    except CredentialDaemonError as e:
+        if not other_errors:
+            raise
+        raise ConfigurationError(str(e)) from e
+
+
+def required_progress_text(progress, key, error_msg):
+    """The text a credential daemon progress message sent under ``key``,
+    with control characters removed. It fails the sign-in with
+    ``error_msg`` if that's missing, not text, or empty once stripped."""
+    value = progress.get(key)
+    if not isinstance(value, str) or not strip_control_characters(value):
+        raise CredentialDaemonProtocolError(error_msg=error_msg)
+    return strip_control_characters(value)
+
+
+def mark_created_by_cli(
+    client, name, done='Signed in', clears='aws logout --all'
+):
+    """Tag credential ``name`` created-by=aws-cli after a bootstrap.
+
+    The bootstrap sends no tags, so the credential keeps any it had, and
+    this adds the CLI's. If the credential daemon doesn't tag it, the
+    sign-in or store still worked, so this only warns: ``done`` says what
+    worked, and ``clears`` names the command that signs out only tagged
+    credentials, or is None when none does
+    (``messages.not_tagged_warning``). Returns whether it was tagged.
+    """
+    if client.mark_created_by_cli(name):
+        return True
+    uni_print(f'{not_tagged_warning(name, done, clears)}\n', sys.stderr)
+    return False

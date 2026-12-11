@@ -22,6 +22,8 @@ from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
 from awscli.customizations.credential_daemon.names import CLI_TAGS
+from awscli.customizations.credential_daemon.plan import PlanWriter
+from awscli.customizations.credential_daemon.release import Releaser
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
@@ -55,7 +57,12 @@ from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
 )
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
-from tests.utils.credential_daemon.writes import failing_writes
+from tests.utils.credential_daemon.writes import (
+    counting,
+    crash_after,
+    daemon_rows,
+    failing_writes,
+)
 
 SSO_UTILS = 'awscli.customizations.sso.utils'
 
@@ -1678,3 +1685,71 @@ class TestLegacyFormat:
             configure_sso(fake, answers=LEGACY_ANSWERS)
         assert '--profile None' not in str(e.value)
         browser.assert_not_called()
+
+
+# Each step of a command that a crash can come after: its config write,
+# then its release of the credential the profile used before.
+STEPS = ((PlanWriter, 'write'), (Releaser, 'release'))
+
+
+class TestCrashThenRetry:
+    """aws configure sso for admin, replacing login.admin, stopped after
+    each step, such as by Ctrl-C, then run again."""
+
+    def given(self, fake, aws_dir):
+        fake.reset()
+        fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
+        write_config(
+            aws_dir, ADMIN_ON_LOGIN, ACME, 'credential_storage = daemon\n'
+        )
+
+    def finished(self, fake, aws_dir):
+        self.given(fake, aws_dir)
+        _, rc, _, _, _ = configure_sso(fake, profile='admin')
+        assert rc == 0
+        return read_config(aws_dir), daemon_rows(fake)
+
+    def test_a_run_writes_once_then_releases_once(
+        self, fake, aws_dir, browser
+    ):
+        self.given(fake, aws_dir)
+        with counting(STEPS) as counts:
+            configure_sso(fake, profile='admin')
+        assert counts == [1, 1]
+
+    def test_a_crash_after_the_write_leaves_the_old_credential_signed_in(
+        self, fake, aws_dir, browser
+    ):
+        # The config no longer names login.admin, so the retry has nothing
+        # to replace: login.admin stays signed in until aws logout --all.
+        config, rows = self.finished(fake, aws_dir)
+        self.given(fake, aws_dir)
+        with crash_after(PlanWriter, 'write', 1):
+            with pytest.raises(KeyboardInterrupt):
+                configure_sso(fake, profile='admin')
+        assert read_config(aws_dir) == config
+        _, rc, _, _, _ = configure_sso(fake, profile='admin')
+        assert rc == 0
+        assert read_config(aws_dir) == config
+        assert daemon_rows(fake) == [
+            (name, kind, ACTIVE if name == 'login.admin' else status)
+            for name, kind, status in rows
+        ]
+
+    def test_a_crash_after_the_release_ends_as_one_run(
+        self, fake, aws_dir, browser
+    ):
+        config, rows = self.finished(fake, aws_dir)
+        self.given(fake, aws_dir)
+        with crash_after(Releaser, 'release', 1):
+            with pytest.raises(KeyboardInterrupt):
+                configure_sso(fake, profile='admin')
+        # sso.acme is stored now, so signing in to it again asks for the
+        # credential daemon's approval, as any second run does.
+        with pytest.raises(ConfigurationError):
+            configure_sso(fake, profile='admin')
+        fake.approve()
+        _, rc, _, _, _ = configure_sso(fake, profile='admin')
+        assert rc == 0
+        assert read_config(aws_dir) == config
+        assert daemon_rows(fake) == rows

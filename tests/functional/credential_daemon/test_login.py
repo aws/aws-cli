@@ -37,6 +37,8 @@ from awscli.customizations.credential_daemon.client import (
 from awscli.customizations.credential_daemon.messages import PREVIEW_NOTICE
 from awscli.customizations.credential_daemon.model import CredentialRow
 from awscli.customizations.credential_daemon.names import CLI_TAGS
+from awscli.customizations.credential_daemon.plan import PlanWriter
+from awscli.customizations.credential_daemon.release import Releaser
 from awscli.customizations.credential_daemon.sessions import (
     is_credential_daemon_workaround,
 )
@@ -52,6 +54,7 @@ from awscli.customizations.exceptions import (
 )
 from awscli.customizations.login.credential_daemon import (
     CredentialDaemonSignInHandler,
+    SessionMove,
 )
 from awscli.customizations.login.login import LoginCommand
 from awscli.customizations.login.signup import SignupCommand
@@ -73,6 +76,7 @@ from tests.functional.credential_daemon.sso_helpers import (
     START_HINT_TEXT,
 )
 from tests.utils.credential_daemon import (
+    ACTIVE,
     DEFAULT_PRINCIPAL,
     KIND_IAM_USER,
     KIND_LOGIN,
@@ -82,6 +86,12 @@ from tests.utils.credential_daemon import (
     identity_credential_name,
 )
 from tests.utils.credential_daemon.skips import skip_if_root
+from tests.utils.credential_daemon.writes import (
+    counting,
+    crash_after,
+    crash_points,
+    daemon_rows,
+)
 
 # The developer preview notice, as printed on its own line.
 PREVIEW_LINE = f'{PREVIEW_NOTICE}\n'
@@ -4051,3 +4061,148 @@ class TestPreviewNotice:
             ask, _ = login(fake, environ={'AWS_CREDENTIAL_STORAGE': 'file'})
         assert not ask.called
         assert PREVIEW_NOTICE not in capsys.readouterr().err
+
+
+# Each step of aws login that a crash can come after: its config writes,
+# the release of the credential the profile used before, and the deletion
+# of an older CLI's session file.
+STEPS = (
+    (ConfigFileWriter, 'update_config'),
+    (PlanWriter, 'write'),
+    (Releaser, 'release'),
+    (SessionMove, 'release'),
+)
+
+
+def first_move(fake, aws_dir):
+    # dev's aws login session moves from its file into the credential
+    # daemon, and the file is deleted.
+    write_config(
+        aws_dir,
+        f'''
+        [profile dev]
+        login_session = {OLD_SESSION}
+        region = us-west-2
+        ''',
+    )
+    cache = aws_dir / 'cache'
+    cache.mkdir(exist_ok=True)
+    session_file = cache / f'{generate_login_cache_key(OLD_SESSION)}.json'
+    session_file.write_text(json.dumps({'accessToken': {}}))
+    return dict(storage_answer=True)
+
+
+def move_back(fake, aws_dir):
+    # dev's session moves out of the credential daemon, which signs the
+    # old one out.
+    fake.seed('login.123456789012-role-Admin', tags=CLI_TAGS)
+    write_config(
+        aws_dir,
+        '''
+        [profile dev]
+        credential_storage = file
+        credential_daemon = login.123456789012-role-Admin
+        ''',
+    )
+    return {}
+
+
+def login_session_stays(state):
+    # dev already names the credential daemon's copy, so the retry takes
+    # login_session and its file for ones an older CLI left, and keeps
+    # both when its offer to delete them is declined, as here.
+    config, _, rows = state
+    config = config.replace(
+        '[profile dev]\n', f'[profile dev]\nlogin_session = {OLD_SESSION}\n'
+    )
+    return config, [f'{generate_login_cache_key(OLD_SESSION)}.json'], rows
+
+
+def old_session_stays_signed_in(state):
+    # dev no longer names it, so the retry has nothing to sign out. It's
+    # tagged as the CLI's, so aws logout --all signs it out.
+    config, files, rows = state
+    return config, files, [(name, kind, ACTIVE) for name, kind, _ in rows]
+
+
+RUNS = {
+    'first-move': (first_move, [1, 1, 0, 1]),
+    'move-back': (move_back, [1, 0, 1, 0]),
+}
+# What a retry after each crash leaves that one run doesn't. The retry
+# reads only the config the crash left, so it can't tell an earlier run
+# stopped part way.
+LEFT = {
+    'first-move-ConfigFileWriter.update_config-1': login_session_stays,
+    'move-back-ConfigFileWriter.update_config-1': old_session_stays_signed_in,
+}
+
+
+def crash_id(run, point):
+    owner, attribute, n = point
+    return f'{run}-{owner.__name__}.{attribute}-{n}'
+
+
+CRASHES = [
+    pytest.param(run, point, id=crash_id(run, point))
+    for run, (_, counts) in RUNS.items()
+    for point in crash_points(STEPS, counts)
+]
+
+
+class TestCrashThenRetry:
+    """aws login, stopped after each step, such as by Ctrl-C, then run
+    again."""
+
+    def given(self, fake, aws_dir, run):
+        fake.reset()
+        cache = aws_dir / 'cache'
+        if cache.exists():
+            for path in cache.iterdir():
+                path.unlink()
+        return RUNS[run][0](fake, aws_dir)
+
+    def run(self, fake, values):
+        with (
+            mock.patch(
+                'awscli.customizations.login.utils.SameDeviceLoginTokenFetcher.'
+                'fetch_token',
+                return_value=(
+                    {'accessToken': 'x', 'idToken': SAMPLE_ID_TOKEN},
+                    OLD_SESSION,
+                ),
+            ),
+            mock.patch(
+                'awscli.customizations.login.utils.get_base_sign_in_uri'
+            ),
+            mock.patch('awscli.customizations.login.login.AuthCodeFetcher'),
+        ):
+            return login(fake, return_rc=True, **values)[-1]
+
+    def state(self, fake, aws_dir):
+        cache = aws_dir / 'cache'
+        files = (
+            sorted(p.name for p in cache.iterdir()) if cache.exists() else []
+        )
+        return read_config(aws_dir), files, daemon_rows(fake)
+
+    @pytest.mark.parametrize('run', RUNS)
+    def test_the_steps_of_a_run(self, fake, aws_dir, run):
+        values = self.given(fake, aws_dir, run)
+        with counting(STEPS) as counts:
+            assert self.run(fake, values) == 0
+        assert counts == RUNS[run][1]
+
+    @pytest.mark.parametrize('run, point', CRASHES)
+    def test_a_retry_after_a_crash_ends_as_one_run(
+        self, fake, aws_dir, run, point
+    ):
+        values = self.given(fake, aws_dir, run)
+        assert self.run(fake, values) == 0
+        finished = self.state(fake, aws_dir)
+        values = self.given(fake, aws_dir, run)
+        with crash_after(*point), pytest.raises(KeyboardInterrupt):
+            self.run(fake, values)
+        assert self.run(fake, values) == 0
+        left = LEFT.get(crash_id(run, point), lambda state: state)
+        assert self.state(fake, aws_dir) == left(finished)

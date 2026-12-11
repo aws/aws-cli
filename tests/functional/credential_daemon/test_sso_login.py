@@ -142,13 +142,9 @@ def bootstraps(fake):
     ]
 
 
-# Every test: a move into the credential daemon deletes files in the SSO
-# token and role credential caches, whose paths the sso commands read when
-# they're imported, so they must never be the real ~/.aws ones.
+# Keep the SSO token and role credential caches off the real ~/.aws.
 @pytest.fixture(autouse=True)
 def caches(tmp_path):
-    # Under a home of their own, so a test can set HOME there to see the
-    # paths with ~.
     token_dir = tmp_path / 'cache-home' / '.aws' / 'sso' / 'cache'
     creds_dir = tmp_path / 'cache-home' / '.aws' / 'cli' / 'cache'
     token_dir.mkdir(parents=True)
@@ -905,8 +901,6 @@ class TestSessionProfiles:
             ACME,
             'credential_storage = daemon\n',
         )
-        # Through prod: dev isn't signing in, so it keeps its own
-        # credential (a signer's is replaced, TestReplaceAnotherCredential).
         sso_login(fake, args=('--profile', 'prod'))
         config = read_config(aws_dir)
         assert 'credential_daemon = login.dev' in config
@@ -1634,8 +1628,7 @@ class TestTokenReader:
     def test_signing_in_through_the_reader_under_the_variable(
         self, fake, aws_dir, file_login, capsys
     ):
-        # AWS_CREDENTIAL_STORAGE=daemon isn't refused: the session signs
-        # in with files, as through any profile on it, and nothing's saved.
+        # Not refused: the session signs in with files.
         write_config(aws_dir, DEV, CI, ACME)
         before = read_config(aws_dir)
         _, rc = sso_login(
@@ -1743,9 +1736,7 @@ class TestMoveToFiles:
     def test_signing_in_through_the_reader_moves_the_session_out(
         self, fake, aws_dir, file_login, capsys
     ):
-        # The session follows the reader whichever profile signs in, the
-        # reader included: files, the saved daemon changed to file, and
-        # the profiles pointed at sso.acme moved out.
+        # The session follows the reader whichever profile signs in.
         fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
         write_config(
             aws_dir,
@@ -2051,7 +2042,6 @@ class TestMoveToDaemon:
     @pytest.fixture
     def files(self, caches, tmp_path, monkeypatch):
         token_dir, creds_dir = caches
-        # The paths as the lines show them, with ~.
         monkeypatch.setenv('HOME', str(tmp_path / 'cache-home'))
         return {
             'token': token_file(token_dir),
@@ -2069,14 +2059,12 @@ class TestMoveToDaemon:
         for path in files.values():
             assert not path.exists()
         out = capsys.readouterr().out
-        # The line from the docs, word for word.
         assert MOVED_IN in out
         assert out.index(DAEMON_LINE) < out.index(MOVED_IN)
 
     def test_a_saved_daemon_with_pointers_deletes_them_too(
         self, fake, aws_dir, browser, files, capsys
     ):
-        # Such as after an older CLI signed acme in with files.
         fake.seed('sso.acme', kind=KIND_SSO, principal=None).provider = {
             'start_url': 'https://acme.awsapps.com/start',
             'sso_region': 'us-east-1',
@@ -2095,8 +2083,6 @@ class TestMoveToDaemon:
         assert rc == 0
         assert not files['token'].exists()
         assert not files['dev'].exists()
-        # prod isn't in the config, so its cached role credentials aren't
-        # the sign-in's to delete.
         assert files['prod'].exists()
         assert "Moved sso-session 'acme' into the credential daemon" in (
             capsys.readouterr().out
@@ -2128,7 +2114,6 @@ class TestMoveToDaemon:
         write_config(aws_dir, DEV, ACME)
         _, rc = sso_login(fake, answer=True)
         assert rc == 0
-        # Nothing triggers a move: the role credentials stay.
         assert role.exists()
 
     def test_the_registration_is_named_with_the_sessions_scopes(
@@ -2147,7 +2132,6 @@ class TestMoveToDaemon:
         _, rc = sso_login(fake, answer=True)
         assert rc == 0
         assert not named.exists()
-        # Another registration's file: not this session's as configured.
         assert unscoped.exists()
 
     def test_another_sessions_files_stay(self, fake, aws_dir, browser, caches):
@@ -2195,7 +2179,6 @@ class TestMoveToDaemon:
             token_dir.chmod(0o700)
         assert rc == 1
         assert stuck.exists()
-        # The rest still goes: the sign-in and its write worked.
         assert not role.exists()
         assert 'credential_daemon = sso.acme' in read_config(aws_dir)
         captured = capsys.readouterr()
@@ -2207,7 +2190,6 @@ class TestMoveToDaemon:
             f"Permission denied. It's still at {stuck}, in plaintext. Delete "
             'it by hand.\n'
         ) in captured.err
-        # After the summary, not before it.
         assert captured.out.endswith(
             "Moved sso-session 'acme' into the credential daemon and deleted "
             f'its cached role credentials in {creds_dir}.\n'
@@ -2216,7 +2198,6 @@ class TestMoveToDaemon:
     def test_the_token_stays_when_another_file_couldnt_be_deleted(
         self, fake, aws_dir, browser, caches, capsys
     ):
-        # So the next sign-in moves in again and retries the rest.
         if os.geteuid() == 0:
             pytest.skip('root can delete in a read-only folder')
         token_dir, creds_dir = caches
@@ -2244,8 +2225,6 @@ class TestMoveToDaemon:
     def test_a_profile_left_on_files_keeps_the_token(
         self, fake, aws_dir, browser, caches, capsys
     ):
-        # [profile dev]q] can't be pointed, so it still reads acme's token
-        # file and client registration.
         token_dir, creds_dir = caches
         token = token_file(token_dir)
         registration = registration_file(token_dir)
@@ -2276,7 +2255,6 @@ class TestMoveToDaemon:
     def test_each_sign_in_says_the_token_is_kept(
         self, fake, aws_dir, browser, caches, capsys
     ):
-        # Nothing left to delete the second time: only the note.
         token_dir, _ = caches
         token_file(token_dir)
         write_config(
@@ -2297,7 +2275,6 @@ class TestMoveToDaemon:
     def test_role_credentials_a_kept_profile_shares_stay(
         self, fake, aws_dir, browser, caches, capsys
     ):
-        # dev]q has prod's account and role, so it reads the same file.
         token_dir, creds_dir = caches
         token_file(token_dir)
         shared = role_file(creds_dir, '222222222222', 'Admin')
@@ -2355,10 +2332,6 @@ KEPT_POINTER_WARNING = (
 
 
 class TestReplaceAnotherCredential:
-    """aws sso login --profile dev, where dev names another credential,
-    such as login.dev from an aws login before it got its SSO settings: the
-    sign-in replaces it."""
-
     def seed_login_dev(self, fake, kind=KIND_LOGIN, tags=None):
         from awscli.customizations.credential_daemon.names import CLI_TAGS
 
@@ -2380,7 +2353,6 @@ class TestReplaceAnotherCredential:
         config = read_config(aws_dir)
         assert 'login.dev' not in config
         assert config.count('credential_daemon = sso.acme') == 2
-        # dev's pair is one the credential serves now.
         assert bootstraps(fake)[0]['provider']['allowed_roles'] == ACME_PAIRS
         assert fake.credential('login.dev').status == NO_SESSION
         out = capsys.readouterr().out
@@ -2404,14 +2376,11 @@ class TestReplaceAnotherCredential:
     def test_a_no_removes_the_pointer_and_keeps_the_old_credential(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # With files, dev's pointer is removed, so dev reads the files this
-        # sign-in writes rather than the old aws login session. login.dev
-        # isn't signed out: the customer said no to the credential daemon.
+        # login.dev isn't signed out: the customer said no.
         self.seed_login_dev(fake)
         write_config(aws_dir, DEV_ON_LOGIN, PROD, ACME)
         ask, rc = sso_login(fake, answer=False)
         assert rc == 0
-        # The no was the customer's choice of files: no second question.
         ask.assert_called_once()
         file_login.assert_called_once()
         config = read_config(aws_dir)
@@ -2445,9 +2414,7 @@ class TestReplaceAnotherCredential:
     def test_no_terminal_removes_it_too(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # With no terminal and no answer the sign-in uses files, and dev
-        # still gets the sign-in it asked for: the pointer goes, as a move
-        # out's pointers do. Nothing is saved, and login.dev is kept.
+        # With no terminal the sign-in uses files and the pointer goes.
         self.seed_login_dev(fake)
         write_config(aws_dir, DEV_ON_LOGIN, ACME)
         ask, rc = sso_login(fake, tty=False)
@@ -2467,10 +2434,7 @@ class TestReplaceAnotherCredential:
         return client
 
     def not_asked(self, fake, answer, how, capsys):
-        """aws sso login --profile dev with files and no storage question,
-        in a terminal: the credential daemon stopped, or a --redirect-port
-        it can't listen on. ``answer`` answers the pointer question; what
-        was printed before the browser is in the returned list."""
+        """Returns what was printed before the browser."""
         seen = []
         file_login = mock.patch(
             f'{LOGIN}.do_sso_login',
@@ -2495,7 +2459,6 @@ class TestReplaceAnotherCredential:
         write_config(aws_dir, DEV_ON_LOGIN, ACME)
         ask, rc, seen = self.not_asked(fake, True, how, capsys)
         assert rc == 0
-        # Asked once, before the browser, word for word.
         ask.assert_called_once_with(REMOVE_POINTER_QUESTION)
         assert len(seen) == 1
         config = read_config(aws_dir)
@@ -2514,7 +2477,6 @@ class TestReplaceAnotherCredential:
         write_config(aws_dir, DEV_ON_LOGIN, ACME)
         before = read_config(aws_dir)
         ask, rc, _ = self.not_asked(fake, False, how, capsys)
-        # The sign-in itself worked.
         assert rc == 0
         ask.assert_called_once_with(REMOVE_POINTER_QUESTION)
         assert read_config(aws_dir) == before
@@ -2598,9 +2560,6 @@ class TestReplaceAnotherCredential:
     def test_a_pointer_in_the_credentials_file_is_refused_on_a_no(
         self, fake, aws_dir, browser, file_login
     ):
-        # The credentials file would keep dev on login.dev while the
-        # command said it removed the pointer, so nothing is signed in or
-        # written.
         from awscli.customizations.credential_daemon.storage.profiles import (
             ShadowedWriteError,
         )
@@ -2620,8 +2579,7 @@ class TestReplaceAnotherCredential:
     def test_a_no_keeps_another_profiles_pointer(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # Only the profile signed in through loses its pointer: dev2 still
-        # names login.dev, which stays signed in for it.
+        # dev2 still names login.dev, which stays signed in.
         self.seed_login_dev(fake)
         write_config(
             aws_dir,
@@ -2644,10 +2602,6 @@ class TestReplaceAnotherCredential:
     def test_files_with_the_sessions_own_pointer_move_it_out(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # dev already names the session's credential, so there's no
-        # question (the group is in the credential daemon), and a saved
-        # file is the move out of it, as before: the pointer goes and
-        # sso.acme is signed out, with no line about another credential.
         fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
         write_config(
             aws_dir,
@@ -2693,8 +2647,7 @@ class TestReplaceAnotherCredential:
     def test_access_keys_are_kept(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # The credential daemon has no sign-in to clear for keys, and they
-        # may exist nowhere else.
+        # The daemon has no sign-in to clear for keys.
         self.seed_login_dev(fake, kind=KIND_IAM_USER)
         write_config(
             aws_dir, DEV_ON_LOGIN, ACME, 'credential_storage = daemon\n'
@@ -2717,8 +2670,6 @@ class TestReplaceAnotherCredential:
     def test_another_sso_session_is_kept(
         self, fake, aws_dir, browser, file_login, capsys, tags, tail
     ):
-        # Such as credential_daemon = login.dev that holds an SSO session:
-        # it's another group's, which aws sso logout signs out.
         self.seed_login_dev(fake, kind=KIND_SSO, tags=tags)
         write_config(
             aws_dir, DEV_ON_LOGIN, ACME, 'credential_storage = daemon\n'
@@ -2753,7 +2704,6 @@ class TestReplaceAnotherCredential:
         fake.fail_next('credential/logout', 'INTERNAL', 'Storage is locked')
         _, rc = sso_login(fake)
         assert rc == 1
-        # The sign-in and the write still count.
         assert 'credential_daemon = sso.acme' in read_config(aws_dir)
         assert fake.credential('login.dev').status == ACTIVE
         assert capsys.readouterr().err.endswith(
@@ -2765,8 +2715,6 @@ class TestReplaceAnotherCredential:
     def test_the_profile_is_written_last_so_a_failed_write_retries(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # dev's section is the write's last, so a write that fails at it
-        # leaves dev naming login.dev, and the next sign-in replaces it.
         self.seed_login_dev(fake)
         write_config(
             aws_dir, DEV_ON_LOGIN, PROD, ACME, 'credential_storage = daemon\n'
@@ -2787,8 +2735,6 @@ class TestReplaceAnotherCredential:
     def test_a_pointer_in_the_credentials_file_is_refused_first(
         self, fake, aws_dir, browser, file_login
     ):
-        # The credentials file would keep dev on login.dev while the
-        # command said it had moved, so nothing is sent or written.
         from awscli.customizations.credential_daemon.storage.profiles import (
             ShadowedWriteError,
         )
@@ -2845,8 +2791,7 @@ class TestReplaceAnotherCredential:
     def test_the_note_after_a_write_that_wrote_the_profile(
         self, fake, aws_dir, kind, tags, note
     ):
-        # aws configure sso writes the profile itself, before the rest of
-        # the write: if the rest fails, the step never runs.
+        # aws configure sso writes the profile first, so the step never runs.
         from awscli.customizations.credential_daemon.storage.values import (
             Section,
             SectionKind,
@@ -2913,8 +2858,7 @@ class TestReplaceAnotherCredential:
 
 
 # A session its config keeps on files, with the signer's credential_daemon
-# naming another credential: (configs, signer, old credential, question,
-# removed line, kept warning, files note).
+# naming another credential.
 FORCED_FILES = {
     'scopes': (
         (DEV_ON_LOGIN, ACME, SCOPES),
@@ -2938,19 +2882,11 @@ FORCED_FILES = {
 
 
 def signs_in(note):
-    """``note`` as it prints before the question about the signer's
-    pointer: the browser hasn't opened yet, so it says what the sign-in
-    does."""
     assert note.startswith('Signed in with files: ')
     return 'Signs in with files: ' + note[len('Signed in with files: ') :]
 
 
 class TestForcedFilesReplaceAnotherCredential:
-    """aws sso login through a profile whose credential_daemon names
-    another credential, for a session its config keeps on files (extra
-    registration scopes, or a profile that reads its token): nobody chose
-    files, so a terminal is asked before the pointer is removed."""
-
     def seed_case(self, fake, aws_dir, case):
         from awscli.customizations.credential_daemon.names import CLI_TAGS
 
@@ -2960,7 +2896,6 @@ class TestForcedFilesReplaceAnotherCredential:
         return signer, old
 
     def sign_in(self, fake, signer, capsys, answer=None, **kwargs):
-        # What was printed before the browser goes in ``seen``.
         seen = []
         login = mock.patch(
             f'{LOGIN}.do_sso_login',
@@ -2979,7 +2914,6 @@ class TestForcedFilesReplaceAnotherCredential:
         _, _, question, removed, _, _ = FORCED_FILES[case][1:]
         ask, rc, seen = self.sign_in(fake, signer, capsys, answer=True)
         assert rc == 0
-        # Asked once, before the browser, word for word.
         ask.assert_called_once_with(question)
         assert len(seen) == 1
         config = read_config(aws_dir)
@@ -2997,7 +2931,6 @@ class TestForcedFilesReplaceAnotherCredential:
         _, _, question, _, kept, _ = FORCED_FILES[case][1:]
         before = read_config(aws_dir)
         ask, rc, _ = self.sign_in(fake, signer, capsys, answer=False)
-        # The sign-in itself worked.
         assert rc == 0
         ask.assert_called_once_with(question)
         assert read_config(aws_dir) == before
@@ -3011,8 +2944,7 @@ class TestForcedFilesReplaceAnotherCredential:
     def test_the_files_note_comes_before_the_question(
         self, fake, aws_dir, capsys, case
     ):
-        # The note says why the sign-in uses files, so it's printed first,
-        # and not again after the sign-in.
+        # The note prints first, and not again after the sign-in.
         signer, _ = self.seed_case(fake, aws_dir, case)
         question, removed, note = (
             FORCED_FILES[case][3],
@@ -3088,8 +3020,6 @@ class TestForcedFilesReplaceAnotherCredential:
     ):
         signer, old = self.seed_case(fake, aws_dir, case)
         if saved:
-            # In the section that holds the answer: the session's, the
-            # last one written.
             with open(aws_dir / 'config', 'a') as f:
                 f.write(saved)
         removed = FORCED_FILES[case][4]
@@ -3102,9 +3032,6 @@ class TestForcedFilesReplaceAnotherCredential:
 
 
 class TestForcedFilesReplaceSavedAnswers:
-    """What a saved answer on a session its config keeps on files does to
-    the question about the signer's pointer."""
-
     def seed(self, fake, aws_dir, *configs):
         from awscli.customizations.credential_daemon.names import CLI_TAGS
 
@@ -3114,8 +3041,7 @@ class TestForcedFilesReplaceSavedAnswers:
     def test_a_no_with_a_saved_daemon_keeps_the_pointer_and_saves_file(
         self, fake, aws_dir, file_login, capsys
     ):
-        # The session uses files whatever dev's answer is, so its daemon is
-        # still changed to file; only dev's pointer stays.
+        # The session's daemon is still changed to file; only dev's pointer stays.
         self.seed(fake, aws_dir, 'credential_storage = daemon\n')
         ask, rc = sso_login(fake, answer=False)
         assert rc == 0
@@ -3155,7 +3081,6 @@ class TestForcedFilesReplaceSavedAnswers:
     def test_an_invalid_saved_value_is_asked(
         self, fake, aws_dir, file_login, capsys
     ):
-        # Not read for such a session, so nobody chose files.
         self.seed(fake, aws_dir, 'credential_storage = flie\n')
         ask, rc = sso_login(fake, answer=True)
         assert rc == 0

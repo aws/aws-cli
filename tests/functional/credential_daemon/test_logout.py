@@ -481,10 +481,6 @@ class TestSsoProfileWithoutRole:
 
 
 class TestSsoProfileWithRole:
-    """aws logout signs out only aws login sessions. An SSO profile's
-    credential is aws sso logout's, so aws logout leaves it alone and says
-    what it says on files: no login session for the profile."""
-
     @pytest.mark.parametrize(
         'sso_config, name',
         [

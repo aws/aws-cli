@@ -43,15 +43,10 @@ class LogoutCommand(BasicCommand):
         )
 
     def _run_main(self, parsed_args, parsed_globals):
-        # An unknown profile fails first, as for any command, so nothing is
-        # deleted or signed out: aws --profile typo sso logout exits 255
-        # with ProfileNotFound and keeps every session.
+        # An unknown profile fails first, before anything is deleted.
         self._session.get_scoped_config()
-        # The files first, as before: they need no credential daemon. Then
-        # the credential daemon, even when a file sweep raised, such as for
-        # a token file that can't be deleted; that error is raised after,
-        # as before. Not after Ctrl-C: the customer stopped the command.
-        # Exit 1 when the credential daemon kept a session.
+        # Files first; the credential daemon is signed out even if a sweep
+        # raised, but not after Ctrl-C. Exit 1 when it kept a session.
         try:
             SSOTokenSweeper(self._session, parsed_globals).delete_credentials(
                 SSO_TOKEN_DIR

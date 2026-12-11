@@ -54,8 +54,6 @@ SSO_PROFILE = {
     'sso_role_name': 'Admin',
     'credential_daemon': 'acme',
 }
-# An sso-session on files, which may still have a session in the credential
-# daemon.
 FILE_SSO_SESSION = {
     'x': {
         'sso_start_url': 'https://x.awsapps.com/start',
@@ -65,8 +63,7 @@ FILE_SSO_SESSION = {
 
 
 def sso_profiles(*names):
-    """admin, and a profile on an sso-session of each name that names its
-    credential, as aws sso login leaves them."""
+    """Profiles for admin and one on-<name> per name."""
     profiles = {'admin': SSO_PROFILE}
     for name in names:
         profiles[f'on-{name}'] = {
@@ -78,8 +75,7 @@ def sso_profiles(*names):
     return profiles
 
 
-# Every test: the sweeps must never reach the real ~/.aws, whose path the
-# sso commands read when they're imported.
+# Keep the sweeps away from the real ~/.aws.
 @pytest.fixture(autouse=True)
 def caches(tmp_path):
     token_dir = tmp_path / 'sso-cache'
@@ -115,8 +111,6 @@ def sso_logout(socket_path, profiles=None, client=None, sso_sessions=None):
 def test_clears_the_clis_sso_sessions_whatever_their_names(
     fake, caches, capsys
 ):
-    # The CLI's tags say which are its own, and the source which are SSO
-    # sessions, whether or not the config still names them.
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     fake.seed('globex', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     fake.seed('custom', tags=dict(CLI_TAGS, team='pay'), kind=KIND_SSO)
@@ -136,7 +130,6 @@ def test_clears_the_clis_sso_sessions_whatever_their_names(
 
 
 def test_clears_expired_sso_sessions(fake, caches, capsys):
-    # An expired session may still hold a refresh token.
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     fake.expire('acme')
     assert sso_logout(fake.socket_path) == 0
@@ -171,7 +164,6 @@ def test_clears_credential_daemon_when_the_portal_cant_be_reached(
 
 
 def test_leaves_other_credentials_alone(fake, caches, capsys):
-    # Another tool's SSO session, and the CLI's aws login session.
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     fake.seed('theirs', kind=KIND_SSO, principal=None)
     fake.seed('dev', tags=CLI_TAGS, kind=KIND_LOGIN)
@@ -183,8 +175,6 @@ def test_leaves_other_credentials_alone(fake, caches, capsys):
 
 
 def test_doesnt_touch_an_aws_login_session(fake, caches):
-    # The same list kind, and names or profiles that look like SSO: the
-    # source decides.
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     fake.seed('dev', tags=CLI_TAGS, kind=KIND_LOGIN)
     fake.seed('ci', tags=CLI_TAGS, kind=KIND_IAM_USER)
@@ -201,8 +191,6 @@ def test_doesnt_touch_an_aws_login_session(fake, caches):
 
 
 def test_a_refused_logout_is_skipped(fake, caches, capsys):
-    # The credential daemon refuses to sign it out
-    # (LOGOUT_UNSUPPORTED_SOURCE), and the rest are still signed out.
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     fake.seed('globex', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     client = CredentialDaemonClient(
@@ -242,8 +230,6 @@ def test_an_already_signed_out_session_isnt_counted(fake, caches, capsys):
 
 
 def test_a_reply_without_signed_out_is_an_error(fake, caches, capsys):
-    # As for aws logout, credsd always sends signed_out as true or false, so
-    # a reply without it is one the CLI can't read, never a sign-out.
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     real_call = CredentialDaemonClient._call
 
@@ -307,7 +293,6 @@ def test_control_characters_are_stripped_from_the_socket_path(
 
 
 def test_credential_daemon_timeout_gets_the_start_hint(fake, caches, capsys):
-    # The SEP counts a timeout as NOT_RUNNING.
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     with mock.patch.object(
         CredentialDaemonClient,
@@ -356,7 +341,6 @@ def test_credential_daemon_timeout_mid_way_gets_the_start_hint(
 def test_clears_them_when_the_config_names_no_sso_session(
     fake, caches, capsys
 ):
-    # Such as after the profiles were removed or moved back to files.
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     assert sso_logout(fake.socket_path, {'dev': {'region': 'us-west-2'}}) == 0
     assert fake.credential('acme').status == NO_SESSION
@@ -379,8 +363,6 @@ def test_credential_daemon_not_running_without_credential_daemon_profiles(
 
 
 def test_doesnt_dial_where_the_credential_daemon_doesnt_run(caches, capsys):
-    # Such as Windows, whatever AWS_CREDENTIAL_DAEMON_SOCKET says: nothing
-    # looks the socket up.
     session = mock.Mock()
     session.full_config = {
         'profiles': {'admin': {'sso_session': 'x'}},
@@ -416,9 +398,6 @@ def test_doesnt_dial_where_the_credential_daemon_doesnt_run(caches, capsys):
 def test_warns_about_daemon_sso_profiles_where_it_doesnt_run(
     caches, capsys, socket_error
 ):
-    # A config copied from a Mac, as for aws logout --all: signing out
-    # can't succeed here, so it's a warning and exit 0, with no dial,
-    # whatever AWS_CREDENTIAL_DAEMON_SOCKET says.
     session = mock.Mock()
     session.full_config = {
         'profiles': {
@@ -468,8 +447,6 @@ def test_warns_about_daemon_sso_profiles_where_it_doesnt_run(
 def test_a_home_link_to_nothing_without_credential_daemon_profiles(
     caches, tmp_path, monkeypatch, capsys
 ):
-    # What other users have after an uninstall, or a container that
-    # mounts ~/.aws but not the socket.
     aws_dir = tmp_path / '.aws'
     aws_dir.mkdir(mode=0o700)
     (aws_dir / 'credential-daemon.sock').symlink_to(tmp_path / 'gone')
@@ -541,7 +518,6 @@ def test_credential_daemon_gone_mid_way_names_every_session_left(
     client.logout = gone_after_acme
     rc = sso_logout(fake.socket_path, client=client)
     assert rc == 1
-    # Stops asking once the credential daemon is gone.
     assert calls == ['acme', 'globex']
     captured = capsys.readouterr()
     assert captured.out == (
@@ -555,7 +531,6 @@ def test_credential_daemon_gone_mid_way_names_every_session_left(
 
 
 def test_lists_with_the_commands_own_client(fake, caches):
-    # The list has the same timeout as every other call, not a shorter one.
     client = CredentialDaemonClient(socket_path=fake.socket_path)
     with mock.patch.object(
         client, 'list_credentials', wraps=client.list_credentials
@@ -567,8 +542,6 @@ def test_lists_with_the_commands_own_client(fake, caches):
 def test_a_hung_credential_daemon_without_credential_daemon_profiles_warns(
     fake, caches, capsys
 ):
-    # Something is on the socket, so it may hold sessions no profile names,
-    # as for aws logout --all: a warning, since no profile uses it.
     with mock.patch.object(
         CredentialDaemonClient,
         'list_credentials',
@@ -592,7 +565,6 @@ def test_a_hung_credential_daemon_without_credential_daemon_profiles_warns(
 def test_a_stopped_credential_daemon_without_credential_daemon_profiles_warns(
     caches, sock_dir, capsys
 ):
-    # The socket file is still there, but nothing accepts on it.
     path = str(sock_dir / 's.sock')
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     server.bind(path)
@@ -627,8 +599,6 @@ def test_a_stopped_credential_daemon_with_a_credential_daemon_profile_exits_1(
 def test_only_an_sso_profile_in_the_daemon_makes_a_stopped_one_an_error(
     caches, sock_dir, capsys
 ):
-    # An aws login profile in the credential daemon isn't aws sso logout's:
-    # a stopped credential daemon is a warning, as with no profile.
     path = str(sock_dir / 's.sock')
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     server.bind(path)
@@ -641,8 +611,6 @@ def test_only_an_sso_profile_in_the_daemon_makes_a_stopped_one_an_error(
 
 
 def test_an_unknown_profile_fails_before_anything(fake, caches):
-    # aws --profile typo sso logout: ProfileNotFound, exit 255, as any
-    # command; no file is deleted and nothing is signed out.
     from botocore.exceptions import ProfileNotFound
 
     token_dir, _ = caches
@@ -729,8 +697,7 @@ def test_control_characters_are_stripped_from_names(fake, caches, capsys):
         raise CredentialDaemonError(error_msg='The credential daemon is busy')
 
     client.logout = fail
-    # No valid credential name has control characters, so the list is
-    # patched in.
+    # No valid name has control characters, so patch the list in.
     with mock.patch.object(
         CredentialDaemonClient,
         'list_credentials',
@@ -749,8 +716,6 @@ def test_control_characters_are_stripped_from_names(fake, caches, capsys):
 def test_a_failed_list_is_a_warning_without_credential_daemon_profiles(
     fake, caches, capsys
 ):
-    # The credential daemon may hold sessions no profile names, so it's a
-    # warning, as for aws logout --all.
     fake.fail_next(
         'credential/list', 'INTERNAL', 'The credential daemon is busy'
     )
@@ -817,8 +782,6 @@ def test_a_malformed_list_reply(
 def test_with_a_hung_daemon_an_undeletable_file_still_raises(
     fake, caches, capsys
 ):
-    # The file sweep is upstream's: a file it can't delete raises, as
-    # before, once the credential daemon part has run.
     token_dir, _ = caches
     stuck = token_dir / 'stuck.json'
     stuck.write_text(json.dumps({'accessToken': 'x'}))
@@ -862,9 +825,6 @@ def test_with_a_hung_daemon_the_files_are_still_removed(fake, caches, capsys):
 
 
 def test_config_that_doesnt_validate_is_a_warning(fake, caches, capsys):
-    # credsd refuses credential/list until the caller's configuration
-    # validates again, so the sessions are left, not "none found". No
-    # profile uses the credential daemon, so it's a warning.
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     fake.set_config_invalid('bad tag key')
     rc = sso_logout(
@@ -897,8 +857,6 @@ def test_unreadable_list_rows_are_skipped(fake, caches, capsys):
             *list_credentials(client, tags=tags),
         ]
 
-    # The list goes through the command's client, the one sso_logout
-    # makes.
     with mock.patch.object(
         CredentialDaemonClient, 'list_credentials', with_unreadable_rows
     ):
@@ -911,8 +869,6 @@ def test_unreadable_list_rows_are_skipped(fake, caches, capsys):
 def test_an_undeletable_file_still_clears_credential_daemon(
     fake, caches, capsys
 ):
-    # The file sweep's error is raised after the credential daemon is
-    # cleared, as upstream raises it: it names the file.
     token_dir, _ = caches
     stuck = token_dir / 'stuck.json'
     stuck.write_text(json.dumps({'accessToken': 'x'}))
@@ -934,8 +890,7 @@ def test_an_undeletable_file_still_clears_credential_daemon(
 def test_a_session_removed_since_the_listing_isnt_counted(
     fake, caches, capsys
 ):
-    # Not a failure, but this command didn't sign it out, so it isn't
-    # counted, as in aws logout --all.
+    # Not signed out by this command, so not counted.
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     fake.seed('globex', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     fake.fail_next('credential/logout', 'CREDENTIAL_NOT_FOUND')
@@ -950,7 +905,6 @@ def test_a_session_removed_since_the_listing_isnt_counted(
 
 @pytest.mark.parametrize('source', ['unsupported', 'aws_roles_anywhere'])
 def test_other_sources_are_left_alone(fake, caches, capsys, source):
-    # Only SSO sessions are signed out, even with the CLI's tags.
     fake.seed('other', tags=CLI_TAGS, kind=source)
     assert sso_logout(fake.socket_path) == 0
     assert fake.credential('other').status == ACTIVE
@@ -961,8 +915,7 @@ def test_other_sources_are_left_alone(fake, caches, capsys, source):
 
 
 def test_stays_on_the_daemon_it_listed(caches):
-    # The list and the clears all go to one daemon,
-    # even if the lookup finds another socket partway through.
+    # One daemon for the list and the clears.
     with FakeCredentialDaemon() as listed, FakeCredentialDaemon() as other:
         listed.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
         other.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
@@ -988,8 +941,6 @@ def test_stays_on_the_daemon_it_listed(caches):
 
 
 def test_clears_an_older_profiles_start_url_credential(fake, caches, capsys):
-    # A move back to files dropped credential_daemon, but the clear failed,
-    # and the CLI said to run aws sso logout.
     url = 'https://legacy.awsapps.com/start'
     name = 'sso.legacy.awsapps.com-start-1a2b3c4d'
     fake.seed(name, tags=CLI_TAGS, kind=KIND_SSO, principal=None)
@@ -1022,7 +973,6 @@ def test_no_warning_when_sso_took_the_sign_out(fake, caches, capsys, provider):
 
 
 def test_no_warning_for_a_local_only_sign_out(fake, caches, capsys):
-    # credsd says local_only for an SSO credential with no token left.
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     with mock.patch.object(
         CredentialDaemonClient,
@@ -1043,7 +993,6 @@ def test_warns_when_sso_didnt_end_the_session(fake, caches, capsys):
     fake.set_sso_logout(
         'failed', access_token_expires_at='2026-11-19T18:00:00Z'
     )
-    # Signed out here all the same, so the exit code is 0.
     assert sso_logout(fake.socket_path) == 0
     assert fake.credential('acme').status == NO_SESSION
     captured = capsys.readouterr()
@@ -1085,11 +1034,8 @@ def test_an_untrusted_socket_without_credential_daemon_profiles_warns(
             {'admin': {'sso_session': 'x'}},
             sso_sessions=FILE_SSO_SESSION,
         )
-    # No profile uses the credential daemon, so it's a warning.
     assert rc == 0
     err = capsys.readouterr().err
-    # Only the trust error, which says which check failed: running it
-    # again gives the same answer.
     assert err.startswith(
         "warning: SSO sessions in the credential daemon weren't checked: "
     )

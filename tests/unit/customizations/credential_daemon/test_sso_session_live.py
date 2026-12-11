@@ -25,7 +25,6 @@ PREFIX = (
             'session may last longer.',
         ),
         (None, None, ''),
-        # Control characters from the credential daemon are removed.
         (
             'https://ac\x1b[2Jme.awsapps.com/start',
             None,

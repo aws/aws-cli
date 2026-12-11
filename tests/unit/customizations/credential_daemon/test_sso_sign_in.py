@@ -423,8 +423,6 @@ class TestScopesLines:
 class TestFilesNoteBeforeTheSignIn:
     @pytest.mark.parametrize('source', [Source.SCOPES, Source.TOKEN_READER])
     def test_before_the_sign_in_only_the_tense_changes(self, source):
-        # Printed before the question about the signer's pointer, so before
-        # the browser: "Signs in", and the rest as after the sign-in.
         t = target(token_readers=('ci',))
         c = Choice(Decision(t, Mode(Kind.SSO)), Storage.FILE, source)
         after = lines.storage_line(c, True, lambda: True)
@@ -516,7 +514,6 @@ def flow(writer=None):
     session = mock.Mock()
     session.full_config = {'profiles': {}}
     session.get_config_variable.return_value = '/tmp/x/config'
-    # Never the real ~/.aws caches: a move in deletes files there.
     return SSOStorageFlow(
         session,
         storage=FakeStorage(),
@@ -617,8 +614,6 @@ class TestPlan:
         assert writes.after == []
 
     def test_the_token_reader_signing_in_moves_out(self):
-        # aws sso login --profile ci, where ci reads the session's token:
-        # dev's pointer is removed and sso.acme signed out, as through dev.
         from dataclasses import replace
 
         t = replace(
@@ -644,7 +639,6 @@ class TestPlan:
         assert any(
             isinstance(step, MoveToDaemon) for step in f.plan(choice()).after
         )
-        # Not with files.
         writes = f.plan(choice(storage=Storage.FILE))
         assert not any(isinstance(step, MoveToDaemon) for step in writes.after)
 

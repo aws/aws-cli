@@ -232,8 +232,6 @@ SSO_DECISIONS = [
         'credential_daemon = login.dev\n',
         '',
         {},
-        # The signer replaces login.dev with the session's credential, so
-        # it's a reader: asked, not NO_SESSION_PROFILES.
         (None, None),
         id='a signer that names another credential is asked',
     ),
@@ -314,8 +312,6 @@ def test_a_token_only_signer_keeps_files(files, value):
         + ACME_SECTION
         + f'credential_storage = {value}\n',
     )
-    # aws sso login --profile ci gets the token reader's row, as a sign-in
-    # through dev does; aws login --profile ci its own.
     for mode, source in (
         (SSO, Source.TOKEN_READER),
         (SESSION, Source.SSO_WITHOUT_ROLE),
@@ -630,10 +626,6 @@ def test_a_pointed_profile_the_daemon_refuses_doesnt_decide(files):
 
 
 def test_a_pointer_to_another_credential_doesnt_decide(files):
-    # dev names login.dev, not the group's credential, so it doesn't put
-    # the session in the credential daemon: the session is still asked.
-    # Signing in through dev replaces login.dev (signer_replaces); through
-    # prod, dev keeps its pointer and isn't eligible.
     session = session_for(
         files,
         config_text(dev='credential_daemon = login.dev\n')
@@ -912,8 +904,6 @@ def test_other_commands_ignore_scopes_and_session_profiles(files, mode):
 
 
 def test_a_token_only_signer_on_a_scopes_session_gets_the_scopes_row(files):
-    # The session's rows come first for an SSO sign-in, so the scopes
-    # decide, and the variable's daemon isn't refused.
     session = session_for(
         files,
         '[profile ci]\nsso_session = acme\n'
@@ -958,9 +948,6 @@ def test_a_token_reader_decides_for_a_session_target(files):
 
 
 def test_the_token_reader_signing_in_gets_the_token_reader_row(files):
-    # aws sso login --profile ci: the session follows its token reader
-    # whichever profile signs in, so it's files, the saved daemon is
-    # rewritten, and the variable's daemon isn't refused.
     session = session_for(
         files,
         config_text(acme='credential_storage = daemon\n') + CI_ON_ACME,
@@ -1014,7 +1001,6 @@ def test_the_targets_session_settings(files):
     assert target.sso_start_url == 'https://acme.awsapps.com/start'
     assert target.sso_region == 'us-east-1'
     assert target.registration_scopes == ('sso:account:access', 'x')
-    # No key: None, as upstream names that registration.
     session = session_for(files, config_text())
     assert read_target(session, 'dev', {}, SSO).registration_scopes is None
     assert read_target(session, 'dev', {}, SESSION).sso_start_url is None
@@ -1031,7 +1017,5 @@ def test_profiles_left_on_files(files):
     session_profiles = sso_session_profiles(
         loaded(profiles), SessionGroup('acme')
     )
-    # Only the one still reading the token file; one with a pointer reads
-    # the credential daemon.
     assert session_profiles.kept_on_files == ('dev]q',)
     assert session_profiles.eligible == ('ok',)

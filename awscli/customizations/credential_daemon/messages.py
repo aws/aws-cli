@@ -418,12 +418,7 @@ def copy_left_uninstalled(socket_path, name, what="this profile's credential"):
 
 
 def warn_if_sso_session_live(name, result):
-    """Warn when SSO didn't end the session that ``credential/logout``
-    signed out of credential ``name``, so it may still be live.
-
-    ``result`` is the ``LogoutResult``. The sign-out here still worked, so
-    this changes no exit code. Nothing is printed for any other result.
-    """
+    """Warn when SSO didn't end the session signed out of ``name``."""
     warning = sso_session_live_warning(name, result)
     if warning is not None:
         uni_print(f'{warning}\n', sys.stderr)

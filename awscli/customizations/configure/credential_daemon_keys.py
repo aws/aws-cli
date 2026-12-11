@@ -110,16 +110,12 @@ from awscli.customizations.credential_daemon.storage.values import (
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 
-# How a move back's error names the keys just written to the files.
 _NEW_KEYS = 'the new keys'
 _CSV_KEYS = 'the keys from the CSV'
 
 
 class TypedKeys(CredentialDaemonCommandSupport):
-    """Stores the access keys typed for a profile in the credential daemon,
-    if the profile's storage, the storage question or
-    ``AWS_CREDENTIAL_STORAGE`` chooses it, and removes the old keys from
-    the files."""
+    """Stores typed access keys in the credential daemon when the storage choice says so."""
 
     def __init__(self, session, storage=None, client=None, writer=None):
         super().__init__(session, client)
@@ -127,18 +123,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         self._writer = writer or ConfigFileWriter()
 
     def save(self, profile_name, typed, region):
-        """Decide where the typed keys go, before any file is written.
-
-        ``typed`` (``typed.Typed``) is what the run typed, built once by
-        aws configure. ``region`` is the typed region, or None for the
-        profile's own region (us-east-1 if it has none). Returns None when
-        aws configure writes the files as before, with nothing decided: no
-        keys were typed, or the profile gets its credentials another way
-        (``actions.keys_mode``). Else a
-        ``Saved``, whose ``values`` go into the profile's config write.
-        When the keys went to the credential daemon (``Saved.name``), aws
-        configure leaves them out of the files.
-        """
+        """Decide where the typed keys go before any file is written; None means files as before."""
         profile_name = profile_or_default(profile_name)
         if typed.kind is TypedKind.NONE:
             return None
@@ -157,24 +142,13 @@ class TypedKeys(CredentialDaemonCommandSupport):
             typed=typed,
         )
         if isinstance(action, ToFiles):
-            # Before anything is written: with credential_daemon = keys.dev
-            # in ~/.aws/credentials [dev], removing it from the config file
-            # wouldn't move the profile.
+            # Removing it from the config file wouldn't move the profile if
+            # the credentials file sets it too.
             refuse_shadowed_write(
                 self._session, profile_name, {CREDENTIAL_DAEMON_KEY: None}
             )
         if isinstance(action, (Store, Replace)):
-            # The keys are stored before the config write, and stay stored
-            # if the store is interrupted or that write fails. For example,
-            # Ctrl-C while the keys are sent, or a full disk after the
-            # store, can leave keys.dev in the credential daemon with no
-            # profile naming it. If aws configure --profile dev stores in
-            # the credential daemon again, it replaces keys.dev once it's
-            # tagged as the CLI's, and says the name is taken if the store
-            # stopped before the tag. Not undone: only the normal path is
-            # handled in this release. The old keys in the files are
-            # removed only after the config write (after_write), so a
-            # failure before then leaves them as they were.
+            # Stays stored if the config write fails; old keys go in after_write.
             self._store(
                 store, action, typed, region or facts.region, profile_name
             )
@@ -188,9 +162,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         typed,
         may_ask=True,
     ):
-        """Returns ``profile_name``'s facts, its storage choice (None when
-        the outcome doesn't depend on it) and its ``keys_action``.
-        ``may_ask`` is whether the storage question may be asked."""
+        """The profile's facts, storage choice and ``keys_action``."""
         names = profile_keys.CredentialNames(
             store.rows,
             lambda name: profiles_naming(self._session, name, profile_name),
@@ -206,27 +178,19 @@ class TypedKeys(CredentialDaemonCommandSupport):
                 keys_action(facts, typed, choice),
             )
         except KeysStoreError as e:
-            # The credential daemon's list, for a profile in it or a store,
-            # didn't work: nothing is stored or written.
+            # Nothing is stored or written.
             if facts.daemon_setting.name is not None and isinstance(
                 e.error, CredentialDaemonUnsupportedPlatformError
             ):
-                # Such as Windows, for a profile with credential_daemon:
-                # the refusal names the profile and how to use files, as
-                # other commands' do. The list is only read after the
-                # decision for such a profile, so choice is set.
+                # The list is read only after the decision, so choice is set.
                 raise self.unavailable_here(choice.decision) from e
             raise ConfigurationError(keys_error(e, profile_name)) from e
 
     def _choice(self, profile_name, mode, may_ask=True):
-        # The profile's storage for ``mode``: its decision, else the
-        # storage question's answer. None when there's no mode, so nothing
-        # is asked when the outcome doesn't depend on it.
         if mode is None:
             return None
         if not may_ask:
-            # aws configure import never asks: a profile with nothing
-            # decided keeps its keys in files, as before.
+            # aws configure import never asks.
             mode = dataclasses.replace(mode, may_ask=False)
         decision = self._storage.decision_for(profile_name, mode)
         return self._storage.choose(decision)
@@ -234,8 +198,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
     def _store(self, store, action, typed, region, profile_name):
         key_id = typed.key_id
         if isinstance(action, Store) and action.key_id is not None:
-            # Only a new secret was typed: it goes with the profile's
-            # current key ID (actions._one_key).
+            # Only a new secret was typed: it goes with the current key ID.
             key_id = action.key_id
         try:
             apply.send(store, action, key_id, typed.secret, region)
@@ -243,25 +206,10 @@ class TypedKeys(CredentialDaemonCommandSupport):
             raise ConfigurationError(keys_error(e, profile_name)) from e
 
     def config_write_failed(self, saved, error):
-        """aws configure's config write failed with ``error`` (an
-        ``OSError``). Raises a ``ConfigurationError`` that names the keys
-        when they were just stored and the write would have pointed the
-        profile at them. For a move back to files, says the profile still
-        uses the credential daemon and returns 1, the exit code. Else
-        returns None, and the error is raised as before."""
+        """Handle a failed config write: raise, or return 1 for a move back, or None."""
         if saved is not None and isinstance(saved.action, ToFiles):
-            # The new keys are already in ~/.aws/credentials, but
-            # credential_daemon is still there, so the profile still uses
-            # the stored copy. For example, with credential_storage = file
-            # and credential_daemon = keys.dev in a read-only
-            # ~/.aws/config: running aws configure again with the same keys
-            # would change nothing, as they're the current ones now, so
-            # the message says to remove credential_daemon by hand, and
-            # the command exits 1, as for a move whose own write of the
-            # config file fails (_move_back).
-            # When the keys didn't reach the credentials file the session
-            # reads, or an old token is left next to them, that reason is
-            # named instead, as _move_back names it.
+            # The profile still uses the stored copy, and running again
+            # would change nothing: say to remove credential_daemon by hand.
             facts = saved.facts
             why, in_files = _not_in_files(facts, saved.typed, _NEW_KEYS)
             config_file = (
@@ -274,18 +222,14 @@ class TypedKeys(CredentialDaemonCommandSupport):
             )
             return 1
         if saved is None or not isinstance(saved.action, Store):
-            # A replace: the profile already points at the keys. Files
-            # only: nothing is in the credential daemon that wasn't before.
+            # A replace: the profile already points at the keys.
             return None
-        # For example, a read-only ~/.aws/config: keys.dev is stored, as
-        # documented in save(), and the next run replaces it.
         raise ConfigurationError(
             keys_not_pointed(error, saved.facts.profile)
         ) from error
 
     def after_write(self, saved):
-        """After the config write: the old keys' removal, and what the
-        customer is told. Returns the command's exit code."""
+        """Remove the old keys and tell the customer; returns the exit code."""
         if saved is None:
             return 0
         rc = 0
@@ -312,9 +256,6 @@ class TypedKeys(CredentialDaemonCommandSupport):
         return rc
 
     def _after_store(self, facts, action, line):
-        # The keys are stored, and for a Store the profile points at them:
-        # the line that says so, then the old keys' removal or the notes
-        # about what stays. Returns the exit code.
         uni_print(f'{line}\n')
         if isinstance(action, Store):
             return self._remove_old_keys(facts, action)
@@ -325,15 +266,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         return 0
 
     def _move_back(self, facts, name, typed, keys=_NEW_KEYS, moved=None):
-        # The keys are written to the files: the profile stops naming the
-        # credential, then the old copy goes. Only once the credentials
-        # file the session reads has them, so the profile isn't left with
-        # no keys anywhere. For example, with
-        # AWS_SHARED_CREDENTIALS_FILE='$HOME/.aws/credentials' the write
-        # expands only ~, so the keys go to a literal $HOME folder under
-        # the current one while the session reads the real file:
-        # credential_daemon = keys.dev and keys.dev stay, the error says
-        # where the keys went, and the command exits 1.
+        # Move only once the credentials file the session reads has the keys.
         why, in_files = _not_in_files(facts, typed, keys)
         if why is None:
             values = {
@@ -345,14 +278,8 @@ class TypedKeys(CredentialDaemonCommandSupport):
                     values, facts.paths[profile_keys.CONFIG_FILE]
                 )
             except OSError as e:
-                # Such as a read-only ~/.aws/config: the profile still uses
-                # the credential daemon, so its copy stays.
                 why = e
         if why is not None:
-            # When the new keys are in the file the session reads, such as
-            # with an old aws_security_token left next to them, running aws
-            # configure again with the same keys changes nothing: the
-            # message says to remove credential_daemon by hand instead.
             config_file = (
                 facts.files[profile_keys.CONFIG_FILE] if in_files else None
             )
@@ -361,18 +288,10 @@ class TypedKeys(CredentialDaemonCommandSupport):
         return self._move_to_files(facts, name, moved)
 
     def _move_to_files(self, facts, name, moved=None):
-        # The keys are in the files and credential_daemon is gone, so the
-        # move stands whatever happens to the old copy. It's removed only
-        # if it's the CLI's keys and no other profile names it; anything
-        # left says so, and a copy that should have gone but didn't exits
-        # 1.
+        # The move stands whatever happens to the old copy.
         credentials_file = facts.files[profile_keys.CREDENTIALS_FILE]
         if self._daemon_setting_left(facts):
-            # The write didn't remove credential_daemon where the session
-            # reads it, such as CREDENTIAL_DAEMON = keys.dev in capitals,
-            # which the writer doesn't match: the profile still uses the
-            # credential daemon, so keys.dev stays, and nothing says it
-            # moved.
+            # The profile still uses the daemon, so the copy stays.
             _print_error(
                 keys_daemon_setting_left_error(
                     facts.files[profile_keys.CONFIG_FILE], name, facts.profile
@@ -382,31 +301,20 @@ class TypedKeys(CredentialDaemonCommandSupport):
         uni_print(
             f'{keys_note(KeysNote.MOVED_TO_FILES, (facts.profile, credentials_file))}\n'
         )
-        # Not the profiles this run already moved off it: aws configure
-        # import can move dev and ci, both with credential_daemon =
-        # keys.shared, in one run, and the session's profiles were read
-        # before either move. A profile counts as moved only here, once
-        # its pointer is gone from the files.
+        # Not the profiles this run already moved off it.
         moved = [] if moved is None else moved
         users = tuple(
             u for u in facts.named_credential_users if u not in moved
         )
         moved.append(facts.profile)
         if users:
-            # For example, [profile ci] with credential_daemon = keys.dev
-            # too: removing it would leave ci with no credentials.
             _print_note((KeysNote.STAYS_FOR_USERS, (name, users)))
             return 0
         cleared = self.clear_old_copy(
             lambda client: remove_cli_keys(client, name)
         )
         subject = profile_subject(facts.profile)
-        # With no credential daemon here, the move still counts (exit 0),
-        # as for aws login moving to files: running the command again can't
-        # clear the copy, and failing would leave no way off an uninstalled
-        # credential daemon. For example, after an uninstall, aws configure
-        # --profile dev with credential_storage = file moves dev to
-        # ~/.aws/credentials and notes that keys.dev wasn't cleared.
+        # With no daemon here the move still counts, so there's a way off an uninstalled one.
         if cleared.outcome is ClearOutcome.UNSUPPORTED_PLATFORM:
             warn_copy_left_on_unsupported_platform(
                 subject, credentials_file, name
@@ -431,23 +339,16 @@ class TypedKeys(CredentialDaemonCommandSupport):
         return 0
 
     def _daemon_setting_left(self, facts):
-        # The config read again after the write, as _why_keep does: a file
-        # that can't be parsed now can't show the pointer is gone.
         try:
             daemon_setting = profile_keys.reread(facts).daemon_setting
         except ConfigParseError:
             return True
-        # A credential_daemon tools refuse counts as left too. For example,
-        # credential_daemon = keys.dev next to a role_arn written since the
-        # question: the profile still names the credential, so it's kept.
+        # A credential_daemon tools refuse counts as left too.
         return (
             daemon_setting.name is not None or daemon_setting.error is not None
         )
 
     def _remove_old_keys(self, facts, action):
-        # The pointer is written, so the profile gets its credentials from
-        # the credential daemon: the old keys can go. A failure says what's
-        # left and exits 1, and the notes for what stays still print.
         rc = 0
         if action.removals.delete is not None:
             rc = self._remove(facts, action, action.removals.delete)
@@ -468,9 +369,6 @@ class TypedKeys(CredentialDaemonCommandSupport):
             OSError,
             UnicodeDecodeError,
         ) as e:
-            # Such as a read-only file, or a section the writer can't
-            # edit: the keys are stored and the profile points at them, so
-            # only the removal is left.
             _print_error(keys_not_removed_error(where, _not_removed(e)))
             return 1
         for note in (delete.note, *delete.also):
@@ -478,19 +376,11 @@ class TypedKeys(CredentialDaemonCommandSupport):
         return 0
 
     def _why_keep(self, facts, action, delete):
-        # Read the files again before removing anything. The pointer has
-        # to be where the session reads it: with AWS_CONFIG_FILE set to
-        # $HOME/.aws/config, aws configure writes to a literal $HOME
-        # folder, the session reads the real file, and removing the old
-        # keys would leave the profile with no credentials. And the keys
-        # to remove are the ones the question named: an edit while it
-        # waited, such as another profile now naming this one as its
-        # source_profile, which the question didn't name, keeps them.
+        # Read the files again: the pointer must be where the session reads
+        # it, and the keys to remove must be the ones the question named.
         try:
             now = profile_keys.reread(facts)
         except ConfigParseError as e:
-            # Such as a file edited into something the session can't
-            # parse while the question waited.
             return reread_failed_reason(e)
         config_file = facts.files[profile_keys.CONFIG_FILE]
         if now.daemon_setting.name != action.name:
@@ -499,17 +389,8 @@ class TypedKeys(CredentialDaemonCommandSupport):
             )
         removes_from_config = delete.file == profile_keys.CONFIG_FILE
         if now.config_headers > 1 and removes_from_config:
-            # The config file has a second section for the profile now,
-            # which only an edit while the question waited can make: aws
-            # configure keeps keys in files for a profile that had two, and
-            # refuses the default profile's keys in [profile default]
-            # alone. For example, [profile default] added above [default].
-            # The session reads whichever section is last, so which one
-            # holds the profile now depends on the file's order, and the
-            # customer is editing that profile: the keys stay rather than
-            # going from a section that may not be the one in use. Keys in
-            # ~/.aws/credentials [default] aren't affected, so they can
-            # still go.
+            # An edit while the question waited added a second section; the
+            # session may read either, so the config file's keys stay.
             return two_sections_reason(config_file, facts.profile)
         if (now.used_pair, now.source_users) != (
             facts.used_pair,
@@ -520,17 +401,13 @@ class TypedKeys(CredentialDaemonCommandSupport):
 
 
 def _config_section(facts):
-    # The profile's section as the config file has it, so a pointer
-    # change lands where the session reads it. For example, the default
-    # profile in [profile default] only: a write to [default] would add a
-    # second section that hides it.
+    # The section as the config file has it, so a write doesn't add a second.
     return facts.config_section or profile_to_section(facts.profile)
 
 
 def _not_in_files(facts, typed, keys):
-    # Why the keys just written for the profile (``typed``) can't be used
-    # from the files yet, or None, and whether the credentials file the
-    # session reads has them. ``keys`` names them in the reason.
+    # Why the keys just written can't be used from the files yet, or None,
+    # and whether the credentials file the session reads has them.
     try:
         now = profile_keys.reread(facts)
     except (ConfigParseError, UnicodeDecodeError) as e:
@@ -556,18 +433,12 @@ def _not_in_files(facts, typed, keys):
             False,
         )
     if typed.kind is TypedKind.PAIR:
-        # An old session token next to a new long-term pair, which the
-        # write didn't remove, such as aws_security_token, which aws
-        # configure leaves: the profile would send it with the new keys,
-        # and STS refuses them.
+        # An old session token left next to a long-term pair makes STS refuse it.
         token_left = any(
             name in pair.values for name in profile_keys.TOKEN_KEYS
         )
     else:
-        # Temporary keys: the session sends the first token in
-        # TOKEN_READ_ORDER, but aws configure writes and shows only
-        # aws_session_token. For example, an old aws_security_token = old
-        # next to aws_session_token = new is the one sent.
+        # The session sends the first token in TOKEN_READ_ORDER, not always the new one.
         sent = next(
             (
                 pair.values[name]
@@ -590,13 +461,8 @@ def _not_in_files(facts, typed, keys):
 
 
 def _credentials_files(facts):
-    # The credentials file the session reads, as the setting shows it, and
-    # where the write went when that's another file, else None. The
-    # session expands environment variables in the setting and the writer
-    # doesn't: with '$HOME/.aws/credentials', the session reads
-    # /home/me/.aws/credentials and the write goes to ./$HOME/.aws/
-    # credentials. Both are shown in full then, as the setting is the
-    # same text for both.
+    # The credentials file the session reads, and where the write went if
+    # that differs, else None: the writer doesn't expand environment variables.
     shown = facts.files[profile_keys.CREDENTIALS_FILE]
     read = os.path.abspath(facts.paths[profile_keys.CREDENTIALS_FILE])
     written = os.path.abspath(os.path.expanduser(shown))
@@ -606,7 +472,6 @@ def _credentials_files(facts):
 
 
 def _not_removed(error):
-    # The reason for a deletion.NotRemoved, or the file error itself.
     if not isinstance(error, deletion.NotRemoved):
         return error
     if error.other_case:
@@ -625,33 +490,19 @@ def _print_note(note):
 
 
 class KeysSet:
-    """aws configure set's check for access keys on a profile in the
-    credential daemon."""
+    """aws configure set's check for access keys on a profile in the daemon."""
 
     def __init__(self, session):
         self._session = session
 
     def refuse_in_daemon(self, profile_name, name, value):
-        """Raise ``ConfigurationError`` when setting ``name`` (one of the
-        key settings) to ``value`` on ``profile_name`` would need its keys
-        in the credential daemon."""
-        # One key at a time can't make a pair to store, and a key written to
-        # the files next to credential_daemon would never be used. For
-        # example, with [profile dev] credential_daemon = keys.dev, aws
-        # configure set aws_access_key_id AKIA... --profile dev is refused,
-        # and so it is with credential_storage = daemon and no pointer yet.
-        # A profile with no storage setting, or an invalid saved one, writes
-        # as before: aws configure set checks no storage setting's value.
+        """Raise ``ConfigurationError`` when setting a key would need the daemon."""
+        # One key can't make a pair to store, and a key in the files next
+        # to credential_daemon would never be used.
         daemon_setting = credential_daemon_name(
             profile_name, self._session.full_config
         )
         if daemon_setting.error is not None:
-            # A credential_daemon tools refuse fails with their error, as
-            # aws configure does: keys written next to it wouldn't be used
-            # either. For example, with credential_daemon = my keys,
-            # 'The credential_daemon "my keys" in profile "dev" is not
-            # valid. ...' rather than a pointer to aws configure, which
-            # would ask for both keys and then fail the same way.
             raise ConfigurationError(
                 keys_error(
                     Refuse(
@@ -671,11 +522,7 @@ class KeysSet:
         if daemon_setting.name is None and _hides_saved_daemon(
             target, decision
         ):
-            # decide() stops at an invalid variable before it reads the
-            # setting. For example, with credential_storage = daemon in
-            # [profile dev] and AWS_CREDENTIAL_STORAGE=deamon, the key would
-            # go to ~/.aws/credentials, unused once the typo is fixed. So
-            # it's refused with the typo, as aws configure refuses it.
+            # decide() stops at an invalid variable before it reads the setting.
             raise_if_refused(decision)
         if (
             daemon_setting.name is None
@@ -685,18 +532,7 @@ class KeysSet:
         if daemon_setting.name is None and _files_once_set(
             self._session, profile_name, name, value
         ):
-            # Refused only where aws configure would store the keys in the
-            # credential daemon: with no credential_daemon yet, it writes
-            # temporary keys to the files whatever the storage says, and
-            # any keys of a profile with role_arn, two sections, or one
-            # section aws configure doesn't write to, such as
-            # [profile  ci] (section_keeps_files). For
-            # example, with credential_storage = daemon in [profile dev],
-            # 'aws configure set aws_session_token tok --profile dev' writes
-            # ~/.aws/credentials [dev], as 'aws configure --profile dev'
-            # would. So do a key ID or secret typed where the keys botocore
-            # reads have a token, and an ASIA key ID. Scripts that write STS credentials
-            # this way keep working.
+            # Refused only where aws configure would store the keys in the daemon.
             return
         raise ConfigurationError(
             keys_error(
@@ -707,14 +543,8 @@ class KeysSet:
 
 
 def _files_once_set(session, profile_name, name, value):
-    # Whether aws configure would write the keys to the files once
-    # ``name`` is set to ``value``: a profile it keeps on files
-    # (files_as_before, section_keeps_files), or temporary keys as it decides them for the same
-    # value typed (typed_from): a token under either name, an ASIA key ID,
-    # or a key typed where the section botocore reads the keys from now
-    # has a token. Each set is judged on its own, so a script that sets
-    # the secret of new STS keys before their token or key ID is refused;
-    # setting the token first works.
+    # Whether aws configure would write the keys to the files once ``name``
+    # is set to ``value``. Each set is judged on its own.
     if not isinstance(value, str):
         return False
     if name == 'aws_security_token':
@@ -727,8 +557,7 @@ def _files_once_set(session, profile_name, name, value):
 
 def _hides_saved_daemon(target, decision):
     # Whether an invalid AWS_CREDENTIAL_STORAGE refused ``decision`` for a
-    # profile that saves credential_storage = daemon. Tools use the files
-    # for an SSO profile with no account and no role, whatever it saves.
+    # profile that saves credential_storage = daemon.
     if decision.refusal is None or target.env_raw is None:
         return False
     if target.saved_raw is None or target.sso_without_role_key is not None:
@@ -738,11 +567,7 @@ def _hides_saved_daemon(target, decision):
 
 
 class Saved:
-    """Where a profile's typed keys went: the storage ``choice``, its
-    ``plan`` (``WritePlan``), the profile's ``facts`` and the ``action``
-    (``actions.keys_action``), the credential's ``name`` in the
-    credential daemon, or None for files, and what the run ``typed``
-    (``typed.Typed``)."""
+    """Where a profile's typed keys went."""
 
     def __init__(
         self, choice, plan, name=None, facts=None, action=None, typed=None
@@ -756,47 +581,28 @@ class Saved:
 
     @property
     def values(self):
-        """The config values to write with the profile: the plan's, and
-        ``credential_daemon`` when the keys went to the credential
-        daemon."""
+        """The config values to write with the profile."""
         values = dict(self.plan.profile_values)
         if isinstance(self.action, Store):
             values[CREDENTIAL_DAEMON_KEY] = self.name
-        # A move to files keeps credential_daemon here: it's removed after
-        # the write, once the files have the keys (TypedKeys._move_back).
+        # A move to files removes credential_daemon after the write.
         return values
 
 
 class KeysImport(TypedKeys):
-    """For aws configure import: stores each CSV row's keys in the
-    credential daemon when the row's profile chose it, as aws configure
-    does for keys typed for one profile. Nothing is asked."""
+    """For aws configure import: stores each CSV row's keys in the daemon when its profile chose it."""
 
     def import_rows(self, credentials, prefix):
-        """Decide where each row's keys go, then store the ones for the
-        credential daemon, before any file is written. ``credentials`` are
-        the CSV's ``(user name, key ID, secret)`` rows; ``prefix`` goes in
-        front of each user name for its profile.
-
-        Returns the ``ImportPlan`` for ``write_rows``. Raises
-        ``ConfigurationError`` when a row is refused (nothing is stored or
-        written) or a store doesn't work (the rows before it stay done, and
-        no file is written).
-        """
+        """Decide where each row's keys go and store the daemon ones before any file is written."""
         store = KeysStore(self.client())
         rows = [self._row(store, prefix, row) for row in credentials]
         refusals = [row.refusal for row in rows if row.refusal is not None]
         refusals.extend(_more_than_once(rows))
         if refusals:
-            # Any refused row stops the whole CSV before anything is sent
-            # or written, so a fixed CSV can be run again as it is.
+            # Any refused row stops the whole CSV before anything is sent.
             raise ConfigurationError(keys_import_refused(refusals))
         stores = [row for row in rows if row.to_daemon]
-        # Replaces first, as they can wait for the credential daemon's
-        # approval. For example, with dev already in the credential daemon
-        # and ci new: if dev's replace waits for an approval, ci isn't
-        # stored yet, so the run after the approval stores ci new rather
-        # than replacing ci's keys, which could need another approval.
+        # Replaces first, as they can wait for approval.
         stores.sort(key=lambda row: not row.replaces)
         plan = ImportPlan(rows)
         for index, row in enumerate(stores):
@@ -804,11 +610,7 @@ class KeysImport(TypedKeys):
                 store, self._writer, row.facts, row.action, row.typed
             )
             if not applied.ok:
-                # Stop: what's done stays done, and nothing is written for
-                # the rest. The message names both, so the customer re-runs
-                # only the rows not imported: the same CSV would send the
-                # done rows again, as replaces that can each wait for
-                # another approval.
+                # What's done stays done; the message names the rest.
                 not_done = [r.profile for r in stores[index:]]
                 not_done.extend(r.profile for r in rows if not r.to_daemon)
                 stopped = keys_import_stopped
@@ -825,14 +627,8 @@ class KeysImport(TypedKeys):
         return plan
 
     def write_rows(self, plan, write):
-        """Write ``plan``'s other rows with ``write(credential)``, the
-        upstream importer's write to the files. Each row's note, or its
-        move back to files, follows its own write, so a later write that
-        fails leaves every row before it done. Returns the command's exit
-        code."""
+        """Write ``plan``'s other rows with ``write(credential)``; returns the exit code."""
         rows = [row for row in plan.rows if not row.to_daemon]
-        # A CSV that only writes files, as before, fails as before: the
-        # write's own error.
         ours = any(row.action is not None for row in plan.rows)
         rc = plan.rc
         moved = []
@@ -842,8 +638,6 @@ class KeysImport(TypedKeys):
             except OSError as e:
                 if not ours:
                     raise
-                # Such as a full disk, after other rows were stored in the
-                # credential daemon: say which are done.
                 raise ConfigurationError(
                     keys_import_files_failed(
                         e,
@@ -858,8 +652,6 @@ class KeysImport(TypedKeys):
         return rc
 
     def _move_row(self, row, moved):
-        # The row's keys were written to the files: the move goes on as for
-        # aws configure, once the files the session reads have them.
         return self._move_back(
             row.facts, row.action.name, row.typed, _CSV_KEYS, moved
         )
@@ -872,41 +664,28 @@ class KeysImport(TypedKeys):
             {ACCESS_KEY_ID_KEY: key_id, SECRET_ACCESS_KEY_KEY: secret},
             profile_keys.key_section(self._session, profile),
         )
-        # A list that doesn't work stops the whole CSV: nothing is stored
-        # or written for any row.
         facts, _, action = self._decide(store, profile, typed, may_ask=False)
         row = _ImportRow(credential, profile, typed, facts, action)
         if isinstance(action, Refuse):
             row.refusal = keys_error(action, profile)
         elif isinstance(action, ToFiles) and typed.kind is TypedKind.TEMP:
-            # An ASIA key ID from the CSV, which can't carry the session
-            # token it needs: moved, the profile would have no usable keys
-            # once its copy in the credential daemon is removed.
+            # Temporary keys with no session token would leave no usable keys.
             row.refusal = keys_import_temporary_move(profile)
         elif isinstance(action, ToFiles):
             try:
-                # As aws configure checks before a move: with
-                # credential_daemon = keys.dev in ~/.aws/credentials [dev],
-                # removing it from the config file wouldn't move dev.
                 refuse_shadowed_write(
                     self._session, profile, {CREDENTIAL_DAEMON_KEY: None}
                 )
             except ShadowedWriteError as e:
                 row.refusal = str(e)
         elif not isinstance(action, (Store, Replace, KeepFiles)):
-            # Files, as before, such as dev with nothing set, or with
-            # credential_storage = file and no credential_daemon.
             row.action = None
         return row
 
 
 def _more_than_once(rows):
-    # A profile in the CSV twice, or two profiles whose keys go to the same
-    # credential, such as dev and ci when both have credential_daemon =
-    # keys.dev: the credential daemon keeps one pair, and a store next to
-    # a write to files would leave two copies, one unused. Only when one of
-    # the rows isn't files as before, so a CSV that worked keeps working.
-    # One refusal per profile or credential.
+    # A profile twice, or two profiles sharing a credential: the daemon keeps
+    # one pair. Only when a row isn't files as before.
     by_profile, by_name = {}, {}
     for row in rows:
         by_profile.setdefault(row.profile, []).append(row)
@@ -926,10 +705,7 @@ def _more_than_once(rows):
 
 
 class _ImportRow:
-    """One CSV row of aws configure import: the ``credential`` as parsed,
-    its ``profile``, what it ``typed``, the profile's ``facts`` and the
-    ``action`` (``actions.keys_action``, None for files as before), and
-    the ``refusal`` message, if refused."""
+    """One CSV row of aws configure import."""
 
     def __init__(self, credential, profile, typed, facts, action):
         self.credential = credential
@@ -954,8 +730,6 @@ class _ImportRow:
 
     @property
     def line(self):
-        # One line per row stored or replaced, naming its profile, as aws
-        # configure's lines for the same actions.
         action = self.action
         if isinstance(action, Replace) and action.missing:
             return keys_stored_line(self.profile, action.device)
@@ -965,9 +739,7 @@ class _ImportRow:
 
 
 class ImportPlan:
-    """What aws configure import does with its ``rows`` (``_ImportRow``)
-    after ``KeysImport.import_rows``: the profiles ``imported`` to the
-    credential daemon so far, and ``rc``, the exit code so far."""
+    """What aws configure import does with its rows after ``import_rows``."""
 
     def __init__(self, rows):
         self.rows = rows

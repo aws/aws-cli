@@ -83,8 +83,7 @@ class TestPickers:
             part()._answer_step(progress, {}, {})
 
 
-# Per key: the step, its prompt, the label, what IAM Identity Center
-# wouldn't list, and a value of the wrong form with what's wrong with it.
+# Per key: step, prompt, label, listing text, (bad value, problem).
 ENTER = {
     'account_id': (
         'enter_account_id',
@@ -123,8 +122,7 @@ class TestEnteredValues:
         assert reply == {'selection': '555555555555'}
         assert answers == {'account_id': '555555555555', 'account_typed': True}
         out = capsys.readouterr().out
-        # IAM Identity Center's text is shown, without control characters:
-        # the ESC goes, and "[2J" without it is plain text.
+        # The ESC is dropped; "[2J" stays as plain text.
         assert out == (
             'IAM Identity Center refused to list your AWS accounts: '
             'ForbiddenException: No access[2J. Enter the account ID.\n'
@@ -146,7 +144,6 @@ class TestEnteredValues:
         )
 
     def test_an_account_the_daemon_picked_isnt_named(self, capsys):
-        # The only account: no select_account step came first.
         configure = part(typed={'SSO role name': 'Admin'})
         configure._answer_step(
             {'type': 'enter_role_name', 'reason': 'listing_unavailable'},
@@ -198,7 +195,6 @@ class TestEnteredValues:
 
     @pytest.mark.parametrize('key', ['account_id', 'role_name'])
     def test_a_value_of_the_wrong_form_is_refused_after_the_prompt(self, key):
-        # A prompter that didn't run the validator.
         step, prompt, label, _, (bad, problem) = ENTER[key]
         configure = part(typed={prompt: bad})
         with pytest.raises(ParamValidationError) as e:
@@ -215,8 +211,6 @@ class TestEnteredValues:
     def test_the_profiles_value_of_the_wrong_form_is_the_profiles_to_fix(
         self, key
     ):
-        # Enter on the profile's own sso_* value, from a prompter that
-        # didn't run the validator.
         step, _, _, _, (bad, problem) = ENTER[key]
         with pytest.raises(ConfigurationError) as e:
             part()._answer_step(
@@ -389,8 +383,6 @@ class TestPickedFromDaemon:
         assert 'Enter the role name in account 555555555555.\n' in out
 
     def test_only_identity_centers_text_is_shown(self, capsys):
-        # No message from the credential daemon: the CLI's own advice for
-        # the error isn't shown as what IAM Identity Center said.
         configure = existing(
             CredentialDaemonProviderUnavailableError(
                 code='PROVIDER_UNAVAILABLE'
@@ -426,7 +418,6 @@ class TestSignedInPair:
             )
 
     def test_one_the_daemon_picked_itself_is_shown_as_for_files(self, capsys):
-        # The only account, then the role picked from several.
         configure = part()
         pair = configure._signed_in_pair(
             {'account_id': '555555555555', 'role_name': 'ReadOnly'},

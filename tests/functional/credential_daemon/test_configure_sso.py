@@ -206,7 +206,6 @@ def fail_write(section):
     return mock.patch.object(SpyWriter, 'update_config', update_config)
 
 
-# dev's pair, for a session whose lists name it.
 DEV_ROLE = {
     'account_id': '111111111111',
     'account_name': 'sandbox',
@@ -269,9 +268,6 @@ class TestNewSession:
     def test_a_pair_the_daemon_picked_itself_isnt_typed(
         self, fake, aws_dir, browser, capsys
     ):
-        # The only account and role: the credential daemon picks them and
-        # says which, so nothing is asked, and the lines are the files
-        # flow's.
         fake.roles = [{'account_id': '555555555555', 'role_name': 'ReadOnly'}]
         _, rc, _, prompter, _ = configure_sso(fake)
         assert rc == 0
@@ -395,9 +391,6 @@ class TestExistingSession:
     def test_a_session_in_the_daemon_picks_from_its_lists(
         self, fake, aws_dir, browser, capsys
     ):
-        # The credential daemon already has sso.acme, so signing in again
-        # asks nothing: the account and role are picked from its lists
-        # first, with the same pickers as for files.
         fake.roles.append(DEV_ROLE)
         write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
         sso_login(fake)
@@ -414,7 +407,6 @@ class TestExistingSession:
                 {'credential': 'sso.acme', 'account_id': '111111111111'},
             ),
         ]
-        # Listed before the browser, and the pick joins allowed_roles.
         methods = [m for m, _ in fake.calls]
         assert methods.index('credential/roles') < max(
             i for i, m in enumerate(methods) if m == 'credential/bootstrap'
@@ -1167,8 +1159,6 @@ class TestStopsAndFailures:
     def test_a_failed_own_write_keeps_a_credential_that_was_there(
         self, fake, aws_dir, browser, capsys
     ):
-        # Another run made sso.acme, so this one keeps it, and says where
-        # the credentials are.
         fake.roles.append(DEV_ROLE)
         write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
         sso_login(fake)
@@ -1396,8 +1386,6 @@ class TestListingFailures:
         assert 'sso_role_name = Ops' in config
 
     def test_a_malformed_answer_isnt_sent(self, fake, aws_dir, browser):
-        # The prompt's validator would ask again; past it, the CLI refuses
-        # it before the credential daemon, which would end the sign-in.
         fake.fail_listing('accounts', 'listing_refused')
         with pytest.raises(ParamValidationError) as e:
             configure_sso(fake, answers={'SSO account ID': '1234'})
@@ -1420,8 +1408,6 @@ class TestListingFailures:
     def test_no_terminal_says_why_and_saves_nothing(
         self, fake, aws_dir, browser
     ):
-        # credential_storage is already set, so the command asks nothing
-        # before the sign-in; the only question is the account ID.
         write_config(aws_dir, ACME, 'credential_storage = daemon\n')
         before = read_config(aws_dir)
         fake.fail_listing('accounts', 'listing_refused')
@@ -1430,8 +1416,6 @@ class TestListingFailures:
         assert "There's no terminal to enter the account ID in." in str(
             e.value
         )
-        # No answer went back, and the credential daemon stores nothing
-        # for a sign-in whose question wasn't answered.
         assert 'credential/bootstrap/respond' not in [m for m, _ in fake.calls]
         assert fake.credential('sso.acme') is None
         assert read_config(aws_dir) == before
@@ -1441,8 +1425,6 @@ class TestExistingSessionListings:
     def test_an_ended_session_signs_in_first(
         self, fake, aws_dir, browser, capsys
     ):
-        # A week later, say: there's no token to list with, so the sign-in
-        # comes first. A pick it serves needs nothing more.
         fake.roles.append(DEV_ROLE)
         write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
         sso_login(fake)

@@ -1691,8 +1691,6 @@ class TestSso:
     def test_no_pair_over_a_stored_credential_keeps_its_pair(
         self, fake, client
     ):
-        # credsd asks nothing: the stored pair resolves it, and is
-        # reported.
         sso_login(client)
         result = sso_login(client, account_id=None, role_name=None)
         assert result == {

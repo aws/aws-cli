@@ -133,11 +133,8 @@ class CredentialDaemonConfigureSSO:
         current,
         verify=None,
     ):
-        """Sign ``choice``'s session in through the credential daemon, and
-        return the account ID and role name for the new profile.
-        ``current`` is the config of the profile the command writes, or {}
-        when it isn't named yet. ``verify`` is for following a vanity
-        start URL."""
+        """Sign ``choice``'s session in and return the account ID and role
+        name."""
         start_url, sso_region = self._resolved(args, verify)
 
         def sign_in(**options):
@@ -164,8 +161,8 @@ class CredentialDaemonConfigureSSO:
                 progress, answers, current
             )
         )
-        # Made by this run, and named by no profile until the command's
-        # own writes: a run that stops before them removes it.
+        # Named by no profile until the command writes; a run that stops
+        # before then removes it.
         self._unclaimed = result.get('name')
         return self._signed_in_pair(result, answers)
 
@@ -266,19 +263,13 @@ class CredentialDaemonConfigureSSO:
             uni_print(f'{line}\n', sys.stderr)
 
     def _sign_in_existing(self, name, sign_in, current, files_command):
-        # Signing in again keeps the credential's stored account and role
-        # and asks nothing, so they're picked from the credential daemon's
-        # lists first. The pick joins allowed_roles in the same sign-in:
-        # one the credential doesn't serve yet needs the credential
-        # daemon's approval before anything is written.
+        # Pick from the daemon's lists first; the pick joins allowed_roles,
+        # and a pair not served yet needs approval.
         try:
             pair, _ = self._picked_from_daemon(name, current, files_command)
         except CredentialDaemonReauthRequiredError:
-            # The session has ended, so there's no token to list with,
-            # such as a week after the last sign-in. Signing in again first
-            # keeps what the credential serves and needs no approval; then
-            # the lists are read with the new token. A pick it doesn't
-            # serve takes a second sign-in, with the approval.
+            # The session ended: sign in again, then read the lists. A pick
+            # it doesn't serve needs a second sign-in.
             uni_print(
                 f'Your session in the {CREDENTIAL_DAEMON} has ended. Sign '
                 'in again, then choose the account and role.\n'
@@ -293,14 +284,11 @@ class CredentialDaemonConfigureSSO:
         return pair
 
     def _picked_from_daemon(self, name, current, files_command):
-        # The command's own pickers, as for files, over the accounts and
-        # roles the credential daemon lists for the session it holds.
-        # Returns the pair and whether the credential serves it already.
+        # Pick with the command's own pickers; returns the pair and whether
+        # the credential serves it already.
         client = self._flow.sign_in_backend.client()
         answers = {}
         try:
-            # As for the sign-in: a credential daemon that stopped since
-            # the command checked the credential gets the same advice.
             with daemon_down_is_configuration_error(
                 files_command=files_command
             ):
@@ -310,8 +298,7 @@ class CredentialDaemonConfigureSSO:
             failed = _listing_failure(e)
             if failed is None:
                 raise
-            # As the credential daemon asks in a new sign-in when IAM
-            # Identity Center won't list them: both are typed.
+            # IAM Identity Center won't list: both are typed.
             for key in _PAIR_KEYS:
                 answers[key] = self._entered_value(
                     failed, key, answers, current
@@ -348,10 +335,8 @@ class CredentialDaemonConfigureSSO:
             [{'roleName': role_name} for role_name in served], account_id
         )
         if not served.get(role_name):
-            # For example, ReadOnly in 555555555555 when the session was
-            # signed in for Admin in 123456789012 only: the sign-in adds it
-            # to the pairs the credential serves, which the credential
-            # daemon approves first. Said now, before the browser.
+            # Said now, before the browser: the sign-in adds this pair and
+            # needs approval.
             uni_print(
                 f'The {CREDENTIAL_DAEMON} needs your approval to serve role '
                 f'"{role_name}" in account {account_id} from this session.\n'
@@ -359,9 +344,7 @@ class CredentialDaemonConfigureSSO:
         return (account_id, role_name), served.get(role_name, False)
 
     def _answer_step(self, progress, answers, current):
-        # The credential daemon's account or role question, shown with the
-        # command's own picker, as for files; or, when IAM Identity Center
-        # wouldn't list them, typed.
+        # Pickers as for files; typed when IAM Identity Center won't list.
         kind = progress.get('type')
         if kind in _ENTER_STEPS:
             key = _ENTER_STEPS[kind]
@@ -385,21 +368,14 @@ class CredentialDaemonConfigureSSO:
         return {'selection': role_name}
 
     def _entered_value(self, progress, key, answers, current):
-        # For example, an IAM Identity Center instance whose permissions
-        # don't allow ListAccounts: the credential daemon asks for the
-        # account ID, then the role name. The reason is keyed on its
-        # value, never on IAM Identity Center's text, which is shown as
-        # given. The credential daemon checks the form and asks once, so a
-        # wrong one ends the sign-in; the prompt checks it first.
+        # The reason is keyed on its value, never on IAM Identity Center's
+        # text. The daemon asks once, so the prompt checks first.
         reason = _listing_failed(progress, key)
         if not self._flow.storage.in_a_terminal():
             raise ConfigurationError(_NO_TERMINAL[key].format(reason=reason))
         intro = _ENTER_INTROS[key]
         if key == 'role_name' and answers.get(_ACCOUNT_TYPED):
-            # The accounts listing failed, so no roles listing was tried:
-            # for example, ListAccounts denied while ListAccountRoles is
-            # allowed. Saying IAM Identity Center refused the roles too
-            # would send the customer after the wrong permission.
+            # No roles listing was tried, so don't say it refused roles.
             intro = _ENTER_ROLE_AFTER_TYPED_ACCOUNT
         elif key == 'role_name' and not answers.get('account_id'):
             intro = _ENTER_ROLE_ANY_ACCOUNT
@@ -413,11 +389,8 @@ class CredentialDaemonConfigureSSO:
         label, _ = _FORMS[key]
         if not entered and not value:
             raise ParamValidationError(f'No {label} was entered.')
-        # Checked again after the prompt: the value goes into
-        # ~/.aws/config and the profile's name, and a pair that isn't one
-        # never reaches allowed_roles, so it would skip the approval. The
-        # message says where the value came from: for example, Enter on a
-        # profile whose sso_account_id = 1234 is the profile's to fix.
+        # The value goes into ~/.aws/config, and a bad pair would skip
+        # approval.
         problem = _typed_value_problem(entered or value, key)
         if problem is not None:
             if entered:
@@ -434,9 +407,7 @@ class CredentialDaemonConfigureSSO:
         return value
 
     def _signed_in_pair(self, result, answers):
-        # What the pickers chose or was typed, which the result must
-        # match, or the pair the credential daemon picked itself: the only
-        # account, or the only role, shown as for files.
+        # What was picked or typed, or the only one the daemon picked.
         chosen = {}
         for key in _PAIR_KEYS:
             reported = result.get(key) if isinstance(result, dict) else None
@@ -469,14 +440,12 @@ _USING = {
     'account_id': 'Using the account ID {}\n',
     'role_name': 'Using the role name "{}"\n',
 }
-# What the files flow says when there's only one, as the credential daemon
-# picks it itself.
+# What the files flow says when there's only one.
 _ONLY = {
     'account_id': 'The only AWS account available to you is: {}\n',
     'role_name': 'The only role available to you is: {}\n',
 }
-# The credential daemon's steps when IAM Identity Center won't list the
-# accounts or roles, and the value each asks for.
+# Daemon steps asking for a typed value.
 _ENTER_STEPS = {
     'enter_account_id': 'account_id',
     'enter_role_name': 'role_name',
@@ -491,8 +460,7 @@ _ENTER_INTROS = {
     'account_id': '{reason} Enter the account ID.\n',
     'role_name': '{reason} Enter the role name in account {account_id}.\n',
 }
-# The credential daemon picked the only account itself and doesn't name it
-# in the step, so the account is known only from the result.
+# The step doesn't name the only account; the result does.
 _ENTER_ROLE_ANY_ACCOUNT = '{reason} Enter the role name.\n'
 _ENTER_ROLE_AFTER_TYPED_ACCOUNT = (
     'Enter the role name in account {account_id}.\n'
@@ -510,8 +478,7 @@ _NO_TERMINAL = {
         'configure sso in a terminal.'
     ),
 }
-# What AWS gives each, so a value from the credential daemon or typed can't
-# change the shape of ~/.aws/config or of the profile name made from it.
+# The shapes AWS gives, so untrusted values can't alter ~/.aws/config.
 _FORMS = {
     'account_id': ('account ID', ACCOUNT_ID_FORM),
     'role_name': ('role name', ROLE_NAME_FORM),
@@ -586,25 +553,20 @@ def _listed(result, key):
 
 
 def _listing_failure(error):
-    """A listing the credential daemon couldn't make, as the step a new
-    sign-in sends for it, or None for any other error: IAM Identity Center
-    refused it (``PROVIDER_REFUSED``) or couldn't answer
-    (``PROVIDER_UNAVAILABLE``)."""
+    """The step a new sign-in sends for a listing the daemon couldn't make."""
     reason = _LISTING_FAILURES.get(error.code)
     if reason is None:
         return None
-    # Only IAM Identity Center's text, never the CLI's own advice for
-    # the error, which would read as what IAM Identity Center said.
+    # Only IAM Identity Center's text, not the CLI's own advice.
     return {'reason': reason, 'detail': error.daemon_message}
 
 
 def _listing_failed(progress, key):
-    """Why the credential daemon asks for ``key``: IAM Identity Center
-    refused to list, or couldn't, with what it said, if anything."""
+    """Why the daemon asks for ``key``, with IAM Identity Center's detail."""
     if progress.get('reason') == _LISTING_REFUSED:
         said = f'IAM Identity Center refused to list {_LISTS[key]}'
     else:
-        # listing_unavailable, or a reason added later: a retry may work.
+        # listing_unavailable, or a reason added later.
         said = f"IAM Identity Center couldn't list {_LISTS[key]}"
     detail = progress.get('detail')
     if isinstance(detail, str) and strip_control_characters(detail):

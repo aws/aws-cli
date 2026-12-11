@@ -186,15 +186,11 @@ class CredentialDaemonClient(_BaseCredentialDaemonClient):
         )
 
     def list_accounts(self, name):
-        """``credential/accounts``: the AWS accounts SSO credential
-        ``name``'s session holds, each ``{id, name, email, servable}``.
-        ``servable`` says whether the credential serves a role in it
-        today. The credential daemon renews the session's token itself."""
+        """``credential/accounts``: the accounts credential ``name`` holds."""
         return self._call('credential/accounts', {'credential': name})
 
     def list_roles(self, name, account_id):
-        """``credential/roles``: the roles SSO credential ``name``'s
-        session holds in ``account_id``, each ``{name, servable}``."""
+        """``credential/roles``: the roles credential ``name`` holds in an account."""
         return self._call(
             'credential/roles', {'credential': name, 'account_id': account_id}
         )

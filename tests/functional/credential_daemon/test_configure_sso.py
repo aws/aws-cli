@@ -341,6 +341,21 @@ class TestNewSession:
         assert 'credential_daemon = sso.acme' in config
         assert 'credential_storage' not in config
 
+    def test_the_next_sign_in_needs_no_approval(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # The sign-in stored no allowed_roles; aws sso login now sends the
+        # new profile's pair, which the credential serves already.
+        _, rc, _, _, _ = configure_sso(fake)
+        assert rc == 0
+        _, rc = sso_login(fake, args=('--profile', 'admin'))
+        assert rc == 0
+        assert bootstraps(fake)[-1]['provider']['allowed_roles'] == [
+            {'account_id': '555555555555', 'role_name': 'ReadOnly'}
+        ]
+        assert fake.approval_requests() == []
+        assert 'approval' not in capsys.readouterr().out
+
 
 class TestExistingSession:
     def test_an_unanswered_session_lists_its_profiles_and_the_new_one(
@@ -1377,11 +1392,16 @@ class TestListingFailures:
         _, rc, _, _, _ = configure_sso(fake, answers={'SSO role name': 'Ops'})
         assert rc == 0
         out = capsys.readouterr().out
+        # Named before the role is asked, and once.
         assert (
+            'The only AWS account available to you is: 555555555555\n'
+            'Using the account ID 555555555555\n'
             "IAM Identity Center couldn't list your roles: "
-            'TooManyRequestsException: Rate exceeded. Enter the role name.\n'
+            'TooManyRequestsException: Rate exceeded. Enter the role name in '
+            'account 555555555555.\n'
+            'Using the role name "Ops"\n'
         ) in out
-        assert 'The only AWS account available to you is: 555555555555' in out
+        assert out.count('The only AWS account') == 1
         config = read_config(aws_dir)
         assert 'sso_account_id = 555555555555' in config
         assert 'sso_role_name = Ops' in config

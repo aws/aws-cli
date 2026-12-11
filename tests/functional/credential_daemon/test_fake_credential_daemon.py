@@ -1709,6 +1709,48 @@ class TestSso:
         error = domain_error(sso_login, client, sso_region='us-west-2')
         assert error.data_code == 'APPROVAL_REQUIRED'
 
+    def test_the_served_pair_in_allowed_roles_needs_no_approval(
+        self, fake, client
+    ):
+        # As aws configure sso then aws sso login: the first sign-in
+        # stores no allowed_roles, the next lists the pair it serves.
+        sso_login(client)
+        own = {'account_id': '111111111111', 'role_name': 'Admin'}
+        sso_login(client, allowed_roles=[own])
+        assert fake.approval_requests() == []
+        assert fake.credential('acme').provider['allowed_roles'] == []
+
+    def test_a_pair_it_doesnt_serve_still_needs_approval(self, fake, client):
+        sso_login(client)
+        error = domain_error(
+            sso_login,
+            client,
+            allowed_roles=[
+                {'account_id': '111111111111', 'role_name': 'Admin'},
+                {'account_id': '333333333333', 'role_name': 'Ops'},
+            ],
+        )
+        assert error.data_code == 'APPROVAL_REQUIRED'
+
+    def test_a_narrower_list_needs_no_approval(self, fake, client):
+        other = {'account_id': '333333333333', 'role_name': 'Ops'}
+        sso_login(client, allowed_roles=[other])
+        sso_login(client, allowed_roles=[])
+        assert fake.approval_requests() == []
+        assert fake.credential('acme').provider['allowed_roles'] == []
+
+    def test_a_resolved_pair_leaves_the_allowed_list(self, fake, client):
+        fake.roles = [{'account_id': '555555555555', 'role_name': 'Admin'}]
+        sso_login(
+            client,
+            account_id=None,
+            role_name=None,
+            allowed_roles=[
+                {'account_id': '555555555555', 'role_name': 'Admin'}
+            ],
+        )
+        assert fake.credential('acme').provider['allowed_roles'] == []
+
     def test_a_new_credential_without_a_pair_asks_for_an_account(
         self, fake, client
     ):
@@ -2098,6 +2140,8 @@ class TestSsoListingFailuresAtSignIn:
             # No role listing was tried, so no text from it.
             ('enter_role_name', 'listing_refused', None),
         ]
+        # The role's step names the account just entered.
+        assert steps[1]['account_id'] == '999999999999'
 
     def test_a_failed_role_listing_asks_for_the_role(self, fake, client):
         fake.roles = [{'account_id': '555555555555', 'role_name': 'Admin'}]
@@ -2116,6 +2160,8 @@ class TestSsoListingFailuresAtSignIn:
         assert [(n['type'], n['detail']) for n in steps] == [
             ('enter_role_name', 'TooManyRequestsException: Rate exceeded')
         ]
+        # The account it picked itself, named in the step.
+        assert steps[0]['account_id'] == '555555555555'
 
     def test_a_malformed_answer_ends_the_sign_in(self, fake, client):
         fake.fail_listing('accounts', 'listing_refused')

@@ -42,6 +42,8 @@ from tests.utils.credential_daemon._protocol import (
     _identity_digest,
     _identity_mismatch,
     _is_base64,
+    _is_sso_reauth,
+    _kept_allowed_roles,
     _nonce,
     _params_digest,
     _redirect_listener,
@@ -463,6 +465,12 @@ class SignInMixin:
                 # A pair chosen at sign-in that differs is a change.
                 self._spend_approval(name, _params_digest(params))
             stored = dict(settings, scopes=provider.get('scopes') or [])
+            # A pair the sign-in resolved itself leaves the list too.
+            stored['allowed_roles'] = _kept_allowed_roles(
+                settings['allowed_roles'],
+                settings['account_id'],
+                settings['role_name'],
+            )
             # Record how the sign-in ran, so credential/login repeats it.
             if remote:
                 stored['remote'] = True
@@ -536,7 +544,7 @@ class SignInMixin:
         settings = _requested_sso_settings(provider, stored)
         if existing is None or (
             stored is not None
-            and settings == _requested_sso_settings({}, stored)
+            and _is_sso_reauth(settings, _requested_sso_settings({}, stored))
         ):
             return settings, False
         self._spend_approval(name, _params_digest(params))

@@ -143,22 +143,45 @@ class TestEnteredValues:
             'Using the role name "Admin"\n'
         )
 
-    def test_an_account_the_daemon_picked_isnt_named(self, capsys):
+    def test_the_account_the_daemon_picked_is_named_first(self, capsys):
         configure = part(typed={'SSO role name': 'Admin'})
+        answers = {}
         configure._answer_step(
-            {'type': 'enter_role_name', 'reason': 'listing_unavailable'},
-            {},
+            {
+                'type': 'enter_role_name',
+                'reason': 'listing_unavailable',
+                'account_id': '555555555555',
+            },
+            answers,
             {},
         )
-        assert capsys.readouterr().out.startswith(
+        assert answers['account_id'] == '555555555555'
+        assert capsys.readouterr().out == (
+            'The only AWS account available to you is: 555555555555\n'
+            'Using the account ID 555555555555\n'
             "IAM Identity Center couldn't list your roles. Enter the role "
-            'name.\n'
+            'name in account 555555555555.\n'
+            'Using the role name "Admin"\n'
         )
+
+    @pytest.mark.parametrize('account_id', [None, '1234', 5555])
+    def test_a_role_step_without_a_valid_account_fails(self, account_id):
+        progress = {'type': 'enter_role_name', 'reason': 'listing_refused'}
+        if account_id is not None:
+            progress['account_id'] = account_id
+        configure = part(typed={'SSO role name': 'Admin'})
+        with pytest.raises(CredentialDaemonProtocolError):
+            configure._answer_step(progress, {}, {})
+        configure._prompts.get_value.assert_not_called()
 
     def test_the_profiles_value_is_the_default(self):
         configure = part()
         reply = configure._answer_step(
-            {'type': 'enter_role_name', 'reason': 'listing_refused'},
+            {
+                'type': 'enter_role_name',
+                'reason': 'listing_refused',
+                'account_id': '555555555555',
+            },
             {},
             {'sso_role_name': 'ReadOnly'},
         )

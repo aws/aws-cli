@@ -378,7 +378,13 @@ class CredentialDaemonConfigureSSO:
             # No roles listing was tried, so don't say it refused roles.
             intro = _ENTER_ROLE_AFTER_TYPED_ACCOUNT
         elif key == 'role_name' and not answers.get('account_id'):
-            intro = _ENTER_ROLE_ANY_ACCOUNT
+            # The daemon picked the only account and names it in the step.
+            account_id = _checked_from_daemon(
+                progress.get('account_id'), 'account_id'
+            )
+            uni_print(_ONLY['account_id'].format(account_id))
+            uni_print(_USING['account_id'].format(account_id))
+            answers['account_id'] = account_id
         uni_print(
             intro.format(reason=reason, account_id=answers.get('account_id'))
         )
@@ -460,8 +466,6 @@ _ENTER_INTROS = {
     'account_id': '{reason} Enter the account ID.\n',
     'role_name': '{reason} Enter the role name in account {account_id}.\n',
 }
-# The step doesn't name the only account; the result does.
-_ENTER_ROLE_ANY_ACCOUNT = '{reason} Enter the role name.\n'
 _ENTER_ROLE_AFTER_TYPED_ACCOUNT = (
     'Enter the role name in account {account_id}.\n'
 )

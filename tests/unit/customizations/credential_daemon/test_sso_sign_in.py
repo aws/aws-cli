@@ -28,7 +28,6 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
-    Kind,
     Mode,
     Section,
     SectionKind,
@@ -36,6 +35,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SSOSessionProfiles,
     StartUrlGroup,
     StorageDecisionSource,
+    StorageQuestionKind,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.credential_daemon import (
@@ -305,7 +305,9 @@ def choice(
     source=None,
     **target_args,
 ):
-    decision = Decision(target(**target_args), Mode(Kind.SSO, may_ask=True))
+    decision = Decision(
+        target(**target_args), Mode(StorageQuestionKind.SSO, may_ask=True)
+    )
     if source is None:
         source = (
             StorageDecisionSource.NEW_ANSWER
@@ -317,7 +319,9 @@ def choice(
 
 class TestLines:
     def question(self, **target_args):
-        decision = Decision(target(**target_args), Mode(Kind.SSO))
+        decision = Decision(
+            target(**target_args), Mode(StorageQuestionKind.SSO)
+        )
         return lines.question(decision, '~/.aws/credentials')
 
     def test_the_question(self):
@@ -364,7 +368,7 @@ class TestLines:
         )
 
     def test_other_kinds_keep_their_questions(self):
-        decision = Decision(target(), Mode(Kind.SESSION))
+        decision = Decision(target(), Mode(StorageQuestionKind.SESSION))
         assert lines.question(decision, '~/.aws/credentials').startswith(
             'The credential daemon is installed on this machine.'
         )
@@ -455,7 +459,7 @@ class TestScopesLines:
 
         t = replace(target(), saved_raw=saved, env_raw=env)
         c = Choice(
-            Decision(t, Mode(Kind.SSO)),
+            Decision(t, Mode(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             StorageDecisionSource.SCOPES,
         )
@@ -464,7 +468,7 @@ class TestScopesLines:
 
     def test_no_eligible_profile_prints_nothing(self):
         c = Choice(
-            Decision(target(), Mode(Kind.SSO)),
+            Decision(target(), Mode(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             StorageDecisionSource.NO_SESSION_PROFILES,
         )
@@ -479,7 +483,9 @@ class TestFilesNoteBeforeTheSignIn:
     def test_before_the_sign_in_only_the_tense_changes(self, source):
         t = target(token_readers=('ci',))
         c = Choice(
-            Decision(t, Mode(Kind.SSO)), CredentialLocation.FILE, source
+            Decision(t, Mode(StorageQuestionKind.SSO)),
+            CredentialLocation.FILE,
+            source,
         )
         after = lines.storage_line(c, True, lambda: True)
         before = lines.storage_line(c, True, lambda: True, before_sign_in=True)
@@ -540,7 +546,7 @@ class TestTokenReaderLines:
             target(token_readers=('ci',)), saved_raw=saved, env_raw=env
         )
         c = Choice(
-            Decision(t, Mode(Kind.SSO)),
+            Decision(t, Mode(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             StorageDecisionSource.TOKEN_READER,
         )
@@ -628,7 +634,7 @@ class TestPlan:
 
         t = replace(target(), saved_raw=saved)
         c = Choice(
-            Decision(t, Mode(Kind.SSO)),
+            Decision(t, Mode(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             StorageDecisionSource.SCOPES,
         )
@@ -650,7 +656,7 @@ class TestPlan:
 
         t = replace(target(token_readers=('ci',)), saved_raw=saved)
         c = Choice(
-            Decision(t, Mode(Kind.SSO)),
+            Decision(t, Mode(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             StorageDecisionSource.TOKEN_READER,
         )
@@ -691,7 +697,7 @@ class TestPlan:
             sso_without_role_key='sso_session',
         )
         c = Choice(
-            Decision(t, Mode(Kind.SSO)),
+            Decision(t, Mode(StorageQuestionKind.SSO)),
             CredentialLocation.FILE,
             StorageDecisionSource.TOKEN_READER,
         )

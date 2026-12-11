@@ -57,10 +57,10 @@ from awscli.customizations.credential_daemon.storage.values import (
     WritePlan,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Kind as CredentialKind,
+    StorageDecisionSource as DecisionSource,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    StorageDecisionSource as DecisionSource,
+    StorageQuestionKind as CredentialKind,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock

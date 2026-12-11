@@ -10,12 +10,12 @@ from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
     CredentialLocation,
-    Kind,
     Mode,
     Refusal,
     RefusalCode,
     Section,
     StorageDecisionSource,
+    StorageQuestionKind,
     parse_storage,
 )
 
@@ -108,13 +108,13 @@ def decide(target, mode=Mode()):
         saved = parse_storage(
             target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
         )
-    if mode.kind is Kind.SSO and target.extra_scopes:
+    if mode.kind is StorageQuestionKind.SSO and target.extra_scopes:
         # Other tools read the token of such a session from the files.
         return Decision(
             target, mode, CredentialLocation.FILE, StorageDecisionSource.SCOPES
         )
     if (
-        mode.kind is Kind.SSO
+        mode.kind is StorageQuestionKind.SSO
         and target.session_profiles is not None
         and target.session_profiles.token_readers
     ):
@@ -141,7 +141,7 @@ def decide(target, mode=Mode()):
         #
         # Not credential_storage for an SSO sign-in: that answer is the
         # whole SSO group's.
-        own_saved = saved if mode.kind is not Kind.SSO else None
+        own_saved = saved if mode.kind is not StorageQuestionKind.SSO else None
         if isinstance(own_saved, Refusal):
             return _refused(target, mode, own_saved)
         if CredentialLocation.DAEMON in (env, own_saved):
@@ -182,7 +182,7 @@ def decide(target, mode=Mode()):
     if saved is not None:
         return Decision(target, mode, saved, StorageDecisionSource.SAVED)
     if (
-        mode.kind is Kind.SSO
+        mode.kind is StorageQuestionKind.SSO
         and target.session_profiles is not None
         and not target.session_profiles.eligible
         and not target.session_profiles.adds_profile
@@ -199,7 +199,7 @@ def decide(target, mode=Mode()):
     # A group whose profiles already read its credential from the
     # credential daemon keeps signing in there, without asking.
     if (
-        mode.kind is Kind.SSO
+        mode.kind is StorageQuestionKind.SSO
         and target.session_profiles is not None
         and target.session_profiles.in_daemon
     ):
@@ -218,7 +218,7 @@ def decide(target, mode=Mode()):
     # credentials written to files would never be used.
     #
     # Not for an SSO sign-in: the answer is the session's.
-    if target.own_key and mode.kind is not Kind.SSO:
+    if target.own_key and mode.kind is not StorageQuestionKind.SSO:
         return Decision(
             target,
             mode,

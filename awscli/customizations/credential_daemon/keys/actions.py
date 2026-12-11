@@ -28,9 +28,9 @@ from awscli.customizations.credential_daemon.storage.lines import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CredentialLocation,
-    Kind,
     Mode,
     StorageDecisionSource,
+    StorageQuestionKind,
 )
 
 
@@ -198,7 +198,7 @@ def _pair(facts):
     # refused (_default_section_hidden), so the keys go to the files as
     # before.
     mode = Mode(
-        kind=Kind.STATIC_KEYS,
+        kind=StorageQuestionKind.STATIC_KEYS,
         may_ask=not hidden,
         mfa_device=device,
         replaces_file_keys=deletion.removed_section(facts, removals),
@@ -231,14 +231,14 @@ def _temporary(facts):
             (KeysNote.TEMPORARY_IN_FILES, (facts.files[CREDENTIALS_FILE],))
         )
 
-    return _Decide(Mode(kind=Kind.STATIC_KEYS), then)
+    return _Decide(Mode(kind=StorageQuestionKind.STATIC_KEYS), then)
 
 
 def _one_key(facts, typed):
     device = _device(facts)
     # The device is only shown: in the line after a store, with the
     # mfa-login hint.
-    mode = Mode(kind=Kind.STATIC_KEYS, mfa_device=device)
+    mode = Mode(kind=StorageQuestionKind.STATIC_KEYS, mfa_device=device)
 
     def then(choice):
         if choice.storage is not CredentialLocation.DAEMON:
@@ -383,7 +383,9 @@ def _pointer(facts, typed):
         # share it on purpose, so they get the new keys, and a note says so.
         return Replace(name, device, users=facts.pointer_users)
 
-    return _Decide(Mode(kind=Kind.STATIC_KEYS, mfa_device=device), then)
+    return _Decide(
+        Mode(kind=StorageQuestionKind.STATIC_KEYS, mfa_device=device), then
+    )
 
 
 def _storage_set_in(facts, choice):

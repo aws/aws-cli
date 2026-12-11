@@ -29,9 +29,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Kind,
     Mode,
     StorageDecisionSource,
+    StorageQuestionKind,
 )
 from awscli.customizations.utils import uni_print
 from awscli.utils import is_stderr_a_tty, is_stdin_a_tty
@@ -89,7 +89,9 @@ def print_keys_install_hint(session, profile_name, path, choice=None):
             # A refused decision raises here, and prints nothing.
             storage = raise_if_refused(
                 decide_profile(
-                    session, profile_name, mode=Mode(kind=Kind.STATIC_KEYS)
+                    session,
+                    profile_name,
+                    mode=Mode(kind=StorageQuestionKind.STATIC_KEYS),
                 )
             )
         if (

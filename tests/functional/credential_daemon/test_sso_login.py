@@ -392,6 +392,8 @@ class TestLaterSignIns:
         seed_acme(fake, tags=CLI_TAGS)
         _, rc = sso_login(fake)
         assert rc == 0
+        # Tagged again, as every sign-in tags the CLI's own credential.
+        assert 'credential/tag' in [method for method, _ in fake.calls]
         assert fake.credential('sso.acme').tags == CLI_TAGS
 
     def test_a_changed_pair_list_needs_approval_and_saves_nothing(

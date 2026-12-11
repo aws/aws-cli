@@ -546,7 +546,7 @@ SESSION_PROFILES = [
 
 
 @pytest.mark.parametrize('profiles, signer, fields', SESSION_PROFILES)
-def test_sso_peers(profiles, signer, fields):
+def test_sso_session_profiles(profiles, signer, fields):
     config = loaded(profiles)
     fields = dict(fields)
     want_broken = fields.pop('broken_signer', None)

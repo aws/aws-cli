@@ -8,15 +8,17 @@ from botocore.exceptions import (
     CredentialDaemonNotRunningError,
 )
 
-from awscli.customizations.credential_daemon.keys.store import (
-    DEFAULT_REGION,
+from awscli.customizations.credential_daemon.keys.outcomes import (
     ApprovalNeeded,
     KeysDaemonDown,
-    KeysStore,
     NameTaken,
-    Removal,
     ReplaceApprovalNeeded,
     StoreFailed,
+)
+from awscli.customizations.credential_daemon.keys.store import (
+    DEFAULT_REGION,
+    KeysStore,
+    Removal,
     remove_cli_keys,
 )
 from awscli.customizations.credential_daemon.messages import (

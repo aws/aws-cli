@@ -8,7 +8,6 @@ import pytest
 from awscli.customizations.credential_daemon.keys import actions
 from awscli.customizations.credential_daemon.keys.actions import (
     KeepFiles,
-    Refuse,
     Replace,
     Store,
     ToFiles,
@@ -19,6 +18,20 @@ from awscli.customizations.credential_daemon.keys.deletion import (
     Keep,
     Removals,
 )
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    BothKeys,
+    DefaultSectionHidden,
+    MoveBothKeys,
+    NameInUse,
+    PointerNotKeys,
+    PointerOtherKeys,
+    PointerRefused,
+    Removed,
+    SourceUsersServed,
+    TemporaryInFiles,
+    TempToDaemon,
+    UnusedLeft,
+)
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     CONFIG_FILE,
     CREDENTIALS_FILE,
@@ -28,9 +41,7 @@ from awscli.customizations.credential_daemon.keys.typed import (
     Typed,
     TypedKind,
 )
-from awscli.customizations.credential_daemon.messages import KeysErrorCode
 from awscli.customizations.credential_daemon.names import CLI_TAGS
-from awscli.customizations.credential_daemon.storage.lines import KeysNote
 from awscli.customizations.credential_daemon.storage.values import (
     Kind,
     Mode,
@@ -49,7 +60,7 @@ FILES = {
     CONFIG_FILE: '~/.aws/config',
 }
 OLD_PAIR = {'aws_access_key_id': 'AKIAOLD', 'aws_secret_access_key': 'old'}
-REMOVED = (KeysNote.REMOVED, ('ci', '~/.aws/credentials [ci]'))
+REMOVED = Removed('ci', '~/.aws/credentials [ci]')
 
 
 CLI_KEYS = SimpleNamespace(source='aws_iam_user', tags=dict(CLI_TAGS))
@@ -141,10 +152,8 @@ class TestBrokenPointer:
         action = decide(
             facts({'credential_daemon': 'my keys'}), typed, decision_of
         )
-        assert isinstance(action, Refuse)
-        assert action.code is KeysErrorCode.BROKEN_POINTER
-        (message,) = action.args
-        assert 'my keys' in message
+        assert isinstance(action, PointerRefused)
+        assert 'my keys' in action.message
         assert decision_of.modes == []
 
     def test_a_pointer_next_to_role_arn_refuses(self):
@@ -153,8 +162,8 @@ class TestBrokenPointer:
             PAIR,
             DecisionOf(),
         )
-        assert action.code is KeysErrorCode.BROKEN_POINTER
-        assert 'role_arn' in action.args[0]
+        assert isinstance(action, PointerRefused)
+        assert 'role_arn' in action.message
 
 
 class TestOtherSource:
@@ -220,7 +229,7 @@ class TestValidPointer:
     def test_file_storage_with_one_key_is_refused(self):
         decision_of = DecisionOf(Storage.FILE)
         action = decide(facts(self.POINTER), ONE_KEY, decision_of)
-        assert action == Refuse(KeysErrorCode.MOVE_BOTH_KEYS, ('ci',))
+        assert action == MoveBothKeys('ci')
 
     def test_a_pair_replaces_the_clis_keys(self):
         names = Names({'keys.ci': CLI_KEYS})
@@ -259,14 +268,11 @@ class TestValidPointer:
             removals=Removals(
                 keeps=(
                     Keep(
-                        (
-                            KeysNote.UNUSED_LEFT,
+                        UnusedLeft(
+                            '~/.aws/credentials [ci]',
                             (
-                                '~/.aws/credentials [ci]',
-                                (
-                                    'aws_access_key_id',
-                                    'aws_secret_access_key',
-                                ),
+                                'aws_access_key_id',
+                                'aws_secret_access_key',
                             ),
                         )
                     ),
@@ -276,20 +282,20 @@ class TestValidPointer:
         )
 
     @pytest.mark.parametrize(
-        'row, code',
+        'row, refusal',
         [
-            (SIGN_IN, KeysErrorCode.POINTER_NOT_KEYS),
-            (UNTAGGED_KEYS, KeysErrorCode.POINTER_OTHER_KEYS),
+            (SIGN_IN, PointerNotKeys),
+            (UNTAGGED_KEYS, PointerOtherKeys),
         ],
     )
     @pytest.mark.parametrize('typed', [PAIR, TEMP, ONE_KEY])
-    def test_only_the_clis_keys_are_replaced(self, row, code, typed):
+    def test_only_the_clis_keys_are_replaced(self, row, refusal, typed):
         action = decide(
             facts(self.POINTER, names=Names({'keys.ci': row})),
             typed,
             DecisionOf(Storage.DAEMON),
         )
-        assert action == Refuse(code, ('ci', 'keys.ci'))
+        assert action == refusal('ci', 'keys.ci')
 
     @pytest.mark.parametrize(
         'source, credentials, set_in',
@@ -311,9 +317,7 @@ class TestValidPointer:
             TEMP,
             DecisionOf(Storage.DAEMON, source),
         )
-        assert action == Refuse(
-            KeysErrorCode.TEMP_TO_DAEMON, ('ci', 'keys.ci', set_in)
-        )
+        assert action == TempToDaemon('ci', 'keys.ci', set_in)
 
     def test_one_key_is_refused(self):
         action = decide(
@@ -321,7 +325,7 @@ class TestValidPointer:
             ONE_KEY,
             DecisionOf(Storage.DAEMON),
         )
-        assert action == Refuse(KeysErrorCode.BOTH_KEYS, ('ci',))
+        assert action == BothKeys('ci')
 
     def test_an_sso_profile_without_a_role_ignores_its_pointer(self):
         # Tools skip credential_daemon for it, so the storage decides.
@@ -391,7 +395,7 @@ class TestPair:
                 'ci',
                 ('aws_access_key_id', 'aws_secret_access_key'),
                 REMOVED,
-                ((KeysNote.SOURCE_USERS_SERVED, (('admin',),)),),
+                (SourceUsersServed(('admin',)),),
             )
         )
 
@@ -438,9 +442,7 @@ class TestTakenName:
             PAIR,
             DecisionOf(Storage.DAEMON),
         )
-        assert action == Refuse(
-            KeysErrorCode.NAME_IN_USE, ('keys.ci', (), None, True)
-        )
+        assert action == NameInUse('keys.ci', (), None, True)
 
     @pytest.mark.parametrize('rows', [{}, {'keys.ci': CLI_KEYS}])
     def test_a_name_another_profile_uses_is_refused(self, rows):
@@ -450,10 +452,7 @@ class TestTakenName:
             PAIR,
             DecisionOf(Storage.DAEMON),
         )
-        assert action == Refuse(
-            KeysErrorCode.NAME_IN_USE,
-            ('keys.ci', ('dev',), DEVICE, bool(rows)),
-        )
+        assert action == NameInUse('keys.ci', ('dev',), DEVICE, bool(rows))
 
     def test_a_lone_secret_replaces_too(self):
         action = decide(
@@ -469,9 +468,7 @@ class TestTemporary:
     def test_daemon_storage_keeps_them_in_files_with_a_note(self):
         decision_of = DecisionOf(Storage.DAEMON)
         action = decide(NEW, TEMP, decision_of)
-        assert action == KeepFiles(
-            (KeysNote.TEMPORARY_IN_FILES, ('~/.aws/credentials',))
-        )
+        assert action == KeepFiles(TemporaryInFiles('~/.aws/credentials'))
         assert decision_of.modes == [Mode(kind=Kind.STATIC_KEYS)]
 
     def test_file_storage_is_upstream(self):
@@ -523,7 +520,7 @@ class TestOneKey:
         action = decide(
             facts({}, credentials), ONE_KEY, DecisionOf(Storage.DAEMON)
         )
-        assert action == Refuse(KeysErrorCode.BOTH_KEYS, ('ci',))
+        assert action == BothKeys('ci')
 
     def test_only_a_key_id_refuses(self):
         action = decide(
@@ -531,7 +528,7 @@ class TestOneKey:
             Typed(TypedKind.ONE_KEY, key_id='AKIANEW'),
             DecisionOf(Storage.DAEMON),
         )
-        assert action == Refuse(KeysErrorCode.BOTH_KEYS, ('ci',))
+        assert action == BothKeys('ci')
 
     def test_file_storage_is_upstream(self):
         action = decide(facts({}, OLD_PAIR), ONE_KEY, DecisionOf())
@@ -551,9 +548,7 @@ def default_facts(section, config=None, credentials=None):
     )
 
 
-HIDDEN = Refuse(
-    KeysErrorCode.DEFAULT_SECTION_HIDDEN, ('~/.aws/config', 'profile default')
-)
+HIDDEN = DefaultSectionHidden('~/.aws/config', 'profile default')
 
 
 class TestDefaultKeysInProfileDefault:
@@ -640,7 +635,7 @@ def expected_row(pointer, other, headers, kind, storage):
     if kind == 'none':
         return 'nothing typed', Upstream
     if pointer == 'broken':
-        return 'broken pointer', Refuse
+        return 'broken pointer', PointerRefused
     if pointer == 'none' and other != 'none':
         return 'other source', Upstream
     if headers > 1:
@@ -649,14 +644,14 @@ def expected_row(pointer, other, headers, kind, storage):
         return 'storage: files, pointer', {
             'pair': ToFiles,
             'temp': ToFiles,
-            'one_key': Refuse,
+            'one_key': MoveBothKeys,
         }[kind]
     if pointer == 'valid':
         # The fake has no keys.ci, so a pair stores it.
         return f'storage: daemon, pointer, {kind}', {
             'pair': Replace,
-            'temp': Refuse,
-            'one_key': Refuse,
+            'temp': TempToDaemon,
+            'one_key': BothKeys,
         }[kind]
     if storage is not Storage.DAEMON:
         return 'storage: files', Upstream

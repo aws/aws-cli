@@ -48,7 +48,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
-    Storage,
+    CredentialLocation,
     parse_storage,
 )
 from awscli.customizations.exceptions import (
@@ -211,7 +211,7 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
         if facts.saved_raw is None:
             return False
         saved = parse_storage(facts.saved_raw, CREDENTIAL_STORAGE)
-        if saved is not Storage.DAEMON:
+        if saved is not CredentialLocation.DAEMON:
             return False
         # Only AWS_CREDENTIAL_STORAGE=file lets the keys in: that shell
         # keeps its credentials in files. For example, with
@@ -225,7 +225,7 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
             return True
         return parse_storage(
             facts.env_raw, CREDENTIAL_STORAGE_ENV_VAR
-        ) is not (Storage.FILE)
+        ) is not (CredentialLocation.FILE)
 
     def _env_keys_win(self):
         """Whether the credential provider uses AWS_ACCESS_KEY_ID before

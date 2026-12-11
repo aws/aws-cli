@@ -32,10 +32,10 @@ from awscli.customizations.credential_daemon.messages import KeysErrorCode
 from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.customizations.credential_daemon.storage.lines import KeysNote
 from awscli.customizations.credential_daemon.storage.values import (
+    CredentialLocation,
     Kind,
     Mode,
     Source,
-    Storage,
 )
 
 DEVICE = 'arn:aws:iam::111122223333:mfa/ci'
@@ -102,7 +102,7 @@ def decide(facts, typed, decision_of, **kwargs):
 
 # A decision_of that gives storage and keeps each mode.
 class DecisionOf:
-    def __init__(self, storage=Storage.FILE, source=Source.SAVED):
+    def __init__(self, storage=CredentialLocation.FILE, source=Source.SAVED):
         self._storage = storage
         self._source = source
         self.modes = []
@@ -124,7 +124,7 @@ def keys_mode(device=None, replaces=None, source_users=()):
 
 class TestNothingTyped:
     def test_nothing_typed_is_upstream_with_no_decision(self):
-        decision_of = DecisionOf(Storage.DAEMON)
+        decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(
             facts({'credential_daemon': 'my keys'}),
             Typed(TypedKind.NONE),
@@ -137,7 +137,7 @@ class TestNothingTyped:
 class TestBrokenPointer:
     @pytest.mark.parametrize('typed', [PAIR, TEMP, ONE_KEY])
     def test_a_broken_pointer_refuses_with_the_config_error(self, typed):
-        decision_of = DecisionOf(Storage.DAEMON)
+        decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(
             facts({'credential_daemon': 'my keys'}), typed, decision_of
         )
@@ -172,13 +172,13 @@ class TestOtherSource:
     )
     @pytest.mark.parametrize('typed', [PAIR, TEMP, ONE_KEY])
     def test_another_source_is_upstream_with_no_decision(self, config, typed):
-        decision_of = DecisionOf(Storage.DAEMON)
+        decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(facts(config), typed, decision_of)
         assert action == Upstream()
         assert decision_of.modes == []
 
     def test_another_source_in_the_credentials_file_too(self):
-        decision_of = DecisionOf(Storage.DAEMON)
+        decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(
             facts({}, {'credential_process': '/bin/creds'}), PAIR, decision_of
         )
@@ -187,7 +187,7 @@ class TestOtherSource:
 
     def test_an_sso_profile_without_a_role_isnt_another_source(self):
         # Tools use its keys in the files, so the storage decides.
-        decision_of = DecisionOf(Storage.FILE)
+        decision_of = DecisionOf(CredentialLocation.FILE)
         action = decide(facts({'sso_session': 'acme'}), PAIR, decision_of)
         assert action == Upstream()
         assert len(decision_of.modes) == 1
@@ -195,7 +195,7 @@ class TestOtherSource:
 
 class TestTwoSections:
     def test_two_sections_are_upstream_with_no_decision(self):
-        decision_of = DecisionOf(Storage.DAEMON)
+        decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(
             facts({'mfa_serial': DEVICE}, config_headers=2),
             PAIR,
@@ -211,14 +211,14 @@ class TestValidPointer:
     @pytest.mark.parametrize('typed', [PAIR, TEMP])
     def test_file_storage_moves_back_with_no_daemon_call(self, typed):
         names = Names({'keys.ci': CLI_KEYS})
-        decision_of = DecisionOf(Storage.FILE)
+        decision_of = DecisionOf(CredentialLocation.FILE)
         action = decide(facts(self.POINTER, names=names), typed, decision_of)
         assert action == ToFiles('keys.ci')
         assert names.row_reads == 0
         assert decision_of.modes == [Mode(kind=Kind.STATIC_KEYS)]
 
     def test_file_storage_with_one_key_is_refused(self):
-        decision_of = DecisionOf(Storage.FILE)
+        decision_of = DecisionOf(CredentialLocation.FILE)
         action = decide(facts(self.POINTER), ONE_KEY, decision_of)
         assert action == Refuse(KeysErrorCode.MOVE_BOTH_KEYS, ('ci',))
 
@@ -227,7 +227,7 @@ class TestValidPointer:
         action = decide(
             facts(self.POINTER, OLD_PAIR, names=names),
             PAIR,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Replace('keys.ci')
         assert names.row_reads == 1
@@ -235,7 +235,9 @@ class TestValidPointer:
     def test_other_profiles_that_name_it_are_kept(self):
         names = Names({'keys.ci': CLI_KEYS}, {'keys.ci': ['ops']})
         action = decide(
-            facts(self.POINTER, names=names), PAIR, DecisionOf(Storage.DAEMON)
+            facts(self.POINTER, names=names),
+            PAIR,
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Replace('keys.ci', users=('ops',))
 
@@ -246,13 +248,15 @@ class TestValidPointer:
                 names=Names({'keys.ci': CLI_KEYS}),
             ),
             PAIR,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Replace('keys.ci', DEVICE)
 
     def test_a_missing_name_is_stored_and_keeps_the_file_keys(self):
         action = decide(
-            facts(self.POINTER, OLD_PAIR), PAIR, DecisionOf(Storage.DAEMON)
+            facts(self.POINTER, OLD_PAIR),
+            PAIR,
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Replace(
             'keys.ci',
@@ -287,7 +291,7 @@ class TestValidPointer:
         action = decide(
             facts(self.POINTER, names=Names({'keys.ci': row})),
             typed,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Refuse(code, ('ci', 'keys.ci'))
 
@@ -309,7 +313,7 @@ class TestValidPointer:
                 self.POINTER, credentials, names=Names({'keys.ci': CLI_KEYS})
             ),
             TEMP,
-            DecisionOf(Storage.DAEMON, source),
+            DecisionOf(CredentialLocation.DAEMON, source),
         )
         assert action == Refuse(
             KeysErrorCode.TEMP_TO_DAEMON, ('ci', 'keys.ci', set_in)
@@ -319,13 +323,13 @@ class TestValidPointer:
         action = decide(
             facts(self.POINTER, names=Names({'keys.ci': CLI_KEYS})),
             ONE_KEY,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Refuse(KeysErrorCode.BOTH_KEYS, ('ci',))
 
     def test_an_sso_profile_without_a_role_ignores_its_pointer(self):
         # Tools skip credential_daemon for it, so the storage decides.
-        decision_of = DecisionOf(Storage.FILE)
+        decision_of = DecisionOf(CredentialLocation.FILE)
         action = decide(
             facts({'sso_session': 'acme', 'credential_daemon': 'sso.acme'}),
             PAIR,
@@ -337,19 +341,19 @@ class TestValidPointer:
 
 class TestPair:
     def test_a_pair_asks_with_no_removal_for_a_new_profile(self):
-        decision_of = DecisionOf(Storage.FILE)
+        decision_of = DecisionOf(CredentialLocation.FILE)
         assert decide(NEW, PAIR, decision_of) == Upstream()
         assert decision_of.modes == [keys_mode()]
 
     def test_the_question_names_the_keys_a_yes_removes(self):
-        decision_of = DecisionOf(Storage.FILE)
+        decision_of = DecisionOf(CredentialLocation.FILE)
         decide(facts({}, OLD_PAIR), PAIR, decision_of)
         assert decision_of.modes == [
             keys_mode(replaces='~/.aws/credentials [ci]')
         ]
 
     def test_the_question_names_the_profiles_that_use_them_too(self):
-        decision_of = DecisionOf(Storage.FILE)
+        decision_of = DecisionOf(CredentialLocation.FILE)
         decide(facts({}, OLD_PAIR, source_users=('admin',)), PAIR, decision_of)
         assert decision_of.modes == [
             keys_mode(
@@ -358,14 +362,14 @@ class TestPair:
         ]
 
     def test_a_new_profile_is_stored_under_its_keys_name(self):
-        action = decide(NEW, PAIR, DecisionOf(Storage.DAEMON))
+        action = decide(NEW, PAIR, DecisionOf(CredentialLocation.DAEMON))
         assert action == Store('keys.ci')
 
     def test_an_existing_profile_is_stored_and_plans_the_removal(self):
         action = decide(
             facts({'region': 'us-west-2'}, OLD_PAIR),
             PAIR,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Store(
             'keys.ci',
@@ -383,7 +387,7 @@ class TestPair:
         action = decide(
             facts({}, OLD_PAIR, source_users=('admin',)),
             PAIR,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action.removals == Removals(
             Delete(
@@ -405,7 +409,7 @@ class TestPair:
         ],
     )
     def test_the_device_from_either_file(self, config, credentials):
-        decision_of = DecisionOf(Storage.DAEMON)
+        decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(facts(config, credentials), PAIR, decision_of)
         assert action.device == DEVICE
         assert decision_of.modes[0].mfa_device == DEVICE
@@ -413,7 +417,9 @@ class TestPair:
     @pytest.mark.parametrize('device', ['', {'a': 'b'}])
     def test_a_device_that_names_none_is_none(self, device):
         action = decide(
-            facts({'mfa_serial': device}), PAIR, DecisionOf(Storage.DAEMON)
+            facts({'mfa_serial': device}),
+            PAIR,
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Store('keys.ci')
 
@@ -427,7 +433,7 @@ class TestTakenName:
         action = decide(
             facts(names=Names({'keys.ci': CLI_KEYS})),
             PAIR,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Store('keys.ci', replaces=True)
 
@@ -436,7 +442,7 @@ class TestTakenName:
         action = decide(
             facts(names=Names({'keys.ci': row})),
             PAIR,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Refuse(
             KeysErrorCode.NAME_IN_USE, ('keys.ci', (), None, True)
@@ -448,7 +454,7 @@ class TestTakenName:
         action = decide(
             facts({'mfa_serial': DEVICE}, names=names),
             PAIR,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Refuse(
             KeysErrorCode.NAME_IN_USE,
@@ -459,7 +465,7 @@ class TestTakenName:
         action = decide(
             facts({}, OLD_PAIR, names=Names({'keys.ci': CLI_KEYS})),
             ONE_KEY,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action.replaces
         assert action.key_id == 'AKIAOLD'
@@ -467,7 +473,7 @@ class TestTakenName:
 
 class TestTemporary:
     def test_daemon_storage_keeps_them_in_files_with_a_note(self):
-        decision_of = DecisionOf(Storage.DAEMON)
+        decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(NEW, TEMP, decision_of)
         assert action == KeepFiles(
             (KeysNote.TEMPORARY_IN_FILES, ('~/.aws/credentials',))
@@ -480,7 +486,7 @@ class TestTemporary:
 
 class TestOneKey:
     def test_a_secret_is_stored_with_the_current_key_id(self):
-        decision_of = DecisionOf(Storage.DAEMON)
+        decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(facts({}, OLD_PAIR), ONE_KEY, decision_of)
         assert action == Store(
             'keys.ci',
@@ -497,7 +503,7 @@ class TestOneKey:
         assert decision_of.modes == [Mode(kind=Kind.STATIC_KEYS)]
 
     def test_a_secret_is_stored_with_the_device(self):
-        decision_of = DecisionOf(Storage.DAEMON)
+        decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(
             facts({}, {'mfa_serial': DEVICE, **OLD_PAIR}),
             ONE_KEY,
@@ -521,7 +527,9 @@ class TestOneKey:
     )
     def test_a_secret_without_a_long_term_key_id_refuses(self, credentials):
         action = decide(
-            facts({}, credentials), ONE_KEY, DecisionOf(Storage.DAEMON)
+            facts({}, credentials),
+            ONE_KEY,
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Refuse(KeysErrorCode.BOTH_KEYS, ('ci',))
 
@@ -529,7 +537,7 @@ class TestOneKey:
         action = decide(
             facts({}, OLD_PAIR),
             Typed(TypedKind.ONE_KEY, key_id='AKIANEW'),
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Refuse(KeysErrorCode.BOTH_KEYS, ('ci',))
 
@@ -559,7 +567,7 @@ HIDDEN = Refuse(
 class TestDefaultKeysInProfileDefault:
     @pytest.mark.parametrize('typed', [PAIR, ONE_KEY])
     def test_daemon_storage_refuses(self, typed):
-        decision_of = DecisionOf(Storage.DAEMON)
+        decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(
             default_facts('profile default', OLD_PAIR), typed, decision_of
         )
@@ -576,7 +584,7 @@ class TestDefaultKeysInProfileDefault:
     def test_keys_in_the_credentials_file_are_upstream(self):
         # A store would add [default] after [profile default]
         # (section_keeps_files).
-        decision_of = DecisionOf(Storage.DAEMON)
+        decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(
             default_facts('profile default', {'region': 'x'}, OLD_PAIR),
             PAIR,
@@ -589,7 +597,7 @@ class TestDefaultKeysInProfileDefault:
         action = decide(
             default_facts('profile default', OLD_PAIR),
             TEMP,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert isinstance(action, KeepFiles)
 
@@ -607,7 +615,7 @@ class TestDefaultKeysInProfileDefault:
         action = decide(
             default_facts(section, config, credentials),
             PAIR,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert isinstance(action, Store)
         delete = action.removals.delete
@@ -645,7 +653,7 @@ def expected_row(pointer, other, headers, kind, storage):
         return 'other source', Upstream
     if headers > 1:
         return 'two sections', Upstream
-    if pointer == 'valid' and storage is not Storage.DAEMON:
+    if pointer == 'valid' and storage is not CredentialLocation.DAEMON:
         return 'storage: files, pointer', {
             'pair': ToFiles,
             'temp': ToFiles,
@@ -658,7 +666,7 @@ def expected_row(pointer, other, headers, kind, storage):
             'temp': Refuse,
             'one_key': Refuse,
         }[kind]
-    if storage is not Storage.DAEMON:
+    if storage is not CredentialLocation.DAEMON:
         return 'storage: files', Upstream
     # A lone secret is paired with OLD_PAIR's key ID.
     return f'storage: daemon, {kind}', {
@@ -668,7 +676,9 @@ def expected_row(pointer, other, headers, kind, storage):
     }[kind]
 
 
-@pytest.mark.parametrize('storage', [Storage.FILE, Storage.DAEMON])
+@pytest.mark.parametrize(
+    'storage', [CredentialLocation.FILE, CredentialLocation.DAEMON]
+)
 @pytest.mark.parametrize('kind', sorted(KINDS))
 @pytest.mark.parametrize('headers', [1, 2])
 @pytest.mark.parametrize('other', sorted(OTHER_SOURCES))
@@ -717,7 +727,7 @@ class TestSectionAwsConfigureWouldNotEdit:
     def test_a_pair_is_upstream_with_nothing_asked(
         self, profile, section, credentials
     ):
-        decision_of = DecisionOf(Storage.DAEMON)
+        decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(
             section_facts(profile, section, credentials), PAIR, decision_of
         )
@@ -733,7 +743,7 @@ class TestSectionAwsConfigureWouldNotEdit:
         action = decide(
             section_facts(profile, section, credentials),
             ONE_KEY,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert action == Upstream()
 
@@ -751,7 +761,7 @@ class TestSectionAwsConfigureWouldNotEdit:
         action = decide(
             section_facts(profile, section),
             PAIR,
-            DecisionOf(Storage.DAEMON),
+            DecisionOf(CredentialLocation.DAEMON),
         )
         assert isinstance(action, Store)
         assert action.device == DEVICE

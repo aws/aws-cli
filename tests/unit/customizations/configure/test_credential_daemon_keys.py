@@ -18,12 +18,12 @@ from awscli.customizations.credential_daemon.storage.decide import (
     StorageTarget,
 )
 from awscli.customizations.credential_daemon.storage.values import (
+    CredentialLocation,
     Kind,
     Mode,
     Section,
     SectionKind,
     Source,
-    Storage,
 )
 
 DEVICE = 'arn:aws:iam::111122223333:mfa/ci'
@@ -124,7 +124,7 @@ def keys_choice(storage, mfa_device=None, profile='ci'):
 class TestStoredLine:
     def test_keys_with_a_device_name_it_and_mfa_login(self):
         line = lines.storage_line(
-            keys_choice(Storage.DAEMON, DEVICE), True, lambda: True
+            keys_choice(CredentialLocation.DAEMON, DEVICE), True, lambda: True
         )
         assert line == (
             f'Stored in the credential daemon with MFA device {DEVICE}.\n'
@@ -133,26 +133,28 @@ class TestStoredLine:
 
     def test_the_command_quotes_the_profile_name(self):
         line = lines.storage_line(
-            keys_choice(Storage.DAEMON, DEVICE, 'my dev'), True, lambda: True
+            keys_choice(CredentialLocation.DAEMON, DEVICE, 'my dev'),
+            True,
+            lambda: True,
         )
         name = compat_shell_quote('my dev')
         assert line.endswith(f'aws configure mfa-login --profile {name}')
 
     def test_keys_without_a_device(self):
         line = lines.storage_line(
-            keys_choice(Storage.DAEMON), True, lambda: True
+            keys_choice(CredentialLocation.DAEMON), True, lambda: True
         )
         assert line == 'Stored in the credential daemon.'
 
     def test_keys_in_files_get_no_line(self):
         line = lines.storage_line(
-            keys_choice(Storage.FILE, DEVICE), True, lambda: True
+            keys_choice(CredentialLocation.FILE, DEVICE), True, lambda: True
         )
         assert line is None
 
     def test_control_characters_are_removed(self):
         line = lines.storage_line(
-            keys_choice(Storage.DAEMON, f'{DEVICE}\x1b[2J', 'c\ri'),
+            keys_choice(CredentialLocation.DAEMON, f'{DEVICE}\x1b[2J', 'c\ri'),
             True,
             lambda: True,
         )

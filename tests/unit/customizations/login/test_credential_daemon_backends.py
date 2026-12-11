@@ -9,10 +9,10 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Source as DecisionSource,
+    CredentialLocation,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Storage,
+    Source as DecisionSource,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.login.backends import SignInRequest
@@ -70,7 +70,7 @@ class TestSignupStorage:
         session, _ = make_session(tmp_path)
         choice = SignupCommand(session)._choose_storage('dev', None)
         assert (choice.storage, choice.source) == (
-            Storage.FILE,
+            CredentialLocation.FILE,
             DecisionSource.DEFAULT,
         )
 

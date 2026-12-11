@@ -9,13 +9,13 @@ from dataclasses import dataclass
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
+    CredentialLocation,
     Kind,
     Mode,
     Refusal,
     RefusalCode,
     Section,
     Source,
-    Storage,
     parse_storage,
 )
 
@@ -110,7 +110,7 @@ def decide(target, mode=Mode()):
         )
     if mode.kind is Kind.SSO and target.extra_scopes:
         # Other tools read the token of such a session from the files.
-        return Decision(target, mode, Storage.FILE, Source.SCOPES)
+        return Decision(target, mode, CredentialLocation.FILE, Source.SCOPES)
     if (
         mode.kind is Kind.SSO
         and target.session_profiles is not None
@@ -118,7 +118,9 @@ def decide(target, mode=Mode()):
     ):
         # A profile reads this session's token from the files, so it stays
         # on files whichever profile signs in.
-        return Decision(target, mode, Storage.FILE, Source.TOKEN_READER)
+        return Decision(
+            target, mode, CredentialLocation.FILE, Source.TOKEN_READER
+        )
     if target.sso_without_role_key is not None:
         # An SSO profile with no account and no role, such as [profile ci]
         # with only sso_session = acme, keeps its own credentials in files.
@@ -137,11 +139,15 @@ def decide(target, mode=Mode()):
         own_saved = saved if mode.kind is not Kind.SSO else None
         if isinstance(own_saved, Refusal):
             return _refused(target, mode, own_saved)
-        if Storage.DAEMON in (env, own_saved):
+        if CredentialLocation.DAEMON in (env, own_saved):
             # The refusal names what said daemon, so its way out fits:
             # Source.SAVED for credential_storage = daemon in [profile ci],
             # Source.ENV for AWS_CREDENTIAL_STORAGE=daemon.
-            source = Source.ENV if env is Storage.DAEMON else Source.SAVED
+            source = (
+                Source.ENV
+                if env is CredentialLocation.DAEMON
+                else Source.SAVED
+            )
             return _refused(
                 target,
                 mode,
@@ -150,9 +156,11 @@ def decide(target, mode=Mode()):
                     (target.profile, target.sso_without_role_key, source),
                 ),
             )
-        if env is Storage.FILE:
-            return Decision(target, mode, Storage.FILE, Source.ENV)
-        return Decision(target, mode, Storage.FILE, Source.SSO_WITHOUT_ROLE)
+        if env is CredentialLocation.FILE:
+            return Decision(target, mode, CredentialLocation.FILE, Source.ENV)
+        return Decision(
+            target, mode, CredentialLocation.FILE, Source.SSO_WITHOUT_ROLE
+        )
     if env is not None:
         return Decision(target, mode, env, Source.ENV)
     if isinstance(saved, Refusal):
@@ -168,7 +176,9 @@ def decide(target, mode=Mode()):
         # No profile could read the group's credential from the credential
         # daemon, so there is nothing to ask about. Not for aws configure
         # sso, whose new profile reads it once written.
-        return Decision(target, mode, Storage.FILE, Source.NO_SESSION_PROFILES)
+        return Decision(
+            target, mode, CredentialLocation.FILE, Source.NO_SESSION_PROFILES
+        )
     # A group whose profiles already read its credential from the
     # credential daemon keeps signing in there, without asking.
     if (
@@ -176,7 +186,9 @@ def decide(target, mode=Mode()):
         and target.session_profiles is not None
         and target.session_profiles.in_daemon
     ):
-        return Decision(target, mode, Storage.DAEMON, Source.PROFILE)
+        return Decision(
+            target, mode, CredentialLocation.DAEMON, Source.PROFILE
+        )
     # With nothing set, a profile that already names a credential stores
     # new credentials in the credential daemon without asking:
     #   [profile dev]
@@ -187,7 +199,9 @@ def decide(target, mode=Mode()):
     #
     # Not for an SSO sign-in: the answer is the session's.
     if target.own_key and mode.kind is not Kind.SSO:
-        return Decision(target, mode, Storage.DAEMON, Source.PROFILE)
+        return Decision(
+            target, mode, CredentialLocation.DAEMON, Source.PROFILE
+        )
     return Decision(target, mode)
 
 
@@ -195,7 +209,7 @@ def files_without_setting(target):
     """Files for ``target``, decided without reading anything it holds:
     for a command that always keeps credentials in files, whatever the
     setting says (``aws signup``)."""
-    return Decision(target, Mode(), Storage.FILE, Source.DEFAULT)
+    return Decision(target, Mode(), CredentialLocation.FILE, Source.DEFAULT)
 
 
 def _refused(target, mode, refusal):

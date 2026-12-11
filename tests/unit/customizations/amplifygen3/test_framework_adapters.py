@@ -98,11 +98,17 @@ class TestAdapterInstallCommand(_TempApp):
         )
 
     def test_none_for_a_framework_with_no_adapter_package(self):
-        # Next.js runs its adapter as the build command, so there is
-        # nothing for the offer to install.
-        self.assertIsNone(adapter_install_command('nextjs', self._tmpdir))
         self.assertIsNone(adapter_install_command('vite', self._tmpdir))
         self.assertIsNone(adapter_install_command(None, self._tmpdir))
+
+    def test_nextjs_is_offered_with_nothing_to_wire(self):
+        # Like the Node.js adapter: a devDependency the build command runs,
+        # named in no config file.
+        self.assertEqual(
+            adapter_install_command('nextjs', self._tmpdir),
+            'npm install -D @aws-amplifygen3/adapter-nextjs',
+        )
+        self.assertTrue(adapter_is_wired('nextjs', self._tmpdir))
 
 
 class TestAdapterIsDeclared(_TempApp):
@@ -142,8 +148,8 @@ class TestAdapterIsDeclared(_TempApp):
         self.assertFalse(adapter_is_declared('astro', self._tmpdir))
 
     def test_false_for_a_framework_with_no_adapter_package(self):
-        self._write_package_json({'dependencies': {'next': '^16.0.0'}})
-        self.assertFalse(adapter_is_declared('nextjs', self._tmpdir))
+        self._write_package_json({'dependencies': {'vite': '^7.0.0'}})
+        self.assertFalse(adapter_is_declared('vite', self._tmpdir))
 
     def test_reads_a_utf8_package_json_regardless_of_platform_default(self):
         # package.json is UTF-8 by spec, so a non-ASCII description must not
@@ -196,7 +202,7 @@ class TestAdapterIsWired(_TempApp):
         self.assertTrue(adapter_is_wired('astro', self._tmpdir))
 
     def test_false_for_a_framework_with_no_adapter_package(self):
-        self.assertFalse(adapter_is_wired('nextjs', self._tmpdir))
+        self.assertFalse(adapter_is_wired('vite', self._tmpdir))
 
     def test_undecodable_config_declines_instead_of_raising(self):
         # UnicodeDecodeError is a ValueError, not an OSError, so a config
@@ -298,7 +304,7 @@ class TestAdapterConfigStep(_TempApp):
                 )
 
     def test_none_for_a_framework_with_no_adapter_package(self):
-        self.assertIsNone(adapter_config_step('nextjs', app_dir=self._tmpdir))
+        self.assertIsNone(adapter_config_step('vite', app_dir=self._tmpdir))
 
 
 class TestAdapterSetupSteps(_TempApp):
@@ -336,7 +342,7 @@ class TestAdapterSetupSteps(_TempApp):
         self.assertLess(install_line, fences[0])
 
     def test_none_for_a_framework_with_no_adapter_package(self):
-        self.assertIsNone(adapter_setup_steps('nextjs'))
+        self.assertIsNone(adapter_setup_steps('vite'))
 
 
 class _FakeCompleted:
@@ -401,11 +407,11 @@ class TestInstallAdapterPackage(_TempApp):
 
     def test_false_without_running_anything_when_there_is_no_adapter(self):
         def fake_run(argv, **kwargs):  # pragma: no cover - must not run
-            raise AssertionError('should not shell out for Next.js')
+            raise AssertionError('should not shell out for Vite')
 
         self.assertFalse(
             install_adapter_package(
-                'nextjs', app_dir=self._tmpdir, _run=fake_run
+                'vite', app_dir=self._tmpdir, _run=fake_run
             )
         )
 

@@ -1,0 +1,5 @@
+{
+  "type": "bugfix",
+  "category": "amplifygen3",
+  "description": "Fix ``amplifygen3 local init`` leaving ``@aws-amplifygen3/adapter-nextjs`` out of a Next.js app's package.json, so nothing pinned the adapter version. ``local init`` now installs it as a devDependency with the app's package manager, like the other framework adapters, so the app's lock file pins its version; ``--skip-install`` prints the install command instead. An app whose deploy block ``local init`` keeps rather than generates is left as it is."
+}

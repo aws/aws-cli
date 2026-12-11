@@ -1430,6 +1430,8 @@ class TestCreateCommandRunMain(unittest.TestCase):
                 ('nextjs', (16, 0, 0)),
             ),
         )
+        # CI, so the Next.js adapter offer does not prompt.
+        patches['environ'] = patch.dict(os.environ, {'CI': 'true'})
         args = self._make_parsed_args(filter='apps/www')
         _, mocks = self._run_with_patches(patches, parsed_args=args)
         create_app = mocks['AmplifyApiClient'].return_value.create_app

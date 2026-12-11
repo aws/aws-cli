@@ -326,9 +326,8 @@ class CreateCommand(AmplifyBaseCommand):
                 'it. Pass this to accept up front, which is the only way to '
                 'accept in a headless (CI=true) session, where there is no '
                 'prompt to answer; without it a headless run prints the '
-                'steps instead. Setting the adapter in the framework config, '
-                'which Next.js does not need, is printed either way, to do by '
-                'hand. Shorthand: -y.'
+                'steps instead. Setting the adapter in the framework config '
+                'is printed either way, to do by hand. Shorthand: -y.'
             ),
             action='store_true',
             default=False,

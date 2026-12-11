@@ -699,9 +699,9 @@ class DeployCommand(AmplifyBaseCommand):
                 'up front, which is the only way to accept in a headless '
                 '(CI=true) session, where there is no prompt to answer; '
                 'without it a headless run prints the steps and the deploy '
-                'continues. Setting the adapter in the framework config, '
-                'which Next.js does not need, is printed either way, to do by '
-                'hand. No effect with --prebuilt, which runs no build. Named '
+                'continues. Setting the adapter in the framework config is '
+                'printed either way, to do by hand. No effect with '
+                '--prebuilt, which runs no build. Named '
                 'apart from --yes, which confirms the app name and backend '
                 'deletion.'
             ),
@@ -1045,17 +1045,19 @@ class DeployCommand(AmplifyBaseCommand):
             if pnpm_step:
                 sys.stderr.write(f'\n{pnpm_step}')
                 sys.stderr.flush()
-        # Next.js writes .amplify only once its adapter is installed, Nuxt,
-        # Astro and SvelteKit only once theirs is installed and named in the
-        # framework config, and Remix, TanStack Start, SolidStart and Analog
-        # only once the Node.js adapter is installed and their server is set
-        # up, so a deploy without it fails in the build. Offered here, where
-        # the framework has just been detected, and before anything is
-        # created or uploaded. Silent for an
-        # app that is already set up, for --prebuilt, which uploads built
-        # output and runs no build, and for a build that does not write
-        # .amplify: a static app (framework.static_output_directory) deploys
-        # the folder its framework writes.
+        # Offer to install the framework's adapter. Without it the build
+        # cannot write .amplify, so the deploy would fail. What each
+        # framework needs:
+        #   - Next.js: the adapter package.
+        #   - Nuxt, Astro, SvelteKit: the adapter package, set in the
+        #     framework config.
+        #   - Remix, TanStack Start, SolidStart, Analog: the Node.js adapter
+        #     and a server set up.
+        # Done here, right after detection and before anything is created
+        # or uploaded. Nothing is offered when the app is already set up,
+        # for --prebuilt (no build runs), or for a static build, which
+        # deploys its framework's own output folder
+        # (framework.static_output_directory).
         if parsed_args.prebuilt is None and builds_with_adapter(build_config):
             self._offer_adapter_install(
                 detected_framework,

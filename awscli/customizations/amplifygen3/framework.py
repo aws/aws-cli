@@ -151,20 +151,6 @@ FRAMEWORK_MAP = {
     },
 }
 
-# The adapter that builds a Next.js app, and the binary it installs.
-NEXTJS_ADAPTER_PACKAGE = '@aws-amplifygen3/adapter-nextjs'
-NEXTJS_ADAPTER_BIN = 'adapter-nextjs'
-
-# Adapters that are the whole build command, run from the app's own
-# install rather than built with its run command, and the binary each
-# package installs (FRAMEWORK_ADAPTER_BINS).
-FRAMEWORK_ADAPTER_PACKAGES = {
-    'nextjs': NEXTJS_ADAPTER_PACKAGE,
-}
-FRAMEWORK_ADAPTER_BINS = {
-    'nextjs': NEXTJS_ADAPTER_BIN,
-}
-
 # The adapter that packages a Node.js server, and the binary it installs.
 NODEJS_ADAPTER_PACKAGE = '@aws-amplifygen3/adapter-nodejs'
 NODEJS_ADAPTER_BIN = 'adapter-nodejs'
@@ -246,8 +232,7 @@ _REMIX_SERVER_LINES = (
 # names in its framework config file. The adapter is what makes the build
 # write '.amplify' (OUTPUT_DIRECTORIES). ``create`` does not install or wire
 # it, since that edits the user's package.json and config file; it prints
-# the steps from adapter_setup_steps() instead. Next.js's adapter is named
-# in no config file: the build command runs it (resolve_build_command).
+# the steps from adapter_setup_steps() instead.
 #
 #   'package':      the adapter package, as published.
 #   'dev':          install it as a devDependency, as its README does.
@@ -284,7 +269,7 @@ CONFIGURED_ADAPTERS = {
     # The build command runs it, so there is nothing to set.
     'nextjs': {
         'label': 'Next.js',
-        'package': NEXTJS_ADAPTER_PACKAGE,
+        'package': '@aws-amplifygen3/adapter-nextjs',
         'dev': True,
         'config_files': (),
     },
@@ -603,8 +588,8 @@ LEGACY_OUTPUT_DIRECTORIES = {
 # The frameworks whose Amplify Gen 3 adapter is needed only for what runs on
 # a server. When the app's own config makes it a static site, the
 # framework's own build writes the whole site to one folder, which is
-# deployed as it is: there is no adapter to install (CONFIGURED_ADAPTERS)
-# or to run (FRAMEWORK_ADAPTER_PACKAGES). static_output_directory() reads
+# deployed as it is: there is no adapter to install or to run
+# (CONFIGURED_ADAPTERS). static_output_directory() reads
 # which apps those are. Each entry is the package.json script that builds
 # the static site and the folder it writes unless the config names another:
 #
@@ -862,15 +847,17 @@ def _node_server_build_command(entrypoint, package_manager, root='.'):
 def resolve_build_command(framework, package_manager, version=None):
     """Return the build command for *framework* under *package_manager*.
 
-    Frameworks in :data:`FRAMEWORK_ADAPTER_PACKAGES` build through their
-    adapter, and frameworks in :data:`NODE_SERVER_BUILDS`, at *version*,
-    through :data:`NODEJS_ADAPTER_PACKAGE`, both run from the app's own
-    install. Everything else runs the package.json ``build`` script.
+    Next.js builds through its adapter (``CONFIGURED_ADAPTERS['nextjs']``),
+    and frameworks in :data:`NODE_SERVER_BUILDS`, at *version*, through
+    :data:`NODEJS_ADAPTER_PACKAGE`, both run from the app's own install.
+    Everything else runs the package.json ``build`` script.
     """
-    adapter = FRAMEWORK_ADAPTER_PACKAGES.get(framework)
-    if adapter:
+    if framework == 'nextjs':
+        # adapter-nextjs is the binary the adapter package installs.
         return installed_bin_command(
-            adapter, FRAMEWORK_ADAPTER_BINS[framework], package_manager
+            CONFIGURED_ADAPTERS['nextjs']['package'],
+            'adapter-nextjs',
+            package_manager,
         )
     build = node_server_build(framework, version)
     if build is not None:
@@ -933,11 +920,11 @@ def resolve_output_directory(framework, version=None):
 def get_build_config(framework, version, lockfile_root='.', app_dir=None):
     """Return the build config dict for a detected framework.
 
-    Next.js builds through :data:`NEXTJS_ADAPTER_PACKAGE`, run from the
-    app's own install (there is a single adapter regardless of the Next.js
-    version). The :data:`NODE_SERVER_BUILDS` frameworks build through
-    :data:`NODEJS_ADAPTER_PACKAGE`. All other supported frameworks run the
-    package.json ``build`` script.
+    Next.js builds through its adapter (``CONFIGURED_ADAPTERS['nextjs']``),
+    run from the app's own install (there is a single adapter regardless of
+    the Next.js version). The :data:`NODE_SERVER_BUILDS` frameworks build
+    through :data:`NODEJS_ADAPTER_PACKAGE`. All other supported frameworks
+    run the package.json ``build`` script.
 
     Both commands follow the package manager detected from lock-file
     presence in ``lockfile_root`` (defaults to the current directory -- the

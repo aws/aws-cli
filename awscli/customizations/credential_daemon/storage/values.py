@@ -65,7 +65,7 @@ class StorageQuestionKind(Enum):
     SSO = 'sso'
 
 
-class SectionKind(Enum):
+class ConfigSectionKind(Enum):
     """The kind of config section a storage answer is read from."""
 
     PROFILE = 'profile'
@@ -75,10 +75,11 @@ class SectionKind(Enum):
 
 
 @dataclass(frozen=True)
-class Section:
-    """A config section, such as ``Section(SectionKind.PROFILE, 'dev')``."""
+class ConfigSection:
+    """A config section, such as
+    ``ConfigSection(ConfigSectionKind.PROFILE, 'dev')``."""
 
-    kind: SectionKind
+    kind: ConfigSectionKind
     name: str
 
 
@@ -132,7 +133,7 @@ class SessionGroup(SSOGroup):
 
     def answer_section(self, profile_name):
         """The session's own section."""
-        return Section(SectionKind.SSO_SESSION, self.name)
+        return ConfigSection(ConfigSectionKind.SSO_SESSION, self.name)
 
 
 @dataclass(frozen=True)
@@ -189,7 +190,7 @@ class StartUrlGroup(SSOGroup):
 
     def answer_section(self, profile_name):
         """The profile signing in holds the answer."""
-        return Section(SectionKind.PROFILE, profile_name)
+        return ConfigSection(ConfigSectionKind.PROFILE, profile_name)
 
 
 @dataclass(frozen=True)
@@ -262,7 +263,7 @@ class WritePlan:
     ``profile_values`` go in the command's own write of ``profile``, such
     as ``{'credential_storage': 'file'}`` after a new no, or ``{}`` when
     nothing new was answered. ``other_sections`` are values for other
-    sections, by ``Section``.
+    sections, by ``ConfigSection``.
     """
 
     profile: str

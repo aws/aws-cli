@@ -41,8 +41,8 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     profiles_naming_in_use,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Section,
-    SectionKind,
+    ConfigSection,
+    ConfigSectionKind,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.utils import (
@@ -405,7 +405,10 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
 
     def write_failed_note(self, written):
         """A note for when the config write failed after ``written``, or None."""
-        if Section(SectionKind.PROFILE, self._profile) not in written:
+        if (
+            ConfigSection(ConfigSectionKind.PROFILE, self._profile)
+            not in written
+        ):
             # The profile still names it, so the next sign-in replaces it.
             return None
         if self._others_using():

@@ -3327,8 +3327,8 @@ class TestReplaceAnotherCredential:
     ):
         # aws configure sso writes the profile first, so the step never runs.
         from awscli.customizations.credential_daemon.storage.values import (
-            Section,
-            SectionKind,
+            ConfigSection,
+            ConfigSectionKind,
         )
         from awscli.customizations.sso.credential_daemon import (
             SignOutReplaced,
@@ -3341,7 +3341,7 @@ class TestReplaceAnotherCredential:
             socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
         )
         step = SignOutReplaced(session, 'dev', 'login.dev', client=client)
-        dev = Section(SectionKind.PROFILE, 'dev')
+        dev = ConfigSection(ConfigSectionKind.PROFILE, 'dev')
         assert step.write_failed_note([dev]) == note
         assert step.write_failed_note([]) is None
 

@@ -28,11 +28,11 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     with_new_profile,
 )
 from awscli.customizations.credential_daemon.storage.values import (
+    ConfigSection,
+    ConfigSectionKind,
     CredentialLocation,
     Refusal,
     RefusalCode,
-    Section,
-    SectionKind,
     SessionGroup,
     SSOSessionProfiles,
     StartUrlGroup,
@@ -50,8 +50,8 @@ SSO = StorageContext(StorageQuestionKind.SSO)
 SESSION = StorageContext(StorageQuestionKind.SESSION)
 KEYS = StorageContext(StorageQuestionKind.STATIC_KEYS)
 
-ACME = Section(SectionKind.SSO_SESSION, 'acme')
-DEV = Section(SectionKind.PROFILE, 'dev')
+ACME = ConfigSection(ConfigSectionKind.SSO_SESSION, 'acme')
+DEV = ConfigSection(ConfigSectionKind.PROFILE, 'dev')
 
 ON_ACME = {
     'sso_session': 'acme',
@@ -1219,8 +1219,8 @@ class TestStartUrlGroup:
             'sso.acme.awsapps.com-start-66ae158b'
         )
         assert group.label() == f'the SSO sign-in for {self.URL}'
-        assert group.answer_section('old') == Section(
-            SectionKind.PROFILE, 'old'
+        assert group.answer_section('old') == ConfigSection(
+            ConfigSectionKind.PROFILE, 'old'
         )
         assert group.members_hold_answer
         assert group.device_code_only
@@ -1281,7 +1281,9 @@ class TestStartUrlGroup:
         )
         target = read_target(session, 'old', {}, SSO)
         assert target.group == StartUrlGroup(self.URL)
-        assert target.answer_section == Section(SectionKind.PROFILE, 'old')
+        assert target.answer_section == ConfigSection(
+            ConfigSectionKind.PROFILE, 'old'
+        )
         assert target.saved_raw == 'file'
         assert target.ignored_profile_raw is None
         assert target.extra_scopes == ()
@@ -1326,5 +1328,7 @@ class TestStartUrlGroup:
         assert target.saved_raw == 'daemon'
         assert target.profile is None
         new = with_new_profile(target, session.full_config, 'new', LEGACY)
-        assert new.answer_section == Section(SectionKind.PROFILE, 'new')
+        assert new.answer_section == ConfigSection(
+            ConfigSectionKind.PROFILE, 'new'
+        )
         assert new.session_profiles.eligible == ('old', 'new')

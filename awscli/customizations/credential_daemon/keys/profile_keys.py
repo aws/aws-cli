@@ -32,7 +32,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     profile_or_default,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    SectionKind,
+    ConfigSectionKind,
 )
 
 ACCESS_KEY_ID_KEY = 'aws_access_key_id'
@@ -398,7 +398,7 @@ def _from_files(profile_name, files, paths, check_writer=True):
     # itself, so the expanded paths would be expanded twice.
     config = _sections(files[CONFIG_FILE])
     credentials = _sections(files[CREDENTIALS_FILE])
-    headers = config_sections(config, SectionKind.PROFILE, profile_name)
+    headers = config_sections(config, ConfigSectionKind.PROFILE, profile_name)
     loaded = build_profile_map(config)
     profiles = loaded['profiles']
     config_section = headers[0] if len(headers) == 1 else None

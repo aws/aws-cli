@@ -27,9 +27,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
 )
 from awscli.customizations.credential_daemon.storage.values import (
+    ConfigSection,
+    ConfigSectionKind,
     CredentialLocation,
-    Section,
-    SectionKind,
     SessionGroup,
     SSOSessionProfiles,
     StartUrlGroup,
@@ -51,7 +51,7 @@ from awscli.customizations.sso.storage_flow import (
 from tests import mock
 
 ACME = SessionGroup('acme')
-ACME_SECTION = Section(SectionKind.SSO_SESSION, 'acme')
+ACME_SECTION = ConfigSection(ConfigSectionKind.SSO_SESSION, 'acme')
 
 
 @pytest.mark.parametrize(
@@ -523,7 +523,9 @@ class TestTokenReaderLines:
     def test_the_changed_line_names_a_session_with_a_space_as_is(self):
         t = replace(
             target(token_readers=('ci',)),
-            answer_section=Section(SectionKind.SSO_SESSION, 'my team'),
+            answer_section=ConfigSection(
+                ConfigSectionKind.SSO_SESSION, 'my team'
+            ),
             group=SessionGroup('my team'),
         )
         assert lines.token_reader_changed_line(t) == (
@@ -604,10 +606,10 @@ class TestPlan:
         writes = flow().plan(choice())
         assert writes.sections == {
             ACME_SECTION: {'credential_storage': 'daemon'},
-            Section(SectionKind.PROFILE, 'dev'): {
+            ConfigSection(ConfigSectionKind.PROFILE, 'dev'): {
                 'credential_daemon': 'sso.acme'
             },
-            Section(SectionKind.PROFILE, 'prod'): {
+            ConfigSection(ConfigSectionKind.PROFILE, 'prod'): {
                 'credential_daemon': 'sso.acme'
             },
         }
@@ -622,7 +624,9 @@ class TestPlan:
 
     def test_profiles_already_pointed_get_no_write(self):
         writes = flow().plan(choice(new_answer=False, in_daemon=('dev',)))
-        assert list(writes.sections) == [Section(SectionKind.PROFILE, 'prod')]
+        assert list(writes.sections) == [
+            ConfigSection(ConfigSectionKind.PROFILE, 'prod')
+        ]
 
     def test_no_eligible_profile_writes_nothing(self):
         writes = flow().plan(choice(new_answer=False, eligible=()))
@@ -682,7 +686,9 @@ class TestPlan:
             )
         )
         assert writes.sections == {
-            Section(SectionKind.PROFILE, 'dev'): {'credential_daemon': None}
+            ConfigSection(ConfigSectionKind.PROFILE, 'dev'): {
+                'credential_daemon': None
+            }
         }
         assert [type(step) for step in writes.after] == [MoveToFiles]
 
@@ -706,7 +712,9 @@ class TestPlan:
         )
         writes = flow().plan(c)
         assert writes.sections == {
-            Section(SectionKind.PROFILE, 'dev'): {'credential_daemon': None}
+            ConfigSection(ConfigSectionKind.PROFILE, 'dev'): {
+                'credential_daemon': None
+            }
         }
         assert [type(step) for step in writes.after] == [MoveToFiles]
 
@@ -744,7 +752,7 @@ class TestFinish:
         writes = SSOWrites(
             sections={
                 ACME_SECTION: {'credential_storage': 'daemon'},
-                Section(SectionKind.PROFILE, 'dev'): {
+                ConfigSection(ConfigSectionKind.PROFILE, 'dev'): {
                     'credential_daemon': 'sso.acme'
                 },
             },
@@ -769,7 +777,7 @@ class TestFinish:
         writes = SSOWrites(
             sections={
                 ACME_SECTION: {'credential_storage': 'daemon'},
-                Section(SectionKind.PROFILE, 'dev'): {
+                ConfigSection(ConfigSectionKind.PROFILE, 'dev'): {
                     'credential_daemon': 'sso.acme'
                 },
             },

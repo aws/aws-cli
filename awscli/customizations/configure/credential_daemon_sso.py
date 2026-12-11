@@ -31,9 +31,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
+    ConfigSection,
+    ConfigSectionKind,
     CredentialLocation,
-    Section,
-    SectionKind,
 )
 from awscli.customizations.exceptions import (
     ConfigurationError,
@@ -229,9 +229,11 @@ class CredentialDaemonConfigureSSO:
         session_name = choice.target.group.session_name
         if session_name is not None:
             session_values = writes.pop_for(
-                Section(SectionKind.SSO_SESSION, session_name)
+                ConfigSection(ConfigSectionKind.SSO_SESSION, session_name)
             )
-        profile_values = writes.pop_for(Section(SectionKind.PROFILE, name))
+        profile_values = writes.pop_for(
+            ConfigSection(ConfigSectionKind.PROFILE, name)
+        )
         return choice, writes, session_values, profile_values
 
     def write(self, choice, writes, own_writes):

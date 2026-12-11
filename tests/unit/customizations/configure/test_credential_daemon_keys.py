@@ -18,9 +18,9 @@ from awscli.customizations.credential_daemon.storage.decide import (
     StorageTarget,
 )
 from awscli.customizations.credential_daemon.storage.values import (
+    ConfigSection,
+    ConfigSectionKind,
     CredentialLocation,
-    Section,
-    SectionKind,
     StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
@@ -111,7 +111,7 @@ class TestRead:
 def keys_choice(storage, mfa_device=None, profile='ci'):
     target = StorageTarget(
         profile=profile,
-        answer_section=Section(SectionKind.PROFILE, profile),
+        answer_section=ConfigSection(ConfigSectionKind.PROFILE, profile),
         env_raw=None,
         saved_raw=None,
         where=f'profile "{profile}"',

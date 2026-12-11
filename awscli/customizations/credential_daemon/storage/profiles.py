@@ -40,8 +40,8 @@ from awscli.customizations.credential_daemon.storage.setting import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     SSO_ACCOUNT_ACCESS_SCOPE,
-    Section,
-    SectionKind,
+    ConfigSection,
+    ConfigSectionKind,
     SessionGroup,
     SSOSessionProfiles,
     StartUrlGroup,
@@ -65,7 +65,7 @@ def answer_section(profile_name, config, kind=StorageQuestionKind.SESSION):
         group = sso_group(config)
         if group is not None:
             return group.answer_section(profile_name)
-    return Section(SectionKind.PROFILE, profile_name)
+    return ConfigSection(ConfigSectionKind.PROFILE, profile_name)
 
 
 def sso_group(config):
@@ -253,7 +253,9 @@ def _reads_token(config):
 
 def config_sections(config, kind, name):
     """The section names in ``config`` that botocore reads as ``name``."""
-    key = 'sso_sessions' if kind is SectionKind.SSO_SESSION else 'profiles'
+    key = (
+        'sso_sessions' if kind is ConfigSectionKind.SSO_SESSION else 'profiles'
+    )
     return [
         section
         for section in config
@@ -343,7 +345,7 @@ def read_target(
             session.full_config, group, profile_name
         )
         broken_signer = _broken_signer(profile_name, session.full_config)
-    if section.kind is SectionKind.SSO_SESSION:
+    if section.kind is ConfigSectionKind.SSO_SESSION:
         # The session's answer wins, so the profile's own is ignored, with
         # a warning.
         ignored = config.get(CREDENTIAL_STORAGE)
@@ -394,7 +396,7 @@ def _group_answer(session, group, environ, answer_profile=None):
     # A session's answer is its own section's; a legacy group's is on its
     # profiles, so without a profile only the variable can say.
     section = group.answer_section(answer_profile)
-    if section.kind is SectionKind.PROFILE and answer_profile is None:
+    if section.kind is ConfigSectionKind.PROFILE and answer_profile is None:
         return section, (variable_raw(environ), None, '')
     return section, raw_setting(session, section, environ)
 
@@ -616,7 +618,7 @@ def refuse_shadowed_write(session, profile_name, new_values):
 def refuse_shadowed_sections(session, sections):
     """``refuse_shadowed_write`` for every profile section in ``sections``."""
     for section, values in sections.items():
-        if section.kind is SectionKind.PROFILE:
+        if section.kind is ConfigSectionKind.PROFILE:
             refuse_shadowed_write(session, section.name, values)
 
 

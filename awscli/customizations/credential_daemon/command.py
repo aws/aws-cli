@@ -56,8 +56,8 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
+    ConfigSectionKind,
     CredentialLocation,
-    SectionKind,
     StorageDecisionSource,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -94,7 +94,7 @@ def _files_command(session, decision):
     # in ~/.aws/credentials, the command would leave the profile refused,
     # so the error names none and the unsupported-platform one names
     # AWS_CREDENTIAL_STORAGE=file instead, which wins over both files.
-    if section.kind is SectionKind.PROFILE and (
+    if section.kind is ConfigSectionKind.PROFILE and (
         CREDENTIAL_STORAGE in credentials_file_profile(session, section.name)
     ):
         return None

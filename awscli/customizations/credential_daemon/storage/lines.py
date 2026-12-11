@@ -36,8 +36,8 @@ from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     DAEMON,
     FILE,
+    ConfigSectionKind,
     CredentialLocation,
-    SectionKind,
     StorageDecisionSource,
     StorageQuestionKind,
     normalize,
@@ -93,12 +93,12 @@ def _set_storage_command(value, option):
 # Every per-section text, by the kind of section that holds the answer, so
 # a new kind of section adds its texts in one place.
 SECTION_TEXTS = {
-    SectionKind.PROFILE: SectionText(
+    ConfigSectionKind.PROFILE: SectionText(
         where='profile "{name}"',
         switch_command=_set_storage_command(DAEMON, 'profile'),
         file_command=_set_storage_command(FILE, 'profile'),
     ),
-    SectionKind.SSO_SESSION: SectionText(
+    ConfigSectionKind.SSO_SESSION: SectionText(
         where='sso-session "{name}"',
         switch_command=_set_storage_command(DAEMON, 'sso-session'),
         file_command=_set_storage_command(FILE, 'sso-session'),
@@ -229,7 +229,7 @@ def member_changed_line(profile, value):
 def answer_label(target):
     """The section that holds ``target``'s answer, as lines name it."""
     section = target.answer_section
-    if section.kind is SectionKind.PROFILE:
+    if section.kind is ConfigSectionKind.PROFILE:
         return f"profile '{_shown(section.name)}'"
     return _shown(target.group.label())
 

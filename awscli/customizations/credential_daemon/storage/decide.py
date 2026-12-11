@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
+    ConfigSection,
     CredentialLocation,
     Refusal,
     RefusalCode,
-    Section,
     StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
@@ -28,7 +28,7 @@ class StorageTarget:
     # The profile, with 'default' for none.
     profile: str
     # Where credential_storage is read and saved.
-    answer_section: Section
+    answer_section: ConfigSection
     # AWS_CREDENTIAL_STORAGE, or None when it's unset or blank.
     env_raw: object
     # credential_storage in answer_section, or None when it isn't there.

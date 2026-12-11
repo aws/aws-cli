@@ -12,14 +12,14 @@ from awscli.customizations.credential_daemon.storage.lines import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
-    SectionKind,
+    ConfigSectionKind,
 )
 
 # Where full_config keeps each kind of section: profiles from both files,
 # sso-sessions from the config file.
 _SECTIONS_BY_KIND = {
-    SectionKind.PROFILE: 'profiles',
-    SectionKind.SSO_SESSION: 'sso_sessions',
+    ConfigSectionKind.PROFILE: 'profiles',
+    ConfigSectionKind.SSO_SESSION: 'sso_sessions',
 }
 
 

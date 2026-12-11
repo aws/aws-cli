@@ -24,8 +24,8 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
+    ConfigSectionKind,
     CredentialLocation,
-    SectionKind,
     StorageContext,
     StorageDecisionSource,
     WritePlan,
@@ -204,7 +204,7 @@ class CredentialStorage:
         if choice.new_answer:
             answer[CREDENTIAL_STORAGE] = choice.storage.value
         section = choice.target.answer_section
-        if section.kind is SectionKind.PROFILE:
+        if section.kind is ConfigSectionKind.PROFILE:
             return WritePlan(choice.profile, answer)
         # The answer is saved in the section it is read from.
         other_sections = {section: answer} if answer else {}

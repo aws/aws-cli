@@ -478,15 +478,15 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
     def _own_writes(self, profile_name, session_values):
         # _write_new_config's two writes as (section, write) pairs.
         from awscli.customizations.credential_daemon.storage.values import (
-            Section,
-            SectionKind,
+            ConfigSection,
+            ConfigSectionKind,
         )
 
         writes = []
         if self._new_profile_config_values:
             writes.append(
                 (
-                    Section(SectionKind.PROFILE, profile_name),
+                    ConfigSection(ConfigSectionKind.PROFILE, profile_name),
                     lambda: self._update_section(
                         profile_to_section(profile_name),
                         self._new_profile_config_values,
@@ -496,8 +496,8 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
         if self._sso_session_prompter.sso_session:
             writes.append(
                 (
-                    Section(
-                        SectionKind.SSO_SESSION,
+                    ConfigSection(
+                        ConfigSectionKind.SSO_SESSION,
                         self._sso_session_prompter.sso_session,
                     ),
                     lambda: self._write_sso_configuration(session_values),

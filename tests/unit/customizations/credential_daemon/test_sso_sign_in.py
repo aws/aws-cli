@@ -164,7 +164,7 @@ class TestHandler:
         ) == {
             'userCode': 'ABCD-EFGH',
             'verificationUri': 'https://x/device',
-            'verificationUriComplete': 'https://x/device',
+            'verificationUriComplete': None,
             'cross_device_flag': None,
         }
 

@@ -195,6 +195,9 @@ class PrintOnlyHandler(BaseAuthorizationhandler):
             f'\n{verificationUriComplete}\n'
         )
 
+        if not verificationUriComplete:
+            # Such as a credential daemon that sends only the bare URL.
+            user_code_msg = f'\nThen enter the code:\n\n{userCode}\n'
         uni_print(opening_msg, self._outfile)
         if userCode:
             uni_print(user_code_msg, self._outfile)
@@ -245,7 +248,9 @@ class OpenBrowserHandler(BaseAuthorizationhandler):
 
         if self._open_browser:
             try:
-                return self._open_browser(verificationUriComplete)
+                return self._open_browser(
+                    verificationUriComplete or verificationUri
+                )
             except Exception:
                 LOG.debug('Failed to open browser:', exc_info=True)
 

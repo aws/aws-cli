@@ -217,6 +217,14 @@ class TestPrintOnlyHandler(BaseHandlerTest):
             self.verification_uri_complete,
         )
 
+    def test_no_autofill_line_without_a_complete_url(self):
+        handler = PrintOnlyHandler(self.stream)
+        handler(
+            **dict(self.pending_authorization, verificationUriComplete=None)
+        )
+        self.assert_text_in_output(self.user_code, self.verification_uri)
+        self.assertNotIn('autofill', self.stream.getvalue())
+
 
 class TestOpenBrowserHandler(BaseHandlerTest):
     def setUp(self):
@@ -238,6 +246,12 @@ class TestOpenBrowserHandler(BaseHandlerTest):
         self.assert_text_in_output('Attempting', 'open')
         # assert the URI and user coe are still displayed
         self.assert_text_in_output(self.user_code, self.verification_uri)
+
+    def test_opens_the_bare_url_without_a_complete_url(self):
+        self.handler(
+            **dict(self.pending_authorization, verificationUriComplete=None)
+        )
+        self.open_browser.assert_called_with(self.verification_uri)
 
     def test_call_browser_fails(self):
         self.open_browser.side_effect = webbrowser.Error()

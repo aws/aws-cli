@@ -550,6 +550,17 @@ class TestFlows:
             in out
         )
 
+    def test_a_bare_device_url_gets_no_autofill_line(
+        self, fake, config, browser, file_login, capsys
+    ):
+        sso_login(
+            fake,
+            args=('--profile', 'dev', '--use-device-code', '--no-browser'),
+        )
+        out = capsys.readouterr().out
+        assert 'Then enter the code:' in out
+        assert 'autofill' not in out
+
     def test_a_daemon_that_ignores_remote_is_refused(
         self, fake, config, browser, file_login
     ):

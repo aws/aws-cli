@@ -204,7 +204,7 @@ class CredentialDaemonSSOSignInHandler:
         self._on_pending_authorization(
             userCode=user_code,
             verificationUri=uri,
-            verificationUriComplete=complete or uri,
+            verificationUriComplete=complete,
             cross_device_flag=None,
         )
 

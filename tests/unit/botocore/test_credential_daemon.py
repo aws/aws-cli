@@ -23,6 +23,7 @@ from botocore.credential_daemon.config import (
     credential_daemon_value,
     get_credential_daemon_name,
     is_valid_credential_name,
+    resolve_pointer,
 )
 from botocore.credential_daemon.discovery import (
     HOME_SOCKET_DIR_NAME,
@@ -414,6 +415,45 @@ class TestGetCredentialDaemonName:
     def test_keys_it_takes_precedence_over_are_allowed(self, key):
         config = {'credential_daemon': 'dev', key: 'value'}
         assert get_credential_daemon_name('dev', config) == 'dev'
+
+
+class TestResolvePointer:
+    def test_profile_without_credential_daemon(self):
+        assert resolve_pointer('dev', {'region': 'us-west-2'}) is None
+
+    def test_profile_with_credential_daemon(self):
+        assert resolve_pointer('dev', {'credential_daemon': 'login.dev'}) == (
+            'login.dev'
+        )
+
+    @pytest.mark.parametrize(
+        'sso_keys',
+        [{'sso_session': 'acme'}, {'sso_start_url': 'https://acme/start'}],
+        ids=['sso-session', 'legacy-keys'],
+    )
+    def test_sso_profile_without_account_and_role_reads_none(self, sso_keys):
+        # The provider skips it, so it names no credential, even next to a
+        # role_arn it would otherwise refuse.
+        config = {
+            'credential_daemon': 'sso.acme',
+            'role_arn': 'value',
+            **sso_keys,
+        }
+        assert resolve_pointer('ci', config) is None
+
+    def test_sso_profile_with_a_role_reads_the_name(self):
+        config = {
+            'credential_daemon': 'sso.acme',
+            'sso_session': 'acme',
+            'sso_account_id': '111122223333',
+            'sso_role_name': 'Admin',
+        }
+        assert resolve_pointer('dev', config) == 'sso.acme'
+
+    def test_a_refused_pointer_raises(self):
+        config = {'credential_daemon': 'dev', 'role_arn': 'value'}
+        with pytest.raises(InvalidConfigError):
+            resolve_pointer('dev', config)
 
 
 class TestDefaultSocketPath:

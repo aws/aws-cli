@@ -6,12 +6,10 @@ import enum
 import os
 from dataclasses import dataclass, field, replace
 
-from botocore.configloader import build_profile_map, raw_config_parse
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     is_sso_profile_without_role,
 )
-from botocore.exceptions import ConfigNotFound
 
 from awscli.customizations.configure.writer import (
     ConfigFileWriter,
@@ -27,9 +25,13 @@ from awscli.customizations.credential_daemon.names import (
     tagged_credential_name,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
-    config_sections,
     credential_daemon_name,
     profile_or_default,
+)
+from awscli.customizations.credential_daemon.storage.snapshot import (
+    CONFIG_FILE,
+    CREDENTIALS_FILE,
+    ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
@@ -60,9 +62,6 @@ OTHER_SOURCE_KEYS = (
 )
 _SSO_KEYS = ('sso_session', 'sso_start_url', 'sso_account_id', 'sso_role_name')
 
-CREDENTIALS_FILE = 'credentials_file'
-CONFIG_FILE = 'config_file'
-
 
 class PointerKind(enum.Enum):
     """What the credential a profile's ``credential_daemon`` names holds
@@ -79,11 +78,11 @@ class PointerKind(enum.Enum):
 
 
 class CredentialNames:
-    """The credential daemon's credentials and the profiles that name
+    """The credential daemon's credentials and the profiles that use
     them, read on first use: ``rows()`` lists the credential daemon's
     credentials (``model.CredentialRow``), once per run, and
-    ``users(name)`` gives the other profiles whose ``credential_daemon``
-    is ``name``."""
+    ``users(name)`` gives the other profiles the credential provider
+    sends to ``name`` (``ConfigSnapshot.users_of``)."""
 
     def __init__(self, rows, users):
         self._rows = rows
@@ -94,7 +93,7 @@ class CredentialNames:
         return find_credential_row(self._rows(), name)
 
     def users(self, name):
-        """The other profiles that name ``name``, sorted."""
+        """The other profiles that use ``name``, sorted."""
         return tuple(self._users(name))
 
 
@@ -201,8 +200,7 @@ class KeyFacts:
 
     @property
     def name_users(self):
-        """The other profiles whose ``credential_daemon`` is
-        ``keys_name``."""
+        """The other profiles that use ``keys_name``."""
         return self.names.users(self.keys_name)
 
     @property
@@ -220,8 +218,8 @@ class KeyFacts:
 
     @property
     def pointer_users(self):
-        """The other profiles whose ``credential_daemon`` is the one this
-        profile names."""
+        """The other profiles that use the credential this profile
+        names."""
         return self.names.users(self.pointer.name)
 
     @property
@@ -399,10 +397,11 @@ def reread(facts):
 def _from_files(profile_name, files, paths, check_writer=True):
     # Read from the settings as written: raw_config_parse expands them
     # itself, so the expanded paths would be expanded twice.
-    config = _sections(files[CONFIG_FILE])
-    credentials = _sections(files[CREDENTIALS_FILE])
-    headers = config_sections(config, SectionKind.PROFILE, profile_name)
-    loaded = build_profile_map(config)
+    snapshot = ConfigSnapshot(files)
+    # The config file first, so an error names it when both are broken.
+    headers = snapshot.locate(SectionKind.PROFILE, profile_name)
+    credentials = snapshot.credentials
+    loaded = snapshot.config_profiles
     profiles = loaded['profiles']
     config_section = headers[0] if len(headers) == 1 else None
     facts = KeyFacts(
@@ -491,14 +490,3 @@ def _path(variable_value):
     # AWS_SHARED_CREDENTIALS_FILE=$HOME/creds. The other order would
     # differ for a variable that holds ~, such as X='~' and $X/creds.
     return os.path.expanduser(os.path.expandvars(variable_value))
-
-
-def _sections(path):
-    # The file the session reads, parsed as the session parses it: the
-    # setting as written, which raw_config_parse expands ($X, then ~) as
-    # the session does, and an indented block under a key as a dict, not
-    # a value.
-    try:
-        return raw_config_parse(path)
-    except ConfigNotFound:
-        return {}

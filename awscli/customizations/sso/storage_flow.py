@@ -6,22 +6,18 @@ import os
 import sys
 from dataclasses import dataclass, field, replace
 
-from botocore.configloader import raw_config_parse
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
 )
-from botocore.exceptions import ConfigNotFound, ConfigParseError
+from botocore.exceptions import ConfigParseError
 
-from awscli.customizations.configure import (
-    get_section_header,
-    profile_to_section,
-)
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.command import (
     refuses_redirect_port,
 )
+from awscli.customizations.credential_daemon.release import AfterWrite
 from awscli.customizations.credential_daemon.sessions import (
     leftover_credential_process,
     warn_leftover_credential_process,
@@ -31,10 +27,13 @@ from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
-    config_sections,
     profile_config,
     profile_or_default,
     refuse_shadowed_sections,
+)
+from awscli.customizations.credential_daemon.storage.snapshot import (
+    CONFIG_FILE,
+    ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.sso_cache import (
     token_file_exists,
@@ -73,11 +72,7 @@ class SSOWrites:
 
     ``sections`` maps each ``Section`` to the values written there, in the
     order they're written; a value of None removes the key. ``after`` is
-    the steps to run after the write, in order: each has ``release()``,
-    which returns 1 if it left something behind, else 0. A step may also
-    have ``lines`` and ``notes``, what it did and what it kept or left,
-    which the summary prints, and ``write_failed_note(written)``, what to
-    run when a failed write erased what would have triggered it again.
+    the steps (``release.AfterWrite``) to run after the write, in order.
     """
 
     sections: dict = field(default_factory=dict)
@@ -113,13 +108,14 @@ class SSOWrites:
         ]
 
 
-class LeftoverCredentialProcess:
+class LeftoverCredentialProcess(AfterWrite):
     """After a sign-in that pointed profiles at the credential daemon:
     warn, as aws login does, for each one that still runs a
     ``credential_process``. The credential daemon wins, but older tools
     run it."""
 
     def __init__(self, session, profiles, credential_name):
+        super().__init__()
         self._session = session
         self._profiles = profiles
         self._credential_name = credential_name
@@ -692,8 +688,7 @@ class SSOStorageFlow:
         # A step whose trigger the written sections erased says how to
         # finish its part, since signing in again won't.
         for step in writes.after:
-            note = getattr(step, 'write_failed_note', None)
-            note = note(written) if note is not None else None
+            note = step.write_failed_note(written)
             if note is not None:
                 uni_print(f'{note}\n', sys.stderr)
         writes.failed = True
@@ -738,8 +733,8 @@ class SSOStorageFlow:
         # The moved lines, after what the write changed, and what a move
         # kept or left.
         for step in writes.after:
-            out.extend(getattr(step, 'lines', ()))
-            err.extend(getattr(step, 'notes', ()))
+            out.extend(step.lines)
+            err.extend(step.notes)
         return out, err
 
     def _write(self, section, values):
@@ -753,25 +748,10 @@ class SSOStorageFlow:
 
 
 def _section_name(path, section):
-    # The section botocore reads, as written, so the writer updates it in
-    # place. For example, [profile "my p"] or [profile default] for a
-    # profile, or [sso-session "my s"]: written as aws configure names them,
-    # [profile 'my p'] or [default], the writer would add a section, and
-    # botocore would read only the new one. With more than one, it's the last,
-    # which botocore reads. The writer still matches a decoy such as
-    # [profile "dev"] above [profile dev] first, as with aws configure set. A
-    # section the file doesn't have yet gets the name aws configure gives
-    # it.
-    try:
-        config = raw_config_parse(path)
-    except ConfigNotFound:
-        config = {}
-    found = config_sections(config, section.kind, section.name)
-    if found:
-        return found[-1]
-    if section.kind is SectionKind.SSO_SESSION:
-        return get_section_header('sso-session', section.name)
-    return profile_to_section(section.name)
+    # The section botocore reads, as written (ConfigSnapshot.write_header).
+    return ConfigSnapshot({CONFIG_FILE: path}).write_header(
+        section.kind, section.name
+    )
 
 
 def _group_for(session, profile_name, named):

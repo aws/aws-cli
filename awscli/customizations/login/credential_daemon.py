@@ -49,11 +49,9 @@ from awscli.customizations.credential_daemon.command import (
 )
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
-    copy_not_cleared_message,
     daemon_down_message,
     display_path,
     join_names,
-    moved_out_message,
     profile_subject,
     redirect_port_refused_error,
     uses_phrase,
@@ -62,24 +60,26 @@ from awscli.customizations.credential_daemon.model import (
     Source,
     Status,
     find_credential_row,
-    is_logout_unsupported,
 )
 from awscli.customizations.credential_daemon.names import LOGIN_TAG
 from awscli.customizations.credential_daemon.notices import (
-    note_copy_left_uninstalled,
     print_notice,
-    warn_copy_left_on_unsupported_platform,
     warn_ignored_next_to_daemon,
 )
 from awscli.customizations.credential_daemon.questions import (
     confirm_delete_leftover,
     confirm_session_overwrite,
 )
-from awscli.customizations.credential_daemon.results import ClearOutcome
+from awscli.customizations.credential_daemon.release import (
+    Action,
+    Expect,
+    Release,
+    Releaser,
+    Wording,
+)
 from awscli.customizations.credential_daemon.sessions import (
     is_credential_daemon_workaround,
     leftover_credential_process,
-    profiles_naming,
     profiles_using_session_file,
     warn_leftover_credential_process,
 )
@@ -88,6 +88,9 @@ from awscli.customizations.credential_daemon.storage.presence import (
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     expanded_path,
+)
+from awscli.customizations.credential_daemon.storage.snapshot import (
+    ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.values import Storage
 from awscli.customizations.exceptions import ConfigurationError
@@ -110,9 +113,6 @@ from awscli.customizations.utils import uni_print
 from awscli.utils import is_stdin_a_tty
 
 LOG = logging.getLogger(__name__)
-
-# What a move back to files calls the session it moves.
-_SESSION_SUBJECT = "this profile's session"
 
 
 class CredentialDaemonSignInHandler:
@@ -610,7 +610,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         # Only a credential signed in as this identity before the sign-in
         # is in use. A profile that names a signed-out one isn't using it,
         # so a no signs the new session out again.
-        others = profiles_naming(self._session, name, profile_name)
+        others = _users_of(self._session, name, profile_name)
         before = find_credential_row(rows, name)
         # The credential daemon names it after the account and role that
         # sign in, and saves another one over it only with approval, so a
@@ -666,7 +666,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         """Sign in to a credential named in the profile that aws login
         didn't name, such as one made with creds (stored names win).
 
-        Profiles that name it share it, and a sign-in replaces it in place
+        Profiles that use it share it, and a sign-in replaces it in place
         for all of them. Returns a ``_Bootstrapped``.
         """
         # Access keys were refused in sign_in. Whatever else the credential
@@ -683,7 +683,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             row.signed_in
             or row.status in (Status.EXPIRED, Status.SIGN_IN_REQUIRED)
         )
-        others = profiles_naming(self._session, name, profile_name)
+        others = _users_of(self._session, name, profile_name)
         result = self._bootstrap(profile_name, provider, name=name)
         # The bootstrap kept the credential's tags; add the CLI's.
         mark_created_by_cli(client, name)
@@ -758,7 +758,7 @@ _Bootstrapped = namedtuple(
 )
 _Bootstrapped.__doc__ = """A credential daemon sign-in the profile doesn't
 point at yet: the credential's ``name``, the bootstrap ``result``, the
-``others`` profiles that name it, and what's ``pending`` (``_ByIdentity``
+``others`` profiles that use it, and what's ``pending`` (``_ByIdentity``
 or ``_ToStoredName``)."""
 
 
@@ -937,69 +937,28 @@ class DaemonLeave(Leaving, CredentialDaemonCommandSupport):
         return []
 
     def _clear_from_credential_daemon(self, profile_name, name):
-        cache_dir = display_path(get_login_token_cache_directory())
-        # Clearing a credential another profile names would sign that
-        # profile out.
-        users = profiles_naming(self._session, name, profile_name)
-        if users:
-            uni_print(
-                f'Signed in to profile \'{profile_name}\' with a session '
-                f"file. Kept credential '{name}' in the {CREDENTIAL_DAEMON}, "
-                f'because {uses_phrase(users)}.\n'
-            )
-            return
         # The credential daemon decides what it holds: it signs out a
         # session, and refuses anything that isn't a sign-in.
         # A move back signs out (credential/logout) and doesn't delete
         # (credential/clear). For example, `aws login --profile dev` with
         # credential_storage = file signs login.111122223333-role-Admin
         # out, and credential/list still shows it as signed out.
-        cleared = self.clear_old_copy(lambda client: client.logout(name))
-        if cleared.outcome is ClearOutcome.UNSUPPORTED_PLATFORM:
-            # Such as Windows: clearing can never work from here, so it's
-            # a warning, not a failure.
-            warn_copy_left_on_unsupported_platform(
-                profile_subject(profile_name), cache_dir, name
-            )
-            return
-        if cleared.outcome is ClearOutcome.ABSENT:
-            # No credential daemon, such as after an uninstall: nothing is
-            # sent. The sign-in with files still counts (exit 0), and the
-            # note names the credential, which may hold access keys, so it
-            # isn't called a session. For example, with no socket at
-            # ~/.aws/credential-daemon.sock, a move back of
-            # login.111122223333-role-Admin signs in to files and says it may
-            # be left in the daemon's storage. Failing would leave no way off
-            # an uninstalled daemon; aws logout --all is quiet here too.
-            note_copy_left_uninstalled(cleared.socket_path, name)
-            return
-        if cleared.outcome is ClearOutcome.NOT_FOUND:
-            return
-        if cleared.outcome is ClearOutcome.FAILED:
-            e = cleared.error
-            if is_logout_unsupported(e):
-                self._keep_unmanaged(profile_name, name)
-                return
-            self._left_in_credential_daemon = True
-            message = copy_not_cleared_message(
-                _SESSION_SUBJECT,
-                cache_dir,
-                e,
+        releaser = Releaser(self._session, client=self.client())
+        report = releaser.run(
+            Release(
                 name,
-                self.logout_all_hint(e),
+                Action.SIGN_OUT,
+                Expect.ANY,
+                Wording.LOGIN_MOVE_BACK,
+                moved=frozenset({profile_name}),
+                subject=profile_subject(profile_name),
+                where=display_path(get_login_token_cache_directory()),
+                profile=profile_name,
             )
-            uni_print(f'{message}\n', sys.stderr)
-            return
-        uni_print(f'{moved_out_message(_SESSION_SUBJECT, cache_dir)}\n')
-
-    def _keep_unmanaged(self, profile_name, name):
-        """Keep what the credential daemon refused to sign out: the CLI
-        doesn't manage it."""
-        uni_print(
-            f'Signed in to profile \'{profile_name}\' with a session file. '
-            f"Kept credential '{name}' in the {CREDENTIAL_DAEMON}; it isn't "
-            "a sign-in and the CLI doesn't manage it.\n"
         )
+        report.print_now()
+        if report.exit_code:
+            self._left_in_credential_daemon = True
 
 
 class SessionMove(Leaving):
@@ -1157,6 +1116,16 @@ class SessionMove(Leaving):
 
     def session_file_exists(self, session_id):
         return os.path.isfile(login_utils.session_file_path(session_id))
+
+
+def _users_of(session, name, profile_name):
+    """The other profiles the credential provider sends to credential
+    ``name``, as a list."""
+    return list(
+        ConfigSnapshot.from_session(session).users_of(
+            name, excluding={profile_name}
+        )
+    )
 
 
 def _config_file_profile(session, profile_name):

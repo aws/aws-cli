@@ -9,7 +9,6 @@ import sys
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 from botocore.exceptions import (
     ConfigParseError,
-    CredentialDaemonApprovalRequiredError,
     CredentialDaemonUnsupportedPlatformError,
 )
 
@@ -39,11 +38,8 @@ from awscli.customizations.credential_daemon.keys.outcomes import (
     MovedToFiles,
     PointerRefused,
     Refuse,
-    RemovedFromDaemon,
     SetRefused,
     SharedWith,
-    StaysForUsers,
-    StaysNotCliKeys,
 )
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     ACCESS_KEY_ID_KEY,
@@ -52,8 +48,6 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
 )
 from awscli.customizations.credential_daemon.keys.store import (
     KeysStore,
-    Removal,
-    remove_cli_keys,
 )
 from awscli.customizations.credential_daemon.keys.typed import (
     CONFIGURE,
@@ -75,10 +69,8 @@ from awscli.customizations.credential_daemon.messages import (
     keys_move_kept,
     keys_not_pointed,
     keys_not_removed_error,
-    keys_not_removed_from_daemon,
     keys_not_written_reason,
     keys_pointer_left_error,
-    keys_removal_approval,
     keys_token_left_reason,
     other_case_reason,
     pointer_not_read_reason,
@@ -87,12 +79,13 @@ from awscli.customizations.credential_daemon.messages import (
     still_there_reason,
     two_sections_reason,
 )
-from awscli.customizations.credential_daemon.notices import (
-    note_copy_left_uninstalled,
-    warn_copy_left_on_unsupported_platform,
+from awscli.customizations.credential_daemon.release import (
+    Action,
+    Expect,
+    Release,
+    Releaser,
+    Wording,
 )
-from awscli.customizations.credential_daemon.results import ClearOutcome
-from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
     raise_if_refused,
@@ -110,6 +103,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     profile_or_default,
     read_target,
     refuse_shadowed_write,
+)
+from awscli.customizations.credential_daemon.storage.snapshot import (
+    ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     Storage,
@@ -198,9 +194,10 @@ class TypedKeys(CredentialDaemonCommandSupport):
         """Returns ``profile_name``'s facts, its storage choice (None when
         the outcome doesn't depend on it) and its ``keys_action``.
         ``may_ask`` is whether the storage question may be asked."""
+        snapshot = ConfigSnapshot.from_session(self._session)
         names = profile_keys.CredentialNames(
             store.rows,
-            lambda name: profiles_naming(self._session, name, profile_name),
+            lambda name: snapshot.users_of(name, excluding={profile_name}),
         )
         facts = profile_keys.read(self._session, profile_name, names)
         choice = None
@@ -331,7 +328,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
             _print_note(keep.note)
         return 0
 
-    def _move_back(self, facts, name, typed, keys=_NEW_KEYS, moved=None):
+    def _move_back(self, facts, name, typed, keys=_NEW_KEYS):
         # The keys are written to the files: the profile stops naming the
         # credential, then the old copy goes. Only once the credentials
         # file the session reads has them, so the profile isn't left with
@@ -365,12 +362,12 @@ class TypedKeys(CredentialDaemonCommandSupport):
             )
             _print_error(keys_move_kept(facts.profile, name, why, config_file))
             return 1
-        return self._move_to_files(facts, name, moved)
+        return self._move_to_files(facts, name)
 
-    def _move_to_files(self, facts, name, moved=None):
+    def _move_to_files(self, facts, name):
         # The keys are in the files and credential_daemon is gone, so the
         # move stands whatever happens to the old copy. It's removed only
-        # if it's the CLI's keys and no other profile names it; anything
+        # if it's the CLI's keys and no other profile uses it; anything
         # left says so, and a copy that should have gone but didn't exits
         # 1.
         credentials_file = facts.files[profile_keys.CREDENTIALS_FILE]
@@ -389,51 +386,31 @@ class TypedKeys(CredentialDaemonCommandSupport):
         uni_print(
             f'{keys_note(MovedToFiles(facts.profile, credentials_file))}\n'
         )
-        # Not the profiles this run already moved off it: aws configure
-        # import can move dev and ci, both with credential_daemon =
-        # keys.shared, in one run, and the session's profiles were read
-        # before either move. A profile counts as moved only here, once
-        # its pointer is gone from the files.
-        moved = [] if moved is None else moved
-        users = tuple(u for u in facts.pointer_users if u not in moved)
-        moved.append(facts.profile)
-        if users:
-            # For example, [profile ci] with credential_daemon = keys.dev
-            # too: removing it would leave ci with no credentials.
-            _print_note(StaysForUsers(name, users))
-            return 0
-        cleared = self.clear_old_copy(
-            lambda client: remove_cli_keys(client, name)
-        )
-        subject = profile_subject(facts.profile)
         # With no credential daemon here, the move still counts (exit 0),
         # as for aws login moving to files: running the command again can't
         # clear the copy, and failing would leave no way off an uninstalled
         # credential daemon. For example, after an uninstall, aws configure
         # --profile dev with credential_storage = file moves dev to
-        # ~/.aws/credentials and notes that keys.dev wasn't cleared.
-        if cleared.outcome is ClearOutcome.UNSUPPORTED_PLATFORM:
-            warn_copy_left_on_unsupported_platform(
-                subject, credentials_file, name
+        # ~/.aws/credentials and notes that keys.dev wasn't cleared. The
+        # users are read after the write: aws configure import can move dev
+        # and ci, both with credential_daemon = keys.shared, in one run, and
+        # only the second move removes it.
+        subject = profile_subject(facts.profile)
+        releaser = Releaser(self._session, client=self.client())
+        report = releaser.run(
+            Release(
+                name,
+                Action.REMOVE,
+                Expect.CLI_KEYS,
+                Wording.KEYS_MOVE_BACK,
+                moved=frozenset({facts.profile}),
+                subject=subject,
+                where=credentials_file,
+                what=f'the keys for {subject}',
             )
-            return 0
-        if cleared.outcome is ClearOutcome.ABSENT:
-            note_copy_left_uninstalled(
-                cleared.socket_path, name, f'the keys for {subject}'
-            )
-            return 0
-        if cleared.outcome is ClearOutcome.FAILED:
-            e = cleared.error
-            if isinstance(e, CredentialDaemonApprovalRequiredError):
-                _print_error(keys_removal_approval(e, name))
-            else:
-                _print_error(keys_not_removed_from_daemon(name, e))
-            return 1
-        if cleared.result is Removal.REMOVED:
-            uni_print(f'{keys_note(RemovedFromDaemon(name))}\n')
-        elif cleared.result is Removal.KEPT:
-            _print_note(StaysNotCliKeys(name))
-        return 0
+        )
+        report.print_now()
+        return report.exit_code
 
     def _pointer_left(self, facts):
         # The config read again after the write, as _why_keep does: a file
@@ -842,7 +819,6 @@ class KeysImport(TypedKeys):
         # write's own error.
         ours = any(row.action is not None for row in plan.rows)
         rc = plan.rc
-        moved = []
         for index, row in enumerate(rows):
             try:
                 write(row.credential)
@@ -861,14 +837,14 @@ class KeysImport(TypedKeys):
             if isinstance(row.action, KeepFiles):
                 _print_note(row.action.note)
             elif isinstance(row.action, ToFiles):
-                rc = max(rc, self._move_row(row, moved))
+                rc = max(rc, self._move_row(row))
         return rc
 
-    def _move_row(self, row, moved):
+    def _move_row(self, row):
         # The row's keys were written to the files: the move goes on as for
         # aws configure, once the files the session reads have them.
         return self._move_back(
-            row.facts, row.action.name, row.typed, _CSV_KEYS, moved
+            row.facts, row.action.name, row.typed, _CSV_KEYS
         )
 
     def _row(self, store, prefix, credential):

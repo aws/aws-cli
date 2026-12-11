@@ -27,7 +27,6 @@ from botocore.credential_daemon.text import (
 )
 from botocore.exceptions import (
     BotoCoreError,
-    CredentialDaemonApprovalRequiredError,
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
     CredentialDaemonProtocolError,
@@ -38,30 +37,26 @@ from botocore.utils import get_login_token_cache_directory
 from awscli.compat import compat_input
 from awscli.customizations.configure import profile_to_section
 from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.credential_daemon.client import (
+    DAEMON_UNAVAILABLE_ERRORS,
+    daemon_down_is_configuration_error,
+    mark_created_by_cli,
+    required_progress_text,
+)
 from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
+    refuses_redirect_port,
 )
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
-    DAEMON_UNAVAILABLE_ERRORS,
-    approval_message,
-    confirm_delete_leftover,
-    confirm_session_overwrite,
     copy_not_cleared_message,
-    daemon_down_is_configuration_error,
     daemon_down_message,
     display_path,
     join_names,
-    mark_created_by_cli,
     moved_out_message,
-    note_copy_left_uninstalled,
-    print_notice,
     profile_subject,
     redirect_port_refused_error,
-    required_progress_text,
     uses_phrase,
-    warn_copy_left_on_unsupported_platform,
-    warn_ignored_next_to_daemon,
 )
 from awscli.customizations.credential_daemon.model import (
     Source,
@@ -70,6 +65,16 @@ from awscli.customizations.credential_daemon.model import (
     is_logout_unsupported,
 )
 from awscli.customizations.credential_daemon.names import LOGIN_TAG
+from awscli.customizations.credential_daemon.notices import (
+    note_copy_left_uninstalled,
+    print_notice,
+    warn_copy_left_on_unsupported_platform,
+    warn_ignored_next_to_daemon,
+)
+from awscli.customizations.credential_daemon.questions import (
+    confirm_delete_leftover,
+    confirm_session_overwrite,
+)
 from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.sessions import (
     is_credential_daemon_workaround,
@@ -392,7 +397,9 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         sign_in_type = request.sign_in_type
         redirect_port = request.parsed_args.redirect_port
         remote = sign_in_type is LoginType.CROSS_DEVICE
-        if refuses_redirect_port(redirect_port, sign_in_type):
+        if refuses_redirect_port(
+            redirect_port, sign_in_type is not LoginType.CROSS_DEVICE
+        ):
             raise redirect_port_refused_error()
         profile = self.profile_config(profile_name)
         stored = credential_daemon_value(profile_name, profile)
@@ -560,9 +567,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
 
         Returns a ``_Bootstrapped``.
         """
-        result = self._bootstrap(
-            profile_name, client, provider, name_prefix=LOGIN_TAG
-        )
+        result = self._bootstrap(profile_name, provider, name_prefix=LOGIN_TAG)
         name = result.get('credential')
         principal = result_principal(result)
         if (
@@ -679,7 +684,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             or row.status in (Status.EXPIRED, Status.SIGN_IN_REQUIRED)
         )
         others = profiles_naming(self._session, name, profile_name)
-        result = self._bootstrap(profile_name, client, provider, name=name)
+        result = self._bootstrap(profile_name, provider, name=name)
         # The bootstrap kept the credential's tags; add the CLI's.
         mark_created_by_cli(client, name)
         shown = result_principal(result) or strip_control_characters(name)
@@ -698,30 +703,19 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         )
         return _Bootstrapped(name, result, others, pending)
 
-    def _bootstrap(self, profile_name, client, provider, **naming):
+    def _bootstrap(self, profile_name, provider, **naming):
         """Sign in to the credential daemon, naming the credential with
-        ``naming`` (``name`` or ``name_prefix``).
-
-        A replace the credential daemon holds for approval, such as a sign-in
-        as another account or role than the credential records, saved
-        nothing, so it fails with the credential daemon's
-        message and instructions, and the profile isn't changed.
-        """
+        ``naming`` (``name`` or ``name_prefix``). A replace held for
+        approval fails, and the profile isn't changed (``bootstrap``)."""
         handler = CredentialDaemonSignInHandler(
             remote=provider.get('remote', False),
         )
-        try:
-            return client.bootstrap(provider, on_progress=handler, **naming)
-        except CredentialDaemonApprovalRequiredError as e:
-            # The same text as aws sso login's: the credential daemon's
-            # message, its instructions for approving, then what to do.
-            raise ConfigurationError(
-                approval_message(
-                    e,
-                    "Once it's approved, run this command again. Profile "
-                    f"'{profile_name}' wasn't changed.",
-                )
-            ) from e
+        return self.bootstrap(
+            provider,
+            handler,
+            f"Profile '{profile_name}' wasn't changed.",
+            **naming,
+        )
 
     def _clear_declined(self, profile_name, name, others=()):
         """Sign out the credential a declined or interrupted sign-in left
@@ -864,17 +858,6 @@ class _ToStoredName:
         )
         uni_print(f'\nProfile \'{self._profile_name}\' wasn\'t changed.\n')
         return False
-
-
-def refuses_redirect_port(redirect_port, sign_in_type):
-    # The credential daemon refuses ports below 1024 with an error that names
-    # its own callback_port field, so the CLI says it in the customer's terms
-    # first. A remote sign-in doesn't listen on a port.
-    return (
-        redirect_port is not None
-        and sign_in_type is not LoginType.CROSS_DEVICE
-        and not 1024 <= redirect_port <= 65535
-    )
 
 
 def _holds_access_keys(rows, name):

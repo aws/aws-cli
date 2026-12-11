@@ -37,6 +37,16 @@ class Source(Enum):
     # role, so the credential daemon is never used for it
     # (``sso_without_role_reason``).
     SSO_WITHOUT_ROLE = 'sso-without-role'
+    # Files, because the SSO session asks for registration scopes beyond
+    # sso:account:access, for a tool that reads its access token from the
+    # files.
+    SCOPES = 'scopes'
+    # Files, because a profile on the SSO session reads the session's
+    # access token from the files itself.
+    TOKEN_READER = 'token-reader'
+    # Files, not asked: no profile in the SSO group could read the group's
+    # credential from the credential daemon.
+    NO_PEERS = 'no-peers'
 
 
 class Kind(Enum):
@@ -44,6 +54,9 @@ class Kind(Enum):
 
     SESSION = 'session'
     STATIC_KEYS = 'keys'
+    # An SSO sign-in (aws sso login, aws configure sso), whose answer is
+    # kept for every profile that shares the sign-in.
+    SSO = 'sso'
 
 
 class SectionKind(Enum):
@@ -88,26 +101,38 @@ class Mode:
     source_users: tuple = ()
 
 
-class RefusalCode(Enum):
-    """Why a storage decision refuses the command."""
-
-    # A value that isn't one line, such as an indented line after the key.
-    NOT_ONE_VALUE = 'not-one-value'
-    # A value other than daemon or file.
-    INVALID_VALUE = 'invalid-value'
-    # AWS_CREDENTIAL_STORAGE=daemon, or credential_storage = daemon in the
-    # profile, for an SSO profile with no account and no role. Its args end
-    # with the Source that said daemon: ENV or SAVED.
-    SSO_WITHOUT_ROLE_DAEMON = 'sso-without-role-daemon'
+@dataclass(frozen=True)
+class Refusal:
+    """Why a storage decision refuses the command. Each kind has the facts
+    its message names (``messages.refusal_error``)."""
 
 
 @dataclass(frozen=True)
-class Refusal:
-    """A refused decision: ``code`` and the facts its message names
-    (``messages.refusal_error``)."""
+class NotOneValue(Refusal):
+    """A value that isn't one line, such as an indented line after the
+    key, read from ``where``."""
 
-    code: RefusalCode
-    args: tuple = ()
+    where: str
+
+
+@dataclass(frozen=True)
+class InvalidValue(Refusal):
+    """A value other than daemon or file: ``raw``, read from ``where``."""
+
+    raw: str
+    where: str
+
+
+@dataclass(frozen=True)
+class SSOWithoutRoleDaemon(Refusal):
+    """AWS_CREDENTIAL_STORAGE=daemon, or credential_storage = daemon in
+    the profile, for ``profile``, an SSO profile with no account and no
+    role. ``key`` is the key the reason names, and ``source`` what said
+    daemon: ``Source.ENV`` or ``Source.SAVED``."""
+
+    profile: str
+    key: str
+    source: Source
 
 
 def parse_storage(raw, where):
@@ -117,11 +142,47 @@ def parse_storage(raw, where):
     don't count."""
     if not isinstance(raw, str):
         # An indented line after the key makes the value a dict.
-        return Refusal(RefusalCode.NOT_ONE_VALUE, (where,))
+        return NotOneValue(where)
     normalized = normalize(raw)
     if normalized not in (DAEMON, FILE):
-        return Refusal(RefusalCode.INVALID_VALUE, (raw, where))
+        return InvalidValue(raw, where)
     return Storage(normalized)
+
+
+@dataclass(frozen=True)
+class StorageSetting:
+    """One credential_storage value, as read (``raw``, None when it isn't
+    set) and as parsed: the ``Storage`` it names, or the ``Refusal`` for a
+    value that names none."""
+
+    raw: object = None
+    storage: Storage = None
+    refusal: Refusal = None
+
+    def says(self, storage):
+        """Whether the value names ``storage``."""
+        return self.storage is storage
+
+    def says_other_than(self, storage):
+        """Whether the value is one line that doesn't name ``storage``,
+        an invalid word included."""
+        # Not a value that isn't one line, such as an indented line after
+        # the key: there's no word in it to change.
+        return isinstance(self.raw, str) and self.storage is not storage
+
+
+UNSET = StorageSetting()
+
+
+def parse_setting(raw, where):
+    """The ``StorageSetting`` for ``raw``, read from ``where``
+    (``parse_storage``), or ``UNSET`` when ``raw`` is None."""
+    if raw is None:
+        return UNSET
+    parsed = parse_storage(raw, where)
+    if isinstance(parsed, Refusal):
+        return StorageSetting(raw, refusal=parsed)
+    return StorageSetting(raw, storage=parsed)
 
 
 @dataclass(frozen=True)
@@ -132,7 +193,9 @@ class WritePlan:
     ``profile_values`` go in the command's own write of ``profile``, such
     as ``{'credential_storage': 'file'}`` after a new no, or ``{}`` when
     nothing new was answered. ``other_sections`` are values for other
-    sections, by ``Section``; none yet.
+    sections, by ``Section``, such as
+    ``{Section(SectionKind.SSO_SESSION, 'acme'): {'credential_storage':
+    'daemon'}}`` for an sso-session's new answer.
     """
 
     profile: str

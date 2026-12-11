@@ -5,7 +5,10 @@
 import os
 from dataclasses import dataclass
 
-from botocore.configloader import load_config, raw_config_parse
+from botocore.configloader import (
+    build_profile_map,
+    raw_config_parse,
+)
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     CREDENTIAL_LOCATION_KEYS,
@@ -16,14 +19,19 @@ from botocore.credential_daemon.config import (
 from botocore.credential_daemon.text import strip_control_characters
 from botocore.credentials import load_sso_profile_config
 from botocore.exceptions import (
-    BotoCoreError,
-    ConfigNotFound,
     InvalidConfigError,
 )
 
 from awscli.customizations.credential_daemon.storage.decide import (
+    NO_RULES,
     StorageTarget,
     decide,
+)
+from awscli.customizations.credential_daemon.storage.lines import (
+    section_where,
+)
+from awscli.customizations.credential_daemon.storage.setting import (
+    env_raw as variable_raw,
 )
 from awscli.customizations.credential_daemon.storage.setting import (
     raw_setting,
@@ -36,13 +44,6 @@ from awscli.customizations.credential_daemon.storage.values import (
     normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
-
-
-def answer_section(profile_name, config):
-    """The section that holds ``profile_name``'s credential_storage answer:
-    the profile itself. ``config`` is the profile's config, for profiles
-    whose answer is kept in another section."""
-    return Section(SectionKind.PROFILE, profile_name)
 
 
 @dataclass(frozen=True)
@@ -129,17 +130,33 @@ def _sso_profile_config(profile_name, config, loaded_config):
         )
 
 
+def config_sections(config, kind, name):
+    """The section names in ``config`` (the config file as
+    ``raw_config_parse`` reads it) that botocore reads as ``name``'s
+    section of ``kind`` (``SectionKind``), in file order, such as
+    ``['profile "my p"']`` for profile 'my p'."""
+    key = 'sso_sessions' if kind is SectionKind.SSO_SESSION else 'profiles'
+    return [
+        section
+        for section in config
+        if name in build_profile_map({section: {}})[key]
+    ]
+
+
 def read_target(session, profile_name, environ=None):
     """The ``StorageTarget`` for ``profile_name`` (None is the default
-    profile): what its storage decision reads, from both files and
-    ``environ`` (default ``os.environ``)."""
+    profile), from both files and ``environ`` (default ``os.environ``):
+    what its storage decision reads for aws login and aws configure's
+    keys. The answer is the profile's own, even on an SSO profile. An SSO
+    sign-in reads its group's target instead (``sso.facts``)."""
+    # For example, aws configure --profile dev writes keys to [profile
+    # dev] with sso_session = acme, and tools then ignore them for the SSO
+    # sign-in; the session's answer would move them and every other
+    # profile on the session.
     profile_name = profile_or_default(profile_name)
     config = profile_config(session, profile_name)
-    section = answer_section(profile_name, config)
+    section = Section(SectionKind.PROFILE, profile_name)
     env_raw, saved_raw, where = raw_setting(session, section, environ)
-    sso_key = None
-    if is_sso_profile_without_role(config):
-        sso_key = _sso_without_role_key(config)
     return StorageTarget(
         profile=profile_name,
         answer_section=section,
@@ -147,23 +164,57 @@ def read_target(session, profile_name, environ=None):
         saved_raw=saved_raw,
         where=where,
         own_key=CREDENTIAL_DAEMON_KEY in config,
-        sso_without_role_key=sso_key,
+        sso_without_role_key=sso_without_role_key(config),
     )
 
 
-def _sso_without_role_key(config):
-    # The key the reason names: [profile ci] with sso_session = acme says
-    # "has sso_session", and one with only sso_start_url says that.
+def sso_without_role_key(config):
+    """For an SSO profile with no account and no role, such as [profile
+    ci] with only sso_session = acme, the key the reason names
+    (``sso_session`` or ``sso_start_url``); else None. Such a profile
+    keeps its own credentials in files: aws login --profile ci uses
+    files."""
+    if not is_sso_profile_without_role(config):
+        return None
+    # [profile ci] with sso_session = acme says "has sso_session", and one
+    # with only sso_start_url says that.
     if 'sso_session' in config:
         return 'sso_session'
     return 'sso_start_url'
 
 
-def decide_profile(session, profile_name, environ=None, mode=Mode()):
+def new_profile_target(profile_name, environ=None):
+    """The ``StorageTarget`` for ``profile_name``, a profile in neither
+    file, read from ``environ`` (default ``os.environ``) alone: only
+    ``AWS_CREDENTIAL_STORAGE`` can say anything for it. Reads no config,
+    for a command that checks a profile it's about to create."""
+    section = Section(SectionKind.PROFILE, profile_name)
+    return StorageTarget(
+        profile=profile_name,
+        answer_section=section,
+        env_raw=variable_raw(environ),
+        saved_raw=None,
+        where=section_where(section),
+        own_key=False,
+    )
+
+
+def decide_profile(
+    session,
+    profile_name,
+    environ=None,
+    mode=Mode(),
+    read=read_target,
+    rules=NO_RULES,
+    **read_args,
+):
     """The ``Decision`` for ``profile_name``'s credentials, without asking
-    (``decide``). A refusal is in the decision, not raised
-    (``messages.raise_if_refused``)."""
-    return decide(read_target(session, profile_name, environ), mode)
+    (``decide``, with a command kind's ``rules``). ``read`` reads the
+    target, with ``read_args``: ``read_target`` by default, or an SSO
+    sign-in's own reader. A refusal is in the decision, not raised
+    (``ask.raise_if_refused``)."""
+    target = read(session, profile_name, environ, **read_args)
+    return decide(target, mode, rules)
 
 
 def credential_daemon_name_in_use(profile_name, loaded_config):
@@ -277,6 +328,17 @@ def refuse_shadowed_write(session, profile_name, new_values):
             raise ShadowedWriteError(
                 shadowed_write_message(session, profile_name, key)
             )
+
+
+def refuse_shadowed_sections(session, sections):
+    """``refuse_shadowed_write`` for every profile section in
+    ``sections`` (``Section`` to the values a command writes there, None
+    removing a key). Other sections, such as an sso-session, are skipped:
+    the credentials file has none. Call it before the command changes
+    anything, and again at the write."""
+    for section, values in sections.items():
+        if section.kind is SectionKind.PROFILE:
+            refuse_shadowed_write(session, section.name, values)
 
 
 class ShadowedWriteError(ConfigurationError):

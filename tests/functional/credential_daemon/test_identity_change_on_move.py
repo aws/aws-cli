@@ -63,7 +63,7 @@ OTHER_NAME = 'login.222222222222-role-Dev'
 THIRD_NAME = 'login.333333333333-role-Ops'
 GLOBALS = Namespace(region='us-west-2', endpoint_url=None, verify_ssl=None)
 HANDLER = 'awscli.customizations.login.credential_daemon'
-MESSAGES = 'awscli.customizations.credential_daemon.messages'
+QUESTIONS = 'awscli.customizations.credential_daemon.questions'
 LOGIN = 'awscli.customizations.login.login'
 UTILS = 'awscli.customizations.login.utils'
 
@@ -125,8 +125,8 @@ def login(
     with (
         mock.patch(f'{HANDLER}.is_stdin_a_tty', return_value=tty),
         mock.patch(f'{HANDLER}.yes_no_choice', ask_replace),
-        mock.patch(f'{MESSAGES}.is_stdin_a_tty', return_value=tty),
-        mock.patch(f'{MESSAGES}.yes_no_choice', ask_replace),
+        mock.patch(f'{QUESTIONS}.is_stdin_a_tty', return_value=tty),
+        mock.patch(f'{QUESTIONS}.yes_no_choice', ask_replace),
         mock.patch(f'{LOGIN}.yes_no_choice', ask_replace),
     ):
         ask_replace.exit_code = command([], GLOBALS)

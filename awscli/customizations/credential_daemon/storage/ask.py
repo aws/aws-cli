@@ -6,12 +6,13 @@ command writes and prints for the answer."""
 import sys
 from dataclasses import dataclass
 
-from awscli.customizations.credential_daemon.messages import (
+from awscli.customizations.credential_daemon.messages import refusal_error
+from awscli.customizations.credential_daemon.notices import (
     print_preview_notice,
-    raise_if_refused,
 )
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.decide import (
+    NO_RULES,
     Decision,
     files_without_setting,
 )
@@ -24,7 +25,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
-    Mode,
+    SectionKind,
     Source,
     Storage,
     WritePlan,
@@ -32,6 +33,20 @@ from awscli.customizations.credential_daemon.storage.values import (
 from awscli.customizations.prompts import yes_no_choice
 from awscli.customizations.utils import uni_print
 from awscli.utils import is_a_tty, is_stdin_a_tty
+
+
+def raise_if_refused(decision):
+    """``decision``, or its refusal raised (``refusal_error``). The one
+    place a storage decision's refusal is raised."""
+    # decide() returns a refusal instead of raising it, so every command
+    # raises the same text from here, before it asks or changes anything.
+    # For example, with AWS_CREDENTIAL_STORAGE=deamon, aws login --profile
+    # dev fails before the region prompt with 'Invalid value "deamon" for
+    # AWS_CREDENTIAL_STORAGE. Use "daemon" or "file".', and nothing is
+    # signed in or written.
+    if decision.refusal is not None:
+        raise refusal_error(decision.refusal)
+    return decision
 
 
 @dataclass(frozen=True)
@@ -104,14 +119,27 @@ class CredentialStorage:
         self._availability = DaemonAvailability(credential_daemon_client)
         self._sso_without_role_printed = False
 
-    def decision_for(self, profile_name, mode):
+    def decision_for(
+        self, profile_name, mode, read=read_target, rules=NO_RULES, **facts
+    ):
         """The decision ``profile_name`` (None is the default profile)
         already has, without asking, with this command's environment, for
         the command's ``Mode``: whether it may ask, and about what. A
         refusal is raised, for the checks a command makes before it asks
-        anything."""
+        anything. ``read`` reads the target, with ``facts``, and ``rules``
+        are the command kind's own (``profiles.decide_profile``): an SSO
+        sign-in's are ``sso.facts.read_sso_target`` and
+        ``sso.rules.SSO_RULES``."""
         return raise_if_refused(
-            decide_profile(self._session, profile_name, self._environ, mode)
+            decide_profile(
+                self._session,
+                profile_name,
+                self._environ,
+                mode,
+                read,
+                rules,
+                **facts,
+            )
         )
 
     def choose(self, decision):
@@ -129,7 +157,8 @@ class CredentialStorage:
             return choice
         # A command that can't use the credential daemon for this sign-in,
         # such as aws login on a --redirect-port the credential daemon
-        # refuses, doesn't ask, and doesn't call the credential daemon.
+        # refuses, doesn't ask, and doesn't call the credential daemon here
+        # (its note checks the socket file only: ``would_ask``).
         if not decision.mode.may_ask or not self._is_tty():
             return Choice(decision, Storage.FILE, Source.DEFAULT)
         if not self._answers_for_question():
@@ -148,6 +177,39 @@ class CredentialStorage:
         storage = Storage.DAEMON if answer else Storage.FILE
         return Choice(decision, storage, Source.NEW_ANSWER)
 
+    def would_ask(self, decision):
+        """Whether ``choose`` could ask the storage question for
+        ``decision`` if its command could use the credential daemon:
+        nothing decides it, in a terminal, with a credential daemon socket
+        here. Prints nothing, and never calls the credential daemon."""
+        # For a sign-in that can't use the credential daemon, such as aws
+        # sso login --redirect-port 80, so it can say why it uses files.
+        # Only the storage question calls the credential daemon; notes
+        # never do. For example, with a hung credential daemon, aws sso
+        # login --profile dev --redirect-port 80 prints the note and opens
+        # the browser at once, instead of waiting for the call timeout
+        # first. So a stopped or hung credential daemon gets the note too,
+        # and a machine with no socket gets none.
+        return (
+            decision.storage is None
+            and self._is_tty()
+            and self._availability.socket_present()
+        )
+
+    def in_a_terminal(self):
+        """Whether a person can see a question and answer it, as for the
+        storage question."""
+        return self._is_tty()
+
+    def confirm(self, prompt):
+        """Ask the yes/no ``prompt``, with no default, as aws login asks
+        whether to overwrite a profile's session. Ctrl-D stops the command,
+        as for the storage question."""
+        try:
+            return self._ask(prompt)
+        except EOFError:
+            raise KeyboardInterrupt from None
+
     def files_choice(self, profile_name):
         """Files for ``profile_name``, without reading the setting or
         asking: for aws signup."""
@@ -163,19 +225,31 @@ class CredentialStorage:
 
     def values_for_write(self, choice):
         """The ``WritePlan`` for ``choice``: a new answer, as config values
-        for the profile, to write in the same update as the rest of the
-        profile, so a failed write leaves no profile with only the
-        answer."""
-        values = {}
+        for the section that holds it. For the profile, they go in the same
+        update as the rest of the profile, so a failed write leaves no
+        profile with only the answer; for another section, such as an
+        sso-session, in ``other_sections``."""
+        answer = {}
         if choice.new_answer:
-            values[CREDENTIAL_STORAGE] = choice.storage.value
-        return WritePlan(choice.profile, values)
+            answer[CREDENTIAL_STORAGE] = choice.storage.value
+        section = choice.target.answer_section
+        if section.kind is SectionKind.PROFILE:
+            return WritePlan(choice.profile, answer)
+        # The answer goes where it's read: for aws sso login --profile dev
+        # with sso_session = acme, credential_storage goes in
+        # [sso-session acme], not [profile dev].
+        other_sections = {section: answer} if answer else {}
+        return WritePlan(choice.profile, {}, other_sections)
 
-    def storage_line(self, choice):
+    def storage_line(self, choice, before_sign_in=False):
         """The lines for a sign-in's summary that say where the
-        credentials are stored, or None (``lines.storage_line``)."""
+        credentials are stored, or None (``lines.storage_line``;
+        ``before_sign_in``: for a note that prints before the browser)."""
         return lines.storage_line(
-            choice, self._is_tty(), self._availability.socket_present
+            choice,
+            self._is_tty(),
+            self._availability.socket_present,
+            before_sign_in,
         )
 
     def saved_line(self, choice):

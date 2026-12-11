@@ -11,7 +11,9 @@ import datetime
 
 from tests.utils.credential_daemon._protocol import (
     _SESSION_END,
+    AUTH_CODE_REFUSED,
     CONFIG_CHECKED_METHODS,
+    REDIRECT_TIMEOUT,
     SSO_LOGOUT_OUTCOMES,
     DomainError,
     approval_data,
@@ -34,6 +36,30 @@ class FaultsMixin:
         error = DomainError(code, message or f'Injected {code}', **data)
         with self._lock:
             self._failures.setdefault(method, []).extend([error] * count)
+
+    def fail_auth_code_sign_in(self, reason):
+        """Make the next SSO sign-in with the authorization code flow fail
+        as the sign-in spec says, with ``data.reason`` ``reason``:
+        ``auth_code_refused`` (IAM Identity Center refused the client
+        registration: ``PROVIDER_UNAVAILABLE``, before the authorization
+        URL) or ``redirect_timeout`` (the browser never came back:
+        ``AUTH_TIMEOUT``, after it). A device code sign-in isn't
+        affected."""
+        if reason not in (AUTH_CODE_REFUSED, REDIRECT_TIMEOUT):
+            raise ValueError(f'Unknown sign-in failure: {reason}')
+        with self._lock:
+            self._auth_code_failure = reason
+
+    def fail_sso_renewal(self, message='Injected renewal failure'):
+        """Make the next ``credential/login`` of an SSO credential that
+        would renew unattended fail as credsd's does when the refresh fails
+        for any reason but a spent sign-in: ``PROVIDER_UNAVAILABLE`` with
+        ``message``, no progress, and the session left as it was. A spent
+        sign-in (an expired registration, or a refresh or access token
+        Identity Center refuses) is the ``sign_in_required`` status
+        instead, which ``seed`` sets."""
+        with self._lock:
+            self._sso_renewal_failure = message
 
     def set_config_invalid(self, errors):
         """Make the caller's configuration not validate, as when its

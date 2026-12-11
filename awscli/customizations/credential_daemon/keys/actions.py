@@ -6,6 +6,18 @@ from dataclasses import dataclass, field
 
 from awscli.customizations.configure import profile_to_section
 from awscli.customizations.credential_daemon.keys import deletion
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    BothKeys,
+    DefaultSectionHidden,
+    MoveBothKeys,
+    NameInUse,
+    PointerNotKeys,
+    PointerOtherKeys,
+    PointerRefused,
+    PointerSectionHidden,
+    TemporaryInFiles,
+    TempToDaemon,
+)
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     ACCESS_KEY_ID_KEY,
     CONFIG_FILE,
@@ -16,13 +28,9 @@ from awscli.customizations.credential_daemon.keys.typed import (
     TypedKind,
     from_files,
 )
-from awscli.customizations.credential_daemon.messages import (
-    STORAGE_ENV,
-    KeysErrorCode,
-)
+from awscli.customizations.credential_daemon.messages import STORAGE_ENV
 from awscli.customizations.credential_daemon.names import is_cli_keys_row
 from awscli.customizations.credential_daemon.storage.lines import (
-    KeysNote,
     keys_where,
 )
 from awscli.customizations.credential_daemon.storage.values import (
@@ -86,18 +94,9 @@ class ToFiles:
 @dataclass(frozen=True)
 class KeepFiles:
     """The command writes the keys to the files, as before, and prints
-    ``note`` (a ``lines.KeysNote`` and its args)."""
+    ``note`` (a ``keys.outcomes.KeysNote``)."""
 
-    note: tuple
-
-
-@dataclass(frozen=True)
-class Refuse:
-    """Refuse the command: ``code`` (``messages.KeysErrorCode``) and the
-    facts its message names, ``args``. Nothing is written."""
-
-    code: KeysErrorCode
-    args: tuple = ()
+    note: object
 
 
 def keys_mode(facts, typed):
@@ -113,8 +112,8 @@ def keys_mode(facts, typed):
 def keys_action(facts, typed, choice):
     """What to do with ``typed`` (``typed.Typed``) for the profile whose
     files say ``facts`` (``profile_keys.KeyFacts``): ``Upstream``,
-    ``Store``, ``Replace``, ``ToFiles``, ``KeepFiles`` or ``Refuse``. First
-    match wins.
+    ``Store``, ``Replace``, ``ToFiles``, ``KeepFiles`` or a refusal
+    (``keys.outcomes.Refuse``). First match wins.
 
     ``choice`` is the profile's storage for ``keys_mode``'s ``Mode``: the
     decision the profile has, or the storage question's answer. It's None
@@ -149,7 +148,7 @@ def _route(facts, typed):
         # or one next to role_arn, or an SSO profile with sso_account_id
         # but no sso_role_name, gets the same config error, rather than
         # keys written where nothing would use them.
-        return Refuse(KeysErrorCode.BROKEN_POINTER, (pointer.error.message,))
+        return PointerRefused(pointer.error.message)
     if files_as_before(facts):
         return Upstream()
     if pointer.name is not None:
@@ -170,11 +169,31 @@ def files_as_before(facts):
         # role_arn with source_profile, or sso_session with an account and
         # a role, keeps its own behavior: the keys go to the files.
         return True
+    if sso_keeps_pointer(facts):
+        return True
     # Two sections for one profile, such as [default] with region and
     # [profile default] with mfa_serial: the session reads only the last,
     # while aws configure writes to the first, so a pointer would land
     # where nothing reads it. Files, as before.
     return facts.config_headers > 1
+
+
+def sso_keeps_pointer(facts):
+    """Whether keys typed for the profile ``facts`` describe go to the
+    files and leave its ``credential_daemon`` as it is."""
+    # For example
+    #   [profile dev]
+    #   sso_session = acme
+    #   sso_account_id = 111111111111
+    #   sso_role_name = Dev
+    #   credential_daemon = sso.acme
+    # The keys go to the files, and credential_daemon and sso.acme stay,
+    # with nothing said, whatever the storage and whether sso.acme is
+    # listed. That's what aws configure does today for an SSO profile: it
+    # writes the keys though SSO wins. Storing them would replace the
+    # pointer, so dev would stop signing in with SSO, and refusing would
+    # stop a command that works today.
+    return facts.signs_in_with_sso and facts.pointer.name != facts.keys_name
 
 
 def _pair(facts):
@@ -219,9 +238,7 @@ def _temporary(facts):
     def then(choice):
         if choice.storage is not Storage.DAEMON:
             return Upstream()
-        return KeepFiles(
-            (KeysNote.TEMPORARY_IN_FILES, (facts.files[CREDENTIALS_FILE],))
-        )
+        return KeepFiles(TemporaryInFiles(facts.files[CREDENTIALS_FILE]))
 
     return _Decide(Mode(kind=Kind.STATIC_KEYS), then)
 
@@ -250,7 +267,7 @@ def _one_key(facts, typed):
             # profile with no keys yet: it can't be stored alone, and
             # writing it would put a plaintext key in the files of a
             # profile that chose the credential daemon.
-            return Refuse(KeysErrorCode.BOTH_KEYS, (facts.profile,))
+            return BothKeys(facts.profile)
         # Only a new secret, with the key ID prompt kept, is paired with
         # the key ID the profile uses now, as the files would pair them.
         # For example, for credential_storage = daemon and
@@ -278,10 +295,7 @@ def _store(facts, device, removals, key_id=None):
         # credential_daemon = keys.dev: storing or replacing it would
         # switch ci to dev's keys, even while the credential daemon
         # doesn't have it yet.
-        return Refuse(
-            KeysErrorCode.NAME_IN_USE,
-            (name, users, device, row is not None),
-        )
+        return NameInUse(name, users, device, row is not None)
     if row is None:
         return Store(name, device, removals, key_id)
     if is_cli_keys_row(row):
@@ -294,7 +308,7 @@ def _store(facts, device, removals, key_id=None):
     # Anything else, such as a sign-in, another tool's keys.dev, or keys
     # the CLI stored but didn't tag (stopped between the store and
     # credential/tag), is never replaced.
-    return Refuse(KeysErrorCode.NAME_IN_USE, (name, (), device, True))
+    return NameInUse(name, (), device, True)
 
 
 def _pointer(facts, typed):
@@ -319,7 +333,7 @@ def _pointer(facts, typed):
             # a move would leave the profile with no credentials, and staying
             # would leave a lone plaintext key with nothing said. Both are
             # needed.
-            return Refuse(KeysErrorCode.MOVE_BOTH_KEYS, (facts.profile,))
+            return MoveBothKeys(facts.profile)
         if _other_section(facts):
             # credential_daemon in a section aws configure doesn't write to,
             # such as a hand-written
@@ -337,26 +351,21 @@ def _pointer(facts, typed):
         if kind is PointerKind.SIGN_IN:
             # Such as credential_daemon = login.dev: keys never replace a
             # sign-in.
-            return Refuse(
-                KeysErrorCode.POINTER_NOT_KEYS, (facts.profile, name)
-            )
+            return PointerNotKeys(facts.profile, name)
         if kind is PointerKind.OTHER_KEYS:
             # Keys the CLI didn't store, or didn't tag: only the CLI's own
             # keys are replaced.
-            return Refuse(
-                KeysErrorCode.POINTER_OTHER_KEYS, (facts.profile, name)
-            )
+            return PointerOtherKeys(facts.profile, name)
         if typed.kind is TypedKind.TEMP:
             # The credential daemon doesn't take temporary keys, and the
             # files would be shadowed by credential_daemon.
-            return Refuse(
-                KeysErrorCode.TEMP_TO_DAEMON,
-                (facts.profile, name, _storage_set_in(facts, choice)),
+            return TempToDaemon(
+                facts.profile, name, _storage_set_in(facts, choice)
             )
         if typed.kind is not TypedKind.PAIR:
             # One key can't replace the stored pair: there's no way to know
             # the stored key ID or secret to pair it with.
-            return Refuse(KeysErrorCode.BOTH_KEYS, (facts.profile,))
+            return BothKeys(facts.profile)
         if kind is PointerKind.MISSING:
             # A name the credential daemon doesn't have, such as keys.dev
             # after its removal: stored under that name, with no approval.
@@ -453,21 +462,15 @@ def _default_section_hidden(facts):
 
 
 def _refuse_hidden(facts):
-    return Refuse(
-        KeysErrorCode.DEFAULT_SECTION_HIDDEN,
-        (facts.files[CONFIG_FILE], facts.config_section),
-    )
+    return DefaultSectionHidden(facts.files[CONFIG_FILE], facts.config_section)
 
 
 def _refuse_other_section(facts):
-    return Refuse(
-        KeysErrorCode.POINTER_SECTION_HIDDEN,
-        (
-            facts.profile,
-            facts.files[CONFIG_FILE],
-            facts.config_section,
-            profile_to_section(facts.profile),
-        ),
+    return PointerSectionHidden(
+        facts.profile,
+        facts.files[CONFIG_FILE],
+        facts.config_section,
+        profile_to_section(facts.profile),
     )
 
 

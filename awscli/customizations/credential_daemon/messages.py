@@ -4,10 +4,7 @@
 answer, or holds a request for the customer's approval, and the questions it
 asks before a move changes what a profile signs in as."""
 
-import contextlib
-import enum
 import os
-import sys
 
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
@@ -28,29 +25,43 @@ from botocore.credential_daemon.text import (
     strip_control_characters,
 )
 from botocore.exceptions import (
-    CredentialDaemonError,
     CredentialDaemonNotRunningError,
-    CredentialDaemonProtocolError,
     CredentialDaemonUnsupportedPlatformError,
     CredentialDaemonUntrustedSocketError,
 )
 
 from awscli.compat import compat_shell_quote
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    ApprovalNeeded,
+    BothKeys,
+    DefaultSectionHidden,
+    KeysDaemonDown,
+    MoveBothKeys,
+    NameInUse,
+    NameTaken,
+    PointerNotKeys,
+    PointerOtherKeys,
+    PointerRefused,
+    PointerSectionHidden,
+    Refuse,
+    ReplaceApprovalNeeded,
+    SetRefused,
+    StoreFailed,
+    TempToDaemon,
+)
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
     DAEMON,
     FILE,
-    RefusalCode,
+    NotOneValue,
     Source,
+    SSOWithoutRoleDaemon,
 )
 from awscli.customizations.exceptions import (
     ConfigurationError,
     ParamValidationError,
 )
-from awscli.customizations.prompts import yes_no_choice
-from awscli.customizations.utils import uni_print
-from awscli.utils import is_stdin_a_tty
 
 # What messages call it.
 CREDENTIAL_DAEMON = 'credential daemon'
@@ -189,30 +200,6 @@ def _rebuilt(error, message, **fields):
     )
 
 
-@contextlib.contextmanager
-def cli_advice_added():
-    """Raise a connection error from botocore's client again, as
-    ``with_cli_advice`` words it, with the same cause and traceback."""
-    try:
-        yield
-    except CredentialDaemonError as e:
-        advised = with_cli_advice(e)
-        if advised is e:
-            raise
-        raise advised.with_traceback(e.__traceback__) from e.__cause__
-
-
-# The errors a command reports as the credential daemon being unavailable:
-# nothing answers on the socket (NOT_RUNNING, a timeout included), the
-# CLI didn't trust what's there (UNTRUSTED_SOCKET) and sent nothing, or it
-# doesn't run on this platform, such as Windows.
-DAEMON_UNAVAILABLE_ERRORS = (
-    CredentialDaemonNotRunningError,
-    CredentialDaemonUntrustedSocketError,
-    CredentialDaemonUnsupportedPlatformError,
-)
-
-
 def daemon_down_message(error, files_command=None):
     """What to say when the credential daemon is unavailable. For
     NOT_RUNNING, a timeout included: the reason, how to start the
@@ -253,44 +240,6 @@ def daemon_down_message(error, files_command=None):
     if not hint:
         return f'{error} {try_again}'
     return f'{error} {hint} {try_again}'
-
-
-def check_credential_daemon_ready(client, files_command=None):
-    """Check that the credential daemon is there for ``client``'s next
-    call, before a command asks for input or changes anything. Nothing is
-    sent. An unavailable credential daemon is a ``ConfigurationError`` with
-    ``daemon_down_message`` (with ``files_command``), as the command's own
-    call would raise it, so the command fails before its first prompt
-    rather than after it."""
-    with daemon_down_is_configuration_error(files_command=files_command):
-        client.probe()
-
-
-@contextlib.contextmanager
-def daemon_down_is_configuration_error(other_errors=False, files_command=None):
-    """Turn an unavailable credential daemon (``DAEMON_UNAVAILABLE_ERRORS``)
-    into a ``ConfigurationError`` with ``daemon_down_message`` (with
-    ``files_command``), caused by the client's error. With
-    ``other_errors``, any other credential daemon error is one too, with
-    the error's own message. Anything else passes through."""
-    try:
-        yield
-    except DAEMON_UNAVAILABLE_ERRORS as e:
-        raise ConfigurationError(daemon_down_message(e, files_command)) from e
-    except CredentialDaemonError as e:
-        if not other_errors:
-            raise
-        raise ConfigurationError(str(e)) from e
-
-
-def required_progress_text(progress, key, error_msg):
-    """The text a credential daemon progress message sent under ``key``,
-    with control characters removed. It fails the sign-in with
-    ``error_msg`` if that's missing, not text, or empty once stripped."""
-    value = progress.get(key)
-    if not isinstance(value, str) or not strip_control_characters(value):
-        raise CredentialDaemonProtocolError(error_msg=error_msg)
-    return strip_control_characters(value)
 
 
 def unavailable_here_error(subject=None, way_out=None):
@@ -339,48 +288,103 @@ def approval_message(error, until, why=None):
     return f'{why}\n  {instructions}\n{until}'
 
 
+def another_kind_message(name, profiles):
+    """Why an SSO sign-in won't sign in under ``name``, a credential that
+    holds something other than an SSO session. ``profiles`` are the ones
+    that name it (``credential_daemon = name``)."""
+    shown = strip_control_characters(name)
+    if profiles:
+        # Such as a hand edit that left an aws login credential's name on
+        # an SSO profile.
+        if len(profiles) == 1:
+            who, has, them = 'Profile', 'has', 'the profile'
+        else:
+            who, has, them = 'Profiles', 'have', 'them'
+        return (
+            f'{who} {quoted_names(profiles)} {has} {CREDENTIAL_DAEMON_KEY} '
+            f"= {shown}, which isn't an SSO session, so nothing was signed "
+            f'in. Remove {CREDENTIAL_DAEMON_KEY} from {them}, then sign in '
+            'again.'
+        )
+    return (
+        f"The credential '{shown}' in the {CREDENTIAL_DAEMON} isn't an SSO "
+        'session, so nothing was signed in. Remove it from the '
+        f'{CREDENTIAL_DAEMON}, or use another sso-session name.'
+    )
+
+
 def profile_subject(profile_name):
     """``profile '<name>'``, for a message about a profile."""
     return f"profile '{strip_control_characters(profile_name)}'"
 
 
-def warn_copy_left_on_unsupported_platform(subject, where, name):
-    """Warn that ``subject``, such as ``profile 'ci'``, moved to ``where``,
-    but its copy in the credential daemon, credential ``name``, can't be
-    cleared because the credential daemon doesn't run on this platform. A
-    warning, not an error, as in ``warn_unsupported_platform``: running the
-    command again can never help."""
-    uni_print(
+def copy_left_on_unsupported_platform_warning(subject, where, name):
+    """The warning that ``subject``, such as ``profile 'ci'``, moved to
+    ``where``, but its copy in the credential daemon, credential ``name``,
+    can't be cleared because the credential daemon doesn't run on this
+    platform (``notices.warn_copy_left_on_unsupported_platform``)."""
+    return (
         f'warning: {strip_control_characters(subject)} moved to {where}. '
         f'Its copy in the {CREDENTIAL_DAEMON} '
         f'(credential {quoted_names([name])}) can\'t be cleared on this '
         f'platform; clear it on the machine where the {CREDENTIAL_DAEMON} '
-        'runs.\n',
-        sys.stderr,
+        'runs.'
     )
 
 
-def note_copy_left_uninstalled(
+def copy_left_uninstalled_note(
     socket_path, name, what="this profile's credential"
 ):
-    """Say that the copy of ``what``, credential ``name``, wasn't cleared
-    on a move back to files, because nothing is at ``socket_path``. A
-    note, not an error: there's nothing here to clear it with.
-
-    The credential daemon may run elsewhere, such as on the host of a
-    container that mounts ``~/.aws``. The move back already took
-    credential_daemon out of that shared config, so a command run there
-    for this profile wouldn't reach the copy. The note names the
-    credential instead.
-    """
+    """The note that the copy of ``what``, credential ``name``, wasn't
+    cleared on a move back to files, because nothing is at
+    ``socket_path`` (``notices.note_copy_left_uninstalled``)."""
     shown = strip_control_characters(socket_path or SHOWN_HOME_SOCKET)
-    uni_print(
+    return (
         f'Note: no {CREDENTIAL_DAEMON} is running at {shown}, so its old '
         f'copy of {strip_control_characters(what)} wasn\'t cleared. If the '
         f'{CREDENTIAL_DAEMON} runs elsewhere (for example, on the host of '
-        f'this container), clear credential {quoted_names([name])} there.\n',
-        sys.stderr,
+        f'this container), clear credential {quoted_names([name])} there.'
     )
+
+
+def sso_session_live_warning(name, result):
+    """The warning when SSO didn't end the session that
+    ``credential/logout`` signed out of credential ``name``, so it may
+    still be live, or None. ``result`` is the ``LogoutResult``."""
+    # For example, the portal can't be reached when sso.acme is signed out:
+    # the credential daemon has dropped its tokens, but the SSO session may
+    # still be live in the browser, so say where to end it.
+    if not result.provider_failed:
+        return None
+    message = (
+        f"warning: signed out of '{strip_control_characters(name)}' in the "
+        f"{CREDENTIAL_DAEMON}, but SSO didn't end its session, which may "
+        'still be live.'
+    )
+    start_url = _capped(strip_control_characters(result.start_url or ''))
+    if start_url:
+        message += f' To end it, sign out at {start_url}.'
+    expires_at = _capped(
+        strip_control_characters(result.access_token_expires_at or '')
+    )
+    if expires_at:
+        message += (
+            f' The access token stays valid until {expires_at}; the SSO '
+            'session may last longer.'
+        )
+    return message
+
+
+# The most of a value the credential daemon sent that a line shows.
+_SHOWN_MAX = 200
+
+
+def _capped(text):
+    # A value the credential daemon sent can be any length; a line shows
+    # the start of it.
+    if len(text) <= _SHOWN_MAX:
+        return text
+    return f'{text[:_SHOWN_MAX]}...'
 
 
 def moved_out_message(subject, where):
@@ -472,35 +476,21 @@ def sso_without_role_error(profile_name, key, source):
 
 def refusal_error(refusal):
     """The ``ConfigurationError`` for a storage decision's ``Refusal``."""
-    if refusal.code is RefusalCode.SSO_WITHOUT_ROLE_DAEMON:
-        return sso_without_role_error(*refusal.args)
-    if refusal.code is RefusalCode.NOT_ONE_VALUE:
-        (where,) = refusal.args
+    if isinstance(refusal, SSOWithoutRoleDaemon):
+        return sso_without_role_error(
+            refusal.profile, refusal.key, refusal.source
+        )
+    if isinstance(refusal, NotOneValue):
         return ConfigurationError(
-            f'Invalid value for {strip_control_characters(where)}: it '
-            f'isn\'t a single value. Use '
+            f'Invalid value for {strip_control_characters(refusal.where)}: '
+            f'it isn\'t a single value. Use '
             f'"{DAEMON}" or "{FILE}", on the same line as the key.'
         )
-    value, where = refusal.args
     return ConfigurationError(
-        f'Invalid value "{strip_control_characters(value)}" for '
-        f'{strip_control_characters(where)}. '
+        f'Invalid value "{strip_control_characters(refusal.raw)}" for '
+        f'{strip_control_characters(refusal.where)}. '
         f'Use "{DAEMON}" or "{FILE}".'
     )
-
-
-def raise_if_refused(decision):
-    """``decision``, or its refusal raised (``refusal_error``). The one
-    place a storage decision's refusal is raised."""
-    # decide() returns a refusal instead of raising it, so every command
-    # raises the same text from here, before it asks or changes anything.
-    # For example, with AWS_CREDENTIAL_STORAGE=deamon, aws login --profile
-    # dev fails before the region prompt with 'Invalid value "deamon" for
-    # AWS_CREDENTIAL_STORAGE. Use "daemon" or "file".', and nothing is
-    # signed in or written.
-    if decision.refusal is not None:
-        raise refusal_error(decision.refusal)
-    return decision
 
 
 def run_hint_start(error):
@@ -528,19 +518,12 @@ def display_path(path):
     return path
 
 
-def mark_created_by_cli(
-    client, name, done='Signed in', clears='aws logout --all'
-):
-    """Tag credential ``name`` created-by=aws-cli after a bootstrap.
-
-    The bootstrap sends no tags, so the credential keeps any it had, and
-    this adds the CLI's. If the credential daemon doesn't tag it, the
-    sign-in or store still worked, so this only warns: ``done`` says what
+def not_tagged_warning(name, done, clears):
+    """The warning when the credential daemon didn't tag credential
+    ``name`` created-by=aws-cli after a bootstrap: ``done`` says what
     worked, and ``clears`` names the command that signs out only tagged
-    credentials, or is None when none does. Returns whether it was tagged.
+    credentials, or is None when none does (``client.mark_created_by_cli``).
     """
-    if client.mark_created_by_cli(name):
-        return True
     shown = strip_control_characters(name)
     message = (
         f"{done}, but the {CREDENTIAL_DAEMON} didn't tag '{shown}' "
@@ -548,11 +531,9 @@ def mark_created_by_cli(
     )
     if clears is not None:
         message += f", so {clears} won't sign it out"
-    message += (
+    return message + (
         f'. To tag it: creds tag set --credential {shown} created-by=aws-cli'
     )
-    uni_print(f'{message}\n', sys.stderr)
-    return False
 
 
 def join_names(names):
@@ -570,31 +551,29 @@ def uses_phrase(names, still=True):
     return f'{join_names(names)} {still}{verb} it'
 
 
-def warn_ignored_next_to_daemon(profile_name, what, ignored, used):
-    """Warn that profile ``profile_name`` also has ``what``, which the
-    AWS CLI ignores (``ignored``, such as ``it``) because credential_daemon
-    wins, but older tools use (``used``, such as ``that line``)."""
-    uni_print(
+def ignored_next_to_daemon_warning(profile_name, what, ignored, used):
+    """The warning that profile ``profile_name`` also has ``what``, which
+    the AWS CLI ignores (``ignored``, such as ``it``) because
+    credential_daemon wins, but older tools use (``used``, such as ``that
+    line``)."""
+    return (
         f"warning: profile '{profile_name}' also has {what}. The AWS CLI "
         f'ignores {ignored} and uses the {CREDENTIAL_DAEMON}, but older '
-        f'SDKs and tools use {used} instead.\n',
-        sys.stderr,
+        f'SDKs and tools use {used} instead.'
     )
 
 
-def warn_unsupported_platform(profiles):
-    """Warn that ``profiles`` use the credential daemon, which doesn't run on
-    this platform (such as a config copied from a Mac to Windows), so their
-    credentials can't be cleared here. A warning, not an error: running the
-    command again can never help."""
+def unsupported_platform_warning(profiles):
+    """The warning that ``profiles`` use the credential daemon, which
+    doesn't run on this platform, so their credentials can't be cleared
+    here (``notices.warn_unsupported_platform``)."""
     one = len(profiles) == 1
-    uni_print(
+    return (
         f"warning: {'profile' if one else 'profiles'} "
         f"{join_names(profiles)} {'uses' if one else 'use'} the "
         f"{CREDENTIAL_DAEMON}, which isn't available on this platform; "
         f"{'its' if one else 'their'} credentials can't be cleared "
-        "here.\n",
-        sys.stderr,
+        'here.'
     )
 
 
@@ -606,10 +585,6 @@ def signed_out_count_message(count, what):
     return (
         f'Signed out of {count} {what}{plural} in the {CREDENTIAL_DAEMON}.\n'
     )
-
-
-def print_notice(text):
-    uni_print(text, sys.stderr)
 
 
 # The developer preview notice, as the credential daemon docs word it.
@@ -626,66 +601,42 @@ PREVIEW_NOTICE = (
 )
 
 
-def print_preview_notice():
-    """Say on stderr, on its own line, that credential daemon support is a
-    developer preview.
-
-    The support may still change, so the customer hears it each time they
-    choose to use the credential daemon:
-
-    - when ``aws configure credential-daemon install`` starts, after its
-      refusals and release checks;
-    - before each question about where to store credentials (``aws
-      login``, and ``aws configure`` entering a profile's keys).
-
-    Nothing else prints it. For example, ``aws login`` with no terminal
-    asks nothing and stores in files as before, so it says nothing new.
-    """
-    print_notice(f'{PREVIEW_NOTICE}\n')
-
-
-def confirm_session_overwrite(
-    profile_name, old, new, is_tty=None, ask=None, notice=print_notice
-):
-    """Ask before a profile signs in as a different identity, in the words
-    aws login uses for session files.
-
-    With no terminal the answer is no, so a script never changes who a
-    profile signs in as. ``notice`` gets the text that says so.
-    """
-    profile_name = strip_control_characters(profile_name)
-    if (is_tty or is_stdin_a_tty)():
-        return (ask or yes_no_choice)(
-            f'\nProfile {profile_name} is already configured to use session '
-            f'{old}. Do you want to overwrite it to use {new} instead? '
-            f'(y/n): '
-        )
-    notice(
-        f'\nProfile {profile_name} is already configured to use session '
-        f'{old}. Run \'aws login\' in a terminal to overwrite it to use '
-        f'{new}.\n'
+def session_overwrite_question(profile_name, old, new):
+    """The question before ``profile_name`` signs in as a different
+    identity, in the words aws login uses for session files
+    (``questions.confirm_session_overwrite``)."""
+    return (
+        f'\nProfile {strip_control_characters(profile_name)} is already '
+        f'configured to use session {old}. Do you want to overwrite it to '
+        f'use {new} instead? (y/n): '
     )
-    return False
 
 
-def confirm_delete_leftover(profile_name, path, is_tty=None, ask=None):
-    """Offer to delete a session file an older CLI left next to a
-    profile in the credential daemon.
+def session_overwrite_notice(profile_name, old, new):
+    """What aws login says instead of ``session_overwrite_question`` with
+    no terminal."""
+    return (
+        f'\nProfile {strip_control_characters(profile_name)} is already '
+        f'configured to use session {old}. Run \'aws login\' in a terminal '
+        f'to overwrite it to use {new}.\n'
+    )
 
-    With no terminal the answer is no, so a script never deletes it.
-    """
-    if (is_tty or is_stdin_a_tty)():
-        return (ask or yes_no_choice)(
-            'Delete it? Older AWS CLIs then can\'t use this profile. [y/N] ',
-            default=False,
-        )
-    uni_print(
+
+# The question before deleting a session file an older CLI left next to a
+# profile in the credential daemon (questions.confirm_delete_leftover).
+DELETE_LEFTOVER_QUESTION = (
+    'Delete it? Older AWS CLIs then can\'t use this profile. [y/N] '
+)
+
+
+def delete_leftover_notice(profile_name):
+    """What aws login says instead of ``DELETE_LEFTOVER_QUESTION`` with no
+    terminal."""
+    return (
         f'Run aws login in a terminal to delete it, or run aws logout '
         f'--profile {command_arg(profile_name)} to sign out and delete '
-        f'it.\n',
-        sys.stderr,
+        f'it.'
     )
-    return False
 
 
 def command_arg(name, platform=None):
@@ -706,35 +657,15 @@ def command_arg(name, platform=None):
     )
 
 
-class KeysErrorCode(enum.Enum):
-    """Why a store of access keys didn't work, or why a command refused
-    the keys typed for it, for ``keys_error``."""
-
-    DAEMON_DOWN = 'daemon_down'
-    NAME_TAKEN = 'name_taken'
-    APPROVAL_NEEDED = 'approval_needed'
-    STORE_FAILED = 'store_failed'
-    REPLACE_APPROVAL = 'replace_approval'
-    # Refusals before anything is sent or written (``keys.actions.Refuse``).
-    BROKEN_POINTER = 'broken_pointer'
-    BOTH_KEYS = 'both_keys'
-    DEFAULT_SECTION_HIDDEN = 'default_section_hidden'
-    POINTER_SECTION_HIDDEN = 'pointer_section_hidden'
-    NAME_IN_USE = 'name_in_use'
-    MOVE_BOTH_KEYS = 'move_both_keys'
-    POINTER_NOT_KEYS = 'pointer_not_keys'
-    POINTER_OTHER_KEYS = 'pointer_other_keys'
-    TEMP_TO_DAEMON = 'temp_to_daemon'
-    SET_REFUSED = 'set_refused'
-
-
 def keys_error(error, profile_name):
-    """The message for ``error``: a ``keys.store.KeysStoreError`` from a
-    store of ``profile_name``'s keys, which ends saying nothing was saved
-    to ~/.aws, or a ``keys.actions.Refuse``."""
-    if error.code in _KEYS_REFUSAL_TEXTS:
-        return _KEYS_REFUSAL_TEXTS[error.code](*error.args)
-    return _KEYS_ERROR_TEXTS[error.code](error, _keys_not_stored(profile_name))
+    """The message for ``error``: a ``keys.outcomes.KeysStoreError`` from
+    a store of ``profile_name``'s keys, which ends saying nothing was
+    saved to ~/.aws, or a ``keys.outcomes.Refuse``."""
+    if isinstance(error, Refuse):
+        return _KEYS_REFUSAL_TEXTS[type(error)](error)
+    return _KEYS_ERROR_TEXTS[type(error)](
+        error, _keys_not_stored(profile_name)
+    )
 
 
 def keys_import_refused(refusals):
@@ -771,11 +702,11 @@ _IMPORT_AGAIN = (
 
 def keys_import_stopped(error, profile_name, imported, not_imported):
     """aws configure import stopped at ``profile_name``, the first of
-    ``not_imported``: ``error`` is the ``keys.store.KeysStoreError`` from
+    ``not_imported``: ``error`` is the ``keys.outcomes.KeysStoreError`` from
     its store. ``imported`` are the profiles done before it, which stay
     done."""
     rest = _import_rest(imported, not_imported)
-    if error.code is KeysErrorCode.REPLACE_APPROVAL:
+    if isinstance(error, ReplaceApprovalNeeded):
         # The rows already imported aren't sent again: each would be a
         # replace that can wait for another approval.
         return approval_message(
@@ -786,7 +717,7 @@ def keys_import_stopped(error, profile_name, imported, not_imported):
         f'may not have been stored in the {CREDENTIAL_DAEMON}. {rest} Fix '
         f'that, then {_IMPORT_AGAIN}'
     )
-    return _KEYS_ERROR_TEXTS[error.code](error, tail)
+    return _KEYS_ERROR_TEXTS[type(error)](error, tail)
 
 
 def keys_not_pointed(error, profile_name):
@@ -940,7 +871,13 @@ def _keys_name_taken(error, not_stored):
     return _name_taken_text(error.name, (), error.device, not_stored)
 
 
-def _keys_name_in_use(name, users, device, stored):
+def _keys_name_in_use(refusal):
+    name, users, device, stored = (
+        refusal.name,
+        refusal.users,
+        refusal.device,
+        refusal.stored,
+    )
     # Refused before anything is sent, so unlike a store that fails, it
     # doesn't say the keys may not have been stored: for example, keys.dev
     # named by [profile ci] ends at "Use another profile name."
@@ -995,7 +932,8 @@ def _keys_replace_approval(error, not_stored):
     )
 
 
-def _keys_pointer_not_keys(profile_name, name):
+def _keys_pointer_not_keys(refusal):
+    profile_name, name = refusal.profile, refusal.name
     return (
         f"Profile '{strip_control_characters(profile_name)}' signs in "
         f'through the {CREDENTIAL_DAEMON} (credential_daemon = '
@@ -1005,7 +943,8 @@ def _keys_pointer_not_keys(profile_name, name):
     )
 
 
-def _keys_pointer_other_keys(profile_name, name):
+def _keys_pointer_other_keys(refusal):
+    profile_name, name = refusal.profile, refusal.name
     return (
         f"Profile '{strip_control_characters(profile_name)}' uses access "
         f'keys that another tool stored in the {CREDENTIAL_DAEMON} '
@@ -1020,7 +959,12 @@ def _keys_pointer_other_keys(profile_name, name):
 STORAGE_ENV = 'env'
 
 
-def _keys_temp_to_daemon(profile_name, name, storage_set_in):
+def _keys_temp_to_daemon(refusal):
+    profile_name, name, storage_set_in = (
+        refusal.profile,
+        refusal.name,
+        refusal.storage_set_in,
+    )
     # The way to files changes the setting that decides: the variable wins
     # over credential_storage, and ~/.aws/credentials over ~/.aws/config,
     # where aws configure set writes it, so that command wouldn't help.
@@ -1045,7 +989,8 @@ def _keys_temp_to_daemon(profile_name, name, storage_set_in):
     )
 
 
-def _keys_move_both_keys(profile_name):
+def _keys_move_both_keys(refusal):
+    profile_name = refusal.profile
     return (
         f"To move profile '{strip_control_characters(profile_name)}' to "
         'files, enter both the access key ID and the secret access key.'
@@ -1150,7 +1095,8 @@ def keys_not_removed_from_daemon(name, error):
     )
 
 
-def _keys_both_keys(profile_name):
+def _keys_both_keys(refusal):
+    profile_name = refusal.profile
     return (
         f"To store keys for profile '{strip_control_characters(profile_name)}'"
         f' in the {CREDENTIAL_DAEMON}, enter both the access key ID and the '
@@ -1158,7 +1104,8 @@ def _keys_both_keys(profile_name):
     )
 
 
-def _keys_default_section_hidden(config_file, section):
+def _keys_default_section_hidden(refusal):
+    config_file, section = refusal.config_file, refusal.section
     # The section as written, why only one section would be used after the
     # write, and the edit that fixes it.
     section = f'[{strip_control_characters(section)}]'
@@ -1170,7 +1117,13 @@ def _keys_default_section_hidden(config_file, section):
     )
 
 
-def _keys_pointer_section_hidden(profile_name, config_file, section, target):
+def _keys_pointer_section_hidden(refusal):
+    profile_name, config_file, section, target = (
+        refusal.profile,
+        refusal.config_file,
+        refusal.section,
+        refusal.target,
+    )
     # As _keys_default_section_hidden, for credential_daemon in a section
     # aws configure doesn't write to.
     section = f'[{strip_control_characters(section)}]'
@@ -1190,7 +1143,8 @@ def _only_section_used(section, target):
     )
 
 
-def _keys_set_refused(profile_name):
+def _keys_set_refused(refusal):
+    profile_name = refusal.profile
     return (
         f"The {CREDENTIAL_DAEMON} doesn't support aws configure set for "
         'access keys. To store or replace the keys for profile '
@@ -1201,24 +1155,24 @@ def _keys_set_refused(profile_name):
 
 _KEYS_REFUSAL_TEXTS = {
     # The config error every tool gives for it, as is.
-    KeysErrorCode.BROKEN_POINTER: str,
-    KeysErrorCode.BOTH_KEYS: _keys_both_keys,
-    KeysErrorCode.DEFAULT_SECTION_HIDDEN: _keys_default_section_hidden,
-    KeysErrorCode.POINTER_SECTION_HIDDEN: _keys_pointer_section_hidden,
-    KeysErrorCode.NAME_IN_USE: _keys_name_in_use,
-    KeysErrorCode.MOVE_BOTH_KEYS: _keys_move_both_keys,
-    KeysErrorCode.POINTER_NOT_KEYS: _keys_pointer_not_keys,
-    KeysErrorCode.POINTER_OTHER_KEYS: _keys_pointer_other_keys,
-    KeysErrorCode.TEMP_TO_DAEMON: _keys_temp_to_daemon,
-    KeysErrorCode.SET_REFUSED: _keys_set_refused,
+    PointerRefused: lambda refusal: refusal.message,
+    BothKeys: _keys_both_keys,
+    DefaultSectionHidden: _keys_default_section_hidden,
+    PointerSectionHidden: _keys_pointer_section_hidden,
+    NameInUse: _keys_name_in_use,
+    MoveBothKeys: _keys_move_both_keys,
+    PointerNotKeys: _keys_pointer_not_keys,
+    PointerOtherKeys: _keys_pointer_other_keys,
+    TempToDaemon: _keys_temp_to_daemon,
+    SetRefused: _keys_set_refused,
 }
 
 _KEYS_ERROR_TEXTS = {
-    KeysErrorCode.DAEMON_DOWN: _keys_daemon_down,
-    KeysErrorCode.NAME_TAKEN: _keys_name_taken,
+    KeysDaemonDown: _keys_daemon_down,
+    NameTaken: _keys_name_taken,
     # A store held for approval means something else stored the name
     # since the list, so it's said as a name taken.
-    KeysErrorCode.APPROVAL_NEEDED: _keys_name_taken,
-    KeysErrorCode.STORE_FAILED: _keys_store_failed,
-    KeysErrorCode.REPLACE_APPROVAL: _keys_replace_approval,
+    ApprovalNeeded: _keys_name_taken,
+    StoreFailed: _keys_store_failed,
+    ReplaceApprovalNeeded: _keys_replace_approval,
 }

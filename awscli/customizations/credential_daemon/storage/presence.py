@@ -171,7 +171,11 @@ class DaemonAvailability:
         self._notes_given = False
 
     def available(self):
-        """Whether the credential daemon answers a credential/list."""
+        """Whether the credential daemon answers a credential/list. Only
+        the storage question calls this; notes and hints never do (for
+        example, aws sso login --redirect-port 80's note uses
+        ``socket_present``), since a hung credential daemon makes the call
+        wait for its timeout."""
         if self._available is None and (
             self._client is None and not credential_daemon_runs_here()
         ):
@@ -231,9 +235,10 @@ class DaemonAvailability:
 
     def socket_present(self):
         """Whether a credential daemon's socket is here, from the file
-        system: a reminder to switch doesn't call the credential daemon,
-        which could wait for the call timeout. A stopped credential
-        daemon counts."""
+        system, without calling it: what notes and hints check, such as
+        aws sso login --redirect-port 80's note or the reminder to switch,
+        so a hung credential daemon can't make them wait. A stopped
+        credential daemon counts."""
         if self._available:
             return True
         if self._client is not None:

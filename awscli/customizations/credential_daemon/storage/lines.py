@@ -10,12 +10,28 @@ a lookup is passed as a function, called only when the text depends on
 it.
 """
 
-import enum
 from dataclasses import dataclass
 
-from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
-from botocore.credential_daemon.text import strip_control_characters
+from botocore.credential_daemon.config import (
+    CREDENTIAL_DAEMON_KEY,
+    DAEMON_SOCKET_ENV_VAR,
+)
+from botocore.credential_daemon.text import (
+    end_sentence,
+    strip_control_characters,
+)
 
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    MovedToFiles,
+    Removed,
+    RemovedFromDaemon,
+    SharedWith,
+    SourceUsersServed,
+    StaysForUsers,
+    StaysNotCliKeys,
+    TemporaryInFiles,
+    UnusedLeft,
+)
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     INSTALL_COMMAND,
@@ -103,6 +119,9 @@ def question(decision, credentials_file):
     (``decision.mode.mfa_device``).
     """
     kind = decision.mode.kind
+    builder = _QUESTION_BUILDERS.get(kind)
+    if builder is not None:
+        return builder(decision, credentials_file)
     if kind is Kind.STATIC_KEYS:
         removal_line = ''
         if decision.mode.replaces_file_keys:
@@ -151,6 +170,190 @@ def mfa_login_line(subject, them):
     )
 
 
+# The profile aws configure sso adds, as the storage question lists it
+# before it has a name.
+_NEW_PROFILE = 'the new profile'
+
+# How many names a list of profiles shows before "and N more".
+_LISTED_NAMES = 3
+
+
+def listed_names(names):
+    """Profile names for a line, each in single quotes, the first three
+    and then how many more: ``'dev', 'prod', 'qa' and 7 more``."""
+    names = list(names)
+    shown = quoted_names(names[:_LISTED_NAMES])
+    more = len(names) - _LISTED_NAMES
+    if more > 0:
+        return f'{shown} and {more} more'
+    return shown
+
+
+def _sso_question(decision, credentials_file):
+    # The question is about the group, not the profile signing in: the
+    # answer is saved on the session and every profile on it follows. For
+    # example: Store sso-session 'acme' (profiles: 'dev', 'prod') in the
+    # credential daemon instead of in ~/.aws? [Y/n]
+    target = decision.target
+    peers = target.sso.peers
+    listed = listed_names(peers.eligible) if peers.eligible else ''
+    if peers.adds_profile:
+        # aws configure sso asks before the profile it adds has a name:
+        # (profiles: 'dev' and the new profile), or (profiles: the new
+        # profile) for a new session.
+        listed = f'{listed} and {_NEW_PROFILE}' if listed else _NEW_PROFILE
+    profiles = f' (profiles: {listed})' if listed else ''
+    return (
+        f'Store {_shown(target.sso.group.label())}{profiles} in the '
+        f'{CREDENTIAL_DAEMON} instead of in ~/.aws? [Y/n] '
+    )
+
+
+# The question for each kind of credentials that has a builder of its own;
+# the others are in _QUESTIONS.
+_QUESTION_BUILDERS = {
+    Kind.SSO: _sso_question,
+}
+
+
+def pointed_line(names):
+    """The line after an SSO sign-in that pointed ``names``, the group's
+    profiles other than the one that signed in, at the credential daemon,
+    or None when there are none."""
+    if not names:
+        return None
+    return (
+        f'Pointed profiles {listed_names(names)} at the {CREDENTIAL_DAEMON}.'
+    )
+
+
+def member_changed_line(profile, value):
+    """The line after a sign-in of a legacy SSO group changed another
+    profile's credential_storage to ``value``, to match the profile that
+    signed in."""
+    return (
+        f"Changed {CREDENTIAL_STORAGE} for profile '{_shown(profile)}' to "
+        f'{value}.'
+    )
+
+
+def answer_label(target):
+    """The section that holds ``target``'s answer, as lines name it:
+    ``sso-session 'acme'``, or for a legacy SSO group, whose profiles hold
+    it, ``profile 'old'``."""
+    section = target.answer_section
+    if section.kind is SectionKind.PROFILE:
+        return f"profile '{_shown(section.name)}'"
+    return _shown(target.sso.group.label())
+
+
+# One text for every sign-in command that a --redirect-port keeps on files.
+REDIRECT_PORT_FILES_NOTE = (
+    "note: The {daemon} can't listen on port {port}, so this sign-in uses "
+    'files. To store it in the {daemon}, use a port from 1024 to 65535.'
+)
+
+
+def redirect_port_files_note(port):
+    """The note before a sign-in that would have been asked about the
+    credential daemon, but uses files because the credential daemon can't
+    listen on ``port`` (its --redirect-port)."""
+    return REDIRECT_PORT_FILES_NOTE.format(daemon=CREDENTIAL_DAEMON, port=port)
+
+
+def signed_out_before_line(profile):
+    """The line after an SSO sign-in signed out the credential that
+    ``profile`` named before the sign-in pointed it at the group's."""
+    return (
+        f"Signed out of the session that profile '{_shown(profile)}' used "
+        'before.'
+    )
+
+
+def removed_pointer_line(profile):
+    """The line after an SSO sign-in with files removed ``profile``'s
+    credential_daemon, which named another credential, so the profile
+    reads the sign-in's files."""
+    return (
+        f"Removed {CREDENTIAL_DAEMON_KEY} from profile '{_shown(profile)}'; "
+        'it now uses the SSO sign-in.'
+    )
+
+
+def remove_pointer_question(profile, credential):
+    """The yes/no question before an SSO sign-in with files that wasn't
+    asked about storage, through ``profile``, whose credential_daemon
+    names another ``credential``: whether to remove it."""
+    shown = _shown(profile)
+    return (
+        f"\nProfile '{shown}' gets its credentials from the "
+        f'{CREDENTIAL_DAEMON} ({_shown(credential)}). Remove '
+        f"{CREDENTIAL_DAEMON_KEY} so '{shown}' uses this SSO sign-in? (y/n): "
+    )
+
+
+def chose_files(decision):
+    """Whether the customer chose files for ``decision``'s target: its
+    saved answer or AWS_CREDENTIAL_STORAGE says file. For a session its
+    config keeps on files, which is decided before either is read."""
+    # Either one: with AWS_CREDENTIAL_STORAGE=daemon over a saved file,
+    # the customer still chose files once, so nothing asks again.
+    settings = [decision.saved, decision.env]
+    target = decision.target
+    sso = target.sso
+    if sso is not None and sso.group.members_hold_answer:
+        # A legacy profile named only after the browser, such as old typed
+        # at aws configure sso's profile name prompt, holds its own answer,
+        # which the target read before it was named doesn't have.
+        settings.extend(
+            setting
+            for name, setting in sso.peers.member_storage
+            if name == target.profile
+        )
+    return any(setting.says(Storage.FILE) for setting in settings)
+
+
+def kept_pointer_warning(profile, credential):
+    """The warning after an SSO sign-in with files through ``profile``,
+    after a no to ``remove_pointer_question``: the profile still uses
+    ``credential``, and how to change that."""
+    shown = _shown(profile)
+    return (
+        f"warning: Profile '{shown}' still gets its credentials from the "
+        f'{CREDENTIAL_DAEMON} ({_shown(credential)}), not from this SSO '
+        f'sign-in. To use the SSO sign-in, remove {CREDENTIAL_DAEMON_KEY} '
+        f"from profile '{shown}', or run this command again and choose to "
+        'remove it.'
+    )
+
+
+def ignored_storage_warning(target):
+    """The warning for an SSO sign-in through a profile whose own
+    credential_storage the sign-in ignores, because its group holds the
+    answer, or None."""
+    if target.sso is None or target.sso.ignored_profile_raw is None:
+        return None
+    return (
+        f"warning: {CREDENTIAL_STORAGE} in profile '{_shown(target.profile)}' "
+        f'is ignored, because the profile uses '
+        f'{_shown(target.sso.group.label())}.'
+    )
+
+
+def broken_signer_note(broken_signer):
+    """The note after an SSO sign-in through a profile whose
+    credential_daemon tools refuse, so the sign-in didn't point it:
+    ``broken_signer`` is ``(profile, profiles.BrokenPointer)``, or None
+    for no note."""
+    if broken_signer is None:
+        return None
+    profile, broken = broken_signer
+    return (
+        f"Note: profile '{_shown(profile)}' doesn't use this sign-in: "
+        f'{end_sentence(_shown(broken.message))}'
+    )
+
+
 def discovery_note(note):
     """A socket discovery note (``sockets.socket_discovery_notes``), as
     printed."""
@@ -189,7 +392,7 @@ def sso_without_role_note(target):
     return f'Note: {reason} They\'re stored in ~/.aws.'
 
 
-def storage_line(choice, in_terminal, socket_present):
+def storage_line(choice, in_terminal, socket_present, before_sign_in=False):
     """The lines for a sign-in's or store's summary that say where the
     credentials are stored, or None.
 
@@ -201,7 +404,8 @@ def storage_line(choice, in_terminal, socket_present):
     credential daemon see the output of an AWS CLI without credential
     daemon support. After a saved no it reminds the customer how to
     switch; under ``AWS_CREDENTIAL_STORAGE`` it doesn't, because an admin
-    chose.
+    chose. ``before_sign_in`` is for a line that prints before the
+    browser (``_files_note_lead``).
     """
     if choice.kind is Kind.STATIC_KEYS:
         if choice.storage is not Storage.DAEMON:
@@ -213,10 +417,20 @@ def storage_line(choice, in_terminal, socket_present):
         )
     if choice.storage is Storage.DAEMON:
         return f'Credentials are stored in the {CREDENTIAL_DAEMON}.'
+    if choice.source in _FILES_NOTES:
+        # Always when the variable or the saved answer said daemon: the
+        # customer asked for the credential daemon and got files. Else as
+        # for any session in files.
+        if _says_daemon(choice.decision) or (in_terminal and socket_present()):
+            return _FILES_NOTES[choice.source](choice.target, before_sign_in)
+        return None
     if not in_terminal or choice.source in (
         Source.DEFAULT,
         # The note before the sign-in already said where and why.
         Source.SSO_WITHOUT_ROLE,
+        # Nothing to say: no profile on the session could use the
+        # credential daemon.
+        Source.NO_PEERS,
     ):
         return None
     plaintext = 'Credentials are stored in ~/.aws, in plaintext.'
@@ -276,16 +490,138 @@ def _keys_stored_line(start, profile, device):
     )
 
 
+def _files_note_lead(before_sign_in):
+    # The note says what the sign-in did: "Signed in with files: ...". When
+    # it prints before the browser, ahead of the question about removing a
+    # pointer in aws sso login or aws configure sso --profile, it says what
+    # the sign-in does: "Signs in with files: sso-session 'acme' sets ...".
+    # aws configure sso without --profile asks that question after the
+    # browser, so its note says what the sign-in did.
+    if before_sign_in:
+        return 'Signs in with files'
+    return 'Signed in with files'
+
+
+def scopes_note(target, before_sign_in=False):
+    """Why an SSO session with extra registration scopes signed in with
+    files, or signs in with them ``before_sign_in``."""
+    return (
+        f'{_files_note_lead(before_sign_in)}: '
+        f'{_shown(target.sso.group.label())} sets '
+        f"sso_registration_scopes, which the {CREDENTIAL_DAEMON} doesn't "
+        'support.'
+    )
+
+
+def scopes_changed_line(target):
+    """The line after a scopes session's saved daemon was changed to
+    file."""
+    condition = 'after removing sso_registration_scopes'
+    if target.sso.peers.token_readers:
+        # Removing the scopes isn't enough while a profile such as ci
+        # reads the session's token: the next sign-in would use files and
+        # change the answer back. So the line says both.
+        condition = f'{condition} and {_token_reader_condition(target)}'
+    return (
+        f'Changed {CREDENTIAL_STORAGE} for {answer_label(target)} to '
+        f'{FILE}. To use the {CREDENTIAL_DAEMON} {condition}: '
+        f'{switch_command(target)}'
+    )
+
+
+def token_reader_note(target, before_sign_in=False):
+    """Why an SSO session that a profile reads the access token of
+    signed in with files: it names the profile signing in when it's such
+    a profile, else the first, or None when there's none left to name."""
+    if not target.sso.peers.token_readers:
+        # aws configure sso decided on files because the profile it was
+        # adding read the token, and that profile now has an account and a
+        # role: it no longer does.
+        return None
+    # The profile signing in when it's one, such as aws sso login --profile
+    # ci, else the first in the file.
+    readers = target.sso.peers.token_readers
+    reader = target.profile if target.profile in readers else readers[0]
+    return (
+        f"{_files_note_lead(before_sign_in)}: profile '{_shown(reader)}' on "
+        f'{_shown(target.sso.group.label())} reads the SSO token from '
+        f"~/.aws/sso/cache, which the {CREDENTIAL_DAEMON} doesn't serve."
+    )
+
+
+def token_reader_changed_line(target):
+    """The line after the saved daemon of a session that a profile reads
+    the access token of was changed to file."""
+    # The way back is to stop ci reading acme's token, such as by giving
+    # ci an sso-session of its own, then aws configure set
+    # credential_storage daemon --sso-session acme. Until then a sign-in
+    # uses files whatever the answer says, so the line says only what
+    # changed.
+    return (
+        f'Changed {CREDENTIAL_STORAGE} for {answer_label(target)} to '
+        f'{FILE}.'
+    )
+
+
+def _token_reader_condition(target):
+    # When a session that a profile reads the token of can use the
+    # credential daemon, as the Changed lines say it.
+    return 'once no profile on it reads the SSO token'
+
+
+# The note for each reason an SSO session signs in with files whatever its
+# answer says. When the session has extra scopes and a token reader, the
+# scopes decide (sso.rules), so only their note prints.
+_FILES_NOTES = {
+    Source.SCOPES: scopes_note,
+    Source.TOKEN_READER: token_reader_note,
+}
+
+# The line after such a session's saved daemon was changed to file, by
+# the rule that forced files (decide.Decision.forced_by).
+FILES_CHANGED_LINES = {
+    Source.SCOPES: scopes_changed_line,
+    Source.TOKEN_READER: token_reader_changed_line,
+}
+
+
+def _says_daemon(decision):
+    return (
+        decision.saved.says(Storage.DAEMON)
+        or decision.env.says(Storage.DAEMON)
+        or _member_saves_daemon(decision.target)
+    )
+
+
+def _member_saves_daemon(target):
+    # For a legacy SSO group, whose profiles each hold the answer, any
+    # member's saved daemon: a sign-in through tok, which says nothing,
+    # says why the group stays on files when old says daemon.
+    sso = target.sso
+    if sso is None or not sso.group.members_hold_answer:
+        return False
+    return any(
+        setting.says(Storage.DAEMON) for _, setting in sso.peers.member_storage
+    )
+
+
 def saved_line(choice, credentials_file):
     """The line for a new no, once it's saved, or None. The keys' line
     names ``credentials_file`` (the setting as written)."""
     if not choice.new_answer or choice.storage is not Storage.FILE:
         return None
     return (
-        f'Saved {CREDENTIAL_STORAGE} = {FILE} for '
-        f"'{_shown(choice.profile)}'. "
+        f'Saved {CREDENTIAL_STORAGE} = {FILE} for {_saved_for(choice)}. '
         f'{_later_hint(choice, credentials_file)}'
     )
+
+
+def _saved_for(choice):
+    # An SSO sign-in's answer is the group's: "for sso-session 'acme'", or
+    # for a legacy group, "for profile 'old'", which holds it.
+    if choice.target.sso is not None:
+        return answer_label(choice.target)
+    return f"'{_shown(choice.profile)}'"
 
 
 def _later_hint(choice, credentials_file):
@@ -366,30 +702,6 @@ def _install_hint(stored_unencrypted, only_link_missing=False):
     )
 
 
-class KeysNote(enum.Enum):
-    """A line aws configure prints about access keys it kept in files or
-    removed from them (``keys_note``)."""
-
-    # args: (credentials_file,)
-    TEMPORARY_IN_FILES = 'temporary-in-files'
-    # args: (profile, where)
-    REMOVED = 'removed'
-    # args: (source_users,)
-    SOURCE_USERS_SERVED = 'source-users-served'
-    # args: (where, piece names)
-    UNUSED_LEFT = 'unused-left'
-    # args: (profile, credentials_file)
-    MOVED_TO_FILES = 'moved-to-files'
-    # args: (name,)
-    REMOVED_FROM_DAEMON = 'removed-from-daemon'
-    # args: (name, profiles that still name it)
-    STAYS_FOR_USERS = 'stays-for-users'
-    # args: (name,)
-    STAYS_NOT_CLI_KEYS = 'stays-not-cli-keys'
-    # args: (name, other profiles that name it)
-    SHARED_WITH = 'shared-with'
-
-
 def keys_where(file, section):
     """A section of a file as the keys lines name it: ``file`` as the
     setting is written, then ``section``'s header, such as
@@ -397,19 +709,21 @@ def keys_where(file, section):
     return f'{_shown(file)} [{_shown(section)}]'
 
 
-def keys_note(code, args):
-    """The line for ``code`` (``KeysNote``) and its ``args``."""
-    return _KEYS_NOTES[code](*args)
+def keys_note(note):
+    """The line for ``note`` (a ``keys.outcomes.KeysNote``)."""
+    return _KEYS_NOTES[type(note)](note)
 
 
-def _temporary_in_files(credentials_file):
+def _temporary_in_files(note):
+    credentials_file = note.credentials_file
     return (
         f'Note: The {CREDENTIAL_DAEMON} doesn\'t store temporary keys, so '
         f"they're in {_shown(credentials_file)}."
     )
 
 
-def _removed(profile, where):
+def _removed(note):
+    profile, where = note.profile, note.where
     # Every delete prints a line, such as
     #   Removed the old keys for profile 'dev' from ~/.aws/credentials [dev].
     return (
@@ -417,7 +731,8 @@ def _removed(profile, where):
     )
 
 
-def _source_users_served(users):
+def _source_users_served(note):
+    users = note.users
     # After the removal line, as the question said it would be.
     return _source_users_line(users, will=False)
 
@@ -441,7 +756,8 @@ def _source_users_line(users, will):
     )
 
 
-def _unused_left(where, names):
+def _unused_left(note):
+    where, names = note.where, note.names
     # Pieces botocore doesn't read for the profile, such as a second pair
     # in ~/.aws/config: they weren't in use, so they aren't removed.
     pronoun = 'it' if len(names) == 1 else 'them'
@@ -451,18 +767,21 @@ def _unused_left(where, names):
     )
 
 
-def _moved_to_files(profile, credentials_file):
+def _moved_to_files(note):
+    profile, credentials_file = note.profile, note.credentials_file
     return (
         f"Moved profile '{_shown(profile)}' to files: its keys are in "
         f'{_shown(credentials_file)}.'
     )
 
 
-def _removed_from_daemon(name):
+def _removed_from_daemon(note):
+    name = note.name
     return f'Removed {_shown(name)} from the {CREDENTIAL_DAEMON}.'
 
 
-def _stays_for_users(name, users):
+def _stays_for_users(note):
+    name, users = note.name, note.users
     # Removing it would leave the other profiles with no credentials.
     noun = 'profile' if len(users) == 1 else 'profiles'
     return (
@@ -471,13 +790,15 @@ def _stays_for_users(name, users):
     )
 
 
-def _stays_not_cli_keys(name):
+def _stays_not_cli_keys(note):
+    name = note.name
     # Such as login.dev, or keys another tool stored: the CLI removes only
     # the keys it stored.
     return f'Note: {_shown(name)} stays in the {CREDENTIAL_DAEMON}.'
 
 
-def _shared_with(name, users):
+def _shared_with(note):
+    name, users = note.name, note.users
     # The profiles that name the same credential use the new keys too.
     if len(users) == 1:
         who, verb, gets = 'profile', 'uses', 'it gets'
@@ -496,15 +817,15 @@ def _and_list(words):
 
 
 _KEYS_NOTES = {
-    KeysNote.TEMPORARY_IN_FILES: _temporary_in_files,
-    KeysNote.REMOVED: _removed,
-    KeysNote.SOURCE_USERS_SERVED: _source_users_served,
-    KeysNote.UNUSED_LEFT: _unused_left,
-    KeysNote.MOVED_TO_FILES: _moved_to_files,
-    KeysNote.REMOVED_FROM_DAEMON: _removed_from_daemon,
-    KeysNote.STAYS_FOR_USERS: _stays_for_users,
-    KeysNote.STAYS_NOT_CLI_KEYS: _stays_not_cli_keys,
-    KeysNote.SHARED_WITH: _shared_with,
+    TemporaryInFiles: _temporary_in_files,
+    Removed: _removed,
+    SourceUsersServed: _source_users_served,
+    UnusedLeft: _unused_left,
+    MovedToFiles: _moved_to_files,
+    RemovedFromDaemon: _removed_from_daemon,
+    StaysForUsers: _stays_for_users,
+    StaysNotCliKeys: _stays_not_cli_keys,
+    SharedWith: _shared_with,
 }
 
 

@@ -10,12 +10,16 @@ from awscli.customizations.credential_daemon.keys.deletion import (
     Keep,
     Removals,
 )
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    Removed,
+    SourceUsersServed,
+    UnusedLeft,
+)
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     CONFIG_FILE,
     CREDENTIALS_FILE,
     KeyFacts,
 )
-from awscli.customizations.credential_daemon.storage.lines import KeysNote
 from tests import mock
 from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
@@ -54,7 +58,7 @@ def plan(*args, **kwargs):
 
 
 def removed(where=IN_CREDENTIALS):
-    return (KeysNote.REMOVED, ('dev', where))
+    return Removed('dev', where)
 
 
 class TestPlan:
@@ -88,14 +92,14 @@ class TestPlan:
                 'dev',
                 (ID, SECRET),
                 removed(),
-                ((KeysNote.SOURCE_USERS_SERVED, (('admin', 'ops'),)),),
+                (SourceUsersServed(('admin', 'ops')),),
             )
         )
 
     def test_d1_keeps_a_second_pair_in_the_other_file(self):
         assert plan(PAIR, PAIR) == Removals(
             Delete(CREDENTIALS_FILE, 'dev', (ID, SECRET), removed()),
-            (Keep((KeysNote.UNUSED_LEFT, (IN_CONFIG, (ID, SECRET)))),),
+            (Keep(UnusedLeft(IN_CONFIG, (ID, SECRET))),),
         )
 
     def test_a_key_split_across_the_files_is_kept(self):
@@ -103,18 +107,14 @@ class TestPlan:
         # in use, and nothing is removed.
         assert plan({SECRET: 's'}, {ID: 'AKIAOLD'}) == Removals(
             keeps=(
-                Keep((KeysNote.UNUSED_LEFT, (IN_CREDENTIALS, (ID,)))),
-                Keep((KeysNote.UNUSED_LEFT, (IN_CONFIG, (SECRET,)))),
+                Keep(UnusedLeft(IN_CREDENTIALS, (ID,))),
+                Keep(UnusedLeft(IN_CONFIG, (SECRET,))),
             )
         )
 
     def test_a_lone_secret_or_token_is_kept(self):
         assert plan(None, {SECRET: 's', TOKEN: 't'}) == Removals(
-            keeps=(
-                Keep(
-                    (KeysNote.UNUSED_LEFT, (IN_CREDENTIALS, (SECRET, TOKEN)))
-                ),
-            )
+            keeps=(Keep(UnusedLeft(IN_CREDENTIALS, (SECRET, TOKEN))),)
         )
 
     def test_a_profile_with_no_keys_has_nothing_to_do(self):

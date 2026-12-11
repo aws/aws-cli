@@ -25,7 +25,6 @@ from awscli.customizations.credential_daemon.keys import (
 )
 from awscli.customizations.credential_daemon.keys.actions import (
     KeepFiles,
-    Refuse,
     Replace,
     Store,
     ToFiles,
@@ -33,6 +32,18 @@ from awscli.customizations.credential_daemon.keys.actions import (
     keys_action,
     keys_mode,
     section_keeps_files,
+    sso_keeps_pointer,
+)
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    KeysStoreError,
+    MovedToFiles,
+    PointerRefused,
+    Refuse,
+    RemovedFromDaemon,
+    SetRefused,
+    SharedWith,
+    StaysForUsers,
+    StaysNotCliKeys,
 )
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     ACCESS_KEY_ID_KEY,
@@ -41,7 +52,6 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
 )
 from awscli.customizations.credential_daemon.keys.store import (
     KeysStore,
-    KeysStoreError,
     Removal,
     remove_cli_keys,
 )
@@ -54,7 +64,6 @@ from awscli.customizations.credential_daemon.keys.typed import (
 from awscli.customizations.credential_daemon.messages import (
     KEYS_CHANGED_REASON,
     UNEDITABLE_SECTION_REASON,
-    KeysErrorCode,
     keys_error,
     keys_import_files_failed,
     keys_import_not_pointed,
@@ -71,24 +80,25 @@ from awscli.customizations.credential_daemon.messages import (
     keys_pointer_left_error,
     keys_removal_approval,
     keys_token_left_reason,
-    note_copy_left_uninstalled,
     other_case_reason,
     pointer_not_read_reason,
     profile_subject,
-    raise_if_refused,
     reread_failed_reason,
     still_there_reason,
     two_sections_reason,
+)
+from awscli.customizations.credential_daemon.notices import (
+    note_copy_left_uninstalled,
     warn_copy_left_on_unsupported_platform,
 )
 from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
+    raise_if_refused,
 )
 from awscli.customizations.credential_daemon.storage.decide import decide
 from awscli.customizations.credential_daemon.storage.lines import (
-    KeysNote,
     keys_note,
     keys_replaced_line,
     keys_stored_line,
@@ -102,9 +112,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     refuse_shadowed_write,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    CREDENTIAL_STORAGE,
     Storage,
-    parse_storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
@@ -318,7 +326,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         if isinstance(action, Store):
             return self._remove_old_keys(facts, action)
         if action.users:
-            _print_note((KeysNote.SHARED_WITH, (action.name, action.users)))
+            _print_note(SharedWith(action.name, action.users))
         for keep in action.removals.keeps:
             _print_note(keep.note)
         return 0
@@ -379,7 +387,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
             )
             return 1
         uni_print(
-            f'{keys_note(KeysNote.MOVED_TO_FILES, (facts.profile, credentials_file))}\n'
+            f'{keys_note(MovedToFiles(facts.profile, credentials_file))}\n'
         )
         # Not the profiles this run already moved off it: aws configure
         # import can move dev and ci, both with credential_daemon =
@@ -392,7 +400,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         if users:
             # For example, [profile ci] with credential_daemon = keys.dev
             # too: removing it would leave ci with no credentials.
-            _print_note((KeysNote.STAYS_FOR_USERS, (name, users)))
+            _print_note(StaysForUsers(name, users))
             return 0
         cleared = self.clear_old_copy(
             lambda client: remove_cli_keys(client, name)
@@ -422,9 +430,9 @@ class TypedKeys(CredentialDaemonCommandSupport):
                 _print_error(keys_not_removed_from_daemon(name, e))
             return 1
         if cleared.result is Removal.REMOVED:
-            uni_print(f'{keys_note(KeysNote.REMOVED_FROM_DAEMON, (name,))}\n')
+            uni_print(f'{keys_note(RemovedFromDaemon(name))}\n')
         elif cleared.result is Removal.KEPT:
-            _print_note((KeysNote.STAYS_NOT_CLI_KEYS, (name,)))
+            _print_note(StaysNotCliKeys(name))
         return 0
 
     def _pointer_left(self, facts):
@@ -469,7 +477,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
             _print_error(keys_not_removed_error(where, _not_removed(e)))
             return 1
         for note in (delete.note, *delete.also):
-            uni_print(f'{keys_note(*note)}\n')
+            uni_print(f'{keys_note(note)}\n')
         return 0
 
     def _why_keep(self, facts, action, delete):
@@ -616,7 +624,7 @@ def _print_error(message):
 
 
 def _print_note(note):
-    uni_print(f'{keys_note(*note)}\n', sys.stderr)
+    uni_print(f'{keys_note(note)}\n', sys.stderr)
 
 
 class KeysSet:
@@ -629,14 +637,14 @@ class KeysSet:
     def refuse_in_daemon(self, profile_name, name, value):
         """Raise ``ConfigurationError`` when setting ``name`` (one of the
         key settings) to ``value`` on ``profile_name`` would need its keys
-        in the credential daemon."""
+        in the credential daemon, or when its storage setting is invalid
+        (``refuse_invalid_storage``)."""
         # One key at a time can't make a pair to store, and a key written to
         # the files next to credential_daemon would never be used. For
         # example, with [profile dev] credential_daemon = keys.dev, aws
         # configure set aws_access_key_id AKIA... --profile dev is refused,
         # and so it is with credential_storage = daemon and no pointer yet.
-        # A profile with no storage setting, or an invalid saved one, writes
-        # as before: aws configure set checks no storage setting's value.
+        # A profile with no storage setting writes as before.
         pointer = credential_daemon_name(
             profile_name, self._session.full_config
         )
@@ -649,22 +657,17 @@ class KeysSet:
             # would ask for both keys and then fail the same way.
             raise ConfigurationError(
                 keys_error(
-                    Refuse(
-                        KeysErrorCode.BROKEN_POINTER,
-                        (pointer.error.message,),
-                    ),
+                    PointerRefused(pointer.error.message),
                     profile_name,
                 )
             )
-        target = read_target(self._session, profile_name)
-        decision = decide(target)
-        if pointer.name is None and _hides_saved_daemon(target, decision):
-            # decide() stops at an invalid variable before it reads the
-            # setting. For example, with credential_storage = daemon in
-            # [profile dev] and AWS_CREDENTIAL_STORAGE=deamon, the key would
-            # go to ~/.aws/credentials, unused once the typo is fixed. So
-            # it's refused with the typo, as aws configure refuses it.
-            raise_if_refused(decision)
+        if pointer.name is not None and sso_keeps_pointer(
+            profile_keys.read(self._session, profile_name)
+        ):
+            # Such as credential_daemon = sso.acme on an SSO profile: the
+            # key goes to the files, as aws configure writes it there.
+            return
+        decision = refuse_invalid_storage(self._session, profile_name)
         if pointer.name is None and decision.storage is not Storage.DAEMON:
             return
         if pointer.name is None and _files_once_set(
@@ -685,7 +688,7 @@ class KeysSet:
             return
         raise ConfigurationError(
             keys_error(
-                Refuse(KeysErrorCode.SET_REFUSED, (profile_name,)),
+                SetRefused(profile_name),
                 profile_name,
             )
         )
@@ -710,16 +713,35 @@ def _files_once_set(session, profile_name, name, value):
     return typed_from(CONFIGURE, {name: value}, facts.key_section).temporary
 
 
-def _hides_saved_daemon(target, decision):
-    # Whether an invalid AWS_CREDENTIAL_STORAGE refused ``decision`` for a
-    # profile that saves credential_storage = daemon. Tools use the files
-    # for an SSO profile with no account and no role, whatever it saves.
-    if decision.refusal is None or target.env_raw is None:
-        return False
-    if target.saved_raw is None or target.sso_without_role_key is not None:
-        return False
-    saved = parse_storage(target.saved_raw, CREDENTIAL_STORAGE)
-    return saved is Storage.DAEMON
+def refuse_invalid_storage(session, profile_name):
+    """``profile_name``'s storage ``Decision`` for its keys, with an
+    invalid AWS_CREDENTIAL_STORAGE or credential_storage raised as aws
+    configure raises it, for aws configure set and aws configure
+    mfa-login. Only where aws configure would decide the profile's storage
+    for keys typed for it; elsewhere the decision is returned, refusal
+    and all, and the keys go to the files as before."""
+    # For example, with AWS_CREDENTIAL_STORAGE=deamon, aws configure set
+    # aws_access_key_id AKIA... --profile dev fails with 'Invalid value
+    # "deamon" for AWS_CREDENTIAL_STORAGE. Use "daemon" or "file".', exit
+    # 253, and writes nothing, as aws configure --profile dev does: the
+    # typo may have meant daemon, so keys written to ~/.aws/credentials
+    # could be keys the customer meant to keep out of it. So does
+    # credential_storage = deamon in [profile dev].
+    target = read_target(session, profile_name)
+    decision = decide(target)
+    if decision.refusal is None or target.sso_without_role_key is not None:
+        # An SSO profile with no account and no role, such as [profile
+        # ci] with only sso_session = acme, keeps today's behavior: the
+        # keys go to the files whatever its storage says, since tools
+        # read its keys from the files.
+        return decision
+    facts = profile_keys.read(session, profile_name)
+    if files_as_before(facts) or section_keeps_files(facts):
+        # Such as a profile with role_arn and source_profile: aws
+        # configure writes keys typed for it to the files without reading
+        # its storage, so the typo refuses nothing there either.
+        return decision
+    return raise_if_refused(decision)
 
 
 class Saved:

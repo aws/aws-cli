@@ -10,10 +10,16 @@ from botocore.exceptions import (
     CredentialDaemonError,
 )
 
-from awscli.customizations.credential_daemon.messages import (
+from awscli.customizations.credential_daemon.client import (
     DAEMON_UNAVAILABLE_ERRORS,
-    KeysErrorCode,
     mark_created_by_cli,
+)
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    ApprovalNeeded,
+    KeysDaemonDown,
+    NameTaken,
+    ReplaceApprovalNeeded,
+    StoreFailed,
 )
 from awscli.customizations.credential_daemon.model import (
     find_credential_row,
@@ -23,59 +29,6 @@ from awscli.customizations.credential_daemon.names import is_cli_keys_row
 # Where the credential daemon makes its STS calls with the keys when no
 # region is typed or configured: GetSessionToken's global endpoint.
 DEFAULT_REGION = 'us-east-1'
-
-
-class KeysStoreError(Exception):
-    """A store of keys under credential ``name`` that didn't work.
-
-    ``code`` is the ``messages.KeysErrorCode`` that ``messages.keys_error``
-    turns into the message, ``error`` the credential daemon's error, if
-    any, and ``device`` the MFA device sent with the keys, or None.
-    """
-
-    code = None
-
-    def __init__(self, name, error=None, device=None):
-        super().__init__(name)
-        self.name = name
-        self.error = error
-        self.device = device
-
-
-class KeysDaemonDown(KeysStoreError):
-    """The credential daemon isn't there to answer."""
-
-    code = KeysErrorCode.DAEMON_DOWN
-
-
-class NameTaken(KeysStoreError):
-    """The credential daemon already has a credential with the name."""
-
-    code = KeysErrorCode.NAME_TAKEN
-
-
-class ApprovalNeeded(KeysStoreError):
-    """The credential daemon holds the store for the customer's
-    approval."""
-
-    code = KeysErrorCode.APPROVAL_NEEDED
-
-
-class ReplaceApprovalNeeded(KeysStoreError):
-    """The credential daemon holds a replace of the keys for the
-    customer's approval. ``region`` is the region sent with them."""
-
-    code = KeysErrorCode.REPLACE_APPROVAL
-
-    def __init__(self, name, error, device, region):
-        super().__init__(name, error, device)
-        self.region = region
-
-
-class StoreFailed(KeysStoreError):
-    """The credential daemon refused the store, or failed it."""
-
-    code = KeysErrorCode.STORE_FAILED
 
 
 class KeysStore:

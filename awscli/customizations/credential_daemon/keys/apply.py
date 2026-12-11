@@ -13,11 +13,11 @@ from awscli.customizations.credential_daemon.keys.actions import (
     Replace,
     Store,
 )
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    KeysStoreError,
+)
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     CONFIG_FILE,
-)
-from awscli.customizations.credential_daemon.keys.store import (
-    KeysStoreError,
 )
 
 
@@ -46,7 +46,7 @@ def send(store, action, key_id, secret, region):
     """Send ``key_id`` and ``secret`` with ``store`` (``store.KeysStore``)
     as ``action`` (``actions.Store`` or ``actions.Replace``) says: a new
     store, or a replace of the credential it names. ``region`` None is
-    ``store.DEFAULT_REGION``. Raises ``store.KeysStoreError``."""
+    ``store.DEFAULT_REGION``. Raises ``outcomes.KeysStoreError``."""
     new = isinstance(action, Store) and not action.replaces
     if isinstance(action, Replace) and action.missing:
         # credential_daemon names a credential the credential daemon

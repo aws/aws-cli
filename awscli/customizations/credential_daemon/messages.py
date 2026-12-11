@@ -671,24 +671,26 @@ def keys_import_stopped(error, profile_name, imported, not_imported):
     return _KEYS_ERROR_TEXTS[error.code](error, tail)
 
 
-def keys_not_pointed(error, profile_name):
-    """aws configure stored ``profile_name``'s keys, but pointing the profile at them failed."""
+def keys_daemon_setting_not_set(error, profile_name):
+    """aws configure stored ``profile_name``'s keys, but setting the profile to name them failed."""
     return (
-        f'{_not_pointed(error, profile_name)} Fix that, then run this '
-        'command again.'
+        f'{_daemon_setting_not_set(error, profile_name)} Fix that, then run '
+        'this command again.'
     )
 
 
-def keys_import_not_pointed(error, profile_name, imported, not_imported):
-    """aws configure import stored ``profile_name``'s keys, but pointing the profile at them failed."""
+def keys_import_daemon_setting_not_set(
+    error, profile_name, imported, not_imported
+):
+    """aws configure import stored ``profile_name``'s keys, but setting the profile to name them failed."""
     rest = _import_rest(imported, not_imported)
     return (
-        f'{_not_pointed(error, profile_name)} {rest} Fix that, then '
-        f'{_IMPORT_AGAIN}'
+        f'{_daemon_setting_not_set(error, profile_name)} {rest} Fix that, '
+        f'then {_IMPORT_AGAIN}'
     )
 
 
-def _not_pointed(error, profile_name):
+def _daemon_setting_not_set(error, profile_name):
     shown = strip_control_characters(profile_name)
     why = end_sentence(strip_control_characters(str(error)))
     return (

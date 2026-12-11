@@ -137,12 +137,12 @@ class SSOSessionProfiles:
     in_daemon: tuple = ()
     # Profiles naming the group's credential whose account or role the
     # daemon refuses.
-    refused_pointed: tuple = ()
+    refused_named: tuple = ()
     # The credential the signing profile names, or None.
     signer_replaces: object = None
     # Profiles with no account, role or role_arn.
     token_readers: tuple = ()
-    # Profiles the sign-in can't point at the daemon, such as ones whose
+    # Profiles the sign-in can't set a daemon setting for, such as ones whose
     # section the config writer can't find.
     kept_on_files: tuple = ()
     # (profile, credential_storage as read, or None) for each addressable

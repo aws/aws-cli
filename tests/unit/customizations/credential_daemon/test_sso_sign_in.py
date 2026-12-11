@@ -393,7 +393,7 @@ class TestLines:
         ],
     )
     def test_pointed_line(self, names, line):
-        assert lines.pointed_line(names) == line
+        assert lines.daemon_setting_line(names) == line
 
     def test_saved_line_names_the_session(self):
         assert lines.saved_line(

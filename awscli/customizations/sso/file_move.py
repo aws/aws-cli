@@ -153,7 +153,7 @@ class MoveToDaemon:
         return files
 
     def _role_credential_files(self):
-        # (what, path) pairs for each pointed profile's role credentials,
+        # (what, path) pairs for each named profile's role credentials,
         # and whether one shared with a profile left on files was kept.
         target = self._target
         profiles = self._session.full_config.get('profiles', {})
@@ -286,7 +286,7 @@ class MoveToFiles(CredentialDaemonCommandSupport):
         return profiles_naming_in_use(
             self._session.full_config,
             name,
-            exclude=set(profiles.in_daemon + profiles.refused_pointed),
+            exclude=set(profiles.in_daemon + profiles.refused_named),
         )
 
 

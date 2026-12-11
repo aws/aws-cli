@@ -167,8 +167,8 @@ def _sso_question(decision):
     )
 
 
-def pointed_line(names):
-    """The line after an SSO sign-in pointed ``names`` at the daemon, or None."""
+def daemon_setting_line(names):
+    """The line after an SSO sign-in set ``names`` to name its credential, or None."""
     if not names:
         return None
     if len(names) == 1:

@@ -761,7 +761,7 @@ class TestInterrupted:
     def test_a_failed_config_write_after_a_replace_is_as_before(
         self, fake, home, capsys
     ):
-        # The profile already points at the keys, so the error is the
+        # The profile already names the keys, so the error is the
         # write's own.
         fake.seed(
             'keys.dev',

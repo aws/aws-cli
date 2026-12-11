@@ -832,3 +832,37 @@ class TestMovedInLine:
             "Moved sso-session 'acme' into the credential daemon and deleted "
             'its files in ~/.aws/sso/cache.'
         )
+
+
+class TestMoveToFilesRelease:
+    def test_an_unsupported_platform_warns_and_exits_0(self):
+        from types import SimpleNamespace
+
+        from awscli.customizations.credential_daemon.results import (
+            Cleared,
+            ClearOutcome,
+        )
+
+        group = mock.Mock()
+        group.label.return_value = "sso-session 'acme'"
+        group.credential_name.return_value = 'sso.acme'
+        target = SimpleNamespace(group=group)
+        step = MoveToFiles(mock.Mock(), target, client=mock.Mock())
+        step._others_using = lambda name: []
+        step.clear_old_copy = lambda sign_out: Cleared(
+            ClearOutcome.UNSUPPORTED_PLATFORM
+        )
+        assert step.release() == 0
+        assert step.lines == []
+        assert len(step.notes) == 1
+        assert "can't be cleared on this platform" in step.notes[0]
+
+
+class TestSectionName:
+    def test_the_last_of_several_sections_for_a_name_wins(self, tmp_path):
+        from awscli.customizations.sso.storage_flow import _section_name
+
+        path = tmp_path / 'config'
+        path.write_text('[profile dev]\na = 1\n[profile  dev]\nb = 2\n')
+        section = ConfigSection(ConfigSectionKind.PROFILE, 'dev')
+        assert _section_name(str(path), section) == 'profile  dev'

@@ -40,13 +40,13 @@ from awscli.customizations.credential_daemon.storage.setting import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     SSO_ACCOUNT_ACCESS_SCOPE,
-    Kind,
     Mode,
     Section,
     SectionKind,
     SessionGroup,
     SSOSessionProfiles,
     StartUrlGroup,
+    StorageQuestionKind,
     normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -57,11 +57,11 @@ ACCOUNT_ID_FORM = re.compile(r'[0-9]{12}')
 ROLE_NAME_FORM = re.compile(r'[A-Za-z0-9+=,.@_-]{1,64}')
 
 
-def answer_section(profile_name, config, kind=Kind.SESSION):
+def answer_section(profile_name, config, kind=StorageQuestionKind.SESSION):
     """The section holding ``profile_name``'s credential_storage answer."""
     # aws login and aws configure keys use the profile's own answer, even
     # on an SSO profile.
-    if kind is Kind.SSO:
+    if kind is StorageQuestionKind.SSO:
         group = sso_group(config)
         if group is not None:
             return group.answer_section(profile_name)
@@ -327,7 +327,7 @@ def read_target(
     section = answer_section(profile_name, config, mode.kind)
     env_raw, saved_raw, where = raw_setting(session, section, environ)
     # Only an SSO sign-in reads the group.
-    group = sso_group(config) if mode.kind is Kind.SSO else None
+    group = sso_group(config) if mode.kind is StorageQuestionKind.SSO else None
     sso_key = None
     if is_sso_profile_without_role(config) and not (
         group is not None and 'role_arn' in config

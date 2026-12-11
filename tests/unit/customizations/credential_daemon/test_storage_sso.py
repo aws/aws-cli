@@ -29,7 +29,6 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
-    Kind,
     Mode,
     Refusal,
     RefusalCode,
@@ -39,6 +38,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SSOSessionProfiles,
     StartUrlGroup,
     StorageDecisionSource,
+    StorageQuestionKind,
     WritePlan,
 )
 from tests import mock
@@ -46,9 +46,9 @@ from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
 )
 
-SSO = Mode(Kind.SSO)
-SESSION = Mode(Kind.SESSION)
-KEYS = Mode(Kind.STATIC_KEYS)
+SSO = Mode(StorageQuestionKind.SSO)
+SESSION = Mode(StorageQuestionKind.SESSION)
+KEYS = Mode(StorageQuestionKind.STATIC_KEYS)
 
 ACME = Section(SectionKind.SSO_SESSION, 'acme')
 DEV = Section(SectionKind.PROFILE, 'dev')
@@ -110,13 +110,13 @@ def test_sso_group(config, group):
 @pytest.mark.parametrize(
     'kind, config, section',
     [
-        (Kind.SESSION, ON_ACME, DEV),
-        (Kind.STATIC_KEYS, ON_ACME, DEV),
-        (Kind.SESSION, {}, DEV),
-        (Kind.SSO, ON_ACME, ACME),
-        (Kind.SSO, {'sso_session': 'acme'}, ACME),
-        (Kind.SSO, LEGACY, DEV),
-        (Kind.SSO, {}, DEV),
+        (StorageQuestionKind.SESSION, ON_ACME, DEV),
+        (StorageQuestionKind.STATIC_KEYS, ON_ACME, DEV),
+        (StorageQuestionKind.SESSION, {}, DEV),
+        (StorageQuestionKind.SSO, ON_ACME, ACME),
+        (StorageQuestionKind.SSO, {'sso_session': 'acme'}, ACME),
+        (StorageQuestionKind.SSO, LEGACY, DEV),
+        (StorageQuestionKind.SSO, {}, DEV),
     ],
 )
 def test_answer_section(kind, config, section):

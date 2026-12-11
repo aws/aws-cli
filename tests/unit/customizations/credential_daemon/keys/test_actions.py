@@ -33,9 +33,9 @@ from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.customizations.credential_daemon.storage.lines import KeysNote
 from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
-    Kind,
     Mode,
     StorageDecisionSource,
+    StorageQuestionKind,
 )
 
 DEVICE = 'arn:aws:iam::111122223333:mfa/ci'
@@ -118,7 +118,7 @@ class DecisionOf:
 
 def keys_mode(device=None, replaces=None, source_users=()):
     return Mode(
-        kind=Kind.STATIC_KEYS,
+        kind=StorageQuestionKind.STATIC_KEYS,
         may_ask=True,
         mfa_device=device,
         replaces_file_keys=replaces,
@@ -219,7 +219,9 @@ class TestValidPointer:
         action = decide(facts(self.POINTER, names=names), typed, decision_of)
         assert action == ToFiles('keys.ci')
         assert names.row_reads == 0
-        assert decision_of.modes == [Mode(kind=Kind.STATIC_KEYS)]
+        assert decision_of.modes == [
+            Mode(kind=StorageQuestionKind.STATIC_KEYS)
+        ]
 
     def test_file_storage_with_one_key_is_refused(self):
         decision_of = DecisionOf(CredentialLocation.FILE)
@@ -482,7 +484,9 @@ class TestTemporary:
         assert action == KeepFiles(
             (KeysNote.TEMPORARY_IN_FILES, ('~/.aws/credentials',))
         )
-        assert decision_of.modes == [Mode(kind=Kind.STATIC_KEYS)]
+        assert decision_of.modes == [
+            Mode(kind=StorageQuestionKind.STATIC_KEYS)
+        ]
 
     def test_file_storage_is_upstream(self):
         assert decide(NEW, TEMP, DecisionOf()) == Upstream()
@@ -504,7 +508,9 @@ class TestOneKey:
             ),
             key_id='AKIAOLD',
         )
-        assert decision_of.modes == [Mode(kind=Kind.STATIC_KEYS)]
+        assert decision_of.modes == [
+            Mode(kind=StorageQuestionKind.STATIC_KEYS)
+        ]
 
     def test_a_secret_is_stored_with_the_device(self):
         decision_of = DecisionOf(CredentialLocation.DAEMON)
@@ -515,7 +521,7 @@ class TestOneKey:
         )
         assert (action.key_id, action.device) == ('AKIAOLD', DEVICE)
         assert decision_of.modes == [
-            Mode(kind=Kind.STATIC_KEYS, mfa_device=DEVICE)
+            Mode(kind=StorageQuestionKind.STATIC_KEYS, mfa_device=DEVICE)
         ]
 
     @pytest.mark.parametrize(

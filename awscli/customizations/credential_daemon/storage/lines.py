@@ -37,9 +37,9 @@ from awscli.customizations.credential_daemon.storage.values import (
     DAEMON,
     FILE,
     CredentialLocation,
-    Kind,
     SectionKind,
     StorageDecisionSource,
+    StorageQuestionKind,
     normalize,
 )
 
@@ -50,13 +50,13 @@ _LISTED_NAMES = 3
 _NEW_PROFILE = 'the new profile'
 
 _QUESTIONS = {
-    Kind.SESSION: (
+    StorageQuestionKind.SESSION: (
         f'The {CREDENTIAL_DAEMON} is installed on this machine. Store this '
         f'profile\'s session there instead of in ~/.aws?\n'
         f'Tools built on older AWS SDKs won\'t be able to use this profile '
         f'(see docs for a workaround). [Y/n] '
     ),
-    Kind.STATIC_KEYS: (
+    StorageQuestionKind.STATIC_KEYS: (
         f'Store these keys in the {CREDENTIAL_DAEMON} instead of '
         '{credentials_file}?\n'
         f'Programs will get temporary credentials, so some things stop '
@@ -116,9 +116,9 @@ def question(decision, credentials_file):
     (``decision.mode.mfa_device``).
     """
     kind = decision.mode.kind
-    if kind is Kind.SSO:
+    if kind is StorageQuestionKind.SSO:
         return _sso_question(decision)
-    if kind is Kind.STATIC_KEYS:
+    if kind is StorageQuestionKind.STATIC_KEYS:
         removal_line = ''
         if decision.mode.replaces_file_keys:
             # The one question says what a yes removes, so there's no
@@ -386,7 +386,7 @@ def storage_line(choice, in_terminal, socket_present, before_sign_in=False):
     switch; under ``AWS_CREDENTIAL_STORAGE`` it doesn't, because an admin
     chose. ``before_sign_in``: the line prints before the browser.
     """
-    if choice.kind is Kind.STATIC_KEYS:
+    if choice.kind is StorageQuestionKind.STATIC_KEYS:
         if choice.storage is not CredentialLocation.DAEMON:
             return None
         return _keys_stored_line(
@@ -591,7 +591,7 @@ def _saved_for(choice):
 def _later_hint(choice, credentials_file):
     # Setting credential_storage moves nothing: a session moves at its
     # next sign-in, and keys already in ~/.aws/credentials stay there.
-    if choice.kind is Kind.STATIC_KEYS:
+    if choice.kind is StorageQuestionKind.STATIC_KEYS:
         return f'The keys stay in {_shown(credentials_file)}.'
     return (
         f'To use the {CREDENTIAL_DAEMON} from the next sign-in: '

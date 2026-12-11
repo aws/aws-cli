@@ -52,9 +52,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
-    Kind,
     Mode,
     StorageDecisionSource,
+    StorageQuestionKind,
 )
 from awscli.customizations.login.backends import (
     SignInRequest,
@@ -331,9 +331,9 @@ def _streams(inputs):
 
 
 def _choice(session, inputs):
-    kind = Kind.SESSION
+    kind = StorageQuestionKind.SESSION
     if inputs.command in (c.CONFIGURE_NEW, c.CONFIGURE_EXISTING):
-        kind = Kind.STATIC_KEYS
+        kind = StorageQuestionKind.STATIC_KEYS
     # Undecided when the question or the default chose.
     target = read_target(session, inputs.profile)
     storage, source = (

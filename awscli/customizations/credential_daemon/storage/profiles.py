@@ -505,7 +505,7 @@ def decide_profile(
     sso_session=None,
     **session_facts,
 ):
-    """The ``Decision`` for ``profile_name`` or ``sso_session``."""
+    """The ``StorageDecision`` for ``profile_name`` or ``sso_session``."""
     target = read_target(
         session, profile_name, environ, mode, sso_session, **session_facts
     )

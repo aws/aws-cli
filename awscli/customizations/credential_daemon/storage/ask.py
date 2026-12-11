@@ -12,7 +12,7 @@ from awscli.customizations.credential_daemon.messages import (
 )
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.decide import (
-    Decision,
+    StorageDecision,
     files_without_setting,
 )
 from awscli.customizations.credential_daemon.storage.presence import (
@@ -40,7 +40,7 @@ class Choice:
     """Where a sign-in's or store's credentials go: ``storage`` and
     ``source``, from ``decision`` or from the storage question."""
 
-    decision: Decision
+    decision: StorageDecision
     storage: CredentialLocation
     source: StorageDecisionSource
 

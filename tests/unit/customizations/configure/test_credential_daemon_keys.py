@@ -14,7 +14,7 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.ask import Choice
 from awscli.customizations.credential_daemon.storage.decide import (
-    Decision,
+    StorageDecision,
     StorageTarget,
 )
 from awscli.customizations.credential_daemon.storage.values import (
@@ -123,7 +123,9 @@ def keys_choice(storage, mfa_device=None, profile='ci'):
         mfa_device=mfa_device,
     )
     return Choice(
-        Decision(target, mode), storage, StorageDecisionSource.NEW_ANSWER
+        StorageDecision(target, mode),
+        storage,
+        StorageDecisionSource.NEW_ANSWER,
     )
 
 

@@ -60,7 +60,7 @@ class StorageTarget:
 
 
 @dataclass(frozen=True)
-class Decision:
+class StorageDecision:
     """Where ``target``'s credentials go (``storage``, ``source``), None
     for both when nothing decides yet, or why the command is refused
     (``refusal``; ``messages.raise_if_refused`` raises it)."""
@@ -73,7 +73,7 @@ class Decision:
 
 
 def decide(target, mode=StorageContext()):
-    """The ``Decision`` for ``target``. First match wins:
+    """The ``StorageDecision`` for ``target``. First match wins:
 
     - an invalid ``AWS_CREDENTIAL_STORAGE`` is refused;
     - an SSO group with extra registration scopes, or one a profile reads
@@ -110,7 +110,7 @@ def decide(target, mode=StorageContext()):
         )
     if mode.kind is StorageQuestionKind.SSO and target.extra_scopes:
         # Other tools read the token of such a session from the files.
-        return Decision(
+        return StorageDecision(
             target, mode, CredentialLocation.FILE, StorageDecisionSource.SCOPES
         )
     if (
@@ -120,7 +120,7 @@ def decide(target, mode=StorageContext()):
     ):
         # A profile reads this session's token from the files, so it stays
         # on files whichever profile signs in.
-        return Decision(
+        return StorageDecision(
             target,
             mode,
             CredentialLocation.FILE,
@@ -163,24 +163,26 @@ def decide(target, mode=StorageContext()):
                 ),
             )
         if env is CredentialLocation.FILE:
-            return Decision(
+            return StorageDecision(
                 target,
                 mode,
                 CredentialLocation.FILE,
                 StorageDecisionSource.ENV,
             )
-        return Decision(
+        return StorageDecision(
             target,
             mode,
             CredentialLocation.FILE,
             StorageDecisionSource.SSO_WITHOUT_ROLE,
         )
     if env is not None:
-        return Decision(target, mode, env, StorageDecisionSource.ENV)
+        return StorageDecision(target, mode, env, StorageDecisionSource.ENV)
     if isinstance(saved, StorageRefusal):
         return _refused(target, mode, saved)
     if saved is not None:
-        return Decision(target, mode, saved, StorageDecisionSource.SAVED)
+        return StorageDecision(
+            target, mode, saved, StorageDecisionSource.SAVED
+        )
     if (
         mode.kind is StorageQuestionKind.SSO
         and target.session_profiles is not None
@@ -190,7 +192,7 @@ def decide(target, mode=StorageContext()):
         # No profile could read the group's credential from the credential
         # daemon, so there is nothing to ask about. Not for aws configure
         # sso, whose new profile reads it once written.
-        return Decision(
+        return StorageDecision(
             target,
             mode,
             CredentialLocation.FILE,
@@ -203,7 +205,7 @@ def decide(target, mode=StorageContext()):
         and target.session_profiles is not None
         and target.session_profiles.in_daemon
     ):
-        return Decision(
+        return StorageDecision(
             target,
             mode,
             CredentialLocation.DAEMON,
@@ -219,20 +221,20 @@ def decide(target, mode=StorageContext()):
     #
     # Not for an SSO sign-in: the answer is the session's.
     if target.own_key and mode.kind is not StorageQuestionKind.SSO:
-        return Decision(
+        return StorageDecision(
             target,
             mode,
             CredentialLocation.DAEMON,
             StorageDecisionSource.PROFILE,
         )
-    return Decision(target, mode)
+    return StorageDecision(target, mode)
 
 
 def files_without_setting(target):
     """Files for ``target``, decided without reading anything it holds:
     for a command that always keeps credentials in files, whatever the
     setting says (``aws signup``)."""
-    return Decision(
+    return StorageDecision(
         target,
         StorageContext(),
         CredentialLocation.FILE,
@@ -241,4 +243,4 @@ def files_without_setting(target):
 
 
 def _refused(target, mode, refusal):
-    return Decision(target, mode, refusal=refusal)
+    return StorageDecision(target, mode, refusal=refusal)

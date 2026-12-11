@@ -16,7 +16,7 @@ from awscli.customizations.credential_daemon.messages import (
     refusal_error,
 )
 from awscli.customizations.credential_daemon.storage.decide import (
-    Decision,
+    StorageDecision,
     StorageTarget,
     decide,
 )
@@ -121,7 +121,7 @@ class TestDecide:
         mode = StorageContext(may_ask=True)
         t = target(env_raw='bogus', saved_raw='also bogus')
         decision = decide(t, mode)
-        assert decision == Decision(
+        assert decision == StorageDecision(
             t,
             mode,
             refusal=StorageRefusal(

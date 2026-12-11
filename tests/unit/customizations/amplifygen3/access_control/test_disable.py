@@ -26,7 +26,10 @@ from awscli.customizations.amplifygen3.exceptions import (
 from awscli.customizations.amplifygen3.access_control.disable import (
     DisableCommand,
 )
-from awscli.customizations.amplifygen3.exit_codes import GENERAL_ERROR_RC
+from awscli.customizations.amplifygen3.exit_codes import (
+    GENERAL_ERROR_RC,
+    SERVICE_NOT_FOUND_RC,
+)
 
 _MOD = 'awscli.customizations.amplifygen3.access_control.disable'
 
@@ -67,6 +70,12 @@ def _run_disable(
     if api_mock is None:
         api_mock = MagicMock()
         api_mock.disable_access_control.return_value = None
+    # The app's environments are read before anything is disabled. Unless a
+    # test says otherwise, the app has every environment it is asked about.
+    if isinstance(api_mock.list_environments.return_value, MagicMock):
+        api_mock.list_environments.return_value = [
+            {'EnvironmentName': env} for env in parsed_args.env
+        ]
     # --watch confirms the terminal state via the waiter; default it to a
     # no-op that settles DISABLED so non-watch tests are unaffected and
     # watch tests pass their own outcome.
@@ -385,6 +394,134 @@ class TestDisableStructuredOutput(unittest.TestCase):
         environment = json.loads(stdout)['Environments'][0]
         self.assertEqual(environment['Status'], 'IN_PROGRESS')
         self.assertIn('still disabling', environment['Error'])
+
+
+_APP_NOT_FOUND = "App with name 'my-app' not found"
+
+
+def _app_with(*environments, disable_error=None):
+    api = MagicMock()
+    api.list_environments.return_value = [
+        {'EnvironmentName': name} for name in environments
+    ]
+    if disable_error is not None:
+        api.disable_access_control.side_effect = disable_error
+    return api
+
+
+class TestDisableChecksTheAppAndItsEnvironments(unittest.TestCase):
+    """DisableAccessControl answers "not found" for a missing app, a missing
+    environment and an environment with no access control alike. The last is
+    a success, so the first two have to be told apart before it is called."""
+
+    _run = staticmethod(_run_disable)
+
+    def _missing_app(self, **kwargs):
+        api = MagicMock()
+        api.list_environments.side_effect = AmplifyResourceNotFoundError(
+            _APP_NOT_FOUND
+        )
+        return self._run(api_mock=api, **kwargs)
+
+    def test_a_missing_app_fails_as_list_does(self):
+        rc, stdout, stderr, api = self._missing_app()
+        self.assertEqual(rc, SERVICE_NOT_FOUND_RC)
+        self.assertEqual(stderr.strip(), _APP_NOT_FOUND)
+        api.disable_access_control.assert_not_called()
+
+    def test_a_missing_app_is_said_before_anything_claims_to_be_disabled(self):
+        _, stdout, _, _ = self._missing_app()
+        self.assertEqual(stdout, '')
+
+    def test_a_missing_app_is_the_same_error_in_structured_output(self):
+        pg = _make_parsed_globals()
+        pg.output = 'json'
+        rc, stdout, stderr, api = self._missing_app(parsed_globals=pg)
+        self.assertEqual(rc, SERVICE_NOT_FOUND_RC)
+        self.assertEqual(stdout, '')
+        self.assertEqual(stderr.strip(), _APP_NOT_FOUND)
+        api.disable_access_control.assert_not_called()
+
+    def test_a_missing_environment_fails_in_the_services_words(self):
+        api = _app_with('production')
+        rc, stdout, _, _ = self._run(api_mock=api)
+        self.assertEqual(rc, SERVICE_NOT_FOUND_RC)
+        self.assertIn(
+            "Environment with name 'preview' not found in app 'my-app'", stdout
+        )
+        self.assertIn('\u2717 preview', stdout)
+        self.assertNotIn('\u2713 preview', stdout)
+        api.disable_access_control.assert_not_called()
+
+    def test_only_the_missing_environment_fails(self):
+        api = _app_with('preview')
+        rc, stdout, _, _ = self._run(
+            parsed_args=_make_parsed_args(env=['preview', 'nope']), api_mock=api,
+        )
+        self.assertEqual(rc, SERVICE_NOT_FOUND_RC)
+        api.disable_access_control.assert_called_once_with('my-app', 'preview')
+        self.assertIn('\u2713 preview', stdout)
+        self.assertIn(
+            "\u2717 nope: Environment with name 'nope' not found in app 'my-app'", stdout
+        )
+
+    def test_a_missing_environment_is_listed_in_structured_output(self):
+        pg = _make_parsed_globals()
+        pg.output = 'json'
+        api = _app_with('preview')
+        rc, stdout, _, _ = self._run(
+            parsed_args=_make_parsed_args(env=['preview', 'nope']),
+            api_mock=api, parsed_globals=pg,
+        )
+        self.assertEqual(rc, SERVICE_NOT_FOUND_RC)
+        by_env = {e['EnvironmentName']: e for e in json.loads(stdout)['Environments']}
+        self.assertEqual(by_env['preview']['Status'], 'SUCCEEDED')
+        self.assertNotEqual(by_env['nope']['Status'], 'SUCCEEDED')
+        self.assertIn('not found in app', json.dumps(by_env['nope']))
+
+    def test_an_environment_with_no_access_control_is_still_a_success(self):
+        api = _app_with(
+            'preview',
+            disable_error=AmplifyResourceNotFoundError(
+                "Access control is not enabled on environment 'preview' in app 'my-app'."
+            ),
+        )
+        rc, stdout, stderr, _ = self._run(api_mock=api)
+        self.assertEqual(rc, 0)
+        self.assertIn('\u2713 preview', stdout)
+        self.assertEqual(stderr, '')
+        api.disable_access_control.assert_called_once_with('my-app', 'preview')
+
+    def test_the_environments_are_read_once_whatever_their_number(self):
+        api = _app_with('a', 'b', 'c')
+        self._run(parsed_args=_make_parsed_args(env=['a', 'b', 'c']), api_mock=api)
+        api.list_environments.assert_called_once_with('my-app')
+
+    def test_environment_names_are_matched_exactly(self):
+        api = _app_with('preview')
+        rc, stdout, _, _ = self._run(
+            parsed_args=_make_parsed_args(env=['Preview']), api_mock=api,
+        )
+        self.assertEqual(rc, SERVICE_NOT_FOUND_RC)
+        api.disable_access_control.assert_not_called()
+
+    def test_environments_that_cannot_be_read_do_not_block_the_disable(self):
+        # No permission to list environments says nothing about the app: the
+        # DisableAccessControl call decides, as it did before the check.
+        api = MagicMock()
+        api.list_environments.side_effect = AmplifyError('access denied')
+        rc, stdout, _, _ = self._run(api_mock=api)
+        self.assertEqual(rc, 0)
+        api.disable_access_control.assert_called_once_with('my-app', 'preview')
+        self.assertIn('\u2713 preview', stdout)
+
+    def test_a_missing_app_under_watch_never_waits(self):
+        waiter = MagicMock()
+        rc, _, _, _ = self._missing_app(
+            parsed_args=_make_parsed_args(watch=True), waiter_mock=waiter,
+        )
+        self.assertEqual(rc, SERVICE_NOT_FOUND_RC)
+        waiter.assert_not_called()
 
 
 if __name__ == '__main__':

@@ -15,6 +15,7 @@ from botocore.credential_daemon.text import (
 from botocore.exceptions import (
     ConfigNotFound,
     ConfigParseError,
+    CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
 )
 
@@ -27,6 +28,7 @@ from awscli.customizations.credential_daemon.command import (
     refuses_redirect_port,
 )
 from awscli.customizations.credential_daemon.messages import CREDENTIAL_DAEMON
+from awscli.customizations.credential_daemon.names import created_by_cli
 from awscli.customizations.credential_daemon.sessions import (
     leftover_credential_process,
     warn_leftover_credential_process,
@@ -354,7 +356,11 @@ class SSOStorageFlow:
         sign it out. Returns a sentence for the error, or ''."""
         if choice.storage is not Storage.DAEMON:
             return ''
-        if self._existing is not None and self._existing.signed_in:
+        existing = self._existing
+        if existing is not None and (
+            existing.signed_in or not created_by_cli(existing)
+        ):
+            # Signed in before, or another tool's (aws sso logout's rule).
             return ''
         name = choice.target.group.credential_name()
         named = set(choice.target.session_profiles.in_daemon) | {
@@ -367,6 +373,9 @@ class SSOStorageFlow:
             return ''
         try:
             self.sign_in_backend.client().logout(name)
+        except CredentialDaemonCredentialNotFoundError:
+            self._signed_out = True
+            return ''
         except CredentialDaemonError as e:
             return (
                 f' The new session is still in the {CREDENTIAL_DAEMON} as '

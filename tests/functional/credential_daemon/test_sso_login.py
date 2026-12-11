@@ -188,10 +188,11 @@ def sso_login(
     return ask, rc
 
 
-def seed_acme(fake, tags=None):
+def seed_acme(fake, tags=None, status=None):
     """sso.acme signed in to acme with dev's pair, as a sign-in left it."""
+    extra = {} if status is None else {'status': status}
     fake.seed(
-        'sso.acme', kind=KIND_SSO, principal=None, tags=tags
+        'sso.acme', kind=KIND_SSO, principal=None, tags=tags, **extra
     ).provider = {
         'start_url': 'https://acme.awsapps.com/start',
         'sso_region': 'us-east-1',
@@ -1307,6 +1308,44 @@ class TestFailedWrite:
             fake.calls
         )
         assert DAEMON_LINE in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        'tags, signed_out',
+        [
+            pytest.param(CLI_TAGS, True, id='the CLI stored it'),
+            pytest.param(None, False, id='another tool stored it'),
+        ],
+    )
+    def test_an_ended_session_is_signed_out_only_if_the_cli_stored_it(
+        self, fake, aws_dir, browser, file_login, capsys, tags, signed_out
+    ):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        seed_acme(fake, tags=tags, status=NO_SESSION)
+        with mock.patch(
+            'awscli.customizations.configure.writer.ConfigFileWriter.'
+            'update_config',
+            side_effect=OSError('disk full'),
+        ):
+            _, rc = sso_login(fake)
+        assert rc == 1
+        logout = ('credential/logout', {'credential': 'sso.acme'})
+        assert (logout in fake.calls) is signed_out
+
+    def test_a_session_already_gone_isnt_said_to_be_left(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        fake.fail_next('credential/logout', 'CREDENTIAL_NOT_FOUND', 'gone')
+        with mock.patch(
+            'awscli.customizations.configure.writer.ConfigFileWriter.'
+            'update_config',
+            side_effect=OSError('disk full'),
+        ):
+            _, rc = sso_login(fake)
+        assert rc == 1
+        captured = capsys.readouterr()
+        assert 'still in the credential daemon' not in captured.err
+        assert DAEMON_LINE not in captured.out
 
 
 class TestAfterTheSessionEnds:

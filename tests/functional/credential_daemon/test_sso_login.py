@@ -18,6 +18,7 @@ if not hasattr(socket, 'AF_UNIX'):
 
 from botocore.exceptions import (
     CredentialDaemonError,
+    CredentialDaemonNotRunningError,
     CredentialDaemonReauthRequiredError,
 )
 from botocore.session import Session
@@ -447,6 +448,30 @@ class TestDaemonDown:
         fake, client = self.stopped_client()
         with pytest.raises(ConfigurationError) as e:
             sso_login(fake, client=client)
+        assert str(e.value).endswith(
+            'or to use files: aws configure set credential_storage file '
+            '--sso-session acme'
+        )
+
+    @pytest.mark.parametrize(
+        'stops_at',
+        [
+            pytest.param('list_credentials', id='check'),
+            pytest.param('bootstrap', id='sign-in'),
+        ],
+    )
+    def test_stopping_after_the_ready_check_names_the_files_command(
+        self, fake, aws_dir, browser, file_login, stops_at
+    ):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        stopped = CredentialDaemonNotRunningError(
+            error_msg='The credential daemon stopped.'
+        )
+        with mock.patch.object(
+            CredentialDaemonClient, stops_at, side_effect=stopped
+        ):
+            with pytest.raises(ConfigurationError) as e:
+                sso_login(fake)
         assert str(e.value).endswith(
             'or to use files: aws configure set credential_storage file '
             '--sso-session acme'

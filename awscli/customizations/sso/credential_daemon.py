@@ -235,14 +235,15 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         """
         target = decision.target
         name = target.peers.credential_name
-        with daemon_down_is_configuration_error():
+        files_command = self.files_command(decision)
+        with daemon_down_is_configuration_error(files_command=files_command):
             row = find_credential_row(self.client().list_credentials(), name)
         if row is not None and not is_cli_sso_row(row):
             raise ConfigurationError(
                 another_kind_message(
                     name,
                     target.peers.in_daemon,
-                    use_files_hint(self.files_command(decision)),
+                    use_files_hint(files_command),
                 )
             )
         return row
@@ -301,8 +302,11 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             if pair is not None:
                 provider['account_id'], provider['role_name'] = pair
         handler = CredentialDaemonSSOSignInHandler(on_pending_authorization)
+        files_command = self.files_command(choice.decision)
         try:
-            with daemon_down_is_configuration_error():
+            with daemon_down_is_configuration_error(
+                files_command=files_command
+            ):
                 result = self.bootstrap(
                     provider, handler, 'No profile was changed.', name=name
                 )

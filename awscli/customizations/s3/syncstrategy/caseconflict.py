@@ -25,16 +25,24 @@ class CaseConflictSync(BaseSync):
         sync_type='file_not_at_dest',
         on_case_conflict='ignore',
         submitted=None,
+        skipped=None,
     ):
         super().__init__(sync_type)
         self._on_case_conflict = on_case_conflict
         if submitted is None:
             submitted = set()
         self._submitted = submitted
+        if skipped is None:
+            skipped = set()
+        self._skipped = skipped
 
     @property
     def submitted(self):
         return self._submitted
+
+    @property
+    def skipped(self):
+        return self._skipped
 
     def determine_should_sync(self, src_file, dest_file):
         # `src_file.compare_key` and `dest_file.compare_key` are not equal.
@@ -57,6 +65,8 @@ class CaseConflictSync(BaseSync):
             # that removes the key from the set after download finishes.
             src_file.case_conflict_submitted = self._submitted
             src_file.case_conflict_key = lower_compare_key
+        else:
+            self._skipped.add(lower_compare_key)
         return should_sync
 
     @staticmethod

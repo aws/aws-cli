@@ -7,7 +7,14 @@ for its answer. Nothing here reads files or the environment."""
 from dataclasses import dataclass, field
 from enum import Enum
 
+from awscli.customizations.credential_daemon.names import (
+    SSO_TAG,
+    tagged_credential_name,
+)
+
 CREDENTIAL_STORAGE = 'credential_storage'
+# The registration scope every SSO sign-in gets; any other is extra.
+SSO_ACCOUNT_ACCESS_SCOPE = 'sso:account:access'
 CREDENTIAL_STORAGE_ENV_VAR = 'AWS_CREDENTIAL_STORAGE'
 DAEMON = 'daemon'
 FILE = 'file'
@@ -37,6 +44,12 @@ class Source(Enum):
     # role, so the credential daemon is never used for it
     # (``sso_without_role_reason``).
     SSO_WITHOUT_ROLE = 'sso-without-role'
+    # Files: the SSO session asks for extra registration scopes.
+    SCOPES = 'scopes'
+    # Files: a profile on the SSO session reads its token from the files.
+    TOKEN_READER = 'token-reader'
+    # Files, not asked: no profile in the SSO group could use the daemon.
+    NO_SESSION_PROFILES = 'no-session-profiles'
 
 
 class Kind(Enum):
@@ -44,6 +57,8 @@ class Kind(Enum):
 
     SESSION = 'session'
     STATIC_KEYS = 'keys'
+    # An SSO sign-in; its answer is kept for every profile that shares it.
+    SSO = 'sso'
 
 
 class SectionKind(Enum):
@@ -61,6 +76,57 @@ class Section:
 
     kind: SectionKind
     name: str
+
+
+class SSOGroup:
+    """The profiles that sign in to SSO together."""
+
+    def credential_name(self):
+        """The group's credential name, such as ``sso.acme``."""
+        raise NotImplementedError
+
+    def label(self):
+        """The group as lines name it."""
+        raise NotImplementedError
+
+    def answer_section(self, profile_name):
+        """The section that holds the group's credential_storage."""
+        raise NotImplementedError
+
+
+@dataclass(frozen=True)
+class SessionGroup(SSOGroup):
+    """The profiles that sign in through ``[sso-session name]``."""
+
+    name: str
+
+    def credential_name(self):
+        """The group's credential name, such as ``sso.acme``."""
+        return tagged_credential_name(SSO_TAG, self.name)
+
+    def label(self):
+        """The group as lines name it."""
+        return f"sso-session '{self.name}'"
+
+    def answer_section(self, profile_name):
+        """The session's own section."""
+        return Section(SectionKind.SSO_SESSION, self.name)
+
+
+@dataclass(frozen=True)
+class SSOSessionProfiles:
+    """The profiles in an SSO group, in config file order."""
+
+    # The profiles the group's credential is for.
+    eligible: tuple = ()
+    # The eligible profiles that already name the group's credential.
+    in_daemon: tuple = ()
+    # Profiles naming the group's credential whose account or role the
+    # daemon refuses.
+    refused_pointed: tuple = ()
+    # Profiles with no account, role or role_arn, which read the SSO
+    # access token from the files themselves.
+    token_readers: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -132,7 +198,7 @@ class WritePlan:
     ``profile_values`` go in the command's own write of ``profile``, such
     as ``{'credential_storage': 'file'}`` after a new no, or ``{}`` when
     nothing new was answered. ``other_sections`` are values for other
-    sections, by ``Section``; none yet.
+    sections, by ``Section``.
     """
 
     profile: str

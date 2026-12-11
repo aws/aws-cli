@@ -44,6 +44,12 @@ def is_cli_keys_row(row):
     return row.source == Source.IAM_USER and created_by_cli(row)
 
 
+def is_cli_sso_row(row):
+    """Whether credential/list ``row`` holds an SSO session, by its source
+    and never its name."""
+    return row.source == Source.SSO
+
+
 def tagged_credential_name(tag, name):
     """The credential name the CLI makes for ``name`` under ``tag``.
 

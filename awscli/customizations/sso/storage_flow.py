@@ -1,0 +1,389 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+"""Where an SSO sign-in's credentials go, and what it writes to the config."""
+
+import os
+import sys
+from dataclasses import dataclass, field
+
+from botocore.configloader import raw_config_parse
+from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
+from botocore.credential_daemon.text import (
+    end_sentence,
+    strip_control_characters,
+)
+from botocore.exceptions import (
+    ConfigNotFound,
+    ConfigParseError,
+    CredentialDaemonCredentialNotFoundError,
+    CredentialDaemonError,
+)
+
+from awscli.customizations.configure import (
+    get_section_header,
+    profile_to_section,
+)
+from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.credential_daemon.command import (
+    refuses_redirect_port,
+)
+from awscli.customizations.credential_daemon.messages import CREDENTIAL_DAEMON
+from awscli.customizations.credential_daemon.names import created_by_cli
+from awscli.customizations.credential_daemon.sessions import (
+    leftover_credential_process,
+    warn_leftover_credential_process,
+)
+from awscli.customizations.credential_daemon.storage import lines
+from awscli.customizations.credential_daemon.storage.ask import (
+    CredentialStorage,
+)
+from awscli.customizations.credential_daemon.storage.profiles import (
+    config_sections,
+    profile_config,
+    profile_or_default,
+    refuse_shadowed_sections,
+    session_writable,
+    sso_group,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    CREDENTIAL_STORAGE,
+    FILE,
+    Kind,
+    Mode,
+    Section,
+    SectionKind,
+    Source,
+    Storage,
+)
+from awscli.customizations.exceptions import ConfigurationError
+from awscli.customizations.sso.credential_daemon import SSOSignIn
+from awscli.customizations.sso.file_move import MoveToFiles
+from awscli.customizations.utils import uni_print
+
+
+@dataclass
+class SSOWrites:
+    """The config sections to write and the steps to run after the write."""
+
+    sections: dict = field(default_factory=dict)
+    after: list = field(default_factory=list)
+    failed: bool = False
+    # Lines for changes the customer didn't ask for.
+    changed: list = field(default_factory=list)
+
+    def add(self, section, values):
+        """Add ``values`` to ``section``'s, over earlier ones."""
+        if values:
+            self.sections.setdefault(section, {}).update(values)
+
+    def pointed(self, credential_name):
+        """The profiles this write points at ``credential_name``."""
+        return [
+            section.name
+            for section, values in self.sections.items()
+            if section.kind is SectionKind.PROFILE
+            and values.get(CREDENTIAL_DAEMON_KEY) == credential_name
+        ]
+
+
+class LeftoverCredentialProcess:
+    """Warns for each pointed profile that has a ``credential_process``."""
+
+    def __init__(self, session, profiles, credential_name):
+        self._session = session
+        self._profiles = profiles
+        self._credential_name = credential_name
+
+    def release(self):
+        for name in self._profiles:
+            config = dict(
+                profile_config(self._session, name),
+                **{CREDENTIAL_DAEMON_KEY: self._credential_name},
+            )
+            leftover = leftover_credential_process(config, name)
+            if leftover is not None:
+                warn_leftover_credential_process(name, leftover)
+        return 0
+
+
+def save_answer(flow, choice, writes):
+    """Writes a new answer to the section that holds it."""
+    if not choice.new_answer:
+        return None
+    plan = flow.storage.values_for_write(choice)
+    if plan.profile_values:
+        writes.add(
+            Section(SectionKind.PROFILE, plan.profile), plan.profile_values
+        )
+    for section, values in plan.other_sections.items():
+        writes.add(section, values)
+    return None
+
+
+def point_profiles(flow, choice, writes):
+    """Points every profile that can read the group's credential at it."""
+    if choice.storage is not Storage.DAEMON:
+        return None
+    session_profiles = choice.target.session_profiles
+    name = choice.target.group.credential_name()
+    # A profile that names another credential isn't eligible and keeps it.
+    pointed = list(session_profiles.in_daemon)
+    for profile in session_profiles.eligible:
+        if profile in session_profiles.in_daemon:
+            continue
+        writes.add(
+            Section(SectionKind.PROFILE, profile),
+            {CREDENTIAL_DAEMON_KEY: name},
+        )
+        pointed.append(profile)
+    return LeftoverCredentialProcess(flow.session, pointed, name)
+
+
+def keep_session_on_files(flow, choice, writes):
+    """Rewrites a saved daemon answer to file for a session that uses files."""
+    target = choice.target
+    changed_line = lines.FILES_CHANGED_LINES.get(choice.source)
+    if changed_line is None or not lines.saves_daemon(target):
+        return None
+    writes.add(target.answer_section, {CREDENTIAL_STORAGE: FILE})
+    writes.changed.append(changed_line(target))
+    return None
+
+
+def move_out(flow, choice, writes):
+    """Removes the pointers to the group's credential, then signs it out."""
+    # Pointer removals are written last, so a failed write leaves a pointer
+    # and the next sign-in moves the session out again.
+    target = choice.target
+    session_profiles = target.session_profiles
+    moving = session_profiles.in_daemon + session_profiles.refused_pointed
+    if choice.storage is not Storage.FILE or not moving:
+        return None
+    if choice.source is Source.SSO_WITHOUT_ROLE:
+        # A profile with only sso_session leaves the group as it is.
+        return None
+    for profile in moving:
+        section = Section(SectionKind.PROFILE, profile)
+        writes.add(section, {CREDENTIAL_DAEMON_KEY: None})
+        writes.sections[section] = writes.sections.pop(section)
+    return MoveToFiles(
+        flow.session, target, client=flow.sign_in_backend.client()
+    )
+
+
+# In order: later planners can update the values earlier ones added.
+PLANNERS = (save_answer, keep_session_on_files, point_profiles, move_out)
+
+
+class SSOStorageFlow:
+    """Decides where an SSO sign-in's credentials go and writes its config."""
+
+    def __init__(
+        self, session, storage=None, sign_in=None, config_writer=None
+    ):
+        self.session = session
+        self.storage = storage or CredentialStorage(session)
+        self.sign_in_backend = sign_in or SSOSignIn(session)
+        self._config_writer = config_writer or ConfigFileWriter()
+        self._existing = None
+        self._signed_out = False
+
+    def choose(
+        self,
+        profile_name,
+        sso_session=None,
+        redirect_port=None,
+        use_device_code=False,
+    ):
+        """The ``Choice`` for the sign-in, or None to sign in with files."""
+        if sso_session is not None and not session_writable(sso_session):
+            return None
+        if sso_session is None and not _in_a_group(self.session, profile_name):
+            # A legacy profile has no group; its credential_storage isn't read.
+            return None
+        port_refused = refuses_redirect_port(
+            redirect_port, not use_device_code
+        )
+        # A port the credential daemon can't listen on means no question.
+        decision = self.storage.decision_for(
+            profile_name, Mode(Kind.SSO, may_ask=not port_refused), sso_session
+        )
+        target = decision.target
+        self.sign_in_backend.refuse_redirect_port(decision, port_refused)
+        if port_refused and self.storage.would_ask(decision):
+            # The port is the only reason the question isn't asked.
+            uni_print(
+                f'{lines.redirect_port_files_note(redirect_port)}\n',
+                sys.stderr,
+            )
+        if not port_refused:
+            # Fails before the question if the credential daemon isn't there.
+            self.sign_in_backend.check_ready(decision)
+        warning = lines.ignored_storage_warning(target)
+        if warning is not None:
+            uni_print(f'{warning}\n', sys.stderr)
+        choice = self.storage.choose(decision)
+        if choice.storage is Storage.DAEMON:
+            # After the question, which may keep the sign-in on files.
+            self._existing = self.sign_in_backend.check_credential(
+                choice.decision
+            )
+        return choice
+
+    def plan(self, choice):
+        """The ``SSOWrites`` for ``choice``, planned before the browser."""
+        writes = SSOWrites()
+        for planner in PLANNERS:
+            step = planner(self, choice, writes)
+            if step is not None:
+                writes.after.append(step)
+        refuse_shadowed_sections(self.session, writes.sections)
+        return writes
+
+    def sign_in(self, choice, start_url, sso_region, **options):
+        """Sign ``choice``'s group in through the credential daemon."""
+        return self.sign_in_backend.sign_in(
+            choice, start_url, sso_region, existing=self._existing, **options
+        )
+
+    def finish(self, choice, writes):
+        """Write the sections, run the steps, and return the exit code."""
+        written = []
+        try:
+            # The credentials file may have changed while the browser was open.
+            refuse_shadowed_sections(self.session, writes.sections)
+            for section, values in writes.sections.items():
+                self._write(section, values)
+                written.append(section)
+        except (ConfigurationError, ConfigParseError, OSError) as e:
+            # No step runs: each is for a write that worked.
+            signed_out = self._sign_out_unnamed(choice, writes, written)
+            uni_print(f'{_write_failed(written, e)}{signed_out}\n', sys.stderr)
+            writes.failed = True
+            return 1
+        exit_code = 0
+        for step in writes.after:
+            if step.release():
+                exit_code = 1
+        return exit_code
+
+    def _sign_out_unnamed(self, choice, writes, written):
+        """Sign out a new credential no profile names; return a sentence."""
+        if choice.storage is not Storage.DAEMON:
+            return ''
+        existing = self._existing
+        if existing is not None and (
+            existing.signed_in or not created_by_cli(existing)
+        ):
+            # Signed in before, or another tool's.
+            return ''
+        name = choice.target.group.credential_name()
+        profiles = choice.target.session_profiles
+        named = set(profiles.in_daemon + profiles.refused_pointed) | {
+            section.name
+            for section in written
+            if section.kind is SectionKind.PROFILE
+            and writes.sections[section].get(CREDENTIAL_DAEMON_KEY) == name
+        }
+        if named:
+            return ''
+        try:
+            self.sign_in_backend.client().logout(name)
+        except CredentialDaemonCredentialNotFoundError:
+            self._signed_out = True
+            return ''
+        except CredentialDaemonError as e:
+            return (
+                f' The new session is still in the {CREDENTIAL_DAEMON} as '
+                f"'{strip_control_characters(name)}', because it couldn't be "
+                f'signed out: {end_sentence(strip_control_characters(str(e)))}'
+            )
+        self._signed_out = True
+        return f' The new session was signed out of the {CREDENTIAL_DAEMON}.'
+
+    def summary_lines(self, choice, writes):
+        """The ``(stdout, stderr)`` lines to print after the sign-in."""
+        out = []
+        storage_line = None
+        if not self._signed_out:
+            storage_line = self.storage.storage_line(choice)
+        if storage_line is not None:
+            out.append(storage_line)
+        err = []
+        note = lines.broken_signer_note(choice.target.broken_signer)
+        if note is not None:
+            err.append(note)
+        if writes.failed:
+            return out, err
+        if choice.storage is Storage.DAEMON:
+            # Not the profile signing in.
+            pointed = [
+                name
+                for name in writes.pointed(
+                    choice.target.group.credential_name()
+                )
+                if name != choice.profile
+            ]
+            pointed_line = lines.pointed_line(pointed)
+            if pointed_line is not None:
+                out.append(pointed_line)
+        saved_line = self.storage.saved_line(choice)
+        if saved_line is not None:
+            out.append(saved_line)
+        out.extend(writes.changed)
+        for step in writes.after:
+            out.extend(getattr(step, 'lines', ()))
+            err.extend(getattr(step, 'notes', ()))
+        return out, err
+
+    def _write(self, section, values):
+        path = os.path.expanduser(
+            self.session.get_config_variable('config_file')
+        )
+        self._config_writer.update_config(
+            dict(values, __section__=_section_name(path, section)),
+            path,
+        )
+
+
+def _section_name(path, section):
+    # The name as written in the file, so the writer updates that section
+    # in place; with several, the last, which botocore reads.
+    try:
+        config = raw_config_parse(path)
+    except ConfigNotFound:
+        config = {}
+    found = config_sections(config, section.kind, section.name)
+    if found:
+        return found[-1]
+    if section.kind is SectionKind.SSO_SESSION:
+        return get_section_header('sso-session', section.name)
+    return profile_to_section(section.name)
+
+
+def _in_a_group(session, profile_name):
+    """Whether ``profile_name`` (None is the default) is in an SSO group."""
+    return (
+        sso_group(profile_config(session, profile_or_default(profile_name)))
+        is not None
+    )
+
+
+def _write_failed(written, error):
+    if written:
+        shown = ', '.join(_section_label(section) for section in written)
+        done = f'Written so far: {shown}.'
+    else:
+        done = 'Nothing was written.'
+    reason = end_sentence(strip_control_characters(str(error)))
+    return (
+        f"Signed in, but the config file wasn't updated: {reason} {done} "
+        'Sign in again to finish.'
+    )
+
+
+def _section_label(section):
+    shown = strip_control_characters(section.name)
+    if section.kind is SectionKind.SSO_SESSION:
+        return f"sso-session '{shown}'"
+    return f"profile '{shown}'"

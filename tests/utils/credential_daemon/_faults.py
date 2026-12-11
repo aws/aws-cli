@@ -11,7 +11,9 @@ import datetime
 
 from tests.utils.credential_daemon._protocol import (
     _SESSION_END,
+    AUTH_CODE_REFUSED,
     CONFIG_CHECKED_METHODS,
+    REDIRECT_TIMEOUT,
     SSO_LOGOUT_OUTCOMES,
     DomainError,
     approval_data,
@@ -34,6 +36,18 @@ class FaultsMixin:
         error = DomainError(code, message or f'Injected {code}', **data)
         with self._lock:
             self._failures.setdefault(method, []).extend([error] * count)
+
+    def fail_auth_code_sign_in(self, reason):
+        """Fail the next authorization code SSO sign-in with ``reason``."""
+        if reason not in (AUTH_CODE_REFUSED, REDIRECT_TIMEOUT):
+            raise ValueError(f'Unknown sign-in failure: {reason}')
+        with self._lock:
+            self._auth_code_failure = reason
+
+    def fail_sso_renewal(self, message='Injected renewal failure'):
+        """Fail the next unattended SSO renewal with PROVIDER_UNAVAILABLE."""
+        with self._lock:
+            self._sso_renewal_failure = message
 
     def set_config_invalid(self, errors):
         """Make the caller's configuration not validate, as when its

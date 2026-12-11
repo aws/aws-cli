@@ -170,11 +170,19 @@ def files_as_before(facts):
         # role_arn with source_profile, or sso_session with an account and
         # a role, keeps its own behavior: the keys go to the files.
         return True
+    if sso_keeps_pointer(facts):
+        return True
     # Two sections for one profile, such as [default] with region and
     # [profile default] with mfa_serial: the session reads only the last,
     # while aws configure writes to the first, so a pointer would land
     # where nothing reads it. Files, as before.
     return facts.config_headers > 1
+
+
+def sso_keeps_pointer(facts):
+    """Whether keys for this SSO profile go to the files, leaving its
+    ``credential_daemon`` alone."""
+    return facts.signs_in_with_sso and facts.pointer.name != facts.keys_name
 
 
 def _pair(facts):

@@ -25,6 +25,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     Mode,
+    SectionKind,
     Source,
     Storage,
     WritePlan,
@@ -104,14 +105,13 @@ class CredentialStorage:
         self._availability = DaemonAvailability(credential_daemon_client)
         self._sso_without_role_printed = False
 
-    def decision_for(self, profile_name, mode):
-        """The decision ``profile_name`` (None is the default profile)
-        already has, without asking, with this command's environment, for
-        the command's ``Mode``: whether it may ask, and about what. A
-        refusal is raised, for the checks a command makes before it asks
-        anything."""
+    def decision_for(self, profile_name, mode, sso_session=None):
+        """The decision for ``profile_name`` or ``sso_session``, made
+        without asking; a refusal is raised."""
         return raise_if_refused(
-            decide_profile(self._session, profile_name, self._environ, mode)
+            decide_profile(
+                self._session, profile_name, self._environ, mode, sso_session
+            )
         )
 
     def choose(self, decision):
@@ -148,6 +148,15 @@ class CredentialStorage:
         storage = Storage.DAEMON if answer else Storage.FILE
         return Choice(decision, storage, Source.NEW_ANSWER)
 
+    def would_ask(self, decision):
+        """Whether ``choose`` could ask the question, checking the socket
+        file only and never calling the credential daemon."""
+        return (
+            decision.storage is None
+            and self._is_tty()
+            and self._availability.socket_present()
+        )
+
     def files_choice(self, profile_name):
         """Files for ``profile_name``, without reading the setting or
         asking: for aws signup."""
@@ -162,14 +171,17 @@ class CredentialStorage:
         return Choice(decision, decision.storage, decision.source)
 
     def values_for_write(self, choice):
-        """The ``WritePlan`` for ``choice``: a new answer, as config values
-        for the profile, to write in the same update as the rest of the
-        profile, so a failed write leaves no profile with only the
-        answer."""
-        values = {}
+        """The ``WritePlan`` for ``choice``'s new answer, in the section
+        that holds it."""
+        answer = {}
         if choice.new_answer:
-            values[CREDENTIAL_STORAGE] = choice.storage.value
-        return WritePlan(choice.profile, values)
+            answer[CREDENTIAL_STORAGE] = choice.storage.value
+        section = choice.target.answer_section
+        if section.kind is SectionKind.PROFILE:
+            return WritePlan(choice.profile, answer)
+        # The answer is saved in the section it is read from.
+        other_sections = {section: answer} if answer else {}
+        return WritePlan(choice.profile, {}, other_sections)
 
     def storage_line(self, choice):
         """The lines for a sign-in's summary that say where the

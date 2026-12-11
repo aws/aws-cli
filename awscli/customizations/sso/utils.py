@@ -41,7 +41,10 @@ from awscli.customizations.exceptions import (
     ConfigurationError,
     ParamValidationError,
 )
-from awscli.customizations.utils import uni_print
+from awscli.customizations.utils import (
+    parse_sso_registration_scopes,
+    uni_print,
+)
 
 LOG = logging.getLogger(__name__)
 
@@ -152,14 +155,6 @@ def do_sso_login(
     )
 
 
-def parse_sso_registration_scopes(raw_scopes):
-    parsed_scopes = []
-    for scope in raw_scopes.split(','):
-        if scope := scope.strip():
-            parsed_scopes.append(scope)
-    return parsed_scopes
-
-
 def open_browser_with_original_ld_path(url):
     with original_ld_library_path():
         webbrowser.open_new_tab(url)
@@ -200,6 +195,8 @@ class PrintOnlyHandler(BaseAuthorizationhandler):
             f'\n{verificationUriComplete}\n'
         )
 
+        if not verificationUriComplete:
+            user_code_msg = f'\nThen enter the code:\n\n{userCode}\n'
         uni_print(opening_msg, self._outfile)
         if userCode:
             uni_print(user_code_msg, self._outfile)
@@ -250,7 +247,9 @@ class OpenBrowserHandler(BaseAuthorizationhandler):
 
         if self._open_browser:
             try:
-                return self._open_browser(verificationUriComplete)
+                return self._open_browser(
+                    verificationUriComplete or verificationUri
+                )
             except Exception:
                 LOG.debug('Failed to open browser:', exc_info=True)
 

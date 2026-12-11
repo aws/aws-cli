@@ -13,6 +13,7 @@ from botocore.credential_daemon.text import (
     strip_control_characters,
 )
 from botocore.exceptions import (
+    CredentialDaemonApprovalRequiredError,
     CredentialDaemonConnectionError,
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
@@ -25,6 +26,7 @@ from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     USE_FILES_HERE_ENV_HINT,
     USE_FILES_HERE_HINT,
+    approval_message,
     check_credential_daemon_ready,
     profile_subject,
     quoted_names,
@@ -58,6 +60,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     Source,
     Storage,
 )
+from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 
 
@@ -65,6 +68,12 @@ def _files_command(session, decision):
     """The command that moves ``decision``'s next sign-in to files, when
     that alone is the way to files, else None."""
     target = decision.target
+    if target.group is not None:
+        # An SSO sign-in's answer is its group's, so setting file there
+        # moves the whole group to files.
+        if decision.source in (Source.SAVED, Source.PROFILE):
+            return lines.file_command(target.answer_section)
+        return None
     # Only a saved answer: the command names the section that holds it.
     # For example, with credential_storage = daemon in profile dev, it's
     # "aws configure set credential_storage file --profile dev".
@@ -84,6 +93,17 @@ def _files_command(session, decision):
     ):
         return None
     return lines.file_command(section)
+
+
+def refuses_redirect_port(redirect_port, listens):
+    """Whether the credential daemon can't listen on ``redirect_port``."""
+    # The daemon's own error names its callback_port field, so the CLI
+    # refuses first.
+    return (
+        redirect_port is not None
+        and listens
+        and not 1024 <= redirect_port <= 65535
+    )
 
 
 class CredentialDaemonCommandSupport:
@@ -142,6 +162,12 @@ class CredentialDaemonCommandSupport:
         credential_storage or AWS_CREDENTIAL_STORAGE if it says daemon.
         """
         target = decision.target
+        if target.group is not None:
+            # The group holds the answer, so the error names it.
+            return unavailable_here_error(
+                strip_control_characters(target.group.label()),
+                use_files_hint(self.files_command(decision)),
+            )
         subject = profile_subject(target.profile)
         from_env = decision.source is Source.ENV
         if target.own_key:
@@ -153,6 +179,22 @@ class CredentialDaemonCommandSupport:
         return unavailable_here_error(
             subject, use_files_hint(self.files_command(decision))
         )
+
+    def bootstrap(self, provider, handler, unchanged_text, **naming):
+        """Sign in with ``provider``; a replace held for approval fails with
+        the approval message and ``unchanged_text``."""
+        try:
+            return self.client().bootstrap(
+                provider, on_progress=handler, **naming
+            )
+        except CredentialDaemonApprovalRequiredError as e:
+            raise ConfigurationError(
+                approval_message(
+                    e,
+                    f"Once it's approved, run this command again. "
+                    f'{unchanged_text}',
+                )
+            ) from e
 
     def refuse_redirect_port(self, decision, port_refused):
         """Refuse a --redirect-port the credential daemon can't listen on

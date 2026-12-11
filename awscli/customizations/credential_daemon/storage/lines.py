@@ -14,7 +14,10 @@ import enum
 from dataclasses import dataclass
 
 from botocore.credential_daemon.config import DAEMON_SOCKET_ENV_VAR
-from botocore.credential_daemon.text import strip_control_characters
+from botocore.credential_daemon.text import (
+    end_sentence,
+    strip_control_characters,
+)
 
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
@@ -34,7 +37,11 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     Source,
     Storage,
+    normalize,
 )
+
+# How many names a list of profiles shows before "and N more".
+_LISTED_NAMES = 3
 
 _QUESTIONS = {
     Kind.SESSION: (
@@ -103,6 +110,8 @@ def question(decision, credentials_file):
     (``decision.mode.mfa_device``).
     """
     kind = decision.mode.kind
+    if kind is Kind.SSO:
+        return _sso_question(decision)
     if kind is Kind.STATIC_KEYS:
         removal_line = ''
         if decision.mode.replaces_file_keys:
@@ -151,6 +160,94 @@ def mfa_login_line(subject, them):
     )
 
 
+def listed_names(names):
+    """The first three profile names, quoted, then ``and N more``."""
+    names = list(names)
+    shown = quoted_names(names[:_LISTED_NAMES])
+    more = len(names) - _LISTED_NAMES
+    if more > 0:
+        return f'{shown} and {more} more'
+    return shown
+
+
+def _sso_question(decision):
+    # The question is about the group; every profile on it follows.
+    target = decision.target
+    eligible = (
+        target.session_profiles.eligible
+        if target.session_profiles is not None
+        else ()
+    )
+    profiles = f' (profiles: {listed_names(eligible)})' if eligible else ''
+    them = {0: 'its profiles', 1: 'this profile'}.get(
+        len(eligible), 'these profiles'
+    )
+    return (
+        f'Store {_shown(target.group.label())}{profiles} in the '
+        f'{CREDENTIAL_DAEMON} instead of in ~/.aws?\n'
+        f"Tools built on older AWS SDKs won't be able to use {them} (see "
+        'docs for a workaround). [Y/n] '
+    )
+
+
+def pointed_line(names):
+    """The line after an SSO sign-in pointed ``names`` at the credential
+    daemon, or None."""
+    if not names:
+        return None
+    if len(names) == 1:
+        who, gets = 'Profile', 'gets its'
+    else:
+        who, gets = 'Profiles', 'get their'
+    return (
+        f'{who} {listed_names(names)} now {gets} credentials from the '
+        f'{CREDENTIAL_DAEMON}.'
+    )
+
+
+def redirect_port_files_note(port):
+    """The note that a sign-in uses files because the credential daemon
+    can't listen on ``port``."""
+    return (
+        f"Note: The {CREDENTIAL_DAEMON} can't listen on port {port}, so this "
+        f'sign-in uses files. To store it in the {CREDENTIAL_DAEMON}, use a '
+        'port from 1024 to 65535.'
+    )
+
+
+def ignored_storage_warning(target):
+    """The warning that an SSO sign-in ignores the profile's own
+    credential_storage, or None."""
+    raw = target.ignored_profile_raw
+    if raw is None or _same_value(raw, target.saved_raw):
+        return None
+    return (
+        f"warning: {CREDENTIAL_STORAGE} in profile '{_shown(target.profile)}' "
+        'is ignored by aws sso login, because the '
+        f'profile uses {_shown(target.group.label())}.'
+    )
+
+
+def _same_value(raw, other):
+    return (
+        isinstance(raw, str)
+        and isinstance(other, str)
+        and normalize(raw) == normalize(other)
+    )
+
+
+def broken_signer_note(broken_signer):
+    """The note that the signing profile's credential_daemon was not
+    used, or None."""
+    if broken_signer is None:
+        return None
+    profile, broken = broken_signer
+    return (
+        f"Note: profile '{_shown(profile)}' doesn't use this sign-in: "
+        f'{end_sentence(_shown(broken.message))}'
+    )
+
+
 def discovery_note(note):
     """A socket discovery note (``sockets.socket_discovery_notes``), as
     printed."""
@@ -194,10 +291,10 @@ def storage_line(choice, in_terminal, socket_present):
     credentials are stored, or None.
 
     aws configure's keys get a line only when they went to the credential
-    daemon. For a session in files there's a line only ``in_terminal``
-    with a credential daemon
-    socket here, running or not (``socket_present()``, called only when
-    the line depends on it), so scripts and machines without the
+    daemon. For a session in files there's a line ``in_terminal`` with a
+    credential daemon socket here, running or not (``socket_present()``,
+    called only when the line depends on it), or when the variable or the
+    saved answer said daemon, so scripts and machines without the
     credential daemon see the output of an AWS CLI without credential
     daemon support. After a saved no it reminds the customer how to
     switch; under ``AWS_CREDENTIAL_STORAGE`` it doesn't, because an admin
@@ -213,10 +310,16 @@ def storage_line(choice, in_terminal, socket_present):
         )
     if choice.storage is Storage.DAEMON:
         return f'Credentials are stored in the {CREDENTIAL_DAEMON}.'
+    if choice.source in _FILES_NOTES:
+        # Always when daemon was asked for and files were used.
+        if _says_daemon(choice.target) or (in_terminal and socket_present()):
+            return _FILES_NOTES[choice.source](choice.target)
+        return None
     if not in_terminal or choice.source in (
         Source.DEFAULT,
         # The note before the sign-in already said where and why.
         Source.SSO_WITHOUT_ROLE,
+        Source.NO_SESSION_PROFILES,
     ):
         return None
     plaintext = 'Credentials are stored in ~/.aws, in plaintext.'
@@ -276,16 +379,97 @@ def _keys_stored_line(start, profile, device):
     )
 
 
+def scopes_note(target):
+    """Why a session with extra scopes signed in with files."""
+    return (
+        f'Signed in with files: {_shown(target.group.label())} sets '
+        f"sso_registration_scopes, which the {CREDENTIAL_DAEMON} doesn't "
+        'support.'
+    )
+
+
+def scopes_changed_line(target):
+    """The line after a scopes session's saved daemon became file."""
+    condition = 'after removing sso_registration_scopes'
+    if (
+        target.session_profiles is not None
+        and target.session_profiles.token_readers
+    ):
+        # Removing the scopes isn't enough while a profile reads the token.
+        condition = f'{condition} and {_token_reader_condition(target)}'
+    return (
+        f'Changed {CREDENTIAL_STORAGE} for {_shown(target.group.label())} to '
+        f'{FILE}. To use the {CREDENTIAL_DAEMON} {condition}: '
+        f'{switch_command(target)}'
+    )
+
+
+def token_reader_note(target):
+    """Why a session whose token a profile reads signed in with files."""
+    reader = target.session_profiles.token_readers[0]
+    return (
+        f"Signed in with files: profile '{_shown(reader)}' on "
+        f'{_shown(target.group.label())} reads the SSO token from '
+        f"~/.aws/sso/cache, which the {CREDENTIAL_DAEMON} doesn't serve."
+    )
+
+
+def token_reader_changed_line(target):
+    """The line after a token-reader session's saved daemon became file."""
+    return (
+        f'Changed {CREDENTIAL_STORAGE} for {_shown(target.group.label())} to '
+        f'{FILE}.'
+    )
+
+
+def _token_reader_condition(target):
+    return 'once no profile on it reads the SSO token'
+
+
+# The note for each reason a session signs in with files.
+_FILES_NOTES = {
+    Source.SCOPES: scopes_note,
+    Source.TOKEN_READER: token_reader_note,
+}
+
+# The line after such a session's saved daemon became file.
+FILES_CHANGED_LINES = {
+    Source.SCOPES: scopes_changed_line,
+    Source.TOKEN_READER: token_reader_changed_line,
+}
+
+
+def saves_daemon(target):
+    """Whether the saved answer says daemon."""
+    return (
+        isinstance(target.saved_raw, str)
+        and normalize(target.saved_raw) == DAEMON
+    )
+
+
+def _says_daemon(target):
+    env = target.env_raw
+    return saves_daemon(target) or (
+        isinstance(env, str) and normalize(env) == DAEMON
+    )
+
+
 def saved_line(choice, credentials_file):
     """The line for a new no, once it's saved, or None. The keys' line
     names ``credentials_file`` (the setting as written)."""
     if not choice.new_answer or choice.storage is not Storage.FILE:
         return None
     return (
-        f'Saved {CREDENTIAL_STORAGE} = {FILE} for '
-        f"'{_shown(choice.profile)}'. "
+        f'Saved {CREDENTIAL_STORAGE} = {FILE} for {_saved_for(choice)}. '
         f'{_later_hint(choice, credentials_file)}'
     )
+
+
+def _saved_for(choice):
+    group = choice.target.group
+    if group is not None:
+        return _shown(group.label())
+    return f"'{_shown(choice.profile)}'"
 
 
 def _later_hint(choice, credentials_file):

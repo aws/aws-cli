@@ -339,6 +339,27 @@ def approval_message(error, until, why=None):
     return f'{why}\n  {instructions}\n{until}'
 
 
+def another_kind_message(name, profiles, files_hint):
+    """Why an SSO sign-in won't sign in under ``name``, which holds
+    something other than an SSO session."""
+    shown = strip_control_characters(name)
+    if profiles:
+        if len(profiles) == 1:
+            who, has = 'Profile', 'has'
+        else:
+            who, has = 'Profiles', 'have'
+        return (
+            f'{who} {quoted_names(profiles)} {has} {CREDENTIAL_DAEMON_KEY} '
+            f"= {shown}, which isn't an SSO session, so nothing was signed "
+            f'in. {files_hint}'
+        )
+    return (
+        f"The credential '{shown}' in the {CREDENTIAL_DAEMON} isn't an SSO "
+        'session, so nothing was signed in. Remove it from the '
+        f'{CREDENTIAL_DAEMON}, or use another sso-session name.'
+    )
+
+
 def profile_subject(profile_name):
     """``profile '<name>'``, for a message about a profile."""
     return f"profile '{strip_control_characters(profile_name)}'"
@@ -351,12 +372,19 @@ def warn_copy_left_on_unsupported_platform(subject, where, name):
     warning, not an error, as in ``warn_unsupported_platform``: running the
     command again can never help."""
     uni_print(
+        f'{copy_left_on_unsupported_platform(subject, where, name)}\n',
+        sys.stderr,
+    )
+
+
+def copy_left_on_unsupported_platform(subject, where, name):
+    """The text of ``warn_copy_left_on_unsupported_platform``."""
+    return (
         f'warning: {strip_control_characters(subject)} moved to {where}. '
         f'Its copy in the {CREDENTIAL_DAEMON} '
         f'(credential {quoted_names([name])}) can\'t be cleared on this '
         f'platform; clear it on the machine where the {CREDENTIAL_DAEMON} '
-        'runs.\n',
-        sys.stderr,
+        'runs.'
     )
 
 
@@ -373,14 +401,54 @@ def note_copy_left_uninstalled(
     for this profile wouldn't reach the copy. The note names the
     credential instead.
     """
-    shown = strip_control_characters(socket_path or SHOWN_HOME_SOCKET)
     uni_print(
+        f'{copy_left_uninstalled(socket_path, name, what)}\n', sys.stderr
+    )
+
+
+def copy_left_uninstalled(socket_path, name, what="this profile's credential"):
+    """The text of ``note_copy_left_uninstalled``."""
+    shown = strip_control_characters(socket_path or SHOWN_HOME_SOCKET)
+    return (
         f'Note: no {CREDENTIAL_DAEMON} is running at {shown}, so its old '
         f'copy of {strip_control_characters(what)} wasn\'t cleared. If the '
         f'{CREDENTIAL_DAEMON} runs elsewhere (for example, on the host of '
-        f'this container), clear credential {quoted_names([name])} there.\n',
-        sys.stderr,
+        f'this container), clear credential {quoted_names([name])} there.'
     )
+
+
+def sso_session_live_warning(name, result):
+    """The warning when SSO didn't end the signed-out session, or None."""
+    if not result.provider_failed:
+        return None
+    message = (
+        f"warning: signed out of '{strip_control_characters(name)}' in the "
+        f"{CREDENTIAL_DAEMON}, but SSO didn't end its session, which may "
+        'still be live.'
+    )
+    start_url = _capped(strip_control_characters(result.start_url or ''))
+    if start_url:
+        message += f' To end it, sign out at {start_url}.'
+    expires_at = _capped(
+        strip_control_characters(result.access_token_expires_at or '')
+    )
+    if expires_at:
+        message += (
+            f' The access token stays valid until {expires_at}; the SSO '
+            'session may last longer.'
+        )
+    return message
+
+
+# The most of a daemon-sent value that a line shows.
+_SHOWN_MAX = 200
+
+
+def _capped(text):
+    # The credential daemon's value can be any length.
+    if len(text) <= _SHOWN_MAX:
+        return text
+    return f'{text[:_SHOWN_MAX]}...'
 
 
 def moved_out_message(subject, where):

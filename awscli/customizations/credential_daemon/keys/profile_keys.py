@@ -27,8 +27,12 @@ from awscli.customizations.credential_daemon.names import (
     tagged_credential_name,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
+    config_sections,
     credential_daemon_name,
     profile_or_default,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    SectionKind,
 )
 
 ACCESS_KEY_ID_KEY = 'aws_access_key_id'
@@ -234,6 +238,12 @@ class KeyFacts:
         return None
 
     @property
+    def signs_in_with_sso(self):
+        """Whether the profile gets its credentials from SSO."""
+        # Not other_source: credential_process beside SSO doesn't change it.
+        return _other_sso_source(self.merged)
+
+    @property
     def used_pair(self):
         """The ``KeysAt`` botocore gets the profile's access keys from, or
         None: the credentials file's section when it has a key ID, else the
@@ -388,11 +398,7 @@ def _from_files(profile_name, files, paths, check_writer=True):
     # itself, so the expanded paths would be expanded twice.
     config = _sections(files[CONFIG_FILE])
     credentials = _sections(files[CREDENTIALS_FILE])
-    headers = [
-        name
-        for name in config
-        if profile_name in build_profile_map({name: {}})['profiles']
-    ]
+    headers = config_sections(config, SectionKind.PROFILE, profile_name)
     loaded = build_profile_map(config)
     profiles = loaded['profiles']
     config_section = headers[0] if len(headers) == 1 else None

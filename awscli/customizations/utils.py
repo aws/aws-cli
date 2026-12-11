@@ -275,3 +275,12 @@ def _remove_line_breaks(content):
     for char in _LINE_BREAK_CHARS:
         content = content.replace(char, ' ')
     return content
+
+
+def parse_sso_registration_scopes(raw_scopes):
+    # Here so the credential daemon's storage code can share it.
+    parsed_scopes = []
+    for scope in raw_scopes.split(','):
+        if scope := scope.strip():
+            parsed_scopes.append(scope)
+    return parsed_scopes

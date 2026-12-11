@@ -1078,6 +1078,58 @@ class TestErrorAdviceByKind:
                 {'credential': 'ci', 'source': source, 'tags': tags}
             )
         ]
+        self._raises_not_found(row, advice)
+
+    @pytest.mark.parametrize(
+        'tags, advice',
+        [
+            (
+                {'created-by': 'aws-cli'},
+                'Run aws sso login --profile ci to sign in again.',
+            ),
+            (
+                {'created-by': 'aws-cli', 'team': 'x'},
+                'Run aws sso login --profile ci to sign in again.',
+            ),
+            # No tags, another value, or tags that aren't an object.
+            (
+                None,
+                "Sign in again with the tool that stored credential 'ci', or "
+                'remove credential_daemon from the profile and run '
+                'aws sso login --profile ci to sign in.',
+            ),
+            (
+                {},
+                "Sign in again with the tool that stored credential 'ci', or "
+                'remove credential_daemon from the profile and run '
+                'aws sso login --profile ci to sign in.',
+            ),
+            (
+                {'created-by': 'other-tool'},
+                "Sign in again with the tool that stored credential 'ci', or "
+                'remove credential_daemon from the profile and run '
+                'aws sso login --profile ci to sign in.',
+            ),
+            (
+                ['created-by', 'aws-cli'],
+                "Sign in again with the tool that stored credential 'ci', or "
+                'remove credential_daemon from the profile and run '
+                'aws sso login --profile ci to sign in.',
+            ),
+        ],
+    )
+    def test_not_found_sso_row_follows_its_tags(
+        self, fake, aws_dir, no_host_credentials, tags, advice
+    ):
+        write_config(aws_dir, self.KEYS_CONFIG)
+        row = [
+            CredentialRow.from_wire(
+                {'credential': 'ci', 'source': 'aws_idc_sso', 'tags': tags}
+            )
+        ]
+        self._raises_not_found(row, advice)
+
+    def _raises_not_found(self, row, advice):
         with (
             mock.patch.object(
                 CredentialDaemonClient, 'list_credentials', return_value=row
@@ -1167,9 +1219,7 @@ class TestErrorAdviceByKind:
     def test_sso_reauth_names_the_tool_that_stored_it(
         self, fake, aws_dir, no_host_credentials
     ):
-        # This release never stores SSO credentials and aws sso login
-        # writes files only, so the advice doesn't send the customer there
-        # while credential_daemon is set.
+        # No created-by tag: another tool stored it, so the advice names it.
         fake.seed('acme', kind=KIND_SSO, principal=None, status=NO_SESSION)
         write_config(aws_dir, self.SSO_CONFIG)
         with pytest.raises(CredentialDaemonReauthRequiredError) as e:
@@ -2422,9 +2472,7 @@ class TestProfileNamesInMessages:
             ),
             (
                 'aws_idc_sso',
-                "Sign in again with the tool that stored credential 'dev', or "
-                'remove credential_daemon from the profile and run '
-                "aws sso login --profile 'dev[2K' to sign in.",
+                "Run aws sso login --profile 'dev[2K' to sign in again.",
             ),
             (
                 'aws_iam_user',

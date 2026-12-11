@@ -303,10 +303,10 @@ def storage_line(choice, in_terminal, socket_present):
     credentials are stored, or None.
 
     aws configure's keys get a line only when they went to the credential
-    daemon. For a session in files there's a line only ``in_terminal``
-    with a credential daemon
-    socket here, running or not (``socket_present()``, called only when
-    the line depends on it), so scripts and machines without the
+    daemon. For a session in files there's a line ``in_terminal`` with a
+    credential daemon socket here, running or not (``socket_present()``,
+    called only when the line depends on it), or when the variable or the
+    saved answer said daemon, so scripts and machines without the
     credential daemon see the output of an AWS CLI without credential
     daemon support. After a saved no it reminds the customer how to
     switch; under ``AWS_CREDENTIAL_STORAGE`` it doesn't, because an admin

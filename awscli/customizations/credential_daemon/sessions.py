@@ -11,6 +11,7 @@ import os
 from botocore.compat import compat_shell_split
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
+    is_sso_profile,
 )
 from botocore.credential_daemon.text import strip_control_characters
 
@@ -124,10 +125,11 @@ def has_session(row):
     return isinstance(row.name, str) and not row.signed_out
 
 
-def profiles_using_credential_daemon(session):
-    """The profiles with ``credential_daemon``, sorted."""
+def profiles_using_credential_daemon(session, sso=False):
+    """The sorted profiles with ``credential_daemon``; SSO ones if ``sso``."""
     return sorted(
         name
         for name, profile in session.full_config.get('profiles', {}).items()
         if CREDENTIAL_DAEMON_KEY in profile
+        and (not sso or is_sso_profile(profile))
     )

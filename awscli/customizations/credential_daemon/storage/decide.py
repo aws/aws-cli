@@ -52,6 +52,11 @@ class StorageTarget:
     ignored_profile_raw: object = None
     # Registration scopes beyond sso:account:access, in order.
     extra_scopes: tuple = ()
+    # For an SSO sign-in, the session's start URL, region and registration
+    # scopes as written in its config; else None.
+    sso_start_url: object = None
+    sso_region: object = None
+    registration_scopes: object = None
 
 
 @dataclass(frozen=True)
@@ -71,12 +76,12 @@ def decide(target, mode=Mode()):
     """The ``Decision`` for ``target``. First match wins:
 
     - an invalid ``AWS_CREDENTIAL_STORAGE`` is refused;
+    - an SSO group with extra registration scopes, or one a profile reads
+      the access token of: files, whatever the setting says;
     - an SSO profile with no account and no role uses files: the variable
       or ``credential_storage`` (not read for an SSO sign-in) can say
       file, ``daemon`` in either is refused, and so is an invalid
       ``credential_storage``;
-    - an SSO sign-in of a group with extra registration scopes, or one a
-      profile reads the access token of: files;
     - a valid ``AWS_CREDENTIAL_STORAGE``;
     - ``credential_storage`` in the profile (an invalid one is refused);
     - an SSO group with no profile that could use the credential daemon:
@@ -103,6 +108,17 @@ def decide(target, mode=Mode()):
         saved = parse_storage(
             target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
         )
+    if mode.kind is Kind.SSO and target.extra_scopes:
+        # Other tools read the token of such a session from the files.
+        return Decision(target, mode, Storage.FILE, Source.SCOPES)
+    if (
+        mode.kind is Kind.SSO
+        and target.session_profiles is not None
+        and target.session_profiles.token_readers
+    ):
+        # A profile reads this session's token from the files, so it stays
+        # on files whichever profile signs in.
+        return Decision(target, mode, Storage.FILE, Source.TOKEN_READER)
     if target.sso_without_role_key is not None:
         # An SSO profile with no account and no role, such as [profile ci]
         # with only sso_session = acme, keeps its own credentials in files.
@@ -116,8 +132,8 @@ def decide(target, mode=Mode()):
         # as for every profile, so the refusal's way out,
         # AWS_CREDENTIAL_STORAGE=file, works for the setting too.
         #
-        # An SSO sign-in doesn't read credential_storage here: it is the
-        # group's answer, not this profile's.
+        # Not credential_storage for an SSO sign-in: that answer is the
+        # whole SSO group's.
         own_saved = saved if mode.kind is not Kind.SSO else None
         if isinstance(own_saved, Refusal):
             return _refused(target, mode, own_saved)
@@ -137,18 +153,6 @@ def decide(target, mode=Mode()):
         if env is Storage.FILE:
             return Decision(target, mode, Storage.FILE, Source.ENV)
         return Decision(target, mode, Storage.FILE, Source.SSO_WITHOUT_ROLE)
-    if mode.kind is Kind.SSO and target.extra_scopes:
-        # Extra scopes mean another tool reads the access token from
-        # ~/.aws/sso/cache, which the credential daemon never hands out.
-        return Decision(target, mode, Storage.FILE, Source.SCOPES)
-    if (
-        mode.kind is Kind.SSO
-        and target.session_profiles is not None
-        and target.session_profiles.token_readers
-    ):
-        # A profile reads this session's token from ~/.aws/sso/cache, and
-        # the credential daemon never hands that token out.
-        return Decision(target, mode, Storage.FILE, Source.TOKEN_READER)
     if env is not None:
         return Decision(target, mode, env, Source.ENV)
     if isinstance(saved, Refusal):

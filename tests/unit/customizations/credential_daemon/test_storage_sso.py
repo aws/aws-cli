@@ -1,11 +1,15 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import os
 from dataclasses import replace
 
 import botocore.session
 import pytest
+from botocore.credentials import JSONFileCache
+from botocore.utils import SSOTokenLoader
 
+from awscli.customizations.credential_daemon.storage import sso_cache
 from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
@@ -61,6 +65,13 @@ class TestSessionGroup:
         assert group.credential_name() == 'sso.acme'
         assert group.label() == "sso-session 'acme'"
         assert group.answer_section('dev') == ACME
+
+    def test_cache_key_is_upstreams_token_file_name(self):
+        cache = {}
+        SSOTokenLoader(cache=cache).save_token(
+            'https://acme.awsapps.com/start', {}, session_name='acme'
+        )
+        assert list(cache) == [SessionGroup('acme').cache_key()]
 
     def test_a_name_that_isnt_a_credential_name_is_converted(self):
         assert (
@@ -221,8 +232,8 @@ SSO_DECISIONS = [
         'credential_daemon = login.dev\n',
         '',
         {},
-        (Storage.FILE, Source.NO_SESSION_PROFILES),
-        id='a profile that names another credential is no reader',
+        (None, None),
+        id='a signer that names another credential is asked',
     ),
     pytest.param(
         'credential_daemon = sso.acme\n',
@@ -301,12 +312,12 @@ def test_a_token_only_signer_keeps_files(files, value):
         + ACME_SECTION
         + f'credential_storage = {value}\n',
     )
-    for mode in (SSO, SESSION):
+    for mode, source in (
+        (SSO, Source.TOKEN_READER),
+        (SESSION, Source.SSO_WITHOUT_ROLE),
+    ):
         decision = decide_profile(session, 'ci', {}, mode)
-        assert (decision.storage, decision.source) == (
-            Storage.FILE,
-            Source.SSO_WITHOUT_ROLE,
-        )
+        assert (decision.storage, decision.source) == (Storage.FILE, source)
 
 
 @pytest.mark.parametrize('mode', [SESSION, KEYS])
@@ -413,6 +424,24 @@ SESSION_PROFILES = [
         'prod',
         {'eligible': ('prod',)},
         id='one names another credential',
+    ),
+    pytest.param(
+        {
+            'dev': acme_profile(credential_daemon='login.dev'),
+            'prod': acme_profile(),
+        },
+        'dev',
+        {'eligible': ('dev', 'prod'), 'signer_replaces': 'login.dev'},
+        id='the signer naming another credential replaces it',
+    ),
+    pytest.param(
+        {
+            'dev': acme_profile(credential_daemon='login.dev'),
+            'prod': acme_profile(),
+        },
+        None,
+        {'eligible': ('prod',)},
+        id='with no signer, nothing is replaced',
     ),
     pytest.param(
         {'dev': acme_profile(), 'admin': ADMIN},
@@ -530,9 +559,10 @@ def test_sso_session_profiles(profiles, signer, fields):
     config = loaded(profiles)
     fields = dict(fields)
     want_broken = fields.pop('broken_signer', None)
-    assert sso_session_profiles(
-        config, SessionGroup('acme')
-    ) == SSOSessionProfiles(**fields)
+    session_profiles = sso_session_profiles(
+        config, SessionGroup('acme'), signer
+    )
+    assert session_profiles == SSOSessionProfiles(**fields)
     broken = _broken_signer(signer, config) if signer else None
     if broken is not None:
         assert broken[1].message
@@ -604,6 +634,11 @@ def test_a_pointer_to_another_credential_doesnt_decide(files):
     )
     decision = decide_profile(session, 'dev', {}, SSO)
     assert (decision.storage, decision.source) == (None, None)
+    assert decision.target.session_profiles.signer_replaces == 'login.dev'
+    assert decision.target.session_profiles.eligible == ('dev', 'prod')
+    decision = decide_profile(session, 'prod', {}, SSO)
+    assert (decision.storage, decision.source) == (None, None)
+    assert decision.target.session_profiles.signer_replaces is None
     assert decision.target.session_profiles.eligible == ('prod',)
 
 
@@ -688,6 +723,21 @@ class TestRefuseShadowedSections:
             refuse_shadowed_sections(
                 session, {DEV: {'credential_daemon': None}}
             )
+
+
+class TestTokenFile:
+    def test_named_as_upstream_names_it(self, tmp_path):
+        cache = JSONFileCache(str(tmp_path))
+        SSOTokenLoader(cache=cache).save_token(
+            'https://acme.awsapps.com/start', {'a': 'b'}, session_name='acme'
+        )
+        directory = str(tmp_path)
+        assert os.path.isfile(
+            sso_cache.token_file(SessionGroup('acme'), directory)
+        )
+        assert not os.path.lexists(
+            sso_cache.token_file(SessionGroup('other'), directory)
+        )
 
 
 @pytest.mark.parametrize(
@@ -852,7 +902,7 @@ def test_other_commands_ignore_scopes_and_session_profiles(files, mode):
     assert decision.source not in (Source.SCOPES, Source.NO_SESSION_PROFILES)
 
 
-def test_a_token_only_signer_on_a_scopes_session_keeps_its_own_rules(files):
+def test_a_token_only_signer_on_a_scopes_session_gets_the_scopes_row(files):
     session = session_for(
         files,
         '[profile ci]\nsso_session = acme\n'
@@ -861,11 +911,12 @@ def test_a_token_only_signer_on_a_scopes_session_keeps_its_own_rules(files):
         + 'credential_storage = daemon\n',
     )
     decision = decide_profile(session, 'ci', {}, SSO)
-    assert decision.source is Source.SSO_WITHOUT_ROLE
+    assert decision.source is Source.SCOPES
     decision = decide_profile(
         session, 'ci', {'AWS_CREDENTIAL_STORAGE': 'daemon'}, SSO
     )
-    assert decision.refusal is not None
+    assert decision.refusal is None
+    assert (decision.storage, decision.source) == (Storage.FILE, Source.SCOPES)
 
 
 def test_scopes_for_a_session_target(files):
@@ -895,13 +946,18 @@ def test_a_token_reader_decides_for_a_session_target(files):
     assert decision.source is Source.TOKEN_READER
 
 
-def test_the_token_reader_signing_in_keeps_its_own_rules(files):
+def test_the_token_reader_signing_in_gets_the_token_reader_row(files):
     session = session_for(
         files,
         config_text(acme='credential_storage = daemon\n') + CI_ON_ACME,
     )
-    decision = decide_profile(session, 'ci', {}, SSO)
-    assert decision.source is Source.SSO_WITHOUT_ROLE
+    for environ in ({}, {'AWS_CREDENTIAL_STORAGE': 'daemon'}):
+        decision = decide_profile(session, 'ci', environ, SSO)
+        assert decision.refusal is None
+        assert (decision.storage, decision.source) == (
+            Storage.FILE,
+            Source.TOKEN_READER,
+        )
 
 
 def test_a_token_reader_signer_with_a_broken_pointer_gets_the_note(files):
@@ -933,3 +989,32 @@ def test_other_commands_ignore_token_readers(files, mode):
     session = session_for(files, config_text() + CI_ON_ACME)
     decision = decide_profile(session, 'dev', {}, mode)
     assert decision.source is not Source.TOKEN_READER
+
+
+def test_the_targets_session_settings(files):
+    session = session_for(
+        files,
+        config_text(acme='sso_registration_scopes = sso:account:access, x\n'),
+    )
+    target = read_target(session, 'dev', {}, SSO)
+    assert target.sso_start_url == 'https://acme.awsapps.com/start'
+    assert target.sso_region == 'us-east-1'
+    assert target.registration_scopes == ('sso:account:access', 'x')
+    session = session_for(files, config_text())
+    assert read_target(session, 'dev', {}, SSO).registration_scopes is None
+    assert read_target(session, 'dev', {}, SESSION).sso_start_url is None
+    target = read_target(session, None, {}, SSO, sso_session='acme')
+    assert target.sso_region == 'us-east-1'
+
+
+def test_profiles_left_on_files(files):
+    profiles = {
+        'dev]q': dict(ON_ACME),
+        'prod]x': dict(ON_ACME, credential_daemon='sso.acme'),
+        'ok': dict(ON_ACME),
+    }
+    session_profiles = sso_session_profiles(
+        loaded(profiles), SessionGroup('acme')
+    )
+    assert session_profiles.kept_on_files == ('dev]q',)
+    assert session_profiles.eligible == ('ok',)

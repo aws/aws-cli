@@ -138,13 +138,7 @@ class CredentialStorage:
         # example, a command asked about profiles dev and ci says it before
         # each question.
         print_preview_notice()
-        try:
-            answer = self._ask(self._question(decision), default=True)
-        except EOFError:
-            # Ctrl-D stops the command as Ctrl-C does (exit 130), before
-            # anything is signed in or saved. from None: the EOFError has
-            # nothing to add.
-            raise KeyboardInterrupt from None
+        answer = self._ask_or_stop(self._question(decision), default=True)
         storage = Storage.DAEMON if answer else Storage.FILE
         return Choice(decision, storage, Source.NEW_ANSWER)
 
@@ -156,6 +150,22 @@ class CredentialStorage:
             and self._is_tty()
             and self._availability.socket_present()
         )
+
+    def in_a_terminal(self):
+        """Whether a person can see a question and answer it."""
+        return self._is_tty()
+
+    def confirm(self, prompt):
+        """Ask the yes/no ``prompt``; Ctrl-D stops the command."""
+        return self._ask_or_stop(prompt)
+
+    def _ask_or_stop(self, prompt, **options):
+        try:
+            return self._ask(prompt, **options)
+        except EOFError:
+            # Ctrl-D stops the command as Ctrl-C does (exit 130), before
+            # anything is signed in or saved.
+            raise KeyboardInterrupt from None
 
     def files_choice(self, profile_name):
         """Files for ``profile_name``, without reading the setting or
@@ -183,11 +193,13 @@ class CredentialStorage:
         other_sections = {section: answer} if answer else {}
         return WritePlan(choice.profile, {}, other_sections)
 
-    def storage_line(self, choice):
-        """The lines for a sign-in's summary that say where the
-        credentials are stored, or None (``lines.storage_line``)."""
+    def storage_line(self, choice, before_sign_in=False):
+        """The summary lines saying where credentials are stored, or None."""
         return lines.storage_line(
-            choice, self._is_tty(), self._availability.socket_present
+            choice,
+            self._is_tty(),
+            self._availability.socket_present,
+            before_sign_in,
         )
 
     def saved_line(self, choice):

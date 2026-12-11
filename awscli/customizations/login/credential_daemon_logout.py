@@ -9,6 +9,7 @@ import sys
 
 from botocore.credential_daemon.config import (
     credential_daemon_value,
+    is_sso_profile,
     is_sso_profile_without_role,
 )
 from botocore.exceptions import (
@@ -27,8 +28,10 @@ from awscli.customizations.credential_daemon.messages import (
 )
 from awscli.customizations.credential_daemon.model import (
     Source,
+    find_credential_row,
     is_logout_unsupported,
 )
+from awscli.customizations.credential_daemon.names import is_cli_sso_row
 from awscli.customizations.credential_daemon.sessions import (
     profiles_naming,
     profiles_using_credential_daemon,
@@ -61,6 +64,9 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
     def __init__(self, session, cache_dir, client=None):
         super().__init__(session, client=client)
         self._cache_dir = cache_dir
+        # Credential name: whether it's an SSO session, listed once, or the
+        # error that kept it from being listed.
+        self._sso_sessions = {}
 
     def sessions(self, profile):
         if profile is ALL_SESSIONS:
@@ -123,18 +129,34 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
         return True
 
     def credential_name(self, profile):
-        """The credential the profile names in the credential daemon, or
-        None.
-
-        None for an SSO profile with no account and no role: tools skip
-        its credential_daemon, such as sso.acme that aws sso login wrote on
-        [profile ci] with only sso_session = acme, and use its aws login
-        session in files, so that session is what aws logout signs out.
-        """
+        """The credential aws logout signs the profile out of, or None."""
         config = self.profile_config(profile)
         if is_sso_profile_without_role(config):
+            # Tools skip its credential_daemon and use its files session.
             return None
-        return credential_daemon_value(profile, config)
+        name = credential_daemon_value(profile, config)
+        if (
+            name is not None
+            and is_sso_profile(config)
+            and self._sso_session(name) is True
+        ):
+            # aws sso logout signs out SSO sessions.
+            return None
+        return name
+
+    def _sso_session(self, name):
+        if name not in self._sso_sessions:
+            self._sso_sessions[name] = self._listed_as_sso(name)
+        return self._sso_sessions[name]
+
+    def _listed_as_sso(self, name):
+        if not self.runs_here():
+            return False
+        try:
+            row = find_credential_row(self.client().list_credentials(), name)
+        except CredentialDaemonError as e:
+            return e
+        return row is not None and is_cli_sso_row(row)
 
     def logout_profile(self, profile, name):
         """Sign the profile out of credential ``name``. Returns whether
@@ -145,6 +167,16 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
             # AWS_CREDENTIAL_DAEMON_SOCKET says.
             warn_unsupported_platform([profile])
             return True
+        unlisted = self._sso_sessions.get(name)
+        if isinstance(unlisted, CredentialDaemonError):
+            # It may be an SSO session, which aws logout must not sign out.
+            self.report_uncleared(
+                f"The session for profile '{profile}'",
+                unlisted,
+                "wasn't",
+                'aws logout',
+            )
+            return False
         client = self.client()
         try:
             # The credential daemon decides what it holds: it

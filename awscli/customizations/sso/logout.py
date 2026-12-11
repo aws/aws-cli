@@ -17,6 +17,9 @@ import os
 from botocore.exceptions import ClientError
 
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.sso.credential_daemon_logout import (
+    CredentialDaemonSSOLogout,
+)
 from awscli.customizations.sso.utils import AWS_CREDS_CACHE_DIR, SSO_TOKEN_DIR
 
 LOG = logging.getLogger(__name__)
@@ -27,17 +30,32 @@ class LogoutCommand(BasicCommand):
     DESCRIPTION = (
         'Removes all cached AWS IAM Identity Center access tokens and any '
         'cached temporary AWS credentials retrieved with SSO access tokens '
-        'across all profiles. To use these profiles again, run: '
-        '``aws sso login``'
+        'across all profiles, and signs out of the SSO sessions that the '
+        'CLI stored in the credential daemon. To use these profiles again, '
+        'run: ``aws sso login``'
     )
     ARG_TABLE = []
 
-    def _run_main(self, parsed_args, parsed_globals):
-        SSOTokenSweeper(self._session, parsed_globals).delete_credentials(
-            SSO_TOKEN_DIR
+    def __init__(self, session, credential_daemon_client=None):
+        super().__init__(session)
+        self._credential_daemon = CredentialDaemonSSOLogout(
+            session, client=credential_daemon_client
         )
-        SSOCredentialSweeper().delete_credentials(AWS_CREDS_CACHE_DIR)
-        return 0
+
+    def _run_main(self, parsed_args, parsed_globals):
+        # An unknown profile fails first, before anything is deleted.
+        self._session.get_scoped_config()
+        # Files first; the credential daemon is signed out even if a sweep
+        # raised, but not after Ctrl-C. Exit 1 when it kept a session.
+        try:
+            SSOTokenSweeper(self._session, parsed_globals).delete_credentials(
+                SSO_TOKEN_DIR
+            )
+            SSOCredentialSweeper().delete_credentials(AWS_CREDS_CACHE_DIR)
+        except Exception:
+            self._credential_daemon.sign_out()
+            raise
+        return 0 if self._credential_daemon.sign_out() else 1
 
 
 class BaseCredentialSweeper:

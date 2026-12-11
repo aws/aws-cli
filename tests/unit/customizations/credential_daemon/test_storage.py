@@ -1715,7 +1715,8 @@ class TestRefuseShadowedWrite:
         self, tmp_path
     ):
         # A move back to files: the new no and the removed credential_daemon
-        # are one write, and the credentials file shadows only the setting.
+        # are one write, and the credentials file shadows only the daemon
+        # setting.
         session = real_session(
             tmp_path,
             '[profile dev]\n',

@@ -2948,7 +2948,7 @@ class TestReplaceAnotherCredential:
     def test_no_terminal_removes_it_too(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # With no terminal the sign-in uses files and the setting goes.
+        # With no terminal the sign-in uses files and the daemon setting goes.
         self.seed_login_dev(fake)
         write_config(aws_dir, DEV_ON_LOGIN, ACME)
         ask, rc = sso_login(fake, tty=False)
@@ -3622,7 +3622,8 @@ class TestForcedFilesReplaceSavedAnswers:
     def test_a_no_with_a_saved_daemon_keeps_the_pointer_and_saves_file(
         self, fake, aws_dir, file_login, capsys
     ):
-        # The session's daemon still changes to file; only dev's setting stays.
+        # The session's daemon still changes to file; only dev's daemon
+        # setting stays.
         self.seed(fake, aws_dir, 'credential_storage = daemon\n')
         ask, rc = sso_login(fake, answer=False)
         assert rc == 0

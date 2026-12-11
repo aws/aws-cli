@@ -376,8 +376,8 @@ class TypedKeys(CredentialDaemonCommandSupport):
         return 0
 
     def _why_keep(self, facts, action, delete):
-        # Read the files again: the setting must be where the session reads
-        # it, and the keys to remove must be the ones the question named.
+        # Read the files again: the daemon setting must be where the session
+        # reads it, and the keys to remove must be the ones the question named.
         try:
             now = profile_keys.reread(facts)
         except ConfigParseError as e:

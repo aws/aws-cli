@@ -267,7 +267,8 @@ class TestImportMessages:
             OSError('Read-only file system'), 'dev', ['qa'], ['dev', 'ci']
         ) == (
             "The keys for profile 'dev' are in the credential daemon, but the "
-            "profile doesn't use them: it couldn't be pointed at them. "
+            "profile doesn't use them: its credential_daemon setting couldn't "
+            'be saved. '
             "Read-only file system. Imported: 'qa'. Not imported: 'dev' and "
             "'ci'. Fix that, then run this command again with a CSV of only "
             'the rows not imported.'
@@ -278,7 +279,8 @@ class TestImportMessages:
             OSError('Read-only file system'), 'dev'
         ) == (
             "The keys for profile 'dev' are in the credential daemon, but the "
-            "profile doesn't use them: it couldn't be pointed at them. "
+            "profile doesn't use them: its credential_daemon setting couldn't "
+            'be saved. '
             'Read-only file system. Fix that, then run this command again.'
         )
 

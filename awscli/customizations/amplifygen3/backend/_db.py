@@ -63,7 +63,6 @@ from awscli.customizations.amplifygen3.exceptions import (
     ValidationError,
 )
 
-
 __all__ = [
     'CLOUD_PRIVILEGE_NOTE',
     'CloudDbTarget',
@@ -646,7 +645,8 @@ class CloudDbTarget:
     Implements the target interface of
     :class:`amplifygen3.local.db._leaf.LocalDbTarget` (``run_sql_csv``,
     ``run_pg_dump``, ``interactive``, ``error``, ``status_hint``,
-    ``dump_error_hint``, ``db_command``, ``token_command``). ``psql`` /
+    ``dump_error_hint``, ``db_command``, ``token_command``, ``login``).
+    ``psql`` /
     ``pg_dump`` are the resolved clients (:func:`resolve_psql`: a host path
     or a container); a leaf resolves only the one it needs.
     """
@@ -675,6 +675,13 @@ class CloudDbTarget:
             self._caller = self._caller_arn()
             self._caller_arn = None
         return self._caller
+
+    @property
+    def login(self):
+        """The role the relay signs in as, the app's own login, whose default
+        privileges a dump keeps
+        (:func:`amplifygen3.dbexec_core.drop_backend_entries`)."""
+        return self.conn.get('username')
 
     @property
     def login_refused_hint(self):

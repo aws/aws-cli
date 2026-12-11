@@ -22,7 +22,7 @@ from unittest.mock import MagicMock, patch
 
 import jmespath
 
-from awscli.customizations.amplifygen3 import dbexec_core
+from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
 from awscli.customizations.amplifygen3.error_kinds import exit_code_for_kind
 from awscli.customizations.amplifygen3.local import _base, _db, _runtime
 from awscli.customizations.amplifygen3.local._output import (
@@ -51,7 +51,7 @@ from awscli.customizations.amplifygen3.local.db import (
 from awscli.customizations.amplifygen3.local.db import (
     token as token_mod,
 )
-from tests.unit.customizations.amplifygen3 import psql_output
+from tests.unit.customizations.amplifygen3 import pg_dump_output, psql_output
 from tests.unit.customizations.amplifygen3.loopback_http import (
     LoopbackServer,
     QuietHandler,
@@ -1162,6 +1162,83 @@ class TestDump(unittest.TestCase):
         dump_args = pg.call_args[0][1]
         self.assertIn("--exclude-schema=auth", dump_args)
 
+    def _dump_to_file(self, pg_dump_stdout, **args):
+        out = Output(json_mode=True)
+        with tempfile.TemporaryDirectory() as d:
+            target = os.path.join(d, "dump.sql")
+            args = {
+                "data_only": False,
+                "schema": None,
+                "exclude": None,
+                **args,
+                "output_file": target,
+            }
+            with (
+                patch.object(_leaf, "resolve_running_db", return_value=_CONN),
+                patch.object(_db, "run_pg_dump", return_value=pg_dump_stdout),
+            ):
+                self.captured = _capture(
+                    lambda: dump_mod.cmd_db_dump(Args(**args), out), out
+                )
+            with open(target, encoding="utf-8") as f:
+                return f.read()
+
+    def test_a_dump_leaves_out_what_only_the_backend_can_restore(self):
+        # The backend's event triggers, its roles' default privileges and its
+        # extensions schema's owner: a restore as amplify_admin, the stack's
+        # login and the app's own, would refuse each one.
+        written = self._dump_to_file(pg_dump_output.WITH_EVENT_TRIGGERS)
+        self.assertNotIn(
+            "\nCREATE EVENT TRIGGER amplify_",
+            written,
+            "the dump holds the backend's event triggers, which only a "
+            "superuser can restore",
+        )
+        self.assertEqual(written, pg_dump_output.RESTORABLE)
+
+    def test_a_scoped_dump_leaves_them_out_too(self):
+        # A --schema dump holds the backend's default privileges in the
+        # schemas it names. --table and --data-only dumps hold none of these
+        # lines, and are read the same way.
+        for scope in (
+            {"schema": ["public"]},
+            {"table": ["public.notes"]},
+            {"exclude": ["public.notes"]},
+            {"data_only": True},
+        ):
+            with self.subTest(scope=scope):
+                self.assertEqual(
+                    self._dump_to_file(
+                        pg_dump_output.WITH_EVENT_TRIGGERS, **scope
+                    ),
+                    pg_dump_output.RESTORABLE,
+                )
+
+    def test_a_dump_it_cannot_read_is_written_unchanged_with_a_warning(self):
+        # The warning goes to stderr: without --output-file, stdout is the
+        # dump itself.
+        broken = (
+            "--\n-- Name: t; Type: EVENT TRIGGER; Schema: -; Owner: postgres"
+            "\n--\n\nCREATE EVENT TRIGGER t ON ddl_command_end\n"
+            "   EXECUTE FUNCTION f();\nCOMMENT ON TABLE t IS 'never closed\n"
+        )
+        written = self._dump_to_file(broken)
+        self.assertEqual(written, broken)
+        _, err, code = self.captured
+        self.assertEqual(code, 0)
+        self.assertEqual(err, {"raw": db_commands_core.DUMP_UNREAD_WARNING})
+
+    def test_keeps_amplify_admins_default_privileges(self):
+        # The stack's login is amplify_admin: its own default privileges are
+        # the app's, and restore as it.
+        self.assertEqual(_leaf.LocalDbTarget(_CONN).login, "amplify_admin")
+        written = self._dump_to_file(pg_dump_output.WITH_EVENT_TRIGGERS)
+        self.assertIn(
+            "ALTER DEFAULT PRIVILEGES FOR ROLE amplify_admin IN SCHEMA public "
+            "GRANT SELECT ON TABLES TO anon;",
+            written,
+        )
+
     def test_dump_help_describes_the_excluded_schemas_without_internal_names(
         self,
     ):
@@ -1180,27 +1257,9 @@ class TestDump(unittest.TestCase):
             )
 
     def test_writes_to_out_file(self):
-        out = Output(json_mode=True)
-        with tempfile.TemporaryDirectory() as d:
-            target = os.path.join(d, "dump.sql")
-            with (
-                patch.object(_leaf, "resolve_running_db", return_value=_CONN),
-                patch.object(_db, "run_pg_dump", return_value="-- DUMP\n"),
-            ):
-                _capture(
-                    lambda: dump_mod.cmd_db_dump(
-                        Args(
-                            output_file=target,
-                            data_only=False,
-                            schema=["public"],
-                            exclude=None,
-                        ),
-                        out,
-                    ),
-                    out,
-                )
-            with open(target) as f:
-                self.assertEqual(f.read(), "-- DUMP\n")
+        self.assertEqual(
+            self._dump_to_file("-- DUMP\n", schema=["public"]), "-- DUMP\n"
+        )
 
     def test_dump_error_surfaces(self):
         out = Output(json_mode=True)

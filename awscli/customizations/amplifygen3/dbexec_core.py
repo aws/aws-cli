@@ -923,6 +923,242 @@ def build_dump_args(
     return pg_args
 
 
+# pg_dump's plain format writes each object as an entry: a comment block
+#
+#   --
+#   -- Name: <name>; Type: <type>; Schema: <schema>; Owner: <owner>
+#   --
+#
+# then the object's statements, up to the next comment block. Some entries hold
+# what only the backend's own roles can run, so a dump that kept them would fail
+# to restore as the app's login, and pg_dump has no flag to leave them out:
+#
+# - Event triggers. Creating one needs a superuser (rds_superuser on Aurora),
+#   and no app login is one, so every event trigger is the backend's.
+# - Another role's default privileges. Only that role, or a superuser, can
+#   change them, and the app's login cannot create roles, so every other role
+#   in the database is the backend's.
+# - Comments on extensions. Only an extension's owner can comment on it, the
+#   backend owns every extension, and CREATE EXTENSION sets its comment anyway.
+# - The ``extensions`` schema. The backend creates it, owned by its superuser,
+#   and reserves the name. Another server still needs it for the extensions the
+#   dump creates in it, so it is created only when missing, and without an
+#   owner.
+
+# A character of an unquoted name (Postgres allows ``$`` after the first).
+_NAME_CHAR = r"A-Za-z0-9_\x80-\U0010FFFF"
+# What starts a token that can span lines or hide a semicolon: an escape string
+# (E'...'), a string, a quoted name, a line comment, a dollar-quoted string
+# ($tag$...$tag$, not $1 or a name's $), and the semicolon ending a statement.
+# pg_dump writes no block comment.
+_STATEMENT_TOKEN = re.compile(
+    rf"(?<![{_NAME_CHAR}$])[Ee]'|'|\"|--"
+    rf"|(?<![{_NAME_CHAR}$])\$(?:[A-Za-z_\x80-\U0010FFFF][{_NAME_CHAR}]*)?\$"
+    r"|;"
+)
+# The rest of a string or quoted name, from just past its opening quote.
+_QUOTED_REST = {
+    "'": re.compile(r"[^']*(?:''[^']*)*'"),
+    '"': re.compile(r'[^"]*(?:""[^"]*)*"'),
+    "E'": re.compile(r"[^'\\]*(?:(?:\\.|'')[^'\\]*)*'", re.DOTALL),
+}
+# A name as pg_dump writes it: quoted, with "" for a quote, when it needs to be.
+_SQL_NAME = r'(?:"(?:[^"]|"")*"|[^\s"]+)'
+# The statements pg_dump writes for an event trigger, a comment on one and a
+# security label on one.
+_EVENT_TRIGGER_STATEMENT = re.compile(
+    r"(?:CREATE|ALTER) EVENT TRIGGER |COMMENT ON EVENT TRIGGER "
+    rf"|SECURITY LABEL FOR {_SQL_NAME} ON EVENT TRIGGER "
+)
+# A role's default privileges, naming the role.
+_DEFAULT_ACL_STATEMENT = re.compile(
+    rf"ALTER DEFAULT PRIVILEGES FOR ROLE ({_SQL_NAME}) "
+)
+_EXTENSION_COMMENT_STATEMENT = re.compile(r"COMMENT ON EXTENSION ")
+_EXTENSIONS_SCHEMA_STATEMENT = "CREATE SCHEMA extensions;"
+_EXTENSIONS_SCHEMA_OWNER_STATEMENT = re.compile(
+    rf"ALTER SCHEMA extensions OWNER TO {_SQL_NAME};"
+)
+# The text that holds one of those statements. A dump without any is not read.
+_BACKEND_STATEMENT_TEXT = re.compile(
+    r"EVENT TRIGGER|ALTER DEFAULT PRIVILEGES|COMMENT ON EXTENSION"
+    r"|CREATE SCHEMA extensions;"
+)
+_BLANK_LINE = re.compile(r"[ \t\r]*(?:\n|\Z)")
+# The line ending COPY data, ``\.`` alone. pg_dump in text mode on Windows
+# ends every line with \r\n.
+_COPY_DATA_END = re.compile(r"\n\\\.\r?(?:\n|\Z)")
+
+
+def _statement_end(dump, start):
+    """The index just past the semicolon ending the statement at ``start``,
+    or None when it never ends."""
+    pos = start
+    while True:
+        token = _STATEMENT_TOKEN.search(dump, pos)
+        if token is None:
+            return None
+        text = token.group()
+        if text == ";":
+            return token.end()
+        if text == "--":
+            newline = dump.find("\n", token.end())
+            if newline < 0:
+                return None
+            pos = newline + 1
+        elif text.startswith("$"):
+            close = dump.find(text, token.end())
+            if close < 0:
+                return None
+            pos = close + len(text)
+        else:
+            rest = _QUOTED_REST[text.upper()].match(dump, token.end())
+            if rest is None:
+                return None
+            pos = rest.end()
+
+
+def _copy_data_end(dump, start):
+    """The end of the COPY data starting at ``start``: just past its ``\\.``
+    line. In COPY's text format a row's backslash is doubled, so no row reads
+    ``\\.``. None when the data never ends."""
+    if dump[start - 1 : start] != "\n":
+        return None
+    end = _COPY_DATA_END.search(dump, start - 1)
+    return None if end is None else end.end()
+
+
+def _top_level_units(dump):
+    """``dump`` as ``(start, end, kind)`` units, read as psql reads it.
+
+    ``kind`` is ``"comment"`` (a line comment on a line of its own),
+    ``"blank"``, ``"statement"`` (a statement alone on its last line, but COPY)
+    or ``"other"`` (any other statement, COPY with its data, or a psql
+    meta-command). A line of a string, a quoted name, a function body or COPY
+    data is inside its unit, however it reads. None when the dump does not
+    parse.
+    """
+    units = []
+    pos, size = 0, len(dump)
+    while pos < size:
+        newline = dump.find("\n", pos)
+        line_end = size if newline < 0 else newline + 1
+        if dump.startswith("--", pos):
+            units.append((pos, line_end, "comment"))
+        elif _BLANK_LINE.match(dump, pos):
+            units.append((pos, line_end, "blank"))
+        elif dump.startswith("\\", pos):
+            units.append((pos, line_end, "other"))
+        else:
+            semicolon = _statement_end(dump, pos)
+            if semicolon is None:
+                return None
+            newline = dump.find("\n", semicolon)
+            end = size if newline < 0 else newline + 1
+            alone = not dump[semicolon:end].strip()
+            if dump.startswith("COPY ", pos) and dump.endswith(
+                " FROM stdin;", pos, semicolon
+            ):
+                end = _copy_data_end(dump, end) if alone else None
+                if end is None:
+                    return None
+                kind = "other"
+            else:
+                kind = "statement" if alone else "other"
+            units.append((pos, end, kind))
+        pos = units[-1][1]
+    return units
+
+
+def _is_entry_header(dump, units, i):
+    """Whether ``units[i:i + 3]`` is the comment block heading an entry."""
+    if i + 3 > len(units) or any(u[2] != "comment" for u in units[i : i + 3]):
+        return False
+    first, name, last = (
+        dump[u[0] : u[1]].rstrip("\r\n") for u in units[i : i + 3]
+    )
+    return first == last == "--" and name.startswith("-- Name: ")
+
+
+def _sql_name(written):
+    """The name pg_dump wrote as ``written``, unquoted."""
+    if written.startswith('"'):
+        return written[1:-1].replace('""', '"')
+    return written
+
+
+def _backend_entry(dump, statements, login):
+    """What to do with an entry whose statement units are ``statements``:
+    ``"drop"`` it, ``"schema"`` (the ``extensions`` schema's, rewritten) or
+    None to keep it as written. ``login`` is the role the dump is restored as;
+    None or empty keeps every role's default privileges."""
+    if not statements or any(u[2] != "statement" for u in statements):
+        return None
+    starts = [u[0] for u in statements]
+    if all(_EVENT_TRIGGER_STATEMENT.match(dump, s) for s in starts):
+        return "drop"
+    if all(_EXTENSION_COMMENT_STATEMENT.match(dump, s) for s in starts):
+        return "drop"
+    if login:
+        roles = [_DEFAULT_ACL_STATEMENT.match(dump, s) for s in starts]
+        if all(r and _sql_name(r.group(1)) != login for r in roles):
+            return "drop"
+    first, rest = statements[0], statements[1:]
+    if dump.startswith(_EXTENSIONS_SCHEMA_STATEMENT, first[0]) and all(
+        _EXTENSIONS_SCHEMA_OWNER_STATEMENT.match(dump, u[0]) for u in rest
+    ):
+        return "schema"
+    return None
+
+
+def drop_backend_entries(dump, login, unreadable=None):
+    """``dump``, pg_dump's plain-format output, as ``login`` can restore it.
+
+    Removes each entry that holds only an event trigger's statements (pg_dump
+    writes those only in the event trigger's own entry and in a comment's or a
+    security label's on it), only a comment on an extension, or only the
+    default privileges of roles other than ``login``. Each goes from its header
+    to the next comment block, so the rest reads as pg_dump would have written
+    it without them. The ``extensions`` schema's entry is created only when the
+    schema is missing, without its ``OWNER TO``. Any other entry is kept as
+    written. A dump that does not parse is returned unchanged, after calling
+    ``unreadable()`` when it is given. ``login`` None or empty keeps every
+    role's default privileges.
+    """
+    if not _BACKEND_STATEMENT_TEXT.search(dump):
+        return dump
+    units = _top_level_units(dump)
+    if units is None:
+        if unreadable is not None:
+            unreadable()
+        return dump
+    kept, kept_from, i = [], 0, 0
+    while i < len(units):
+        if not _is_entry_header(dump, units, i):
+            i += 1
+            continue
+        j = i + 3
+        while j < len(units) and units[j][2] != "comment":
+            j += 1
+        statements = [u for u in units[i + 3 : j] if u[2] != "blank"]
+        action = _backend_entry(dump, statements, login)
+        if action == "drop":
+            kept.append(dump[kept_from : units[i][0]])
+            kept_from = units[j][0] if j < len(units) else len(dump)
+        elif action == "schema":
+            create = statements[0]
+            ending = dump[create[0] : create[1]].split(";", 1)[1]
+            kept.append(dump[kept_from : create[0]])
+            kept.append("CREATE SCHEMA IF NOT EXISTS extensions;" + ending)
+            kept_from = create[1]
+            for owner in statements[1:]:
+                kept.append(dump[kept_from : owner[0]])
+                kept_from = owner[1]
+        i = j
+    kept.append(dump[kept_from:])
+    return "".join(kept)
+
+
 # --- inspect (read-only diagnostics) ----------------------------------------
 
 # The canonical read-only diagnostic queries. ``db inspect <name>`` runs one; ``db report``

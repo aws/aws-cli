@@ -114,8 +114,9 @@ class LocalDbTarget:
     ``run_sql_csv``, ``run_sql_results``, ``run_sql_text``, ``run_pg_dump``
     and ``interactive``, the ``error`` class
     those raise, the ``status_hint`` / ``db_command`` / ``token_command`` /
-    ``pg_stat_statements_hint`` the leaves put in their error resolutions, and
-    ``dump_error_hint`` for a failed dump. The cloud target
+    ``pg_stat_statements_hint`` the leaves put in their error resolutions,
+    ``dump_error_hint`` for a failed dump, and the ``login`` a dump keeps the
+    default privileges of. The cloud target
     implements the same surface.
     """
 
@@ -123,6 +124,8 @@ class LocalDbTarget:
     status_hint = LOCAL_STATUS_HINT
     db_command = "aws amplifygen3 local db"
     token_command = "aws amplifygen3 local db token"
+    # The role every `local db` client signs in as, the app's own login.
+    login = _db.STACK_ADMIN_LOGIN
     # A stack that is up still fails the diagnostics that read pg_stat_statements
     # (the local image does not preload it), so the status hint would mislead.
     pg_stat_statements_hint = (

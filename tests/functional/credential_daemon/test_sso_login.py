@@ -3340,6 +3340,49 @@ class TestReplaceAnotherCredential:
             "wasn't signed out: Storage is locked (INTERNAL).\n"
         )
 
+    @pytest.mark.parametrize(
+        'kind, tags, note',
+        [
+            (
+                KIND_LOGIN,
+                None,
+                "Credential 'login.dev' is still in the credential daemon "
+                "and no profile uses it. To sign it out, run 'aws logout "
+                "--all'.",
+            ),
+            (
+                KIND_LOGIN,
+                {},
+                "Credential 'login.dev' is still in the credential daemon "
+                'and no profile uses it.',
+            ),
+            (KIND_IAM_USER, None, None),
+            (KIND_SSO, None, None),
+        ],
+    )
+    def test_the_note_after_a_write_that_wrote_the_profile(
+        self, fake, aws_dir, kind, tags, note
+    ):
+        # aws configure sso writes the profile first, so the step never runs.
+        from awscli.customizations.credential_daemon.storage.values import (
+            Section,
+            SectionKind,
+        )
+        from awscli.customizations.sso.credential_daemon import (
+            SignOutReplaced,
+        )
+
+        self.seed_login_dev(fake, kind=kind, tags=tags)
+        write_config(aws_dir, DEV, ACME)
+        session = Session()
+        client = CredentialDaemonClient(
+            socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
+        )
+        step = SignOutReplaced(session, 'dev', 'login.dev', client=client)
+        dev = Section(SectionKind.PROFILE, 'dev')
+        assert step.write_failed_note([dev]) == note
+        assert step.write_failed_note([]) is None
+
     def test_a_write_that_fails_before_the_profile_says_sign_in_again(
         self, fake, aws_dir, browser, file_login, capsys
     ):

@@ -1,11 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The fake credential daemon's constants, errors and helpers.
-
-server.py and the mixins (_store, _signin, _faults) all import from here, so
-none of them imports another.
-"""
-
 import contextlib
 import dataclasses
 import datetime

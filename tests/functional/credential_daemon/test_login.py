@@ -1,8 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for aws login through the credential daemon, run against the fake
-credential daemon."""
-
 import contextlib
 import io
 import json

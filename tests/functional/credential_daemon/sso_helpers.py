@@ -1,8 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Helpers shared by the SSO tests that run against the fake credential
-daemon."""
-
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )

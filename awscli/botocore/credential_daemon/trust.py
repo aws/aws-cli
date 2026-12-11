@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Checks on who put the credential daemon's socket there, and which user
-set it up, before anything is sent."""
+"""Checks on who set up the credential daemon's socket."""
 
 import os
 import socket

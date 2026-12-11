@@ -1,12 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Sign-in flows: credential/bootstrap and credential/login for each provider
-kind, and the approvals that gate them.
-
-A mixin of ``FakeCredentialDaemon`` (server.py), which holds the state
-it reads and the rest of the fake.
-"""
-
 import datetime
 import re
 import threading

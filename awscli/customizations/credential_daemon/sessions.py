@@ -1,10 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""What aws login (and later commands) share about a profile's credential
-daemon lines and the credential daemon's sessions.
-
-It sits below both packages, which import each other's modules.
-"""
+"""What aws login and others share about credential daemon sessions."""
 
 import os
 

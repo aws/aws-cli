@@ -40,7 +40,11 @@ whose ``deploy`` block is commented out or missing
 (``config.refuse_missing_frontend``).
 
 When the backend is active and the directory is an npm project, init also
-installs the backend client SDK packages (``--skip-install`` opts out).
+installs the backend client SDK packages. For a Next.js app whose ``deploy``
+block init generates, it adds the Next.js adapter as a devDependency with the
+app's package manager, like the other framework adapters, so the app's lock
+file pins its version. ``--skip-install`` opts out of both, and names the
+adapter's install command instead.
 
 This command performs no cloud calls: it only authors local files and installs
 packages from your npm registry. Provisioning
@@ -72,14 +76,20 @@ from awscli.customizations.amplifygen3.config import (
     AMPLIFY_BUILD_OUTPUT_GITIGNORE_ENTRY,
     AmplifyConfigWriter,
     builds_to_amplify_directory,
+    builds_with_adapter,
     default_env_config,
     ensure_gitignored,
     _strip_jsonc_comments,
 )
 from awscli.customizations.amplifygen3.exceptions import ConfigError
 from awscli.customizations.amplifygen3.framework import (
+    CONFIGURED_ADAPTERS,
     FRAMEWORK_MAP,
+    NEXTJS_ADAPTER_PACKAGE,
     _get_deps,
+    _package_json,
+    adapter_install_commands,
+    adapter_is_declared,
     detect_framework,
     detect_package_manager,
     get_build_config,
@@ -90,7 +100,9 @@ from awscli.customizations.amplifygen3.framework import (
     STATIC_SITE_BUILD,
     STATIC_SITE_DIR,
     has_no_app,
+    install_adapter_package,
     is_static_site,
+    pnpm_allow_builds_step,
     prebuilt_deploy_command,
     static_build_directories,
 )
@@ -826,6 +838,100 @@ def _install_backend_client(project_root, out):
     return 'installed ' + ', '.join(missing), None
 
 
+# The framework key of a Next.js app (framework.FRAMEWORK_MAP). init adds its
+# adapter (framework.CONFIGURED_ADAPTERS) to package.json as a devDependency
+# with the app's package manager, as create does, so the app's lock file pins
+# its version (_install_nextjs_adapter).
+NEXTJS = 'nextjs'
+
+
+def _sets_up_nextjs_adapter(deploy_block, project_root, backend_active):
+    """True when init adds the Next.js adapter for ``deploy_block``, the
+    block it writes (:func:`_install_nextjs_adapter`).
+
+    That is an npm project (a package.json in ``project_root``, where the
+    adapter goes) that :func:`framework.detect_framework` reads as Next.js,
+    with a block that builds an adapter's ``.amplify`` folder
+    (:func:`config.builds_with_adapter`, which ``deploy`` checks before it
+    offers an adapter) and is the one init resolves for the app now
+    (:func:`_resolve_frontend_deploy`). So a static Next.js export, whose
+    block publishes the folder the export writes, gets no install, and
+    neither does a block init keeps rather than generates (one the user
+    edited, or one an older init wrote that this one no longer does):
+    nothing changes for that app.
+    """
+    if not os.path.isfile(os.path.join(project_root, 'package.json')):
+        return False
+    framework = detect_framework(project_root)
+    return (
+        framework is not None
+        and framework[0] == NEXTJS
+        and builds_with_adapter(deploy_block)
+        and deploy_block
+        == _resolve_frontend_deploy(project_root, backend_active)
+    )
+
+
+def _install_nextjs_adapter(project_root, out, skip_install=False):
+    """Add the Next.js adapter to the project's package.json as a
+    devDependency, with the package manager its lock file names, so the
+    app's lock file pins its version.
+
+    The command and the install are the ones ``create`` and ``deploy`` run
+    (:func:`framework.adapter_install_commands`,
+    :func:`framework.install_adapter_package`), and an adapter package.json
+    already lists (:func:`framework.adapter_is_declared`) is left as it is.
+    Around them is what is init's own: the registry probe, the progress line,
+    the warning and the status. Returns ``(status, manual)`` as
+    :func:`_install_backend_client` does; the status names the version
+    package.json now records. With ``skip_install`` nothing runs and there
+    is no status: ``manual`` is the command, unless the adapter is already
+    declared.
+    """
+    if adapter_is_declared(NEXTJS, project_root):
+        return (None if skip_install else 'already installed'), None
+    manual = ' && '.join(
+        adapter_install_commands(NEXTJS, project_root, app_dir=project_root)
+    )
+    if skip_install:
+        return None, manual
+    label = CONFIGURED_ADAPTERS[NEXTJS]['label']
+    # Offline, the install would wait out its timeout before failing.
+    registry = _unreachable_registry(project_root)
+    if registry:
+        out.warn(
+            f"Could not reach {registry} (offline?), so the {label} adapter "
+            f"was not installed; run it yourself: {manual}"
+        )
+        return 'not installed', manual
+    progress = f"Installing {NEXTJS_ADAPTER_PACKAGE}..."
+    if out.json_mode:
+        # stdout carries init's one JSON document, so the progress line goes
+        # to stderr, as the client SDK's does.
+        print(progress, file=sys.stderr, flush=True)
+    else:
+        out.info(progress)
+    if not install_adapter_package(
+        NEXTJS, app_dir=project_root, lockfile_root=project_root
+    ):
+        # install_adapter_package has written the package manager's last line
+        # to stderr. pnpm 11+ writes the package to package.json and the lock
+        # file and then fails the install when a dependency's build script is
+        # blocked. The status says package.json already lists it; the command
+        # is still the step, after the allowBuilds one, since running it again
+        # once the scripts are allowed finishes the install.
+        out.warn(
+            f"Failed to install the {label} adapter; run it yourself: {manual}"
+        )
+        if adapter_is_declared(NEXTJS, project_root):
+            return 'not installed (package.json lists it)', manual
+        return 'not installed', manual
+    spec = _get_deps(_package_json(project_root)).get(NEXTJS_ADAPTER_PACKAGE)
+    if isinstance(spec, str) and spec:
+        return f'installed {NEXTJS_ADAPTER_PACKAGE}@{spec}', None
+    return f'installed {NEXTJS_ADAPTER_PACKAGE}', None
+
+
 def cmd_init(args, out, headline=None):
     """Initialize a new Amplifygen3 project.
 
@@ -1032,20 +1138,51 @@ def cmd_init(args, out, headline=None):
             # success banner for a backend it failed to scaffold.
             return
 
-    # The client SDK goes in last: it is the slow, network-bound step, and its
-    # failure is only a warning since every file above is already written.
+    # The client SDK and the Next.js adapter go in last: they are the slow,
+    # network-bound steps, and a failure is only a warning since every file
+    # above is already written. --skip-install leaves package.json alone, and
+    # names the adapter's install command instead.
+    skip_install = getattr(args, 'skip_install', False)
+    sets_up_adapter = deploy_active and _sets_up_nextjs_adapter(
+        deploy_block, project_root, backend_active
+    )
+    # pnpm refuses to run a dependency's install script unless the project
+    # allows it, and fails the install, so a pnpm app gets the step create
+    # prints, ahead of any install it would fail. JSON carries it as its own
+    # next step, below; a terminal prints it here, before the installs and
+    # their warnings, since a Next: step is one command on one line.
+    pnpm_step = None
+    if sets_up_adapter:
+        pnpm_step = pnpm_allow_builds_step(NEXTJS, project_root)
+    if pnpm_step:
+        out.info(pnpm_step, json_event=False)
     sdk_status = sdk_manual = None
-    if backend_active and not getattr(args, 'skip_install', False):
+    if backend_active and not skip_install:
         sdk_status, sdk_manual = _install_backend_client(project_root, out)
+    adapter_status = adapter_manual = None
+    if sets_up_adapter:
+        adapter_status, adapter_manual = _install_nextjs_adapter(
+            project_root, out, skip_install
+        )
 
     # A step that is only an instruction ("Add SQL files to migrations/") stays
     # its own step in JSON; a terminal says it in the step after it, with the
     # command to run (NextStep with no command).
     next_steps = []
+    if pnpm_step:
+        next_steps.append(
+            NextStep(None, None, json_text=pnpm_step.rstrip('\n'))
+        )
     if sdk_manual:
         # The same command the warning names: only the packages it tried.
         next_steps.append(
             NextStep('Install the backend client SDK', sdk_manual)
+        )
+    if adapter_manual:
+        # The same command the warning names, or the one --skip-install left
+        # to run, so the app still gets the devDependency its lock file pins.
+        next_steps.append(
+            NextStep('Install the Next.js adapter', adapter_manual)
         )
     if backend_active:
         add_sql = 'Add SQL files to migrations/'
@@ -1093,6 +1230,8 @@ def cmd_init(args, out, headline=None):
     }
     if sdk_status:
         data['client_sdk'] = sdk_status
+    if adapter_status:
+        data['adapter'] = adapter_status
     if gitignore_added:
         data['gitignore'] = (
             f'{gitignore_path} (added {AMPLIFY_BUILD_OUTPUT_GITIGNORE_ENTRY})'
@@ -1119,8 +1258,14 @@ class LocalInitCommand(LocalBaseCommand):
         'a package.json, also installs the backend client SDK '
         '(@aws-amplifygen3/backend-client-js, auth-js, postgrest-js and '
         'db-js) with the package manager '
-        'the lock file names; pass --skip-install to leave package.json '
-        'alone. amplify.jsonc always carries the full config; '
+        'the lock file names. For a Next.js app, whatever the --type, it '
+        'also adds @aws-amplifygen3/adapter-nextjs as a devDependency with '
+        'that package manager, like the other framework adapters, so the '
+        'lock file pins the adapter version. A deploy block init keeps '
+        'rather than generates, such as one you edited, gets no adapter. '
+        'Pass --skip-install to leave package.json alone; init then prints '
+        'the adapter\'s install command. amplify.jsonc always carries the '
+        'full config; '
         '--type only selects which blocks are commented out. No cloud '
         'resources are created; use ``aws amplifygen3 create`` or '
         '``aws amplifygen3 deploy`` for that.'
@@ -1186,8 +1331,10 @@ class LocalInitCommand(LocalBaseCommand):
             'default': False,
             'required': False,
             'help_text': (
-                'Do not install the backend client SDK packages into '
-                'package.json. Applies only with --type fullstack.'
+                'Leave package.json alone: do not install the backend '
+                'client SDK packages (with --type fullstack) or, for a '
+                'Next.js app, the Next.js adapter, whose install command '
+                'init prints instead.'
             ),
         },
     ]

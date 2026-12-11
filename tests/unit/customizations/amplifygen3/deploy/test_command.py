@@ -591,6 +591,8 @@ class TestHappyPathLocalSource(unittest.TestCase):
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stderr', new_callable=StringIO),
+                # The 'y' must not accept a real adapter install.
+                patch.object(DeployCommand, '_offer_adapter_install'),
             ):
                 cmd._deploy(_make_parsed_args(), _make_parsed_globals())
         written = ctx.mock_config_writer.write.call_args.args[0]
@@ -635,6 +637,89 @@ class TestHappyPathLocalSource(unittest.TestCase):
         # arguments, not just that the call happened.
         offer = self._offers_adapter('.amplify')
         offer.assert_called_once_with('astro', '.', False, (5,))
+
+    _NEXTJS_PNPM_BUILD = {
+        'install': 'pnpm install --frozen-lockfile',
+        'build': 'pnpm exec adapter-nextjs',
+        'output_directory': '.amplify',
+    }
+
+    def _pnpm_step_after(self, parsed_args=None, **context):
+        """The patched pnpm_allow_builds_step and what deploy wrote to
+        stderr, after a deploy set up by *context* (see _PatchContext)."""
+        cmd, _ = _make_command()
+        stderr = StringIO()
+        with (
+            _PatchContext(**context),
+            # The 'y' must not accept a real adapter install.
+            patch.object(DeployCommand, '_offer_adapter_install'),
+            patch(
+                'awscli.customizations.amplifygen3.deploy.command'
+                '.pnpm_allow_builds_step',
+                return_value='<pnpm step>\n',
+            ) as step,
+        ):
+            with (
+                patch('builtins.input', return_value='y'),
+                patch('sys.stdout', new_callable=StringIO),
+                patch('sys.stderr', new=stderr),
+            ):
+                cmd._deploy(
+                    parsed_args or _make_parsed_args(), _make_parsed_globals()
+                )
+        return step, stderr.getvalue()
+
+    def test_a_first_deploy_prints_the_pnpm_step_create_prints(self):
+        # Installing the Next.js adapter brings esbuild, whose install
+        # script pnpm 11+ blocks, so a first deploy says what create says.
+        step, written = self._pnpm_step_after(
+            config_file_exists=False,
+            framework_result=('nextjs', (16, 2, 0)),
+            build_config=self._NEXTJS_PNPM_BUILD,
+        )
+        step.assert_called_once_with('nextjs')
+        self.assertIn('<pnpm step>', written)
+
+    def test_a_static_build_still_gets_the_pnpm_step(self):
+        # Not an adapter concern: a framework's own dependencies can need
+        # their install scripts too, which is why create prints it outside
+        # the adapter branch.
+        step, written = self._pnpm_step_after(
+            config_file_exists=False,
+            framework_result=('astro', (5,)),
+            build_config={
+                'install': 'pnpm install --frozen-lockfile',
+                'build': 'pnpm build',
+                'output_directory': 'dist',
+            },
+        )
+        step.assert_called_once_with('astro')
+        self.assertIn('<pnpm step>', written)
+
+    def test_a_configured_deploy_block_is_not_told_again(self):
+        # No detection on this path, so an app already set up does not see
+        # the step on every deploy.
+        step, written = self._pnpm_step_after(
+            config_file_exists=True,
+            config_data={'name': _APP, 'deploy': self._NEXTJS_PNPM_BUILD},
+        )
+        step.assert_not_called()
+        self.assertNotIn('<pnpm step>', written)
+
+    def test_a_prebuilt_deploy_is_not_told(self):
+        # --prebuilt uploads built output: the service runs no install. A
+        # deploy that creates the app still detects the framework, for the
+        # CreateApp build config, so this is the case the check is for.
+        with tempfile.TemporaryDirectory() as site:
+            step, written = self._pnpm_step_after(
+                parsed_args=_make_parsed_args(prebuilt=site),
+                app_exists=False,
+                config_file_exists=False,
+                framework_result=('nextjs', (16, 2, 0)),
+                build_config=self._NEXTJS_PNPM_BUILD,
+            )
+        step.assert_not_called()
+        self.assertNotIn('<pnpm step>', written)
 
     def test_defers_url_announcement_when_not_available_up_front(self):
         # When the up-front summary can't resolve a URL (first deploy),
@@ -991,6 +1076,8 @@ class TestNewAppAutoCreation(unittest.TestCase):
             with (
                 patch('builtins.input', return_value='y'),
                 patch('sys.stdout', new_callable=StringIO),
+                # The 'y' must not accept a real adapter install.
+                patch.object(DeployCommand, '_offer_adapter_install'),
             ):
                 cmd._deploy(_make_parsed_args(), _make_parsed_globals())
         # The detected config is forwarded to CreateApp verbatim.

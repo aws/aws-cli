@@ -297,7 +297,9 @@ class SSOStorageFlow:
             # can be used is only known once the question's check ran, and
             # one that can't keeps the sign-in on files with a note rather
             # than failing it.
-            self._existing = self.sign_in_backend.check_credential(target)
+            self._existing = self.sign_in_backend.check_credential(
+                choice.decision
+            )
         return choice
 
     def plan(self, choice):

@@ -1086,12 +1086,25 @@ class TestAnotherKind:
             sso_login(fake)
         assert str(e.value) == (
             "Profile 'dev' has credential_daemon = sso.acme, which isn't an "
-            'SSO session, so nothing was signed in. Remove credential_daemon '
-            'from the profile, then sign in again.'
+            'SSO session, so nothing was signed in. To use files for it: aws '
+            'configure set credential_storage file --sso-session acme'
         )
         assert bootstraps(fake) == []
         browser.assert_not_called()
         assert read_config(aws_dir) == before
+        # The command it names works: the next sign-in uses files.
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_daemon = sso.acme\n',
+            ACME,
+            'credential_storage = file\n',
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        file_login.assert_called_once()
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert fake.credential('sso.acme').kind == KIND_LOGIN
 
 
 class TestLeftoverCredentialProcess:

@@ -21,6 +21,7 @@ from awscli.customizations.credential_daemon.messages import (
     daemon_down_is_configuration_error,
     mark_created_by_cli,
     required_progress_text,
+    use_files_hint,
 )
 from awscli.customizations.credential_daemon.model import (
     Source,
@@ -225,19 +226,24 @@ def default_authorization_handler():
 class SSOSignIn(CredentialDaemonCommandSupport):
     """Signs an SSO group in through the credential daemon."""
 
-    def check_credential(self, target):
-        """The credential daemon's row for ``target``'s group credential,
+    def check_credential(self, decision):
+        """The credential daemon's row for ``decision``'s group credential,
         or None when it has none. One whose row doesn't hold an SSO session
         is refused before anything is sent: signing in again under it would
         share an aws login session or access keys with every profile in the
         group.
         """
+        target = decision.target
         name = target.peers.credential_name
         with daemon_down_is_configuration_error():
             row = find_credential_row(self.client().list_credentials(), name)
         if row is not None and not is_cli_sso_row(row):
             raise ConfigurationError(
-                another_kind_message(name, target.peers.in_daemon)
+                another_kind_message(
+                    name,
+                    target.peers.in_daemon,
+                    use_files_hint(self.files_command(decision)),
+                )
             )
         return row
 

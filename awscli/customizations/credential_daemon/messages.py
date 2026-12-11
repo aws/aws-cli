@@ -339,23 +339,23 @@ def approval_message(error, until, why=None):
     return f'{why}\n  {instructions}\n{until}'
 
 
-def another_kind_message(name, profiles):
+def another_kind_message(name, profiles, files_hint):
     """Why an SSO sign-in won't sign in under ``name``, a credential that
     holds something other than an SSO session. ``profiles`` are the ones
-    that name it (``credential_daemon = name``)."""
+    that name it (``credential_daemon = name``); ``files_hint`` says how
+    to sign in with files instead (``use_files_hint``)."""
     shown = strip_control_characters(name)
     if profiles:
         # Such as a hand edit that left an aws login credential's name on
         # an SSO profile.
         if len(profiles) == 1:
-            who, has, them = 'Profile', 'has', 'the profile'
+            who, has = 'Profile', 'has'
         else:
-            who, has, them = 'Profiles', 'have', 'them'
+            who, has = 'Profiles', 'have'
         return (
             f'{who} {quoted_names(profiles)} {has} {CREDENTIAL_DAEMON_KEY} '
             f"= {shown}, which isn't an SSO session, so nothing was signed "
-            f'in. Remove {CREDENTIAL_DAEMON_KEY} from {them}, then sign in '
-            'again.'
+            f'in. {files_hint}'
         )
     return (
         f"The credential '{shown}' in the {CREDENTIAL_DAEMON} isn't an SSO "

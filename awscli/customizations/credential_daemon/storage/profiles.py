@@ -283,6 +283,7 @@ def read_target(
         # The session's answer wins, so the profile's own is ignored, with
         # a warning.
         ignored = config.get(CREDENTIAL_STORAGE)
+    group_config = _session_config(session, group)
     return StorageTarget(
         profile=profile_name,
         answer_section=section,
@@ -295,8 +296,8 @@ def read_target(
         session_profiles=session_profiles,
         broken_signer=broken_signer,
         ignored_profile_raw=ignored,
-        extra_scopes=_extra_scopes(session, group),
-        **_session_settings(session, group),
+        extra_scopes=_extra_scopes(group_config),
+        **_session_settings(group_config),
     )
 
 
@@ -306,6 +307,7 @@ def _session_target(session, sso_session, environ):
     group = SessionGroup(sso_session)
     section = group.answer_section(None)
     env_raw, saved_raw, where = raw_setting(session, section, environ)
+    group_config = _session_config(session, group)
     return StorageTarget(
         profile=None,
         answer_section=section,
@@ -315,17 +317,23 @@ def _session_target(session, sso_session, environ):
         own_key=False,
         group=group,
         session_profiles=sso_session_profiles(session.full_config, group),
-        extra_scopes=_extra_scopes(session, group),
-        **_session_settings(session, group),
+        extra_scopes=_extra_scopes(group_config),
+        **_session_settings(group_config),
     )
 
 
-def _session_settings(session, group):
-    # What names the client registration a file sign-in cached, as upstream
-    # reads it.
+def _session_config(session, group):
+    # The group's sso-session section; {} outside a group.
     if group is None:
         return {}
-    config = session.full_config.get('sso_sessions', {}).get(group.name, {})
+    return session.full_config.get('sso_sessions', {}).get(group.name, {})
+
+
+def _session_settings(config):
+    # What names the client registration a file sign-in cached, as upstream
+    # reads it.
+    if not config:
+        return {}
     scopes = config.get('sso_registration_scopes')
     if isinstance(scopes, str):
         scopes = tuple(parse_sso_registration_scopes(scopes))
@@ -342,14 +350,9 @@ def _str_or_none(value):
     return value if isinstance(value, str) else None
 
 
-def _extra_scopes(session, group):
-    if group is None:
-        return ()
-    raw = (
-        session.full_config.get('sso_sessions', {})
-        .get(group.name, {})
-        .get('sso_registration_scopes')
-    )
+def _extra_scopes(config):
+    # The session's sso_registration_scopes beyond sso:account:access.
+    raw = config.get('sso_registration_scopes')
     if not isinstance(raw, str):
         return ()
     return tuple(

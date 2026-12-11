@@ -189,9 +189,6 @@ def move_out(flow, choice, writes):
     """With files, when profiles point at the group's credential: remove
     the pointers in the write, then sign the credential out
     (``MoveToFiles``)."""
-    # For example, credential_storage = file on acme after it was in the
-    # credential daemon: dev and prod drop credential_daemon = sso.acme.
-    #
     # The pointer removals are the plan's last sections, so a write that
     # fails leaves at least one pointer, and the next sign-in moves the
     # session out again. A section an earlier planner added, such as a

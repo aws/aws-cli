@@ -218,7 +218,7 @@ def sso_session_profiles(loaded_config, group):
         pointer = credential_daemon_name(name, loaded_config)
         if pointer.error is not None:
             # Left out: tools refuse the profile with a config error until
-            # it's fixed, such as credential_daemon = my keys.
+            # it's fixed.
             continue
         if not _can_use_group_credential(config):
             continue

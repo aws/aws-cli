@@ -1035,7 +1035,7 @@ class TestErrorAdviceByKind:
     ):
         # The credential daemon stores keys without trying them, so a
         # mistyped pair is first refused here, with STS's message.
-        fake.seed('ci', kind=KIND_IAM_USER)
+        fake.seed('ci', kind=KIND_IAM_USER, tags=CLI_TAGS)
         fake.credential('ci').secrets['access_key_id'] = (
             UNRECOGNIZED_KEY_PREFIX + 'EXAMPLE'
         )
@@ -1044,11 +1044,10 @@ class TestErrorAdviceByKind:
             cli_session(profile='ci').get_credentials()
         assert str(e.value) == (
             "AWS refused the access keys for profile 'ci'. Check the access "
-            'key ID and secret access key. To use files for it, remove '
-            'credential_daemon from the profile, then run aws configure '
-            '--profile ci to enter its keys. Or run aws configure --profile '
-            'NEW-NAME to store them in a new profile. The credential daemon '
-            'said: The security token included in the request is invalid.'
+            'key ID and secret access key. Run aws configure --profile ci to '
+            'enter its keys again. To use an MFA device with them, set '
+            'mfa_serial first. The credential daemon said: The security '
+            'token included in the request is invalid.'
         )
         assert e.value.code == 'PROVIDER_REFUSED'
 
@@ -2453,36 +2452,47 @@ class TestProfileNamesInMessages:
         )
 
     @pytest.mark.parametrize(
-        'source, expected',
+        'source, tags, expected',
         [
             # The list failed, so nothing says the credential holds keys.
             (
                 None,
+                {},
                 "AWS refused the credential for profile 'dev[2K'. Trying "
                 "again won't help until it's fixed.",
             ),
             (
                 'aws_login',
+                {},
                 "AWS refused the credential for profile 'dev[2K'. Trying "
                 "again won't help until it's fixed.",
             ),
             (
                 'aws_iam_user',
+                CLI_TAGS,
                 "AWS refused the access keys for profile 'dev[2K'. Check the "
-                'access key ID and secret access key. To use files for it, '
-                'remove credential_daemon from the profile, then run aws '
-                "configure --profile 'dev[2K' to enter its keys. Or run aws "
+                'access key ID and secret access key. Run aws configure '
+                "--profile 'dev[2K' to enter its keys again. To use an MFA "
+                'device with them, set mfa_serial first.',
+            ),
+            (
+                # Another tool's keys, which aws configure doesn't replace.
+                'aws_iam_user',
+                {},
+                "AWS refused the access keys for profile 'dev[2K'. Check the "
+                'access key ID and secret access key. Store the keys again '
+                "with the tool that stored credential 'dev', or run aws "
                 'configure --profile NEW-NAME to store them in a new profile.',
             ),
         ],
     )
-    def test_refused(self, source, expected):
+    def test_refused(self, source, tags, expected):
         rows = (
             None
             if source is None
             else [
                 CredentialRow.from_wire(
-                    {'credential': 'dev', 'source': source}
+                    {'credential': 'dev', 'source': source, 'tags': tags}
                 )
             ]
         )
@@ -2835,7 +2845,7 @@ class TestCommands(BaseAWSCommandParamsTest):
 
     def test_api_call_with_refused_keys(self):
         # A failed credential fetch exits 255, as for an ended session.
-        self.fake.seed('dev', kind=KIND_IAM_USER)
+        self.fake.seed('dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
         self.fake.credential('dev').secrets['access_key_id'] = (
             UNRECOGNIZED_KEY_PREFIX + 'EXAMPLE'
         )
@@ -2844,7 +2854,8 @@ class TestCommands(BaseAWSCommandParamsTest):
         )
         self.assertIn(
             "AWS refused the access keys for profile 'dev'. Check the access "
-            'key ID and secret access key.',
+            'key ID and secret access key. Run aws configure --profile dev '
+            'to enter its keys again.',
             stderr,
         )
         self.assertNotIn('try again', stderr.lower())

@@ -205,13 +205,14 @@ class _Advice:
         hold, the credential daemon's message is the best guide, so
         botocore's message stands.
         """
-        if self._listed_source()[1] != Source.IAM_USER:
+        row = self._listed_row()[1]
+        if row is None or row.source != Source.IAM_USER:
             return None
         profile = self._shown_profile
         return (
             f"AWS refused the access keys for profile '{profile}'. Check "
             'the access key ID and secret access key. '
-            f'{self._keys_advice()}'
+            f'{sign_in_advice(self._profile_name, row, self._credential_name)}'
         )
 
     def _not_found_advice(self):

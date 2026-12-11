@@ -122,7 +122,12 @@ class ListingMixin:
                 interaction, 'enter_account_id', failure, _ACCOUNT_ID_RE
             )
             role_name = self._entered(
-                interaction, 'enter_role_name', failure, _ROLE_NAME_RE, None
+                interaction,
+                'enter_role_name',
+                failure,
+                _ROLE_NAME_RE,
+                None,
+                account_id=account_id,
             )
             return {'account_id': account_id, 'role_name': role_name}
         accounts = {}
@@ -148,7 +153,11 @@ class ListingMixin:
         if failure is not None:
             self._refuse_token(name, failure)
             role_name = self._entered(
-                interaction, 'enter_role_name', failure, _ROLE_NAME_RE
+                interaction,
+                'enter_role_name',
+                failure,
+                _ROLE_NAME_RE,
+                account_id=account_id,
             )
             return {'account_id': account_id, 'role_name': role_name}
         names = [
@@ -172,8 +181,11 @@ class ListingMixin:
                 remediation=f'creds bootstrap --credential {name}',
             )
 
-    def _entered(self, interaction, step, failure, form, detail=True):
-        fields = {'reason': failure}
+    def _entered(
+        self, interaction, step, failure, form, detail=True, **fields
+    ):
+        # credsd's enter_role_name names the account the role will be in.
+        fields['reason'] = failure
         if detail:
             fields['detail'] = _DETAILS[failure]
         interaction.notify(step, **fields)

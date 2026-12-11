@@ -40,6 +40,10 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     profile_config,
     profiles_naming_in_use,
 )
+from awscli.customizations.credential_daemon.storage.values import (
+    Section,
+    SectionKind,
+)
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.utils import (
     OpenBrowserHandler,
@@ -422,6 +426,33 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
         # Else it was signed out already: nothing to say.
         return 0
 
+    def write_failed_note(self, written):
+        """A note for when the config write failed after ``written``, or None."""
+        if Section(SectionKind.PROFILE, self._profile) not in written:
+            # The profile still names it, so the next sign-in replaces it.
+            return None
+        if self._others_using():
+            return None
+        try:
+            row = find_credential_row(
+                self.client().list_credentials(), self._old_name
+            )
+        except CredentialDaemonError:
+            row = _UNKNOWN_ROW
+        if row is None or (
+            row is not _UNKNOWN_ROW
+            and (is_cli_sso_row(row) or row.source == Source.IAM_USER)
+        ):
+            # Gone, or kept anyway: another SSO session, or access keys.
+            return None
+        note = (
+            f'Credential {_quoted(self._old_name)} is still in the '
+            f'{CREDENTIAL_DAEMON} and no profile uses it.'
+        )
+        if row is not _UNKNOWN_ROW and created_by_cli(row):
+            note += " To sign it out, run 'aws logout --all'."
+        return note
+
     def _others_using(self):
         return profiles_naming_in_use(
             self._session.full_config, self._old_name, exclude={self._profile}
@@ -436,6 +467,10 @@ class _KeptSsoSession:
 
     def __init__(self, tagged):
         self.tagged = tagged
+
+
+# What write_failed_note has when the credential daemon couldn't list.
+_UNKNOWN_ROW = object()
 
 
 def _sign_out_replaced(client, name, seen):

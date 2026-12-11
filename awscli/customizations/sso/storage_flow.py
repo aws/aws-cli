@@ -74,6 +74,7 @@ class SSOWrites:
 
     sections: dict = field(default_factory=dict)
     after: list = field(default_factory=list)
+    # Whether a write failed (``write_failed``).
     failed: bool = False
     # Lines for changes the customer didn't ask for.
     changed: list = field(default_factory=list)
@@ -335,6 +336,10 @@ def move_out(flow, choice, writes):
     )
 
 
+# What a config write that failed raises, for its failure text.
+WRITE_ERRORS = (ConfigurationError, ConfigParseError, OSError)
+
+
 # In order: later planners can update the values earlier ones added.
 PLANNERS = (
     save_answer,
@@ -549,17 +554,31 @@ class SSOStorageFlow:
             for section, values in writes.sections.items():
                 self._write(section, values)
                 written.append(section)
-        except (ConfigurationError, ConfigParseError, OSError) as e:
-            # No step runs: each is for a write that worked.
+        except WRITE_ERRORS as e:
             signed_out = self._sign_out_unnamed(choice, writes, written)
-            uni_print(f'{_write_failed(written, e)}{signed_out}\n', sys.stderr)
-            writes.failed = True
-            return 1
+            return self.write_failed(writes, written, e, signed_out)
         exit_code = 0
         for step in writes.after:
             if step.release():
                 exit_code = 1
         return exit_code
+
+    def write_failed(self, writes, written, error, signed_out=''):
+        """After a write that failed with ``error`` once ``written`` (the
+        sections written, in order): say so, and what's left, with
+        ``signed_out`` (``_sign_out_unnamed``'s sentence). Returns 1."""
+        # No step runs: each one is for a write that worked. The sign-in
+        # itself worked, and signing in again writes what's missing.
+        uni_print(f'{_write_failed(written, error)}{signed_out}\n', sys.stderr)
+        # A step whose trigger the written sections erased says how to
+        # finish its part, since signing in again won't.
+        for step in writes.after:
+            note = getattr(step, 'write_failed_note', None)
+            note = note(written) if note is not None else None
+            if note is not None:
+                uni_print(f'{note}\n', sys.stderr)
+        writes.failed = True
+        return 1
 
     def _sign_out_unnamed(self, choice, writes, written):
         """Sign out a new credential no profile names; return a sentence."""

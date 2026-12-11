@@ -451,7 +451,6 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
         # Set by fail_auth_code_sign_in.
         self._auth_code_failure = None
         self._sso_renewal_failure = None
-        # How IAM Identity Center fails each listing (fail_listing).
         self._listing_failures = {}
         self.next_principal = DEFAULT_PRINCIPAL
         self.iam_user_principal = DEFAULT_IAM_USER_PRINCIPAL

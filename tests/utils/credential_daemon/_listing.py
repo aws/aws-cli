@@ -12,15 +12,12 @@ from tests.utils.credential_daemon._protocol import (
     _require_str,
 )
 
-# How IAM Identity Center fails a listing (fail_listing): it refuses the
-# listing, it can't be reached, or it refuses the access token itself.
 LISTING_REFUSED = 'listing_refused'
 LISTING_UNAVAILABLE = 'listing_unavailable'
 TOKEN_REFUSED = 'token_refused'
 LISTING_FAILURES = (LISTING_REFUSED, LISTING_UNAVAILABLE, TOKEN_REFUSED)
 LISTINGS = ('accounts', 'roles')
 MALFORMED_STEP_ANSWER = 'malformed_step_answer'
-# What Identity Center says with each failure, as the step's detail.
 _DETAILS = {
     LISTING_REFUSED: 'ForbiddenException: No access',
     LISTING_UNAVAILABLE: 'TooManyRequestsException: Rate exceeded',
@@ -33,10 +30,7 @@ _CODES = {
 
 class ListingMixin:
     def fail_listing(self, listing, failure):
-        """Make IAM Identity Center fail every ``listing`` (``accounts`` or
-        ``roles``) with ``failure``, until reset or set to None: in a
-        bootstrap's pickers and in ``credential/accounts`` or
-        ``credential/roles`` alike."""
+        """Make every ``listing`` (``accounts`` or ``roles``) fail."""
         if listing not in LISTINGS:
             raise ValueError(f'Unknown listing: {listing}')
         if failure is not None and failure not in LISTING_FAILURES:
@@ -53,8 +47,7 @@ class ListingMixin:
             return self._listing_failures.get(listing)
 
     def _sso_listing(self, params):
-        """The SSO credential a listing names, signed in, or the error
-        credsd gives: not found, not SSO, or signed out."""
+        """The named SSO credential, or the error credsd gives."""
         name = _require_name(params, 'credential')
         with self._lock:
             credential = self._lookup(name)
@@ -119,10 +112,7 @@ class ListingMixin:
         return {'credential': name, 'account_id': account_id, 'roles': roles}
 
     def _resolve_pair(self, name, interaction):
-        """A new SSO sign-in's account and role when the request names
-        none, as credsd resolves them: the only one there is, else a
-        selection; when Identity Center can't list, an ``enter_*`` step
-        for what's left. A refused access token ends the sign-in."""
+        """Resolve a new sign-in's account and role as credsd does."""
         assigned = self._assigned()
         account_id = None
         failure = self._listing_failure('accounts')
@@ -131,8 +121,6 @@ class ListingMixin:
             account_id = self._entered(
                 interaction, 'enter_account_id', failure, _ACCOUNT_ID_RE
             )
-            # No role listing was tried, so the role's step has no text
-            # from Identity Center.
             role_name = self._entered(
                 interaction, 'enter_role_name', failure, _ROLE_NAME_RE, None
             )
@@ -175,8 +163,6 @@ class ListingMixin:
         return {'account_id': account_id, 'role_name': role_name}
 
     def _refuse_token(self, name, failure):
-        # A refused token stores nothing, and a login can't recover what
-        # wasn't stored, so the remedy is a new bootstrap.
         if failure == TOKEN_REFUSED:
             raise DomainError(
                 'REAUTH_REQUIRED',
@@ -193,7 +179,6 @@ class ListingMixin:
         interaction.notify(step, **fields)
         value = interaction.answer().get('selection')
         if not isinstance(value, str) or not form.fullmatch(value):
-            # One ask: a malformed answer ends the sign-in.
             raise DomainError(
                 'VALIDATION_ERROR',
                 f'the {step} answer is not valid',
@@ -203,8 +188,7 @@ class ListingMixin:
 
 
 def _served(stored):
-    """The pairs a stored SSO credential serves: its pair and its
-    ``allowed_roles``."""
+    """The pairs a stored SSO credential serves."""
     pairs = {(stored.get('account_id'), stored.get('role_name'))}
     for pair in stored.get('allowed_roles') or []:
         pairs.add((pair.get('account_id'), pair.get('role_name')))

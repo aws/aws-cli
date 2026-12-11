@@ -444,7 +444,6 @@ class SignInMixin:
             self._auth_code_step(name, sso_region, port, interaction)
         picked = (settings['account_id'], settings['role_name'])
         if settings['account_id'] is None:
-            # Neither the request nor a stored credential names a pair.
             settings.update(self._resolve_pair(name, interaction))
         with self._lock:
             if self._credentials.get(name) is not before:
@@ -472,7 +471,6 @@ class SignInMixin:
             credential = self._store_session(
                 name, KIND_SSO, None, None, stored, params
             )
-        # The pair the sign-in is stored with, whatever resolved it.
         return {
             'credential': name,
             'account_id': credential.provider['account_id'],

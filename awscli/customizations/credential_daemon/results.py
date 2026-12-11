@@ -7,16 +7,14 @@ from enum import Enum
 
 
 class ClearOutcome(Enum):
-    """How clearing a credential's old copy from the credential daemon
-    went (``CredentialDaemonCommandSupport.clear_old_copy``)."""
+    """How clearing a credential's old copy from the daemon went."""
 
     CLEARED = 'cleared'
     # The credential daemon has no credential of that name.
     NOT_FOUND = 'not-found'
-    # It doesn't run on this platform, such as Windows. Nothing is sent.
+    # It doesn't run on this platform, such as Windows.
     UNSUPPORTED_PLATFORM = 'unsupported-platform'
-    # Nothing is at its socket, such as after an uninstall. Nothing is
-    # sent.
+    # Nothing is at its socket, such as after an uninstall.
     ABSENT = 'absent'
     # The call failed with ``error``.
     FAILED = 'failed'
@@ -31,8 +29,6 @@ Cleared = namedtuple(
 )
 
 
-# What ``CredentialDaemonCommandSupport.sign_out_tagged`` did. ``ok`` is
-# whether nothing was left signed in. ``cleared`` is how many sessions it
-# signed out, or None if the credential daemon couldn't be checked: it may
-# hold sessions. ``left`` names the sessions a failed call left signed in.
+# ``ok``: nothing was left signed in. ``cleared``: sessions signed out, or None
+# if the daemon couldn't be checked. ``left``: sessions a failed call left.
 SweepResult = namedtuple('SweepResult', ['ok', 'cleared', 'left'])

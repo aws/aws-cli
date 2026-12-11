@@ -38,17 +38,13 @@ from botocore.exceptions import (
     CredentialDaemonUnsupportedPlatformError,
 )
 
-# One logger name for the package, as before the split, so --debug
-# output is the same.
 logger = logging.getLogger('botocore.credential_daemon')
 
 
 MAX_MESSAGE_BYTES = 1024 * 1024
-# The longest credential/get reply line the SEP allows, not counting the
-# newline.
+# The longest credential/get reply line, not counting the newline.
 MAX_REPLY_LINE_BYTES = 64000
-# The SEP's defaults: the connect timeout covers connecting, and the call
-# timeout covers the whole call (connecting, sending and reading).
+# The connect timeout covers connecting; the call timeout covers the whole call.
 CONNECT_TIMEOUT = 1
 DEFAULT_TIMEOUT = 5
 
@@ -57,15 +53,7 @@ _READ_SIZE = 64 * 1024
 
 
 class SocketChecks(enum.Enum):
-    """How much a connection checks before anything is sent on it.
-
-    ``FULL``, for every call that sends a secret or starts a sign-in, runs
-    every check, including the code signature check on macOS at every
-    socket. ``PEER``, for the credential provider's credential/get, which
-    sends only a credential's name, runs the socket's folder and owner
-    checks and the peer uid check, but not the code signature check.
-    Neither level turns the checks off.
-    """
+    """How much a connection checks before anything is sent on it."""
 
     FULL = 'full'
     PEER = 'peer'
@@ -76,13 +64,7 @@ _NOT_JSON = object()
 
 
 def probe_socket(path, timeout=CONNECT_TIMEOUT):
-    """Connect to the socket at ``path`` with every check a command that
-    sends secrets runs, and close the connection. Nothing is sent.
-
-    Raises what a call would: ``CredentialDaemonNotRunningError`` if
-    nothing answers, ``CredentialDaemonUntrustedSocketError`` if a check
-    fails.
-    """
+    """Connect to ``path`` with every check, then close without sending."""
     _Connection.open(path, timeout, checks=SocketChecks.FULL).close()
 
 
@@ -93,11 +75,9 @@ class _Connection:
         self._shown_path = shown_path
         self._buffer = b''
         self._next_id = 0
-        # Whether this call already read what was waiting after its
-        # deadline. It does that at most once.
+        # Whether this call already read what was waiting after its deadline.
         self._drained = False
-        # The current call's timeout, for the error message, and its
-        # longest line.
+        # The current call's timeout (for errors) and longest line.
         self._call_timeout = DEFAULT_TIMEOUT
         self._max_line_bytes = MAX_MESSAGE_BYTES
 
@@ -110,8 +90,7 @@ class _Connection:
             )
         if isinstance(path, NoSocketPath):
             raise _no_socket(path)
-        # The path comes from the customer's environment, so it can hold
-        # control characters; never send them to the terminal.
+        # The path can hold control characters from the environment.
         shown = strip_control_characters(path)
         via_home_socket = isinstance(path, HomeSocketPath)
         if via_home_socket:
@@ -119,12 +98,11 @@ class _Connection:
         requested = path
         owner = None
         if len(os.fsencode(path)) < Host.current().sun_path_size():
-            # The resolved path is the one checked and dialed, so its
-            # length is checked below too.
+            # The resolved path is the one dialed, so its length is checked
+            # below too.
             path, owner = check_socket(path)
         if len(os.fsencode(path)) >= Host.current().sun_path_size():
-            # Not shortened, and no other socket is tried. A short link
-            # can point at a long target, which is the path dialed.
+            # A short link can point at a long target, which is the path dialed.
             too_long = shown
             if path != requested:
                 too_long = (
@@ -152,10 +130,7 @@ class _Connection:
                 )
             ) from e
         except OSError as e:
-            # Refused, no access, no such file, or a full listen queue
-            # (EAGAIN): whatever the reason, the SEP counts a failed
-            # connect as the daemon not running, at once. Nothing retries
-            # it; only the refresh backoff calls again.
+            # Whatever the reason, a failed connect counts as not running.
             sock.close()
             raise CredentialDaemonNotRunningError(
                 error_msg=(
@@ -166,23 +141,8 @@ class _Connection:
                     requested, via_home_socket
                 ),
             ) from e
-        # On macOS, FULL checks the code signature at every socket, the
-        # system socket too. For example, a source-built daemon installed as
-        # a system service (/private/var/run/credsd/credsd.sock) is refused,
-        # as an unsigned daemon at a per-user socket is. Why: the signed
-        # release doesn't install a system service, and the root-owned
-        # folder doesn't prove the peer. launchd reports uid 0 for a socket
-        # it makes for a user's own LaunchAgent too, and connecting through
-        # the checked folder (connectat) isn't available on macOS. Source-
-        # built system installs aren't supported for now. PEER never checks
-        # the signature.
-        #
-        # The peer is checked right after connect, on this connection, not
-        # after a system/health reply. While launchd still holds a socket
-        # it's handing to the daemon, the peer is launchd and the
-        # signature check fails; that refusal is kept (fail closed). Reading
-        # the peer after a health reply would need several requests on one
-        # connection.
+        # FULL checks the code signature at every socket on macOS, the system
+        # socket too. PEER never does.
         signature = checks is SocketChecks.FULL and checks_code_signature()
         try:
             check_peer(sock, path, owner, given=requested)
@@ -274,9 +234,8 @@ class _Connection:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             if self._drain_once():
-                # The credential daemon answered while the client waited on the
-                # customer, such as with its own AUTH_TIMEOUT. Send nothing, so
-                # the next read shows that answer.
+                # The daemon answered while the client waited on the customer:
+                # send nothing, so the next read shows it.
                 return
             raise self._call_timed_out()
         self._sock.settimeout(remaining)
@@ -307,10 +266,8 @@ class _Connection:
         try:
             message = json.loads(line)
         except (ValueError, RecursionError):
-            # A deeply nested line raises RecursionError. The decode error
-            # holds the whole line, which can carry secrets, so the protocol
-            # error is raised after this block: it has no __cause__ or
-            # __context__ that reaches the line.
+            # The decode error holds the whole line, which can carry secrets,
+            # so the protocol error is raised outside this block.
             message = _NOT_JSON
         del line
         if message is _NOT_JSON:
@@ -348,12 +305,8 @@ class _Connection:
                 )
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                # The credential daemon may have answered while the client
-                # waited on the customer, such as with its own AUTH_TIMEOUT.
-                # Show that rather than saying the credential daemon didn't
-                # respond.
-                # Only once, so a daemon that keeps sending can't hold the call
-                # open.
+                # Show an answer sent while the client waited on the customer,
+                # once, so a daemon that keeps sending can't hold the call.
                 if self._drain_once():
                     continue
                 raise self._call_timed_out()
@@ -386,15 +339,13 @@ class _Connection:
         )
 
     def _drain_once(self):
-        # After the deadline, reads what the credential daemon already sent,
-        # once.
+        # After the deadline, reads what the daemon already sent, once.
         if self._drained:
             return False
         self._drained = True
         return self._read_waiting()
 
     def _read_waiting(self):
-        # Reads what the credential daemon already sent, without waiting.
         self._sock.settimeout(0)
         try:
             data = self._sock.recv(self._read_size())

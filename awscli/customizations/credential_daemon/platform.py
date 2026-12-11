@@ -1,11 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""What ``aws configure credential-daemon install`` knows about this
-machine: the architectures it has a release for, the machine to pick one
-for, and the environment of a program the CLI runs as the user.
-
-Only standard-library and botocore imports, so the install hint can ask
-whether there's a release without importing the install modules."""
+"""What ``aws configure credential-daemon install`` knows about this machine."""
 
 import os
 import platform
@@ -25,18 +20,14 @@ _SYSCTL = '/usr/sbin/sysctl'
 
 
 def user_child_environ(environ):
-    """``environ`` for a program the CLI runs as the user (macOS): as
-    botocore runs credential_process and the pager, without the bundled
-    Python's LD_LIBRARY_PATH."""
+    """``environ`` for a program the CLI runs as the user, without the bundled LD_LIBRARY_PATH."""
     environ = dict(environ)
     with original_ld_library_path(environ):
         return dict(environ)
 
 
 def host_machine(system):
-    """The machine to pick a release for. On a Mac with Apple silicon it's
-    arm64 even when Python runs under Rosetta, where platform.machine()
-    says x86_64."""
+    """The machine to pick a release for; arm64 on Apple silicon even under Rosetta."""
     machine = platform.machine()
     if system != 'darwin' or machine in MACOS_ARCHITECTURES:
         return machine
@@ -59,16 +50,8 @@ def host_machine(system):
 
 
 def install_supported(system=None, machine=None):
-    """Whether ``install`` has a release for this machine: macOS on arm64,
-    or Linux on x86_64 or arm64.
-
-    It doesn't check what else the release needs from the machine, such
-    as a TPM on Linux: aws-credential-daemon's installer does, and its
-    failure is reported as it says. A check of its own here would have
-    to follow every release's needs, and could refuse a host the
-    installer accepts. Runs at most sysctl (macOS when
-    platform.machine() isn't arm64), and never the network.
-    """
+    """Whether ``install`` has a release for this machine."""
+    # Only the architecture is checked; the installer reports anything else.
     system = system or sys.platform
     machine = machine or host_machine(system)
     if system == 'darwin':

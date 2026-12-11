@@ -11,8 +11,10 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import configparser
+import copy
 import os
 import re
+import shlex
 
 from . import SectionNotFoundError, warn_if_permissive
 
@@ -33,6 +35,8 @@ class OptionsNotRemovedError(Exception):
 
 class ConfigFileWriter:
     SECTION_REGEX = re.compile(r'^\s*\[(?P<header>[^]]+)\]')
+    _CONFIGPARSER_SECTION_REGEX = re.compile(r'\[(?P<header>.+)\]')
+    _TYPED_SECTIONS = ('profile', 'sso-session', 'services')
     OPTION_REGEX = re.compile(
         r'(?P<option>[^:=][^:=]*)'
         r'\s*(?P<vi>[:=])\s*'
@@ -96,6 +100,31 @@ class ConfigFileWriter:
 
         """
         section_name = new_values.pop('__section__', 'default')
+        self._validate_new_values(section_name, new_values)
+        is_new_file = not os.path.isfile(config_filename)
+        if is_new_file:
+            self._create_file(config_filename)
+            contents = []
+        else:
+            with open(config_filename) as f:
+                contents = f.readlines()
+        section_found = self.find_section(contents, section_name) is not None
+        lines = self.render_sections(contents, {section_name: new_values})
+        if section_found and remove_empty_section:
+            self.remove_section_if_empty(lines, section_name)
+        rendered = ''.join(lines)
+        if section_found:
+            with open(config_filename, 'w') as f:
+                f.write(rendered)
+        else:
+            # render_sections() only adds a new section at the end, so
+            # append those lines and leave the rest of the file as it is.
+            with open(config_filename, 'a') as f:
+                f.write(rendered[len(''.join(contents)) :])
+        if check_permissions and not is_new_file:
+            warn_if_permissive(config_filename)
+
+    def _validate_new_values(self, section_name, new_values):
         self._validate_no_newlines_or_carriage_returns(
             section_name,
             'section name'
@@ -128,24 +157,40 @@ class ConfigFileWriter:
                             f"returns are not allowed."
                         )
                     )
-        if not os.path.isfile(config_filename):
-            self._create_file(config_filename)
-            self._write_new_section(section_name, new_values, config_filename)
-            return
-        with open(config_filename) as f:
-            contents = f.readlines()
-        # We can only update a single section at a time so we first need
-        # to find the section in question
-        try:
-            self._update_section_contents(contents, section_name, new_values)
-            if remove_empty_section:
-                self._remove_section_if_empty(contents, section_name)
-            with open(config_filename, 'w') as f:
-                f.write(''.join(contents))
-        except SectionNotFoundError:
-            self._write_new_section(section_name, new_values, config_filename)
-        if check_permissions:
-            warn_if_permissive(config_filename)
+
+    def render_sections(self, lines, edits):
+        """Return ``lines`` with ``edits`` applied.
+
+        ``lines`` is a list of the file's lines as ``readlines()`` returns
+        them, and isn't changed. ``edits`` maps each section name to the
+        values to write to it, in the form ``update_config`` takes,
+        without ``__section__``. A section that isn't found is added at
+        the end. Nothing is read from or written to disk. Raises
+        ValueError for a name or value with a newline in it, as
+        ``update_config`` does.
+        """
+        lines = list(lines)
+        for section_name, new_values in edits.items():
+            self._validate_new_values(section_name, new_values)
+            # The helpers below consume the values as they write them.
+            new_values = copy.deepcopy(new_values)
+            try:
+                self._update_section_contents(lines, section_name, new_values)
+            except SectionNotFoundError:
+                self._append_section(lines, section_name, new_values)
+            # The helpers insert several lines as one string; split them
+            # so the next edit, and the caller, see one line per item.
+            lines = self._split_lines(''.join(lines))
+        return lines
+
+    def _split_lines(self, text):
+        # Split only on "\n", as readlines() does on a file opened in
+        # text mode, not on the other line breaks str.splitlines() uses.
+        lines = [line + '\n' for line in text.split('\n')]
+        lines[-1] = lines[-1][:-1]
+        if not lines[-1]:
+            lines.pop()
+        return lines
 
     def remove_options(
         self,
@@ -176,7 +221,7 @@ class ConfigFileWriter:
             contents, section_name, {name: None for name in names}
         )
         if remove_empty_section:
-            self._remove_section_if_empty(contents, section_name)
+            self.remove_section_if_empty(contents, section_name)
         left = self._options_left(contents, names, section_name)
         if left:
             raise OptionsNotRemovedError(section_name, left=left)
@@ -191,10 +236,9 @@ class ConfigFileWriter:
         # Raises OptionsNotRemovedError when the line edits of
         # _update_section_contents wouldn't remove ``names`` from the
         # section as a config parser reads it.
-        try:
-            start = self._find_section_start(contents, section_name)
-        except SectionNotFoundError:
-            raise OptionsNotRemovedError(section_name) from None
+        start = self.find_section(contents, section_name)
+        if start is None:
+            raise OptionsNotRemovedError(section_name)
         line = contents[start]
         # The header as the parser reads it: up to the last ], so [dev]]
         # is 'dev]', where SECTION_REGEX stops at the first. And an
@@ -276,50 +320,50 @@ class ConfigFileWriter:
         ):
             pass
 
-    def _check_file_needs_newline(self, filename):
-        # check if the last byte is a newline
-        with open(filename, 'rb') as f:
-            # check if the file is empty
-            f.seek(0, os.SEEK_END)
-            if not f.tell():
-                return False
-            f.seek(-1, os.SEEK_END)
-            last = f.read()
-            return last != b'\n'
+    def _append_section(self, lines, section_name, new_values):
+        if lines and not lines[-1].endswith('\n'):
+            lines.append('\n')
+        lines.append(f'[{section_name}]\n')
+        self._insert_new_values(
+            line_number=len(lines) - 1, contents=lines, new_values=new_values
+        )
 
-    def _write_new_section(self, section_name, new_values, config_filename):
-        needs_newline = self._check_file_needs_newline(config_filename)
-        with open(config_filename, 'a') as f:
-            if needs_newline:
-                f.write('\n')
-            f.write(f'[{section_name}]\n')
-            contents = []
-            self._insert_new_values(
-                line_number=0, contents=contents, new_values=new_values
-            )
-            f.write(''.join(contents))
+    def find_section(self, contents, section_name):
+        """Return the index of the header line for ``section_name``.
 
-    def _find_section_start(self, contents, section_name):
+        ``contents`` is a list of the file's lines. When several headers
+        name the section, this is the one botocore reads. Returns None
+        when the section isn't in ``contents``.
+        """
+        typed_section = self._split_typed_section(section_name)
+        section_start = None
         for i in range(len(contents)):
             line = contents[i]
             if line.strip().startswith(('#', ';')):
                 # This is a comment, so we can safely ignore this line.
                 continue
             match = self.SECTION_REGEX.search(line)
-            if match is not None and self._matches_section(
-                match, section_name
-            ):
-                return i
-        raise SectionNotFoundError(section_name)
+            if match is None:
+                continue
+            if typed_section is None:
+                if self._matches_section(match, section_name):
+                    return i
+            elif self._split_header(match, typed_section[0]) == typed_section:
+                # When a file has more than one header for the same
+                # profile, such as [profile "my dev"] and
+                # [profile 'my dev'], botocore uses the last one, so
+                # update that one.
+                section_start = i
+        return section_start
 
     def _update_section_contents(self, contents, section_name, new_values):
         # First, find the line where the section_name is defined.
         # This will be the value of i.
         new_values = new_values.copy()
         # ``contents`` is a list of file line contents.
-        section_start_line_num = self._find_section_start(
-            contents, section_name
-        )
+        section_start_line_num = self.find_section(contents, section_name)
+        if section_start_line_num is None:
+            raise SectionNotFoundError(section_name)
         # If we get here, then we've found the section.  We now need
         # to figure out if we're updating a value or adding a new value.
         # There's 2 cases.  Either we're setting a normal scalar value
@@ -373,8 +417,13 @@ class ConfigFileWriter:
                 new_values=new_values,
             )
 
-    def _remove_section_if_empty(self, contents, section_name):
-        start = self._find_section_start(contents, section_name)
+    def remove_section_if_empty(self, contents, section_name):
+        """In ``contents``, a list of the file's lines as edited, remove
+        ``section_name``'s header if nothing but comments and blank lines
+        is left under it. Comments and blank lines stay where they are,
+        and a comment after the header on its line stays as a line of its
+        own."""
+        start = self.find_section(contents, section_name)
         for entry in contents[start + 1 :]:
             if self.SECTION_REGEX.search(entry) is not None:
                 break
@@ -445,3 +494,44 @@ class ConfigFileWriter:
             )
             return unquoted_match or quoted_match
         return unquoted_match
+
+    def _split_typed_section(self, section_name):
+        # botocore splits the headers of typed sections with shlex, so
+        # [profile "my dev"], [profile 'my dev'] and [profile my\ dev]
+        # all name the profile "my dev". For a section name such as
+        # "profile 'my dev'" from get_section_header(), compare the split
+        # parts instead of the header text so any of those forms match.
+        try:
+            parts = shlex.split(section_name)
+        except ValueError:
+            return None
+        if len(parts) != 2 or parts[0] not in self._TYPED_SECTIONS:
+            return None
+        # Only use the split parts when they name the same section as
+        # the given text. "profile a\b" splits to "ab", a different
+        # profile from the one named a\b, so it keeps the old matching.
+        section_type, name = parts
+        if section_name not in (
+            f'{section_type} {name}',
+            f'{section_type} {shlex.quote(name)}',
+        ):
+            return None
+        return parts
+
+    def _split_header(self, match, section_type):
+        # Match only unindented headers, as before. Read the header the
+        # way configparser does, up to the last "]" on the line, so that
+        # [profile dev]x] is the profile "dev]x", not "dev".
+        if not match.group(0).startswith('['):
+            return None
+        header = self._CONFIGPARSER_SECTION_REGEX.match(
+            match.string.strip()
+        ).group('header')
+        # botocore only reads a header as a typed section if it starts
+        # with the section type.
+        if not header.startswith(section_type):
+            return None
+        try:
+            return shlex.split(header)
+        except ValueError:
+            return None

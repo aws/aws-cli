@@ -79,6 +79,11 @@ from awscli.customizations.credential_daemon.messages import (
     still_there_reason,
     two_sections_reason,
 )
+from awscli.customizations.credential_daemon.plan import (
+    Edit,
+    PlanWriter,
+    Stage,
+)
 from awscli.customizations.credential_daemon.release import (
     Action,
     Expect,
@@ -340,13 +345,9 @@ class TypedKeys(CredentialDaemonCommandSupport):
         # where the keys went, and the command exits 1.
         why, in_files = _not_in_files(facts, typed, keys)
         if why is None:
-            values = {
-                '__section__': _config_section(facts),
-                CREDENTIAL_DAEMON_KEY: None,
-            }
             try:
-                self._writer.update_config(
-                    values, facts.paths[profile_keys.CONFIG_FILE]
+                PlanWriter(facts.paths, writer=self._writer).write(
+                    _unpoint_stage(facts)
                 )
             except OSError as e:
                 # Such as a read-only ~/.aws/config: the profile still uses
@@ -499,12 +500,20 @@ class TypedKeys(CredentialDaemonCommandSupport):
         return None
 
 
-def _config_section(facts):
-    # The profile's section as the config file has it, so a pointer
-    # change lands where the session reads it. For example, the default
-    # profile in [profile default] only: a write to [default] would add a
-    # second section that hides it.
-    return facts.config_section or profile_to_section(facts.profile)
+def _unpoint_stage(facts):
+    # credential_daemon's removal, in the profile's section as the config
+    # file has it, so it lands where the session reads it. For example, the
+    # default profile in [profile default] only: a write to [default] would
+    # add a second section that hides it.
+    return Stage(
+        (
+            Edit(
+                profile_keys.CONFIG_FILE,
+                facts.config_section or profile_to_section(facts.profile),
+                {CREDENTIAL_DAEMON_KEY: None},
+            ),
+        )
+    )
 
 
 def _not_in_files(facts, typed, keys):

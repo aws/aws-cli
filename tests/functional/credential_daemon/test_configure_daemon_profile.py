@@ -18,6 +18,7 @@ from botocore.exceptions import (
 from botocore.session import Session
 
 from awscli.customizations.configure.set import ConfigureSetCommand
+from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.advice import (
     keys_advice,
     sign_in_again_advice,
@@ -27,6 +28,8 @@ from awscli.customizations.credential_daemon.client import (
 )
 from awscli.customizations.credential_daemon.keys import profile_keys
 from awscli.customizations.credential_daemon.names import CLI_TAGS
+from awscli.customizations.credential_daemon.plan import PlanWriter
+from awscli.customizations.credential_daemon.release import Releaser
 from tests import mock
 from tests.functional.credential_daemon.test_configure_existing_profile import (  # noqa: E501
     DEVICE,
@@ -47,13 +50,19 @@ from tests.functional.credential_daemon.test_configure_existing_profile import (
     write,
 )
 from tests.utils.credential_daemon import (
+    ACTIVE,
     DEFAULT_IAM_USER_PRINCIPAL,
     KIND_IAM_USER,
     KIND_LOGIN,
 )
 from tests.utils.credential_daemon.skips import (
-    skip_if_header_ends_at_first_bracket,
     skip_if_root,
+)
+from tests.utils.credential_daemon.writes import (
+    counting,
+    crash_after,
+    crash_points,
+    daemon_rows,
 )
 
 pytestmark = pytest.mark.usefixtures('no_metadata')
@@ -848,25 +857,17 @@ class TestMoveBackToFiles:
         assert read(home, 'credentials') == ''
         assert fake.calls == []
 
-    @pytest.mark.parametrize(
-        'config',
-        [
-            # The session reads the key in any case; the writer doesn't
-            # match it.
+    def test_a_pointer_the_write_leaves_keeps_the_credential(
+        self, fake, home, capsys
+    ):
+        # The session reads the key in any case; the writer doesn't match
+        # it.
+        write(
+            home,
+            'config',
             '[profile dev]\ncredential_storage = file\n'
             'CREDENTIAL_DAEMON = keys.dev\n',
-            # The writer edits the first header it matches.
-            pytest.param(
-                '[profile dev]]\nregion = x\n'
-                '[profile dev]\ncredential_storage = file\n' + POINTER,
-                marks=skip_if_header_ends_at_first_bracket,
-            ),
-        ],
-    )
-    def test_a_pointer_the_write_leaves_keeps_the_credential(
-        self, fake, home, capsys, config
-    ):
-        write(home, 'config', config)
+        )
         run = configure(fake, capsys, **new_pair())
         assert run.rc == 1
         assert run.out == ''
@@ -1034,3 +1035,113 @@ class TestTakenName:
             "'keys.dev'. Use another profile name."
         )
         assert bootstraps(fake) == []
+
+
+# Each step of aws configure that a crash can come after: its own config
+# writes, the writes of the credential daemon's edits, and the release of
+# the credential the profile used before.
+STEPS = (
+    (ConfigFileWriter, 'update_config'),
+    (PlanWriter, 'write'),
+    (Releaser, 'release'),
+)
+
+
+def store_from_files(fake, home):
+    # dev's keys move from ~/.aws/credentials to the credential daemon.
+    write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
+    write(home, 'config', '[profile dev]\nregion = us-west-2\n')
+    return dict(answer=True, **new_pair())
+
+
+def move_back(fake, home):
+    # dev's keys move from the credential daemon to ~/.aws/credentials.
+    fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
+    write(home, 'config', '[profile dev]\n' + POINTER)
+    set_storage_file()
+    return new_pair()
+
+
+def old_keys_stay(state):
+    # The keys were stored and dev pointed at them, so the retry finds
+    # nothing to move: the old keys stay in ~/.aws/credentials, where dev
+    # no longer reads them.
+    (config, _), rows = state
+    return (config, f'[dev]\n{OLD_PAIR}'), rows
+
+
+def pointer_stays(state):
+    # The new keys are in ~/.aws/credentials, and a retry with the same
+    # keys changes nothing: dev still names keys.dev, which stays.
+    (_, credentials), rows = state
+    config = '[profile dev]\n' + POINTER + 'credential_storage = file\n'
+    return (config, credentials), rows + [KEYS_DEV]
+
+
+def old_copy_stays(state):
+    # dev no longer names keys.dev, so the retry has nothing to remove.
+    files, rows = state
+    return files, rows + [KEYS_DEV]
+
+
+KEYS_DEV = ('keys.dev', KIND_IAM_USER, ACTIVE)
+RUNS = {
+    'store': (store_from_files, [1, 1, 0]),
+    'move-back': (move_back, [2, 1, 1]),
+}
+# What a retry after each crash leaves that one run doesn't. The retry
+# reads only the config the crash left, so it can't tell an earlier run
+# stopped part way.
+LEFT = {
+    'store-ConfigFileWriter.update_config-1': old_keys_stay,
+    'move-back-ConfigFileWriter.update_config-1': pointer_stays,
+    'move-back-ConfigFileWriter.update_config-2': pointer_stays,
+    'move-back-PlanWriter.write-1': old_copy_stays,
+}
+
+
+def crash_id(run, point):
+    owner, attribute, n = point
+    return f'{run}-{owner.__name__}.{attribute}-{n}'
+
+
+CRASHES = [
+    pytest.param(run, point, id=crash_id(run, point))
+    for run, (_, counts) in RUNS.items()
+    for point in crash_points(STEPS, counts)
+]
+
+
+class TestCrashThenRetry:
+    """aws configure, stopped after each step, such as by Ctrl-C, then run
+    again."""
+
+    def given(self, fake, home, run):
+        fake.reset()
+        for name in ('config', 'credentials'):
+            write(home, name, '')
+        return RUNS[run][0](fake, home)
+
+    def files(self, home):
+        return read(home, 'config'), read(home, 'credentials')
+
+    @pytest.mark.parametrize('run', RUNS)
+    def test_the_steps_of_a_run(self, fake, home, capsys, run):
+        values = self.given(fake, home, run)
+        with counting(STEPS) as counts:
+            assert configure(fake, capsys, **values).rc == 0
+        assert counts == RUNS[run][1]
+
+    @pytest.mark.parametrize('run, point', CRASHES)
+    def test_a_retry_after_a_crash_ends_as_one_run(
+        self, fake, home, capsys, run, point
+    ):
+        values = self.given(fake, home, run)
+        assert configure(fake, capsys, **values).rc == 0
+        finished = self.files(home), daemon_rows(fake)
+        values = self.given(fake, home, run)
+        with crash_after(*point), pytest.raises(KeyboardInterrupt):
+            configure(fake, capsys, **values)
+        assert configure(fake, capsys, **values).rc == 0
+        left = LEFT.get(crash_id(run, point), lambda state: state)
+        assert (self.files(home), daemon_rows(fake)) == left(finished)

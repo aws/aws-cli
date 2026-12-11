@@ -1,6 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import os
 from dataclasses import replace
 
 import pytest
@@ -11,11 +12,13 @@ from botocore.exceptions import (
 )
 
 from awscli.compat import compat_shell_quote
+from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.command import (
     refuses_redirect_port,
 )
 from awscli.customizations.credential_daemon.model import CredentialRow
 from awscli.customizations.credential_daemon.names import is_cli_sso_row
+from awscli.customizations.credential_daemon.plan import ABSENT
 from awscli.customizations.credential_daemon.release import AfterWrite
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.ask import Choice
@@ -54,6 +57,7 @@ from awscli.customizations.sso.storage_flow import (
     SSOWrites,
 )
 from tests import mock
+from tests.utils.credential_daemon.writes import failing_writes
 
 ACME = SessionGroup('acme')
 ACME_SECTION = Section(SectionKind.SSO_SESSION, 'acme')
@@ -542,10 +546,10 @@ class FakeStorage:
         )
 
 
-def flow(writer=None):
+def flow(writer=None, config_path='/tmp/x/config'):
     session = mock.Mock()
     session.full_config = {'profiles': {}}
-    session.get_config_variable.return_value = '/tmp/x/config'
+    session.get_config_variable.return_value = config_path
     # Never the real ~/.aws caches: a move in deletes files there.
     return SSOStorageFlow(
         session,
@@ -691,72 +695,113 @@ class TestFinish:
         ):
             yield
 
-    def test_writes_each_section_then_runs_the_steps(self):
-        writer = mock.Mock()
+    @pytest.fixture
+    def config(self, tmp_path):
+        return tmp_path / 'config'
+
+    def writes(self, *steps):
+        return SSOWrites(
+            sections={
+                ACME_SECTION: {'credential_storage': 'daemon'},
+                Section(SectionKind.PROFILE, 'dev'): {
+                    'credential_daemon': 'sso.acme'
+                },
+            },
+            after=list(steps),
+        )
+
+    def test_writes_every_section_at_once_then_runs_the_steps(self, config):
         step = mock.Mock()
         step.release.return_value = 0
-        writes = SSOWrites(
-            sections={
-                ACME_SECTION: {'credential_storage': 'daemon'},
-                Section(SectionKind.PROFILE, 'dev'): {
-                    'credential_daemon': 'sso.acme'
-                },
-            },
-            after=[step],
+        f = flow(ConfigFileWriter(), str(config))
+        with mock.patch('os.replace', wraps=os.replace) as replace:
+            assert f.finish(choice(), self.writes(step)) == 0
+        assert replace.call_count == 1
+        assert config.read_text() == (
+            '[sso-session acme]\ncredential_storage = daemon\n'
+            '[profile dev]\ncredential_daemon = sso.acme\n'
         )
-        assert flow(writer).finish(choice(), writes) == 0
-        assert [c[0][0] for c in writer.update_config.call_args_list] == [
-            {
-                '__section__': 'sso-session acme',
-                'credential_storage': 'daemon',
-            },
-            {'__section__': 'profile dev', 'credential_daemon': 'sso.acme'},
-        ]
         step.release.assert_called_once_with()
 
-    def test_a_failed_write_says_what_was_written_and_runs_no_step(
-        self, capsys
+    def test_the_stage_reads_back_the_storage_keys(self, config):
+        writes = self.writes()
+        writes.add(Section(SectionKind.PROFILE, 'ci'), {'region': 'x'})
+        writes.add(
+            Section(SectionKind.PROFILE, 'old'), {'credential_daemon': None}
+        )
+        stage = writes.stage(str(config))
+        assert [(e.header, e.values) for e in stage.edits] == [
+            ('sso-session acme', {'credential_storage': 'daemon'}),
+            ('profile dev', {'credential_daemon': 'sso.acme'}),
+            ('profile ci', {'region': 'x'}),
+            ('profile old', {'credential_daemon': None}),
+        ]
+        assert [(e.section.name, e.key, e.value) for e in stage.expects] == [
+            ('acme', 'credential_storage', 'daemon'),
+            ('dev', 'credential_daemon', 'sso.acme'),
+            ('old', 'credential_daemon', ABSENT),
+        ]
+
+    def test_a_failed_write_writes_nothing_and_runs_no_step(
+        self, config, capsys
     ):
-        writer = mock.Mock()
-        writer.update_config.side_effect = [None, OSError('disk full')]
         step = mock.Mock(spec=AfterWrite)
-        step.write_failed_note.return_value = None
+        f = flow(ConfigFileWriter(), str(config))
+        with failing_writes(OSError('disk full')):
+            assert f.finish(choice(), self.writes(step)) == 1
+        step.release.assert_not_called()
+        assert not config.exists()
+        assert capsys.readouterr().err == (
+            "Signed in, but the config file wasn't updated: disk full. "
+            'Nothing was written. Sign in again to finish.\n'
+        )
+
+    def test_a_write_that_wouldnt_read_back_writes_nothing(
+        self, config, capsys
+    ):
+        # botocore reads Credential_Daemon as credential_daemon, which the
+        # writer doesn't remove: dev would stay on login.dev.
+        original = '[profile dev]\nCredential_Daemon = login.dev\n'
+        config.write_text(original)
+        step = mock.Mock(spec=AfterWrite)
         writes = SSOWrites(
             sections={
-                ACME_SECTION: {'credential_storage': 'daemon'},
                 Section(SectionKind.PROFILE, 'dev'): {
-                    'credential_daemon': 'sso.acme'
+                    'credential_daemon': None
                 },
             },
             after=[step],
         )
-        assert flow(writer).finish(choice(), writes) == 1
+        f = flow(ConfigFileWriter(), str(config))
+        assert f.finish(choice(), writes) == 1
         step.release.assert_not_called()
+        assert config.read_text() == original
         assert capsys.readouterr().err == (
-            "Signed in, but the config file wasn't updated: disk full. "
-            "Written so far: sso-session 'acme'. Sign in again to finish.\n"
+            "Signed in, but the config file wasn't updated: profile 'dev' "
+            "would still have credential_daemon after the edit, so the file "
+            "wasn't changed. Edit that section, then sign in again.\n"
         )
 
-    def test_after_a_failed_write_only_the_storage_line_prints(self):
-        writer = mock.Mock()
-        writer.update_config.side_effect = OSError('disk full')
-        f = flow(writer)
+    def test_after_a_failed_write_only_the_storage_line_prints(self, config):
+        f = flow(ConfigFileWriter(), str(config))
         f.storage.storage_line.return_value = 'stored'
         f.storage.saved_line.return_value = 'saved'
         c = choice(
             broken_signer=('dev', BrokenPointer('my keys', 'bad value'))
         )
         writes = f.plan(c)
-        assert f.finish(c, writes) == 1
+        with failing_writes(OSError('disk full')):
+            assert f.finish(c, writes) == 1
         assert f.summary_lines(c, writes) == (
             ['stored'],
             ["Note: profile 'dev' doesn't use this sign-in: bad value."],
         )
 
-    def test_a_step_that_leaves_something_exits_1(self):
+    def test_a_step_that_leaves_something_exits_1(self, config):
         step = mock.Mock()
         step.release.return_value = 1
-        assert flow().finish(choice(), SSOWrites(after=[step])) == 1
+        f = flow(ConfigFileWriter(), str(config))
+        assert f.finish(choice(), SSOWrites(after=[step])) == 1
 
 
 class TestMovedInLine:

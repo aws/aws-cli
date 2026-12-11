@@ -22,6 +22,7 @@ from awscli.customizations.credential_daemon.keys.typed import (
     Typed,
     TypedKind,
 )
+from awscli.customizations.credential_daemon.plan import Edit, Stage
 from tests import mock
 
 KEY_ID = 'AKIAIOSFODNN7EXAMPLE'
@@ -48,18 +49,34 @@ def writer():
     return mock.Mock()
 
 
+@pytest.fixture(autouse=True)
+def plan_writer():
+    # No test writes a real file: facts() names /home/me/.aws.
+    with mock.patch(
+        'awscli.customizations.credential_daemon.keys.apply.PlanWriter'
+    ) as plan_writer:
+        yield plan_writer
+
+
 class TestStoreThenPoint:
-    def test_a_store_sends_then_points(self, store, writer):
-        applied = store_then_point(
-            store, writer, facts('us-west-2'), Store('keys.dev'), PAIR
-        )
+    def test_a_store_sends_then_points(self, store, writer, plan_writer):
+        f = facts('us-west-2')
+        applied = store_then_point(store, writer, f, Store('keys.dev'), PAIR)
         assert applied == Applied()
         store.store_new.assert_called_once_with(
             'keys.dev', KEY_ID, SECRET, 'us-west-2', None
         )
-        writer.update_config.assert_called_once_with(
-            {'__section__': 'profile dev', 'credential_daemon': 'keys.dev'},
-            '/home/me/.aws/config',
+        plan_writer.assert_called_once_with(f.paths, writer=writer)
+        plan_writer.return_value.write.assert_called_once_with(
+            Stage(
+                (
+                    Edit(
+                        CONFIG_FILE,
+                        'profile dev',
+                        {'credential_daemon': 'keys.dev'},
+                    ),
+                )
+            )
         )
 
     def test_a_store_over_the_clis_keys_replaces(self, store, writer):
@@ -70,7 +87,7 @@ class TestStoreThenPoint:
             'keys.dev', KEY_ID, SECRET, None, None
         )
 
-    def test_a_replace_writes_no_pointer(self, store, writer):
+    def test_a_replace_writes_no_pointer(self, store, writer, plan_writer):
         applied = store_then_point(
             store, writer, facts(), Replace('keys.dev', 'arn:d'), PAIR
         )
@@ -78,7 +95,7 @@ class TestStoreThenPoint:
         store.replace.assert_called_once_with(
             'keys.dev', KEY_ID, SECRET, None, 'arn:d'
         )
-        writer.update_config.assert_not_called()
+        plan_writer.assert_not_called()
 
     def test_a_missing_credential_is_a_new_store(self, store, writer):
         store_then_point(
@@ -87,18 +104,18 @@ class TestStoreThenPoint:
         store.store_new.assert_called_once()
         store.replace.assert_not_called()
 
-    def test_a_failed_store_writes_nothing(self, store, writer):
+    def test_a_failed_store_writes_nothing(self, store, writer, plan_writer):
         failed = StoreFailed('keys.dev')
         store.store_new.side_effect = failed
         applied = store_then_point(
             store, writer, facts(), Store('keys.dev'), PAIR
         )
         assert applied == Applied(Step.STORE, failed)
-        writer.update_config.assert_not_called()
+        plan_writer.assert_not_called()
 
-    def test_a_failed_pointer_write_is_named(self, store, writer):
+    def test_a_failed_pointer_write_is_named(self, store, writer, plan_writer):
         failed = PermissionError('read-only')
-        writer.update_config.side_effect = failed
+        plan_writer.return_value.write.side_effect = failed
         applied = store_then_point(
             store, writer, facts(), Store('keys.dev'), PAIR
         )

@@ -36,7 +36,6 @@ from botocore.utils import get_login_token_cache_directory
 
 from awscli.compat import compat_input
 from awscli.customizations.configure import profile_to_section
-from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.client import (
     DAEMON_UNAVAILABLE_ERRORS,
     daemon_down_is_configuration_error,
@@ -66,6 +65,11 @@ from awscli.customizations.credential_daemon.notices import (
     print_notice,
     warn_ignored_next_to_daemon,
 )
+from awscli.customizations.credential_daemon.plan import (
+    Edit,
+    PlanWriter,
+    Stage,
+)
 from awscli.customizations.credential_daemon.questions import (
     confirm_delete_leftover,
     confirm_session_overwrite,
@@ -90,6 +94,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     expanded_path,
 )
 from awscli.customizations.credential_daemon.storage.snapshot import (
+    CONFIG_FILE,
     ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.values import Storage
@@ -1018,13 +1023,19 @@ class SessionMove(Leaving):
             self.offer_to_delete_leftover(self._profile_name, self._session_id)
 
     def _drop_login_session(self, profile_name):
-        writer = self._config_writer or ConfigFileWriter()
-        writer.update_config(
-            {
-                '__section__': profile_to_section(profile_name),
-                'login_session': None,
-            },
-            expanded_path(self._session, 'config_file'),
+        PlanWriter(
+            {CONFIG_FILE: expanded_path(self._session, 'config_file')},
+            writer=self._config_writer,
+        ).write(
+            Stage(
+                (
+                    Edit(
+                        CONFIG_FILE,
+                        profile_to_section(profile_name),
+                        {'login_session': None},
+                    ),
+                )
+            )
         )
 
     def offer_to_delete_leftover(self, profile_name, session_id):

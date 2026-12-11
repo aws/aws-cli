@@ -16,7 +16,11 @@ import sys
 from botocore.useragent import register_feature_id
 
 from awscli.customizations.configure.writer import ConfigFileWriter
-from awscli.customizations.credential_daemon.storage.values import Storage
+from awscli.customizations.credential_daemon.storage.values import (
+    Section,
+    SectionKind,
+    Storage,
+)
 from awscli.customizations.sso.resolve import resolve_start_url
 from awscli.customizations.sso.storage_flow import SSOStorageFlow
 from awscli.customizations.sso.utils import (
@@ -102,9 +106,25 @@ class LoginCommand(BaseSSOCommand):
                 on_pending_authorization,
             )
         exit_code = 0
-        if choice is not None:
+        region_changed = configured_region != region
+        if choice is None:
+            if region_changed:
+                self._write_sso_region(sso_config, region)
+        else:
+            if region_changed:
+                # In the same write as the sign-in's own, so a write that
+                # fails changes nothing, and under the header botocore
+                # reads, as theirs are: for a legacy profile in [default],
+                # [default], not a new [profile default] that hides it.
+                writes.also.append(
+                    (
+                        self._sso_region_section(sso_config),
+                        {'sso_region': region},
+                    )
+                )
             exit_code = flow.finish(choice, writes)
-        self._after_sign_in(sso_config, configured_region, region, start_url)
+            region_changed = region_changed and not writes.failed
+        self._after_sign_in(region_changed, region, start_url)
         if choice is not None:
             self._print_summary(flow, choice, writes)
         return exit_code
@@ -164,11 +184,11 @@ class LoginCommand(BaseSSOCommand):
             redirect_port=parsed_args.redirect_port,
         )
 
-    def _after_sign_in(self, sso_config, configured_region, region, start_url):
-        """Save a changed SSO region and say the sign-in worked."""
+    def _after_sign_in(self, region_changed, region, start_url):
+        """Say the SSO region changed, if it did, and that the sign-in
+        worked."""
         # Only rewrite sso_region after successful login.
-        if configured_region != region:
-            self._write_sso_region(sso_config, region)
+        if region_changed:
             uni_print(f'SSO region updated to {region}\n')
 
         success_msg = 'Successfully logged into Start URL: %s\n'
@@ -189,3 +209,10 @@ class LoginCommand(BaseSSOCommand):
             {'__section__': section, 'sso_region': new_region},
             config_path,
         )
+
+    def _sso_region_section(self, sso_config):
+        session_name = sso_config.get('session_name')
+        if session_name:
+            return Section(SectionKind.SSO_SESSION, session_name)
+        profile = self._session.get_config_variable('profile') or 'default'
+        return Section(SectionKind.PROFILE, profile)

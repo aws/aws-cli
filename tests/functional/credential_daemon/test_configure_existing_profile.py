@@ -192,6 +192,9 @@ class ReadOnlyWriter(ConfigFileWriter):
     def remove_options(self, names, section_name, config_filename, **kwargs):
         raise PermissionError(13, 'Permission denied')
 
+    def render_sections(self, lines, edits):
+        raise PermissionError(13, 'Permission denied')
+
 
 class NoEditWriter(ConfigFileWriter):
     """A writer whose edits change nothing, so its last check finds the

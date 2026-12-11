@@ -25,7 +25,6 @@ from botocore.exceptions import (
 from botocore.session import Session
 from botocore.utils import sso_registration_cache_key, sso_token_cache_key
 
-from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
@@ -33,6 +32,8 @@ from awscli.customizations.credential_daemon.names import (
     SSO_TAG,
     tagged_credential_name,
 )
+from awscli.customizations.credential_daemon.plan import PlanWriter
+from awscli.customizations.credential_daemon.release import Releaser
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
@@ -65,6 +66,12 @@ from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
 )
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
+from tests.utils.credential_daemon.writes import (
+    counting,
+    crash_after,
+    daemon_rows,
+    failing_writes,
+)
 
 GLOBALS = Namespace(
     region=None, endpoint_url=None, verify_ssl=None, connect_timeout=None
@@ -769,6 +776,81 @@ class TestVanityStartUrl:
         assert 'sso_region = us-west-2' in config
         assert 'SSO region updated to us-west-2' in capsys.readouterr().out
 
+    def vanity_sign_in(self, fake, aws_dir):
+        write_config(
+            aws_dir,
+            DEV,
+            '''
+            [sso-session acme]
+            sso_start_url = https://sso.acme.com
+            sso_region = us-east-1
+            ''',
+        )
+        with mock.patch(
+            f'{LOGIN}.resolve_start_url',
+            return_value=(
+                'https://d-1234567890.portal.us-west-2.app.aws',
+                'us-west-2',
+            ),
+        ):
+            return sso_login(fake, answer=True)
+
+    def test_the_region_is_in_the_sign_ins_one_write(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        with mock.patch('os.replace', wraps=os.replace) as replace:
+            _, rc = self.vanity_sign_in(fake, aws_dir)
+        assert rc == 0
+        assert replace.call_count == 1
+        config = read_config(aws_dir)
+        assert 'credential_storage = daemon' in config
+        assert 'sso_region = us-west-2' in config
+        assert 'SSO region updated to us-west-2' in capsys.readouterr().out
+
+    def test_a_failed_write_keeps_the_old_region(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # The region goes in the same write, so a write that fails leaves
+        # it as it was, and nothing says it was updated.
+        with failing_writes():
+            _, rc = self.vanity_sign_in(fake, aws_dir)
+        assert rc == 1
+        assert 'sso_region = us-east-1' in read_config(aws_dir)
+        captured = capsys.readouterr()
+        assert 'SSO region updated' not in captured.out
+        assert 'Successfully logged into Start URL' in captured.out
+        assert 'Nothing was written. Sign in again to finish.' in captured.err
+
+    def test_a_legacy_default_profiles_region_stays_in_default(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # Under [default], where botocore reads it: a new [profile
+        # default] would hide [default] and its credential_daemon.
+        write_config(
+            aws_dir,
+            '''
+            [default]
+            sso_start_url = https://sso.acme.com
+            sso_region = us-east-1
+            sso_account_id = 111111111111
+            sso_role_name = Dev
+            ''',
+        )
+        with mock.patch(
+            f'{LOGIN}.resolve_start_url',
+            return_value=(
+                'https://d-1234567890.portal.us-west-2.app.aws',
+                'us-west-2',
+            ),
+        ):
+            _, rc = sso_login(fake, args=(), answer=True)
+        assert rc == 0
+        config = read_config(aws_dir)
+        assert '[profile default]' not in config
+        assert 'sso_region = us-west-2' in config
+        assert 'credential_daemon = ' in config
+        assert 'SSO region updated to us-west-2' in capsys.readouterr().out
+
 
 class TestSessionTarget:
     def test_sso_session_lists_and_points_every_profile(
@@ -1122,11 +1204,7 @@ class TestFailedWrite:
         self, fake, aws_dir, browser, file_login, capsys
     ):
         write_config(aws_dir, DEV, PROD, ACME)
-        with mock.patch(
-            'awscli.customizations.configure.writer.ConfigFileWriter.'
-            'update_config',
-            side_effect=OSError('disk full'),
-        ):
+        with failing_writes(OSError('disk full')):
             _, rc = sso_login(fake, answer=True)
         assert rc == 1
         captured = capsys.readouterr()
@@ -1522,9 +1600,9 @@ class TestLegacyGroups:
     def test_a_failed_write_leaves_the_pointer_for_the_next_sign_in(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # Through tok, old's answer and its pointer are in one section,
-        # written after old3's answer: a write that fails on old3 leaves
-        # old's pointer, so the next sign-in moves the group out.
+        # Through tok, old's answer and pointer and old2's answer are one
+        # write: a full disk leaves old's pointer, so the next sign-in
+        # moves the group out.
         fake.seed(LEGACY_NAME, kind=KIND_SSO, principal=None)
         write_config(
             aws_dir,
@@ -1535,25 +1613,11 @@ class TestLegacyGroups:
             OLD2,
             'credential_storage = daemon\n',
         )
-        update = ConfigFileWriter.update_config
-        calls = []
-
-        def fail_second(writer, values, path):
-            calls.append(values['__section__'])
-            if len(calls) == 2:
-                raise OSError('disk full')
-            return update(writer, values, path)
-
-        with mock.patch.object(
-            ConfigFileWriter,
-            'update_config',
-            autospec=True,
-            side_effect=fail_second,
-        ):
+        before = read_config(aws_dir)
+        with failing_writes():
             _, rc = sso_login(fake, args=('--profile', 'tok'), tty=False)
         assert rc == 1
-        assert calls == ['profile old2', 'profile old']
-        assert f'credential_daemon = {LEGACY_NAME}' in read_config(aws_dir)
+        assert read_config(aws_dir) == before
         assert ('credential/logout', {'credential': LEGACY_NAME}) not in (
             fake.calls
         )
@@ -2259,11 +2323,7 @@ class TestMoveOut:
     ):
         with open(aws_dir / 'config', 'a') as f:
             f.write('credential_storage = file\n')
-        with mock.patch(
-            'awscli.customizations.configure.writer.ConfigFileWriter.'
-            'update_config',
-            side_effect=OSError('disk full'),
-        ):
+        with failing_writes(OSError('disk full')):
             _, rc = sso_login(fake)
         assert rc == 1
         assert ('credential/logout', {'credential': 'sso.acme'}) not in (
@@ -2609,11 +2669,7 @@ class TestMoveIn:
         self, fake, aws_dir, browser, files, capsys
     ):
         write_config(aws_dir, DEV, ACME)
-        with mock.patch(
-            'awscli.customizations.configure.writer.ConfigFileWriter.'
-            'update_config',
-            side_effect=OSError('disk full'),
-        ):
+        with failing_writes(OSError('disk full')):
             _, rc = sso_login(fake, answer=True)
         assert rc == 1
         for path in files.values():
@@ -3049,24 +3105,24 @@ class TestReplaceAnotherCredential:
             "'aws logout --all' to sign it out.\n"
         )
 
-    def test_the_profile_is_written_last_so_a_failed_write_retries(
+    def test_a_failed_write_keeps_the_old_credential_for_a_retry(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # dev's section is the write's last, so a write that fails at it
-        # leaves dev naming login.dev, and the next sign-in replaces it.
+        # A write that fails leaves dev naming login.dev, and the next
+        # sign-in replaces it.
         self.seed_login_dev(fake)
         write_config(
             aws_dir, DEV_ON_LOGIN, PROD, ACME, 'credential_storage = daemon\n'
         )
-        _, rc = self.sign_in_with_failing_writer(fake, fail_at=2)
+        before = read_config(aws_dir)
+        with failing_writes():
+            _, rc = sso_login(fake)
         assert rc == 1
         assert fake.credential('login.dev').status == ACTIVE
         err = capsys.readouterr().err
-        assert (
-            "Written so far: profile 'prod'. Sign in again to finish." in err
-        )
+        assert 'Nothing was written. Sign in again to finish.' in err
         assert 'aws logout --all' not in err
-        assert 'credential_daemon = login.dev' in read_config(aws_dir)
+        assert read_config(aws_dir) == before
         _, rc = sso_login(fake)
         assert rc == 0
         assert fake.credential('login.dev').status == NO_SESSION
@@ -3108,95 +3164,6 @@ class TestReplaceAnotherCredential:
             "Profile 'dev' no longer uses credential 'login.dev', but it "
             "wasn't signed out: Storage is locked (INTERNAL).\n"
         )
-
-    @pytest.mark.parametrize(
-        'kind, tags, note',
-        [
-            (
-                KIND_LOGIN,
-                None,
-                "Credential 'login.dev' is still in the credential daemon "
-                "and no profile uses it. To sign it out, run 'aws logout "
-                "--all'.",
-            ),
-            (
-                KIND_LOGIN,
-                {},
-                "Credential 'login.dev' is still in the credential daemon "
-                'and no profile uses it.',
-            ),
-            (KIND_IAM_USER, None, None),
-            (KIND_SSO, None, None),
-        ],
-    )
-    def test_the_note_after_a_write_that_wrote_the_profile(
-        self, fake, aws_dir, kind, tags, note
-    ):
-        # aws configure sso writes the profile itself, before the rest of
-        # the write: if the rest fails, the step never runs.
-        from awscli.customizations.credential_daemon.storage.values import (
-            Section,
-            SectionKind,
-        )
-        from awscli.customizations.sso.credential_daemon import (
-            SignOutReplaced,
-        )
-
-        self.seed_login_dev(fake, kind=kind, tags=tags)
-        write_config(aws_dir, DEV, ACME)
-        session = Session()
-        client = CredentialDaemonClient(
-            socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
-        )
-        step = SignOutReplaced(session, 'dev', 'login.dev', client=client)
-        dev = Section(SectionKind.PROFILE, 'dev')
-        assert step.write_failed_note([dev]) == note
-        assert step.write_failed_note([]) is None
-
-    def test_a_write_that_fails_before_the_profile_says_sign_in_again(
-        self, fake, aws_dir, browser, file_login, capsys
-    ):
-        self.seed_login_dev(fake)
-        write_config(
-            aws_dir, DEV_ON_LOGIN, PROD, ACME, 'credential_storage = daemon\n'
-        )
-        _, rc = self.sign_in_with_failing_writer(fake, fail_at=1)
-        assert rc == 1
-        err = capsys.readouterr().err
-        assert 'Nothing was written. Sign in again to finish.' in err
-        assert "aws logout --all" not in err
-
-    def sign_in_with_failing_writer(self, fake, fail_at):
-        from awscli.customizations.configure.writer import ConfigFileWriter
-
-        real = ConfigFileWriter()
-        calls = []
-
-        def update_config(values, path):
-            calls.append(values['__section__'])
-            if len(calls) == fail_at:
-                raise OSError(28, 'No space left on device')
-            real.update_config(values, path)
-
-        writer = mock.Mock(update_config=update_config)
-        session = Session(profile='dev')
-        client = CredentialDaemonClient(
-            socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
-        )
-        flow = SSOStorageFlow(
-            session,
-            storage=CredentialStorage(
-                session,
-                credential_daemon_client=client,
-                environ={},
-                is_tty=lambda: True,
-                ask=mock.Mock(),
-            ),
-            sign_in=SSOSignIn(session, client=client),
-            config_writer=writer,
-        )
-        rc = LoginCommand(session, storage_flow=flow)([], GLOBALS)
-        return flow, rc
 
 
 OLD_ON_LOGIN = textwrap.dedent(OLD) + 'credential_daemon = login.old\n'
@@ -3494,3 +3461,69 @@ class TestForcedFilesReplaceSavedAnswers:
         ask, rc = sso_login(fake, answer=True)
         assert rc == 0
         ask.assert_called_once_with(REMOVE_POINTER_QUESTION)
+
+
+# Each step of a command that a crash can come after: its config write,
+# then its release of the credential the profile used before.
+STEPS = ((PlanWriter, 'write'), (Releaser, 'release'))
+
+
+class TestCrashThenRetry:
+    """aws sso login --profile dev, replacing login.dev, stopped after each
+    step, such as by Ctrl-C, then run again."""
+
+    def given(self, fake, aws_dir):
+        from awscli.customizations.credential_daemon.names import CLI_TAGS
+
+        fake.reset()
+        fake.seed('login.dev', kind=KIND_LOGIN, tags=CLI_TAGS)
+        write_config(
+            aws_dir, DEV_ON_LOGIN, PROD, ACME, 'credential_storage = daemon\n'
+        )
+
+    def finished(self, fake, aws_dir):
+        self.given(fake, aws_dir)
+        _, rc = sso_login(fake)
+        assert rc == 0
+        return read_config(aws_dir), daemon_rows(fake)
+
+    def test_a_run_writes_once_then_releases_once(
+        self, fake, aws_dir, browser, file_login
+    ):
+        self.given(fake, aws_dir)
+        with counting(STEPS) as counts:
+            sso_login(fake)
+        assert counts == [1, 1]
+
+    def test_a_crash_after_the_write_leaves_the_old_credential_signed_in(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        # The config no longer names login.dev, so the retry has nothing to
+        # replace: login.dev stays signed in until aws logout --all, as
+        # after any sign-out that fails once the config is written.
+        config, rows = self.finished(fake, aws_dir)
+        self.given(fake, aws_dir)
+        with crash_after(PlanWriter, 'write', 1):
+            with pytest.raises(KeyboardInterrupt):
+                sso_login(fake)
+        assert read_config(aws_dir) == config
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert read_config(aws_dir) == config
+        assert daemon_rows(fake) == [
+            (name, kind, ACTIVE if name == 'login.dev' else status)
+            for name, kind, status in rows
+        ]
+
+    def test_a_crash_after_the_release_ends_as_one_run(
+        self, fake, aws_dir, browser, file_login
+    ):
+        config, rows = self.finished(fake, aws_dir)
+        self.given(fake, aws_dir)
+        with crash_after(Releaser, 'release', 1):
+            with pytest.raises(KeyboardInterrupt):
+                sso_login(fake)
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert read_config(aws_dir) == config
+        assert daemon_rows(fake) == rows

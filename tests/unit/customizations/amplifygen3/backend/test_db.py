@@ -325,8 +325,9 @@ class TestWiring(unittest.TestCase):
 
 class TestCloudTarget(unittest.TestCase):
     def _completed(self, stdout='', rc=0, stderr=''):
+        # The clients run without text mode, so their output is bytes.
         return subprocess.CompletedProcess(
-            [], rc, stdout=stdout, stderr=stderr
+            [], rc, stdout=stdout.encode(), stderr=stderr.encode()
         )
 
     def test_run_sql_csv_passes_csv_and_token_in_env(self):
@@ -572,6 +573,108 @@ class TestCloudTarget(unittest.TestCase):
             self.assertEqual(_db.resolve_psql(), '/env/psql')
 
 
+# A dump and a value that hold a lone carriage return and one before a line
+# feed. pg_dump writes a CR in a function body, a view or a default as is.
+_CR_DUMP = (
+    b'CREATE FUNCTION public.cr_fn() RETURNS text\n'
+    b"    LANGUAGE sql\n    AS $$select 'a\rb'$$;\n"
+    b"COMMENT ON FUNCTION public.cr_fn() IS 'one\r\ntwo';\n"
+)
+_CR_VALUE = b'a\rb\r\nc'
+
+
+@skip_if_windows('The stand-in client starts through a #! line.')
+class TestClientOutputKeepsCarriageReturns(unittest.TestCase):
+    """A carriage return psql or pg_dump writes is data, so the cloud target
+    returns it as the client wrote it, run on this machine or in a
+    container."""
+
+    def _targets(self, program, output):
+        """``(where, target)`` for ``program`` on this machine and in a
+        container, each a stand-in that prints ``output``."""
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        host = fake_pg_client.write_fake_output_client(
+            d.name, output, name=program
+        )
+        runtime = fake_pg_client.write_fake_output_client(
+            d.name, output, name='docker'
+        )
+        container = _db.pg_container.ContainerClient(
+            runtime, 'example.com/local@sha256:0', program
+        )
+        return [
+            (where, _db.CloudDbTarget(dict(_CONN), **{program: client}))
+            for where, client in (('host', host), ('container', container))
+        ]
+
+    def _assert_kept(self, program, output, run, expected, what):
+        """``run(target)`` returns ``expected`` when ``program`` prints
+        ``output``, on this machine and in a container."""
+        for where, target in self._targets(program, output):
+            with self.subTest(where):
+                self.assertEqual(
+                    run(target),
+                    expected,
+                    f'{what}, {program} on the {where}: a carriage return '
+                    'came back as a line feed',
+                )
+
+    def test_dump_keeps_carriage_returns(self):
+        self._assert_kept(
+            'pg_dump',
+            _CR_DUMP,
+            lambda target: target.run_pg_dump([]),
+            _CR_DUMP.decode(),
+            'db dump',
+        )
+
+    def test_query_result_keeps_carriage_returns(self):
+        self._assert_kept(
+            'psql',
+            _CR_VALUE,
+            lambda target: target.run_sql_results('select 1')[0]['rows'],
+            [[_CR_VALUE.decode()]],
+            'db query',
+        )
+
+    def test_csv_value_keeps_carriage_returns(self):
+        self._assert_kept(
+            'psql',
+            _CR_VALUE,
+            lambda target: dbexec_core.parse_csv(
+                target.run_sql_csv('select 1')
+            ),
+            [{'value': _CR_VALUE.decode()}],
+            'a --csv run',
+        )
+
+    def test_text_keeps_carriage_returns(self):
+        self._assert_kept(
+            'psql',
+            _CR_VALUE,
+            lambda target: target.run_sql_text('select 1'),
+            _CR_VALUE.decode() + '\n',
+            'a -tAq run',
+        )
+
+    def test_on_windows_only_a_host_clients_line_ends_become_newlines(self):
+        # On Windows a client on this machine writes in text mode: its C
+        # runtime writes each newline as \r\n and a lone \r as is. A client
+        # in a container is Linux's, and the runtime passes its bytes on.
+        written = b'one\r\ntwo\rthree\r\n'
+        expected = {'host': 'one\ntwo\rthree\n', 'container': written.decode()}
+        with patch.object(_db.os, 'linesep', '\r\n'):
+            for where, target in self._targets('pg_dump', written):
+                with self.subTest(where):
+                    self.assertEqual(
+                        target.run_pg_dump([]),
+                        expected[where],
+                        f'pg_dump on the {where} of a Windows machine: a '
+                        'carriage return came back as a line feed',
+                    )
+
+
 class TestClientVersionsInHelp(unittest.TestCase):
     # No command asks for a PostgreSQL client on the host.
     def test_dump_runs_pg_dump_in_the_image_and_a_host_one_must_be_17(self):
@@ -777,10 +880,10 @@ class TestQuery(_LeafCase):
         refused = subprocess.CompletedProcess(
             [],
             1,
-            stdout='',
+            stdout=b'',
             stderr=(
-                'ERROR:  42P01: relation "no_such_table_repro" does not '
-                'exist\nLOCATION:  parserOpenTable, parse_relation.c:1449\n'
+                b'ERROR:  42P01: relation "no_such_table_repro" does not '
+                b'exist\nLOCATION:  parserOpenTable, parse_relation.c:1449\n'
             ),
         )
         with patch.object(_db.subprocess, 'run', return_value=refused):
@@ -803,8 +906,8 @@ class TestQuery(_LeafCase):
         refused = subprocess.CompletedProcess(
             [],
             1,
-            stdout='',
-            stderr='ERROR:  42501: permission denied for table user\n',
+            stdout=b'',
+            stderr=b'ERROR:  42501: permission denied for table user\n',
         )
         with patch.object(_db.subprocess, 'run', return_value=refused):
             rc, _, err = self._run(
@@ -826,9 +929,9 @@ class TestQuery(_LeafCase):
         refused = subprocess.CompletedProcess(
             [],
             1,
-            stdout='',
-            stderr='ERROR:  42501: permission denied to set role '
-            '"authenticated"\n',
+            stdout=b'',
+            stderr=b'ERROR:  42501: permission denied to set role '
+            b'"authenticated"\n',
         )
         with patch.object(_db.subprocess, 'run', return_value=refused):
             rc, _, err = self._run(
@@ -1380,8 +1483,8 @@ class TestQueryWithoutHostPsql(_ImageLeafCase):
                 return subprocess.CompletedProcess(
                     argv,
                     0,
-                    stdout=psql_output.from_csv(argv, 'ok\nyes\n'),
-                    stderr='',
+                    stdout=psql_output.from_csv(argv, 'ok\nyes\n').encode(),
+                    stderr=b'',
                 )
             if argv[1:2] == ['images']:  # the local store has it
                 return subprocess.CompletedProcess(
@@ -1463,7 +1566,7 @@ class TestColdImagePull(_ImageLeafCase):
                 else:
                     out = psql_output.from_csv(argv, 'ok\nyes\n')
                 return subprocess.CompletedProcess(
-                    argv, 0, stdout=out, stderr=''
+                    argv, 0, stdout=out.encode(), stderr=b''
                 )
             # info, login, and `images -q` (nothing in the local store).
             return subprocess.CompletedProcess(argv, 0, stdout='', stderr='')
@@ -1661,8 +1764,9 @@ class TestContainerClient(unittest.TestCase):
         )
 
     def _completed(self, stdout='', rc=0, stderr=''):
+        # The clients run without text mode, so their output is bytes.
         return subprocess.CompletedProcess(
-            [], rc, stdout=stdout, stderr=stderr
+            [], rc, stdout=stdout.encode(), stderr=stderr.encode()
         )
 
     def test_pg_dump_runs_in_the_image_with_english_messages(self):
@@ -2011,7 +2115,9 @@ class TestContainerClient(unittest.TestCase):
         psql = self.client._replace(program='psql')
         target = _db.CloudDbTarget(dict(_CONN), psql=psql, pg_dump=self.client)
         with patch.object(
-            _db.subprocess, 'run', return_value=self._completed('')
+            _db.subprocess,
+            'run',
+            side_effect=lambda *args, **kwargs: self._completed(''),
         ) as run:
             for name, call, inherits in (
                 (
@@ -2367,9 +2473,9 @@ class TestDump(_LeafCase):
         failed = subprocess.CompletedProcess(
             [],
             1,
-            stdout='',
-            stderr='pg_dump: error: no matching tables were found for '
-            'pattern "public.teacher"\n',
+            stdout=b'',
+            stderr=b'pg_dump: error: no matching tables were found for '
+            b'pattern "public.teacher"\n',
         )
         with patch.object(_db.subprocess, 'run', return_value=failed):
             rc, _, err = self._run(
@@ -2395,7 +2501,9 @@ class TestDump(_LeafCase):
         run.assert_not_called()
 
     def _dump_error(self, stderr):
-        failed = subprocess.CompletedProcess([], 1, stdout='', stderr=stderr)
+        failed = subprocess.CompletedProcess(
+            [], 1, stdout=b'', stderr=stderr.encode()
+        )
         with patch.object(_db.subprocess, 'run', return_value=failed):
             rc, _, err = self._run(
                 BackendDbDumpCommand,

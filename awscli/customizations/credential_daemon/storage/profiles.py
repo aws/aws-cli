@@ -4,7 +4,7 @@
 
 import os
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from botocore.configloader import (
     build_profile_map,
@@ -25,9 +25,8 @@ from botocore.exceptions import (
     ConfigNotFound,
     InvalidConfigError,
 )
-from botocore.utils import SSO_ROLE_CONFIG_VARS
-
 from awscli.customizations.credential_daemon.storage.decide import (
+    NO_RULES,
     StorageTarget,
     decide,
 )
@@ -42,55 +41,16 @@ from awscli.customizations.credential_daemon.storage.setting import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
-    SSO_ACCOUNT_ACCESS_SCOPE,
-    Kind,
     Mode,
     Section,
     SectionKind,
-    SessionGroup,
-    SSOSessionProfiles,
-    StartUrlGroup,
     normalize,
-    parse_setting,
 )
 from awscli.customizations.exceptions import ConfigurationError
-from awscli.customizations.utils import parse_sso_registration_scopes
 
 # The forms the credential daemon takes for an account ID and role name.
 ACCOUNT_ID_FORM = re.compile(r'[0-9]{12}')
 ROLE_NAME_FORM = re.compile(r'[A-Za-z0-9+=,.@_-]{1,64}')
-
-
-def answer_section(profile_name, config, kind=Kind.SESSION):
-    """The section holding ``profile_name``'s credential_storage answer."""
-    # aws login and aws configure keys use the profile's own answer, even
-    # on an SSO profile.
-    if kind is Kind.SSO:
-        group = sso_group(config)
-        if group is not None:
-            return group.answer_section(profile_name)
-    return Section(SectionKind.PROFILE, profile_name)
-
-
-def sso_group(config):
-    """The SSO group the profile signs in with, or None."""
-    name = config.get('sso_session')
-    # The group counts even before its section exists. An empty value or a
-    # dict (an indented line after the key) is in no group.
-    if isinstance(name, str) and name.strip() and session_writable(name):
-        return SessionGroup(name)
-    url = config.get('sso_start_url')
-    # Legacy profiles group by the start URL as written: upstream keys the
-    # token file by that string.
-    if 'sso_session' not in config and isinstance(url, str) and url.strip():
-        return StartUrlGroup(url)
-    return None
-
-
-def session_writable(name):
-    """Whether the config writer can find ``[sso-session name]``."""
-    # The writer finds a section by its header up to the first "]".
-    return ']' not in name
 
 
 @dataclass(frozen=True)
@@ -164,116 +124,6 @@ def _sso_profile_config(profile_name, config, loaded_config):
         )
 
 
-def sso_session_profiles(
-    loaded_config,
-    group,
-    signer=None,
-    adds_profile=False,
-    written=None,
-    configured_profile=None,
-):
-    """The ``SSOSessionProfiles`` of ``group``, for a sign-in through ``signer``.
-
-    ``adds_profile``: the command is adding a profile to the group.
-    ``written``: a profile the command writes itself.
-    ``configured_profile``: the profile aws configure sso --profile names.
-    """
-    # A profile that points at the group stores the group's own name; any
-    # other name is another credential.
-    credential_name = group.credential_name()
-    eligible = []
-    in_daemon = []
-    refused_pointed = []
-    signer_replaces = None
-    token_readers = []
-    kept_on_files = []
-    member_storage = []
-    profiles = loaded_config.get('profiles', {})
-    for name, config in profiles.items():
-        if sso_group(config) != group:
-            continue
-        if ']' not in name:
-            # For a legacy group: what each profile says now. Not names the
-            # config writer can't find (below).
-            member_storage.append(
-                (
-                    name,
-                    parse_setting(
-                        config.get(CREDENTIAL_STORAGE),
-                        f'{CREDENTIAL_STORAGE} in '
-                        f'{section_where(Section(SectionKind.PROFILE, name))}',
-                    ),
-                )
-            )
-        if _reads_token(config):
-            # It reads the session's access token itself, whatever its
-            # name and pointer say.
-            token_readers.append(name)
-            continue
-        if ']' in name and name != written:
-            # The config writer can't find a section whose name has "]", so
-            # the profile is left out of the sign-in. Not the profile the
-            # command adds: its pointer goes in the command's own write.
-            if _can_use_group_credential(config) and (
-                CREDENTIAL_DAEMON_KEY not in config
-            ):
-                kept_on_files.append(name)
-            continue
-        pointer = credential_daemon_name(name, loaded_config)
-        if pointer.error is not None:
-            # Left out: tools refuse the profile.
-            continue
-        if not _can_use_group_credential(config):
-            continue
-        if not _has_role_pair(config):
-            # The daemon refuses its pair, so it gets no pointer.
-            if pointer.name == credential_name:
-                refused_pointed.append(name)
-            continue
-        if pointer.name is None:
-            eligible.append(name)
-        elif pointer.name == credential_name:
-            eligible.append(name)
-            in_daemon.append(name)
-        elif name == signer:
-            # The signing profile's own pointer is replaced by the group's
-            # sign-in.
-            eligible.append(name)
-            signer_replaces = pointer.name
-        # Else it keeps its own credential.
-    if configured_profile in eligible:
-        # --profile names a member already, so no profile is added.
-        adds_profile = False
-    return SSOSessionProfiles(
-        eligible=tuple(eligible),
-        in_daemon=tuple(in_daemon),
-        refused_pointed=tuple(refused_pointed),
-        signer_replaces=signer_replaces,
-        token_readers=tuple(token_readers),
-        kept_on_files=tuple(kept_on_files),
-        member_storage=tuple(member_storage),
-        adds_profile=adds_profile,
-        configured_profile=configured_profile,
-    )
-
-
-def _broken_signer(profile_name, loaded_config, written=None):
-    # The signing profile's broken credential_daemon, for a note; not one
-    # the sign-in leaves out by its name.
-    config = loaded_config.get('profiles', {}).get(profile_name, {})
-    left_out = ']' in profile_name and profile_name != written
-    if left_out and not _reads_token(config):
-        return None
-    error = credential_daemon_name(profile_name, loaded_config).error
-    return None if error is None else (profile_name, error)
-
-
-def _reads_token(config):
-    # A profile with role_arn gets its credentials through its source
-    # profile, not the token.
-    return is_sso_profile_without_role(config) and 'role_arn' not in config
-
-
 def config_sections(config, kind, name):
     """The section names in ``config`` that botocore reads as ``name``."""
     key = 'sso_sessions' if kind is SectionKind.SSO_SESSION else 'profiles'
@@ -282,23 +132,6 @@ def config_sections(config, kind, name):
         for section in config
         if name in build_profile_map({section: {}})[key]
     ]
-
-
-def _can_use_group_credential(config):
-    # The rule tools use to read an SSO profile's credentials from the
-    # credential daemon: an account and a role, and no role_arn or
-    # web_identity_token_file.
-    if not all(key in config for key in SSO_ROLE_CONFIG_VARS):
-        return False
-    return not any(
-        key in config for key in ('role_arn', 'web_identity_token_file')
-    )
-
-
-def _has_role_pair(config):
-    return is_role_pair(
-        (config.get('sso_account_id'), config.get('sso_role_name'))
-    )
 
 
 def is_role_pair(pair):
@@ -312,68 +145,16 @@ def is_role_pair(pair):
     )
 
 
-def read_target(
-    session,
-    profile_name,
-    environ=None,
-    mode=Mode(),
-    sso_session=None,
-    adds_profile=False,
-    session_config=None,
-    start_url=None,
-    configured_profile=None,
-):
-    """The ``StorageTarget`` for ``profile_name``'s storage decision.
-
-    ``sso_session`` or ``start_url`` makes the target an SSO group with no
-    signing profile. ``adds_profile``, ``session_config`` and
-    ``configured_profile`` are for aws configure sso.
-    """
-    if sso_session is not None:
-        return _group_target(
-            session,
-            SessionGroup(sso_session),
-            environ,
-            adds_profile,
-            session_config,
-            configured_profile,
-        )
-    if start_url is not None:
-        return _group_target(
-            session,
-            StartUrlGroup(start_url),
-            environ,
-            adds_profile,
-            session_config,
-            configured_profile,
-            answer_profile=profile_name,
-        )
+def read_target(session, profile_name, environ=None):
+    """The ``StorageTarget`` for ``profile_name``'s storage decision, for
+    aws login and aws configure's keys. An SSO sign-in reads its group's
+    target instead (``sso.facts``)."""
+    # aws login and aws configure keys use the profile's own answer, even
+    # on an SSO profile.
     profile_name = profile_or_default(profile_name)
     config = profile_config(session, profile_name)
-    section = answer_section(profile_name, config, mode.kind)
+    section = Section(SectionKind.PROFILE, profile_name)
     env_raw, saved_raw, where = raw_setting(session, section, environ)
-    # Only an SSO sign-in reads the group.
-    group = sso_group(config) if mode.kind is Kind.SSO else None
-    sso_key = None
-    if is_sso_profile_without_role(config) and not (
-        group is not None and 'role_arn' in config
-    ):
-        # A profile with no role keeps its own credentials in files. One
-        # with role_arn follows its session's answer instead.
-        sso_key = _sso_without_role_key(config)
-    session_profiles = None
-    broken_signer = None
-    ignored = None
-    if group is not None:
-        session_profiles = sso_session_profiles(
-            session.full_config, group, profile_name
-        )
-        broken_signer = _broken_signer(profile_name, session.full_config)
-    if section.kind is SectionKind.SSO_SESSION:
-        # The session's answer wins, so the profile's own is ignored, with
-        # a warning.
-        ignored = config.get(CREDENTIAL_STORAGE)
-    group_config = _session_config(session, group, config)
     return StorageTarget(
         profile=profile_name,
         answer_section=section,
@@ -381,14 +162,21 @@ def read_target(
         saved_raw=saved_raw,
         where=where,
         own_key=CREDENTIAL_DAEMON_KEY in config,
-        sso_without_role_key=sso_key,
-        group=group,
-        session_profiles=session_profiles,
-        broken_signer=broken_signer,
-        ignored_profile_raw=ignored,
-        extra_scopes=_extra_scopes(group_config),
-        **_session_settings(group_config),
+        sso_without_role_key=sso_without_role_key(config),
     )
+
+
+def sso_without_role_key(config):
+    """For an SSO profile with no account and no role, which keeps its own
+    credentials in files, the key the reason names (``sso_session`` or
+    ``sso_start_url``); else None."""
+    if not is_sso_profile_without_role(config):
+        return None
+    # [profile ci] with sso_session = acme says "has sso_session", and one
+    # with only sso_start_url says that.
+    if 'sso_session' in config:
+        return 'sso_session'
+    return 'sso_start_url'
 
 
 def new_profile_target(profile_name, environ=None):
@@ -407,156 +195,20 @@ def new_profile_target(profile_name, environ=None):
     )
 
 
-def _group_target(
-    session,
-    group,
-    environ,
-    adds_profile=False,
-    overlay=None,
-    configured_profile=None,
-    **answer,
-):
-    # No profile signs: the sign-in points every profile on the group.
-    config = _session_config(session, group, overlay=overlay)
-    section, raw = _group_answer(session, group, environ, **answer)
-    env, saved_raw, where = raw
-    return StorageTarget(
-        profile=None,
-        answer_section=section,
-        env_raw=env,
-        saved_raw=saved_raw,
-        where=where,
-        own_key=False,
-        group=group,
-        session_profiles=sso_session_profiles(
-            _with_session_settings(session.full_config, group, overlay),
-            group,
-            adds_profile=adds_profile,
-            configured_profile=configured_profile,
-        ),
-        extra_scopes=_extra_scopes(config),
-        **_session_settings(config),
-    )
-
-
-def _group_answer(session, group, environ, answer_profile=None):
-    # A session's answer is its own section's; a legacy group's is on its
-    # profiles, so without a profile only the variable can say.
-    section = group.answer_section(answer_profile)
-    if section.kind is SectionKind.PROFILE and answer_profile is None:
-        return section, (variable_raw(environ), None, '')
-    return section, raw_setting(session, section, environ)
-
-
-def _with_session_settings(loaded_config, group, settings):
-    # Read the session as it will be written, so a profile on a session
-    # not in the file yet isn't refused.
-    if not isinstance(group, SessionGroup) or not settings:
-        return loaded_config
-    sso_sessions = dict(loaded_config.get('sso_sessions', {}))
-    sso_sessions[group.name] = {
-        **sso_sessions.get(group.name, {}),
-        **settings,
-    }
-    return {**loaded_config, 'sso_sessions': sso_sessions}
-
-
-def with_new_profile(target, loaded_config, name, values):
-    """``target`` for the profile ``name`` that the command writes with ``values``."""
-    entered = {
-        key: value
-        for key, value in (
-            ('sso_start_url', target.sso_start_url),
-            ('sso_region', target.sso_region),
-        )
-        if value is not None
-    }
-    overlaid = _with_session_settings(loaded_config, target.group, entered)
-    profiles = dict(overlaid.get('profiles', {}))
-    profiles[name] = {**profiles.get(name, {}), **values}
-    overlaid = {**overlaid, 'profiles': profiles}
-    # A legacy group's answer is written with the profile.
-    return replace(
-        target,
-        profile=name,
-        answer_section=target.group.answer_section(name),
-        session_profiles=sso_session_profiles(
-            overlaid, target.group, signer=name, written=name
-        ),
-        broken_signer=_broken_signer(name, overlaid, written=name),
-    )
-
-
-def _session_config(session, group, profile=None, overlay=None):
-    # The group's settings, with ``overlay`` over them; {} outside a group.
-    if group is None:
-        return {}
-    if isinstance(group, StartUrlGroup):
-        config = {'sso_start_url': group.url}
-        region = (profile or {}).get('sso_region')
-        if region is not None:
-            config['sso_region'] = region
-    else:
-        config = session.full_config.get('sso_sessions', {}).get(
-            group.name, {}
-        )
-    return {**config, **(overlay or {})}
-
-
-def _session_settings(config):
-    # What names the client registration a file sign-in cached, as upstream
-    # reads it.
-    if not config:
-        return {}
-    scopes = config.get('sso_registration_scopes')
-    if isinstance(scopes, str):
-        scopes = tuple(parse_sso_registration_scopes(scopes))
-    elif scopes is not None:
-        scopes = None
-    return {
-        'sso_start_url': _str_or_none(config.get('sso_start_url')),
-        'sso_region': _str_or_none(config.get('sso_region')),
-        'registration_scopes': scopes,
-    }
-
-
-def _str_or_none(value):
-    return value if isinstance(value, str) else None
-
-
-def _extra_scopes(config):
-    # The session's sso_registration_scopes beyond sso:account:access.
-    raw = config.get('sso_registration_scopes')
-    if not isinstance(raw, str):
-        return ()
-    return tuple(
-        scope
-        for scope in parse_sso_registration_scopes(raw)
-        if scope != SSO_ACCOUNT_ACCESS_SCOPE
-    )
-
-
-def _sso_without_role_key(config):
-    # The key the reason names: [profile ci] with sso_session = acme says
-    # "has sso_session", and one with only sso_start_url says that.
-    if 'sso_session' in config:
-        return 'sso_session'
-    return 'sso_start_url'
-
-
 def decide_profile(
     session,
     profile_name,
     environ=None,
     mode=Mode(),
-    sso_session=None,
-    **session_facts,
+    read=read_target,
+    rules=NO_RULES,
+    **read_args,
 ):
-    """The ``Decision`` for ``profile_name`` or ``sso_session``."""
-    target = read_target(
-        session, profile_name, environ, mode, sso_session, **session_facts
-    )
-    return decide(target, mode)
+    """The ``Decision`` for ``profile_name``, with a command kind's
+    ``rules``. ``read`` reads the target, with ``read_args``:
+    ``read_target``, or an SSO sign-in's own reader."""
+    target = read(session, profile_name, environ, **read_args)
+    return decide(target, mode, rules)
 
 
 def credential_daemon_name_in_use(profile_name, loaded_config):

@@ -12,6 +12,7 @@ from awscli.customizations.credential_daemon.messages import (
 )
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.decide import (
+    NO_RULES,
     Decision,
     files_without_setting,
 )
@@ -24,7 +25,6 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
-    Mode,
     SectionKind,
     Source,
     Storage,
@@ -106,18 +106,21 @@ class CredentialStorage:
         self._sso_without_role_printed = False
 
     def decision_for(
-        self, profile_name, mode, sso_session=None, **session_facts
+        self, profile_name, mode, read=read_target, rules=NO_RULES, **facts
     ):
-        """The decision for ``profile_name`` or ``sso_session``, made
-        without asking; a refusal is raised."""
+        """The decision for ``profile_name``, made without asking; a refusal
+        is raised. ``read`` reads the target, with ``facts``, and ``rules``
+        are the command kind's own: an SSO sign-in's are
+        ``sso.facts.read_sso_target`` and ``sso.rules.SSO_RULES``."""
         return raise_if_refused(
             decide_profile(
                 self._session,
                 profile_name,
                 self._environ,
                 mode,
-                sso_session,
-                **session_facts,
+                read,
+                rules,
+                **facts,
             )
         )
 

@@ -179,24 +179,18 @@ def listed_names(names):
 def _sso_question(decision):
     # The question is about the group; every profile on it follows.
     target = decision.target
-    eligible = (
-        target.session_profiles.eligible
-        if target.session_profiles is not None
-        else ()
-    )
+    session_profiles = target.sso.session_profiles
+    eligible = session_profiles.eligible
     count = len(eligible)
     listed = listed_names(eligible) if eligible else ''
-    if (
-        target.session_profiles is not None
-        and target.session_profiles.adds_profile
-    ):
+    if session_profiles.adds_profile:
         # aws configure sso asks before the profile it adds has a name.
         listed = f'{listed} and {_NEW_PROFILE}' if listed else _NEW_PROFILE
         count += 1
     profiles = f' (profiles: {listed})' if listed else ''
     them = {0: 'its profiles', 1: 'this profile'}.get(count, 'these profiles')
     return (
-        f'Store {_shown(target.group.label())}{profiles} in the '
+        f'Store {_shown(target.sso.group.label())}{profiles} in the '
         f'{CREDENTIAL_DAEMON} instead of in ~/.aws?\n'
         f"Tools built on older AWS SDKs won't be able to use {them} (see "
         'docs for a workaround). [Y/n] '
@@ -231,7 +225,7 @@ def answer_label(target):
     section = target.answer_section
     if section.kind is SectionKind.PROFILE:
         return f"profile '{_shown(section.name)}'"
-    return _shown(target.group.label())
+    return _shown(target.sso.group.label())
 
 
 def redirect_port_files_note(port):
@@ -274,17 +268,13 @@ def chose_files(decision):
     """Whether the saved answer or AWS_CREDENTIAL_STORAGE says file."""
     settings = [decision.saved, decision.env]
     target = decision.target
-    group, session_profiles = target.group, target.session_profiles
-    if (
-        group is not None
-        and session_profiles is not None
-        and group.members_hold_answer
-    ):
+    sso = target.sso
+    if sso is not None and sso.group.members_hold_answer:
         # A legacy profile named after the target was read holds its own
         # answer.
         settings.extend(
             setting
-            for name, setting in session_profiles.member_storage
+            for name, setting in sso.session_profiles.member_storage
             if name == target.profile
         )
     return any(setting.says(Storage.FILE) for setting in settings)
@@ -305,13 +295,15 @@ def kept_pointer_warning(profile, credential):
 def ignored_storage_warning(target):
     """The warning that an SSO sign-in ignores the profile's own
     credential_storage, or None."""
-    raw = target.ignored_profile_raw
+    if target.sso is None:
+        return None
+    raw = target.sso.ignored_profile_raw
     if raw is None or _same_value(raw, target.saved_raw):
         return None
     return (
         f"warning: {CREDENTIAL_STORAGE} in profile '{_shown(target.profile)}' "
         'is ignored by aws sso login, because the '
-        f'profile uses {_shown(target.group.label())}.'
+        f'profile uses {_shown(target.sso.group.label())}.'
     )
 
 
@@ -477,7 +469,7 @@ def scopes_note(target, before_sign_in=False):
     """Why an SSO session with extra registration scopes uses files."""
     return (
         f'{_files_note_lead(before_sign_in)}: '
-        f'{_shown(target.group.label())} sets '
+        f'{_shown(target.sso.group.label())} sets '
         f"sso_registration_scopes, which the {CREDENTIAL_DAEMON} doesn't "
         'support.'
     )
@@ -486,10 +478,7 @@ def scopes_note(target, before_sign_in=False):
 def scopes_changed_line(target):
     """The line after a scopes session's saved daemon became file."""
     condition = 'after removing sso_registration_scopes'
-    if (
-        target.session_profiles is not None
-        and target.session_profiles.token_readers
-    ):
+    if target.sso.session_profiles.token_readers:
         # Removing the scopes isn't enough while a profile reads the token.
         condition = f'{condition} and {_token_reader_condition(target)}'
     return (
@@ -501,15 +490,15 @@ def scopes_changed_line(target):
 
 def token_reader_note(target, before_sign_in=False):
     """Why a session whose token a profile reads uses files, or None."""
-    if not target.session_profiles.token_readers:
+    if not target.sso.session_profiles.token_readers:
         # The profile aws configure sso was adding no longer reads the token.
         return None
     # The profile signing in if it is a reader, else the first.
-    readers = target.session_profiles.token_readers
+    readers = target.sso.session_profiles.token_readers
     reader = target.profile if target.profile in readers else readers[0]
     return (
         f"{_files_note_lead(before_sign_in)}: profile '{_shown(reader)}' on "
-        f'{_shown(target.group.label())} reads the SSO token from '
+        f'{_shown(target.sso.group.label())} reads the SSO token from '
         f"~/.aws/sso/cache, which the {CREDENTIAL_DAEMON} doesn't serve."
     )
 
@@ -550,16 +539,12 @@ def _says_daemon(decision):
 
 def _member_saves_daemon(target):
     # For a legacy SSO group, any member's saved daemon.
-    group, session_profiles = target.group, target.session_profiles
-    if (
-        group is None
-        or session_profiles is None
-        or not group.members_hold_answer
-    ):
+    sso = target.sso
+    if sso is None or not sso.group.members_hold_answer:
         return False
     return any(
         setting.says(Storage.DAEMON)
-        for _, setting in session_profiles.member_storage
+        for _, setting in sso.session_profiles.member_storage
     )
 
 
@@ -576,7 +561,7 @@ def saved_line(choice, credentials_file):
 
 def _saved_for(choice):
     # An SSO sign-in's answer is the group's.
-    if choice.target.group is not None:
+    if choice.target.sso is not None:
         return answer_label(choice.target)
     return f"'{_shown(choice.profile)}'"
 

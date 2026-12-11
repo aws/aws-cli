@@ -59,8 +59,8 @@ class MoveToDaemon:
 
     def release(self):
         target = self._target
-        label = _shown(target.group.label())
-        kept = target.session_profiles.kept_on_files
+        label = _shown(target.sso.group.label())
+        kept = target.sso.session_profiles.kept_on_files
         role_files, kept_role_files = self._role_credential_files()
         token = self._sso_cache_files()[-1][1]
         if kept and os.path.lexists(token):
@@ -119,7 +119,7 @@ class MoveToDaemon:
     def has_files(self):
         """Whether a file ``release`` would delete, or the token, is there."""
         files = self._role_credential_files()[0]
-        if self._target.session_profiles.kept_on_files:
+        if self._target.sso.session_profiles.kept_on_files:
             files = files + self._sso_cache_files()[-1:]
         else:
             files = files + self._sso_cache_files()
@@ -130,13 +130,13 @@ class MoveToDaemon:
         # The token is last.
         target = self._target
         files = []
-        if target.sso_start_url and target.sso_region:
-            scopes = target.registration_scopes
+        if target.sso.start_url and target.sso.region:
+            scopes = target.sso.registration_scopes
             key = sso_registration_cache_key(
-                target.sso_start_url,
-                target.sso_region,
+                target.sso.start_url,
+                target.sso.region,
                 None if scopes is None else list(scopes),
-                target.group.session_name,
+                target.sso.group.session_name,
             )
             files.append(
                 (
@@ -147,7 +147,7 @@ class MoveToDaemon:
         files.append(
             (
                 _TOKEN_FILE,
-                sso_cache.token_file(target.group, self._token_dir),
+                sso_cache.token_file(target.sso.group, self._token_dir),
             )
         )
         return files
@@ -159,11 +159,11 @@ class MoveToDaemon:
         profiles = self._session.full_config.get('profiles', {})
         kept = {
             self._role_key(profiles.get(name, {}))
-            for name in target.session_profiles.kept_on_files
+            for name in target.sso.session_profiles.kept_on_files
         }
         files = []
         kept_any = False
-        for name in target.session_profiles.eligible:
+        for name in target.sso.session_profiles.eligible:
             key = self._role_key(profiles.get(name, {}))
             if key is None:
                 continue
@@ -183,8 +183,8 @@ class MoveToDaemon:
         return sso_role_credentials_cache_key(
             account_id,
             role_name,
-            session_name=self._target.group.session_name,
-            start_url=self._target.sso_start_url,
+            session_name=self._target.sso.group.session_name,
+            start_url=self._target.sso.start_url,
         )
 
 
@@ -229,8 +229,8 @@ class MoveToFiles(CredentialDaemonCommandSupport):
 
     def release(self):
         target = self._target
-        label = _shown(target.group.label())
-        name = target.group.credential_name()
+        label = _shown(target.sso.group.label())
+        name = target.sso.group.credential_name()
         others = self._others_using(name)
         if others:
             # Only a credential no other profile uses is signed out.
@@ -282,7 +282,7 @@ class MoveToFiles(CredentialDaemonCommandSupport):
         return 0
 
     def _others_using(self, name):
-        profiles = self._target.session_profiles
+        profiles = self._target.sso.session_profiles
         return profiles_naming_in_use(
             self._session.full_config,
             name,

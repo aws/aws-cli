@@ -71,7 +71,7 @@ def _files_command(session, decision):
     """The command that moves ``decision``'s next sign-in to files, when
     that alone is the way to files, else None."""
     target = decision.target
-    if target.group is not None:
+    if target.sso is not None:
         # An SSO sign-in's answer is its group's, so setting file there
         # moves the whole group to files.
         if decision.source in (Source.SAVED, Source.PROFILE):
@@ -168,10 +168,10 @@ class CredentialDaemonCommandSupport:
         credential_storage or AWS_CREDENTIAL_STORAGE if it says daemon.
         """
         target = decision.target
-        if target.group is not None:
+        if target.sso is not None:
             # The group holds the answer, so the error names it.
             return unavailable_here_error(
-                strip_control_characters(target.group.label()),
+                strip_control_characters(target.sso.group.label()),
                 use_files_hint(self.files_command(decision)),
             )
         subject = profile_subject(target.profile)

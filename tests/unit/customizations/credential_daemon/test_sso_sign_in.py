@@ -31,10 +31,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     Mode,
     Section,
     SectionKind,
-    SessionGroup,
     Source,
-    SSOSessionProfiles,
-    StartUrlGroup,
     Storage,
     parse_setting,
 )
@@ -43,6 +40,12 @@ from awscli.customizations.sso.credential_daemon import (
     CredentialDaemonSSOSignInHandler,
     flow_fields,
     sign_in_failed_message,
+)
+from awscli.customizations.sso.facts import (
+    SessionGroup,
+    SSOFacts,
+    SSOSessionProfiles,
+    StartUrlGroup,
 )
 from awscli.customizations.sso.file_move import MoveToDaemon, MoveToFiles
 from awscli.customizations.sso.storage_flow import (
@@ -302,15 +305,17 @@ def target(
         saved_raw=saved,
         where='sso-session "acme"',
         own_key=False,
-        group=ACME,
-        session_profiles=SSOSessionProfiles(
-            eligible=eligible,
-            in_daemon=in_daemon,
-            token_readers=token_readers,
-            adds_profile=adds_profile,
+        sso=SSOFacts(
+            group=ACME,
+            session_profiles=SSOSessionProfiles(
+                eligible=eligible,
+                in_daemon=in_daemon,
+                token_readers=token_readers,
+                adds_profile=adds_profile,
+            ),
+            broken_signer=broken_signer,
+            ignored_profile_raw=ignored,
         ),
-        broken_signer=broken_signer,
-        ignored_profile_raw=ignored,
     )
 
 
@@ -511,10 +516,11 @@ class TestTokenReaderLines:
         )
 
     def test_the_changed_line_names_a_session_with_a_space_as_is(self):
+        t = target(token_readers=('ci',))
         t = replace(
-            target(token_readers=('ci',)),
+            t,
             answer_section=Section(SectionKind.SSO_SESSION, 'my team'),
-            group=SessionGroup('my team'),
+            sso=replace(t.sso, group=SessionGroup('my team')),
         )
         assert lines.token_reader_changed_line(t) == (
             "Changed credential_storage for sso-session 'my team' to file."

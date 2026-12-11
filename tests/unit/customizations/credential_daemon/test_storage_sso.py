@@ -31,14 +31,14 @@ from awscli.customizations.credential_daemon.storage.values import (
     ConfigSection,
     ConfigSectionKind,
     CredentialLocation,
-    Refusal,
-    RefusalCode,
     SessionGroup,
     SSOSessionProfiles,
     StartUrlGroup,
     StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
+    StorageRefusal,
+    StorageRefusalCode,
     WritePlan,
 )
 from tests import mock
@@ -289,8 +289,8 @@ def test_an_invalid_session_answer_names_the_session(files):
         files, config_text(acme='credential_storage = deamon\n')
     )
     decision = decide_profile(session, 'dev', {}, SSO)
-    assert decision.refusal == Refusal(
-        RefusalCode.INVALID_VALUE,
+    assert decision.refusal == StorageRefusal(
+        StorageRefusalCode.INVALID_VALUE,
         ('deamon', 'credential_storage in sso-session "acme"'),
     )
 

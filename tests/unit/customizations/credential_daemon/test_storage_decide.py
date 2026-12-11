@@ -28,10 +28,10 @@ from awscli.customizations.credential_daemon.storage.values import (
     ConfigSection,
     ConfigSectionKind,
     CredentialLocation,
-    Refusal,
-    RefusalCode,
     StorageContext,
     StorageDecisionSource,
+    StorageRefusal,
+    StorageRefusalCode,
     parse_storage,
 )
 from awscli.customizations.exceptions import (
@@ -68,13 +68,13 @@ class TestParseStorage:
         assert parse_storage(raw, 'X') is storage
 
     def test_an_invalid_value_is_a_refusal(self):
-        assert parse_storage('yes', 'X') == Refusal(
-            RefusalCode.INVALID_VALUE, ('yes', 'X')
+        assert parse_storage('yes', 'X') == StorageRefusal(
+            StorageRefusalCode.INVALID_VALUE, ('yes', 'X')
         )
 
     def test_a_value_that_isnt_one_line_is_a_refusal(self):
-        assert parse_storage({'a': 'b'}, 'X') == Refusal(
-            RefusalCode.NOT_ONE_VALUE, ('X',)
+        assert parse_storage({'a': 'b'}, 'X') == StorageRefusal(
+            StorageRefusalCode.NOT_ONE_VALUE, ('X',)
         )
 
 
@@ -124,15 +124,16 @@ class TestDecide:
         assert decision == Decision(
             t,
             mode,
-            refusal=Refusal(
-                RefusalCode.INVALID_VALUE, ('bogus', 'AWS_CREDENTIAL_STORAGE')
+            refusal=StorageRefusal(
+                StorageRefusalCode.INVALID_VALUE,
+                ('bogus', 'AWS_CREDENTIAL_STORAGE'),
             ),
         )
 
     def test_the_saved_value_names_where_it_is(self):
         decision = decide(target(saved_raw='x'))
-        assert decision.refusal == Refusal(
-            RefusalCode.INVALID_VALUE,
+        assert decision.refusal == StorageRefusal(
+            StorageRefusalCode.INVALID_VALUE,
             ('x', 'credential_storage in profile "dev"'),
         )
 
@@ -140,8 +141,8 @@ class TestDecide:
         decision = decide(
             target(env_raw='daemon', sso_without_role_key='sso_start_url')
         )
-        assert decision.refusal == Refusal(
-            RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+        assert decision.refusal == StorageRefusal(
+            StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
             ('dev', 'sso_start_url', StorageDecisionSource.ENV),
         )
 
@@ -167,8 +168,9 @@ class TestDecide:
                 sso_without_role_key='sso_session',
             )
         )
-        assert decision.refusal == Refusal(
-            RefusalCode.SSO_WITHOUT_ROLE_DAEMON, ('dev', 'sso_session', source)
+        assert decision.refusal == StorageRefusal(
+            StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+            ('dev', 'sso_session', source),
         )
 
 
@@ -177,17 +179,19 @@ class TestRefusalError:
         'refusal, text',
         [
             (
-                Refusal(RefusalCode.INVALID_VALUE, ('y\x1bes', 'X')),
+                StorageRefusal(
+                    StorageRefusalCode.INVALID_VALUE, ('y\x1bes', 'X')
+                ),
                 'Invalid value "yes" for X. Use "daemon" or "file".',
             ),
             (
-                Refusal(RefusalCode.NOT_ONE_VALUE, ('X',)),
+                StorageRefusal(StorageRefusalCode.NOT_ONE_VALUE, ('X',)),
                 'Invalid value for X: it isn\'t a single value. Use '
                 '"daemon" or "file", on the same line as the key.',
             ),
             (
-                Refusal(
-                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+                StorageRefusal(
+                    StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
                     ('ci', 'sso_session', StorageDecisionSource.ENV),
                 ),
                 "Profile 'ci' has sso_session without an account or role, "
@@ -197,8 +201,8 @@ class TestRefusalError:
                 'command again with AWS_CREDENTIAL_STORAGE=file.',
             ),
             (
-                Refusal(
-                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+                StorageRefusal(
+                    StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
                     ('ci', 'sso_session', StorageDecisionSource.SAVED),
                 ),
                 "Profile 'ci' has sso_session without an account or role, "
@@ -212,8 +216,8 @@ class TestRefusalError:
             (
                 # The profile name is quoted for the shell in the command,
                 # with control characters removed everywhere.
-                Refusal(
-                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+                StorageRefusal(
+                    StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
                     ('my c\x1bi', 'sso_session', StorageDecisionSource.SAVED),
                 ),
                 "Profile 'my ci' has sso_session without an account or "

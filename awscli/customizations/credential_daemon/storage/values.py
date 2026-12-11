@@ -219,7 +219,7 @@ class StorageContext:
     source_users: tuple = ()
 
 
-class RefusalCode(Enum):
+class StorageRefusalCode(Enum):
     """Why a storage decision refuses the command."""
 
     # A value that isn't one line, such as an indented line after the key.
@@ -233,25 +233,25 @@ class RefusalCode(Enum):
 
 
 @dataclass(frozen=True)
-class Refusal:
+class StorageRefusal:
     """A refused decision: ``code`` and the facts its message names
     (``messages.refusal_error``)."""
 
-    code: RefusalCode
+    code: StorageRefusalCode
     args: tuple = ()
 
 
 def parse_storage(raw, where):
     """The ``CredentialLocation`` that ``raw``, a value read from ``where``
     (such as ``AWS_CREDENTIAL_STORAGE`` or ``credential_storage in profile
-    "dev"``), names, or a ``Refusal`` if it names none. Case and spaces
+    "dev"``), names, or a ``StorageRefusal`` if it names none. Case and spaces
     around it don't count."""
     if not isinstance(raw, str):
         # An indented line after the key makes the value a dict.
-        return Refusal(RefusalCode.NOT_ONE_VALUE, (where,))
+        return StorageRefusal(StorageRefusalCode.NOT_ONE_VALUE, (where,))
     normalized = normalize(raw)
     if normalized not in (DAEMON, FILE):
-        return Refusal(RefusalCode.INVALID_VALUE, (raw, where))
+        return StorageRefusal(StorageRefusalCode.INVALID_VALUE, (raw, where))
     return CredentialLocation(normalized)
 
 

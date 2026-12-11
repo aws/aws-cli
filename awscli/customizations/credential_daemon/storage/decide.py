@@ -11,11 +11,11 @@ from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE_ENV_VAR,
     ConfigSection,
     CredentialLocation,
-    Refusal,
-    RefusalCode,
     StorageContext,
     StorageDecisionSource,
     StorageQuestionKind,
+    StorageRefusal,
+    StorageRefusalCode,
     parse_storage,
 )
 
@@ -99,7 +99,7 @@ def decide(target, mode=StorageContext()):
     env = saved = None
     if target.env_raw is not None:
         env = parse_storage(target.env_raw, CREDENTIAL_STORAGE_ENV_VAR)
-        if isinstance(env, Refusal):
+        if isinstance(env, StorageRefusal):
             return _refused(target, mode, env)
     elif target.saved_raw is not None:
         # A set variable wins, so the setting is read only without one. An
@@ -142,7 +142,7 @@ def decide(target, mode=StorageContext()):
         # Not credential_storage for an SSO sign-in: that answer is the
         # whole SSO group's.
         own_saved = saved if mode.kind is not StorageQuestionKind.SSO else None
-        if isinstance(own_saved, Refusal):
+        if isinstance(own_saved, StorageRefusal):
             return _refused(target, mode, own_saved)
         if CredentialLocation.DAEMON in (env, own_saved):
             # The refusal names what said daemon, so its way out fits:
@@ -157,8 +157,8 @@ def decide(target, mode=StorageContext()):
             return _refused(
                 target,
                 mode,
-                Refusal(
-                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+                StorageRefusal(
+                    StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
                     (target.profile, target.sso_without_role_key, source),
                 ),
             )
@@ -177,7 +177,7 @@ def decide(target, mode=StorageContext()):
         )
     if env is not None:
         return Decision(target, mode, env, StorageDecisionSource.ENV)
-    if isinstance(saved, Refusal):
+    if isinstance(saved, StorageRefusal):
         return _refused(target, mode, saved)
     if saved is not None:
         return Decision(target, mode, saved, StorageDecisionSource.SAVED)

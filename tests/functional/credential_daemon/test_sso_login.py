@@ -846,7 +846,7 @@ class TestSessionTarget:
         )
 
 
-class TestPeers:
+class TestSessionProfiles:
     def test_a_role_arn_profile_follows_the_session_and_gets_no_pointer(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -1010,14 +1010,14 @@ class TestSectionsAsWritten:
         'header, name',
         [('[profile "my p"]', 'my p'), ('[profile default]', 'default')],
     )
-    def test_a_peer_is_pointed_in_place(
+    def test_a_session_profile_is_pointed_in_place(
         self, fake, aws_dir, browser, file_login, header, name
     ):
-        peer = (
+        other = (
             f'{header}\nsso_session = acme\n'
             'sso_account_id = 222222222222\nsso_role_name = Admin\n'
         )
-        write_config(aws_dir, DEV, peer, ACME)
+        write_config(aws_dir, DEV, other, ACME)
         _, rc = sso_login(fake, answer=True)
         assert rc == 0
         config = read_config(aws_dir)
@@ -1934,7 +1934,7 @@ class TestMoveOut:
         assert 'credential_daemon' not in read_config(aws_dir)
 
 
-class TestNoPeers:
+class TestNoSessionProfiles:
     def test_a_session_no_profile_could_use_isnt_asked(
         self, fake, aws_dir, file_login, capsys
     ):

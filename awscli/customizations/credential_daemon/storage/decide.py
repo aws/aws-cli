@@ -44,8 +44,8 @@ class StorageTarget:
     # For an SSO sign-in, the SSO group the profile signs in with
     # (values.SSOGroup); else None.
     group: object = None
-    # The profiles in that group (values.SSOPeers), or None.
-    peers: object = None
+    # The profiles in that group (values.SSOSessionProfiles), or None.
+    session_profiles: object = None
     # For an SSO sign-in, (profile, profiles.BrokenPointer) when tools
     # refuse the signing profile's credential_daemon; else None.
     broken_signer: object = None
@@ -157,8 +157,8 @@ def decide(target, mode=Mode()):
         return Decision(target, mode, Storage.FILE, Source.SCOPES)
     if (
         mode.kind is Kind.SSO
-        and target.peers is not None
-        and target.peers.token_readers
+        and target.session_profiles is not None
+        and target.session_profiles.token_readers
     ):
         # A session that a profile reads the access token of signs in with
         # files, exit 0, whatever the variable or its saved answer says.
@@ -178,8 +178,8 @@ def decide(target, mode=Mode()):
         return Decision(target, mode, saved, Source.SAVED)
     if (
         mode.kind is Kind.SSO
-        and target.peers is not None
-        and not target.peers.eligible
+        and target.session_profiles is not None
+        and not target.session_profiles.eligible
     ):
         # With no answer, a group where no profile could read the group's
         # credential from the credential daemon signs in with files, and
@@ -187,7 +187,7 @@ def decide(target, mode=Mode()):
         # example, [sso-session acme] whose only profile, admin, has
         # role_arn. A saved or variable answer wins above: a profile added
         # later is pointed at its next sign-in.
-        return Decision(target, mode, Storage.FILE, Source.NO_PEERS)
+        return Decision(target, mode, Storage.FILE, Source.NO_SESSION_PROFILES)
     # With no answer, an SSO group whose profiles already read its
     # credential from the credential daemon signs in there, without
     # asking:
@@ -199,8 +199,8 @@ def decide(target, mode=Mode()):
     # nobody signs in any more.
     if (
         mode.kind is Kind.SSO
-        and target.peers is not None
-        and target.peers.in_daemon
+        and target.session_profiles is not None
+        and target.session_profiles.in_daemon
     ):
         return Decision(target, mode, Storage.DAEMON, Source.PROFILE)
     # With nothing set, a profile that already names a credential stores

@@ -175,7 +175,11 @@ def _sso_question(decision):
     # The question is about the group, not the profile signing in: the
     # answer is saved on the session and every profile on it follows.
     target = decision.target
-    eligible = target.peers.eligible if target.peers is not None else ()
+    eligible = (
+        target.session_profiles.eligible
+        if target.session_profiles is not None
+        else ()
+    )
     profiles = f' (profiles: {listed_names(eligible)})' if eligible else ''
     them = {0: 'its profiles', 1: 'this profile'}.get(
         len(eligible), 'these profiles'
@@ -326,7 +330,7 @@ def storage_line(choice, in_terminal, socket_present):
         Source.SSO_WITHOUT_ROLE,
         # Nothing to say: no profile on the session could use the
         # credential daemon.
-        Source.NO_PEERS,
+        Source.NO_SESSION_PROFILES,
     ):
         return None
     plaintext = 'Credentials are stored in ~/.aws, in plaintext.'
@@ -400,7 +404,10 @@ def scopes_changed_line(target):
     """The line after a scopes session's saved daemon was changed to
     file."""
     condition = 'after removing sso_registration_scopes'
-    if target.peers is not None and target.peers.token_readers:
+    if (
+        target.session_profiles is not None
+        and target.session_profiles.token_readers
+    ):
         # Removing the scopes isn't enough while a profile such as ci
         # reads the session's token: the next sign-in would use files and
         # change the answer back. So the line says both.
@@ -415,7 +422,7 @@ def scopes_changed_line(target):
 def token_reader_note(target):
     """Why an SSO session that a profile reads the access token of
     signed in with files: it names the first such profile."""
-    reader = target.peers.token_readers[0]
+    reader = target.session_profiles.token_readers[0]
     return (
         f"Signed in with files: profile '{_shown(reader)}' on "
         f'{_shown(target.group.label())} reads the SSO token from '

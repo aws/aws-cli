@@ -53,7 +53,7 @@ class Source(Enum):
     TOKEN_READER = 'token-reader'
     # Files, not asked: no profile in the SSO group could read the group's
     # credential from the credential daemon.
-    NO_PEERS = 'no-peers'
+    NO_SESSION_PROFILES = 'no-session-profiles'
 
 
 class Kind(Enum):
@@ -126,9 +126,9 @@ class SessionGroup(SSOGroup):
 
 
 @dataclass(frozen=True)
-class SSOPeers:
-    """The profiles in an SSO group (``profiles.sso_peers``). Profile
-    names are in config file order."""
+class SSOSessionProfiles:
+    """The profiles in an SSO group (``profiles.sso_session_profiles``).
+    Profile names are in config file order."""
 
     # The profiles the group's credential is for: each names it when the
     # group is in the credential daemon.

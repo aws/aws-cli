@@ -142,7 +142,7 @@ def point_profiles(flow, choice, writes):
     stay."""
     if choice.storage is not Storage.DAEMON:
         return None
-    peers = choice.target.peers
+    session_profiles = choice.target.session_profiles
     name = choice.target.group.credential_name()
     # Each eligible profile, already pointed or not: one with the name
     # already gets no write. A profile that names another credential, such
@@ -150,9 +150,9 @@ def point_profiles(flow, choice, writes):
     # prod on sso_session = acme, both get credential_daemon = sso.acme.
     # A profile added later is pointed at the next sign-in, so a write that
     # failed is finished by the next one.
-    pointed = list(peers.in_daemon)
-    for profile in peers.eligible:
-        if profile in peers.in_daemon:
+    pointed = list(session_profiles.in_daemon)
+    for profile in session_profiles.eligible:
+        if profile in session_profiles.in_daemon:
             continue
         writes.add(
             Section(SectionKind.PROFILE, profile),
@@ -201,8 +201,8 @@ def move_out(flow, choice, writes):
     # session out again. A section an earlier planner added, such as a
     # profile's own credential_storage, moves to the end with its pointer.
     target = choice.target
-    peers = target.peers
-    if choice.storage is not Storage.FILE or not peers.in_daemon:
+    session_profiles = target.session_profiles
+    if choice.storage is not Storage.FILE or not session_profiles.in_daemon:
         return None
     if choice.source is Source.SSO_WITHOUT_ROLE:
         # aws sso login --profile ci, where ci has only sso_session = acme:
@@ -210,7 +210,7 @@ def move_out(flow, choice, writes):
         # credential_daemon = sso.acme. The next sign-in through dev
         # changes the answer and moves acme out.
         return None
-    for profile in peers.in_daemon:
+    for profile in session_profiles.in_daemon:
         section = Section(SectionKind.PROFILE, profile)
         writes.add(section, {CREDENTIAL_DAEMON_KEY: None})
         writes.sections[section] = writes.sections.pop(section)
@@ -355,7 +355,7 @@ class SSOStorageFlow:
         if self._existing is not None and self._existing.signed_in:
             return ''
         name = choice.target.group.credential_name()
-        named = set(choice.target.peers.in_daemon) | {
+        named = set(choice.target.session_profiles.in_daemon) | {
             section.name
             for section in written
             if section.kind is SectionKind.PROFILE

@@ -246,20 +246,21 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             raise ConfigurationError(
                 another_kind_message(
                     name,
-                    target.peers.in_daemon,
+                    target.session_profiles.in_daemon,
                     use_files_hint(files_command),
                 )
             )
         return row
 
-    def allowed_roles(self, peers):
+    def allowed_roles(self, session_profiles):
         """The account and role pairs the credential allows: every distinct
-        ``sso_account_id`` and ``sso_role_name`` of ``peers.eligible``,
-        sorted, as ``allowed_roles`` entries. ``[]`` when none has one."""
+        ``sso_account_id`` and ``sso_role_name`` of
+        ``session_profiles.eligible``, sorted, as ``allowed_roles``
+        entries. ``[]`` when none has one."""
         # The list says what ~/.aws/config holds, so a pair a profile no
         # longer uses is dropped at the next sign-in. Left out, the
         # credential daemon would keep the stored list.
-        pairs = {pair for pair in self._pairs(peers.eligible)}
+        pairs = {pair for pair in self._pairs(session_profiles.eligible)}
         return [
             {'account_id': account_id, 'role_name': role_name}
             for account_id, role_name in sorted(pairs)
@@ -291,7 +292,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             'type': Source.SSO.value,
             'start_url': start_url,
             'sso_region': sso_region,
-            'allowed_roles': self.allowed_roles(target.peers),
+            'allowed_roles': self.allowed_roles(target.session_profiles),
         }
         provider.update(flow_fields(use_device_code, redirect_port))
         if existing is None:
@@ -334,7 +335,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         return dict(result, name=name)
 
     def _first_pair(self, target):
-        names = list(target.peers.eligible)
+        names = list(target.session_profiles.eligible)
         if target.profile in names:
             names.remove(target.profile)
             names.insert(0, target.profile)

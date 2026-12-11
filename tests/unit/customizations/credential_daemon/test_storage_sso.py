@@ -18,7 +18,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     read_target,
     refuse_shadowed_sections,
     sso_group,
-    sso_peers,
+    sso_session_profiles,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     Kind,
@@ -29,7 +29,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     SessionGroup,
     Source,
-    SSOPeers,
+    SSOSessionProfiles,
     Storage,
     WritePlan,
 )
@@ -227,7 +227,7 @@ SSO_DECISIONS = [
         'credential_daemon = login.dev\n',
         '',
         {},
-        (Storage.FILE, Source.NO_PEERS),
+        (Storage.FILE, Source.NO_SESSION_PROFILES),
         id='a profile that names another credential is no reader',
     ),
     pytest.param(
@@ -296,7 +296,7 @@ def test_a_role_arn_signer_follows_the_session(files):
         Storage.DAEMON,
         Source.SAVED,
     )
-    assert decision.target.peers.eligible == ('dev',)
+    assert decision.target.session_profiles.eligible == ('dev',)
 
 
 # The session's answer is its group's, not ci's: neither daemon nor a typo
@@ -392,7 +392,7 @@ ACME_CONFIG = {
 
 
 def loaded(profiles):
-    # The full config sso_peers reads: these profiles, and acme.
+    # The full config sso_session_profiles reads: these profiles, and acme.
     return {'profiles': profiles, 'sso_sessions': {'acme': ACME_CONFIG}}
 
 
@@ -406,9 +406,9 @@ ADMIN = {
     'source_profile': 'dev',
 }
 
-# The peers of [sso-session acme], and the signer's broken pointer:
-# (profiles, signer) -> SSOPeers fields and broken_signer.
-PEERS = [
+# The session profiles of [sso-session acme], and the signer's broken pointer:
+# (profiles, signer) -> SSOSessionProfiles fields and broken_signer.
+SESSION_PROFILES = [
     pytest.param(
         {'dev': acme_profile(), 'prod': acme_profile()},
         'dev',
@@ -437,7 +437,7 @@ PEERS = [
         {'dev': acme_profile(), 'admin': ADMIN},
         'admin',
         {'eligible': ('dev',)},
-        id='a role_arn profile is never a peer',
+        id="a role_arn profile is never a session profile",
     ),
     pytest.param(
         {'admin': ADMIN},
@@ -523,7 +523,7 @@ PEERS = [
         },
         'dev',
         {'eligible': ('dev',)},
-        id='a peer whose pointer is not a name is left out quietly',
+        id="a profile whose pointer is not a name is left out quietly",
     ),
     pytest.param(
         {'dev': acme_profile(), 'prod': acme_profile()},
@@ -534,12 +534,14 @@ PEERS = [
 ]
 
 
-@pytest.mark.parametrize('profiles, signer, fields', PEERS)
+@pytest.mark.parametrize('profiles, signer, fields', SESSION_PROFILES)
 def test_sso_peers(profiles, signer, fields):
     config = loaded(profiles)
     fields = dict(fields)
     want_broken = fields.pop('broken_signer', None)
-    assert sso_peers(config, SessionGroup('acme')) == SSOPeers(**fields)
+    assert sso_session_profiles(
+        config, SessionGroup('acme')
+    ) == SSOSessionProfiles(**fields)
     broken = _broken_signer(signer, config) if signer else None
     if broken is not None:
         # The value as read, and the config error tools show for it.
@@ -548,32 +550,34 @@ def test_sso_peers(profiles, signer, fields):
     assert broken == want_broken
 
 
-def test_a_peer_the_provider_refuses_is_left_out():
+def test_a_profile_the_provider_refuses_is_left_out():
     # Tools refuse a profile whose sso-session isn't in the config, so its
     # pointer names nothing: the signer gets the note, as for my keys.
     config = {
         'profiles': {'dev': acme_profile(credential_daemon='sso.acme')},
         'sso_sessions': {},
     }
-    assert sso_peers(config, SessionGroup('acme')).eligible == ()
+    assert sso_session_profiles(config, SessionGroup('acme')).eligible == ()
     broken = _broken_signer('dev', config)
     assert broken[0] == 'dev'
     assert 'does not exist' in broken[1].message
 
 
-def test_read_target_fills_the_peers(files):
+def test_read_target_fills_the_session_profiles(files):
     session = session_for(
         files,
         config_text() + '[profile prod]\nsso_session = acme\n'
         'sso_account_id = 222222222222\nsso_role_name = Admin\n',
     )
     target = read_target(session, 'dev', {}, SSO)
-    assert target.peers == SSOPeers(eligible=('dev', 'prod'))
+    assert target.session_profiles == SSOSessionProfiles(
+        eligible=('dev', 'prod')
+    )
 
 
-def test_read_target_has_no_peers_outside_a_group(files):
+def test_read_target_has_no_session_profiles_outside_a_group(files):
     session = session_for(files, '[profile dev]\nregion = us-west-2\n')
-    assert read_target(session, 'dev', {}, SSO).peers is None
+    assert read_target(session, 'dev', {}, SSO).session_profiles is None
 
 
 def test_another_profile_in_the_daemon_decides_for_the_group(files):
@@ -604,7 +608,7 @@ def test_a_pointer_to_another_credential_doesnt_decide(files):
     )
     decision = decide_profile(session, 'dev', {}, SSO)
     assert (decision.storage, decision.source) == (None, None)
-    assert decision.target.peers.eligible == ('prod',)
+    assert decision.target.session_profiles.eligible == ('prod',)
 
 
 class TestSessionTarget:
@@ -626,18 +630,18 @@ class TestSessionTarget:
         assert target.group == SessionGroup('acme')
         assert target.answer_section == ACME
         assert target.saved_raw == 'daemon'
-        assert target.peers.eligible == ('dev', 'prod')
+        assert target.session_profiles.eligible == ('dev', 'prod')
         assert target.ignored_profile_raw is None
         assert target.own_key is False
 
     def test_a_session_no_profile_uses(self, files):
         session = session_for(files, ACME_SECTION)
         target = read_target(session, None, {}, SSO, sso_session='acme')
-        assert target.peers.eligible == ()
+        assert target.session_profiles.eligible == ()
         decision = decide_profile(session, None, {}, SSO, sso_session='acme')
         assert (decision.storage, decision.source) == (
             Storage.FILE,
-            Source.NO_PEERS,
+            Source.NO_SESSION_PROFILES,
         )
 
 
@@ -704,8 +708,10 @@ class TestRefuseShadowedSections:
 )
 def test_profiles_the_writer_cant_address_are_left_out(names, eligible):
     profiles = {name: dict(ON_ACME) for name in names}
-    peers = sso_peers(loaded(profiles), SessionGroup('acme'))
-    assert peers.eligible == eligible
+    session_profiles = sso_session_profiles(
+        loaded(profiles), SessionGroup('acme')
+    )
+    assert session_profiles.eligible == eligible
 
 
 SCOPES = 'sso_registration_scopes = sso:account:access, codewhisperer:x\n'
@@ -803,7 +809,7 @@ FILES_DECISIONS = [
     pytest.param(
         ADMIN_ON_ACME + ACME_SECTION,
         {},
-        (Storage.FILE, Source.NO_PEERS),
+        (Storage.FILE, Source.NO_SESSION_PROFILES),
         id='no profile could use the daemon: files, not asked',
     ),
     pytest.param(
@@ -847,10 +853,10 @@ def test_extra_scopes(files):
 
 
 @pytest.mark.parametrize('mode', [SESSION, KEYS])
-def test_other_commands_ignore_scopes_and_peers(files, mode):
+def test_other_commands_ignore_scopes_and_session_profiles(files, mode):
     session = session_for(files, ADMIN_ON_ACME + ACME_SECTION + SCOPES)
     decision = decide_profile(session, 'admin', {}, mode)
-    assert decision.source not in (Source.SCOPES, Source.NO_PEERS)
+    assert decision.source not in (Source.SCOPES, Source.NO_SESSION_PROFILES)
 
 
 def test_a_token_only_signer_on_a_scopes_session_keeps_its_own_rules(files):
@@ -886,11 +892,11 @@ def test_token_readers(files):
         + '[profile ci2]\nsso_session = acme\ncredential_daemon = sso.acme\n'
         + '[profile other]\nsso_session = other\n',
     )
-    peers = read_target(session, 'dev', {}, SSO).peers
+    session_profiles = read_target(session, 'dev', {}, SSO).session_profiles
     # In file order, whatever their pointer says; not admin (role_arn),
     # not other's.
-    assert peers.token_readers == ('ci', 'ci2')
-    assert peers.eligible == ('dev',)
+    assert session_profiles.token_readers == ('ci', 'ci2')
+    assert session_profiles.eligible == ('dev',)
 
 
 def test_a_token_reader_decides_for_a_session_target(files):
@@ -916,7 +922,7 @@ def test_a_token_reader_signer_with_a_broken_pointer_gets_the_note(files):
         config_text() + CI_ON_ACME + 'credential_daemon = my keys\n',
     )
     target = read_target(session, 'ci', {}, SSO)
-    assert target.peers.token_readers == ('ci',)
+    assert target.session_profiles.token_readers == ('ci',)
     assert target.broken_signer[0] == 'ci'
     assert target.broken_signer[1].text == 'my keys'
     # Only the signer's.
@@ -929,7 +935,10 @@ def test_a_profile_with_only_a_role_reads_no_token(files):
         config_text() + '[profile half]\nsso_session = acme\n'
         'sso_role_name = Dev\n',
     )
-    assert read_target(session, 'dev', {}, SSO).peers.token_readers == ()
+    assert (
+        read_target(session, 'dev', {}, SSO).session_profiles.token_readers
+        == ()
+    )
 
 
 @pytest.mark.parametrize('mode', [SESSION, KEYS])

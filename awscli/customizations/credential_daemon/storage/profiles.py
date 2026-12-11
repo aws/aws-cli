@@ -42,7 +42,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     Section,
     SectionKind,
     SessionGroup,
-    SSOPeers,
+    SSOSessionProfiles,
     normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -95,7 +95,7 @@ def session_writable(name):
     # It finds a section by its header up to the first "]", so a write for
     # [sso-session "a]b"] would add the section again, and the file would
     # no longer parse. Such a session signs in with files, as before, like
-    # a peer such as [profile dev]q] (sso_peers).
+    # a session profile such as [profile dev]q] (sso_session_profiles).
     return ']' not in name
 
 
@@ -183,11 +183,11 @@ def _sso_profile_config(profile_name, config, loaded_config):
         )
 
 
-def sso_peers(loaded_config, group):
-    """The ``SSOPeers`` of ``group`` among the profiles of
+def sso_session_profiles(loaded_config, group):
+    """The ``SSOSessionProfiles`` of ``group`` among the profiles of
     ``loaded_config`` (the full config, as from ``Session.full_config``,
     profiles in file order). The only place that turns the profiles'
-    pointers into peer facts."""
+    pointers into those facts."""
     # The group's name is made from its config, so a profile that points
     # at the group stores that same name: any other name is another
     # credential. For example, with [sso-session acme], sso.acme is the
@@ -233,7 +233,7 @@ def sso_peers(loaded_config, group):
         # Else it names another credential, such as credential_daemon =
         # login.dev: it keeps that credential, and the group's sign-in
         # doesn't change it.
-    return SSOPeers(
+    return SSOSessionProfiles(
         eligible=tuple(eligible),
         in_daemon=tuple(in_daemon),
         token_readers=tuple(token_readers),
@@ -336,11 +336,11 @@ def read_target(
         # so it follows acme's answer, and is asked about acme when it has
         # none.
         sso_key = _sso_without_role_key(config)
-    peers = None
+    session_profiles = None
     broken_signer = None
     ignored = None
     if group is not None:
-        peers = sso_peers(session.full_config, group)
+        session_profiles = sso_session_profiles(session.full_config, group)
         broken_signer = _broken_signer(profile_name, session.full_config)
     if section.kind is SectionKind.SSO_SESSION:
         # The session's answer wins for the sign-in, so the profile's own
@@ -357,7 +357,7 @@ def read_target(
         own_key=CREDENTIAL_DAEMON_KEY in config,
         sso_without_role_key=sso_key,
         group=group,
-        peers=peers,
+        session_profiles=session_profiles,
         broken_signer=broken_signer,
         ignored_profile_raw=ignored,
         extra_scopes=_extra_scopes(session, group),
@@ -379,7 +379,7 @@ def _session_target(session, sso_session, environ):
         where=where,
         own_key=False,
         group=group,
-        peers=sso_peers(session.full_config, group),
+        session_profiles=sso_session_profiles(session.full_config, group),
         extra_scopes=_extra_scopes(session, group),
     )
 

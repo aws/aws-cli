@@ -33,7 +33,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     SessionGroup,
     Source,
-    SSOPeers,
+    SSOSessionProfiles,
     Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -266,7 +266,7 @@ def target(
         where='sso-session "acme"',
         own_key=False,
         group=ACME,
-        peers=SSOPeers(
+        session_profiles=SSOSessionProfiles(
             eligible=eligible,
             in_daemon=in_daemon,
             token_readers=token_readers,
@@ -414,7 +414,9 @@ class TestScopesLines:
 
     def test_no_eligible_profile_prints_nothing(self):
         c = Choice(
-            Decision(target(), Mode(Kind.SSO)), Storage.FILE, Source.NO_PEERS
+            Decision(target(), Mode(Kind.SSO)),
+            Storage.FILE,
+            Source.NO_SESSION_PROFILES,
         )
         assert lines.storage_line(c, True, lambda: True) is None
 

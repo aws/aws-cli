@@ -105,12 +105,19 @@ class CredentialStorage:
         self._availability = DaemonAvailability(credential_daemon_client)
         self._sso_without_role_printed = False
 
-    def decision_for(self, profile_name, mode, sso_session=None):
+    def decision_for(
+        self, profile_name, mode, sso_session=None, **session_facts
+    ):
         """The decision for ``profile_name`` or ``sso_session``, made
         without asking; a refusal is raised."""
         return raise_if_refused(
             decide_profile(
-                self._session, profile_name, self._environ, mode, sso_session
+                self._session,
+                profile_name,
+                self._environ,
+                mode,
+                sso_session,
+                **session_facts,
             )
         )
 

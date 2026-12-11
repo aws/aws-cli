@@ -36,8 +36,13 @@ from awscli.customizations.credential_daemon.names import (
 from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.profiles import (
+    is_role_pair,
     profile_config,
     profiles_naming_in_use,
+)
+from awscli.customizations.credential_daemon.storage.values import (
+    Section,
+    SectionKind,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.utils import (
@@ -57,6 +62,9 @@ AUTHORIZE_URL = 'authorize_url'
 DEVICE_CODE = 'device_code'
 
 DEVICE_CODE_FLAG = '--use-device-code'
+# Asks the credential daemon to offer accounts and roles instead of taking
+# a pair the request names.
+SELECT_ACCOUNT_AND_ROLE = 'select_account_and_role'
 
 _NO_PAIR = (
     'Set sso_account_id and sso_role_name in the profile and sign in '
@@ -72,13 +80,21 @@ _SELECTION_STEPS = {
         'The credential daemon asked which role to sign in with, and this '
         f"command can't choose one. {_NO_PAIR}"
     ),
+    'enter_account_id': (
+        'The credential daemon asked for an AWS account ID, and this '
+        f"command can't enter one. {_NO_PAIR}"
+    ),
+    'enter_role_name': (
+        'The credential daemon asked for a role name, and this command '
+        f"can't enter one. {_NO_PAIR}"
+    ),
 }
 
 
-def flow_fields(use_device_code, redirect_port):
+def flow_fields(group, use_device_code, redirect_port):
     """The ``credential/bootstrap`` provider fields for the sign-in flags."""
     # The device code flow listens on no port, so the port isn't sent.
-    if use_device_code:
+    if use_device_code or group.device_code_only:
         return {REMOTE: True}
     if redirect_port is not None:
         return {CALLBACK_PORT: redirect_port}
@@ -107,11 +123,15 @@ def sign_in_failed_message(error):
 
 
 class CredentialDaemonSSOSignInHandler:
-    """Shows the sign-in URL or device code, and refuses its questions."""
+    """Shows the sign-in URL or device code; account and role questions go
+    to ``on_select``, and are refused without it."""
 
-    def __init__(self, on_pending_authorization, use_device_code=False):
+    def __init__(
+        self, on_pending_authorization, use_device_code=False, on_select=None
+    ):
         self._on_pending_authorization = on_pending_authorization
         self._use_device_code = use_device_code
+        self._on_select = on_select
 
     def __call__(self, progress):
         kind = progress.get('type')
@@ -129,6 +149,8 @@ class CredentialDaemonSSOSignInHandler:
         elif kind == DEVICE_CODE:
             self._show_device_code(progress)
         elif kind in _SELECTION_STEPS:
+            if self._on_select is not None:
+                return self._on_select(progress)
             self._refuse_selection(kind)
         return None
 
@@ -216,10 +238,12 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             )
         return row
 
-    def allowed_roles(self, session_profiles):
-        """The sorted, distinct account and role pairs of the profiles."""
+    def allowed_roles(self, session_profiles, extra_pairs=()):
+        """The sorted, distinct account and role pairs of the profiles and
+        ``extra_pairs``."""
         # Sent even when empty, so pairs no profile uses are dropped.
         pairs = {pair for pair in self._pairs(session_profiles.eligible)}
+        pairs.update(pair for pair in extra_pairs if is_role_pair(pair))
         return [
             {'account_id': account_id, 'role_name': role_name}
             for account_id, role_name in sorted(pairs)
@@ -234,8 +258,12 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         use_device_code=False,
         redirect_port=None,
         existing=None,
+        on_select=None,
+        extra_pairs=(),
     ):
-        """Sign ``choice``'s group in and return the result and ``name``."""
+        """Sign ``choice``'s group in through the credential daemon and
+        return the result with the credential's ``name``.
+        """
         if on_pending_authorization is None:
             on_pending_authorization = default_authorization_handler()
         target = choice.target
@@ -244,17 +272,24 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             'type': Source.SSO.value,
             'start_url': start_url,
             'sso_region': sso_region,
-            'allowed_roles': self.allowed_roles(target.session_profiles),
+            'allowed_roles': self.allowed_roles(
+                target.session_profiles, extra_pairs
+            ),
         }
-        provider.update(flow_fields(use_device_code, redirect_port))
-        if existing is None:
+        provider.update(
+            flow_fields(target.group, use_device_code, redirect_port)
+        )
+        if existing is None and on_select is not None:
+            # No pair is named: the credential daemon offers what it can list.
+            provider[SELECT_ACCOUNT_AND_ROLE] = True
+        elif existing is None:
             # A new credential gets a pair a profile uses; a stored one keeps
             # its own.
             pair = self._first_pair(target)
             if pair is not None:
                 provider['account_id'], provider['role_name'] = pair
         handler = CredentialDaemonSSOSignInHandler(
-            on_pending_authorization, use_device_code
+            on_pending_authorization, use_device_code, on_select
         )
         files_command = self.files_command(choice.decision)
         try:
@@ -368,6 +403,33 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
         # Else it was signed out already: nothing to say.
         return 0
 
+    def write_failed_note(self, written):
+        """A note for when the config write failed after ``written``, or None."""
+        if Section(SectionKind.PROFILE, self._profile) not in written:
+            # The profile still names it, so the next sign-in replaces it.
+            return None
+        if self._others_using():
+            return None
+        try:
+            row = find_credential_row(
+                self.client().list_credentials(), self._old_name
+            )
+        except CredentialDaemonError:
+            row = _UNKNOWN_ROW
+        if row is None or (
+            row is not _UNKNOWN_ROW
+            and (is_cli_sso_row(row) or row.source == Source.IAM_USER)
+        ):
+            # Gone, or kept anyway: another SSO session, or access keys.
+            return None
+        note = (
+            f'Credential {_quoted(self._old_name)} is still in the '
+            f'{CREDENTIAL_DAEMON} and no profile uses it.'
+        )
+        if row is not _UNKNOWN_ROW and created_by_cli(row):
+            note += " To sign it out, run 'aws logout --all'."
+        return note
+
     def _others_using(self):
         return profiles_naming_in_use(
             self._session.full_config, self._old_name, exclude={self._profile}
@@ -382,6 +444,10 @@ class _KeptSsoSession:
 
     def __init__(self, tagged):
         self.tagged = tagged
+
+
+# What write_failed_note has when the credential daemon couldn't list.
+_UNKNOWN_ROW = object()
 
 
 def _sign_out_replaced(client, name, seen):

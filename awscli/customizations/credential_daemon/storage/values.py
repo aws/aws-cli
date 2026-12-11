@@ -6,11 +6,13 @@ for its answer. Nothing here reads files or the environment."""
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import ClassVar
 
 from botocore.utils import sso_token_cache_key
 
 from awscli.customizations.credential_daemon.names import (
     SSO_TAG,
+    start_url_credential_name,
     tagged_credential_name,
 )
 
@@ -83,6 +85,11 @@ class Section:
 class SSOGroup:
     """The profiles that sign in to SSO together."""
 
+    # Whether each profile in the group holds its own copy of the answer.
+    members_hold_answer = False
+    # Whether the group signs in only with the device code flow.
+    device_code_only = False
+
     def credential_name(self):
         """The group's credential name, such as ``sso.acme``."""
         raise NotImplementedError
@@ -105,6 +112,11 @@ class SessionGroup(SSOGroup):
     """The profiles that sign in through ``[sso-session name]``."""
 
     name: str
+
+    @property
+    def session_name(self):
+        """The sso-session's name."""
+        return self.name
 
     def cache_key(self):
         """The key of the group's token file: from the session's name."""
@@ -142,6 +154,42 @@ class SSOSessionProfiles:
     # Profiles the sign-in can't point at the credential daemon, such as
     # [profile dev]q], whose section the config writer can't find.
     kept_on_files: tuple = ()
+    # (profile, credential_storage as read, or None) for each addressable
+    # profile, for a group with members_hold_answer.
+    member_storage: tuple = ()
+    # Whether the command is about to add a profile to the group, which
+    # then has a reader even before any profile has a pointer.
+    adds_profile: bool = False
+
+
+@dataclass(frozen=True)
+class StartUrlGroup(SSOGroup):
+    """The legacy profiles with this exact ``sso_start_url`` and no
+    ``sso_session``."""
+
+    url: str
+    # There's no section for the group, so each profile holds the answer.
+    members_hold_answer = True
+    # As upstream, legacy profiles sign in with a device code.
+    device_code_only = True
+    # No sso-session: the cache key uses the start URL.
+    session_name: ClassVar[object] = None
+
+    def cache_key(self):
+        """The key of the group's token in ~/.aws/sso/cache."""
+        return sso_token_cache_key(self.url)
+
+    def credential_name(self):
+        """The name of the group's credential in the credential daemon."""
+        return start_url_credential_name(self.url)
+
+    def label(self):
+        """The group as lines name it."""
+        return f'the SSO sign-in for {self.url}'
+
+    def answer_section(self, profile_name):
+        """The profile signing in holds the answer."""
+        return Section(SectionKind.PROFILE, profile_name)
 
 
 @dataclass(frozen=True)

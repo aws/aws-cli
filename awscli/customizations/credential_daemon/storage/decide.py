@@ -163,9 +163,11 @@ def decide(target, mode=Mode()):
         mode.kind is Kind.SSO
         and target.session_profiles is not None
         and not target.session_profiles.eligible
+        and not target.session_profiles.adds_profile
     ):
         # No profile could read the group's credential from the credential
-        # daemon, so there is nothing to ask about.
+        # daemon, so there is nothing to ask about. Not for aws configure
+        # sso, whose new profile reads it once written.
         return Decision(target, mode, Storage.FILE, Source.NO_SESSION_PROFILES)
     # A group whose profiles already read its credential from the
     # credential daemon keeps signing in there, without asking.

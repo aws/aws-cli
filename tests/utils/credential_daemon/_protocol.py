@@ -188,6 +188,8 @@ _PARAMS = {
         'tags',
     ),
     'credential/tag': ('credential', 'set', 'unset'),
+    'credential/accounts': ('credential',),
+    'credential/roles': ('credential', 'account_id'),
     'credential/bootstrap/respond': (
         'request_id',
         'roles',
@@ -472,7 +474,39 @@ def _requested_sso_settings(provider, stored):
             settings[key] = stored.get(key)
     if settings['allowed_roles'] is None:
         settings['allowed_roles'] = []
+    settings['allowed_roles'] = _kept_allowed_roles(
+        settings['allowed_roles'],
+        settings['account_id'],
+        settings['role_name'],
+    )
     return settings
+
+
+def _kept_allowed_roles(pairs, account_id, role_name):
+    """``pairs`` less the pair the credential is served for, which credsd
+    never stores in its own allowed list."""
+    return [
+        pair
+        for pair in pairs
+        if (pair.get('account_id'), pair.get('role_name'))
+        != (account_id, role_name)
+    ]
+
+
+def _is_sso_reauth(settings, stored):
+    """As credsd's gate: all settings equal; ``allowed_roles`` only if it
+    doesn't grow."""
+    for key in SSO_STORED_SETTINGS:
+        if key != 'allowed_roles' and settings[key] != stored[key]:
+            return False
+
+    def pairs(settings):
+        return {
+            (pair.get('account_id'), pair.get('role_name'))
+            for pair in settings['allowed_roles']
+        }
+
+    return pairs(settings) <= pairs(stored)
 
 
 def _aws_login_callback_port(provider):

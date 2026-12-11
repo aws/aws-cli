@@ -34,6 +34,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SessionGroup,
     Source,
     SSOSessionProfiles,
+    StartUrlGroup,
     Storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -54,20 +55,33 @@ ACME_SECTION = Section(SectionKind.SSO_SESSION, 'acme')
 
 
 @pytest.mark.parametrize(
-    'use_device_code, redirect_port, fields',
+    'group, use_device_code, redirect_port, fields',
     [
-        pytest.param(False, None, {}, id='default: authorization code'),
-        pytest.param(True, None, {'remote': True}, id='--use-device-code'),
+        pytest.param(ACME, False, None, {}, id='default: authorization code'),
         pytest.param(
-            False, 8400, {'callback_port': 8400}, id='--redirect-port'
+            ACME, True, None, {'remote': True}, id='--use-device-code'
         ),
         pytest.param(
-            True, 8400, {'remote': True}, id='device code listens on no port'
+            ACME, False, 8400, {'callback_port': 8400}, id='--redirect-port'
+        ),
+        pytest.param(
+            ACME,
+            True,
+            8400,
+            {'remote': True},
+            id='device code listens on no port',
+        ),
+        pytest.param(
+            StartUrlGroup('https://acme.awsapps.com/start'),
+            False,
+            8400,
+            {'remote': True},
+            id='a legacy group signs in with device code only',
         ),
     ],
 )
-def test_flow_fields(use_device_code, redirect_port, fields):
-    assert flow_fields(use_device_code, redirect_port) == fields
+def test_flow_fields(group, use_device_code, redirect_port, fields):
+    assert flow_fields(group, use_device_code, redirect_port) == fields
 
 
 @pytest.mark.parametrize(
@@ -197,7 +211,15 @@ class TestHandler:
         with pytest.raises(CredentialDaemonProtocolError):
             CredentialDaemonSSOSignInHandler(mock.Mock())(progress)
 
-    @pytest.mark.parametrize('kind', ['select_account', 'select_role'])
+    @pytest.mark.parametrize(
+        'kind',
+        [
+            'select_account',
+            'select_role',
+            'enter_account_id',
+            'enter_role_name',
+        ],
+    )
     def test_a_selection_cancels(self, kind):
         with pytest.raises(ConfigurationError) as e:
             CredentialDaemonSSOSignInHandler(mock.Mock())({'type': kind})
@@ -256,6 +278,7 @@ def target(
     broken_signer=None,
     token_readers=(),
     saved=None,
+    adds_profile=False,
 ):
     return StorageTarget(
         profile=profile,
@@ -269,6 +292,7 @@ def target(
             eligible=eligible,
             in_daemon=in_daemon,
             token_readers=token_readers,
+            adds_profile=adds_profile,
         ),
         broken_signer=broken_signer,
         ignored_profile_raw=ignored,
@@ -314,6 +338,22 @@ class TestLines:
             "Store sso-session 'acme' in the credential daemon instead of in "
             "~/.aws?\nTools built on older AWS SDKs won't be able to use its "
             'profiles (see docs for a workaround). [Y/n] '
+        )
+
+    @pytest.mark.parametrize(
+        'eligible, listed, them',
+        [
+            (('dev',), "'dev' and the new profile", 'these profiles'),
+            ((), 'the new profile', 'this profile'),
+        ],
+    )
+    def test_the_question_for_a_profile_being_added(
+        self, eligible, listed, them
+    ):
+        assert self.question(eligible=eligible, adds_profile=True) == (
+            f"Store sso-session 'acme' (profiles: {listed}) in the credential "
+            "daemon instead of in ~/.aws?\nTools built on older AWS SDKs "
+            f"won't be able to use {them} (see docs for a workaround). [Y/n] "
         )
 
     def test_other_kinds_keep_their_questions(self):
@@ -617,7 +657,7 @@ class TestPlan:
         from dataclasses import replace
 
         t = replace(
-            target(profile='ci', in_daemon=('dev',)),
+            target(profile='ci', in_daemon=('dev',), token_readers=('ci',)),
             sso_without_role_key='sso_session',
         )
         c = Choice(

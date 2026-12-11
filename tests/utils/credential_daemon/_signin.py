@@ -42,7 +42,8 @@ from tests.utils.credential_daemon._protocol import (
     _identity_digest,
     _identity_mismatch,
     _is_base64,
-    _iso,
+    _is_sso_reauth,
+    _kept_allowed_roles,
     _nonce,
     _params_digest,
     _redirect_listener,
@@ -444,10 +445,8 @@ class SignInMixin:
         else:
             self._auth_code_step(name, sso_region, port, interaction)
         picked = (settings['account_id'], settings['role_name'])
-        if provider.get('select_account_and_role'):
-            settings.update(self._select_account_and_role(interaction))
-        elif settings['account_id'] is None:
-            settings.update(self._only_account_and_role(interaction))
+        if settings['account_id'] is None:
+            settings.update(self._resolve_pair(name, interaction))
         with self._lock:
             if self._credentials.get(name) is not before:
                 # Changed while the customer was in the browser.
@@ -466,6 +465,12 @@ class SignInMixin:
                 # A pair chosen at sign-in that differs is a change.
                 self._spend_approval(name, _params_digest(params))
             stored = dict(settings, scopes=provider.get('scopes') or [])
+            # A pair the sign-in resolved itself leaves the list too.
+            stored['allowed_roles'] = _kept_allowed_roles(
+                settings['allowed_roles'],
+                settings['account_id'],
+                settings['role_name'],
+            )
             # Record how the sign-in ran, so credential/login repeats it.
             if remote:
                 stored['remote'] = True
@@ -475,8 +480,9 @@ class SignInMixin:
                 name, KIND_SSO, None, None, stored, params
             )
         return {
-            'name': name,
-            'expires_at': _iso(credential.session_expires_at),
+            'credential': name,
+            'account_id': credential.provider['account_id'],
+            'role_name': credential.provider['role_name'],
         }
 
     def _device_code_step(self, name, sso_region, interaction):
@@ -525,23 +531,6 @@ class SignInMixin:
                 )
             self._browser_step(name, interaction, 'authorize_url', url=url)
 
-    def _only_account_and_role(self, interaction):
-        """The only account and role there is, else ask the client."""
-        with self._lock:
-            roles = [dict(role) for role in self.roles]
-        accounts = {role['account_id'] for role in roles}
-        if len(roles) == 1:
-            return {
-                'account_id': roles[0]['account_id'],
-                'role_name': roles[0]['role_name'],
-            }
-        interaction.notify(
-            'select_account',
-            accounts=[{'id': account} for account in sorted(accounts)],
-        )
-        interaction.answer()
-        raise DomainError('AUTH_CANCELLED', 'No account was chosen')
-
     def _check_sso_replace(self, name, params, provider):
         """Gate an SSO sign-in over ``name`` on approval, under the lock.
 
@@ -555,7 +544,7 @@ class SignInMixin:
         settings = _requested_sso_settings(provider, stored)
         if existing is None or (
             stored is not None
-            and settings == _requested_sso_settings({}, stored)
+            and _is_sso_reauth(settings, _requested_sso_settings({}, stored))
         ):
             return settings, False
         self._spend_approval(name, _params_digest(params))

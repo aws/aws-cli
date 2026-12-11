@@ -10,7 +10,6 @@ a lookup is passed as a function, called only when the text depends on
 it.
 """
 
-import enum
 from dataclasses import dataclass
 
 from botocore.credential_daemon.config import (
@@ -22,6 +21,17 @@ from botocore.credential_daemon.text import (
     strip_control_characters,
 )
 
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    MovedToFiles,
+    Removed,
+    RemovedFromDaemon,
+    SharedWith,
+    SourceUsersServed,
+    StaysForUsers,
+    StaysNotCliKeys,
+    TemporaryInFiles,
+    UnusedLeft,
+)
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     INSTALL_COMMAND,
@@ -692,30 +702,6 @@ def _install_hint(stored_unencrypted, only_link_missing=False):
     )
 
 
-class KeysNote(enum.Enum):
-    """A line aws configure prints about access keys it kept in files or
-    removed from them (``keys_note``)."""
-
-    # args: (credentials_file,)
-    TEMPORARY_IN_FILES = 'temporary-in-files'
-    # args: (profile, where)
-    REMOVED = 'removed'
-    # args: (source_users,)
-    SOURCE_USERS_SERVED = 'source-users-served'
-    # args: (where, piece names)
-    UNUSED_LEFT = 'unused-left'
-    # args: (profile, credentials_file)
-    MOVED_TO_FILES = 'moved-to-files'
-    # args: (name,)
-    REMOVED_FROM_DAEMON = 'removed-from-daemon'
-    # args: (name, profiles that still name it)
-    STAYS_FOR_USERS = 'stays-for-users'
-    # args: (name,)
-    STAYS_NOT_CLI_KEYS = 'stays-not-cli-keys'
-    # args: (name, other profiles that name it)
-    SHARED_WITH = 'shared-with'
-
-
 def keys_where(file, section):
     """A section of a file as the keys lines name it: ``file`` as the
     setting is written, then ``section``'s header, such as
@@ -723,19 +709,21 @@ def keys_where(file, section):
     return f'{_shown(file)} [{_shown(section)}]'
 
 
-def keys_note(code, args):
-    """The line for ``code`` (``KeysNote``) and its ``args``."""
-    return _KEYS_NOTES[code](*args)
+def keys_note(note):
+    """The line for ``note`` (a ``keys.outcomes.KeysNote``)."""
+    return _KEYS_NOTES[type(note)](note)
 
 
-def _temporary_in_files(credentials_file):
+def _temporary_in_files(note):
+    credentials_file = note.credentials_file
     return (
         f'Note: The {CREDENTIAL_DAEMON} doesn\'t store temporary keys, so '
         f"they're in {_shown(credentials_file)}."
     )
 
 
-def _removed(profile, where):
+def _removed(note):
+    profile, where = note.profile, note.where
     # Every delete prints a line, such as
     #   Removed the old keys for profile 'dev' from ~/.aws/credentials [dev].
     return (
@@ -743,7 +731,8 @@ def _removed(profile, where):
     )
 
 
-def _source_users_served(users):
+def _source_users_served(note):
+    users = note.users
     # After the removal line, as the question said it would be.
     return _source_users_line(users, will=False)
 
@@ -767,7 +756,8 @@ def _source_users_line(users, will):
     )
 
 
-def _unused_left(where, names):
+def _unused_left(note):
+    where, names = note.where, note.names
     # Pieces botocore doesn't read for the profile, such as a second pair
     # in ~/.aws/config: they weren't in use, so they aren't removed.
     pronoun = 'it' if len(names) == 1 else 'them'
@@ -777,18 +767,21 @@ def _unused_left(where, names):
     )
 
 
-def _moved_to_files(profile, credentials_file):
+def _moved_to_files(note):
+    profile, credentials_file = note.profile, note.credentials_file
     return (
         f"Moved profile '{_shown(profile)}' to files: its keys are in "
         f'{_shown(credentials_file)}.'
     )
 
 
-def _removed_from_daemon(name):
+def _removed_from_daemon(note):
+    name = note.name
     return f'Removed {_shown(name)} from the {CREDENTIAL_DAEMON}.'
 
 
-def _stays_for_users(name, users):
+def _stays_for_users(note):
+    name, users = note.name, note.users
     # Removing it would leave the other profiles with no credentials.
     noun = 'profile' if len(users) == 1 else 'profiles'
     return (
@@ -797,13 +790,15 @@ def _stays_for_users(name, users):
     )
 
 
-def _stays_not_cli_keys(name):
+def _stays_not_cli_keys(note):
+    name = note.name
     # Such as login.dev, or keys another tool stored: the CLI removes only
     # the keys it stored.
     return f'Note: {_shown(name)} stays in the {CREDENTIAL_DAEMON}.'
 
 
-def _shared_with(name, users):
+def _shared_with(note):
+    name, users = note.name, note.users
     # The profiles that name the same credential use the new keys too.
     if len(users) == 1:
         who, verb, gets = 'profile', 'uses', 'it gets'
@@ -822,15 +817,15 @@ def _and_list(words):
 
 
 _KEYS_NOTES = {
-    KeysNote.TEMPORARY_IN_FILES: _temporary_in_files,
-    KeysNote.REMOVED: _removed,
-    KeysNote.SOURCE_USERS_SERVED: _source_users_served,
-    KeysNote.UNUSED_LEFT: _unused_left,
-    KeysNote.MOVED_TO_FILES: _moved_to_files,
-    KeysNote.REMOVED_FROM_DAEMON: _removed_from_daemon,
-    KeysNote.STAYS_FOR_USERS: _stays_for_users,
-    KeysNote.STAYS_NOT_CLI_KEYS: _stays_not_cli_keys,
-    KeysNote.SHARED_WITH: _shared_with,
+    TemporaryInFiles: _temporary_in_files,
+    Removed: _removed,
+    SourceUsersServed: _source_users_served,
+    UnusedLeft: _unused_left,
+    MovedToFiles: _moved_to_files,
+    RemovedFromDaemon: _removed_from_daemon,
+    StaysForUsers: _stays_for_users,
+    StaysNotCliKeys: _stays_not_cli_keys,
+    SharedWith: _shared_with,
 }
 
 

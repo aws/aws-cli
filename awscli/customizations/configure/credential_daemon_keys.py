@@ -25,7 +25,6 @@ from awscli.customizations.credential_daemon.keys import (
 )
 from awscli.customizations.credential_daemon.keys.actions import (
     KeepFiles,
-    Refuse,
     Replace,
     Store,
     ToFiles,
@@ -35,6 +34,17 @@ from awscli.customizations.credential_daemon.keys.actions import (
     section_keeps_files,
     sso_keeps_pointer,
 )
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    KeysStoreError,
+    MovedToFiles,
+    PointerRefused,
+    Refuse,
+    RemovedFromDaemon,
+    SetRefused,
+    SharedWith,
+    StaysForUsers,
+    StaysNotCliKeys,
+)
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     ACCESS_KEY_ID_KEY,
     SECRET_ACCESS_KEY_KEY,
@@ -42,7 +52,6 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
 )
 from awscli.customizations.credential_daemon.keys.store import (
     KeysStore,
-    KeysStoreError,
     Removal,
     remove_cli_keys,
 )
@@ -55,7 +64,6 @@ from awscli.customizations.credential_daemon.keys.typed import (
 from awscli.customizations.credential_daemon.messages import (
     KEYS_CHANGED_REASON,
     UNEDITABLE_SECTION_REASON,
-    KeysErrorCode,
     keys_error,
     keys_import_files_failed,
     keys_import_not_pointed,
@@ -89,7 +97,6 @@ from awscli.customizations.credential_daemon.storage.ask import (
 )
 from awscli.customizations.credential_daemon.storage.decide import decide
 from awscli.customizations.credential_daemon.storage.lines import (
-    KeysNote,
     keys_note,
     keys_replaced_line,
     keys_stored_line,
@@ -317,7 +324,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         if isinstance(action, Store):
             return self._remove_old_keys(facts, action)
         if action.users:
-            _print_note((KeysNote.SHARED_WITH, (action.name, action.users)))
+            _print_note(SharedWith(action.name, action.users))
         for keep in action.removals.keeps:
             _print_note(keep.note)
         return 0
@@ -378,7 +385,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
             )
             return 1
         uni_print(
-            f'{keys_note(KeysNote.MOVED_TO_FILES, (facts.profile, credentials_file))}\n'
+            f'{keys_note(MovedToFiles(facts.profile, credentials_file))}\n'
         )
         # Not the profiles this run already moved off it: aws configure
         # import can move dev and ci, both with credential_daemon =
@@ -391,7 +398,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         if users:
             # For example, [profile ci] with credential_daemon = keys.dev
             # too: removing it would leave ci with no credentials.
-            _print_note((KeysNote.STAYS_FOR_USERS, (name, users)))
+            _print_note(StaysForUsers(name, users))
             return 0
         cleared = self.clear_old_copy(
             lambda client: remove_cli_keys(client, name)
@@ -421,9 +428,9 @@ class TypedKeys(CredentialDaemonCommandSupport):
                 _print_error(keys_not_removed_from_daemon(name, e))
             return 1
         if cleared.result is Removal.REMOVED:
-            uni_print(f'{keys_note(KeysNote.REMOVED_FROM_DAEMON, (name,))}\n')
+            uni_print(f'{keys_note(RemovedFromDaemon(name))}\n')
         elif cleared.result is Removal.KEPT:
-            _print_note((KeysNote.STAYS_NOT_CLI_KEYS, (name,)))
+            _print_note(StaysNotCliKeys(name))
         return 0
 
     def _pointer_left(self, facts):
@@ -468,7 +475,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
             _print_error(keys_not_removed_error(where, _not_removed(e)))
             return 1
         for note in (delete.note, *delete.also):
-            uni_print(f'{keys_note(*note)}\n')
+            uni_print(f'{keys_note(note)}\n')
         return 0
 
     def _why_keep(self, facts, action, delete):
@@ -615,7 +622,7 @@ def _print_error(message):
 
 
 def _print_note(note):
-    uni_print(f'{keys_note(*note)}\n', sys.stderr)
+    uni_print(f'{keys_note(note)}\n', sys.stderr)
 
 
 class KeysSet:
@@ -648,10 +655,7 @@ class KeysSet:
             # would ask for both keys and then fail the same way.
             raise ConfigurationError(
                 keys_error(
-                    Refuse(
-                        KeysErrorCode.BROKEN_POINTER,
-                        (pointer.error.message,),
-                    ),
+                    PointerRefused(pointer.error.message),
                     profile_name,
                 )
             )
@@ -682,7 +686,7 @@ class KeysSet:
             return
         raise ConfigurationError(
             keys_error(
-                Refuse(KeysErrorCode.SET_REFUSED, (profile_name,)),
+                SetRefused(profile_name),
                 profile_name,
             )
         )

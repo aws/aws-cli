@@ -5,11 +5,15 @@
 from dataclasses import dataclass
 
 from awscli.customizations.configure.writer import OptionsNotRemovedError
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    Removed,
+    SourceUsersServed,
+    UnusedLeft,
+)
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     CREDENTIALS_FILE,
 )
 from awscli.customizations.credential_daemon.storage.lines import (
-    KeysNote,
     keys_where,
 )
 
@@ -18,21 +22,21 @@ from awscli.customizations.credential_daemon.storage.lines import (
 class Delete:
     """Remove ``names`` from ``section`` of ``file`` (``CREDENTIALS_FILE``
     or ``CONFIG_FILE``), then print the ``note`` line, and the ``also``
-    lines after it (each a ``KeysNote`` and its args)."""
+    lines after it (each a ``keys.outcomes.KeysNote``)."""
 
     file: str
     section: str
     names: tuple
-    note: tuple
+    note: object
     also: tuple = ()
 
 
 @dataclass(frozen=True)
 class Keep:
-    """Remove nothing; print the ``note`` line (a ``KeysNote`` and its
-    args)."""
+    """Remove nothing; print the ``note`` line (a
+    ``keys.outcomes.KeysNote``)."""
 
-    note: tuple
+    note: object
 
 
 @dataclass(frozen=True)
@@ -66,28 +70,21 @@ def plan(facts):
             # role with the keys left either, and the customer accepted
             # that for dev. Keeping them would leave two copies, where an
             # edit to the plaintext one silently does nothing in the CLI.
-            also = ((KeysNote.SOURCE_USERS_SERVED, (facts.source_users,)),)
+            also = (SourceUsersServed(facts.source_users),)
         # The pair botocore resolves for the profile, and a session token
         # in the same section, which belongs to the old pair.
         delete = Delete(
             pair.file,
             pair.section,
             pair.names,
-            (KeysNote.REMOVED, (facts.profile, where)),
+            Removed(facts.profile, where),
             also,
         )
     for pieces in facts.unused_pieces:
         # Pieces botocore doesn't read for this profile: a second pair in
         # the other file, a lone secret, a key split across the files.
         # Not in use for this profile, so they stay, with a note.
-        keeps.append(
-            Keep(
-                (
-                    KeysNote.UNUSED_LEFT,
-                    (_where(facts, pieces), pieces.names),
-                )
-            )
-        )
+        keeps.append(Keep(UnusedLeft(_where(facts, pieces), pieces.names)))
     return Removals(delete, tuple(keeps))
 
 
@@ -106,8 +103,7 @@ def plan_replace_missing(facts):
         pieces = (facts.used_pair, *pieces)
     return Removals(
         keeps=tuple(
-            Keep((KeysNote.UNUSED_LEFT, (_where(facts, at), at.names)))
-            for at in pieces
+            Keep(UnusedLeft(_where(facts, at), at.names)) for at in pieces
         )
     )
 

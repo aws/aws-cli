@@ -12,9 +12,9 @@ from awscli.customizations.credential_daemon.storage.values import (
     UNSET,
     Mode,
     Refusal,
-    RefusalCode,
     Section,
     Source,
+    SSOWithoutRoleDaemon,
     Storage,
     StorageSetting,
     parse_setting,
@@ -190,9 +190,8 @@ def without_role_decision(target, mode, env, saved):
         return _refused(
             target,
             mode,
-            Refusal(
-                RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-                (target.profile, target.sso_without_role_key, source),
+            SSOWithoutRoleDaemon(
+                target.profile, target.sso_without_role_key, source
             ),
         )
     if env is Storage.FILE:

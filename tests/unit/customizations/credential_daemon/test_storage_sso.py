@@ -22,10 +22,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     UNSET,
+    InvalidValue,
     Kind,
     Mode,
-    Refusal,
-    RefusalCode,
     Section,
     SectionKind,
     Source,
@@ -321,9 +320,8 @@ def test_an_invalid_session_answer_names_the_session(files):
         files, config_text(acme='credential_storage = deamon\n')
     )
     decision = decide_profile(session, 'dev', {}, SSO)
-    assert decision.refusal == Refusal(
-        RefusalCode.INVALID_VALUE,
-        ('deamon', 'credential_storage in sso-session "acme"'),
+    assert decision.refusal == InvalidValue(
+        'deamon', 'credential_storage in sso-session "acme"'
     )
 
 

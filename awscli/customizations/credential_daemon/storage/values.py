@@ -101,26 +101,38 @@ class Mode:
     source_users: tuple = ()
 
 
-class RefusalCode(Enum):
-    """Why a storage decision refuses the command."""
-
-    # A value that isn't one line, such as an indented line after the key.
-    NOT_ONE_VALUE = 'not-one-value'
-    # A value other than daemon or file.
-    INVALID_VALUE = 'invalid-value'
-    # AWS_CREDENTIAL_STORAGE=daemon, or credential_storage = daemon in the
-    # profile, for an SSO profile with no account and no role. Its args end
-    # with the Source that said daemon: ENV or SAVED.
-    SSO_WITHOUT_ROLE_DAEMON = 'sso-without-role-daemon'
+@dataclass(frozen=True)
+class Refusal:
+    """Why a storage decision refuses the command. Each kind has the facts
+    its message names (``messages.refusal_error``)."""
 
 
 @dataclass(frozen=True)
-class Refusal:
-    """A refused decision: ``code`` and the facts its message names
-    (``messages.refusal_error``)."""
+class NotOneValue(Refusal):
+    """A value that isn't one line, such as an indented line after the
+    key, read from ``where``."""
 
-    code: RefusalCode
-    args: tuple = ()
+    where: str
+
+
+@dataclass(frozen=True)
+class InvalidValue(Refusal):
+    """A value other than daemon or file: ``raw``, read from ``where``."""
+
+    raw: str
+    where: str
+
+
+@dataclass(frozen=True)
+class SSOWithoutRoleDaemon(Refusal):
+    """AWS_CREDENTIAL_STORAGE=daemon, or credential_storage = daemon in
+    the profile, for ``profile``, an SSO profile with no account and no
+    role. ``key`` is the key the reason names, and ``source`` what said
+    daemon: ``Source.ENV`` or ``Source.SAVED``."""
+
+    profile: str
+    key: str
+    source: Source
 
 
 def parse_storage(raw, where):
@@ -130,10 +142,10 @@ def parse_storage(raw, where):
     don't count."""
     if not isinstance(raw, str):
         # An indented line after the key makes the value a dict.
-        return Refusal(RefusalCode.NOT_ONE_VALUE, (where,))
+        return NotOneValue(where)
     normalized = normalize(raw)
     if normalized not in (DAEMON, FILE):
-        return Refusal(RefusalCode.INVALID_VALUE, (raw, where))
+        return InvalidValue(raw, where)
     return Storage(normalized)
 
 

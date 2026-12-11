@@ -5,7 +5,6 @@ answer, or holds a request for the customer's approval, and the questions it
 asks before a move changes what a profile signs in as."""
 
 import contextlib
-import enum
 import os
 import sys
 
@@ -36,13 +35,32 @@ from botocore.exceptions import (
 )
 
 from awscli.compat import compat_shell_quote
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    ApprovalNeeded,
+    BothKeys,
+    DefaultSectionHidden,
+    KeysDaemonDown,
+    MoveBothKeys,
+    NameInUse,
+    NameTaken,
+    PointerNotKeys,
+    PointerOtherKeys,
+    PointerRefused,
+    PointerSectionHidden,
+    Refuse,
+    ReplaceApprovalNeeded,
+    SetRefused,
+    StoreFailed,
+    TempToDaemon,
+)
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
     DAEMON,
     FILE,
-    RefusalCode,
+    NotOneValue,
     Source,
+    SSOWithoutRoleDaemon,
 )
 from awscli.customizations.exceptions import (
     ConfigurationError,
@@ -549,19 +567,19 @@ def sso_without_role_error(profile_name, key, source):
 
 def refusal_error(refusal):
     """The ``ConfigurationError`` for a storage decision's ``Refusal``."""
-    if refusal.code is RefusalCode.SSO_WITHOUT_ROLE_DAEMON:
-        return sso_without_role_error(*refusal.args)
-    if refusal.code is RefusalCode.NOT_ONE_VALUE:
-        (where,) = refusal.args
+    if isinstance(refusal, SSOWithoutRoleDaemon):
+        return sso_without_role_error(
+            refusal.profile, refusal.key, refusal.source
+        )
+    if isinstance(refusal, NotOneValue):
         return ConfigurationError(
-            f'Invalid value for {strip_control_characters(where)}: it '
-            f'isn\'t a single value. Use '
+            f'Invalid value for {strip_control_characters(refusal.where)}: '
+            f'it isn\'t a single value. Use '
             f'"{DAEMON}" or "{FILE}", on the same line as the key.'
         )
-    value, where = refusal.args
     return ConfigurationError(
-        f'Invalid value "{strip_control_characters(value)}" for '
-        f'{strip_control_characters(where)}. '
+        f'Invalid value "{strip_control_characters(refusal.raw)}" for '
+        f'{strip_control_characters(refusal.where)}. '
         f'Use "{DAEMON}" or "{FILE}".'
     )
 
@@ -783,35 +801,15 @@ def command_arg(name, platform=None):
     )
 
 
-class KeysErrorCode(enum.Enum):
-    """Why a store of access keys didn't work, or why a command refused
-    the keys typed for it, for ``keys_error``."""
-
-    DAEMON_DOWN = 'daemon_down'
-    NAME_TAKEN = 'name_taken'
-    APPROVAL_NEEDED = 'approval_needed'
-    STORE_FAILED = 'store_failed'
-    REPLACE_APPROVAL = 'replace_approval'
-    # Refusals before anything is sent or written (``keys.actions.Refuse``).
-    BROKEN_POINTER = 'broken_pointer'
-    BOTH_KEYS = 'both_keys'
-    DEFAULT_SECTION_HIDDEN = 'default_section_hidden'
-    POINTER_SECTION_HIDDEN = 'pointer_section_hidden'
-    NAME_IN_USE = 'name_in_use'
-    MOVE_BOTH_KEYS = 'move_both_keys'
-    POINTER_NOT_KEYS = 'pointer_not_keys'
-    POINTER_OTHER_KEYS = 'pointer_other_keys'
-    TEMP_TO_DAEMON = 'temp_to_daemon'
-    SET_REFUSED = 'set_refused'
-
-
 def keys_error(error, profile_name):
-    """The message for ``error``: a ``keys.store.KeysStoreError`` from a
-    store of ``profile_name``'s keys, which ends saying nothing was saved
-    to ~/.aws, or a ``keys.actions.Refuse``."""
-    if error.code in _KEYS_REFUSAL_TEXTS:
-        return _KEYS_REFUSAL_TEXTS[error.code](*error.args)
-    return _KEYS_ERROR_TEXTS[error.code](error, _keys_not_stored(profile_name))
+    """The message for ``error``: a ``keys.outcomes.KeysStoreError`` from
+    a store of ``profile_name``'s keys, which ends saying nothing was
+    saved to ~/.aws, or a ``keys.outcomes.Refuse``."""
+    if isinstance(error, Refuse):
+        return _KEYS_REFUSAL_TEXTS[type(error)](error)
+    return _KEYS_ERROR_TEXTS[type(error)](
+        error, _keys_not_stored(profile_name)
+    )
 
 
 def keys_import_refused(refusals):
@@ -848,11 +846,11 @@ _IMPORT_AGAIN = (
 
 def keys_import_stopped(error, profile_name, imported, not_imported):
     """aws configure import stopped at ``profile_name``, the first of
-    ``not_imported``: ``error`` is the ``keys.store.KeysStoreError`` from
+    ``not_imported``: ``error`` is the ``keys.outcomes.KeysStoreError`` from
     its store. ``imported`` are the profiles done before it, which stay
     done."""
     rest = _import_rest(imported, not_imported)
-    if error.code is KeysErrorCode.REPLACE_APPROVAL:
+    if isinstance(error, ReplaceApprovalNeeded):
         # The rows already imported aren't sent again: each would be a
         # replace that can wait for another approval.
         return approval_message(
@@ -863,7 +861,7 @@ def keys_import_stopped(error, profile_name, imported, not_imported):
         f'may not have been stored in the {CREDENTIAL_DAEMON}. {rest} Fix '
         f'that, then {_IMPORT_AGAIN}'
     )
-    return _KEYS_ERROR_TEXTS[error.code](error, tail)
+    return _KEYS_ERROR_TEXTS[type(error)](error, tail)
 
 
 def keys_not_pointed(error, profile_name):
@@ -1017,7 +1015,13 @@ def _keys_name_taken(error, not_stored):
     return _name_taken_text(error.name, (), error.device, not_stored)
 
 
-def _keys_name_in_use(name, users, device, stored):
+def _keys_name_in_use(refusal):
+    name, users, device, stored = (
+        refusal.name,
+        refusal.users,
+        refusal.device,
+        refusal.stored,
+    )
     # Refused before anything is sent, so unlike a store that fails, it
     # doesn't say the keys may not have been stored: for example, keys.dev
     # named by [profile ci] ends at "Use another profile name."
@@ -1072,7 +1076,8 @@ def _keys_replace_approval(error, not_stored):
     )
 
 
-def _keys_pointer_not_keys(profile_name, name):
+def _keys_pointer_not_keys(refusal):
+    profile_name, name = refusal.profile, refusal.name
     return (
         f"Profile '{strip_control_characters(profile_name)}' signs in "
         f'through the {CREDENTIAL_DAEMON} (credential_daemon = '
@@ -1082,7 +1087,8 @@ def _keys_pointer_not_keys(profile_name, name):
     )
 
 
-def _keys_pointer_other_keys(profile_name, name):
+def _keys_pointer_other_keys(refusal):
+    profile_name, name = refusal.profile, refusal.name
     return (
         f"Profile '{strip_control_characters(profile_name)}' uses access "
         f'keys that another tool stored in the {CREDENTIAL_DAEMON} '
@@ -1097,7 +1103,12 @@ def _keys_pointer_other_keys(profile_name, name):
 STORAGE_ENV = 'env'
 
 
-def _keys_temp_to_daemon(profile_name, name, storage_set_in):
+def _keys_temp_to_daemon(refusal):
+    profile_name, name, storage_set_in = (
+        refusal.profile,
+        refusal.name,
+        refusal.storage_set_in,
+    )
     # The way to files changes the setting that decides: the variable wins
     # over credential_storage, and ~/.aws/credentials over ~/.aws/config,
     # where aws configure set writes it, so that command wouldn't help.
@@ -1122,7 +1133,8 @@ def _keys_temp_to_daemon(profile_name, name, storage_set_in):
     )
 
 
-def _keys_move_both_keys(profile_name):
+def _keys_move_both_keys(refusal):
+    profile_name = refusal.profile
     return (
         f"To move profile '{strip_control_characters(profile_name)}' to "
         'files, enter both the access key ID and the secret access key.'
@@ -1227,7 +1239,8 @@ def keys_not_removed_from_daemon(name, error):
     )
 
 
-def _keys_both_keys(profile_name):
+def _keys_both_keys(refusal):
+    profile_name = refusal.profile
     return (
         f"To store keys for profile '{strip_control_characters(profile_name)}'"
         f' in the {CREDENTIAL_DAEMON}, enter both the access key ID and the '
@@ -1235,7 +1248,8 @@ def _keys_both_keys(profile_name):
     )
 
 
-def _keys_default_section_hidden(config_file, section):
+def _keys_default_section_hidden(refusal):
+    config_file, section = refusal.config_file, refusal.section
     # The section as written, why only one section would be used after the
     # write, and the edit that fixes it.
     section = f'[{strip_control_characters(section)}]'
@@ -1247,7 +1261,13 @@ def _keys_default_section_hidden(config_file, section):
     )
 
 
-def _keys_pointer_section_hidden(profile_name, config_file, section, target):
+def _keys_pointer_section_hidden(refusal):
+    profile_name, config_file, section, target = (
+        refusal.profile,
+        refusal.config_file,
+        refusal.section,
+        refusal.target,
+    )
     # As _keys_default_section_hidden, for credential_daemon in a section
     # aws configure doesn't write to.
     section = f'[{strip_control_characters(section)}]'
@@ -1267,7 +1287,8 @@ def _only_section_used(section, target):
     )
 
 
-def _keys_set_refused(profile_name):
+def _keys_set_refused(refusal):
+    profile_name = refusal.profile
     return (
         f"The {CREDENTIAL_DAEMON} doesn't support aws configure set for "
         'access keys. To store or replace the keys for profile '
@@ -1278,24 +1299,24 @@ def _keys_set_refused(profile_name):
 
 _KEYS_REFUSAL_TEXTS = {
     # The config error every tool gives for it, as is.
-    KeysErrorCode.BROKEN_POINTER: str,
-    KeysErrorCode.BOTH_KEYS: _keys_both_keys,
-    KeysErrorCode.DEFAULT_SECTION_HIDDEN: _keys_default_section_hidden,
-    KeysErrorCode.POINTER_SECTION_HIDDEN: _keys_pointer_section_hidden,
-    KeysErrorCode.NAME_IN_USE: _keys_name_in_use,
-    KeysErrorCode.MOVE_BOTH_KEYS: _keys_move_both_keys,
-    KeysErrorCode.POINTER_NOT_KEYS: _keys_pointer_not_keys,
-    KeysErrorCode.POINTER_OTHER_KEYS: _keys_pointer_other_keys,
-    KeysErrorCode.TEMP_TO_DAEMON: _keys_temp_to_daemon,
-    KeysErrorCode.SET_REFUSED: _keys_set_refused,
+    PointerRefused: lambda refusal: refusal.message,
+    BothKeys: _keys_both_keys,
+    DefaultSectionHidden: _keys_default_section_hidden,
+    PointerSectionHidden: _keys_pointer_section_hidden,
+    NameInUse: _keys_name_in_use,
+    MoveBothKeys: _keys_move_both_keys,
+    PointerNotKeys: _keys_pointer_not_keys,
+    PointerOtherKeys: _keys_pointer_other_keys,
+    TempToDaemon: _keys_temp_to_daemon,
+    SetRefused: _keys_set_refused,
 }
 
 _KEYS_ERROR_TEXTS = {
-    KeysErrorCode.DAEMON_DOWN: _keys_daemon_down,
-    KeysErrorCode.NAME_TAKEN: _keys_name_taken,
+    KeysDaemonDown: _keys_daemon_down,
+    NameTaken: _keys_name_taken,
     # A store held for approval means something else stored the name
     # since the list, so it's said as a name taken.
-    KeysErrorCode.APPROVAL_NEEDED: _keys_name_taken,
-    KeysErrorCode.STORE_FAILED: _keys_store_failed,
-    KeysErrorCode.REPLACE_APPROVAL: _keys_replace_approval,
+    ApprovalNeeded: _keys_name_taken,
+    StoreFailed: _keys_store_failed,
+    ReplaceApprovalNeeded: _keys_replace_approval,
 }

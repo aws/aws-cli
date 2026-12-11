@@ -54,7 +54,7 @@ class MoveOut(CredentialDaemonCommandSupport):
     def release(self):
         target = self._target
         label = _shown(target.group.label())
-        name = target.peers.credential_name
+        name = target.group.credential_name()
         others = self._others_using(name)
         if others:
             # The CLI signs out only what no other profile uses. For

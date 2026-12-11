@@ -540,9 +540,7 @@ def test_sso_peers(profiles, signer, fields):
         # The value as read, and the config error tools show for it.
         broken = (broken[0], broken[1].text)
         assert peers.broken_signer[1].message
-    assert replace(peers, broken_signer=broken) == SSOPeers(
-        credential_name='sso.acme', **fields
-    )
+    assert replace(peers, broken_signer=broken) == SSOPeers(**fields)
 
 
 def test_a_peer_the_provider_refuses_is_left_out():
@@ -565,9 +563,7 @@ def test_read_target_fills_the_peers(files):
         'sso_account_id = 222222222222\nsso_role_name = Admin\n',
     )
     target = read_target(session, 'dev', {}, SSO)
-    assert target.peers == SSOPeers(
-        eligible=('dev', 'prod'), credential_name='sso.acme'
-    )
+    assert target.peers == SSOPeers(eligible=('dev', 'prod'))
 
 
 def test_read_target_has_no_peers_outside_a_group(files):

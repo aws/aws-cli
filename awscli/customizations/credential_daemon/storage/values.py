@@ -131,14 +131,11 @@ class SSOPeers:
     sees them (``profiles.sso_peers``). Profile names are in config file
     order."""
 
-    # The profiles the group's credential is for: each gets
-    # credential_daemon = credential_name when the group is in the
-    # credential daemon.
+    # The profiles the group's credential is for: each names it when the
+    # group is in the credential daemon.
     eligible: tuple = ()
     # The eligible profiles that already name the group's credential.
     in_daemon: tuple = ()
-    # The name the group's credential has in the credential daemon.
-    credential_name: str = None
     # (profile, profiles.BrokenPointer) when tools refuse the signing
     # profile's credential_daemon, such as credential_daemon = my keys;
     # else None.

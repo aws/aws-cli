@@ -238,7 +238,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         group.
         """
         target = decision.target
-        name = target.peers.credential_name
+        name = target.group.credential_name()
         files_command = self.files_command(decision)
         with daemon_down_is_configuration_error(files_command=files_command):
             row = find_credential_row(self.client().list_credentials(), name)
@@ -286,7 +286,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         if on_pending_authorization is None:
             on_pending_authorization = default_authorization_handler()
         target = choice.target
-        name = target.peers.credential_name
+        name = target.group.credential_name()
         provider = {
             'type': Source.SSO.value,
             'start_url': start_url,

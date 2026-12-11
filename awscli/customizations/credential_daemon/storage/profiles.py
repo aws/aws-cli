@@ -245,7 +245,6 @@ def sso_peers(loaded_config, group, signer=None):
     return SSOPeers(
         eligible=tuple(eligible),
         in_daemon=tuple(in_daemon),
-        credential_name=credential_name,
         broken_signer=broken_signer,
         token_readers=tuple(token_readers),
     )

@@ -143,7 +143,7 @@ def point_profiles(flow, choice, writes):
     if choice.storage is not Storage.DAEMON:
         return None
     peers = choice.target.peers
-    name = peers.credential_name
+    name = choice.target.group.credential_name()
     # Each eligible profile, already pointed or not: one with the name
     # already gets no write. A profile that names another credential, such
     # as login.dev, isn't eligible and keeps it. For example, with dev and
@@ -354,7 +354,7 @@ class SSOStorageFlow:
             return ''
         if self._existing is not None and self._existing.signed_in:
             return ''
-        name = choice.target.peers.credential_name
+        name = choice.target.group.credential_name()
         named = set(choice.target.peers.in_daemon) | {
             section.name
             for section in written
@@ -395,7 +395,9 @@ class SSOStorageFlow:
             # customer's own command.
             pointed = [
                 name
-                for name in writes.pointed(choice.target.peers.credential_name)
+                for name in writes.pointed(
+                    choice.target.group.credential_name()
+                )
                 if name != choice.profile
             ]
             pointed_line = lines.pointed_line(pointed)

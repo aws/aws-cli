@@ -3,6 +3,8 @@
 """Moving an SSO group out of the credential daemon, after a sign-in's
 config write has worked."""
 
+from dataclasses import dataclass
+
 from botocore.credential_daemon.text import strip_control_characters
 
 from awscli.customizations.credential_daemon.command import (
@@ -19,7 +21,10 @@ from awscli.customizations.credential_daemon.messages import (
     warn_copy_left_on_unsupported_platform,
 )
 from awscli.customizations.credential_daemon.model import find_credential_row
-from awscli.customizations.credential_daemon.names import is_cli_sso_row
+from awscli.customizations.credential_daemon.names import (
+    created_by_cli,
+    is_cli_sso_row,
+)
 from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_name,
@@ -86,13 +91,13 @@ class MoveOut(CredentialDaemonCommandSupport):
                 )
             )
             return 1
-        if cleared.result is _NOT_AN_SSO_SESSION:
-            # The name holds something else now, such as an aws login
-            # session someone stored as sso.acme: it isn't this session's
-            # to sign out. The profiles still moved to files.
+        if isinstance(cleared.result, _Kept):
+            # Such as an aws login session someone stored as sso.acme, or
+            # another tool's SSO session: not this CLI's to sign out. The
+            # profiles still moved to files.
             self.notes.append(
                 f"Kept credential {quoted_names([name])} in the "
-                f"{CREDENTIAL_DAEMON}: it isn't an SSO session."
+                f'{CREDENTIAL_DAEMON}: {cleared.result.reason}'
             )
             self.lines.append(moved_out_message(label, _SSO_CACHE_SHOWN))
             return 0
@@ -120,16 +125,20 @@ class MoveOut(CredentialDaemonCommandSupport):
 
 
 def _sign_out(client, name):
-    # Only an SSO session: the CLI signs out only the kind of credential it
-    # stored under the name.
+    # Only an SSO session the CLI tagged, as aws sso logout signs out.
     row = find_credential_row(client.list_credentials(), name)
     if row is not None and not is_cli_sso_row(row):
-        return _NOT_AN_SSO_SESSION
+        return _Kept("it isn't an SSO session.")
+    if row is not None and not created_by_cli(row):
+        return _Kept("the AWS CLI didn't store it.")
     return client.logout(name)
 
 
-# What _sign_out returns for a credential that isn't an SSO session.
-_NOT_AN_SSO_SESSION = object()
+@dataclass(frozen=True)
+class _Kept:
+    """What _sign_out returns for a credential it leaves, and why."""
+
+    reason: str
 
 
 # Where a sign-in with files keeps the SSO token, as lines show it.

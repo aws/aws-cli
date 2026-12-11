@@ -1276,7 +1276,7 @@ def assert_moved_out_for_good(fake, aws_dir, file_login, capsys, reason):
     changes the answer to file, removes both pointers and signs sso.acme
     out, in that one sign-in, and the next sign-in is a plain one with
     files."""
-    fake.seed('sso.acme', kind=KIND_SSO, principal=None)
+    fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
     pointer = 'credential_daemon = sso.acme\n'
     write_config(
         aws_dir,
@@ -1519,7 +1519,7 @@ class TestTokenReader:
 class TestMoveOut:
     @pytest.fixture
     def pointed(self, fake, aws_dir):
-        fake.seed('sso.acme', kind=KIND_SSO, principal=None)
+        fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
         write_config(
             aws_dir,
             DEV,
@@ -1670,12 +1670,35 @@ class TestMoveOut:
             'SSO session.\n'
         ) in capsys.readouterr().err
 
+    def test_another_tools_session_isnt_signed_out(
+        self, fake, aws_dir, file_login, capsys
+    ):
+        fake.seed('sso.acme', kind=KIND_SSO, principal=None)
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_daemon = sso.acme\n',
+            ACME,
+            'credential_storage = file\n',
+        )
+        _, rc = sso_login(fake)
+        assert rc == 0
+        assert ('credential/logout', {'credential': 'sso.acme'}) not in (
+            fake.calls
+        )
+        assert fake.credential('sso.acme').status == 'active'
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert (
+            "Kept credential 'sso.acme' in the credential daemon: the AWS CLI "
+            "didn't store it.\n"
+        ) in capsys.readouterr().err
+
     def test_a_pointer_tools_ignore_doesnt_keep_it(
         self, fake, aws_dir, file_login, capsys
     ):
         # ci has no account and no role, so tools skip its pointer: it
         # doesn't use sso.acme.
-        fake.seed('sso.acme', kind=KIND_SSO, principal=None)
+        fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
         write_config(
             aws_dir,
             DEV,

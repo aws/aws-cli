@@ -131,7 +131,6 @@ def sso_login(client, name='acme', on_notification=None, **provider):
 
 
 def sso_relogin(client, name='acme'):
-    """credential/login, with the progress notifications it sent."""
     seen = []
 
     def note(client, notification):
@@ -480,8 +479,6 @@ class TestStaticKeys:
     def test_login_on_a_spent_sso_credential_runs_the_auth_code_flow(
         self, fake, client, status
     ):
-        # As credsd's login_sso: the authorization code flow, unless the
-        # credential stored remote.
         fake.seed('acme', kind=KIND_SSO, principal=None, status=status)
         result, seen = sso_relogin(client)
         assert result == {}
@@ -1650,7 +1647,6 @@ class TestSso:
             }[reason]
         )
         assert client.call('credential/list')['credentials'] == []
-        # Once: the next sign-in works.
         sso_login(client)
 
     def test_a_device_code_sign_in_has_no_flow_failure(self, fake, client):
@@ -1662,7 +1658,6 @@ class TestSso:
     ):
         pairs = [{'account_id': '111111111111', 'role_name': 'Admin'}]
         sso_login(client, allowed_roles=pairs)
-        # The flow isn't a stored setting, and the pair is kept.
         sso_login(
             client,
             allowed_roles=pairs,
@@ -1709,7 +1704,6 @@ class TestSso:
                     selection=notification['roles'][0],
                 )
 
-        # The stored account, another role.
         fake.roles = [
             {
                 'account_id': '111111111111',
@@ -1795,8 +1789,7 @@ class TestSso:
 
     @pytest.mark.parametrize('refused', [False, True])
     def test_callback_port_in_use(self, fake, client, refused):
-        # credsd binds before it registers, so a port in use fails first,
-        # as PROVIDER_UNAVAILABLE with no reason to key a hint on.
+        # The bind fails first, as PROVIDER_UNAVAILABLE with no reason.
         if refused:
             fake.fail_auth_code_sign_in('auth_code_refused')
         with socket.socket() as taken:
@@ -1855,8 +1848,6 @@ class TestSso:
     def test_device_code_carries_only_the_code_and_url(
         self, client, via_login
     ):
-        # credsd's ProgressParams::DeviceCode, from a bootstrap or a login
-        # of a credential that stored remote.
         sso_login(client, remote=True)
         if via_login:
             client.call('credential/logout', {'credential': 'acme'})
@@ -1886,8 +1877,6 @@ class TestSso:
     def test_a_bootstrap_without_flow_settings_goes_back_to_the_default(
         self, fake, client
     ):
-        # The flow comes from each bootstrap alone: one that names neither
-        # setting needs no approval and stores neither.
         sso_login(client, remote=True)
         sso_login(client)
         assert fake.approval_requests() == []
@@ -1902,8 +1891,7 @@ class TestSso:
     def test_login_over_both_stored_flow_settings_is_a_config_error(
         self, fake, client, status
     ):
-        # Only a hand edit stores both. credsd refuses it before it renews
-        # or starts a flow.
+        # Only a hand edit stores both.
         sso_login(client)
         if status == 'no_session':
             client.call('credential/logout', {'credential': 'acme'})
@@ -1917,8 +1905,6 @@ class TestSso:
         assert fake.credential('acme').status == status
 
     def test_a_transient_renewal_failure_fails_the_login(self, fake, client):
-        # No browser sign-in for a refresh that failed for any reason but
-        # a spent sign-in.
         sso_login(client)
         fake.expire('acme')
         before = fake.credential('acme').session_expires_at
@@ -1936,13 +1922,11 @@ class TestSso:
         assert 'reason' not in e.value.data
         assert seen == []
         assert fake.credential('acme').session_expires_at == before
-        # Once: the next login renews.
         assert sso_relogin(client) == ({}, [])
 
     def test_a_spent_sign_in_never_hits_the_renewal_failure(
         self, fake, client
     ):
-        # Nothing to renew, so the sign-in runs and the fault waits.
         fake.seed('acme', kind=KIND_SSO, principal=None, status='no_session')
         fake.fail_sso_renewal('try later')
         _, [notification] = sso_relogin(client)

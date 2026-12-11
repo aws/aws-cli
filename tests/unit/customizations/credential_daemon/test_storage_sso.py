@@ -75,12 +75,10 @@ class TestSessionGroup:
     [
         (ON_ACME, SessionGroup('acme')),
         ({'sso_session': 'acme'}, SessionGroup('acme')),
-        # A legacy profile, with sso_start_url and no sso_session.
         (LEGACY, None),
         ({}, None),
         ({'sso_session': ''}, None),
         ({'sso_session': ' '}, None),
-        # An indented line after the key makes the value a dict.
         ({'sso_session': {'x': 'y'}}, None),
     ],
 )
@@ -91,14 +89,11 @@ def test_sso_group(config, group):
 @pytest.mark.parametrize(
     'kind, config, section',
     [
-        # aws login and aws configure keys: always the profile's own.
         (Kind.SESSION, ON_ACME, DEV),
         (Kind.STATIC_KEYS, ON_ACME, DEV),
         (Kind.SESSION, {}, DEV),
-        # An SSO sign-in: the group's section.
         (Kind.SSO, ON_ACME, ACME),
         (Kind.SSO, {'sso_session': 'acme'}, ACME),
-        # Not in a group: the profile's own.
         (Kind.SSO, LEGACY, DEV),
         (Kind.SSO, {}, DEV),
     ],
@@ -192,8 +187,7 @@ class TestReadTarget:
         assert read_target(session, 'dev', {}, SSO).group is None
 
 
-# The decision an SSO sign-in reads: (profile's extra lines, session's
-# extra lines, environment) -> (storage, source), or a refusal.
+# (profile's extra lines, session's extra lines, environment) -> decision.
 SSO_DECISIONS = [
     pytest.param(
         '',
@@ -281,8 +275,6 @@ def test_an_invalid_session_answer_names_the_session(files):
 
 
 def test_a_role_arn_signer_follows_the_session(files):
-    # The group decides an SSO sign-in through a role chain: the role reads
-    # dev's credentials. The profile itself never gets a pointer.
     session = session_for(
         files,
         DEV_ON_ACME + '[profile admin]\nsso_session = acme\n'
@@ -299,12 +291,8 @@ def test_a_role_arn_signer_follows_the_session(files):
     assert decision.target.session_profiles.eligible == ('dev',)
 
 
-# The session's answer is its group's, not ci's: neither daemon nor a typo
-# there refuses ci, as they would in [profile ci] for aws login.
 @pytest.mark.parametrize('value', ['daemon', 'deamon'])
 def test_a_token_only_signer_keeps_files(files, value):
-    # [profile ci] reads the session's access token from the files, so
-    # its sign-in keeps refreshing them, whatever the session says.
     session = session_for(
         files,
         DEV_ON_ACME
@@ -323,7 +311,6 @@ def test_a_token_only_signer_keeps_files(files, value):
 
 @pytest.mark.parametrize('mode', [SESSION, KEYS])
 def test_other_commands_decide_as_before_on_an_sso_profile(files, mode):
-    # The session's answer never decides aws login or aws configure keys.
     session = session_for(
         files,
         config_text(
@@ -338,8 +325,6 @@ def test_other_commands_decide_as_before_on_an_sso_profile(files, mode):
     )
 
 
-# Where a new answer is written: (section, new answer, storage) ->
-# WritePlan.
 WRITE_PLANS = [
     pytest.param(
         ACME,
@@ -383,8 +368,6 @@ def test_values_for_write(files, section, new_answer, storage, plan):
     assert CredentialStorage(session).values_for_write(choice) == plan
 
 
-# [sso-session acme] as the session loads it, for the pointer reader's
-# SSO check.
 ACME_CONFIG = {
     'sso_start_url': 'https://acme.awsapps.com/start',
     'sso_region': 'us-east-1',
@@ -392,7 +375,6 @@ ACME_CONFIG = {
 
 
 def loaded(profiles):
-    # The full config sso_session_profiles reads: these profiles, and acme.
     return {'profiles': profiles, 'sso_sessions': {'acme': ACME_CONFIG}}
 
 
@@ -406,7 +388,6 @@ ADMIN = {
     'source_profile': 'dev',
 }
 
-# The session profiles of [sso-session acme], and the signer's broken pointer:
 # (profiles, signer) -> SSOSessionProfiles fields and broken_signer.
 SESSION_PROFILES = [
     pytest.param(
@@ -461,7 +442,6 @@ SESSION_PROFILES = [
             'ci': {'sso_session': 'acme'},
         },
         'dev',
-        # ci, with neither, reads the session's token itself.
         {'eligible': ('dev',), 'token_readers': ('ci',)},
         id='nor one without both an account and a role',
     ),
@@ -555,15 +535,12 @@ def test_sso_session_profiles(profiles, signer, fields):
     ) == SSOSessionProfiles(**fields)
     broken = _broken_signer(signer, config) if signer else None
     if broken is not None:
-        # The value as read, and the config error tools show for it.
         assert broken[1].message
         broken = (broken[0], broken[1].text)
     assert broken == want_broken
 
 
 def test_a_profile_the_provider_refuses_is_left_out():
-    # Tools refuse a profile whose sso-session isn't in the config, so its
-    # pointer names nothing: the signer gets the note, as for my keys.
     config = {
         'profiles': {'dev': acme_profile(credential_daemon='sso.acme')},
         'sso_sessions': {},
@@ -592,8 +569,7 @@ def test_read_target_has_no_session_profiles_outside_a_group(files):
 
 
 def test_another_profile_in_the_daemon_decides_for_the_group(files):
-    # prod has no pointer of its own; dev's decides for the whole session.
-    # aws login on prod decides on prod alone, as before.
+    # prod has no pointer of its own; dev's decides for the session.
     session = session_for(
         files,
         config_text(dev='credential_daemon = sso.acme\n')
@@ -609,7 +585,6 @@ def test_another_profile_in_the_daemon_decides_for_the_group(files):
 
 
 def test_a_pointed_profile_the_daemon_refuses_doesnt_decide(files):
-    # bad names sso.acme but can't use it, so dev's session is still asked.
     session = session_for(
         files,
         config_text() + '[profile bad]\nsso_session = acme\n'
@@ -621,8 +596,6 @@ def test_a_pointed_profile_the_daemon_refuses_doesnt_decide(files):
 
 
 def test_a_pointer_to_another_credential_doesnt_decide(files):
-    # dev names login.dev, not the group's credential, so prod's eligibility
-    # decides: the session is still asked, and dev keeps its pointer.
     session = session_for(
         files,
         config_text(dev='credential_daemon = login.dev\n')
@@ -635,8 +608,7 @@ def test_a_pointer_to_another_credential_doesnt_decide(files):
 
 
 class TestSessionTarget:
-    """aws sso login --sso-session acme: the session, with no signing
-    profile."""
+    """aws sso login --sso-session acme."""
 
     def test_no_profile_signs(self, files):
         session = session_for(
@@ -678,7 +650,6 @@ class TestSessionTarget:
 def test_the_profiles_own_answer_is_kept_for_the_warning(files, dev, ignored):
     session = session_for(files, config_text(dev=dev))
     assert read_target(session, 'dev', {}, SSO).ignored_profile_raw == ignored
-    # aws login reads it as its answer, never as ignored.
     assert read_target(session, 'dev', {}, SESSION).ignored_profile_raw is None
 
 
@@ -697,8 +668,7 @@ class TestRefuseShadowedSections:
             refuse_shadowed_sections(session, sections)
 
     def test_an_sso_session_alone_is_never_shadowed(self, files):
-        # The credentials file has profiles only: [acme] there is a profile
-        # named acme, not the session.
+        # In the credentials file, [acme] is a profile, not the session.
         session = session_for(
             files,
             config_text(),
@@ -723,7 +693,7 @@ class TestRefuseShadowedSections:
 @pytest.mark.parametrize(
     'names, eligible',
     [
-        # A "]" in the name: the writer can't find its section.
+        # A "]" in the name hides its section from the writer.
         (('dev]q', 'prod'), ('prod',)),
         (('dev]q', 'dev'), ('dev',)),
         (('dev', 'prod'), ('dev', 'prod')),
@@ -745,7 +715,7 @@ ADMIN_ON_ACME = (
 
 CI_ON_ACME = '[profile ci]\nsso_session = acme\n'
 
-# Sessions that stay on files: (config, environment) -> (storage, source).
+# (config, environment) -> (storage, source).
 FILES_DECISIONS = [
     pytest.param(
         config_text(acme=SCOPES),
@@ -883,7 +853,6 @@ def test_other_commands_ignore_scopes_and_session_profiles(files, mode):
 
 
 def test_a_token_only_signer_on_a_scopes_session_keeps_its_own_rules(files):
-    # Rows for a profile with no account and no role come first.
     session = session_for(
         files,
         '[profile ci]\nsso_session = acme\n'
@@ -916,8 +885,6 @@ def test_token_readers(files):
         + '[profile other]\nsso_session = other\n',
     )
     session_profiles = read_target(session, 'dev', {}, SSO).session_profiles
-    # In file order, whatever their pointer says; not admin (role_arn),
-    # not other's.
     assert session_profiles.token_readers == ('ci', 'ci2')
     assert session_profiles.eligible == ('dev',)
 
@@ -929,8 +896,6 @@ def test_a_token_reader_decides_for_a_session_target(files):
 
 
 def test_the_token_reader_signing_in_keeps_its_own_rules(files):
-    # aws sso login --profile ci: the rows for a profile with no account
-    # and no role come first, so it's files with nothing rewritten.
     session = session_for(
         files,
         config_text(acme='credential_storage = daemon\n') + CI_ON_ACME,
@@ -948,7 +913,6 @@ def test_a_token_reader_signer_with_a_broken_pointer_gets_the_note(files):
     assert target.session_profiles.token_readers == ('ci',)
     assert target.broken_signer[0] == 'ci'
     assert target.broken_signer[1].text == 'my keys'
-    # Only the signer's.
     assert read_target(session, 'dev', {}, SSO).broken_signer is None
 
 

@@ -56,7 +56,6 @@ DEV = (
     'credential_daemon = sso.acme\n'
 )
 DEV_ON_FILES = DEV + 'credential_storage = file\n'
-# A legacy SSO profile, with the start URL in the profile.
 LEGACY_DEV = (
     '[profile dev]\n'
     'sso_start_url = https://acme.awsapps.com/start\n'
@@ -68,12 +67,7 @@ LEGACY_DEV = (
 WRITES = ('credential/bootstrap', 'credential/tag', 'credential/delete')
 MFA_INPUT = 'awscli.customizations.configure.mfalogin.compat_input'
 
-# sso.acme in the credential daemon; sso.acme missing; credential_storage =
-# file next to the pointer.
-# credential_process next to the SSO settings: credential_daemon still signs
-# the profile in through SSO.
 WITH_PROCESS = DEV + 'credential_process = /bin/false\n'
-# Another profile's keys.
 OTHER_KEYS = DEV.replace('sso.acme', 'keys.ci')
 STATES = [
     pytest.param(DEV, True, id='listed'),
@@ -93,7 +87,6 @@ def no_metadata(monkeypatch):
 
 @pytest.fixture
 def home(home_aws_dir):
-    # Not readable by others, so there's no permissions warning.
     (home_aws_dir / 'credentials').chmod(0o600)
     return home_aws_dir
 
@@ -183,9 +176,7 @@ def configure_import(fake, ask):
 
 
 class TestKeysForAnSsoProfile:
-    """Keys typed for an SSO profile with an account and a role go to the
-    files, as before, when its credential_daemon names something other than
-    its own keys. The pointer and the sign-in stay, and nothing is said."""
+    """Keys typed for an SSO profile go to the files."""
 
     @pytest.mark.parametrize('profile,listed', STATES)
     @pytest.mark.parametrize(
@@ -211,8 +202,6 @@ class TestKeysForAnSsoProfile:
         assert fake.list_rows() == rows
         if not listed:
             return
-        # The profile still signs in through sso.acme: the keys in the
-        # files aren't used while credential_daemon is there.
         fake.calls.clear()
         credentials = cli_session(profile='dev').get_credentials()
         frozen = credentials.get_frozen_credentials()
@@ -228,8 +217,7 @@ class TestKeysForAnSsoProfile:
     def test_a_missing_sign_in_still_wins_over_the_keys(
         self, fake, home, daemon_env
     ):
-        # With sso.acme missing, the provider still uses credential_daemon
-        # and fails, rather than falling back to the keys in the files.
+        # credential_daemon still wins over the keys in the files.
         given(fake, home, DEV, False)
         configure(fake, mock.Mock(side_effect=AssertionError('asked')))
         assert NEW_SECRET in read(home, 'credentials')
@@ -239,9 +227,6 @@ class TestKeysForAnSsoProfile:
     def test_its_own_keys_are_replaced_as_before(
         self, fake, home, capsys, daemon_env
     ):
-        # credential_daemon = keys.dev names the profile's own keys, so
-        # aws configure replaces them in the credential daemon, which asks
-        # for an approval first, rather than writing the files.
         profile = DEV.replace('sso.acme', 'keys.dev')
         (home / 'config').write_text(profile + ACME)
         fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
@@ -254,10 +239,7 @@ class TestKeysForAnSsoProfile:
 
 
 class TestMfaLoginOnAnSsoProfile:
-    """aws configure mfa-login on an SSO profile pointed at its sign-in is
-    refused: the credential daemon starts MFA sessions only for access
-    keys. Run as before, it would call GetSessionToken with the SSO role's
-    credentials, which STS refuses."""
+    """aws configure mfa-login on an SSO profile is refused."""
 
     def mfa_login(self, capsys):
         capsys.readouterr()

@@ -158,8 +158,7 @@ def sso_login(
     environ=None,
     client=None,
 ):
-    """Run aws sso login against ``fake``, answering the storage question
-    with ``answer``. Returns the question mock and the exit code."""
+    """Run aws sso login; return the question mock and exit code."""
     args = list(args)
     profile = None
     if '--profile' in args:
@@ -189,7 +188,6 @@ def sso_login(
 
 
 def seed_acme(fake, tags=None, status=None):
-    """sso.acme signed in to acme with dev's pair, as a sign-in left it."""
     extra = {} if status is None else {'status': status}
     fake.seed(
         'sso.acme', kind=KIND_SSO, principal=None, tags=tags, **extra
@@ -209,7 +207,6 @@ class TestFirstSignIn:
         write_config(aws_dir, DEV, PROD, ACME)
         ask, rc = sso_login(fake, answer=True)
         assert rc == 0
-        # The question, word for word.
         assert ask.call_args[0][0] == QUESTION
         assert ask.call_args[1] == {'default': True}
         assert read_config(aws_dir) == textwrap.dedent(
@@ -240,13 +237,11 @@ class TestFirstSignIn:
             'start_url': 'https://acme.awsapps.com/start',
             'sso_region': 'us-east-1',
             'allowed_roles': ACME_PAIRS,
-            # The signing profile's pair, for a new credential.
             'account_id': '111111111111',
             'role_name': 'Dev',
         }
         assert fake.credential('sso.acme').kind == KIND_SSO
         assert fake.credential('sso.acme').tags == {'created-by': 'aws-cli'}
-        # The authorization code flow: the browser opens the URL.
         url = browser.call_args[0][0]
         assert url.startswith(
             'https://oidc.us-east-1.credential-daemon.invalid/authorize?'
@@ -326,7 +321,6 @@ class TestLaterSignIns:
         ask.assert_not_called()
         file_login.assert_not_called()
         assert read_config(aws_dir).count('credential_daemon = sso.acme') == 2
-        # Nothing new was saved, so there's no saved line.
         assert 'Saved' not in capsys.readouterr().out
 
     def test_signing_in_again_needs_no_approval_and_keeps_the_pair(
@@ -335,7 +329,6 @@ class TestLaterSignIns:
         write_config(aws_dir, DEV, PROD, ACME, 'credential_storage = daemon\n')
         sso_login(fake)
         capsys.readouterr()
-        # Through prod this time: the stored pair (dev's) is kept.
         ask, rc = sso_login(fake, args=('--profile', 'prod'))
         assert rc == 0
         second = bootstraps(fake)[1]['provider']
@@ -344,14 +337,11 @@ class TestLaterSignIns:
         assert fake.approval_requests() == []
         out = capsys.readouterr().out
         assert DAEMON_LINE in out
-        # Every profile was pointed already.
         assert ' now get' not in out
 
     def test_a_group_already_in_the_daemon_signs_in_there(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # No answer on the session, but dev reads sso.acme: the sign-in
-        # goes there without asking, and points prod.
         write_config(
             aws_dir, DEV, 'credential_daemon = sso.acme\n', PROD, ACME
         )
@@ -368,11 +358,9 @@ class TestLaterSignIns:
         file_login.assert_not_called()
         config = read_config(aws_dir)
         assert config.count('credential_daemon = sso.acme') == 2
-        # Nothing is saved: the pointers say where the group is.
         assert 'credential_storage' not in config
         out = capsys.readouterr().out
         assert DAEMON_LINE in out
-        # prod signed in, so it isn't named.
         assert ' now get' not in out
 
     def test_another_tools_session_isnt_tagged(
@@ -392,7 +380,6 @@ class TestLaterSignIns:
         seed_acme(fake, tags=CLI_TAGS)
         _, rc = sso_login(fake)
         assert rc == 0
-        # Tagged again, as every sign-in tags the CLI's own credential.
         assert 'credential/tag' in [method for method, _ in fake.calls]
         assert fake.credential('sso.acme').tags == CLI_TAGS
 
@@ -429,7 +416,6 @@ class TestDaemonDown:
             client = CredentialDaemonClient(
                 socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
             )
-        # Stopped: nothing answers at its socket.
         with pytest.raises(ConfigurationError) as e:
             sso_login(fake, client=client)
         message = str(e.value)
@@ -484,7 +470,6 @@ class TestDaemonDown:
         )
 
     def test_the_variable_names_no_files_command(self, aws_dir, file_login):
-        # AWS_CREDENTIAL_STORAGE=daemon wins over the session's answer.
         write_config(aws_dir, DEV, ACME)
         fake, client = self.stopped_client()
         with pytest.raises(ConfigurationError) as e:
@@ -517,8 +502,6 @@ class TestDaemonDown:
 
 
 class TestFlows:
-    """How the sign-in runs: the request fields each flag sends."""
-
     @pytest.fixture
     def config(self, aws_dir):
         write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
@@ -569,8 +552,6 @@ class TestFlows:
     def test_a_daemon_that_ignores_remote_is_refused(
         self, fake, config, browser, file_login
     ):
-        # As a credential daemon without remote would: the authorization
-        # code flow, with a loopback redirect this host can't get.
         with mock.patch(f'{SSO_DAEMON}.flow_fields', return_value={}):
             with pytest.raises(CredentialDaemonProtocolError) as e:
                 sso_login(fake, args=('--profile', 'dev', '--use-device-code'))
@@ -585,7 +566,6 @@ class TestFlows:
         assert self.flow(fake) == {'remote': True}
         out = capsys.readouterr().out
         assert 'MOCK-CODE' in out
-        # The bare verification URL is the one opened.
         browser.assert_called_once_with(
             'https://device.sso.us-east-1.credential-daemon.invalid/'
         )
@@ -626,7 +606,6 @@ class TestFlows:
     def test_a_port_below_1024_isnt_asked_about(
         self, fake, aws_dir, file_login
     ):
-        # No answer yet: files, as aws login does, and nothing is saved.
         write_config(aws_dir, DEV, ACME)
         before = read_config(aws_dir)
         ask, rc = sso_login(
@@ -636,7 +615,6 @@ class TestFlows:
         ask.assert_not_called()
         file_login.assert_called_once()
         assert read_config(aws_dir) == before
-        # The note checks the socket file only: nothing is sent.
         assert fake.calls == []
 
     def test_a_port_below_1024_says_why_it_uses_files(
@@ -651,7 +629,6 @@ class TestFlows:
             fake, args=('--profile', 'dev', '--redirect-port', '80')
         )
         assert rc == 0
-        # Before the browser.
         assert seen == [PORT_80_NOTE]
 
     @pytest.mark.parametrize(
@@ -674,8 +651,6 @@ class TestFlows:
         assert 'note:' not in capsys.readouterr().err
 
     def test_no_note_without_a_socket(self, aws_dir, file_login, capsys):
-        # No credential daemon socket here, as on a machine without the
-        # credential daemon: no question would have been asked either.
         write_config(aws_dir, DEV, ACME)
         with FakeCredentialDaemon() as fake:
             client = CredentialDaemonClient(
@@ -694,11 +669,7 @@ class TestFlows:
     def test_note_with_a_stopped_or_hung_credential_daemon(
         self, aws_dir, file_login, capsys, hung
     ):
-        # Only the storage question calls the credential daemon; the note
-        # checks the socket file. So a stopped credential daemon
-        # (connections refused) or a hung one (never answers) gets the
-        # note, with no call, and the browser opens at once instead of
-        # after the call timeout.
+        # The note checks the socket file, so no daemon call is made.
         write_config(aws_dir, DEV, ACME)
         folder = tempfile.mkdtemp(prefix='pn')
         path = os.path.join(folder, 'd.sock')
@@ -730,9 +701,7 @@ class TestFlows:
         file_login.assert_called_once()
         assert PORT_80_NOTE in capsys.readouterr().err
         checked.assert_not_called()
-        # Well under the call timeout, here the generous one, so a stalled
-        # runner doesn't fail it: a call to the hung daemon would wait it
-        # out.
+        # Well under the call timeout; a hung daemon would wait it out.
         assert elapsed < SCRIPTED_CALL_TIMEOUT / 2
 
     def test_no_note_without_a_terminal(
@@ -749,8 +718,6 @@ class TestFlows:
     def test_no_note_with_the_device_code(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # The device code flow listens on no port, so the question is
-        # asked as without --redirect-port.
         write_config(aws_dir, DEV, ACME)
         ask, rc = sso_login(
             fake,
@@ -775,11 +742,8 @@ class TestFlows:
         fake.fail_auth_code_sign_in(reason)
         with pytest.raises(CredentialDaemonError) as e:
             sso_login(fake)
-        # Printed as upstream's sign-in failures are: no "(...)" label,
-        # exit 255.
         assert printed(e.value) == (f'\naws: [ERROR]: {message}\n', 255)
         assert e.value.data['reason'] == reason
-        # No automatic fallback to the other flow, and nothing saved.
         assert len(bootstraps(fake)) == 1
         assert read_config(config) == before
         file_login.assert_not_called()
@@ -824,8 +788,6 @@ class TestVanityStartUrl:
             'https://d-1234567890.portal.us-west-2.app.aws'
         )
         assert provider['sso_region'] == 'us-west-2'
-        # The credential keeps the session's name, and sso_start_url stays
-        # as written; sso_region is rewritten after the sign-in.
         config = read_config(aws_dir)
         assert 'credential_daemon = sso.acme' in config
         assert 'sso_start_url = https://sso.acme.com' in config
@@ -842,7 +804,6 @@ class TestSessionTarget:
         assert rc == 0
         assert ask.call_args[0][0] == QUESTION
         out = capsys.readouterr().out
-        # No profile signed in, so the line names each one it pointed.
         assert (
             "Profiles 'dev', 'prod' now get their credentials from the "
             'credential daemon.\n' in out
@@ -862,7 +823,6 @@ class TestSessionProfiles:
         config = read_config(aws_dir)
         assert config.count('credential_daemon') == 1
         assert 'source_profile = dev\n\n' in config
-        # dev's pair: admin has none.
         provider = bootstraps(fake)[0]['provider']
         assert (provider['account_id'], provider['role_name']) == (
             '111111111111',
@@ -889,7 +849,6 @@ class TestSessionProfiles:
     def test_a_token_only_profile_keeps_signing_in_with_files(
         self, fake, aws_dir, browser, file_login
     ):
-        # ci reads the session's access token from the files itself.
         write_config(
             aws_dir,
             DEV,
@@ -910,8 +869,7 @@ class TestSessionProfiles:
     def test_a_profile_whose_section_cant_be_written_is_left_out(
         self, fake, aws_dir, browser, file_login
     ):
-        # [profile dev]q]: the writer can't find its section, so it isn't
-        # pointed.
+        # The config writer can't find this section header.
         write_config(
             aws_dir,
             '[profile dev]q]\nsso_session = acme\n'
@@ -946,7 +904,6 @@ class TestSessionProfiles:
         config = read_config(aws_dir)
         assert 'credential_daemon = login.dev' in config
         assert config.count('credential_daemon = sso.acme') == 1
-        # prod is the only profile pointed, and the only pair allowed.
         assert bootstraps(fake)[0]['provider']['allowed_roles'] == [
             ACME_PAIRS[1]
         ]
@@ -1005,10 +962,6 @@ class TestSessionProfiles:
 
 
 class TestSectionsAsWritten:
-    """A sign-in writes to the sections botocore reads, as they're
-    written, rather than adding sections with the names aws configure
-    gives them."""
-
     @pytest.mark.parametrize(
         'header, name',
         [('[profile "my p"]', 'my p'), ('[profile default]', 'default')],
@@ -1060,10 +1013,7 @@ class TestSectionsAsWritten:
     def test_a_session_whose_name_has_a_bracket_uses_files(
         self, fake, aws_dir, browser, file_login, args
     ):
-        # The config writer finds a section by its header up to the first
-        # "]", so a write for [sso-session "a]b"] would add it again, and
-        # the file would no longer parse. The sign-in uses files, as
-        # before, without asking or writing.
+        # The config writer ends a section header at the first "]".
         write_config(
             aws_dir,
             DEV.replace('sso_session = acme', 'sso_session = a]b'),
@@ -1080,8 +1030,6 @@ class TestSectionsAsWritten:
     def test_a_config_that_no_longer_parses_fails_the_write(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # Such as one edited while the browser was open: the sign-in
-        # worked, and the write says what it didn't save.
         write_config(aws_dir, DEV, ACME)
 
         def edit(*args, **kwargs):
@@ -1095,9 +1043,6 @@ class TestSectionsAsWritten:
 
 
 class TestEmptyAllowedRoles:
-    """A saved daemon on a session whose only profile has role_arn: the
-    sign-in sends no pair and an empty list, and points nobody."""
-
     @pytest.fixture
     def config(self, aws_dir):
         write_config(aws_dir, ADMIN, ACME, 'credential_storage = daemon\n')
@@ -1131,7 +1076,6 @@ class TestEmptyAllowedRoles:
         provider = bootstraps(fake)[0]['provider']
         assert provider['allowed_roles'] == []
         assert 'account_id' not in provider
-        # The credential daemon picked the only role there is.
         stored = fake.credential('sso.acme').provider
         assert (stored['account_id'], stored['role_name']) == (
             fake.roles[0]['account_id'],
@@ -1175,7 +1119,6 @@ class TestAnotherKind:
         assert bootstraps(fake) == []
         browser.assert_not_called()
         assert read_config(aws_dir) == before
-        # The command it names works: the next sign-in uses files.
         write_config(
             aws_dir,
             DEV,
@@ -1211,8 +1154,6 @@ class TestCredentialsFile:
     def test_a_pointer_in_the_credentials_file_is_kept(
         self, fake, aws_dir, browser, file_login
     ):
-        # prod names its own credential there, so the sign-in leaves it
-        # alone: nothing is written that the credentials file overrides.
         write_config(aws_dir, DEV, PROD, ACME, 'credential_storage = daemon\n')
         (aws_dir / 'credentials').write_text(
             '[prod]\ncredential_daemon = login.prod\n'
@@ -1254,7 +1195,6 @@ class TestFailedWrite:
         assert rc == 1
         captured = capsys.readouterr()
         assert "the config file wasn't updated: disk full." in captured.err
-        # Nothing names the new sso.acme, so it's signed out again.
         assert (
             'Sign in again to finish. The new session was signed out of the '
             'credential daemon.\n'
@@ -1272,7 +1212,6 @@ class TestFailedWrite:
         calls = []
 
         def update_config(values, path):
-            # acme's answer and dev's pointer are written; prod's fails.
             calls.append(values)
             if len(calls) == 3:
                 raise OSError('disk full')
@@ -1285,7 +1224,6 @@ class TestFailedWrite:
         ):
             _, rc = sso_login(fake, answer=True)
         assert rc == 1
-        # dev names sso.acme now, so the next sign-in finishes the write.
         assert read_config(aws_dir).count('credential_daemon = sso.acme') == 1
         assert ('credential/logout', {'credential': 'sso.acme'}) not in (
             fake.calls
@@ -1351,8 +1289,6 @@ class TestFailedWrite:
 
 
 class TestAfterTheSessionEnds:
-    """The advice once a session in the credential daemon has ended."""
-
     def ended(self, fake, monkeypatch, profile):
         monkeypatch.setenv('AWS_CREDENTIAL_DAEMON_SOCKET', fake.socket_path)
         monkeypatch.setenv('AWS_EC2_METADATA_DISABLED', 'true')
@@ -1364,8 +1300,6 @@ class TestAfterTheSessionEnds:
     def test_names_aws_sso_login_for_a_session_it_stored(
         self, fake, aws_dir, browser, file_login, monkeypatch, profile
     ):
-        # The signing profile and a profile the sign-in pointed: for
-        # either, aws sso login signs sso.acme in again.
         write_config(aws_dir, DEV, PROD, ACME)
         _, rc = sso_login(fake, answer=True)
         assert rc == 0
@@ -1378,8 +1312,6 @@ class TestAfterTheSessionEnds:
     def test_another_tools_session_names_that_tool(
         self, fake, aws_dir, monkeypatch
     ):
-        # No created-by tag, so nothing says the CLI stored it: the advice
-        # names the tool that did first, as before.
         fake.seed('sso.acme', kind=KIND_SSO, principal=None, status=NO_SESSION)
         write_config(aws_dir, DEV_IN_DAEMON, ACME)
         assert self.ended(fake, monkeypatch, 'dev').startswith(
@@ -1458,12 +1390,6 @@ MOVED_OUT = (
 
 
 def assert_moved_out_for_good(fake, aws_dir, file_login, capsys, reason):
-    """dev and prod point at sso.acme and acme says daemon, then the
-    session gets ``reason`` for files: extra scopes, or a profile that
-    reads the token (with no reason given, ci is added). The sign-in
-    changes the answer to file, removes both pointers and signs sso.acme
-    out, in that one sign-in, and the next sign-in is a plain one with
-    files."""
     fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
     pointer = 'credential_daemon = sso.acme\n'
     write_config(
@@ -1493,7 +1419,6 @@ def assert_moved_out_for_good(fake, aws_dir, file_login, capsys, reason):
     out = capsys.readouterr().out
     assert note + changed in out
     assert MOVED_OUT in out
-    # The next sign-in signs in with files, and has nothing to change.
     fake.calls.clear()
     _, rc = sso_login(fake, tty=False)
     assert rc == 0
@@ -1520,7 +1445,6 @@ class TestScopes:
         config = read_config(aws_dir)
         assert config.endswith(SCOPES + 'credential_storage = file\n')
         assert 'credential_daemon' not in config
-        # Both lines, word for word, in this order.
         assert (SCOPES_NOTE + SCOPES_CHANGED) in capsys.readouterr().out
 
     def test_a_saved_daemon_is_changed_under_the_variable_too(
@@ -1564,7 +1488,6 @@ class TestScopes:
     def test_no_answer_and_no_terminal_says_nothing(
         self, fake, aws_dir, file_login, capsys
     ):
-        # As an AWS CLI without credential daemon support.
         write_config(aws_dir, DEV, ACME, SCOPES)
         sso_login(fake, tty=False)
         assert 'credential daemon' not in capsys.readouterr().out
@@ -1601,7 +1524,6 @@ TOKEN_READER_NOTE = (
 TOKEN_READER_CHANGED = (
     "Changed credential_storage for sso-session 'acme' to file.\n"
 )
-# With extra scopes too: the scopes' line, which also names the reader.
 SCOPES_READER_CHANGED = (
     "Changed credential_storage for sso-session 'acme' to file. To use the "
     'credential daemon after removing sso_registration_scopes and once no '
@@ -1623,7 +1545,6 @@ class TestTokenReader:
         config = read_config(aws_dir)
         assert config.endswith('credential_storage = file\n')
         assert 'credential_daemon' not in config
-        # Both lines, word for word, in this order.
         out = capsys.readouterr().out
         assert (TOKEN_READER_NOTE + TOKEN_READER_CHANGED) in out
 
@@ -1682,8 +1603,6 @@ class TestTokenReader:
         _, rc = sso_login(fake, tty=False)
         assert rc == 0
         out = capsys.readouterr().out
-        # The command to opt back in says both: removing the scopes isn't
-        # enough while ci reads the token.
         assert (SCOPES_NOTE + SCOPES_READER_CHANGED) in out
         assert TOKEN_READER_NOTE not in out
 
@@ -1695,7 +1614,6 @@ class TestTokenReader:
     def test_signing_in_through_the_reader_is_unchanged(
         self, fake, aws_dir, file_login, capsys
     ):
-        # Its own rules: files, nothing rewritten.
         write_config(aws_dir, DEV, CI, ACME, 'credential_storage = daemon\n')
         before = read_config(aws_dir)
         _, rc = sso_login(fake, args=('--profile', 'ci'), tty=False)
@@ -1727,7 +1645,6 @@ class TestMoveToFiles:
         file_login.assert_called_once()
         assert 'credential_daemon' not in read_config(aws_dir)
         assert ('credential/logout', {'credential': 'sso.acme'}) in fake.calls
-        # The line from the docs, word for word.
         assert MOVED_OUT in capsys.readouterr().out
 
     def test_the_variable_moves_it_out_for_good(
@@ -1775,10 +1692,8 @@ class TestMoveToFiles:
             fake.calls
         )
         config = read_config(aws_dir)
-        # Only acme's profiles move.
         assert config.count('credential_daemon = sso.acme') == 1
         out = capsys.readouterr().out
-        # Only the kept line, as aws login says it.
         assert out.endswith(
             "Signed in to sso-session 'acme' with files. Kept credential "
             "'sso.acme' in the credential daemon, because 'ext' still uses "
@@ -1800,7 +1715,6 @@ class TestMoveToFiles:
         )
         _, rc = sso_login(fake, client=client)
         assert rc == 1
-        # The pointers are gone either way: the sign-in used files.
         assert 'credential_daemon' not in read_config(aws_dir)
         err = capsys.readouterr().err
         assert (
@@ -1830,7 +1744,6 @@ class TestMoveToFiles:
             _, rc = sso_login(fake, client=client)
         assert rc == 0
         assert 'credential_daemon' not in read_config(aws_dir)
-        # In the summary, after the sign-in's own lines.
         assert 'Note: no credential daemon' not in printed_before[0]
         err = capsys.readouterr().err
         assert err.startswith('Note: no credential daemon is running at ')
@@ -1869,7 +1782,6 @@ class TestMoveToFiles:
     def test_another_kind_of_credential_isnt_signed_out(
         self, fake, aws_dir, file_login, capsys
     ):
-        # sso.acme holds an aws login session now: not this session's.
         fake.seed('sso.acme', kind=KIND_LOGIN)
         write_config(
             aws_dir,
@@ -1920,8 +1832,6 @@ class TestMoveToFiles:
     def test_a_pointer_tools_ignore_doesnt_keep_it(
         self, fake, aws_dir, file_login, capsys
     ):
-        # ci has no account and no role, so tools skip its pointer: it
-        # doesn't use sso.acme.
         fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
         write_config(
             aws_dir,
@@ -1957,8 +1867,6 @@ class TestMoveToFiles:
                 _, rc = sso_login(fake)
         assert rc == 0
         assert 'credential_daemon' not in read_config(aws_dir)
-        # In the summary, after the sign-in's own lines, as the other
-        # move-out lines are.
         assert "can't be cleared" not in printed_before[0]
         assert ("can't be cleared on this platform") in (
             capsys.readouterr().err
@@ -1986,7 +1894,6 @@ class TestMoveToFiles:
         assert 'Sign in again to finish.' in captured.err
         assert 'aws sso logout' not in captured.err
         assert 'Moved' not in captured.out
-        # The pointers are still there, so the next sign-in moves out.
         assert read_config(aws_dir).count('credential_daemon = sso.acme') == 2
         _, rc = sso_login(fake)
         assert rc == 0

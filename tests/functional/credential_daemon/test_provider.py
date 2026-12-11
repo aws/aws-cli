@@ -1087,13 +1087,11 @@ class TestErrorAdviceByKind:
                 {'created-by': 'aws-cli'},
                 'Run aws sso login --profile ci to sign in again.',
             ),
-            # Another tool's tags next to the CLI's, as credential/tag keeps.
             (
                 {'created-by': 'aws-cli', 'team': 'x'},
                 'Run aws sso login --profile ci to sign in again.',
             ),
-            # No tags, another value, or tags that aren't an object: not the
-            # CLI's.
+            # No tags, another value, or tags that aren't an object.
             (
                 None,
                 "Sign in again with the tool that stored credential 'ci', or "
@@ -1221,9 +1219,7 @@ class TestErrorAdviceByKind:
     def test_sso_reauth_names_the_tool_that_stored_it(
         self, fake, aws_dir, no_host_credentials
     ):
-        # No created-by tag, so another tool stored it: the advice names
-        # that tool first. A session the CLI stored gets aws sso login
-        # (TestAfterTheSessionEnds in test_sso_login.py).
+        # No created-by tag: another tool stored it, so the advice names it.
         fake.seed('acme', kind=KIND_SSO, principal=None, status=NO_SESSION)
         write_config(aws_dir, self.SSO_CONFIG)
         with pytest.raises(CredentialDaemonReauthRequiredError) as e:

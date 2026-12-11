@@ -38,23 +38,14 @@ from awscli.customizations.sso.utils import (
     open_browser_with_original_ld_path,
 )
 
-# The request fields and error reasons of the credential daemon's IAM
-# Identity Center sign-in. Each is named once here.
-#
-# ``remote: true`` asks for the device code flow; without it the
-# credential daemon runs the authorization code flow with PKCE.
+# ``remote: true`` asks for the device code flow.
 REMOTE = 'remote'
-# The loopback port the credential daemon listens on for the browser's
-# redirect, 1024 to 65535; without it, any free port.
+# The loopback port for the browser's redirect, 1024 to 65535.
 CALLBACK_PORT = 'callback_port'
-# ``data.reason`` when IAM Identity Center refuses the authorization code
-# flow's client registration. The credential daemon never switches flows
-# on its own.
+# ``data.reason`` values of a failed sign-in.
 AUTH_CODE_REFUSED = 'auth_code_refused'
-# ``data.reason`` when the browser's redirect didn't come back in time.
 REDIRECT_TIMEOUT = 'redirect_timeout'
-# The progress notifications that show the sign-in: the authorization
-# URL to open, or the device code's verification URL and user code.
+# Progress notifications that show the sign-in.
 AUTHORIZE_URL = 'authorize_url'
 DEVICE_CODE = 'device_code'
 
@@ -64,7 +55,7 @@ _NO_PAIR = (
     'Set sso_account_id and sso_role_name in the profile and sign in '
     "again, or run 'aws configure sso'."
 )
-# The credential daemon's questions aws sso login can't answer.
+# Questions aws sso login can't answer.
 _SELECTION_STEPS = {
     'select_account': (
         'The credential daemon asked which AWS account to sign in to, and '
@@ -78,13 +69,8 @@ _SELECTION_STEPS = {
 
 
 def flow_fields(use_device_code, redirect_port):
-    """The ``credential/bootstrap`` provider fields that pick how the
-    sign-in runs, for the command's ``--use-device-code`` and
-    ``--redirect-port``."""
-    # The device code flow listens on no port, so the port isn't sent:
-    # the credential daemon refuses remote with callback_port, and the file
-    # sign-in ignores --redirect-port there too. For example, aws sso login
-    # --use-device-code --redirect-port 8400 sends only remote: true.
+    """The ``credential/bootstrap`` provider fields for the sign-in flags."""
+    # The device code flow listens on no port, so the port isn't sent.
     if use_device_code:
         return {REMOTE: True}
     if redirect_port is not None:
@@ -93,24 +79,18 @@ def flow_fields(use_device_code, redirect_port):
 
 
 def sign_in_failed_message(error):
-    """What to say when the credential daemon's sign-in failed in a way the
-    customer can change with a flag, or None for any other error."""
+    """A hint for a failure a flag can fix, or None for any other error."""
     reason = error.data.get('reason') if isinstance(error.data, dict) else None
     said = end_sentence(
         strip_control_characters(error.daemon_message or str(error))
     )
-    # Keyed on data.reason, never on the message's text. The credential
-    # daemon doesn't switch flows on its own, so the customer picks.
+    # Keyed on data.reason, never on the message's text.
     if reason == AUTH_CODE_REFUSED:
-        # For example, an IAM Identity Center instance that refuses the
-        # authorization code flow's client registration.
         return (
             f'{said}\nTo sign in with a device code instead, run this '
             f'command again with {DEVICE_CODE_FLAG}.'
         )
     if reason == REDIRECT_TIMEOUT:
-        # For example, a sign-in over SSH, where the browser on another
-        # device can't reach this machine's loopback.
         return (
             f'{said}\nIf the browser is on another device, run this command '
             f'again with {DEVICE_CODE_FLAG} (and --no-browser if this '
@@ -120,9 +100,7 @@ def sign_in_failed_message(error):
 
 
 class CredentialDaemonSSOSignInHandler:
-    """Shows the credential daemon's sign-in URL or device code with the
-    handlers the file sign-in uses. Its account and role questions are
-    refused: nothing here can choose."""
+    """Shows the sign-in URL or device code, and refuses its questions."""
 
     def __init__(self, on_pending_authorization, use_device_code=False):
         self._on_pending_authorization = on_pending_authorization
@@ -132,8 +110,7 @@ class CredentialDaemonSSOSignInHandler:
         kind = progress.get('type')
         if kind == AUTHORIZE_URL:
             if self._use_device_code:
-                # A daemon that ignores remote redirects to this host's
-                # loopback, which a remote browser can't reach (as aws login).
+                # A daemon that ignores remote sends a loopback URL.
                 raise CredentialDaemonProtocolError(
                     error_msg=(
                         "This version of the credential daemon doesn't "
@@ -149,8 +126,6 @@ class CredentialDaemonSSOSignInHandler:
         return None
 
     def _show_authorize_url(self, progress):
-        # As for a device code with no code: the customer would be told to
-        # open no page, and the sign-in would time out.
         url = _https_url(
             required_progress_text(
                 progress,
@@ -158,8 +133,6 @@ class CredentialDaemonSSOSignInHandler:
                 'The credential daemon sent a URL sign-in without a URL.',
             )
         )
-        # As the file sign-in shows its own authorization URL: the browser
-        # opens it, and the text says how to sign in from another device.
         self._on_pending_authorization(
             userCode=None,
             verificationUri=url,
@@ -168,9 +141,6 @@ class CredentialDaemonSSOSignInHandler:
         )
 
     def _show_device_code(self, progress):
-        # Without the code, the customer would be told to open a page with
-        # no code to enter, and without the URL, to open no page. Either
-        # way the sign-in would time out.
         user_code = required_progress_text(
             progress,
             'user_code',
@@ -189,7 +159,7 @@ class CredentialDaemonSSOSignInHandler:
             complete = _https_url(strip_control_characters(complete))
         else:
             complete = None
-        # The daemon may send only the bare URL; then the code is typed there.
+        # Without the complete URL, the code is typed at the bare one.
         self._on_pending_authorization(
             userCode=user_code,
             verificationUri=uri,
@@ -198,17 +168,12 @@ class CredentialDaemonSSOSignInHandler:
         )
 
     def _refuse_selection(self, kind):
-        # Raising closes the connection, which cancels the sign-in, so it
-        # fails now instead of when the credential daemon gives up.
+        # Raising closes the connection, which cancels the sign-in.
         raise ConfigurationError(_SELECTION_STEPS[kind])
 
 
 def _https_url(url):
-    """``url``, if it's an https URL the browser can be given; else the
-    sign-in fails. The URL comes from the credential daemon and goes to
-    the browser launcher, so nothing else is opened: not a file, a
-    script, or another program's URL scheme, and nothing that starts with
-    "-", which a launcher could read as an option."""
+    """``url`` if it's https, else the sign-in fails."""
     if not url.lower().startswith('https://'):
         raise CredentialDaemonProtocolError(
             error_msg=(
@@ -220,7 +185,7 @@ def _https_url(url):
 
 
 def default_authorization_handler():
-    """Opens the browser and prints the URL, as the file sign-in does."""
+    """Opens the browser and prints the URL."""
     return OpenBrowserHandler(open_browser=open_browser_with_original_ld_path)
 
 
@@ -228,12 +193,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
     """Signs an SSO group in through the credential daemon."""
 
     def check_credential(self, decision):
-        """The credential daemon's row for ``decision``'s group credential,
-        or None when it has none. One whose row doesn't hold an SSO session
-        is refused before anything is sent: signing in again under it would
-        share an aws login session or access keys with every profile in the
-        group.
-        """
+        """The group credential's row, or None; a non-SSO row is refused."""
         target = decision.target
         name = target.group.credential_name()
         files_command = self.files_command(decision)
@@ -250,13 +210,8 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         return row
 
     def allowed_roles(self, session_profiles):
-        """The account and role pairs the credential allows: every distinct
-        ``sso_account_id`` and ``sso_role_name`` of
-        ``session_profiles.eligible``, sorted, as ``allowed_roles``
-        entries. ``[]`` when none has one."""
-        # The list says what ~/.aws/config holds, so a pair a profile no
-        # longer uses is dropped at the next sign-in. Left out, the
-        # credential daemon would keep the stored list.
+        """The sorted, distinct account and role pairs of the profiles."""
+        # Sent even when empty, so pairs no profile uses are dropped.
         pairs = {pair for pair in self._pairs(session_profiles.eligible)}
         return [
             {'account_id': account_id, 'role_name': role_name}
@@ -273,14 +228,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         redirect_port=None,
         existing=None,
     ):
-        """Sign ``choice``'s group in through the credential daemon at
-        ``start_url`` (the resolved one) in ``sso_region``, and return the
-        result with the credential's ``name``. ``existing`` is the row
-        ``check_credential`` returned.
-
-        ``on_pending_authorization`` shows the sign-in URL or device code,
-        opening the browser by default, as the file sign-in does.
-        """
+        """Sign ``choice``'s group in and return the result and ``name``."""
         if on_pending_authorization is None:
             on_pending_authorization = default_authorization_handler()
         target = choice.target
@@ -293,13 +241,8 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         }
         provider.update(flow_fields(use_device_code, redirect_port))
         if existing is None:
-            # Nothing here answers the credential daemon's account and role
-            # questions, so a new credential gets a pair the profiles use:
-            # the signing profile's, else the first one's. One sign-in
-            # serves every pair it allows, so any of them will do. Over a
-            # stored credential the pair is left out and kept: for example,
-            # with dev and prod on sso_session = acme, a sign-in through
-            # prod keeps dev's pair, and allowed_roles lets it serve both.
+            # A new credential gets a pair a profile uses; a stored one keeps
+            # its own.
             pair = self._first_pair(target)
             if pair is not None:
                 provider['account_id'], provider['role_name'] = pair
@@ -318,13 +261,9 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             message = sign_in_failed_message(e)
             if message is None:
                 raise
-            # Re-raised as the same error with the hint, not a
-            # ConfigurationError, so it prints and exits (255) as upstream's
-            # SSO sign-in failures and aws login do: "aws: [ERROR]:" and the
-            # message, with no "(Configuration)" label.
+            # Not a ConfigurationError, so it exits 255 like aws login.
             raise type(e)(**dict(e.kwargs, error_msg=message)) from e
-        # The bootstrap kept the credential's tags. Another tool's session
-        # stays untagged, so aws sso logout leaves it to that tool.
+        # Another tool's session stays untagged, so aws sso logout skips it.
         if existing is None or created_by_cli(existing):
             mark_created_by_cli(self.client(), name, clears='aws sso logout')
         if not isinstance(result, dict):
@@ -339,7 +278,6 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         return next(iter(self._pairs(names)), None)
 
     def _pairs(self, profile_names):
-        # In the order given.
         for name in profile_names:
             config = profile_config(self._session, name)
             yield (config.get('sso_account_id'), config.get('sso_role_name'))

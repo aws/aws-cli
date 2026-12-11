@@ -44,15 +44,11 @@ class Source(Enum):
     # role, so the credential daemon is never used for it
     # (``sso_without_role_reason``).
     SSO_WITHOUT_ROLE = 'sso-without-role'
-    # Files, because the SSO session asks for registration scopes beyond
-    # sso:account:access, for a tool that reads its access token from the
-    # files.
+    # Files: the SSO session asks for extra registration scopes.
     SCOPES = 'scopes'
-    # Files, because a profile on the SSO session reads the session's
-    # access token from the files itself.
+    # Files: a profile on the SSO session reads its token from the files.
     TOKEN_READER = 'token-reader'
-    # Files, not asked: no profile in the SSO group could read the group's
-    # credential from the credential daemon.
+    # Files, not asked: no profile in the SSO group could use the daemon.
     NO_SESSION_PROFILES = 'no-session-profiles'
 
 
@@ -61,8 +57,7 @@ class Kind(Enum):
 
     SESSION = 'session'
     STATIC_KEYS = 'keys'
-    # An SSO sign-in (aws sso login, aws sso logout, aws configure sso),
-    # whose answer is kept for every profile that shares the sign-in.
+    # An SSO sign-in; its answer is kept for every profile that shares it.
     SSO = 'sso'
 
 
@@ -84,63 +79,53 @@ class Section:
 
 
 class SSOGroup:
-    """The profiles that sign in to SSO together: one sign-in and one
-    credential for all of them. Each kind of group, such as
-    ``SessionGroup``, says how it's named."""
+    """The profiles that sign in to SSO together."""
 
     def credential_name(self):
-        """The name the CLI gives the group's credential in the credential
-        daemon, such as ``sso.acme``."""
+        """The group's credential name, such as ``sso.acme``."""
         raise NotImplementedError
 
     def label(self):
-        """The group as lines name it, such as ``sso-session 'acme'``."""
+        """The group as lines name it."""
         raise NotImplementedError
 
     def answer_section(self, profile_name):
-        """The section that holds the group's credential_storage answer
-        when ``profile_name`` signs in."""
+        """The section that holds the group's credential_storage."""
         raise NotImplementedError
 
 
 @dataclass(frozen=True)
 class SessionGroup(SSOGroup):
-    """The profiles that sign in through ``[sso-session name]``: one SSO
-    sign-in, one token, and one credential for all of them."""
+    """The profiles that sign in through ``[sso-session name]``."""
 
     name: str
 
     def credential_name(self):
-        """The name the CLI gives the group's credential in the credential
-        daemon, such as ``sso.acme``."""
+        """The group's credential name, such as ``sso.acme``."""
         return tagged_credential_name(SSO_TAG, self.name)
 
     def label(self):
-        """The group as lines name it, such as ``sso-session 'acme'``."""
+        """The group as lines name it."""
         return f"sso-session '{self.name}'"
 
     def answer_section(self, profile_name):
-        """The section that holds the group's credential_storage answer,
-        whichever profile signs in: the session's own."""
+        """The session's own section."""
         return Section(SectionKind.SSO_SESSION, self.name)
 
 
 @dataclass(frozen=True)
 class SSOSessionProfiles:
-    """The profiles in an SSO group (``profiles.sso_session_profiles``).
-    Profile names are in config file order."""
+    """The profiles in an SSO group, in config file order."""
 
-    # The profiles the group's credential is for: each names it when the
-    # group is in the credential daemon.
+    # The profiles the group's credential is for.
     eligible: tuple = ()
     # The eligible profiles that already name the group's credential.
     in_daemon: tuple = ()
-    # Profiles that name the group's credential but whose account or role
-    # the daemon refuses: they move out with it, and decide nothing.
+    # Profiles naming the group's credential whose account or role the
+    # daemon refuses.
     refused_pointed: tuple = ()
-    # Profiles in the group that read the group's SSO access token from
-    # the files themselves: no account, no role and no role_arn, such as
-    # [profile ci] with only sso_session = acme.
+    # Profiles with no account, role or role_arn, which read the SSO
+    # access token from the files themselves.
     token_readers: tuple = ()
 
 
@@ -213,9 +198,7 @@ class WritePlan:
     ``profile_values`` go in the command's own write of ``profile``, such
     as ``{'credential_storage': 'file'}`` after a new no, or ``{}`` when
     nothing new was answered. ``other_sections`` are values for other
-    sections, by ``Section``, such as
-    ``{Section(SectionKind.SSO_SESSION, 'acme'): {'credential_storage':
-    'daemon'}}`` for an sso-session's new answer.
+    sections, by ``Section``.
     """
 
     profile: str

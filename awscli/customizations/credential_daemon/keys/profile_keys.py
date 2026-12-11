@@ -239,11 +239,8 @@ class KeyFacts:
 
     @property
     def signs_in_with_sso(self):
-        """Whether the profile gets its credentials from SSO: an SSO
-        profile with an account or a role."""
-        # The SSO settings themselves, not other_source's first hit: with
-        # credential_process next to them, credential_daemon still signs
-        # the profile in through SSO.
+        """Whether the profile gets its credentials from SSO."""
+        # Not other_source: credential_process beside SSO doesn't change it.
         return _other_sso_source(self.merged)
 
     @property

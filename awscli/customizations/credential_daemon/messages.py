@@ -340,14 +340,10 @@ def approval_message(error, until, why=None):
 
 
 def another_kind_message(name, profiles, files_hint):
-    """Why an SSO sign-in won't sign in under ``name``, a credential that
-    holds something other than an SSO session. ``profiles`` are the ones
-    that name it (``credential_daemon = name``); ``files_hint`` says how
-    to sign in with files instead (``use_files_hint``)."""
+    """Why an SSO sign-in won't sign in under ``name``, which holds
+    something other than an SSO session."""
     shown = strip_control_characters(name)
     if profiles:
-        # Such as a hand edit that left an aws login credential's name on
-        # an SSO profile.
         if len(profiles) == 1:
             who, has = 'Profile', 'has'
         else:
@@ -422,12 +418,7 @@ def copy_left_uninstalled(socket_path, name, what="this profile's credential"):
 
 
 def sso_session_live_warning(name, result):
-    """The warning when SSO didn't end the session that
-    ``credential/logout`` signed out of credential ``name``, so it may
-    still be live, or None. ``result`` is the ``LogoutResult``."""
-    # For example, the portal can't be reached when sso.acme is signed out:
-    # the credential daemon has dropped its tokens, but the SSO session may
-    # still be live in the browser, so say where to end it.
+    """The warning when SSO didn't end the signed-out session, or None."""
     if not result.provider_failed:
         return None
     message = (
@@ -449,13 +440,12 @@ def sso_session_live_warning(name, result):
     return message
 
 
-# The most of a value the credential daemon sent that a line shows.
+# The most of a daemon-sent value that a line shows.
 _SHOWN_MAX = 200
 
 
 def _capped(text):
-    # A value the credential daemon sent can be any length; a line shows
-    # the start of it.
+    # The credential daemon's value can be any length.
     if len(text) <= _SHOWN_MAX:
         return text
     return f'{text[:_SHOWN_MAX]}...'

@@ -68,11 +68,8 @@ class LoginCommand(BaseSSOCommand):
         on_pending_authorization = None
         if parsed_args.no_browser:
             on_pending_authorization = PrintOnlyHandler()
-        # Where the sign-in goes is decided after upstream's own checks
-        # and the start URL's resolution, and before anything is asked or
-        # opened. A profile in no group the credential daemon signs in,
-        # such as one with sso_start_url and no sso_session, signs in with
-        # files as before (choice None).
+        # A profile in no group the credential daemon signs in has no
+        # choice and signs in with files.
         flow = self._flow()
         choice = flow.choose(
             self._session.get_config_variable('profile'),
@@ -82,9 +79,7 @@ class LoginCommand(BaseSSOCommand):
         )
         writes = None if choice is None else flow.plan(choice)
         if choice is not None and choice.storage is Storage.DAEMON:
-            # The credential daemon gets the resolved URL and region: it
-            # doesn't follow a vanity URL's redirect. The credential's name
-            # stays the group's.
+            # The daemon doesn't follow a vanity URL's redirect.
             flow.sign_in(
                 choice,
                 resolved_url,

@@ -52,8 +52,7 @@ logger = logging.getLogger(__name__)
 EXPLAIN_ERROR_EVENT = 'explain-credential-daemon-error'
 
 # The command that signs in again, by the source in a credential/list row.
-# SSO rows get sso_advice instead: aws sso login helps only for a session
-# the CLI stored.
+# SSO rows get sso_advice instead.
 _SIGN_IN_COMMANDS = {
     Source.AWS_LOGIN: 'aws login',
 }
@@ -191,10 +190,8 @@ class _Advice:
         return f'{message}. {sign_in_again_advice(self._profile_name)}'
 
     def _not_found_advice(self):
-        """As for ``_reauth_message``: the row's source (and for SSO, its
-        tags), if the credential daemon still lists one, or every way to
-        sign in. When the credentials file set the name, it starts with the
-        way out that file needs."""
+        """As for ``_reauth_message``, led by the way out of a credentials
+        file's name."""
         advice = self._sign_in_advice()
         if not self._credential_origin:
             return advice
@@ -213,9 +210,8 @@ class _Advice:
         )
 
     def _listed_row(self):
-        """Whether the credential daemon's list worked, and the
-        credential's ``CredentialRow`` from it (None if it isn't listed).
-        Only a failed credential/get asks."""
+        """Whether the list worked, and the credential's row (None if not
+        listed)."""
         try:
             rows = self._list_credentials()
         except CredentialDaemonError as e:
@@ -294,23 +290,10 @@ def other_keys_advice(credential_name):
 
 
 def sso_advice(profile_name, row, credential_name):
-    """How to get an SSO profile whose credential the credential daemon
-    holds (its list ``row``) working again.
-
-    aws sso login signs in the session the CLI stored for the profile's
-    sso-session, so it's named for a credential with the CLI's tags.
-    Another tool's credential, such as sso.acme behind a hand-written
-    profile, is named after that tool first: aws sso login would sign in
-    over it."""
+    """How to get an SSO profile's credential (list ``row``) working again."""
     profile = command_arg(profile_name)
     if created_by_cli(row):
-        # For example, after 'aws sso login --profile dev' stored sso.acme
-        # and pointed dev and prod at it, both get "Run aws sso login
-        # --profile prod to sign in again." when it ends: the CLI wrote
-        # credential_daemon = sso.acme to the profiles of sso-session acme,
-        # and aws sso login with any of them signs sso.acme in again. The
-        # profile is named, not --sso-session: it's the profile the failed
-        # command used, and the advice doesn't read the config.
+        # Any profile of the credential's sso-session signs it in again.
         return f'Run aws sso login --profile {profile} to sign in again.'
     name = strip_control_characters(credential_name)
     return (
@@ -324,9 +307,7 @@ def sign_in_again_advice(profile_name):
     """Every way to sign in, for when nothing says which one the
     credential used: aws login, or aws configure, which stores keys under
     the name the profile has, such as credential_daemon = keys.gone that
-    the credential daemon doesn't have. aws sso login isn't named: nothing
-    listed says the credential was an SSO session, and the advice doesn't
-    read the profile's config to guess."""
+    the credential daemon doesn't have."""
     profile = command_arg(profile_name)
     return (
         f'Run aws login --profile {profile} to sign in again, or run aws '

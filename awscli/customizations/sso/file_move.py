@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Moving an SSO group out of the credential daemon, after a sign-in's
-config write has worked."""
+"""Moving an SSO group out of the credential daemon."""
 
 import os
 from dataclasses import dataclass
@@ -31,18 +30,11 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_name,
 )
 
-# Where a sign-in with files keeps the SSO token, as lines show it.
 _SSO_CACHE_SHOWN = os.path.join('~', '.aws', 'sso', 'cache')
 
 
 class MoveToFiles(CredentialDaemonCommandSupport):
-    """After a sign-in of ``target``'s group with files whose write
-    removed the profiles' pointers to the group's credential: sign that
-    credential out, if the CLI stored it and no other profile uses it.
-
-    ``release()`` returns 1 when the sign-out failed, else 0. ``lines``
-    then holds the summary line and ``notes`` any notes.
-    """
+    """Signs out the group's credential after a sign-in with files."""
 
     def __init__(self, session, target, client=None):
         super().__init__(session, client=client)
@@ -56,17 +48,14 @@ class MoveToFiles(CredentialDaemonCommandSupport):
         name = target.group.credential_name()
         others = self._others_using(name)
         if others:
-            # The CLI signs out only what no other profile uses. For
-            # example, [profile ext] on another sso-session with
-            # credential_daemon = sso.acme by hand still reads it.
+            # Only a credential no other profile uses is signed out.
             self.lines.append(
                 _kept_line(label, name, f', because {uses_phrase(others)}.')
             )
             return 0
         cleared = self.clear_old_copy(lambda client: _sign_out(client, name))
         if cleared.outcome is ClearOutcome.UNSUPPORTED_PLATFORM:
-            # Such as Windows: clearing can never work from here, so it's
-            # a warning, not a failure.
+            # Clearing can never work here, so it's a warning.
             self.notes.append(
                 copy_left_on_unsupported_platform(
                     label, _SSO_CACHE_SHOWN, name
@@ -74,15 +63,12 @@ class MoveToFiles(CredentialDaemonCommandSupport):
             )
             return 0
         if cleared.outcome is ClearOutcome.ABSENT:
-            # No credential daemon, such as after an uninstall: nothing is
-            # sent, and there's nothing to clear it with.
+            # No credential daemon, so there's nothing to clear it with.
             self.notes.append(
                 copy_left_uninstalled(cleared.socket_path, name, label)
             )
             return 0
         if cleared.outcome is ClearOutcome.FAILED:
-            # No profile names it any more, so only aws sso logout reaches
-            # it now.
             e = cleared.error
             self.notes.append(
                 copy_not_cleared_message(
@@ -97,12 +83,12 @@ class MoveToFiles(CredentialDaemonCommandSupport):
             )
             return 1
         if isinstance(cleared.result, _Kept):
-            # Not the CLI's to sign out; the profiles still moved to files.
+            # Not the CLI's to sign out.
             self.lines.append(
                 _kept_line(label, name, f': {cleared.result.reason}')
             )
             return 0
-        # Signed out, or already gone (NOT_FOUND): either way it's out.
+        # Signed out, or already gone.
         self.lines.append(moved_out_message(label, _SSO_CACHE_SHOWN))
         if cleared.result is not None:
             warning = sso_session_live_warning(name, cleared.result)
@@ -111,10 +97,8 @@ class MoveToFiles(CredentialDaemonCommandSupport):
         return 0
 
     def _others_using(self, name):
-        # The profiles other than the ones moving out whose credential_daemon
-        # tools use, and names ``name``. Not one tools ignore or refuse,
-        # such as a leftover credential_daemon = sso.acme on [profile ci]
-        # with only sso_session = acme.
+        # The other profiles whose credential_daemon tools use and that
+        # name ``name``.
         profiles = self._target.session_profiles
         moving = set(profiles.in_daemon + profiles.refused_pointed)
         loaded_config = self._session.full_config
@@ -127,7 +111,6 @@ class MoveToFiles(CredentialDaemonCommandSupport):
 
 
 def _kept_line(label, name, why):
-    # As aws login says it when it keeps a session another profile uses.
     return (
         f'Signed in to {label} with files. Kept credential '
         f'{quoted_names([name])} in the {CREDENTIAL_DAEMON}{why}'
@@ -135,7 +118,7 @@ def _kept_line(label, name, why):
 
 
 def _sign_out(client, name):
-    # Only an SSO session the CLI tagged, as aws sso logout signs out.
+    # Only an SSO session the CLI tagged, as aws sso logout does.
     row = find_credential_row(client.list_credentials(), name)
     if row is not None and not is_cli_sso_row(row):
         return _Kept("it isn't an SSO session.")
@@ -146,7 +129,7 @@ def _sign_out(client, name):
 
 @dataclass(frozen=True)
 class _Kept:
-    """What _sign_out returns for a credential it leaves, and why."""
+    """What _sign_out returns for a credential it leaves."""
 
     reason: str
 

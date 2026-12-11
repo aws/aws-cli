@@ -48,25 +48,15 @@ from awscli.customizations.credential_daemon.storage.values import (
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import parse_sso_registration_scopes
 
-# The forms the credential daemon takes for an account ID and role name; it
-# refuses a whole bootstrap that lists a pair of another form.
+# The forms the credential daemon takes for an account ID and role name.
 ACCOUNT_ID_FORM = re.compile(r'[0-9]{12}')
 ROLE_NAME_FORM = re.compile(r'[A-Za-z0-9+=,.@_-]{1,64}')
 
 
 def answer_section(profile_name, config, kind=Kind.SESSION):
-    """The section that holds ``profile_name``'s credential_storage answer
-    for a command of ``kind``. ``config`` is the profile's config.
-
-    For aws login and aws configure's keys, the profile itself. For an SSO
-    sign-in, the section its group keeps the answer in, such as
-    ``[sso-session acme]``; for a profile in no SSO group, the profile.
-    """
-    # aws login and aws configure keep the profile's own answer, even on
-    # an SSO profile. For example, aws configure --profile dev writes keys
-    # to [profile dev] with sso_session = acme, and tools then ignore them
-    # for the SSO sign-in; the session's answer would move them and every
-    # other profile on the session.
+    """The section holding ``profile_name``'s credential_storage answer."""
+    # aws login and aws configure keys use the profile's own answer, even
+    # on an SSO profile.
     if kind is Kind.SSO:
         group = sso_group(config)
         if group is not None:
@@ -75,37 +65,24 @@ def answer_section(profile_name, config, kind=Kind.SESSION):
 
 
 def sso_group(config):
-    """The SSO group (``SSOGroup``) the profile with ``config`` signs
-    in with, or None for a profile that isn't in one."""
+    """The SSO group the profile signs in with, or None."""
     name = config.get('sso_session')
-    # [profile dev] with sso_session = acme signs in through
-    # [sso-session acme], even before that section exists: aws configure
-    # sso writes it, and aws sso login refuses a session that isn't there
-    # before anything is decided. An empty value, or a dict (an indented
-    # line after the key), is in no group, as upstream treats it.
+    # The group counts even before its section exists. An empty value or a
+    # dict (an indented line after the key) is in no group.
     if isinstance(name, str) and name.strip() and session_writable(name):
         return SessionGroup(name)
     return None
 
 
 def session_writable(name):
-    """Whether the config writer can find ``[sso-session name]`` to update
-    it."""
-    # It finds a section by its header up to the first "]", so a write for
-    # [sso-session "a]b"] would add the section again, and the file would
-    # no longer parse. Such a session signs in with files, as before, like
-    # a session profile such as [profile dev]q] (sso_session_profiles).
+    """Whether the config writer can find ``[sso-session name]``."""
+    # The writer finds a section by its header up to the first "]".
     return ']' not in name
 
 
 @dataclass(frozen=True)
 class BrokenPointer:
-    """A ``credential_daemon`` that tools refuse with a config error, such
-    as ``credential_daemon = my keys``, or one next to role_arn.
-
-    ``text`` is the value as read, or None when it isn't one line.
-    ``message`` is the config error tools show for it.
-    """
+    """A ``credential_daemon`` that tools refuse with a config error."""
 
     text: object
     message: str
@@ -113,14 +90,7 @@ class BrokenPointer:
 
 @dataclass(frozen=True)
 class Pointer:
-    """A profile's ``credential_daemon``, as ``credential_daemon_name``
-    reads it.
-
-    ``present`` is whether the key is in the profile's config at all.
-    ``name`` is the credential the profile uses, or None when it uses none
-    or tools refuse the profile. ``error`` is a ``BrokenPointer`` when
-    tools refuse it, else None.
-    """
+    """A profile's ``credential_daemon``, as read by the provider."""
 
     present: bool
     name: str = None
@@ -128,34 +98,25 @@ class Pointer:
 
 
 def credential_daemon_name(profile_name, loaded_config):
-    """The ``Pointer`` for ``profile_name``'s ``credential_daemon``, read
-    as the credential provider reads it. ``loaded_config`` is the full
-    config, as from ``Session.full_config``, since an SSO profile's checks
-    read its sso-session. The one reader of a profile's own pointer for
-    the storage code. Never raises."""
+    """The ``Pointer`` for ``profile_name``'s ``credential_daemon``."""
     config = loaded_config.get('profiles', {}).get(profile_name, {})
     if CREDENTIAL_DAEMON_KEY not in config:
         return Pointer(present=False)
     try:
         name = get_credential_daemon_name(profile_name, config)
-        # The provider's SSO check, run after the name as it does. It
-        # returns None for an SSO profile with no account and no role.
+        # The provider's SSO check, run after the name as it does.
         uses_files = (
             is_sso_profile(config)
             and _sso_profile_config(profile_name, config, loaded_config)
             is None
         )
     except InvalidConfigError as e:
-        # Tools refuse the profile with this error, so it names nothing a
-        # command can use or clear. For example, credential_daemon = my
-        # keys, credential_daemon next to role_arn, or an SSO profile with
-        # sso_session = acme and sso_account_id but no sso_role_name.
+        # Tools refuse the profile, so it names nothing a command can use.
         value = config[CREDENTIAL_DAEMON_KEY]
         text = value if isinstance(value, str) else None
         return Pointer(present=True, error=BrokenPointer(text, str(e)))
     # Tools skip credential_daemon on an SSO profile with no account and
-    # no role, such as [profile ci] with only sso_session = acme, and use
-    # the files instead, so it names no credential.
+    # no role.
     if uses_files:
         return Pointer(present=True)
     return Pointer(present=True, name=name)
@@ -167,11 +128,8 @@ def _sso_profile_config(profile_name, config, loaded_config):
     except TypeError:
         if isinstance(config.get('sso_session'), str):
             raise
-        # An indented line after sso_session, as in "sso_session =" then
-        # "  acme = x", makes the value a dict. The provider looks it up as
-        # an sso-session name and fails with a TypeError, so tools can't
-        # use the profile. The reader never raises, so it refuses the
-        # profile with a config error instead.
+        # An indented line after sso_session makes the value a dict, which
+        # the provider fails on with a TypeError.
         shown = strip_control_characters(profile_name)
         raise InvalidConfigError(
             error_msg=(
@@ -183,14 +141,9 @@ def _sso_profile_config(profile_name, config, loaded_config):
 
 
 def sso_session_profiles(loaded_config, group):
-    """The ``SSOSessionProfiles`` of ``group`` among the profiles of
-    ``loaded_config`` (the full config, as from ``Session.full_config``,
-    profiles in file order). The only place that turns the profiles'
-    pointers into those facts."""
-    # The group's name is made from its config, so a profile that points
-    # at the group stores that same name: any other name is another
-    # credential. For example, with [sso-session acme], sso.acme is the
-    # group's and login.dev isn't.
+    """The ``SSOSessionProfiles`` of ``group`` in ``loaded_config``."""
+    # A profile that points at the group stores the group's credential
+    # name; any other name is another credential.
     credential_name = group.credential_name()
     eligible = []
     in_daemon = []
@@ -201,30 +154,21 @@ def sso_session_profiles(loaded_config, group):
         if sso_group(config) != group:
             continue
         if _reads_token(config):
-            # Such as [profile ci] with only sso_session = acme, a
-            # CodeCatalyst profile: it gets no AWS credentials, and reads
-            # the session's access token from ~/.aws/sso/cache itself. Its
-            # name and pointer don't matter: it reads the token file
-            # whatever they say.
+            # It reads the session's access token itself, whatever its
+            # name and pointer say.
             token_readers.append(name)
             continue
         if ']' in name:
-            # The config writer finds a section by its header up to the
-            # first "]", so it can't find [profile dev]q]: a write for it
-            # would land in [profile dev], or in a new section. Such a
-            # profile is left out of the group's sign-in: no pointer, no
-            # role, not listed.
+            # The config writer can't find a section whose name has "]".
             continue
         pointer = credential_daemon_name(name, loaded_config)
         if pointer.error is not None:
-            # Left out: tools refuse the profile with a config error until
-            # it's fixed.
+            # Left out: tools refuse the profile.
             continue
         if not _can_use_group_credential(config):
             continue
         if not _has_role_pair(config):
-            # The daemon refuses its pair, so it gets no pointer; one it has
-            # still moves out with the group's.
+            # The daemon refuses its pair, so it gets no pointer.
             if pointer.name == credential_name:
                 refused_pointed.append(name)
             continue
@@ -233,9 +177,7 @@ def sso_session_profiles(loaded_config, group):
         elif pointer.name == credential_name:
             eligible.append(name)
             in_daemon.append(name)
-        # Else it names another credential, such as credential_daemon =
-        # login.dev: it keeps that credential, and the group's sign-in
-        # doesn't change it.
+        # Else it names another credential and keeps it.
     return SSOSessionProfiles(
         eligible=tuple(eligible),
         in_daemon=tuple(in_daemon),
@@ -245,8 +187,7 @@ def sso_session_profiles(loaded_config, group):
 
 
 def _broken_signer(profile_name, loaded_config):
-    # The signing profile's broken credential_daemon, for a note; not one
-    # the sign-in leaves out by its name, such as [profile dev]q].
+    # The signing profile's broken credential_daemon, for a note.
     config = loaded_config.get('profiles', {}).get(profile_name, {})
     if ']' in profile_name and not _reads_token(config):
         return None
@@ -255,17 +196,13 @@ def _broken_signer(profile_name, loaded_config):
 
 
 def _reads_token(config):
-    # No account and no role, as tools read it, and no role_arn: a
-    # profile with role_arn, such as [profile admin] with source_profile =
-    # dev, gets its credentials through its source profile, not the token.
+    # A profile with role_arn gets its credentials through its source
+    # profile, not the token.
     return is_sso_profile_without_role(config) and 'role_arn' not in config
 
 
 def config_sections(config, kind, name):
-    """The section names in ``config`` (the config file as
-    ``raw_config_parse`` reads it) that botocore reads as ``name``'s
-    section of ``kind`` (``SectionKind``), in file order, such as
-    ``['profile "my p"']`` for profile 'my p'."""
+    """The section names in ``config`` that botocore reads as ``name``."""
     key = 'sso_sessions' if kind is SectionKind.SSO_SESSION else 'profiles'
     return [
         section
@@ -276,12 +213,8 @@ def config_sections(config, kind, name):
 
 def _can_use_group_credential(config):
     # The rule tools use to read an SSO profile's credentials from the
-    # credential daemon: an account and a role. A profile with role_arn,
-    # such as [profile admin] with source_profile = dev, gets its
-    # credentials through its source profile, and tools refuse
-    # credential_daemon next to role_arn or web_identity_token_file. A
-    # profile with only one of the account and the role gets no pointer
-    # either: the sign-in still refreshes the group for it.
+    # credential daemon: an account and a role, and no role_arn or
+    # web_identity_token_file.
     if not all(key in config for key in SSO_ROLE_CONFIG_VARS):
         return False
     return not any(
@@ -296,8 +229,7 @@ def _has_role_pair(config):
 
 
 def is_role_pair(pair):
-    """Whether ``pair`` is an account ID and role name of the forms the
-    credential daemon takes."""
+    """Whether ``pair`` is an account ID and role name the daemon takes."""
     account_id, role_name = pair
     return (
         isinstance(account_id, str)
@@ -310,35 +242,21 @@ def is_role_pair(pair):
 def read_target(
     session, profile_name, environ=None, mode=Mode(), sso_session=None
 ):
-    """The ``StorageTarget`` for ``profile_name`` (None is the default
-    profile): what its storage decision for a command with ``mode`` reads,
-    from both files and ``environ`` (default ``os.environ``).
-
-    ``sso_session`` names the sso-session an SSO sign-in is for, such as
-    ``aws sso login --sso-session acme``: the target is then the session,
-    with no signing profile (``profile`` is None).
-    """
+    """The ``StorageTarget`` for ``profile_name``'s storage decision."""
     if sso_session is not None:
         return _session_target(session, sso_session, environ)
     profile_name = profile_or_default(profile_name)
     config = profile_config(session, profile_name)
     section = answer_section(profile_name, config, mode.kind)
     env_raw, saved_raw, where = raw_setting(session, section, environ)
-    # Only an SSO sign-in reads the group: aws login and aws configure
-    # keys decide on the profile alone.
+    # Only an SSO sign-in reads the group.
     group = sso_group(config) if mode.kind is Kind.SSO else None
     sso_key = None
     if is_sso_profile_without_role(config) and not (
         group is not None and 'role_arn' in config
     ):
-        # A profile with no account and no role uses the session's access
-        # token from the files itself, such as [profile ci] with only
-        # sso_session = acme, so aws sso login --profile ci keeps signing
-        # in with files, which refreshes that token. Not one with
-        # role_arn: aws sso login --profile admin, with sso_session = acme
-        # and role_arn, signs in for the profiles admin's role reads from,
-        # so it follows acme's answer, and is asked about acme when it has
-        # none.
+        # It uses the session's access token from the files itself, unless
+        # it has role_arn, which signs in for other profiles.
         sso_key = _sso_without_role_key(config)
     session_profiles = None
     broken_signer = None
@@ -347,10 +265,8 @@ def read_target(
         session_profiles = sso_session_profiles(session.full_config, group)
         broken_signer = _broken_signer(profile_name, session.full_config)
     if section.kind is SectionKind.SSO_SESSION:
-        # The session's answer wins for the sign-in, so the profile's own
-        # is ignored, with a warning. For example, credential_storage =
-        # file in [profile dev], with credential_storage = daemon in
-        # [sso-session acme], signs dev in through the credential daemon.
+        # The session's answer wins, so the profile's own is ignored, with
+        # a warning.
         ignored = config.get(CREDENTIAL_STORAGE)
     return StorageTarget(
         profile=profile_name,
@@ -369,9 +285,8 @@ def read_target(
 
 
 def _session_target(session, sso_session, environ):
-    # aws sso login --sso-session acme signs the session in whichever
-    # profile is selected, so no profile signs: the question lists every
-    # profile on the session, and the sign-in points each one.
+    # No profile signs a --sso-session sign-in; every profile on the
+    # session is pointed.
     group = SessionGroup(sso_session)
     section = group.answer_section(None)
     env_raw, saved_raw, where = raw_setting(session, section, environ)
@@ -389,7 +304,6 @@ def _session_target(session, sso_session, environ):
 
 
 def _extra_scopes(session, group):
-    # The session's sso_registration_scopes beyond sso:account:access.
     if group is None:
         return ()
     raw = (
@@ -417,10 +331,7 @@ def _sso_without_role_key(config):
 def decide_profile(
     session, profile_name, environ=None, mode=Mode(), sso_session=None
 ):
-    """The ``Decision`` for ``profile_name``'s credentials, or for
-    ``sso_session``'s (``read_target``), without asking (``decide``). A
-    refusal is in the decision, not raised
-    (``messages.raise_if_refused``)."""
+    """The ``Decision`` for ``profile_name`` or ``sso_session``."""
     target = read_target(session, profile_name, environ, mode, sso_session)
     return decide(target, mode)
 
@@ -436,18 +347,13 @@ def credential_daemon_name_in_use(profile_name, loaded_config):
     """
     pointer = credential_daemon_name(profile_name, loaded_config)
     if pointer.error is not None:
-        # The provider fails every credential lookup for the profile with
-        # this message, so the command fails with it too. For example,
-        # credential_daemon = keys.ci next to role_arn in [profile ci].
+        # The provider fails every lookup for the profile with this message.
         raise InvalidConfigError(error_msg=pointer.error.message)
     return pointer.name
 
 
 def credential_daemon_wins(session, profile_name):
-    """Whether the credential provider gets ``profile_name``'s credentials
-    from the credential daemon, whatever else the profile sets, so
-    credentials a command writes to the files for it would never be used
-    (``credential_daemon_name_in_use``)."""
+    """Whether the provider gets ``profile_name``'s credentials from the daemon."""
     return (
         credential_daemon_name_in_use(profile_name, session.full_config)
         is not None
@@ -523,13 +429,8 @@ def refuse_shadowed_write(session, profile_name, new_values):
         return
     shadowing = credentials_file_profile(session, profile_name)
     for key in keys:
-        # For example, with credential_daemon = login.dev under [dev] in
-        # ~/.aws/credentials and credential_storage = file in the config
-        # file, aws login --profile dev would remove credential_daemon from
-        # the config file only, so it fails and changes nothing. A write the
-        # credentials file overrides is harmless for a setting like region,
-        # but here the command would say the credentials are in one place
-        # while the next sign-in puts them in another.
+        # The credentials file would override this write, so the command
+        # would say the credentials are in one place and use another.
         if key in shadowing and not _same_value(
             key, shadowing[key], new_values[key]
         ):
@@ -539,11 +440,7 @@ def refuse_shadowed_write(session, profile_name, new_values):
 
 
 def refuse_shadowed_sections(session, sections):
-    """``refuse_shadowed_write`` for every profile section in
-    ``sections`` (``Section`` to the values a command writes there, None
-    removing a key). Other sections, such as an sso-session, are skipped:
-    the credentials file has none. Call it before the command changes
-    anything, and again at the write."""
+    """``refuse_shadowed_write`` for every profile section in ``sections``."""
     for section, values in sections.items():
         if section.kind is SectionKind.PROFILE:
             refuse_shadowed_write(session, section.name, values)

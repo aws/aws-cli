@@ -196,7 +196,6 @@ class PrintOnlyHandler(BaseAuthorizationhandler):
         )
 
         if not verificationUriComplete:
-            # Such as a credential daemon that sends only the bare URL.
             user_code_msg = f'\nThen enter the code:\n\n{userCode}\n'
         uni_print(opening_msg, self._outfile)
         if userCode:

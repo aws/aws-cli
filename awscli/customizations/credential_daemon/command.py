@@ -69,13 +69,8 @@ def _files_command(session, decision):
     that alone is the way to files, else None."""
     target = decision.target
     if target.group is not None:
-        # An SSO sign-in's answer is its group's, and setting file on the
-        # group's section moves the whole group to files at its next
-        # sign-in, profiles that name the credential included. So the
-        # command is the way to files both for a saved daemon and for a
-        # group already in the credential daemon with no answer. For
-        # example, "aws configure set credential_storage file
-        # --sso-session acme". AWS_CREDENTIAL_STORAGE=daemon wins over it.
+        # An SSO sign-in's answer is its group's, so setting file there
+        # moves the whole group to files.
         if decision.source in (Source.SAVED, Source.PROFILE):
             return lines.file_command(target.answer_section)
         return None
@@ -101,12 +96,9 @@ def _files_command(session, decision):
 
 
 def refuses_redirect_port(redirect_port, listens):
-    """Whether the credential daemon can't listen on ``redirect_port``,
-    which upstream takes from 1 to 65535, for a sign-in that ``listens``
-    on a port (not the device code or remote flow)."""
-    # The credential daemon takes 1024 to 65535 and refuses the rest with
-    # an error that names its own callback_port field, so the CLI says it
-    # in the customer's terms first (refuse_redirect_port).
+    """Whether the credential daemon can't listen on ``redirect_port``."""
+    # The daemon's own error names its callback_port field, so the CLI
+    # refuses first.
     return (
         redirect_port is not None
         and listens
@@ -171,8 +163,7 @@ class CredentialDaemonCommandSupport:
         """
         target = decision.target
         if target.group is not None:
-            # An SSO sign-in is refused for its group, which holds the
-            # answer: "sso-session 'acme'".
+            # The group holds the answer, so the error names it.
             return unavailable_here_error(
                 strip_control_characters(target.group.label()),
                 use_files_hint(self.files_command(decision)),
@@ -190,16 +181,8 @@ class CredentialDaemonCommandSupport:
         )
 
     def bootstrap(self, provider, handler, unchanged_text, **naming):
-        """Sign in to the credential daemon with ``provider``, answering
-        its progress with ``handler``, naming the credential with
-        ``naming`` (``name`` or ``name_prefix``). Returns the result.
-
-        A replace the credential daemon holds for approval, such as a
-        sign-in as another account or role than the credential records,
-        saved nothing, so it fails with the credential daemon's message and
-        instructions, then "Once it's approved, run this command again."
-        and ``unchanged_text``, such as "No profile was changed.".
-        """
+        """Sign in with ``provider``; a replace held for approval fails with
+        the approval message and ``unchanged_text``."""
         try:
             return self.client().bootstrap(
                 provider, on_progress=handler, **naming

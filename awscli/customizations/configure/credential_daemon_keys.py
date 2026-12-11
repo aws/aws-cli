@@ -660,8 +660,7 @@ class KeysSet:
         if pointer.name is not None and sso_keeps_pointer(
             profile_keys.read(self._session, profile_name)
         ):
-            # Such as credential_daemon = sso.acme on an SSO profile: the
-            # key goes to the files, as aws configure writes it there.
+            # An SSO profile's pointer stays; the key goes to the files.
             return
         target = read_target(self._session, profile_name)
         decision = decide(target)

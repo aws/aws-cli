@@ -38,26 +38,14 @@ class FaultsMixin:
             self._failures.setdefault(method, []).extend([error] * count)
 
     def fail_auth_code_sign_in(self, reason):
-        """Make the next SSO sign-in with the authorization code flow fail
-        as the sign-in spec says, with ``data.reason`` ``reason``:
-        ``auth_code_refused`` (IAM Identity Center refused the client
-        registration: ``PROVIDER_UNAVAILABLE``, before the authorization
-        URL) or ``redirect_timeout`` (the browser never came back:
-        ``AUTH_TIMEOUT``, after it). A device code sign-in isn't
-        affected."""
+        """Fail the next authorization code SSO sign-in with ``reason``."""
         if reason not in (AUTH_CODE_REFUSED, REDIRECT_TIMEOUT):
             raise ValueError(f'Unknown sign-in failure: {reason}')
         with self._lock:
             self._auth_code_failure = reason
 
     def fail_sso_renewal(self, message='Injected renewal failure'):
-        """Make the next ``credential/login`` of an SSO credential that
-        would renew unattended fail as credsd's does when the refresh fails
-        for any reason but a spent sign-in: ``PROVIDER_UNAVAILABLE`` with
-        ``message``, no progress, and the session left as it was. A spent
-        sign-in (an expired registration, or a refresh or access token
-        Identity Center refuses) is the ``sign_in_required`` status
-        instead, which ``seed`` sets."""
+        """Fail the next unattended SSO renewal with PROVIDER_UNAVAILABLE."""
         with self._lock:
             self._sso_renewal_failure = message
 

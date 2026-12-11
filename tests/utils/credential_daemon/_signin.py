@@ -273,18 +273,14 @@ class SignInMixin:
         if credential.kind == KIND_SSO:
             self._check_stored_sso_flow(credential)
         if credential.kind == KIND_SSO and self._renews_unattended(credential):
-            # credsd's login_sso: the refresh token it holds renews the
-            # session, with no progress and no browser.
+            # The stored refresh token renews the session, no browser.
             with self._lock:
                 failure, self._sso_renewal_failure = (
                     self._sso_renewal_failure,
                     None,
                 )
             if failure is not None:
-                # A renewal that failed for any reason but a spent sign-in
-                # fails the login, and no browser sign-in starts: a flaky
-                # network never sends the customer to sign in
-                # (docs/specs/aws-idc-sso-sign-in requirement 5.5).
+                # A failed renewal fails the login without a browser sign-in.
                 raise DomainError('PROVIDER_UNAVAILABLE', failure)
             with self._lock:
                 credential.secrets = _fake_secrets(credential.kind)
@@ -294,10 +290,7 @@ class SignInMixin:
                 )
             return {}
         if credential.kind == KIND_SSO:
-            # The flow the last bootstrap asked for, which credsd stores:
-            # the device code flow for remote, else the authorization code
-            # flow on the stored port or any free one
-            # (docs/specs/aws-idc-sso-sign-in requirement 1.3).
+            # Device code flow for remote, else authorization code flow.
             region = credential.provider.get('sso_region') or 'us-east-1'
             if credential.provider.get('remote'):
                 self._device_code_step(name, region, interaction)
@@ -325,9 +318,7 @@ class SignInMixin:
         return {}
 
     def _check_stored_sso_flow(self, credential):
-        """credsd's login_sso refuses a stored entry with both ``remote``
-        and ``callback_port`` before anything runs. Only a hand edit makes
-        one: a bootstrap never stores both."""
+        """Refuse a stored entry with both ``remote`` and ``callback_port``."""
         provider = credential.provider
         if provider.get('remote') and provider.get('callback_port'):
             raise DomainError(
@@ -442,7 +433,6 @@ class SignInMixin:
         sso_region = _require_str(provider, 'sso_region')
         _allowed_roles(provider)
         _check_bootstrap_pair(provider)
-        # Checked before any provider flow runs, as the spec says.
         remote, port = _sso_flow(provider)
         with self._lock:
             before = self._credentials.get(name)
@@ -460,8 +450,7 @@ class SignInMixin:
             settings.update(self._only_account_and_role(interaction))
         with self._lock:
             if self._credentials.get(name) is not before:
-                # Created, removed or replaced while the customer was in
-                # the browser, as credsd's commit refuses.
+                # Changed while the customer was in the browser.
                 raise DomainError(
                     'PROVIDER_UNAVAILABLE',
                     f"credential '{name}' changed while you were signing in, "
@@ -474,14 +463,10 @@ class SignInMixin:
                 and picked[0] is not None
                 and (settings['account_id'], settings['role_name']) != picked
             ):
-                # A pair chosen at sign-in that differs from the stored one
-                # is a change, which needs approval.
+                # A pair chosen at sign-in that differs is a change.
                 self._spend_approval(name, _params_digest(params))
             stored = dict(settings, scopes=provider.get('scopes') or [])
-            # How the sign-in ran is recorded too, from this request alone
-            # and each left out at its default, so credential/login runs the
-            # same flow and a bootstrap without them goes back to the
-            # authorization code flow on any free port.
+            # Record how the sign-in ran, so credential/login repeats it.
             if remote:
                 stored['remote'] = True
             if port:
@@ -495,9 +480,7 @@ class SignInMixin:
         }
 
     def _device_code_step(self, name, sso_region, interaction):
-        """The device code flow: ``device_code`` with only the user code
-        and the bare verification URL, as credsd's ``ProgressParams``
-        sends it. No ``polling`` follows."""
+        """The device code flow: send the user code and verification URL."""
         uri = f'https://device.sso.{sso_region}.{MOCK_DOMAIN}/'
         self._browser_step(
             name,
@@ -508,14 +491,10 @@ class SignInMixin:
         )
 
     def _auth_code_step(self, name, sso_region, port, interaction):
-        """The authorization code flow with PKCE: the fake binds the
-        loopback listener, sends the authorization URL, and waits for the
-        browser. ``fail_auth_code_sign_in`` makes it fail as the spec
-        says."""
+        """The authorization code flow, with a loopback listener."""
         with self._lock:
             failure, self._auth_code_failure = self._auth_code_failure, None
-        # Bound first, as credsd binds before it registers: a port in use
-        # fails before Identity Center can refuse the registration.
+        # Bind first, so a port in use fails before a registration refusal.
         with _redirect_listener(port, in_use=_sso_port_in_use) as port:
             if failure == AUTH_CODE_REFUSED:
                 raise DomainError(
@@ -547,10 +526,7 @@ class SignInMixin:
             self._browser_step(name, interaction, 'authorize_url', url=url)
 
     def _only_account_and_role(self, interaction):
-        """For a new credential with no pair named: the only account and
-        role there is, as credsd picks them, or else ``select_account``,
-        which a client that can't choose answers by closing the
-        connection."""
+        """The only account and role there is, else ask the client."""
         with self._lock:
             roles = [dict(role) for role in self.roles]
         accounts = {role['account_id'] for role in roles}
@@ -567,14 +543,10 @@ class SignInMixin:
         raise DomainError('AUTH_CANCELLED', 'No account was chosen')
 
     def _check_sso_replace(self, name, params, provider):
-        """Gate an SSO sign-in over ``name`` as credsd does: one over an SSO
-        credential that changes none of its stored settings is a
-        re-authentication and needs no approval; how it runs (``remote``,
-        ``callback_port``) doesn't count. Anything else that exists needs
-        one. Call it under the lock.
+        """Gate an SSO sign-in over ``name`` on approval, under the lock.
 
-        Returns the settings the sign-in runs on (each one the provider
-        names, else the stored one) and whether an approval was spent.
+        Returns the settings the sign-in runs on and whether an approval was
+        spent.
         """
         existing = self._credentials.get(name)
         stored = None

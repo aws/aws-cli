@@ -699,8 +699,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
 
     def _bootstrap(self, profile_name, provider, **naming):
         """Sign in to the credential daemon, naming the credential with
-        ``naming`` (``name`` or ``name_prefix``). A replace held for
-        approval fails, and the profile isn't changed (``bootstrap``)."""
+        ``naming`` (``name`` or ``name_prefix``)."""
         handler = CredentialDaemonSignInHandler(
             remote=provider.get('remote', False),
         )

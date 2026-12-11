@@ -77,7 +77,6 @@ def test_flow_fields(use_device_code, redirect_port, fields):
         (65535, False, False),
         (80, False, True),
         (1023, False, True),
-        # The device code flow listens on no port.
         (80, True, False),
     ],
 )
@@ -117,7 +116,6 @@ class TestSignInFailedMessage:
         [
             {},
             {'reason': 'something_else'},
-            # Never the message's text.
             {'reason': None},
         ],
     )
@@ -424,7 +422,6 @@ class TestScopesLines:
 class TestTokenReaderLines:
     def test_the_note_and_the_changed_line(self):
         t = target(token_readers=('c\x1bi', 'ci2'))
-        # The first reader, without control characters.
         assert lines.token_reader_note(t) == (
             "Signed in with files: profile 'ci' on sso-session 'acme' reads "
             "the SSO token from ~/.aws/sso/cache, which the credential daemon "
@@ -531,7 +528,6 @@ class TestPlan:
                 'credential_daemon': 'sso.acme'
             },
         }
-        # Checked against the credentials file before the browser.
         self.refuse.assert_called_once_with(mock.ANY, writes.sections)
 
     def test_a_no_saves_only_the_answer(self):
@@ -654,7 +650,6 @@ class TestFinish:
         f = flow(writer)
         f.storage.storage_line.return_value = 'stored'
         f.storage.saved_line.return_value = 'saved'
-        # prod names sso.acme already, so it isn't signed out.
         c = choice(
             in_daemon=('prod',),
             broken_signer=('dev', BrokenPointer('my keys', 'bad value')),

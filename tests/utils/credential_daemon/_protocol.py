@@ -379,9 +379,7 @@ def _callback_port(provider):
     return port
 
 
-# The SSO settings credsd stores and compares for a bootstrap over an SSO
-# credential. ``remote`` and ``callback_port`` pick how the sign-in runs,
-# not what it signs in to, so they aren't among them.
+# The SSO settings credsd stores; ``remote`` and ``callback_port`` aren't.
 SSO_STORED_SETTINGS = (
     'start_url',
     'sso_region',
@@ -389,7 +387,6 @@ SSO_STORED_SETTINGS = (
     'role_name',
     'allowed_roles',
 )
-# The sign-in spec's ``data.reason`` values.
 AUTH_CODE_REFUSED = 'auth_code_refused'
 REDIRECT_TIMEOUT = 'redirect_timeout'
 _ACCOUNT_ID_RE = re.compile(r'[0-9]{12}')
@@ -397,11 +394,7 @@ _ROLE_NAME_RE = re.compile(r'[A-Za-z0-9+=,.@_-]{1,64}')
 
 
 def _sso_flow(provider):
-    """The SSO provider's ``remote`` and callback port (0 for any free
-    port), checked as credsd's ``check_sso_flow`` does before the gate and
-    any flow: ``remote`` is a boolean, a ``callback_port`` of null is left
-    out, a port is 1024 to 65535, and a port never comes with ``remote``
-    (docs/specs/aws-idc-sso-sign-in requirements 1.2 and 1.4)."""
+    """Validate the SSO provider's ``remote`` and callback port."""
     remote = provider.get('remote', False)
     if not isinstance(remote, bool):
         raise InvalidParams('remote must be a boolean')
@@ -436,8 +429,7 @@ def _check_role_name(role_name):
 
 
 def _allowed_roles(provider):
-    """Check the provider's ``allowed_roles`` as credsd checks a role
-    pair."""
+    """Validate the provider's ``allowed_roles``."""
     if 'allowed_roles' not in provider:
         return
     pairs = provider['allowed_roles']
@@ -456,8 +448,7 @@ def _allowed_roles(provider):
 
 
 def _check_bootstrap_pair(provider):
-    """Check an SSO bootstrap's ``account_id`` and ``role_name``: each of
-    the form an ``allowed_roles`` entry takes, and both or neither."""
+    """Validate an SSO bootstrap's ``account_id`` and ``role_name``."""
     account_id = provider.get('account_id')
     role_name = provider.get('role_name')
     if account_id is not None:
@@ -471,14 +462,10 @@ def _check_bootstrap_pair(provider):
 
 
 def _requested_sso_settings(provider, stored):
-    """The settings an SSO sign-in stores over ``stored``: each one the
-    provider names, else the stored one, as credsd folds them. An account
-    or role neither has is None, which the sign-in then picks or asks
-    for."""
+    """The SSO settings a sign-in stores, from the provider over ``stored``."""
     stored = stored or {}
     settings = {}
     for key in SSO_STORED_SETTINGS:
-        # An explicit null keeps the stored value, as leaving it out does.
         if provider.get(key) is not None:
             settings[key] = provider[key]
         else:
@@ -513,8 +500,6 @@ def _is_base64(text):
 
 
 def _port_in_use(port, error):
-    # A working code: the credential daemon's aws-login provider says the
-    # port can't be bound in a PROVIDER_UNAVAILABLE.
     return DomainError(
         'REDIRECT_PORT_IN_USE',
         f'Can\'t listen on port {port}: {error.strerror}',
@@ -522,8 +507,7 @@ def _port_in_use(port, error):
 
 
 def _sso_port_in_use(port, error):
-    # credsd's CallbackServer::bind_port, which an SSO sign-in reports as
-    # PROVIDER_UNAVAILABLE with no data.reason.
+    # An SSO sign-in reports this as PROVIDER_UNAVAILABLE with no data.reason.
     return DomainError(
         'PROVIDER_UNAVAILABLE',
         f'could not bind callback port {port}: {error.strerror}',
@@ -532,8 +516,7 @@ def _sso_port_in_use(port, error):
 
 @contextlib.contextmanager
 def _redirect_listener(port, in_use=_port_in_use):
-    """Listen on 127.0.0.1 for the browser's redirect, and yield the port.
-    ``in_use(port, error)`` is the error for a port it can't listen on."""
+    """Listen on 127.0.0.1 for the browser's redirect, and yield the port."""
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         try:

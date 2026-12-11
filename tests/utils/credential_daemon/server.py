@@ -447,8 +447,7 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, FaultsMixin):
         self.protocol_version = PROTOCOL_VERSION
         # What an SSO credential/logout reports SSO did (set_sso_logout).
         self._sso_logout = (SSO_LOGOUT_ENDED, _SESSION_END)
-        # The data.reason the next SSO authorization code sign-in fails
-        # with (fail_auth_code_sign_in), or None.
+        # Set by fail_auth_code_sign_in.
         self._auth_code_failure = None
         self._sso_renewal_failure = None
         self.next_principal = DEFAULT_PRINCIPAL

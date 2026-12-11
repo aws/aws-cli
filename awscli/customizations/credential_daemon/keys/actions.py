@@ -180,20 +180,8 @@ def files_as_before(facts):
 
 
 def sso_keeps_pointer(facts):
-    """Whether keys typed for the profile ``facts`` describe go to the
-    files and leave its ``credential_daemon`` as it is."""
-    # For example
-    #   [profile dev]
-    #   sso_session = acme
-    #   sso_account_id = 111111111111
-    #   sso_role_name = Dev
-    #   credential_daemon = sso.acme
-    # The keys go to the files, and credential_daemon and sso.acme stay,
-    # with nothing said, whatever the storage and whether sso.acme is
-    # listed. That's what aws configure does today for an SSO profile: it
-    # writes the keys though SSO wins. Storing them would replace the
-    # pointer, so dev would stop signing in with SSO, and refusing would
-    # stop a command that works today.
+    """Whether keys for this SSO profile go to the files, leaving its
+    ``credential_daemon`` alone."""
     return facts.signs_in_with_sso and facts.pointer.name != facts.keys_name
 
 

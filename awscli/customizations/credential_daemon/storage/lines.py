@@ -161,8 +161,7 @@ def mfa_login_line(subject, them):
 
 
 def listed_names(names):
-    """Profile names for a line, each in single quotes, the first three
-    and then how many more: ``'dev', 'prod', 'qa' and 7 more``."""
+    """The first three profile names, quoted, then ``and N more``."""
     names = list(names)
     shown = quoted_names(names[:_LISTED_NAMES])
     more = len(names) - _LISTED_NAMES
@@ -172,8 +171,7 @@ def listed_names(names):
 
 
 def _sso_question(decision):
-    # The question is about the group, not the profile signing in: the
-    # answer is saved on the session and every profile on it follows.
+    # The question is about the group; every profile on it follows.
     target = decision.target
     eligible = (
         target.session_profiles.eligible
@@ -193,9 +191,8 @@ def _sso_question(decision):
 
 
 def pointed_line(names):
-    """The line after an SSO sign-in that pointed ``names``, the group's
-    profiles other than the one that signed in, at the credential daemon,
-    or None when there are none."""
+    """The line after an SSO sign-in pointed ``names`` at the credential
+    daemon, or None."""
     if not names:
         return None
     if len(names) == 1:
@@ -209,9 +206,8 @@ def pointed_line(names):
 
 
 def redirect_port_files_note(port):
-    """The note before a sign-in that would have been asked about the
-    credential daemon, but uses files because the credential daemon can't
-    listen on ``port`` (its --redirect-port)."""
+    """The note that a sign-in uses files because the credential daemon
+    can't listen on ``port``."""
     return (
         f"Note: The {CREDENTIAL_DAEMON} can't listen on port {port}, so this "
         f'sign-in uses files. To store it in the {CREDENTIAL_DAEMON}, use a '
@@ -220,9 +216,8 @@ def redirect_port_files_note(port):
 
 
 def ignored_storage_warning(target):
-    """The warning for an SSO sign-in through a profile whose own
-    credential_storage the sign-in ignores, because its group holds the
-    answer, or None. None too when the two say the same."""
+    """The warning that an SSO sign-in ignores the profile's own
+    credential_storage, or None."""
     raw = target.ignored_profile_raw
     if raw is None or _same_value(raw, target.saved_raw):
         return None
@@ -242,10 +237,8 @@ def _same_value(raw, other):
 
 
 def broken_signer_note(broken_signer):
-    """The note after an SSO sign-in through a profile whose
-    credential_daemon tools refuse, so the sign-in didn't point it:
-    ``broken_signer`` is ``(profile, profiles.BrokenPointer)``, or None
-    for no note."""
+    """The note that the signing profile's credential_daemon was not
+    used, or None."""
     if broken_signer is None:
         return None
     profile, broken = broken_signer
@@ -318,9 +311,7 @@ def storage_line(choice, in_terminal, socket_present):
     if choice.storage is Storage.DAEMON:
         return f'Credentials are stored in the {CREDENTIAL_DAEMON}.'
     if choice.source in _FILES_NOTES:
-        # Always when the variable or the saved answer said daemon: the
-        # customer asked for the credential daemon and got files. Else as
-        # for any session in files.
+        # Always when daemon was asked for and files were used.
         if _says_daemon(choice.target) or (in_terminal and socket_present()):
             return _FILES_NOTES[choice.source](choice.target)
         return None
@@ -328,8 +319,6 @@ def storage_line(choice, in_terminal, socket_present):
         Source.DEFAULT,
         # The note before the sign-in already said where and why.
         Source.SSO_WITHOUT_ROLE,
-        # Nothing to say: no profile on the session could use the
-        # credential daemon.
         Source.NO_SESSION_PROFILES,
     ):
         return None
@@ -391,8 +380,7 @@ def _keys_stored_line(start, profile, device):
 
 
 def scopes_note(target):
-    """Why an SSO session with extra registration scopes signed in with
-    files."""
+    """Why a session with extra scopes signed in with files."""
     return (
         f'Signed in with files: {_shown(target.group.label())} sets '
         f"sso_registration_scopes, which the {CREDENTIAL_DAEMON} doesn't "
@@ -401,16 +389,13 @@ def scopes_note(target):
 
 
 def scopes_changed_line(target):
-    """The line after a scopes session's saved daemon was changed to
-    file."""
+    """The line after a scopes session's saved daemon became file."""
     condition = 'after removing sso_registration_scopes'
     if (
         target.session_profiles is not None
         and target.session_profiles.token_readers
     ):
-        # Removing the scopes isn't enough while a profile such as ci
-        # reads the session's token: the next sign-in would use files and
-        # change the answer back. So the line says both.
+        # Removing the scopes isn't enough while a profile reads the token.
         condition = f'{condition} and {_token_reader_condition(target)}'
     return (
         f'Changed {CREDENTIAL_STORAGE} for {_shown(target.group.label())} to '
@@ -420,8 +405,7 @@ def scopes_changed_line(target):
 
 
 def token_reader_note(target):
-    """Why an SSO session that a profile reads the access token of
-    signed in with files: it names the first such profile."""
+    """Why a session whose token a profile reads signed in with files."""
     reader = target.session_profiles.token_readers[0]
     return (
         f"Signed in with files: profile '{_shown(reader)}' on "
@@ -431,13 +415,7 @@ def token_reader_note(target):
 
 
 def token_reader_changed_line(target):
-    """The line after the saved daemon of a session that a profile reads
-    the access token of was changed to file."""
-    # The way back is to stop ci reading acme's token, such as by giving
-    # ci an sso-session of its own, then aws configure set
-    # credential_storage daemon --sso-session acme. Until then a sign-in
-    # uses files whatever the answer says, so the line says only what
-    # changed.
+    """The line after a token-reader session's saved daemon became file."""
     return (
         f'Changed {CREDENTIAL_STORAGE} for {_shown(target.group.label())} to '
         f'{FILE}.'
@@ -445,20 +423,16 @@ def token_reader_changed_line(target):
 
 
 def _token_reader_condition(target):
-    # When a session that a profile reads the token of can use the
-    # credential daemon, as the Changed lines say it.
     return 'once no profile on it reads the SSO token'
 
 
-# The note for each reason an SSO session signs in with files whatever its
-# answer says. When the session has extra scopes and a token reader, the
-# scopes decide (decide.decide), so only their note prints.
+# The note for each reason a session signs in with files.
 _FILES_NOTES = {
     Source.SCOPES: scopes_note,
     Source.TOKEN_READER: token_reader_note,
 }
 
-# The line after such a session's saved daemon was changed to file.
+# The line after such a session's saved daemon became file.
 FILES_CHANGED_LINES = {
     Source.SCOPES: scopes_changed_line,
     Source.TOKEN_READER: token_reader_changed_line,
@@ -466,7 +440,7 @@ FILES_CHANGED_LINES = {
 
 
 def saves_daemon(target):
-    """Whether ``target``'s saved answer says daemon."""
+    """Whether the saved answer says daemon."""
     return (
         isinstance(target.saved_raw, str)
         and normalize(target.saved_raw) == DAEMON
@@ -492,7 +466,6 @@ def saved_line(choice, credentials_file):
 
 
 def _saved_for(choice):
-    # An SSO sign-in's answer is the group's: "for sso-session 'acme'".
     group = choice.target.group
     if group is not None:
         return _shown(group.label())

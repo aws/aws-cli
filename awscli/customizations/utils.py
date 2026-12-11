@@ -278,9 +278,7 @@ def _remove_line_breaks(content):
 
 
 def parse_sso_registration_scopes(raw_scopes):
-    # Here rather than in the sso package so the credential daemon's
-    # storage code, which the sso commands import, reads the scopes the
-    # same way.
+    # Here so the credential daemon's storage code can share it.
     parsed_scopes = []
     for scope in raw_scopes.split(','):
         if scope := scope.strip():

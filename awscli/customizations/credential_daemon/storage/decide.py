@@ -27,8 +27,7 @@ class StorageTarget:
 
     # The profile, with 'default' for none.
     profile: str
-    # Where credential_storage is read and saved: the profile, or for an
-    # SSO sign-in the section its group keeps the answer in.
+    # Where credential_storage is read and saved.
     answer_section: Section
     # AWS_CREDENTIAL_STORAGE, or None when it's unset or blank.
     env_raw: object
@@ -41,19 +40,17 @@ class StorageTarget:
     # 'sso_session' or 'sso_start_url' for an SSO profile with no account
     # and no role, the key the reason names; else None.
     sso_without_role_key: object = None
-    # For an SSO sign-in, the SSO group the profile signs in with
-    # (values.SSOGroup); else None.
+    # For an SSO sign-in, the SSO group (values.SSOGroup); else None.
     group: object = None
-    # The profiles in that group (values.SSOSessionProfiles), or None.
+    # The profiles in that group (values.SSOSessionProfiles).
     session_profiles: object = None
-    # For an SSO sign-in, (profile, profiles.BrokenPointer) when tools
-    # refuse the signing profile's credential_daemon; else None.
+    # (profile, profiles.BrokenPointer) when tools refuse the signing
+    # profile's credential_daemon; else None.
     broken_signer: object = None
-    # For an SSO sign-in whose answer is the group's, credential_storage
-    # in the signing profile itself, which the sign-in ignores; else None.
+    # credential_storage in the signing profile, which an SSO sign-in
+    # ignores; else None.
     ignored_profile_raw: object = None
-    # For an SSO sign-in, the registration scopes the group asks for beyond
-    # sso:account:access, in order; else ().
+    # Registration scopes beyond sso:account:access, in order.
     extra_scopes: tuple = ()
 
 
@@ -78,16 +75,13 @@ def decide(target, mode=Mode()):
       or ``credential_storage`` (not read for an SSO sign-in) can say
       file, ``daemon`` in either is refused, and so is an invalid
       ``credential_storage``;
-    - for an SSO sign-in of a group with extra registration scopes:
-      files, whatever the setting says;
-    - for an SSO sign-in of a group a profile reads the SSO access token
-      of: files, whatever the setting says;
+    - an SSO sign-in of a group with extra registration scopes, or one a
+      profile reads the access token of: files;
     - a valid ``AWS_CREDENTIAL_STORAGE``;
     - ``credential_storage`` in the profile (an invalid one is refused);
-    - for an SSO sign-in, a group with no profile that could read its
-      credential from the credential daemon: files, not asked;
-    - for an SSO sign-in, a profile in the group already in the
-      credential daemon: the credential daemon;
+    - an SSO group with no profile that could use the credential daemon:
+      files, not asked;
+    - an SSO group with a profile already in it: the credential daemon;
     - ``credential_daemon`` in the profile: the credential daemon, except
       for an SSO sign-in;
     - else undecided, for the storage question.
@@ -104,9 +98,8 @@ def decide(target, mode=Mode()):
             return _refused(target, mode, env)
     elif target.saved_raw is not None:
         # A set variable wins, so the setting is read only without one. An
-        # invalid one is refused wherever the decision reads it, so a typo
-        # of daemon isn't read as files. An SSO sign-in of a profile with
-        # no account and no role doesn't read it (below).
+        # invalid one is refused wherever it is read, so a typo of daemon
+        # isn't read as files.
         saved = parse_storage(
             target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
         )
@@ -123,10 +116,8 @@ def decide(target, mode=Mode()):
         # as for every profile, so the refusal's way out,
         # AWS_CREDENTIAL_STORAGE=file, works for the setting too.
         #
-        # Not credential_storage for an SSO sign-in: there it is the
-        # answer of the profile's whole SSO group, such as daemon in
-        # [sso-session acme] for its profiles with a role, not this
-        # profile's. aws sso login --profile ci signs in with files.
+        # An SSO sign-in doesn't read credential_storage here: it is the
+        # group's answer, not this profile's.
         own_saved = saved if mode.kind is not Kind.SSO else None
         if isinstance(own_saved, Refusal):
             return _refused(target, mode, own_saved)
@@ -147,28 +138,16 @@ def decide(target, mode=Mode()):
             return Decision(target, mode, Storage.FILE, Source.ENV)
         return Decision(target, mode, Storage.FILE, Source.SSO_WITHOUT_ROLE)
     if mode.kind is Kind.SSO and target.extra_scopes:
-        # A session with sso_registration_scopes beyond sso:account:access
-        # signs in with files, exit 0, even when the variable or its saved
-        # answer says daemon. For example, [sso-session acme] with
-        # sso_registration_scopes = sso:account:access,codewhisperer:
-        # completions. Those scopes exist so another tool reads the access
-        # token from ~/.aws/sso/cache, and the credential daemon never hands
-        # it out. An invalid saved value isn't read either.
+        # Extra scopes mean another tool reads the access token from
+        # ~/.aws/sso/cache, which the credential daemon never hands out.
         return Decision(target, mode, Storage.FILE, Source.SCOPES)
     if (
         mode.kind is Kind.SSO
         and target.session_profiles is not None
         and target.session_profiles.token_readers
     ):
-        # A session that a profile reads the access token of signs in with
-        # files, exit 0, whatever the variable or its saved answer says.
-        # For example, [profile ci] with only sso_session = acme, such as a
-        # CodeCatalyst profile, reads acme's token from ~/.aws/sso/cache.
-        # The credential daemon never hands that token out, and moving acme
-        # into it would delete the file ci reads, so the next file sign-in
-        # through ci would only write it back. This use isn't supported with
-        # the credential daemon: acme stays on files, as a session with
-        # extra scopes does.
+        # A profile reads this session's token from ~/.aws/sso/cache, and
+        # the credential daemon never hands that token out.
         return Decision(target, mode, Storage.FILE, Source.TOKEN_READER)
     if env is not None:
         return Decision(target, mode, env, Source.ENV)
@@ -181,22 +160,11 @@ def decide(target, mode=Mode()):
         and target.session_profiles is not None
         and not target.session_profiles.eligible
     ):
-        # With no answer, a group where no profile could read the group's
-        # credential from the credential daemon signs in with files, and
-        # isn't asked: a credential there would have no reader. For
-        # example, [sso-session acme] whose only profile, admin, has
-        # role_arn. A saved or variable answer wins above: a profile added
-        # later is pointed at its next sign-in.
+        # No profile could read the group's credential from the credential
+        # daemon, so there is nothing to ask about.
         return Decision(target, mode, Storage.FILE, Source.NO_SESSION_PROFILES)
-    # With no answer, an SSO group whose profiles already read its
-    # credential from the credential daemon signs in there, without
-    # asking:
-    #   [profile dev]
-    #   sso_session = acme
-    #   credential_daemon = sso.acme
-    # aws sso login --profile prod, on the same session, signs sso.acme in
-    # again. A sign-in with files would leave dev reading a credential
-    # nobody signs in any more.
+    # A group whose profiles already read its credential from the
+    # credential daemon keeps signing in there, without asking.
     if (
         mode.kind is Kind.SSO
         and target.session_profiles is not None
@@ -211,10 +179,7 @@ def decide(target, mode=Mode()):
     # credential_daemon wins over the profile's other settings, so new
     # credentials written to files would never be used.
     #
-    # Not for an SSO sign-in: the answer is the session's, and a profile
-    # that names a credential of its own, such as login.dev, is pointed at
-    # the session's credential once the session says daemon. So it doesn't
-    # skip the session's question.
+    # Not for an SSO sign-in: the answer is the session's.
     if target.own_key and mode.kind is not Kind.SSO:
         return Decision(target, mode, Storage.DAEMON, Source.PROFILE)
     return Decision(target, mode)

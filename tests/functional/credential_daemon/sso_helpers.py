@@ -17,8 +17,6 @@ START_HINT_TEXT = (
     'credential-daemon link\', or set AWS_CREDENTIAL_DAEMON_SOCKET.'
 )
 
-# The authorization code flow failures the fake sends, with what the CLI
-# prints for them after aws: [ERROR]:.
 FLOW_FAILURES = [
     (
         'auth_code_refused',
@@ -39,7 +37,6 @@ FLOW_FAILURES = [
 
 
 def printed(error):
-    """What the CLI prints for ``error`` on stderr, and its exit code."""
     stderr = io.StringIO()
     rc = construct_cli_error_handlers_chain().handle_exception(
         error, stdout=io.StringIO(), stderr=stderr

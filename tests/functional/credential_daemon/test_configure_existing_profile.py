@@ -1429,13 +1429,13 @@ class TestMFADevice:
 
 class TestRemovalChecks:
     """The old keys are removed only from the section the session reads,
-    once the pointer is where the session reads it; otherwise they stay,
+    once the setting is where the session reads it; otherwise they stay,
     the command says so and exits 1."""
 
     def test_a_config_file_named_with_a_variable_keeps_the_keys(
         self, fake, home, capsys, monkeypatch, tmp_path
     ):
-        # aws configure writes the pointer to a literal $HOME folder under
+        # aws configure writes the setting to a literal $HOME folder under
         # the working directory, as before, while the session reads the
         # real file: removing the keys would leave no credentials.
         monkeypatch.setenv('AWS_CONFIG_FILE', '$HOME/.aws/config')

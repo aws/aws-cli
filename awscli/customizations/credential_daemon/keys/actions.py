@@ -244,7 +244,7 @@ def _daemon_setting(facts, typed):
             # The files would get no usable pair: both keys are needed.
             return Refuse(KeysErrorCode.MOVE_BOTH_KEYS, (facts.profile,))
         if _other_section(facts):
-            # The pointer would be lost to a second section: refuse before sending.
+            # A second section would hide the setting: refuse before sending.
             return _refuse_other_section(facts)
         kind = facts.named_credential_kind
         if kind is NamedCredentialKind.SIGN_IN:

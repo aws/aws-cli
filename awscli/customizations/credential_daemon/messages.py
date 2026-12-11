@@ -607,14 +607,14 @@ class KeysErrorCode(enum.Enum):
     STORE_FAILED = 'store_failed'
     REPLACE_APPROVAL = 'replace_approval'
     # Refusals before anything is sent or written (``keys.actions.Refuse``).
-    BROKEN_DAEMON_SETTING = 'broken_pointer'
+    BROKEN_DAEMON_SETTING = 'broken_daemon_setting'
     BOTH_KEYS = 'both_keys'
     DEFAULT_SECTION_HIDDEN = 'default_section_hidden'
-    DAEMON_SETTING_SECTION_HIDDEN = 'pointer_section_hidden'
+    DAEMON_SETTING_SECTION_HIDDEN = 'daemon_setting_section_hidden'
     NAME_IN_USE = 'name_in_use'
     MOVE_BOTH_KEYS = 'move_both_keys'
-    DAEMON_SETTING_NOT_KEYS = 'pointer_not_keys'
-    DAEMON_SETTING_OTHER_KEYS = 'pointer_other_keys'
+    DAEMON_SETTING_NOT_KEYS = 'daemon_setting_not_keys'
+    DAEMON_SETTING_OTHER_KEYS = 'daemon_setting_other_keys'
     TEMP_TO_DAEMON = 'temp_to_daemon'
     SET_REFUSED = 'set_refused'
 

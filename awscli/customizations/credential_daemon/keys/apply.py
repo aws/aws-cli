@@ -24,7 +24,7 @@ class Step(enum.Enum):
     """A step of ``store_then_point``."""
 
     STORE = 'store'
-    DAEMON_SETTING_WRITE = 'pointer write'
+    DAEMON_SETTING_WRITE = 'daemon setting write'
 
 
 @dataclass(frozen=True)

@@ -619,7 +619,7 @@ def test_read_target_has_no_session_profiles_outside_a_group(files):
 
 
 def test_another_profile_in_the_daemon_decides_for_the_group(files):
-    # prod has no pointer of its own; dev's decides for the session.
+    # prod has no setting of its own; dev's decides for the session.
     session = session_for(
         files,
         config_text(dev='credential_daemon = sso.acme\n')

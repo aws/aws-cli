@@ -29,13 +29,13 @@ from awscli.customizations.credential_daemon.keys import profile_keys
 from awscli.customizations.credential_daemon.names import CLI_TAGS
 from tests import mock
 from tests.functional.credential_daemon.test_configure_existing_profile import (  # noqa: E501
+    DAEMON_SETTING,
     DEVICE,
     GLOBALS,
     NEW_ID,
     NEW_SECRET,
     NOT_STORED,
     OLD_PAIR,
-    POINTER,
     STORED,
     ReadOnlyWriter,
     bootstraps,
@@ -110,7 +110,7 @@ def set_storage_file():
     assert rc == 0
 
 
-POINTER_SECTIONS = [
+DAEMON_SETTING_SECTIONS = [
     # The section as written, the profile, and the section aws configure
     # writes to.
     ('profile  ci', 'ci', 'profile ci'),
@@ -129,12 +129,14 @@ def section_refused(header, profile, target):
     )
 
 
-class TestPointerInASectionAwsConfigureDoesNotWrite:
+class TestDaemonSettingInASectionAwsConfigureDoesNotWrite:
     """credential_daemon in a section aws configure doesn't write to: a
     replace is refused before anything is sent, as the config write would
     add aws configure's section after it and hide the pointer."""
 
-    @pytest.mark.parametrize('header, profile, target', POINTER_SECTIONS)
+    @pytest.mark.parametrize(
+        'header, profile, target', DAEMON_SETTING_SECTIONS
+    )
     def test_a_replace_is_refused(
         self, fake, home, capsys, header, profile, target
     ):
@@ -158,7 +160,9 @@ class TestPointerInASectionAwsConfigureDoesNotWrite:
         assert read(home, 'config') == config
         assert read(home, 'credentials') == ''
 
-    @pytest.mark.parametrize('header, profile, target', POINTER_SECTIONS)
+    @pytest.mark.parametrize(
+        'header, profile, target', DAEMON_SETTING_SECTIONS
+    )
     def test_a_move_back_to_files_is_not_refused(
         self, fake, home, capsys, header, profile, target
     ):
@@ -182,7 +186,7 @@ class TestReplace:
     """A profile with credential_daemon = keys.dev, the CLI's keys, and
     daemon storage: aws configure replaces the keys there."""
 
-    CONFIG = '[profile dev]\nregion = us-west-2\n' + POINTER
+    CONFIG = '[profile dev]\nregion = us-west-2\n' + DAEMON_SETTING
 
     @pytest.fixture(autouse=True)
     def given(self, fake, home):
@@ -342,7 +346,7 @@ class TestReplace:
     def test_another_profile_that_names_it_gets_the_new_keys(
         self, fake, home, capsys
     ):
-        write(home, 'config', self.CONFIG + '[profile ci]\n' + POINTER)
+        write(home, 'config', self.CONFIG + '[profile ci]\n' + DAEMON_SETTING)
         configure(fake, capsys, **new_pair())
         fake.approve()
         run = configure(fake, capsys, **new_pair())
@@ -421,7 +425,9 @@ class TestReplaceWithDevice:
     ):
         fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
         write(
-            home, 'config', f'[profile dev]\nmfa_serial = {DEVICE}\n{POINTER}'
+            home,
+            'config',
+            f'[profile dev]\nmfa_serial = {DEVICE}\n{DAEMON_SETTING}',
         )
         configure(fake, capsys, **new_pair())
         fake.approve()
@@ -435,18 +441,18 @@ class TestReplaceWithDevice:
         assert fake.credential('keys.dev').mfa_serial == DEVICE
 
 
-class TestPointerToAMissingName:
+class TestDaemonSettingToAMissingName:
     def test_the_keys_are_stored_under_that_name(self, fake, home, capsys):
-        write(home, 'config', '[profile dev]\n' + POINTER)
+        write(home, 'config', '[profile dev]\n' + DAEMON_SETTING)
         run = configure(fake, capsys, **new_pair())
         assert (run.rc, run.out) == (0, STORED)
         assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
         assert fake.credential('keys.dev').tags == CLI_TAGS
-        assert read(home, 'config') == '[profile dev]\n' + POINTER
+        assert read(home, 'config') == '[profile dev]\n' + DAEMON_SETTING
         assert read(home, 'credentials') == ''
 
     def test_old_keys_in_the_files_stay_with_a_note(self, fake, home, capsys):
-        write(home, 'config', '[profile dev]\n' + POINTER)
+        write(home, 'config', '[profile dev]\n' + DAEMON_SETTING)
         write(home, 'credentials', f'[dev]\n{OLD_PAIR}')
         run = configure(fake, capsys, **new_pair())
         assert (run.rc, run.out) == (0, STORED)
@@ -481,7 +487,7 @@ class TestNotTheCLIsKeys:
 
     def test_another_tools_keys_are_refused(self, fake, home, capsys):
         fake.seed('keys.dev', kind=KIND_IAM_USER)
-        write(home, 'config', '[profile dev]\n' + POINTER)
+        write(home, 'config', '[profile dev]\n' + DAEMON_SETTING)
         run = configure(fake, capsys, **new_pair())
         assert run.rc == 253
         assert run.err == error(
@@ -501,7 +507,7 @@ class TestMoveBackToFiles:
     @pytest.fixture(autouse=True)
     def given(self, fake, home):
         fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
-        write(home, 'config', '[profile dev]\n' + POINTER)
+        write(home, 'config', '[profile dev]\n' + DAEMON_SETTING)
         set_storage_file()
 
     def test_the_keys_go_to_files_and_the_old_copy_is_removed_once_approved(
@@ -532,7 +538,7 @@ class TestMoveBackToFiles:
         assert run.out == MOVED
         assert run.err == removal_waits(fake)
         assert 'aws_session_token = token' in read(home, 'credentials')
-        assert POINTER not in read(home, 'config')
+        assert DAEMON_SETTING not in read(home, 'config')
 
     def test_a_failed_removal_exits_1(self, fake, home, capsys):
         fake.fail_next('credential/remove', 'INTERNAL', 'busy')
@@ -550,9 +556,9 @@ class TestMoveBackToFiles:
             home,
             'config',
             '[profile dev]\ncredential_storage = file\n'
-            + POINTER
+            + DAEMON_SETTING
             + '[profile ci]\n'
-            + POINTER,
+            + DAEMON_SETTING,
         )
         run = configure(fake, capsys, **new_pair())
         assert run.rc == 0
@@ -576,7 +582,7 @@ class TestMoveBackToFiles:
             "so its old copy of the keys for profile 'dev' wasn't cleared"
         ) in run.err
         assert read(home, 'credentials') == NEW_KEYS_IN_FILES
-        assert POINTER not in read(home, 'config')
+        assert DAEMON_SETTING not in read(home, 'config')
         assert fake.credential('keys.dev') is not None
 
     def test_where_it_doesnt_run_the_move_stands_and_exits_0(
@@ -621,7 +627,7 @@ class TestMoveBackToFiles:
             NEW_KEYS_IN_FILES
         )
         assert read(home, 'config') == (
-            '[profile dev]\n' + POINTER + 'credential_storage = file\n'
+            '[profile dev]\n' + DAEMON_SETTING + 'credential_storage = file\n'
         )
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
@@ -642,7 +648,7 @@ class TestMoveBackToFiles:
             'remove credential_daemon = keys.dev from ~/.aws/config '
             'yourself; keys.dev stays in the credential daemon.'
         ) in run.err
-        assert POINTER in read(home, 'config')
+        assert DAEMON_SETTING in read(home, 'config')
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
@@ -664,7 +670,7 @@ class TestMoveBackToFiles:
             '~/.aws/credentials [dev] also has an old session token, which '
             'would be sent with the new keys.'
         ) in run.err
-        assert POINTER in read(home, 'config')
+        assert DAEMON_SETTING in read(home, 'config')
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
@@ -686,7 +692,7 @@ class TestMoveBackToFiles:
         )
         assert run.rc == 1
         assert 'also has an old session token' in run.err
-        assert POINTER in read(home, 'config')
+        assert DAEMON_SETTING in read(home, 'config')
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
@@ -709,7 +715,7 @@ class TestMoveBackToFiles:
             'credential_daemon = keys.dev from ~/.aws/config yourself; '
             'keys.dev stays in the credential daemon.\n'
         )
-        assert POINTER in read(home, 'config')
+        assert DAEMON_SETTING in read(home, 'config')
         assert fake.credential('keys.dev') is not None
 
     def test_a_config_file_that_cant_be_written_keeps_the_copy(
@@ -728,7 +734,7 @@ class TestMoveBackToFiles:
             'credential daemon.\n'
         )
         assert read(home, 'credentials') == NEW_KEYS_IN_FILES
-        assert POINTER in read(home, 'config')
+        assert DAEMON_SETTING in read(home, 'config')
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
@@ -780,7 +786,7 @@ class TestMoveBackToFiles:
         )
         assert '~/.aws/credentials [dev] also has an old' in run.err
         assert 'Permission denied' not in run.err
-        assert POINTER in read(home, 'config')
+        assert DAEMON_SETTING in read(home, 'config')
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
@@ -804,11 +810,11 @@ class TestMoveBackToFiles:
         self, fake, home, capsys
     ):
         write(home, 'config', '[profile dev]\ncredential_storage = file\n')
-        write(home, 'credentials', '[dev]\n' + POINTER)
+        write(home, 'credentials', '[dev]\n' + DAEMON_SETTING)
         run = configure(fake, capsys, **new_pair())
         assert run.rc == 253
         assert 'sets credential_daemon in ~/.aws/credentials' in run.err
-        assert read(home, 'credentials') == '[dev]\n' + POINTER
+        assert read(home, 'credentials') == '[dev]\n' + DAEMON_SETTING
         assert fake.calls == []
 
     @pytest.mark.parametrize(
@@ -839,7 +845,7 @@ class TestMoveBackToFiles:
             # The writer edits the first header it matches.
             pytest.param(
                 '[profile dev]]\nregion = x\n'
-                '[profile dev]\ncredential_storage = file\n' + POINTER,
+                '[profile dev]\ncredential_storage = file\n' + DAEMON_SETTING,
                 marks=skip_if_header_ends_at_first_bracket,
             ),
         ],
@@ -868,7 +874,7 @@ class TestMoveBackToFiles:
         write(
             home,
             'config',
-            '[profile dev]\ncredential_storage = file\n' + POINTER,
+            '[profile dev]\ncredential_storage = file\n' + DAEMON_SETTING,
         )
         reread = profile_keys.reread
 
@@ -930,13 +936,13 @@ class TestTakenName:
         run = configure(fake, capsys, **new_pair())
         assert run.rc == 253
         assert run.err.endswith(f'\n{AGAIN.format("us-east-1")}\n')
-        assert POINTER not in read(home, 'config')
+        assert DAEMON_SETTING not in read(home, 'config')
         fake.approve()
         run = configure(fake, capsys, **new_pair())
         assert (run.rc, run.out) == (0, REPLACED)
         assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
         assert read(home, 'config') == (
-            '[profile dev]\ncredential_storage = daemon\n' + POINTER
+            '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )
 
     @pytest.mark.parametrize('stored', [True, False])
@@ -947,7 +953,7 @@ class TestTakenName:
         # switch ci to dev's keys.
         if stored:
             fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
-        write(home, 'config', '[profile ci]\n' + POINTER)
+        write(home, 'config', '[profile ci]\n' + DAEMON_SETTING)
         run = configure(
             fake,
             capsys,

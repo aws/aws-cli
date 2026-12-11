@@ -138,7 +138,7 @@ class TestNothingTyped:
         assert decision_of.modes == []
 
 
-class TestBrokenPointer:
+class TestBrokenDaemonSetting:
     @pytest.mark.parametrize('typed', [PAIR, TEMP, ONE_KEY])
     def test_a_broken_pointer_refuses_with_the_config_error(self, typed):
         decision_of = DecisionOf(CredentialLocation.DAEMON)
@@ -146,7 +146,7 @@ class TestBrokenPointer:
             facts({'credential_daemon': 'my keys'}), typed, decision_of
         )
         assert isinstance(action, Refuse)
-        assert action.code is KeysErrorCode.BROKEN_POINTER
+        assert action.code is KeysErrorCode.BROKEN_DAEMON_SETTING
         (message,) = action.args
         assert 'my keys' in message
         assert decision_of.modes == []
@@ -157,7 +157,7 @@ class TestBrokenPointer:
             PAIR,
             DecisionOf(),
         )
-        assert action.code is KeysErrorCode.BROKEN_POINTER
+        assert action.code is KeysErrorCode.BROKEN_DAEMON_SETTING
         assert 'role_arn' in action.args[0]
 
 
@@ -209,14 +209,16 @@ class TestTwoSections:
         assert decision_of.modes == []
 
 
-class TestValidPointer:
-    POINTER = {'credential_daemon': 'keys.ci'}
+class TestValidDaemonSetting:
+    DAEMON_SETTING = {'credential_daemon': 'keys.ci'}
 
     @pytest.mark.parametrize('typed', [PAIR, TEMP])
     def test_file_storage_moves_back_with_no_daemon_call(self, typed):
         names = Names({'keys.ci': CLI_KEYS})
         decision_of = DecisionOf(CredentialLocation.FILE)
-        action = decide(facts(self.POINTER, names=names), typed, decision_of)
+        action = decide(
+            facts(self.DAEMON_SETTING, names=names), typed, decision_of
+        )
         assert action == ToFiles('keys.ci')
         assert names.row_reads == 0
         assert decision_of.modes == [
@@ -225,13 +227,13 @@ class TestValidPointer:
 
     def test_file_storage_with_one_key_is_refused(self):
         decision_of = DecisionOf(CredentialLocation.FILE)
-        action = decide(facts(self.POINTER), ONE_KEY, decision_of)
+        action = decide(facts(self.DAEMON_SETTING), ONE_KEY, decision_of)
         assert action == Refuse(KeysErrorCode.MOVE_BOTH_KEYS, ('ci',))
 
     def test_a_pair_replaces_the_clis_keys(self):
         names = Names({'keys.ci': CLI_KEYS})
         action = decide(
-            facts(self.POINTER, OLD_PAIR, names=names),
+            facts(self.DAEMON_SETTING, OLD_PAIR, names=names),
             PAIR,
             DecisionOf(CredentialLocation.DAEMON),
         )
@@ -241,7 +243,7 @@ class TestValidPointer:
     def test_other_profiles_that_name_it_are_kept(self):
         names = Names({'keys.ci': CLI_KEYS}, {'keys.ci': ['ops']})
         action = decide(
-            facts(self.POINTER, names=names),
+            facts(self.DAEMON_SETTING, names=names),
             PAIR,
             DecisionOf(CredentialLocation.DAEMON),
         )
@@ -250,7 +252,7 @@ class TestValidPointer:
     def test_the_replace_has_the_device(self):
         action = decide(
             facts(
-                {**self.POINTER, 'mfa_serial': DEVICE},
+                {**self.DAEMON_SETTING, 'mfa_serial': DEVICE},
                 names=Names({'keys.ci': CLI_KEYS}),
             ),
             PAIR,
@@ -260,7 +262,7 @@ class TestValidPointer:
 
     def test_a_missing_name_is_stored_and_keeps_the_file_keys(self):
         action = decide(
-            facts(self.POINTER, OLD_PAIR),
+            facts(self.DAEMON_SETTING, OLD_PAIR),
             PAIR,
             DecisionOf(CredentialLocation.DAEMON),
         )
@@ -288,14 +290,14 @@ class TestValidPointer:
     @pytest.mark.parametrize(
         'row, code',
         [
-            (SIGN_IN, KeysErrorCode.POINTER_NOT_KEYS),
-            (UNTAGGED_KEYS, KeysErrorCode.POINTER_OTHER_KEYS),
+            (SIGN_IN, KeysErrorCode.DAEMON_SETTING_NOT_KEYS),
+            (UNTAGGED_KEYS, KeysErrorCode.DAEMON_SETTING_OTHER_KEYS),
         ],
     )
     @pytest.mark.parametrize('typed', [PAIR, TEMP, ONE_KEY])
     def test_only_the_clis_keys_are_replaced(self, row, code, typed):
         action = decide(
-            facts(self.POINTER, names=Names({'keys.ci': row})),
+            facts(self.DAEMON_SETTING, names=Names({'keys.ci': row})),
             typed,
             DecisionOf(CredentialLocation.DAEMON),
         )
@@ -316,7 +318,9 @@ class TestValidPointer:
     def test_temporary_keys_are_refused(self, source, credentials, set_in):
         action = decide(
             facts(
-                self.POINTER, credentials, names=Names({'keys.ci': CLI_KEYS})
+                self.DAEMON_SETTING,
+                credentials,
+                names=Names({'keys.ci': CLI_KEYS}),
             ),
             TEMP,
             DecisionOf(CredentialLocation.DAEMON, source),
@@ -327,7 +331,7 @@ class TestValidPointer:
 
     def test_one_key_is_refused(self):
         action = decide(
-            facts(self.POINTER, names=Names({'keys.ci': CLI_KEYS})),
+            facts(self.DAEMON_SETTING, names=Names({'keys.ci': CLI_KEYS})),
             ONE_KEY,
             DecisionOf(CredentialLocation.DAEMON),
         )
@@ -645,7 +649,7 @@ class TestDecisionRefusals:
             decide(facts({}, OLD_PAIR), typed, decision_of)
 
 
-POINTERS = {
+DAEMON_SETTINGS = {
     'none': {},
     'valid': {'credential_daemon': 'keys.ci'},
     'broken': {'credential_daemon': 'my keys'},
@@ -694,11 +698,11 @@ def expected_row(daemon_setting, other, headers, kind, storage):
 @pytest.mark.parametrize('kind', sorted(KINDS))
 @pytest.mark.parametrize('headers', [1, 2])
 @pytest.mark.parametrize('other', sorted(OTHER_SOURCES))
-@pytest.mark.parametrize('daemon_setting', sorted(POINTERS))
+@pytest.mark.parametrize('daemon_setting', sorted(DAEMON_SETTINGS))
 def test_every_combination_hits_one_row(
     daemon_setting, other, headers, kind, storage
 ):
-    config = {**POINTERS[daemon_setting], **OTHER_SOURCES[other]}
+    config = {**DAEMON_SETTINGS[daemon_setting], **OTHER_SOURCES[other]}
     decision_of = DecisionOf(storage)
     action = decide(
         facts(config, OLD_PAIR, config_headers=headers),

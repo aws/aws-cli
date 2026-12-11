@@ -151,12 +151,13 @@ def _route(facts, typed):
         # but no sso_role_name, gets the same config error, rather than
         # keys written where nothing would use them.
         return Refuse(
-            KeysErrorCode.BROKEN_POINTER, (daemon_setting.error.message,)
+            KeysErrorCode.BROKEN_DAEMON_SETTING,
+            (daemon_setting.error.message,),
         )
     if files_as_before(facts):
         return Upstream()
     if daemon_setting.name is not None:
-        return _pointer(facts, typed)
+        return _daemon_setting(facts, typed)
     if typed.kind is TypedKind.PAIR:
         return _pair(facts)
     if typed.kind is TypedKind.TEMP:
@@ -173,7 +174,7 @@ def files_as_before(facts):
         # role_arn with source_profile, or sso_session with an account and
         # a role, keeps its own behavior: the keys go to the files.
         return True
-    if sso_keeps_pointer(facts):
+    if sso_keeps_daemon_setting(facts):
         return True
     # Two sections for one profile, such as [default] with region and
     # [profile default] with mfa_serial: the session reads only the last,
@@ -182,7 +183,7 @@ def files_as_before(facts):
     return facts.config_headers > 1
 
 
-def sso_keeps_pointer(facts):
+def sso_keeps_daemon_setting(facts):
     """Whether keys for this SSO profile go to the files, leaving its
     ``credential_daemon`` alone."""
     return (
@@ -313,7 +314,7 @@ def _store(facts, device, removals, key_id=None):
     return Refuse(KeysErrorCode.NAME_IN_USE, (name, (), device, True))
 
 
-def _pointer(facts, typed):
+def _daemon_setting(facts, typed):
     # The profile already names a credential, such as
     #   credential_daemon = keys.dev
     # Its storage says whether the typed keys replace it there or move the
@@ -354,13 +355,13 @@ def _pointer(facts, typed):
             # Such as credential_daemon = login.dev: keys never replace a
             # sign-in.
             return Refuse(
-                KeysErrorCode.POINTER_NOT_KEYS, (facts.profile, name)
+                KeysErrorCode.DAEMON_SETTING_NOT_KEYS, (facts.profile, name)
             )
         if kind is NamedCredentialKind.OTHER_KEYS:
             # Keys the CLI didn't store, or didn't tag: only the CLI's own
             # keys are replaced.
             return Refuse(
-                KeysErrorCode.POINTER_OTHER_KEYS, (facts.profile, name)
+                KeysErrorCode.DAEMON_SETTING_OTHER_KEYS, (facts.profile, name)
             )
         if typed.kind is TypedKind.TEMP:
             # The credential daemon doesn't take temporary keys, and the
@@ -482,7 +483,7 @@ def _refuse_hidden(facts):
 
 def _refuse_other_section(facts):
     return Refuse(
-        KeysErrorCode.POINTER_SECTION_HIDDEN,
+        KeysErrorCode.DAEMON_SETTING_SECTION_HIDDEN,
         (
             facts.profile,
             facts.files[CONFIG_FILE],

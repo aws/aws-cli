@@ -25,7 +25,7 @@ class Step(enum.Enum):
     """A step of ``store_then_point``."""
 
     STORE = 'store'
-    POINTER_WRITE = 'pointer write'
+    DAEMON_SETTING_WRITE = 'pointer write'
 
 
 @dataclass(frozen=True)
@@ -90,5 +90,5 @@ def store_then_point(store, writer, facts, action, typed):
             # profile naming them, as when aws configure's own write fails
             # after a store: the next store of this profile's keys replaces
             # them.
-            return Applied(Step.POINTER_WRITE, e)
+            return Applied(Step.DAEMON_SETTING_WRITE, e)
     return Applied()

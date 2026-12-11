@@ -189,7 +189,7 @@ class TestKeysError:
         )
 
     def test_broken_pointer_is_the_config_error(self):
-        refusal = Refuse(KeysErrorCode.BROKEN_POINTER, ('Bad name.',))
+        refusal = Refuse(KeysErrorCode.BROKEN_DAEMON_SETTING, ('Bad name.',))
         assert keys_error(refusal, 'dev') == 'Bad name.'
 
     def test_keys_not_removed(self):

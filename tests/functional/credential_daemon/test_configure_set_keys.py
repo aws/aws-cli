@@ -19,7 +19,7 @@ KEY_SETTINGS = [
     'aws_session_token',
     'aws_security_token',
 ]
-POINTER = '[profile dev]\ncredential_daemon = keys.dev\n'
+DAEMON_SETTING = '[profile dev]\ncredential_daemon = keys.dev\n'
 
 
 @pytest.fixture(autouse=True)
@@ -80,16 +80,16 @@ def assert_written(home, capsys, args, profile='dev'):
 class TestRefusedForAProfileInTheDaemon:
     @pytest.mark.parametrize('key', KEY_SETTINGS)
     def test_with_profile(self, home, capsys, key):
-        (home / 'config').write_text(POINTER)
+        (home / 'config').write_text(DAEMON_SETTING)
         assert_refused(home, capsys, [key, 'AKIAEXAMPLE'])
 
     def test_with_aws_profile(self, home, capsys, monkeypatch):
-        (home / 'config').write_text(POINTER)
+        (home / 'config').write_text(DAEMON_SETTING)
         monkeypatch.setenv('AWS_PROFILE', 'dev')
         assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'], None)
 
     def test_dotted_profile_name_wins_over_profile(self, home, capsys):
-        (home / 'config').write_text(POINTER)
+        (home / 'config').write_text(DAEMON_SETTING)
         assert_refused(
             home, capsys, ['profile.dev.aws_secret_access_key', 's'], 'prod'
         )
@@ -157,12 +157,16 @@ class TestRefusedForAProfileInTheDaemon:
     def test_pointer_wins_over_an_invalid_variable(
         self, home, capsys, monkeypatch
     ):
-        (home / 'config').write_text(POINTER + 'credential_storage = daemon\n')
+        (home / 'config').write_text(
+            DAEMON_SETTING + 'credential_storage = daemon\n'
+        )
         monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'deamon')
         assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'])
 
     def test_pointer_wins_over_storage_file(self, home, capsys, monkeypatch):
-        (home / 'config').write_text(POINTER + 'credential_storage = file\n')
+        (home / 'config').write_text(
+            DAEMON_SETTING + 'credential_storage = file\n'
+        )
         monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', 'file')
         assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'])
 
@@ -176,7 +180,8 @@ class TestRefusedForAProfileInTheDaemon:
                 'starting with ".".',
             ),
             (
-                POINTER + 'role_arn = arn:aws:iam::111122223333:role/Admin\n',
+                DAEMON_SETTING
+                + 'role_arn = arn:aws:iam::111122223333:role/Admin\n',
                 'The profile "dev" contains both credential_daemon and '
                 'role_arn. To assume a role with daemon credentials, set '
                 'source_profile = dev in a separate profile.',
@@ -310,7 +315,7 @@ class TestTemporaryKeysGoToFiles:
 
     @pytest.mark.parametrize('key', ['aws_session_token', 'aws_access_key_id'])
     def test_a_pointer_is_still_refused(self, home, capsys, key):
-        (home / 'config').write_text(POINTER)
+        (home / 'config').write_text(DAEMON_SETTING)
         (home / 'credentials').write_text('[dev]\naws_session_token = tok\n')
         assert_refused(home, capsys, [key, 'tok'])
 
@@ -374,9 +379,9 @@ class TestWrittenAsBefore:
     def test_other_settings_on_a_profile_in_the_daemon(
         self, home, capsys, args
     ):
-        (home / 'config').write_text(POINTER)
+        (home / 'config').write_text(DAEMON_SETTING)
         assert configure_set(capsys, args, 'dev') == (0, '')
-        assert files(home) == (f'{POINTER}{args[0]} = {args[1]}\n', '')
+        assert files(home) == (f'{DAEMON_SETTING}{args[0]} = {args[1]}\n', '')
 
     def test_sso_session_section(self, home, capsys):
         (home / 'config').write_text('[default]\ncredential_daemon = k.d\n')

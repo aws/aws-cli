@@ -104,7 +104,7 @@ class CredentialDaemonConfigureSSO:
                 profile_name,
                 _as_written(self._session, profile_name, registration_args),
             )
-            self._flow.confirm_pointer_removal(
+            self._flow.confirm_daemon_setting_removal(
                 preview,
                 profile_name,
                 preview.target.session_profiles.signer_replaces,
@@ -213,7 +213,7 @@ class CredentialDaemonConfigureSSO:
         choice = self._flow.with_profile(choice, name, profile_values)
         # A profile named only now is asked now; --profile's was asked in
         # choose.
-        self._flow.confirm_pointer_removal(
+        self._flow.confirm_daemon_setting_removal(
             choice,
             name,
             choice.target.session_profiles.signer_replaces,

@@ -793,14 +793,14 @@ class KeysErrorCode(enum.Enum):
     STORE_FAILED = 'store_failed'
     REPLACE_APPROVAL = 'replace_approval'
     # Refusals before anything is sent or written (``keys.actions.Refuse``).
-    BROKEN_POINTER = 'broken_pointer'
+    BROKEN_DAEMON_SETTING = 'broken_pointer'
     BOTH_KEYS = 'both_keys'
     DEFAULT_SECTION_HIDDEN = 'default_section_hidden'
-    POINTER_SECTION_HIDDEN = 'pointer_section_hidden'
+    DAEMON_SETTING_SECTION_HIDDEN = 'pointer_section_hidden'
     NAME_IN_USE = 'name_in_use'
     MOVE_BOTH_KEYS = 'move_both_keys'
-    POINTER_NOT_KEYS = 'pointer_not_keys'
-    POINTER_OTHER_KEYS = 'pointer_other_keys'
+    DAEMON_SETTING_NOT_KEYS = 'pointer_not_keys'
+    DAEMON_SETTING_OTHER_KEYS = 'pointer_other_keys'
     TEMP_TO_DAEMON = 'temp_to_daemon'
     SET_REFUSED = 'set_refused'
 
@@ -942,7 +942,7 @@ def keys_kept_error(where, why):
     return f'Kept the old keys in {where}: {end_sentence(why)}'
 
 
-def pointer_not_read_reason(config_file, name, profile_name):
+def daemon_setting_not_read_reason(config_file, name, profile_name):
     """Why the old keys were kept when the config file the CLI reads
     doesn't name the stored credential."""
     return (
@@ -1072,7 +1072,7 @@ def _keys_replace_approval(error, not_stored):
     )
 
 
-def _keys_pointer_not_keys(profile_name, name):
+def _keys_daemon_setting_not_keys(profile_name, name):
     return (
         f"Profile '{strip_control_characters(profile_name)}' signs in "
         f'through the {CREDENTIAL_DAEMON} (credential_daemon = '
@@ -1082,7 +1082,7 @@ def _keys_pointer_not_keys(profile_name, name):
     )
 
 
-def _keys_pointer_other_keys(profile_name, name):
+def _keys_daemon_setting_other_keys(profile_name, name):
     return (
         f"Profile '{strip_control_characters(profile_name)}' uses access "
         f'keys that another tool stored in the {CREDENTIAL_DAEMON} '
@@ -1129,7 +1129,7 @@ def _keys_move_both_keys(profile_name):
     )
 
 
-def keys_pointer_left_error(config_file, name, profile_name):
+def keys_daemon_setting_left_error(config_file, name, profile_name):
     """After a move back to files, the config file still names ``name``
     for ``profile_name``, so the profile still uses the credential
     daemon."""
@@ -1247,7 +1247,7 @@ def _keys_default_section_hidden(config_file, section):
     )
 
 
-def _keys_pointer_section_hidden(profile_name, config_file, section, target):
+def _keys_daemon_setting_hidden(profile_name, config_file, section, target):
     # As _keys_default_section_hidden, for credential_daemon in a section
     # aws configure doesn't write to.
     section = f'[{strip_control_characters(section)}]'
@@ -1278,14 +1278,14 @@ def _keys_set_refused(profile_name):
 
 _KEYS_REFUSAL_TEXTS = {
     # The config error every tool gives for it, as is.
-    KeysErrorCode.BROKEN_POINTER: str,
+    KeysErrorCode.BROKEN_DAEMON_SETTING: str,
     KeysErrorCode.BOTH_KEYS: _keys_both_keys,
     KeysErrorCode.DEFAULT_SECTION_HIDDEN: _keys_default_section_hidden,
-    KeysErrorCode.POINTER_SECTION_HIDDEN: _keys_pointer_section_hidden,
+    KeysErrorCode.DAEMON_SETTING_SECTION_HIDDEN: _keys_daemon_setting_hidden,
     KeysErrorCode.NAME_IN_USE: _keys_name_in_use,
     KeysErrorCode.MOVE_BOTH_KEYS: _keys_move_both_keys,
-    KeysErrorCode.POINTER_NOT_KEYS: _keys_pointer_not_keys,
-    KeysErrorCode.POINTER_OTHER_KEYS: _keys_pointer_other_keys,
+    KeysErrorCode.DAEMON_SETTING_NOT_KEYS: _keys_daemon_setting_not_keys,
+    KeysErrorCode.DAEMON_SETTING_OTHER_KEYS: _keys_daemon_setting_other_keys,
     KeysErrorCode.TEMP_TO_DAEMON: _keys_temp_to_daemon,
     KeysErrorCode.SET_REFUSED: _keys_set_refused,
 }

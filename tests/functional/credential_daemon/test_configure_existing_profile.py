@@ -74,7 +74,7 @@ INVALID_DAEMN = (
     'Invalid value "daemn" for credential_storage in profile "dev". Use '
     '"daemon" or "file".'
 )
-POINTER = 'credential_daemon = keys.dev\n'
+DAEMON_SETTING = 'credential_daemon = keys.dev\n'
 SSO_WITHOUT_ROLE = (
     "Profile 'dev' has sso_session without an account or role, so the "
     "credential daemon can't serve its credentials."
@@ -238,7 +238,7 @@ class TestKeysInFiles:
         assert_stored(fake)
         assert read(home, 'config') == (
             '[profile dev]\nregion = us-west-2\n'
-            'credential_storage = daemon\n' + POINTER
+            'credential_storage = daemon\n' + DAEMON_SETTING
         )
         assert read(home, 'credentials') == ''
 
@@ -337,7 +337,7 @@ class TestKeysInFiles:
             '[profile dev].\n'
         )
         assert read(home, 'config') == (
-            '[profile dev]\ncredential_storage = daemon\n' + POINTER
+            '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )
         assert read(home, 'credentials') == ''
 
@@ -363,7 +363,7 @@ class TestKeysInFiles:
         assert run.out == STORED
         assert read(home, 'config') == (
             '[profile dev]\nregion = us-west-2\n'
-            'credential_storage = daemon\n' + POINTER
+            'credential_storage = daemon\n' + DAEMON_SETTING
         )
 
     def test_no_terminal_writes_the_files_as_before(self, fake, home, capsys):
@@ -399,7 +399,7 @@ class TestSavedDaemon:
         assert run.err == ''
         assert_stored(fake)
         assert read(home, 'config') == (
-            '[profile dev]\ncredential_storage = daemon\n' + POINTER
+            '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )
         assert read(home, 'credentials') == ''
 
@@ -416,7 +416,7 @@ class TestSavedDaemon:
         )
         assert run.rc == 0
         assert run.out == STORED + REMOVED
-        assert read(home, 'config') == '[profile dev]\n' + POINTER
+        assert read(home, 'config') == '[profile dev]\n' + DAEMON_SETTING
         assert read(home, 'credentials') == ''
 
     def test_a_new_secret_is_stored_with_the_current_key_id(
@@ -436,7 +436,7 @@ class TestSavedDaemon:
             'secret_access_key': NEW_SECRET,
         }
         assert read(home, 'config') == (
-            '[profile dev]\ncredential_storage = daemon\n' + POINTER
+            '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )
         assert read(home, 'credentials') == ''
 
@@ -458,7 +458,7 @@ class TestSavedDaemon:
             'AKIAOLD'
         )
         assert read(home, 'config') == (
-            '[profile dev]\ncredential_storage = daemon\n' + POINTER
+            '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )
 
     def test_a_new_secret_with_the_environment_variable(
@@ -732,7 +732,7 @@ class TestInterrupted:
             'yourself.\n'
         )
         assert_stored(fake)
-        assert POINTER in read(home, 'config')
+        assert DAEMON_SETTING in read(home, 'config')
         assert read(home, 'credentials') == f'[dev]\n{OLD_PAIR}'
 
     @skip_if_root('root writes read-only files')
@@ -769,7 +769,7 @@ class TestInterrupted:
             tags=CLI_TAGS,
             principal=DEFAULT_IAM_USER_PRINCIPAL,
         )
-        write(home, 'config', '[profile dev]\n' + POINTER)
+        write(home, 'config', '[profile dev]\n' + DAEMON_SETTING)
         (home / 'config').chmod(0o400)
         try:
             run = configure(fake, capsys, **new_pair(output='json'))
@@ -827,7 +827,7 @@ class TestSourceProfileUsers:
         assert read(home, 'credentials') == ''
         assert read(home, 'config') == (
             '[profile dev]\nregion = us-west-2\n'
-            'credential_storage = daemon\n' + POINTER + ADMIN
+            'credential_storage = daemon\n' + DAEMON_SETTING + ADMIN
         )
 
     def test_a_shared_section_named_by_two_profiles_is_removed(
@@ -923,7 +923,8 @@ class TestKeptKeys:
         )
         assert read(home, 'credentials') == ''
         assert read(home, 'config') == (
-            f'[profile dev]\n{OLD_PAIR}credential_storage = daemon\n' + POINTER
+            f'[profile dev]\n{OLD_PAIR}credential_storage = daemon\n'
+            + DAEMON_SETTING
         )
 
     def test_a_key_split_across_the_files_stays(self, fake, home, capsys):
@@ -1074,7 +1075,10 @@ class TestRefused:
     ):
         # Decided before anything is sent, so the message doesn't say the
         # keys may not have been stored.
-        config = '[profile dev]\nregion = us-west-2\n[profile ci]\n' + POINTER
+        config = (
+            '[profile dev]\nregion = us-west-2\n[profile ci]\n'
+            + DAEMON_SETTING
+        )
         write(home, 'config', config)
         run = configure(
             fake,
@@ -1617,7 +1621,7 @@ class TestRemovalChecks:
         )
         assert read(home, 'credentials') == ''
         assert list(work.iterdir()) == []
-        assert POINTER in read(home, 'config')
+        assert DAEMON_SETTING in read(home, 'config')
 
     def test_another_profiles_quoted_section_is_never_edited(
         self, fake, home, capsys

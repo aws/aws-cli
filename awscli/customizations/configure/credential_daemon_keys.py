@@ -33,7 +33,7 @@ from awscli.customizations.credential_daemon.keys.actions import (
     keys_action,
     keys_mode,
     section_keeps_files,
-    sso_keeps_pointer,
+    sso_keeps_daemon_setting,
 )
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     ACCESS_KEY_ID_KEY,
@@ -56,6 +56,8 @@ from awscli.customizations.credential_daemon.messages import (
     KEYS_CHANGED_REASON,
     UNEDITABLE_SECTION_REASON,
     KeysErrorCode,
+    daemon_setting_not_read_reason,
+    keys_daemon_setting_left_error,
     keys_error,
     keys_import_files_failed,
     keys_import_not_pointed,
@@ -69,12 +71,10 @@ from awscli.customizations.credential_daemon.messages import (
     keys_not_removed_error,
     keys_not_removed_from_daemon,
     keys_not_written_reason,
-    keys_pointer_left_error,
     keys_removal_approval,
     keys_token_left_reason,
     note_copy_left_uninstalled,
     other_case_reason,
-    pointer_not_read_reason,
     profile_subject,
     raise_if_refused,
     reread_failed_reason,
@@ -367,14 +367,14 @@ class TypedKeys(CredentialDaemonCommandSupport):
         # left says so, and a copy that should have gone but didn't exits
         # 1.
         credentials_file = facts.files[profile_keys.CREDENTIALS_FILE]
-        if self._pointer_left(facts):
+        if self._daemon_setting_left(facts):
             # The write didn't remove credential_daemon where the session
             # reads it, such as CREDENTIAL_DAEMON = keys.dev in capitals,
             # which the writer doesn't match: the profile still uses the
             # credential daemon, so keys.dev stays, and nothing says it
             # moved.
             _print_error(
-                keys_pointer_left_error(
+                keys_daemon_setting_left_error(
                     facts.files[profile_keys.CONFIG_FILE], name, facts.profile
                 )
             )
@@ -430,7 +430,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
             _print_note((KeysNote.STAYS_NOT_CLI_KEYS, (name,)))
         return 0
 
-    def _pointer_left(self, facts):
+    def _daemon_setting_left(self, facts):
         # The config read again after the write, as _why_keep does: a file
         # that can't be parsed now can't show the pointer is gone.
         try:
@@ -494,7 +494,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
             return reread_failed_reason(e)
         config_file = facts.files[profile_keys.CONFIG_FILE]
         if now.daemon_setting.name != action.name:
-            return pointer_not_read_reason(
+            return daemon_setting_not_read_reason(
                 config_file, action.name, facts.profile
             )
         removes_from_config = delete.file == profile_keys.CONFIG_FILE
@@ -655,13 +655,13 @@ class KeysSet:
             raise ConfigurationError(
                 keys_error(
                     Refuse(
-                        KeysErrorCode.BROKEN_POINTER,
+                        KeysErrorCode.BROKEN_DAEMON_SETTING,
                         (daemon_setting.error.message,),
                     ),
                     profile_name,
                 )
             )
-        if daemon_setting.name is not None and sso_keeps_pointer(
+        if daemon_setting.name is not None and sso_keeps_daemon_setting(
             profile_keys.read(self._session, profile_name)
         ):
             # An SSO profile's pointer stays; the key goes to the files.
@@ -812,7 +812,7 @@ class KeysImport(TypedKeys):
                 not_done = [r.profile for r in stores[index:]]
                 not_done.extend(r.profile for r in rows if not r.to_daemon)
                 stopped = keys_import_stopped
-                if applied.failed is apply.Step.POINTER_WRITE:
+                if applied.failed is apply.Step.DAEMON_SETTING_WRITE:
                     stopped = keys_import_not_pointed
                 raise ConfigurationError(
                     stopped(

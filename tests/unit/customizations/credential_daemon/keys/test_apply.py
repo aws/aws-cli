@@ -102,7 +102,7 @@ class TestStoreThenPoint:
         applied = store_then_point(
             store, writer, facts(), Store('keys.dev'), PAIR
         )
-        assert applied == Applied(Step.POINTER_WRITE, failed)
+        assert applied == Applied(Step.DAEMON_SETTING_WRITE, failed)
         assert not applied.ok
 
     def test_only_a_new_secret_goes_with_the_current_key_id(

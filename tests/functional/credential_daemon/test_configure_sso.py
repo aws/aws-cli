@@ -1130,6 +1130,25 @@ class TestStopsAndFailures:
         # Nothing says how to use a profile the write didn't finish.
         assert '--profile' not in captured.out
 
+    def test_a_failed_write_doesnt_count_an_own_profile_that_cant_use_it(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # admin keeps its role_arn, so the profile the command wrote doesn't
+        # use sso.acme, and the new session is signed out.
+        write_config(
+            aws_dir,
+            '[profile admin]\nrole_arn = arn:aws:iam::222222222222:role/A\n'
+            'source_profile = dev\n',
+            DEV,
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        with fail_write('profile dev'):
+            _, rc, _, _, _ = configure_sso(fake)
+        assert rc == 1
+        assert fake.credential('sso.acme').status == 'no_session'
+        assert 'The new session was signed out' in capsys.readouterr().err
+
     @pytest.mark.parametrize(
         'failing, done',
         [

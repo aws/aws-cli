@@ -64,7 +64,7 @@ CREDENTIALS_FILE = 'credentials_file'
 CONFIG_FILE = 'config_file'
 
 
-class PointerKind(enum.Enum):
+class NamedCredentialKind(enum.Enum):
     """What the credential a profile's ``credential_daemon`` names holds
     (``KeyFacts.pointer_kind``)."""
 
@@ -176,9 +176,10 @@ class KeyFacts:
         return region
 
     @property
-    def pointer(self):
-        """The profile's ``credential_daemon`` (``profiles.Pointer``), from
-        both sections merged as the session merges them."""
+    def daemon_setting(self):
+        """The profile's ``credential_daemon``
+        (``profiles.CredentialDaemonSetting``), from both sections merged
+        as the session merges them."""
         # The reader takes the full config, as the session loads it: an
         # SSO profile's check reads the sso-session it names, such as
         # [sso-session acme] for sso_session = acme.
@@ -206,23 +207,23 @@ class KeyFacts:
         return self.names.users(self.keys_name)
 
     @property
-    def pointer_kind(self):
-        """The ``PointerKind`` of the credential the profile's valid
+    def named_credential_kind(self):
+        """The ``NamedCredentialKind`` of the credential the profile's valid
         ``credential_daemon`` names."""
-        row = self.names.row(self.pointer.name)
+        row = self.names.row(self.daemon_setting.name)
         if row is None:
-            return PointerKind.MISSING
+            return NamedCredentialKind.MISSING
         if is_cli_keys_row(row):
-            return PointerKind.KEYS
+            return NamedCredentialKind.KEYS
         if row.source == Source.IAM_USER:
-            return PointerKind.OTHER_KEYS
-        return PointerKind.SIGN_IN
+            return NamedCredentialKind.OTHER_KEYS
+        return NamedCredentialKind.SIGN_IN
 
     @property
-    def pointer_users(self):
+    def named_credential_users(self):
         """The other profiles whose ``credential_daemon`` is the one this
         profile names."""
-        return self.names.users(self.pointer.name)
+        return self.names.users(self.daemon_setting.name)
 
     @property
     def other_source(self):

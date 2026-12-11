@@ -90,7 +90,7 @@ def session_writable(name):
 
 
 @dataclass(frozen=True)
-class BrokenPointer:
+class BrokenCredentialDaemonSetting:
     """A ``credential_daemon`` that tools refuse with a config error."""
 
     text: object
@@ -98,19 +98,20 @@ class BrokenPointer:
 
 
 @dataclass(frozen=True)
-class Pointer:
+class CredentialDaemonSetting:
     """A profile's ``credential_daemon``, as read by the provider."""
 
     present: bool
     name: str = None
-    error: BrokenPointer = None
+    error: BrokenCredentialDaemonSetting = None
 
 
 def credential_daemon_name(profile_name, loaded_config):
-    """The ``Pointer`` for ``profile_name``'s ``credential_daemon``."""
+    """The ``CredentialDaemonSetting`` for ``profile_name``'s
+    ``credential_daemon``."""
     config = loaded_config.get('profiles', {}).get(profile_name, {})
     if CREDENTIAL_DAEMON_KEY not in config:
-        return Pointer(present=False)
+        return CredentialDaemonSetting(present=False)
     try:
         name = get_credential_daemon_name(profile_name, config)
         # The provider's SSO check, run after the name as it does.
@@ -123,12 +124,14 @@ def credential_daemon_name(profile_name, loaded_config):
         # Tools refuse the profile, so it names nothing a command can use.
         value = config[CREDENTIAL_DAEMON_KEY]
         text = value if isinstance(value, str) else None
-        return Pointer(present=True, error=BrokenPointer(text, str(e)))
+        return CredentialDaemonSetting(
+            present=True, error=BrokenCredentialDaemonSetting(text, str(e))
+        )
     # Tools skip credential_daemon on an SSO profile with no account and
     # no role.
     if uses_files:
-        return Pointer(present=True)
-    return Pointer(present=True, name=name)
+        return CredentialDaemonSetting(present=True)
+    return CredentialDaemonSetting(present=True, name=name)
 
 
 def profiles_naming_in_use(loaded_config, name, exclude=()):
@@ -200,27 +203,27 @@ def sso_session_profiles(
             ):
                 kept_on_files.append(name)
             continue
-        pointer = credential_daemon_name(name, loaded_config)
-        if pointer.error is not None:
+        daemon_setting = credential_daemon_name(name, loaded_config)
+        if daemon_setting.error is not None:
             # Left out: tools refuse the profile.
             continue
         if not _can_use_group_credential(config):
             continue
         if not _has_role_pair(config):
             # The daemon refuses its pair, so it gets no pointer.
-            if pointer.name == credential_name:
+            if daemon_setting.name == credential_name:
                 refused_pointed.append(name)
             continue
-        if pointer.name is None:
+        if daemon_setting.name is None:
             eligible.append(name)
-        elif pointer.name == credential_name:
+        elif daemon_setting.name == credential_name:
             eligible.append(name)
             in_daemon.append(name)
         elif name == signer:
             # The signing profile's own pointer is replaced by the group's
             # sign-in.
             eligible.append(name)
-            signer_replaces = pointer.name
+            signer_replaces = daemon_setting.name
         # Else it keeps its own credential.
     return SSOSessionProfiles(
         eligible=tuple(eligible),
@@ -521,11 +524,11 @@ def credential_daemon_name_in_use(profile_name, loaded_config):
     Raises ``InvalidConfigError`` for a ``credential_daemon`` the provider
     refuses, with the provider's message.
     """
-    pointer = credential_daemon_name(profile_name, loaded_config)
-    if pointer.error is not None:
+    daemon_setting = credential_daemon_name(profile_name, loaded_config)
+    if daemon_setting.error is not None:
         # The provider fails every lookup for the profile with this message.
-        raise InvalidConfigError(error_msg=pointer.error.message)
-    return pointer.name
+        raise InvalidConfigError(error_msg=daemon_setting.error.message)
+    return daemon_setting.name
 
 
 def credential_daemon_wins(session, profile_name):

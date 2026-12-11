@@ -23,7 +23,7 @@ from awscli.customizations.credential_daemon.storage.decide import (
     StorageTarget,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
-    BrokenPointer,
+    BrokenCredentialDaemonSetting,
     ShadowedWriteError,
 )
 from awscli.customizations.credential_daemon.storage.values import (
@@ -421,7 +421,9 @@ class TestLines:
         )
 
     def test_broken_signer_note(self):
-        broken = BrokenPointer('my\x1bkeys', 'The value "my\x1bkeys" is bad')
+        broken = BrokenCredentialDaemonSetting(
+            'my\x1bkeys', 'The value "my\x1bkeys" is bad'
+        )
         assert lines.broken_signer_note(('d\x1bev', broken)) == (
             "Note: profile 'dev' doesn't use this sign-in: The value "
             '"mykeys" is bad.'
@@ -799,7 +801,10 @@ class TestFinish:
         f.storage.saved_line.return_value = 'saved'
         c = choice(
             in_daemon=('prod',),
-            broken_signer=('dev', BrokenPointer('my keys', 'bad value')),
+            broken_signer=(
+                'dev',
+                BrokenCredentialDaemonSetting('my keys', 'bad value'),
+            ),
         )
         writes = f.plan(c)
         assert f.finish(c, writes) == 1

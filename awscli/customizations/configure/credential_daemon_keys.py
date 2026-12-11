@@ -208,7 +208,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
         except KeysStoreError as e:
             # The credential daemon's list, for a profile in it or a store,
             # didn't work: nothing is stored or written.
-            if facts.pointer.name is not None and isinstance(
+            if facts.daemon_setting.name is not None and isinstance(
                 e.error, CredentialDaemonUnsupportedPlatformError
             ):
                 # Such as Windows, for a profile with credential_daemon:
@@ -388,7 +388,9 @@ class TypedKeys(CredentialDaemonCommandSupport):
         # before either move. A profile counts as moved only here, once
         # its pointer is gone from the files.
         moved = [] if moved is None else moved
-        users = tuple(u for u in facts.pointer_users if u not in moved)
+        users = tuple(
+            u for u in facts.named_credential_users if u not in moved
+        )
         moved.append(facts.profile)
         if users:
             # For example, [profile ci] with credential_daemon = keys.dev
@@ -432,13 +434,15 @@ class TypedKeys(CredentialDaemonCommandSupport):
         # The config read again after the write, as _why_keep does: a file
         # that can't be parsed now can't show the pointer is gone.
         try:
-            pointer = profile_keys.reread(facts).pointer
+            daemon_setting = profile_keys.reread(facts).daemon_setting
         except ConfigParseError:
             return True
         # A credential_daemon tools refuse counts as left too. For example,
         # credential_daemon = keys.dev next to a role_arn written since the
         # question: the profile still names the credential, so it's kept.
-        return pointer.name is not None or pointer.error is not None
+        return (
+            daemon_setting.name is not None or daemon_setting.error is not None
+        )
 
     def _remove_old_keys(self, facts, action):
         # The pointer is written, so the profile gets its credentials from
@@ -489,7 +493,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
             # parse while the question waited.
             return reread_failed_reason(e)
         config_file = facts.files[profile_keys.CONFIG_FILE]
-        if now.pointer.name != action.name:
+        if now.daemon_setting.name != action.name:
             return pointer_not_read_reason(
                 config_file, action.name, facts.profile
             )
@@ -638,10 +642,10 @@ class KeysSet:
         # and so it is with credential_storage = daemon and no pointer yet.
         # A profile with no storage setting, or an invalid saved one, writes
         # as before: aws configure set checks no storage setting's value.
-        pointer = credential_daemon_name(
+        daemon_setting = credential_daemon_name(
             profile_name, self._session.full_config
         )
-        if pointer.error is not None:
+        if daemon_setting.error is not None:
             # A credential_daemon tools refuse fails with their error, as
             # aws configure does: keys written next to it wouldn't be used
             # either. For example, with credential_daemon = my keys,
@@ -652,19 +656,21 @@ class KeysSet:
                 keys_error(
                     Refuse(
                         KeysErrorCode.BROKEN_POINTER,
-                        (pointer.error.message,),
+                        (daemon_setting.error.message,),
                     ),
                     profile_name,
                 )
             )
-        if pointer.name is not None and sso_keeps_pointer(
+        if daemon_setting.name is not None and sso_keeps_pointer(
             profile_keys.read(self._session, profile_name)
         ):
             # An SSO profile's pointer stays; the key goes to the files.
             return
         target = read_target(self._session, profile_name)
         decision = decide(target)
-        if pointer.name is None and _hides_saved_daemon(target, decision):
+        if daemon_setting.name is None and _hides_saved_daemon(
+            target, decision
+        ):
             # decide() stops at an invalid variable before it reads the
             # setting. For example, with credential_storage = daemon in
             # [profile dev] and AWS_CREDENTIAL_STORAGE=deamon, the key would
@@ -672,11 +678,11 @@ class KeysSet:
             # it's refused with the typo, as aws configure refuses it.
             raise_if_refused(decision)
         if (
-            pointer.name is None
+            daemon_setting.name is None
             and decision.storage is not CredentialLocation.DAEMON
         ):
             return
-        if pointer.name is None and _files_once_set(
+        if daemon_setting.name is None and _files_once_set(
             self._session, profile_name, name, value
         ):
             # Refused only where aws configure would store the keys in the

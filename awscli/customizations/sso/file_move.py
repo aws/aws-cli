@@ -42,6 +42,7 @@ _SSO_CACHE_SHOWN = os.path.join('~', '.aws', 'sso', 'cache')
 
 # What lines call the files a move into the credential daemon deletes.
 _ROLE_CREDENTIALS = 'cached role credentials'
+_REGISTRATION = 'SSO client registration'
 _TOKEN_FILE = 'SSO token file'
 
 
@@ -79,7 +80,7 @@ class MoveToDaemon:
                 f'{_dir_shown(self._credentials_dir)} that '
                 f'{join_names(kept)} {_verb(kept)} too.'
             )
-        sso_cache_deleted = False
+        sso_cache_deleted = []
         role_deleted = False
         left = False
         # The token file goes last, so a failed delete is retried by the
@@ -100,10 +101,13 @@ class MoveToDaemon:
             if deleted and what == _ROLE_CREDENTIALS:
                 role_deleted = True
             elif deleted:
-                sso_cache_deleted = True
+                sso_cache_deleted.append(what)
         deleted = []
-        if sso_cache_deleted:
+        if _TOKEN_FILE in sso_cache_deleted:
             deleted.append(f'files in {_dir_shown(self._token_dir)}')
+        elif sso_cache_deleted:
+            # The token was kept or wasn't there.
+            deleted.append(f'{_REGISTRATION} in {_dir_shown(self._token_dir)}')
         if role_deleted:
             deleted.append(
                 f'{_ROLE_CREDENTIALS} in {_dir_shown(self._credentials_dir)}'
@@ -136,7 +140,7 @@ class MoveToDaemon:
             )
             files.append(
                 (
-                    'SSO client registration',
+                    _REGISTRATION,
                     os.path.join(self._token_dir, f'{key}.json'),
                 )
             )

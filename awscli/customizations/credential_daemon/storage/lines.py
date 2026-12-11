@@ -218,11 +218,11 @@ def redirect_port_files_note(port):
     )
 
 
-def signed_out_before_line(profile):
-    """The line after a sign-in signed out ``profile``'s old credential."""
+def signed_out_before_line(profile, name):
+    """The line after a sign-in signed out ``profile``'s old ``name``."""
     return (
-        f"Signed out of the session that profile '{_shown(profile)}' used "
-        'before.'
+        f"Signed out of credential '{_shown(name)}', which profile "
+        f"'{_shown(profile)}' used before."
     )
 
 

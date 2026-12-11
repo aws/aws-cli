@@ -2235,6 +2235,29 @@ class TestMoveToDaemon:
         assert not role.exists()
         assert not token.exists()
 
+    def test_the_moved_line_names_only_what_was_deleted(
+        self, fake, aws_dir, browser, caches, capsys
+    ):
+        if os.geteuid() == 0:
+            pytest.skip('root can delete in a read-only folder')
+        token_dir, creds_dir = caches
+        token = token_file(token_dir)
+        registration = registration_file(token_dir)
+        role_file(creds_dir, '111111111111', 'Dev')
+        write_config(aws_dir, DEV, ACME)
+        creds_dir.chmod(0o500)
+        try:
+            _, rc = sso_login(fake, answer=True)
+        finally:
+            creds_dir.chmod(0o700)
+        assert rc == 1
+        assert token.exists()
+        assert not registration.exists()
+        assert capsys.readouterr().out.endswith(
+            "Moved sso-session 'acme' into the credential daemon and deleted "
+            f'its SSO client registration in {token_dir}.\n'
+        )
+
     @skip_if_header_ends_at_first_bracket
     def test_a_profile_left_on_files_keeps_the_token(
         self, fake, aws_dir, browser, caches, capsys
@@ -2364,7 +2387,8 @@ class TestMoveToDaemon:
 
 DEV_ON_LOGIN = textwrap.dedent(DEV) + 'credential_daemon = login.dev\n'
 SIGNED_OUT_BEFORE = (
-    "Signed out of the session that profile 'dev' used before.\n"
+    "Signed out of credential 'login.dev', which profile 'dev' used "
+    'before.\n'
 )
 REMOVED_POINTER = (
     "Removed credential_daemon from profile 'dev'; it now uses the SSO "

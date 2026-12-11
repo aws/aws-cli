@@ -362,7 +362,9 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
             )
             return 0
         if result.signed_out:
-            self.lines.append(lines.signed_out_before_line(self._profile))
+            self.lines.append(
+                lines.signed_out_before_line(self._profile, name)
+            )
         # Else it was signed out already: nothing to say.
         return 0
 

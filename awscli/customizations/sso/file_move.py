@@ -56,11 +56,9 @@ class MoveOut(CredentialDaemonCommandSupport):
             # The CLI signs out only what no other profile uses. For
             # example, [profile ext] on another sso-session with
             # credential_daemon = sso.acme by hand still reads it.
-            self.notes.append(
-                f"Kept credential {quoted_names([name])} in the "
-                f'{CREDENTIAL_DAEMON}, because {uses_phrase(others)}.'
+            self.lines.append(
+                _kept_line(label, name, f', because {uses_phrase(others)}.')
             )
-            self.lines.append(moved_out_message(label, _SSO_CACHE_SHOWN))
             return 0
         cleared = self.clear_old_copy(lambda client: _sign_out(client, name))
         if cleared.outcome is ClearOutcome.UNSUPPORTED_PLATFORM:
@@ -95,11 +93,9 @@ class MoveOut(CredentialDaemonCommandSupport):
             # Such as an aws login session someone stored as sso.acme, or
             # another tool's SSO session: not this CLI's to sign out. The
             # profiles still moved to files.
-            self.notes.append(
-                f"Kept credential {quoted_names([name])} in the "
-                f'{CREDENTIAL_DAEMON}: {cleared.result.reason}'
+            self.lines.append(
+                _kept_line(label, name, f': {cleared.result.reason}')
             )
-            self.lines.append(moved_out_message(label, _SSO_CACHE_SHOWN))
             return 0
         # Signed out, or already gone (NOT_FOUND): either way it's out.
         self.lines.append(moved_out_message(label, _SSO_CACHE_SHOWN))
@@ -122,6 +118,14 @@ class MoveOut(CredentialDaemonCommandSupport):
             if other not in moving
             and credential_daemon_name(other, loaded_config).name == name
         )
+
+
+def _kept_line(label, name, why):
+    # As aws login says it when it keeps a session another profile uses.
+    return (
+        f'Signed in to {label} with files. Kept credential '
+        f'{quoted_names([name])} in the {CREDENTIAL_DAEMON}{why}'
+    )
 
 
 def _sign_out(client, name):

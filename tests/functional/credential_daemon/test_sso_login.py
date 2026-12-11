@@ -1700,12 +1700,14 @@ class TestMoveOut:
         config = read_config(aws_dir)
         # Only acme's profiles move.
         assert config.count('credential_daemon = sso.acme') == 1
-        captured = capsys.readouterr()
-        assert (
-            "Kept credential 'sso.acme' in the credential daemon, because "
-            "'ext' still uses it.\n"
-        ) in captured.err
-        assert MOVED_OUT in captured.out
+        out = capsys.readouterr().out
+        # Only the kept line, as aws login says it.
+        assert out.endswith(
+            "Signed in to sso-session 'acme' with files. Kept credential "
+            "'sso.acme' in the credential daemon, because 'ext' still uses "
+            'it.\n'
+        )
+        assert 'Moved' not in out
 
     def test_a_stopped_daemon_exits_1_and_names_the_credential(
         self, fake, aws_dir, pointed, file_login, sock_dir, capsys
@@ -1795,10 +1797,12 @@ class TestMoveOut:
             fake.calls
         )
         assert 'credential_daemon' not in read_config(aws_dir)
-        assert (
-            "Kept credential 'sso.acme' in the credential daemon: it isn't an "
-            'SSO session.\n'
-        ) in capsys.readouterr().err
+        out = capsys.readouterr().out
+        assert out.endswith(
+            "Signed in to sso-session 'acme' with files. Kept credential "
+            "'sso.acme' in the credential daemon: it isn't an SSO session.\n"
+        )
+        assert 'Moved' not in out
 
     def test_another_tools_session_isnt_signed_out(
         self, fake, aws_dir, file_login, capsys
@@ -1818,10 +1822,13 @@ class TestMoveOut:
         )
         assert fake.credential('sso.acme').status == 'active'
         assert 'credential_daemon' not in read_config(aws_dir)
-        assert (
-            "Kept credential 'sso.acme' in the credential daemon: the AWS CLI "
-            "didn't store it.\n"
-        ) in capsys.readouterr().err
+        out = capsys.readouterr().out
+        assert out.endswith(
+            "Signed in to sso-session 'acme' with files. Kept credential "
+            "'sso.acme' in the credential daemon: the AWS CLI didn't store "
+            'it.\n'
+        )
+        assert 'Moved' not in out
 
     def test_a_pointer_tools_ignore_doesnt_keep_it(
         self, fake, aws_dir, file_login, capsys

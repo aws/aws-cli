@@ -1848,13 +1848,13 @@ MOVED_OUT = (
 
 def assert_moved_out_for_good(fake, aws_dir, file_login, capsys, reason):
     fake.seed('sso.acme', kind=KIND_SSO, principal=None, tags=CLI_TAGS)
-    pointer = 'credential_daemon = sso.acme\n'
+    daemon_setting = 'credential_daemon = sso.acme\n'
     write_config(
         aws_dir,
         DEV,
-        pointer,
+        daemon_setting,
         PROD,
-        pointer,
+        daemon_setting,
         *(() if reason else (CI,)),
         ACME,
         reason or '',

@@ -4,8 +4,8 @@
 import pytest
 
 from awscli.customizations.credential_daemon.storage.profiles import (
-    BrokenPointer,
-    Pointer,
+    BrokenCredentialDaemonSetting,
+    CredentialDaemonSetting,
     credential_daemon_name,
 )
 
@@ -19,46 +19,48 @@ ON_ACME = {
 # A profile's credential_daemon as the storage code reads it: config ->
 # Pointer, with the start of a refused value's config error.
 POINTERS = [
-    pytest.param({}, Pointer(present=False), None, id='no key'),
+    pytest.param(
+        {}, CredentialDaemonSetting(present=False), None, id='no key'
+    ),
     pytest.param(
         {'credential_daemon': 'sso.acme'},
-        Pointer(present=True, name='sso.acme'),
+        CredentialDaemonSetting(present=True, name='sso.acme'),
         None,
         id='a name',
     ),
     pytest.param(
         {'credential_daemon': 'my keys'},
-        BrokenPointer('my keys', ''),
+        BrokenCredentialDaemonSetting('my keys', ''),
         'The credential_daemon "my keys" in profile "dev" is not valid.',
         id='not a credential name',
     ),
     pytest.param(
         {**ON_ACME, 'credential_daemon': 'my keys'},
-        BrokenPointer('my keys', ''),
+        BrokenCredentialDaemonSetting('my keys', ''),
         'The credential_daemon "my keys" in profile "dev" is not valid.',
         id='not a credential name, on an SSO profile',
     ),
     pytest.param(
         {'credential_daemon': {'x': 'y'}},
-        BrokenPointer(None, ''),
+        BrokenCredentialDaemonSetting(None, ''),
         'The credential_daemon in profile "dev" is not a single value.',
         id='not one value',
     ),
     pytest.param(
         {'role_arn': 'arn:aws:iam::1:role/R', 'credential_daemon': 'x.y'},
-        BrokenPointer('x.y', ''),
+        BrokenCredentialDaemonSetting('x.y', ''),
         'The profile "dev" contains both credential_daemon and role_arn.',
         id='next to role_arn',
     ),
     pytest.param(
         {'web_identity_token_file': '/t', 'credential_daemon': 'x.y'},
-        BrokenPointer('x.y', ''),
+        BrokenCredentialDaemonSetting('x.y', ''),
         'The profile "dev" has two credential sources',
         id='next to web_identity_token_file',
     ),
     pytest.param(
         {'sso_session': 'acme', 'credential_daemon': 'sso.acme'},
-        Pointer(present=True),
+        CredentialDaemonSetting(present=True),
         None,
         id='ignored on an SSO profile with no account and no role',
     ),
@@ -68,7 +70,7 @@ POINTERS = [
             'role_arn': 'arn:aws:iam::1:role/R',
             'credential_daemon': 'sso.acme',
         },
-        Pointer(present=True),
+        CredentialDaemonSetting(present=True),
         None,
         id='ignored next to role_arn on an SSO profile with no role',
     ),
@@ -78,14 +80,14 @@ POINTERS = [
             'sso_account_id': '111111111111',
             'credential_daemon': 'sso.acme',
         },
-        BrokenPointer('sso.acme', ''),
+        BrokenCredentialDaemonSetting('sso.acme', ''),
         'The profile "dev" is configured to use SSO but is missing '
         'required configuration: sso_role_name',
         id='an SSO profile with an account and no role',
     ),
     pytest.param(
         {**ON_ACME, 'credential_daemon': 'sso.acme'},
-        Pointer(present=True, name='sso.acme'),
+        CredentialDaemonSetting(present=True, name='sso.acme'),
         None,
         id='a name on an SSO profile',
     ),
@@ -95,7 +97,7 @@ POINTERS = [
             'sso_account_id': '111111111111',
             'credential_daemon': 'sso.acme',
         },
-        BrokenPointer('sso.acme', ''),
+        BrokenCredentialDaemonSetting('sso.acme', ''),
         'The profile "dev" is configured to use SSO but is missing '
         'required configuration: sso_role_name, sso_region',
         id='a legacy SSO profile with an account and no role',
@@ -106,30 +108,30 @@ POINTERS = [
             'sso_account_id': '111111111111',
             'credential_daemon': 'sso.acme',
         },
-        BrokenPointer('sso.acme', ''),
+        BrokenCredentialDaemonSetting('sso.acme', ''),
         'The sso_session in profile "dev" is not a single value.',
         id='an SSO profile whose sso_session is not one value',
     ),
     pytest.param(
         {**ON_ACME, 'sso_session': 'other', 'credential_daemon': 'sso.other'},
-        BrokenPointer('sso.other', ''),
+        BrokenCredentialDaemonSetting('sso.other', ''),
         'The specified sso-session does not exist: "other"',
         id='an SSO profile on an sso-session that does not exist',
     ),
 ]
 
 
-@pytest.mark.parametrize('config, pointer, message', POINTERS)
-def test_credential_daemon_name(config, pointer, message):
+@pytest.mark.parametrize('config, daemon_setting, message', POINTERS)
+def test_credential_daemon_name(config, daemon_setting, message):
     read = credential_daemon_name('dev', _loaded(config))
     if message is None:
-        assert read == pointer
+        assert read == daemon_setting
         return
     # As the credential provider refuses it. A refused value names no
     # credential, so a caller that checks the name can't use it.
     assert read.present
     assert read.name is None
-    assert read.error.text == pointer.text
+    assert read.error.text == daemon_setting.text
     assert read.error.message.startswith(message)
 
 

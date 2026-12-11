@@ -10,7 +10,7 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
     ACCESS_KEY_ID_KEY,
     CONFIG_FILE,
     CREDENTIALS_FILE,
-    PointerKind,
+    NamedCredentialKind,
 )
 from awscli.customizations.credential_daemon.keys.typed import (
     TypedKind,
@@ -143,17 +143,19 @@ def _route(facts, typed):
         # Such as only a new region: nothing about keys to decide, so a
         # typo in credential_storage doesn't stop a region change.
         return Upstream()
-    pointer = facts.pointer
-    if pointer.error is not None:
+    daemon_setting = facts.daemon_setting
+    if daemon_setting.error is not None:
         # A credential_daemon every tool refuses, such as
         #   credential_daemon = my keys
         # or one next to role_arn, or an SSO profile with sso_account_id
         # but no sso_role_name, gets the same config error, rather than
         # keys written where nothing would use them.
-        return Refuse(KeysErrorCode.BROKEN_POINTER, (pointer.error.message,))
+        return Refuse(
+            KeysErrorCode.BROKEN_POINTER, (daemon_setting.error.message,)
+        )
     if files_as_before(facts):
         return Upstream()
-    if pointer.name is not None:
+    if daemon_setting.name is not None:
         return _pointer(facts, typed)
     if typed.kind is TypedKind.PAIR:
         return _pair(facts)
@@ -166,7 +168,7 @@ def files_as_before(facts):
     """Whether aws configure writes any keys for the profile whose files
     say ``facts`` to the files as before, whatever the storage says.
     ``aws configure set`` asks the same."""
-    if facts.pointer.name is None and facts.other_source is not None:
+    if facts.daemon_setting.name is None and facts.other_source is not None:
         # A profile that gets its credentials another way, such as
         # role_arn with source_profile, or sso_session with an account and
         # a role, keeps its own behavior: the keys go to the files.
@@ -183,7 +185,10 @@ def files_as_before(facts):
 def sso_keeps_pointer(facts):
     """Whether keys for this SSO profile go to the files, leaving its
     ``credential_daemon`` alone."""
-    return facts.signs_in_with_sso and facts.pointer.name != facts.keys_name
+    return (
+        facts.signs_in_with_sso
+        and facts.daemon_setting.name != facts.keys_name
+    )
 
 
 def _pair(facts):
@@ -315,7 +320,7 @@ def _pointer(facts, typed):
     # profile back to files. Nothing is asked: with nothing set, storage
     # is daemon for a profile with credential_daemon.
     device = _device(facts)
-    name = facts.pointer.name
+    name = facts.daemon_setting.name
 
     def then(choice):
         if choice.storage is not CredentialLocation.DAEMON:
@@ -344,14 +349,14 @@ def _pointer(facts, typed):
             # default]; and by import, so a CSV doesn't replace keys the
             # next aws configure couldn't keep pointed at.
             return _refuse_other_section(facts)
-        kind = facts.pointer_kind
-        if kind is PointerKind.SIGN_IN:
+        kind = facts.named_credential_kind
+        if kind is NamedCredentialKind.SIGN_IN:
             # Such as credential_daemon = login.dev: keys never replace a
             # sign-in.
             return Refuse(
                 KeysErrorCode.POINTER_NOT_KEYS, (facts.profile, name)
             )
-        if kind is PointerKind.OTHER_KEYS:
+        if kind is NamedCredentialKind.OTHER_KEYS:
             # Keys the CLI didn't store, or didn't tag: only the CLI's own
             # keys are replaced.
             return Refuse(
@@ -368,7 +373,7 @@ def _pointer(facts, typed):
             # One key can't replace the stored pair: there's no way to know
             # the stored key ID or secret to pair it with.
             return Refuse(KeysErrorCode.BOTH_KEYS, (facts.profile,))
-        if kind is PointerKind.MISSING:
+        if kind is NamedCredentialKind.MISSING:
             # A name the credential daemon doesn't have, such as keys.dev
             # after its removal: stored under that name, with no approval.
             # The keys left in the files aren't used while credential_daemon
@@ -378,13 +383,13 @@ def _pointer(facts, typed):
                 device,
                 deletion.plan_replace_missing(facts),
                 missing=True,
-                users=facts.pointer_users,
+                users=facts.named_credential_users,
             )
         # Rotation: the new pair replaces the stored one, with the credential
         # daemon's approval when it asks for one. Other profiles that name
         # it, such as [profile ci] with credential_daemon = keys.dev too,
         # share it on purpose, so they get the new keys, and a note says so.
-        return Replace(name, device, users=facts.pointer_users)
+        return Replace(name, device, users=facts.named_credential_users)
 
     return _Decide(
         StorageContext(

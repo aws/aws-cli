@@ -15,8 +15,8 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
     KeySection,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
-    BrokenPointer,
-    Pointer,
+    BrokenCredentialDaemonSetting,
+    CredentialDaemonSetting,
 )
 from tests.markers import skip_if_windows
 from tests.utils.credential_daemon.skips import (
@@ -234,14 +234,16 @@ class TestRegion:
 class TestPointer:
     def test_no_credential_daemon(self):
         facts = KeyFacts('ci', config={'region': 'x'})
-        assert facts.pointer == Pointer(present=False)
+        assert facts.daemon_setting == CredentialDaemonSetting(present=False)
 
     def test_a_profile_in_neither_file(self):
-        assert KeyFacts('ci').pointer == Pointer(False)
+        assert KeyFacts('ci').daemon_setting == CredentialDaemonSetting(False)
 
     def test_the_config_files_pointer(self):
         facts = KeyFacts('ci', config={'credential_daemon': 'keys.ci'})
-        assert facts.pointer == Pointer(present=True, name='keys.ci')
+        assert facts.daemon_setting == CredentialDaemonSetting(
+            present=True, name='keys.ci'
+        )
 
     def test_the_credentials_file_wins(self):
         facts = KeyFacts(
@@ -249,15 +251,17 @@ class TestPointer:
             config={'credential_daemon': 'keys.ci'},
             credentials={'credential_daemon': 'keys.other'},
         )
-        assert facts.pointer.name == 'keys.other'
+        assert facts.daemon_setting.name == 'keys.other'
 
     def test_a_pointer_next_to_role_arn_is_broken(self):
         facts = KeyFacts(
             'ci',
             config={'credential_daemon': 'keys.ci', 'role_arn': 'arn'},
         )
-        assert facts.pointer.name is None
-        assert isinstance(facts.pointer.error, BrokenPointer)
+        assert facts.daemon_setting.name is None
+        assert isinstance(
+            facts.daemon_setting.error, BrokenCredentialDaemonSetting
+        )
 
     def test_an_sso_profile_reads_its_sso_session(self, aws_files):
         config, _ = aws_files
@@ -268,7 +272,9 @@ class TestPointer:
             'sso_region = us-east-1\n'
         )
         facts = profile_keys.read(botocore.session.Session(), 'ci')
-        assert facts.pointer == Pointer(present=True, name='sso.acme')
+        assert facts.daemon_setting == CredentialDaemonSetting(
+            present=True, name='sso.acme'
+        )
 
     def test_an_sso_profile_without_a_role_is_broken(self):
         facts = KeyFacts(
@@ -280,8 +286,8 @@ class TestPointer:
             },
             sso_sessions={'acme': {'sso_start_url': 'https://x'}},
         )
-        assert facts.pointer.name is None
-        assert 'sso_role_name' in facts.pointer.error.message
+        assert facts.daemon_setting.name is None
+        assert 'sso_role_name' in facts.daemon_setting.error.message
 
 
 def facts(config=None, credentials=None, section='profile ci'):
@@ -464,8 +470,8 @@ class TestReread:
         before = profile_keys.read(botocore.session.Session(), 'ci')
         config.write_text('[profile ci]\ncredential_daemon = keys.ci\n')
         after = profile_keys.reread(before)
-        assert before.pointer.name is None
-        assert after.pointer.name == 'keys.ci'
+        assert before.daemon_setting.name is None
+        assert after.daemon_setting.name == 'keys.ci'
         assert (after.files, after.paths) == (before.files, before.paths)
 
     def test_source_users_from_the_credentials_file_count(self, aws_files):

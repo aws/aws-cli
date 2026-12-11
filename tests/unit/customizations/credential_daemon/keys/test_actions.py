@@ -655,23 +655,23 @@ KINDS = {'none': Typed(TypedKind.NONE), 'pair': PAIR, 'temp': TEMP}
 KINDS['one_key'] = ONE_KEY
 
 
-def expected_row(pointer, other, headers, kind, storage):
+def expected_row(daemon_setting, other, headers, kind, storage):
     """The outcome that should match, in the order keys_action checks."""
     if kind == 'none':
         return 'nothing typed', Upstream
-    if pointer == 'broken':
+    if daemon_setting == 'broken':
         return 'broken pointer', Refuse
-    if pointer == 'none' and other != 'none':
+    if daemon_setting == 'none' and other != 'none':
         return 'other source', Upstream
     if headers > 1:
         return 'two sections', Upstream
-    if pointer == 'valid' and storage is not CredentialLocation.DAEMON:
+    if daemon_setting == 'valid' and storage is not CredentialLocation.DAEMON:
         return 'storage: files, pointer', {
             'pair': ToFiles,
             'temp': ToFiles,
             'one_key': Refuse,
         }[kind]
-    if pointer == 'valid':
+    if daemon_setting == 'valid':
         # The fake has no keys.ci, so a pair stores it.
         return f'storage: daemon, pointer, {kind}', {
             'pair': Replace,
@@ -694,18 +694,18 @@ def expected_row(pointer, other, headers, kind, storage):
 @pytest.mark.parametrize('kind', sorted(KINDS))
 @pytest.mark.parametrize('headers', [1, 2])
 @pytest.mark.parametrize('other', sorted(OTHER_SOURCES))
-@pytest.mark.parametrize('pointer', sorted(POINTERS))
+@pytest.mark.parametrize('daemon_setting', sorted(POINTERS))
 def test_every_combination_hits_one_row(
-    pointer, other, headers, kind, storage
+    daemon_setting, other, headers, kind, storage
 ):
-    config = {**POINTERS[pointer], **OTHER_SOURCES[other]}
+    config = {**POINTERS[daemon_setting], **OTHER_SOURCES[other]}
     decision_of = DecisionOf(storage)
     action = decide(
         facts(config, OLD_PAIR, config_headers=headers),
         KINDS[kind],
         decision_of,
     )
-    row, outcome = expected_row(pointer, other, headers, kind, storage)
+    row, outcome = expected_row(daemon_setting, other, headers, kind, storage)
     assert type(action) is outcome, row
     # Only the outcomes that depend on the storage read it, once.
     reads = 1 if row.startswith('storage') else 0

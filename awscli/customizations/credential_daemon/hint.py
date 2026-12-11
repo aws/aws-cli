@@ -44,7 +44,7 @@ def _in_terminal():
 
 
 def print_session_install_hint(choice, cache_dir):
-    """Once a sign-in has saved its session in ``cache_dir``, say how to install the daemon."""
+    """Once a sign-in has saved its session in ``cache_dir``, say how to install or link the daemon."""
     try:
         # Only files used because nothing chose otherwise count.
         if (
@@ -67,7 +67,7 @@ def print_session_install_hint(choice, cache_dir):
 
 
 def print_keys_install_hint(session, profile_name, path, choice=None):
-    """Once aws configure has written IAM access keys to ``path``, say how to install the daemon."""
+    """Once aws configure has written IAM access keys to ``path``, say how to install or link the daemon."""
     try:
         # aws configure's choice, or the decision the profile has; only
         # its source is read.

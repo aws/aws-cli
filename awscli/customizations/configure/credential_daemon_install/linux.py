@@ -829,8 +829,7 @@ class LinuxInstall:
     def _roll_back_linux(self, credential_daemon, problem, tmp):
         """Undo an install whose service doesn't run the staged copy."""
         # Units are disabled first, socket first, so nothing starts the service
-        # while our copy's uninstaller removes them. Why is printed first, so
-        # an interrupted rollback still says it.
+        # while our uninstaller removes them.
         uni_print(
             f'{CREDENTIAL_DAEMON_PRODUCT}\'s installer didn\'t '
             'set up its service as '

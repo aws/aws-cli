@@ -273,7 +273,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
     def refuse_access_keys(
         self, profile_name, command, decision, daemon_path=True
     ):
-        """Refuse, before any prompt, a profile whose credential holds access keys."""
+        """Refuse, before any prompt, a profile holding access keys; skipped without a daemon or ``daemon_path``."""
         self._command = command
         self._listed = None
         if not self.runs_here():
@@ -372,9 +372,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
     def _check_new_credential(
         self, client, profile_name, signed_in, old_session
     ):
-        """Check that the credential daemon can hand out the new credential
-        before the profile points at it and any session file from before
-        goes. A failure signs out a credential that wasn't in use."""
+        """Check the daemon can hand out the new credential before the profile points at it."""
         name = signed_in.name
         try:
             client.get_credentials(name)

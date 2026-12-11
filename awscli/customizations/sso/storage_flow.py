@@ -56,7 +56,6 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     Source,
     Storage,
-    normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso import utils as sso_utils
@@ -168,15 +167,15 @@ def _still_forced(choice):
 def keep_session_on_files(flow, choice, writes):
     """Rewrites a saved daemon answer to file for a session that uses files."""
     target = choice.target
-    changed_line = lines.FILES_CHANGED_LINES.get(choice.source)
+    forced_by = choice.decision.forced_by
     if (
-        changed_line is None
+        forced_by is None
         or not _still_forced(choice)
-        or not lines.saves_daemon(target)
+        or not choice.decision.saved.says(Storage.DAEMON)
     ):
         return None
     writes.add(target.answer_section, {CREDENTIAL_STORAGE: FILE})
-    writes.changed.append(changed_line(target))
+    writes.changed.append(lines.FILES_CHANGED_LINES[forced_by](target))
     return None
 
 
@@ -221,8 +220,8 @@ def copy_to_group(flow, choice, writes):
     if choice.source is Source.PROFILE:
         # The group signs in to the daemon, so a member that says file is
         # changed to daemon, else its next sign-in moves the group back.
-        for profile, raw in target.session_profiles.member_storage:
-            if isinstance(raw, str) and normalize(raw) != DAEMON:
+        for profile, setting in target.session_profiles.member_storage:
+            if setting.says_other_than(Storage.DAEMON):
                 writes.add(
                     Section(SectionKind.PROFILE, profile),
                     {CREDENTIAL_STORAGE: DAEMON},
@@ -233,15 +232,13 @@ def copy_to_group(flow, choice, writes):
         return None
     answer = _answer_after_write(choice, writes)
     if answer is None:
-        if choice.source in lines.FILES_CHANGED_LINES and _still_forced(
-            choice
-        ):
+        if choice.decision.forced_by is not None and _still_forced(choice):
             _change_daemon_members_to_file(choice, writes)
         return None
-    for profile, raw in target.session_profiles.member_storage:
+    for profile, setting in target.session_profiles.member_storage:
         if profile == target.profile:
             continue
-        if isinstance(raw, str) and normalize(raw) == answer:
+        if setting.says(Storage(answer)):
             continue
         writes.add(
             Section(SectionKind.PROFILE, profile), {CREDENTIAL_STORAGE: answer}
@@ -254,10 +251,10 @@ def _change_daemon_members_to_file(choice, writes):
     # A group on files whatever its answer says: each other member that
     # says daemon is changed to file, so its next sign-in agrees.
     target = choice.target
-    for profile, raw in target.session_profiles.member_storage:
+    for profile, setting in target.session_profiles.member_storage:
         if profile == target.profile:
             continue
-        if isinstance(raw, str) and normalize(raw) == DAEMON:
+        if setting.says(Storage.DAEMON):
             writes.add(
                 Section(SectionKind.PROFILE, profile),
                 {CREDENTIAL_STORAGE: FILE},
@@ -437,8 +434,8 @@ class SSOStorageFlow:
             or not self.storage.in_a_terminal()
         ):
             return
-        if choice.source in lines.FILES_CHANGED_LINES:
-            if lines.chose_files(choice.target):
+        if choice.decision.forced_by is not None:
+            if lines.chose_files(choice.decision):
                 return
             note = self.storage.storage_line(
                 choice, before_sign_in=before_sign_in

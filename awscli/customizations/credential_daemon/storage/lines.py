@@ -270,9 +270,10 @@ def remove_pointer_question(profile, credential):
     )
 
 
-def chose_files(target):
+def chose_files(decision):
     """Whether the saved answer or AWS_CREDENTIAL_STORAGE says file."""
-    raws = [target.saved_raw, target.env_raw]
+    settings = [decision.saved, decision.env]
+    target = decision.target
     group, session_profiles = target.group, target.session_profiles
     if (
         group is not None
@@ -281,12 +282,12 @@ def chose_files(target):
     ):
         # A legacy profile named after the target was read holds its own
         # answer.
-        raws.extend(
-            raw
-            for name, raw in session_profiles.member_storage
+        settings.extend(
+            setting
+            for name, setting in session_profiles.member_storage
             if name == target.profile
         )
-    return any(isinstance(raw, str) and normalize(raw) == FILE for raw in raws)
+    return any(setting.says(Storage.FILE) for setting in settings)
 
 
 def kept_pointer_warning(profile, credential):
@@ -398,7 +399,7 @@ def storage_line(choice, in_terminal, socket_present, before_sign_in=False):
         return f'Credentials are stored in the {CREDENTIAL_DAEMON}.'
     if choice.source in _FILES_NOTES:
         # Always when daemon was asked for and files were used.
-        if _says_daemon(choice.target) or (in_terminal and socket_present()):
+        if _says_daemon(choice.decision) or (in_terminal and socket_present()):
             return _FILES_NOTES[choice.source](choice.target, before_sign_in)
         return None
     if not in_terminal or choice.source in (
@@ -531,27 +532,19 @@ _FILES_NOTES = {
     Source.TOKEN_READER: token_reader_note,
 }
 
-# The line after such a session's saved daemon became file.
+# The line after such a session's saved daemon became file, by the rule
+# that forced files (decide.Decision.forced_by).
 FILES_CHANGED_LINES = {
     Source.SCOPES: scopes_changed_line,
     Source.TOKEN_READER: token_reader_changed_line,
 }
 
 
-def saves_daemon(target):
-    """Whether the saved answer says daemon."""
+def _says_daemon(decision):
     return (
-        isinstance(target.saved_raw, str)
-        and normalize(target.saved_raw) == DAEMON
-    )
-
-
-def _says_daemon(target):
-    env = target.env_raw
-    return (
-        saves_daemon(target)
-        or _member_saves_daemon(target)
-        or (isinstance(env, str) and normalize(env) == DAEMON)
+        decision.saved.says(Storage.DAEMON)
+        or decision.env.says(Storage.DAEMON)
+        or _member_saves_daemon(decision.target)
     )
 
 
@@ -565,8 +558,8 @@ def _member_saves_daemon(target):
     ):
         return False
     return any(
-        isinstance(raw, str) and normalize(raw) == DAEMON
-        for _, raw in session_profiles.member_storage
+        setting.says(Storage.DAEMON)
+        for _, setting in session_profiles.member_storage
     )
 
 

@@ -32,6 +32,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     Source,
     Storage,
+    parse_setting,
     parse_storage,
 )
 from awscli.customizations.exceptions import (
@@ -123,6 +124,10 @@ class TestDecide:
             mode,
             refusal=Refusal(
                 RefusalCode.INVALID_VALUE, ('bogus', 'AWS_CREDENTIAL_STORAGE')
+            ),
+            env=parse_setting('bogus', 'AWS_CREDENTIAL_STORAGE'),
+            saved=parse_setting(
+                'also bogus', 'credential_storage in profile "dev"'
             ),
         )
 

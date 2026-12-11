@@ -42,14 +42,11 @@ from awscli.customizations.credential_daemon.storage.lines import (
 from awscli.customizations.credential_daemon.storage.profiles import (
     credential_daemon_name_in_use,
     credential_daemon_wins,
+    decide_profile,
     profile_or_default,
-    read_target,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    CREDENTIAL_STORAGE,
-    CREDENTIAL_STORAGE_ENV_VAR,
     Storage,
-    parse_storage,
 )
 from awscli.customizations.exceptions import (
     ConfigurationError,
@@ -203,15 +200,12 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
     def _saves_daemon(self, target):
         """Whether ``target`` saves credential_storage = daemon, and
         AWS_CREDENTIAL_STORAGE doesn't say file."""
-        facts = read_target(self._session, target)
-        if facts.sso_without_role_key is not None:
+        decision = decide_profile(self._session, target)
+        if decision.target.sso_without_role_key is not None:
             # The credential daemon is never used for an SSO profile with
             # no account and no role, whatever it saves.
             return False
-        if facts.saved_raw is None:
-            return False
-        saved = parse_storage(facts.saved_raw, CREDENTIAL_STORAGE)
-        if saved is not Storage.DAEMON:
+        if not decision.saved.says(Storage.DAEMON):
             return False
         # Only AWS_CREDENTIAL_STORAGE=file lets the keys in: that shell
         # keeps its credentials in files. For example, with
@@ -221,11 +215,7 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
         # that isn't valid still refuses. The variable alone, with nothing
         # saved, refuses nothing: it would refuse every files mfa-login in
         # that shell.
-        if facts.env_raw is None:
-            return True
-        return parse_storage(
-            facts.env_raw, CREDENTIAL_STORAGE_ENV_VAR
-        ) is not (Storage.FILE)
+        return not decision.env.says(Storage.FILE)
 
     def _env_keys_win(self):
         """Whether the credential provider uses AWS_ACCESS_KEY_ID before

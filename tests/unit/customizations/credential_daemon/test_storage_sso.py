@@ -28,6 +28,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     with_new_profile,
 )
 from awscli.customizations.credential_daemon.storage.values import (
+    UNSET,
     Kind,
     Mode,
     Refusal,
@@ -602,7 +603,7 @@ def test_read_target_fills_the_session_profiles(files):
     target = read_target(session, 'dev', {}, SSO)
     assert target.session_profiles == SSOSessionProfiles(
         eligible=('dev', 'prod'),
-        member_storage=(('dev', None), ('prod', None)),
+        member_storage=(('dev', UNSET), ('prod', UNSET)),
     )
 
 
@@ -1247,11 +1248,14 @@ class TestStartUrlGroup:
         assert StartUrlGroup(self.URL).credential_name() == (
             'sso.acme.awsapps.com-start-66ae158b'
         )
-        assert session_profiles.member_storage == (
-            ('old', 'daemon'),
-            ('old2', 'deamon'),
-            ('tok', None),
-        )
+        assert [
+            (name, setting.raw, setting.storage)
+            for name, setting in session_profiles.member_storage
+        ] == [
+            ('old', 'daemon', Storage.DAEMON),
+            ('old2', 'deamon', None),
+            ('tok', None, None),
+        ]
 
     def test_a_signers_answer_is_its_own(self, files):
         session = session_for(

@@ -31,6 +31,9 @@ from awscli.customizations.credential_daemon.storage.decide import (
     StorageTarget,
     decide,
 )
+from awscli.customizations.credential_daemon.storage.lines import (
+    section_where,
+)
 from awscli.customizations.credential_daemon.storage.setting import (
     env_raw as variable_raw,
 )
@@ -48,6 +51,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SSOSessionProfiles,
     StartUrlGroup,
     normalize,
+    parse_setting,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import parse_sso_registration_scopes
@@ -191,7 +195,16 @@ def sso_session_profiles(
         if ']' not in name:
             # For a legacy group: what each profile says now. Not names the
             # config writer can't find (below).
-            member_storage.append((name, config.get(CREDENTIAL_STORAGE)))
+            member_storage.append(
+                (
+                    name,
+                    parse_setting(
+                        config.get(CREDENTIAL_STORAGE),
+                        f'{CREDENTIAL_STORAGE} in '
+                        f'{section_where(Section(SectionKind.PROFILE, name))}',
+                    ),
+                )
+            )
         if _reads_token(config):
             # It reads the session's access token itself, whatever its
             # name and pointer say.

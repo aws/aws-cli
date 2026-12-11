@@ -154,8 +154,8 @@ class SSOSessionProfiles:
     # Profiles the sign-in can't point at the credential daemon, such as
     # [profile dev]q], whose section the config writer can't find.
     kept_on_files: tuple = ()
-    # (profile, credential_storage as read, or None) for each addressable
-    # profile, for a group with members_hold_answer.
+    # (profile, its credential_storage as a StorageSetting) for each
+    # addressable profile, for a group with members_hold_answer.
     member_storage: tuple = ()
     # Whether the command is about to add a profile to the group, which
     # then has a reader even before any profile has a pointer.
@@ -253,6 +253,42 @@ def parse_storage(raw, where):
     if normalized not in (DAEMON, FILE):
         return Refusal(RefusalCode.INVALID_VALUE, (raw, where))
     return Storage(normalized)
+
+
+@dataclass(frozen=True)
+class StorageSetting:
+    """One credential_storage value, as read (``raw``, None when it isn't
+    set) and as parsed: the ``Storage`` it names, or the ``Refusal`` for a
+    value that names none."""
+
+    raw: object = None
+    storage: Storage = None
+    refusal: Refusal = None
+
+    def says(self, storage):
+        """Whether the value names ``storage``."""
+        return self.storage is storage
+
+    def says_other_than(self, storage):
+        """Whether the value is one line that doesn't name ``storage``,
+        an invalid word included."""
+        # Not a value that isn't one line, such as an indented line after
+        # the key: there's no word in it to change.
+        return isinstance(self.raw, str) and self.storage is not storage
+
+
+UNSET = StorageSetting()
+
+
+def parse_setting(raw, where):
+    """The ``StorageSetting`` for ``raw``, read from ``where``
+    (``parse_storage``), or ``UNSET`` when ``raw`` is None."""
+    if raw is None:
+        return UNSET
+    parsed = parse_storage(raw, where)
+    if isinstance(parsed, Refusal):
+        return StorageSetting(raw, refusal=parsed)
+    return StorageSetting(raw, storage=parsed)
 
 
 @dataclass(frozen=True)

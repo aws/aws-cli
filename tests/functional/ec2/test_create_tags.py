@@ -27,3 +27,14 @@ class TestCreateTags(BaseAWSCommandParamsTest):
             'Tags': [{'Key': 'Name', 'Value': 'bar'}],
         }
         self.assert_params_for_cmd(cmdline, result)
+
+    def test_create_tag_with_emoji_value(self):
+        cmdline = self.prefix
+        cmdline += (
+            ' --resources i-12345678 --tags Key=Name,Value=web-\U0001f680'
+        )
+        result = {
+            'Resources': ['i-12345678'],
+            'Tags': [{'Key': 'Name', 'Value': 'web-\U0001f680'}],
+        }
+        self.assert_params_for_cmd(cmdline, result)

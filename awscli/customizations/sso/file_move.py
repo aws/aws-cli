@@ -41,6 +41,10 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 
 _SSO_CACHE_SHOWN = os.path.join('~', '.aws', 'sso', 'cache')
 
+# What lines call the files a move into the credential daemon deletes.
+_ROLE_CREDENTIALS = 'cached role credentials'
+_TOKEN_FILE = 'SSO token file'
+
 
 class MoveToDaemon:
     """After a sign-in of ``target``'s group through the credential
@@ -180,10 +184,6 @@ class MoveToDaemon:
         return sso_role_credentials_cache_key(
             account_id, role_name, session_name=self._target.group.name
         )
-
-
-_ROLE_CREDENTIALS = 'cached role credentials'
-_TOKEN_FILE = 'SSO token file'
 
 
 def moved_in_line(label, deleted):

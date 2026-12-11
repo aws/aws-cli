@@ -55,8 +55,8 @@ class MoveIn:
 
     def release(self):
         target = self._target
-        label = _shown(target.group.label())
-        kept = target.peers.kept_on_files
+        label = _shown(target.sso.group.label())
+        kept = target.sso.peers.kept_on_files
         role_files, kept_role_files = self._role_credential_files()
         if kept:
             # The CLI deletes only what no other profile uses. For example,
@@ -119,13 +119,13 @@ class MoveIn:
         # vanity URL's target doesn't change. The token is last (release).
         target = self._target
         files = []
-        if target.sso_start_url and target.sso_region:
-            scopes = target.registration_scopes
+        if target.sso.start_url and target.sso.region:
+            scopes = target.sso.registration_scopes
             key = sso_registration_cache_key(
-                target.sso_start_url,
-                target.sso_region,
+                target.sso.start_url,
+                target.sso.region,
                 None if scopes is None else list(scopes),
-                target.group.session_name,
+                target.sso.group.session_name,
             )
             files.append(
                 (
@@ -136,7 +136,7 @@ class MoveIn:
         files.append(
             (
                 _TOKEN_FILE,
-                sso_cache.token_file(target.group, self._token_dir),
+                sso_cache.token_file(target.sso.group, self._token_dir),
             )
         )
         return files
@@ -150,11 +150,11 @@ class MoveIn:
         profiles = self._session.full_config.get('profiles', {})
         kept = {
             self._role_key(profiles.get(name, {}))
-            for name in target.peers.kept_on_files
+            for name in target.sso.peers.kept_on_files
         }
         files = []
         kept_any = False
-        for name in target.peers.eligible:
+        for name in target.sso.peers.eligible:
             key = self._role_key(profiles.get(name, {}))
             if key is None:
                 continue
@@ -175,8 +175,8 @@ class MoveIn:
         return sso_role_credentials_cache_key(
             account_id,
             role_name,
-            session_name=self._target.group.session_name,
-            start_url=self._target.sso_start_url,
+            session_name=self._target.sso.group.session_name,
+            start_url=self._target.sso.start_url,
         )
 
 
@@ -235,8 +235,8 @@ class MoveOut(CredentialDaemonCommandSupport):
 
     def release(self):
         target = self._target
-        label = _shown(target.group.label())
-        name = target.peers.credential_name
+        label = _shown(target.sso.group.label())
+        name = target.sso.peers.credential_name
         others = self._others_using(name)
         if others:
             # The CLI signs out only what no other profile uses. For
@@ -300,7 +300,7 @@ class MoveOut(CredentialDaemonCommandSupport):
         # tools use, and names ``name``. Not one tools ignore or refuse,
         # such as a leftover credential_daemon = sso.acme on [profile ci]
         # with only sso_session = acme.
-        moving = set(self._target.peers.in_daemon)
+        moving = set(self._target.sso.peers.in_daemon)
         loaded_config = self._session.full_config
         return sorted(
             other

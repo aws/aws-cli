@@ -185,16 +185,16 @@ def _sso_question(decision, credentials_file):
     # example: Store sso-session 'acme' (profiles: 'dev', 'prod') in the
     # credential daemon instead of in ~/.aws? [Y/n]
     target = decision.target
-    eligible = target.peers.eligible if target.peers is not None else ()
-    listed = listed_names(eligible) if eligible else ''
-    if target.peers is not None and target.peers.adds_profile:
+    peers = target.sso.peers
+    listed = listed_names(peers.eligible) if peers.eligible else ''
+    if peers.adds_profile:
         # aws configure sso asks before the profile it adds has a name:
         # (profiles: 'dev' and the new profile), or (profiles: the new
         # profile) for a new session.
         listed = f'{listed} and {_NEW_PROFILE}' if listed else _NEW_PROFILE
     profiles = f' (profiles: {listed})' if listed else ''
     return (
-        f'Store {_shown(target.group.label())}{profiles} in the '
+        f'Store {_shown(target.sso.group.label())}{profiles} in the '
         f'{CREDENTIAL_DAEMON} instead of in ~/.aws? [Y/n] '
     )
 
@@ -234,7 +234,7 @@ def answer_label(target):
     section = target.answer_section
     if section.kind is SectionKind.PROFILE:
         return f"profile '{_shown(section.name)}'"
-    return _shown(target.group.label())
+    return _shown(target.sso.group.label())
 
 
 # One text for every sign-in command that a --redirect-port keeps on files.
@@ -290,14 +290,14 @@ def chose_files(decision):
     # the customer still chose files once, so nothing asks again.
     settings = [decision.saved, decision.env]
     target = decision.target
-    group, peers = target.group, target.peers
-    if group is not None and peers is not None and group.members_hold_answer:
+    sso = target.sso
+    if sso is not None and sso.group.members_hold_answer:
         # A legacy profile named only after the browser, such as old typed
         # at aws configure sso's profile name prompt, holds its own answer,
         # which the target read before it was named doesn't have.
         settings.extend(
             setting
-            for name, setting in peers.member_storage
+            for name, setting in sso.peers.member_storage
             if name == target.profile
         )
     return any(setting.says(Storage.FILE) for setting in settings)
@@ -321,12 +321,12 @@ def ignored_storage_warning(target):
     """The warning for an SSO sign-in through a profile whose own
     credential_storage the sign-in ignores, because its group holds the
     answer, or None."""
-    if target.ignored_profile_raw is None:
+    if target.sso is None or target.sso.ignored_profile_raw is None:
         return None
     return (
         f"warning: {CREDENTIAL_STORAGE} in profile '{_shown(target.profile)}' "
         f'is ignored, because the profile uses '
-        f'{_shown(target.group.label())}.'
+        f'{_shown(target.sso.group.label())}.'
     )
 
 
@@ -497,7 +497,7 @@ def scopes_note(target, before_sign_in=False):
     files, or signs in with them ``before_sign_in``."""
     return (
         f'{_files_note_lead(before_sign_in)}: '
-        f'{_shown(target.group.label())} sets '
+        f'{_shown(target.sso.group.label())} sets '
         f"sso_registration_scopes, which the {CREDENTIAL_DAEMON} doesn't "
         'support.'
     )
@@ -507,7 +507,7 @@ def scopes_changed_line(target):
     """The line after a scopes session's saved daemon was changed to
     file."""
     condition = 'after removing sso_registration_scopes'
-    if target.peers is not None and target.peers.token_readers:
+    if target.sso.peers.token_readers:
         # Removing the scopes isn't enough while a profile such as ci
         # reads the session's token: the next sign-in would use files and
         # change the answer back. So the line says both.
@@ -523,18 +523,18 @@ def token_reader_note(target, before_sign_in=False):
     """Why an SSO session that a profile reads the access token of
     signed in with files: it names the profile signing in when it's such
     a profile, else the first, or None when there's none left to name."""
-    if not target.peers.token_readers:
+    if not target.sso.peers.token_readers:
         # aws configure sso decided on files because the profile it was
         # adding read the token, and that profile now has an account and a
         # role: it no longer does.
         return None
     # The profile signing in when it's one, such as aws sso login --profile
     # ci, else the first in the file.
-    readers = target.peers.token_readers
+    readers = target.sso.peers.token_readers
     reader = target.profile if target.profile in readers else readers[0]
     return (
         f"{_files_note_lead(before_sign_in)}: profile '{_shown(reader)}' on "
-        f'{_shown(target.group.label())} reads the SSO token from '
+        f'{_shown(target.sso.group.label())} reads the SSO token from '
         f"~/.aws/sso/cache, which the {CREDENTIAL_DAEMON} doesn't serve."
     )
 
@@ -561,7 +561,7 @@ def _token_reader_condition(target):
 
 # The note for each reason an SSO session signs in with files whatever its
 # answer says. When the session has extra scopes and a token reader, the
-# scopes decide (decide.decide), so only their note prints.
+# scopes decide (sso.rules), so only their note prints.
 _FILES_NOTES = {
     Source.SCOPES: scopes_note,
     Source.TOKEN_READER: token_reader_note,
@@ -587,11 +587,11 @@ def _member_saves_daemon(target):
     # For a legacy SSO group, whose profiles each hold the answer, any
     # member's saved daemon: a sign-in through tok, which says nothing,
     # says why the group stays on files when old says daemon.
-    group, peers = target.group, target.peers
-    if group is None or peers is None or not group.members_hold_answer:
+    sso = target.sso
+    if sso is None or not sso.group.members_hold_answer:
         return False
     return any(
-        setting.says(Storage.DAEMON) for _, setting in peers.member_storage
+        setting.says(Storage.DAEMON) for _, setting in sso.peers.member_storage
     )
 
 
@@ -609,7 +609,7 @@ def saved_line(choice, credentials_file):
 def _saved_for(choice):
     # An SSO sign-in's answer is the group's: "for sso-session 'acme'", or
     # for a legacy group, "for profile 'old'", which holds it.
-    if choice.target.group is not None:
+    if choice.target.sso is not None:
         return answer_label(choice.target)
     return f"'{_shown(choice.profile)}'"
 

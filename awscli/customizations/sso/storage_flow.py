@@ -35,9 +35,6 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     profile_config,
     profile_or_default,
     refuse_shadowed_sections,
-    session_writable,
-    sso_group,
-    with_new_profile,
 )
 from awscli.customizations.credential_daemon.storage.sso_cache import (
     token_file_exists,
@@ -59,7 +56,14 @@ from awscli.customizations.sso.credential_daemon import (
     SignOutReplaced,
     SSOSignIn,
 )
+from awscli.customizations.sso.facts import (
+    read_sso_target,
+    session_writable,
+    sso_group,
+    with_new_profile,
+)
 from awscli.customizations.sso.file_move import MoveIn, MoveOut
+from awscli.customizations.sso.rules import SSO_RULES
 from awscli.customizations.utils import uni_print
 
 
@@ -157,7 +161,7 @@ def point_profiles(flow, choice, writes):
     stay."""
     if choice.storage is not Storage.DAEMON:
         return None
-    peers = choice.target.peers
+    peers = choice.target.sso.peers
     name = peers.credential_name
     # Each eligible profile, already pointed or not: one with the name
     # already gets no write. A profile that names another credential, such
@@ -187,7 +191,7 @@ def _still_forced(choice):
     # saved daemon and dev's credential_daemon = sso.acme stay, and the
     # next sign-in uses the credential daemon again.
     return choice.source is not Source.TOKEN_READER or bool(
-        choice.target.peers.token_readers
+        choice.target.sso.peers.token_readers
     )
 
 
@@ -231,7 +235,7 @@ def replace_credential(flow, choice, writes):
     # replaces it. aws configure sso writes the profile itself, first, so a
     # write of the rest that fails says what's left
     # (SignOutReplaced.write_failed_note).
-    peers = choice.target.peers
+    peers = choice.target.sso.peers
     if peers.signer_replaces is None:
         return None
     signer = Section(SectionKind.PROFILE, choice.profile)
@@ -280,7 +284,7 @@ def copy_to_group(flow, choice, writes):
     # then. It recovers by itself: members that still differ are changed at
     # the next sign-in.
     target = choice.target
-    if not target.group.members_hold_answer:
+    if not target.sso.group.members_hold_answer:
         return None
     if choice.source is Source.PROFILE:
         # No answer, and a profile in the group was already in the
@@ -289,7 +293,7 @@ def copy_to_group(flow, choice, writes):
         # (the one signing in included, when aws configure sso writes it),
         # is changed to daemon: else the next sign-in through it would move
         # the whole group back. One that says nothing is left as it is.
-        for profile, setting in target.peers.member_storage:
+        for profile, setting in target.sso.peers.member_storage:
             if setting.says_other_than(Storage.DAEMON):
                 writes.add(
                     Section(SectionKind.PROFILE, profile),
@@ -304,7 +308,7 @@ def copy_to_group(flow, choice, writes):
         if choice.decision.forced_by is not None and _still_forced(choice):
             _change_daemon_members_to_file(choice, writes)
         return None
-    for profile, setting in target.peers.member_storage:
+    for profile, setting in target.sso.peers.member_storage:
         if profile == target.profile:
             continue
         if setting.says(Storage(answer)):
@@ -328,7 +332,7 @@ def _change_daemon_members_to_file(choice, writes):
     # again. Members that say nothing, file or an invalid value are left
     # as they are: nothing asked for the daemon there.
     target = choice.target
-    for profile, setting in target.peers.member_storage:
+    for profile, setting in target.sso.peers.member_storage:
         if profile == target.profile:
             continue
         if setting.says(Storage.DAEMON):
@@ -363,7 +367,7 @@ def move_in(flow, choice, writes):
     # again.
     if choice.storage is not Storage.DAEMON:
         return None
-    if not token_file_exists(choice.target.group, flow.token_dir()):
+    if not token_file_exists(choice.target.sso.group, flow.token_dir()):
         return None
     return MoveIn(
         flow.session, choice.target, flow.token_dir(), flow.credentials_dir()
@@ -391,7 +395,7 @@ def move_out(flow, choice, writes):
     # session out again. A section an earlier planner added, such as a
     # profile's own credential_storage, moves to the end with its pointer.
     target = choice.target
-    peers = target.peers
+    peers = target.sso.peers
     if choice.storage is not Storage.FILE or not peers.in_daemon:
         return None
     if not _still_forced(choice):
@@ -471,7 +475,7 @@ class SSOStorageFlow:
         group the credential daemon signs in, so the command signs in with
         files as before. Fails before any prompt, write or browser when
         the sign-in can't go where it's decided. ``session_facts`` go to
-        ``profiles.read_target`` (aws configure sso's ``adds_profile``,
+        ``facts.read_sso_target`` (aws configure sso's ``adds_profile``,
         ``session_config`` and, for a legacy group, ``start_url``)."""
         if sso_session is not None and not session_writable(sso_session):
             # Such as aws sso login --sso-session 'a]b' (session_writable).
@@ -491,7 +495,7 @@ class SSOStorageFlow:
             # aws sso login --profile 'old]x': a legacy group's answer goes
             # in the signing profile's own section, which the config writer
             # can't find for [profile old]x], as for [sso-session "a]b"]
-            # (profiles.session_writable): files, as before. aws configure
+            # (facts.session_writable): files, as before. aws configure
             # sso writes the profile it adds itself, so its name doesn't
             # matter there.
             return None
@@ -512,7 +516,9 @@ class SSOStorageFlow:
         decision = self.storage.decision_for(
             profile_name,
             Mode(Kind.SSO, may_ask=not port_refused),
-            sso_session,
+            read=read_sso_target,
+            rules=SSO_RULES,
+            sso_session=sso_session,
             **session_facts,
         )
         target = decision.target
@@ -550,7 +556,7 @@ class SSOStorageFlow:
             self._existing = self.sign_in_backend.check_credential(target)
         # After the note above: it says why there was no question.
         self.confirm_pointer_removal(
-            choice, choice.profile, target.peers.signer_replaces
+            choice, choice.profile, target.sso.peers.signer_replaces
         )
         return choice
 
@@ -623,7 +629,7 @@ class SSOStorageFlow:
         """``choice`` for the profile ``name`` that aws configure sso
         writes with ``values``, once it has a name: the same storage,
         source and answer, with the group's peers read again
-        (``profiles.with_new_profile``)."""
+        (``facts.with_new_profile``)."""
         # Not decided again: that could ask a second question after the
         # browser. The answer stands as given before it.
         target = with_new_profile(
@@ -704,7 +710,7 @@ class SSOStorageFlow:
         if storage_line is not None:
             out.append(storage_line)
         err = []
-        note = lines.broken_signer_note(choice.target.peers.broken_signer)
+        note = lines.broken_signer_note(choice.target.sso.peers.broken_signer)
         if note is not None:
             err.append(note)
         # True whether or not the write worked: it wouldn't have changed
@@ -717,7 +723,9 @@ class SSOStorageFlow:
             # customer's own command.
             pointed = [
                 name
-                for name in writes.pointed(choice.target.peers.credential_name)
+                for name in writes.pointed(
+                    choice.target.sso.peers.credential_name
+                )
                 if name != choice.profile
             ]
             pointed_line = lines.pointed_line(pointed)
@@ -768,7 +776,7 @@ def _section_name(path, section):
 
 def _group_for(session, profile_name, named):
     """The SSO group ``profile_name`` (None is the default profile) signs
-    in with (``profiles.sso_group``), or None; None too for a sign-in that
+    in with (``facts.sso_group``), or None; None too for a sign-in that
     names its group itself (``named``)."""
     if named:
         return None

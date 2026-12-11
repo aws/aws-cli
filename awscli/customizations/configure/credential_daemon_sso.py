@@ -114,7 +114,7 @@ class CredentialDaemonConfigureSSO:
         if choice is None:
             # Files, as before: such as a session typed as a]b, whose
             # section the config writer can't find
-            # (profiles.session_writable).
+            # (sso.facts.session_writable).
             return None
         if profile_name is not None:
             # With --profile, asked before the browser, as aws sso login
@@ -135,7 +135,7 @@ class CredentialDaemonConfigureSSO:
             # written too: ci, given an account and a role, no longer reads
             # the token.
             self._flow.confirm_pointer_removal(
-                preview, profile_name, preview.target.peers.signer_replaces
+                preview, profile_name, preview.target.sso.peers.signer_replaces
             )
         # Before the browser: a write the credentials file would override
         # is refused now. The plan is made again once the profile has a
@@ -185,7 +185,7 @@ class CredentialDaemonConfigureSSO:
 
         if self._flow.existing:
             return self._sign_in_existing(
-                choice.target.peers.credential_name, sign_in, current
+                choice.target.sso.peers.credential_name, sign_in, current
             )
         answers = {}
         result = sign_in(
@@ -267,12 +267,12 @@ class CredentialDaemonConfigureSSO:
         self._flow.confirm_pointer_removal(
             choice,
             name,
-            choice.target.peers.signer_replaces,
+            choice.target.sso.peers.signer_replaces,
             before_sign_in=False,
         )
         writes = self._flow.plan(choice)
         session_values = {}
-        session_name = choice.target.group.session_name
+        session_name = choice.target.sso.group.session_name
         if session_name is not None:
             session_values = writes.pop_for(
                 Section(SectionKind.SSO_SESSION, session_name)
@@ -722,7 +722,7 @@ def _profile_keys(choice):
     # far as they're known before the browser.
     keys = {}
     if choice.storage is Storage.DAEMON:
-        keys[CREDENTIAL_DAEMON_KEY] = choice.target.peers.credential_name
-    if choice.new_answer and choice.target.group.members_hold_answer:
+        keys[CREDENTIAL_DAEMON_KEY] = choice.target.sso.peers.credential_name
+    if choice.new_answer and choice.target.sso.group.members_hold_answer:
         keys[CREDENTIAL_STORAGE] = choice.storage.value
     return keys

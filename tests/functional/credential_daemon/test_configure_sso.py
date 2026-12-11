@@ -545,7 +545,7 @@ class TestQuotedProfileHeader:
 
 class TestNamesWithABracket:
     """The config writer finds a section by its header up to the first
-    "]" (profiles.session_writable)."""
+    "]" (sso.facts.session_writable)."""
 
     @skip_if_header_ends_at_first_bracket
     def test_a_session_named_with_a_bracket_signs_in_with_files(

@@ -10,21 +10,15 @@ import pytest
 from botocore.credentials import JSONFileCache
 from botocore.utils import SSOTokenLoader
 
-from awscli.customizations.credential_daemon.storage import sso_cache
+from awscli.customizations.credential_daemon.storage import decide as st
+from awscli.customizations.credential_daemon.storage import profiles, sso_cache
 from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
 )
-from awscli.customizations.credential_daemon.storage.decide import decide
 from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
-    answer_section,
-    decide_profile,
-    read_target,
     refuse_shadowed_sections,
-    sso_group,
-    sso_peers,
-    with_new_profile,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     UNSET,
@@ -34,13 +28,21 @@ from awscli.customizations.credential_daemon.storage.values import (
     RefusalCode,
     Section,
     SectionKind,
-    SessionGroup,
     Source,
-    SSOPeers,
-    StartUrlGroup,
     Storage,
     WritePlan,
 )
+from awscli.customizations.sso.facts import (
+    SessionGroup,
+    SSOFacts,
+    SSOPeers,
+    StartUrlGroup,
+    read_sso_target,
+    sso_group,
+    sso_peers,
+    with_new_profile,
+)
+from awscli.customizations.sso.rules import SSO_RULES
 from tests import mock
 from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
@@ -49,6 +51,25 @@ from tests.utils.credential_daemon.skips import (
 SSO = Mode(Kind.SSO)
 SESSION = Mode(Kind.SESSION)
 KEYS = Mode(Kind.STATIC_KEYS)
+
+
+def read_target(session, profile, environ, mode, **facts):
+    # The target each command kind reads: an SSO sign-in's, with its
+    # group, or the profile's own.
+    if mode.kind is Kind.SSO:
+        return read_sso_target(session, profile, environ, **facts)
+    return profiles.read_target(session, profile, environ)
+
+
+def decide(target, mode=Mode()):
+    # With the rules each command kind decides with.
+    rules = SSO_RULES if mode.kind is Kind.SSO else st.NO_RULES
+    return st.decide(target, mode, rules)
+
+
+def decide_profile(session, profile, environ=None, mode=Mode(), **facts):
+    return decide(read_target(session, profile, environ, mode, **facts), mode)
+
 
 ACME = Section(SectionKind.SSO_SESSION, 'acme')
 DEV = Section(SectionKind.PROFILE, 'dev')
@@ -126,7 +147,9 @@ def test_sso_group(config, group):
     ],
 )
 def test_answer_section(kind, config, section):
-    assert answer_section('dev', config, kind) == section
+    session = mock.Mock(full_config={'profiles': {'dev': config}})
+    target = read_target(session, 'dev', {}, Mode(kind))
+    assert target.answer_section == section
 
 
 @pytest.fixture
@@ -176,7 +199,7 @@ class TestReadTarget:
         assert target.answer_section == ACME
         assert target.saved_raw == 'daemon'
         assert target.where == 'sso-session "acme"'
-        assert target.group == SessionGroup('acme')
+        assert target.sso.group == SessionGroup('acme')
 
     def test_aws_login_reads_the_profile(self, files):
         session = session_for(
@@ -207,11 +230,11 @@ class TestReadTarget:
 
     def test_other_commands_get_no_group(self, files):
         session = session_for(files, config_text())
-        assert read_target(session, 'dev', {}, SESSION).group is None
+        assert read_target(session, 'dev', {}, SESSION).sso is None
 
     def test_a_profile_in_no_group_has_none(self, files):
         session = session_for(files, '[profile dev]\nregion = us-west-2\n')
-        assert read_target(session, 'dev', {}, SSO).group is None
+        assert read_target(session, 'dev', {}, SSO).sso is None
 
 
 # The decision an SSO sign-in reads: (profile's extra lines, session's
@@ -320,7 +343,7 @@ def test_a_role_arn_signer_follows_the_session(files):
         Storage.DAEMON,
         Source.SAVED,
     )
-    assert decision.target.peers.eligible == ('dev',)
+    assert decision.target.sso.peers.eligible == ('dev',)
 
 
 # The session's answer is its group's, not ci's: neither daemon nor a typo
@@ -611,7 +634,7 @@ def test_read_target_fills_the_peers(files):
         'sso_account_id = 222222222222\nsso_role_name = Admin\n',
     )
     target = read_target(session, 'dev', {}, SSO)
-    assert target.peers == SSOPeers(
+    assert target.sso.peers == SSOPeers(
         eligible=('dev', 'prod'),
         credential_name='sso.acme',
         member_storage=(('dev', UNSET), ('prod', UNSET)),
@@ -620,7 +643,7 @@ def test_read_target_fills_the_peers(files):
 
 def test_read_target_has_no_peers_outside_a_group(files):
     session = session_for(files, '[profile dev]\nregion = us-west-2\n')
-    assert read_target(session, 'dev', {}, SSO).peers is None
+    assert read_target(session, 'dev', {}, SSO).sso is None
 
 
 def test_another_profile_in_the_daemon_decides_for_the_group(files):
@@ -653,12 +676,12 @@ def test_a_pointer_to_another_credential_doesnt_decide(files):
     )
     decision = decide_profile(session, 'dev', {}, SSO)
     assert (decision.storage, decision.source) == (None, None)
-    assert decision.target.peers.signer_replaces == 'login.dev'
-    assert decision.target.peers.eligible == ('dev', 'prod')
+    assert decision.target.sso.peers.signer_replaces == 'login.dev'
+    assert decision.target.sso.peers.eligible == ('dev', 'prod')
     decision = decide_profile(session, 'prod', {}, SSO)
     assert (decision.storage, decision.source) == (None, None)
-    assert decision.target.peers.signer_replaces is None
-    assert decision.target.peers.eligible == ('prod',)
+    assert decision.target.sso.peers.signer_replaces is None
+    assert decision.target.sso.peers.eligible == ('prod',)
 
 
 class TestSessionTarget:
@@ -677,17 +700,17 @@ class TestSessionTarget:
         )
         target = read_target(session, 'dev', {}, SSO, sso_session='acme')
         assert target.profile is None
-        assert target.group == SessionGroup('acme')
+        assert target.sso.group == SessionGroup('acme')
         assert target.answer_section == ACME
         assert target.saved_raw == 'daemon'
-        assert target.peers.eligible == ('dev', 'prod')
-        assert target.ignored_profile_raw is None
+        assert target.sso.peers.eligible == ('dev', 'prod')
+        assert target.sso.ignored_profile_raw is None
         assert target.own_key is False
 
     def test_a_session_no_profile_uses(self, files):
         session = session_for(files, ACME_SECTION)
         target = read_target(session, None, {}, SSO, sso_session='acme')
-        assert target.peers.eligible == ()
+        assert target.sso.peers.eligible == ()
         decision = decide_profile(session, None, {}, SSO, sso_session='acme')
         assert (decision.storage, decision.source) == (
             Storage.FILE,
@@ -704,9 +727,11 @@ class TestSessionTarget:
 )
 def test_the_profiles_own_answer_is_kept_for_the_warning(files, dev, ignored):
     session = session_for(files, config_text(dev=dev))
-    assert read_target(session, 'dev', {}, SSO).ignored_profile_raw == ignored
+    assert (
+        read_target(session, 'dev', {}, SSO).sso.ignored_profile_raw == ignored
+    )
     # aws login reads it as its answer, never as ignored.
-    assert read_target(session, 'dev', {}, SESSION).ignored_profile_raw is None
+    assert read_target(session, 'dev', {}, SESSION).sso is None
 
 
 class TestRefuseShadowedSections:
@@ -910,10 +935,10 @@ def test_an_invalid_variable_is_still_refused_for_scopes(files):
 
 def test_extra_scopes(files):
     session = session_for(files, config_text(acme=SCOPES))
-    assert read_target(session, 'dev', {}, SSO).extra_scopes == (
+    assert read_target(session, 'dev', {}, SSO).sso.extra_scopes == (
         'codewhisperer:x',
     )
-    assert read_target(session, 'dev', {}, SESSION).extra_scopes == ()
+    assert read_target(session, 'dev', {}, SESSION).sso is None
 
 
 @pytest.mark.parametrize('mode', [SESSION, KEYS])
@@ -945,7 +970,7 @@ def test_a_token_only_signer_on_a_scopes_session_gets_the_scopes_row(files):
 def test_scopes_for_a_session_target(files):
     session = session_for(files, config_text(acme=SCOPES))
     decision = decide_profile(session, None, {}, SSO, sso_session='acme')
-    assert decision.target.extra_scopes == ('codewhisperer:x',)
+    assert decision.target.sso.extra_scopes == ('codewhisperer:x',)
     assert decision.source is Source.SCOPES
 
 
@@ -958,7 +983,7 @@ def test_token_readers(files):
         + '[profile ci2]\nsso_session = acme\ncredential_daemon = sso.acme\n'
         + '[profile other]\nsso_session = other\n',
     )
-    peers = read_target(session, 'dev', {}, SSO).peers
+    peers = read_target(session, 'dev', {}, SSO).sso.peers
     # In file order, whatever their pointer says; not admin (role_arn),
     # not other's.
     assert peers.token_readers == ('ci', 'ci2')
@@ -993,12 +1018,12 @@ def test_a_token_reader_signer_with_a_broken_pointer_gets_the_note(files):
         files,
         config_text() + CI_ON_ACME + 'credential_daemon = my keys\n',
     )
-    peers = read_target(session, 'ci', {}, SSO).peers
+    peers = read_target(session, 'ci', {}, SSO).sso.peers
     assert peers.token_readers == ('ci',)
     assert peers.broken_signer[0] == 'ci'
     assert peers.broken_signer[1].text == 'my keys'
     # Only the signer's.
-    assert read_target(session, 'dev', {}, SSO).peers.broken_signer is None
+    assert read_target(session, 'dev', {}, SSO).sso.peers.broken_signer is None
 
 
 def test_a_profile_with_only_a_role_reads_no_token(files):
@@ -1007,7 +1032,7 @@ def test_a_profile_with_only_a_role_reads_no_token(files):
         config_text() + '[profile half]\nsso_session = acme\n'
         'sso_role_name = Dev\n',
     )
-    assert read_target(session, 'dev', {}, SSO).peers.token_readers == ()
+    assert read_target(session, 'dev', {}, SSO).sso.peers.token_readers == ()
 
 
 @pytest.mark.parametrize('mode', [SESSION, KEYS])
@@ -1025,7 +1050,7 @@ def test_a_peer_the_writer_cant_find_holds_no_answer(files):
         'sso_account_id = 222222222222\nsso_role_name = Admin\n'
         + ACME_SECTION,
     )
-    peers = read_target(session, 'dev', {}, SSO).peers
+    peers = read_target(session, 'dev', {}, SSO).sso.peers
     assert peers.eligible == ('dev',)
     assert peers.kept_on_files == ('prod]q',)
     assert [name for name, _ in peers.member_storage] == ['dev']
@@ -1037,15 +1062,15 @@ def test_the_targets_session_settings(files):
         config_text(acme='sso_registration_scopes = sso:account:access, x\n'),
     )
     target = read_target(session, 'dev', {}, SSO)
-    assert target.sso_start_url == 'https://acme.awsapps.com/start'
-    assert target.sso_region == 'us-east-1'
-    assert target.registration_scopes == ('sso:account:access', 'x')
+    assert target.sso.start_url == 'https://acme.awsapps.com/start'
+    assert target.sso.region == 'us-east-1'
+    assert target.sso.registration_scopes == ('sso:account:access', 'x')
     # No key: None, as upstream names that registration.
     session = session_for(files, config_text())
-    assert read_target(session, 'dev', {}, SSO).registration_scopes is None
-    assert read_target(session, 'dev', {}, SESSION).sso_start_url is None
+    assert read_target(session, 'dev', {}, SSO).sso.registration_scopes is None
+    assert read_target(session, 'dev', {}, SESSION).sso is None
     target = read_target(session, None, {}, SSO, sso_session='acme')
-    assert target.sso_region == 'us-east-1'
+    assert target.sso.region == 'us-east-1'
 
 
 def test_profiles_left_on_files(files):
@@ -1085,7 +1110,7 @@ class TestAddsProfile:
                 adds_profile=adds_profile,
             )
             assert (decision.storage, decision.source) == expected
-            assert decision.target.peers.adds_profile is adds_profile
+            assert decision.target.sso.peers.adds_profile is adds_profile
 
     def test_a_new_session_reads_the_settings_just_entered(self, files):
         session = session_for(files, '')
@@ -1102,9 +1127,9 @@ class TestAddsProfile:
                 'sso_registration_scopes': 'sso:account:access,x:y',
             },
         )
-        assert target.extra_scopes == ('x:y',)
-        assert target.sso_start_url == 'https://acme.awsapps.com/start'
-        assert target.registration_scopes == ('sso:account:access', 'x:y')
+        assert target.sso.extra_scopes == ('x:y',)
+        assert target.sso.start_url == 'https://acme.awsapps.com/start'
+        assert target.sso.registration_scopes == ('sso:account:access', 'x:y')
         assert decide(target, SSO).source is Source.SCOPES
 
     def test_with_new_profile_reads_the_peers_for_the_new_profile(self, files):
@@ -1116,7 +1141,7 @@ class TestAddsProfile:
         target = read_target(
             session, None, {}, SSO, sso_session='acme', adds_profile=True
         )
-        assert target.peers.eligible == ('dev',)
+        assert target.sso.peers.eligible == ('dev',)
         new = with_new_profile(
             target,
             session.full_config,
@@ -1128,11 +1153,16 @@ class TestAddsProfile:
             },
         )
         assert new.profile == 'admin'
-        assert new.peers.eligible == ('dev', 'admin')
-        assert new.peers.signer_replaces == 'login.admin'
-        assert not new.peers.adds_profile
+        assert new.sso.peers.eligible == ('dev', 'admin')
+        assert new.sso.peers.signer_replaces == 'login.admin'
+        assert not new.sso.peers.adds_profile
         # Every other fact is the first target's.
-        assert replace(new, profile=None, peers=target.peers) == target
+        assert (
+            replace(
+                new, profile=None, sso=replace(new.sso, peers=target.sso.peers)
+            )
+            == target
+        )
 
     def test_with_new_profile_on_a_session_not_written_yet(self, files):
         # aws configure sso --profile dev entering a new acme, where dev
@@ -1154,9 +1184,9 @@ class TestAddsProfile:
             },
         )
         new = with_new_profile(target, session.full_config, 'dev', ON_ACME)
-        assert new.peers.eligible == ('dev',)
-        assert new.peers.signer_replaces == 'login.dev'
-        assert new.peers.broken_signer is None
+        assert new.sso.peers.eligible == ('dev',)
+        assert new.sso.peers.signer_replaces == 'login.dev'
+        assert new.sso.peers.broken_signer is None
 
     def test_a_session_not_written_yet_keeps_its_peers_in_the_daemon(
         self, files
@@ -1182,10 +1212,10 @@ class TestAddsProfile:
                 'sso_region': 'us-east-1',
             },
         )
-        assert target.peers.in_daemon == ('dev',)
+        assert target.sso.peers.in_daemon == ('dev',)
         assert decide(target, SSO).source is Source.PROFILE
         new = with_new_profile(target, session.full_config, 'prod', ON_ACME)
-        assert new.peers.in_daemon == ('dev',)
+        assert new.sso.peers.in_daemon == ('dev',)
 
     def test_with_new_profile_gives_a_role_arn_profile_no_pointer(self, files):
         session = session_for(files, config_text())
@@ -1198,7 +1228,7 @@ class TestAddsProfile:
             'ra',
             {'sso_session': 'acme', 'role_arn': 'arn:aws:iam::1:role/R'},
         )
-        assert new.peers.eligible == ('dev',)
+        assert new.sso.peers.eligible == ('dev',)
 
 
 class TestStartUrlGroup:
@@ -1278,15 +1308,15 @@ class TestStartUrlGroup:
             'sso_role_name = Dev\ncredential_storage = file\n',
         )
         target = read_target(session, 'old', {}, SSO)
-        assert target.group == StartUrlGroup(self.URL)
+        assert target.sso.group == StartUrlGroup(self.URL)
         assert target.answer_section == Section(SectionKind.PROFILE, 'old')
         assert target.saved_raw == 'file'
-        assert target.ignored_profile_raw is None
-        assert target.extra_scopes == ()
+        assert target.sso.ignored_profile_raw is None
+        assert target.sso.extra_scopes == ()
         assert (
-            target.sso_start_url,
-            target.sso_region,
-            target.registration_scopes,
+            target.sso.start_url,
+            target.sso.region,
+            target.sso.registration_scopes,
         ) == (self.URL, 'us-west-2', None)
         assert decide(target, SSO).source is Source.SAVED
 
@@ -1308,8 +1338,11 @@ class TestStartUrlGroup:
             adds_profile=True,
             session_config=overlay,
         )
-        assert (target.saved_raw, target.peers.eligible) == (None, ('old',))
-        assert target.sso_region == 'us-east-1'
+        assert (target.saved_raw, target.sso.peers.eligible) == (
+            None,
+            ('old',),
+        )
+        assert target.sso.region == 'us-east-1'
         # With --profile old, old's answer.
         target = read_target(
             session,
@@ -1324,4 +1357,30 @@ class TestStartUrlGroup:
         assert target.profile is None
         new = with_new_profile(target, session.full_config, 'new', LEGACY)
         assert new.answer_section == Section(SectionKind.PROFILE, 'new')
-        assert new.peers.eligible == ('old', 'new')
+        assert new.sso.peers.eligible == ('old', 'new')
+
+
+@pytest.mark.parametrize(
+    'sso, source',
+    [
+        ({'extra_scopes': ('codewhisperer:x',)}, Source.SCOPES),
+        ({'peers': SSOPeers(token_readers=('ci',))}, Source.TOKEN_READER),
+        ({}, None),
+    ],
+)
+def test_the_rules_that_force_files_say_so(sso, source):
+    facts = SSOFacts(
+        group=SessionGroup('acme'),
+        peers=sso.get('peers', SSOPeers(eligible=('dev',))),
+        extra_scopes=sso.get('extra_scopes', ()),
+    )
+    target = st.StorageTarget(
+        profile='dev',
+        answer_section=ACME,
+        env_raw='daemon',
+        saved_raw=None,
+        where='sso-session "acme"',
+        own_key=False,
+        sso=facts,
+    )
+    assert decide(target, SSO).forced_by is source

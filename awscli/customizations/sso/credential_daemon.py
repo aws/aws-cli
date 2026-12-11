@@ -260,14 +260,14 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         before anything is sent: signing in again under it would share an
         aws login session or access keys with every profile in the group.
         """
-        name = target.peers.credential_name
+        name = target.sso.peers.credential_name
         with daemon_down_is_configuration_error():
             row = find_credential_row(self.client().list_credentials(), name)
         if row is None:
             return False
         if not is_cli_sso_row(row):
             raise ConfigurationError(
-                another_kind_message(name, target.peers.in_daemon)
+                another_kind_message(name, target.sso.peers.in_daemon)
             )
         return True
 
@@ -313,15 +313,15 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         if on_pending_authorization is None:
             on_pending_authorization = default_authorization_handler()
         target = choice.target
-        name = target.peers.credential_name
+        name = target.sso.peers.credential_name
         provider = {
             'type': Source.SSO.value,
             'start_url': start_url,
             'sso_region': sso_region,
-            'allowed_roles': self.allowed_roles(target.peers, extra_pairs),
+            'allowed_roles': self.allowed_roles(target.sso.peers, extra_pairs),
         }
         provider.update(
-            flow_fields(target.group, use_device_code, redirect_port)
+            flow_fields(target.sso.group, use_device_code, redirect_port)
         )
         if not existing and on_select is not None:
             # aws configure sso adds a profile with the account and role the
@@ -363,7 +363,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         return dict(result, name=name)
 
     def _first_pair(self, target):
-        names = list(target.peers.eligible)
+        names = list(target.sso.peers.eligible)
         if target.profile in names:
             names.remove(target.profile)
             names.insert(0, target.profile)

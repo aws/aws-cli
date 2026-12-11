@@ -29,7 +29,7 @@ from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.decide import (
-    Decision,
+    StorageDecision,
     StorageTarget,
     decide,
 )
@@ -108,7 +108,7 @@ def a_choice(storage, source, profile_name='dev'):
         where=f'profile "{profile_name}"',
         own_key=False,
     )
-    return Choice(Decision(target, StorageContext()), storage, source)
+    return Choice(StorageDecision(target, StorageContext()), storage, source)
 
 
 def own_storage(session, profile_name, environ=None):

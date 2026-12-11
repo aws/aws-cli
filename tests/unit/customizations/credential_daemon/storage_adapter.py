@@ -45,7 +45,9 @@ from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
 )
-from awscli.customizations.credential_daemon.storage.decide import Decision
+from awscli.customizations.credential_daemon.storage.decide import (
+    StorageDecision,
+)
 from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
     read_target,
@@ -340,12 +342,14 @@ def _choice(session, inputs):
         CredentialLocation(inputs.storage),
         StorageDecisionSource[inputs.source],
     )
-    decision = Decision(target, StorageContext(kind=kind))
+    decision = StorageDecision(target, StorageContext(kind=kind))
     if source not in (
         StorageDecisionSource.NEW_ANSWER,
         StorageDecisionSource.DEFAULT,
     ):
-        decision = Decision(target, StorageContext(kind=kind), storage, source)
+        decision = StorageDecision(
+            target, StorageContext(kind=kind), storage, source
+        )
     return Choice(decision, storage, source)
 
 

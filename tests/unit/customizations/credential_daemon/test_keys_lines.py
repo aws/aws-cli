@@ -21,7 +21,7 @@ from awscli.customizations.credential_daemon.messages import (
 )
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.decide import (
-    Decision,
+    StorageDecision,
     StorageTarget,
 )
 from awscli.customizations.credential_daemon.storage.lines import (
@@ -49,7 +49,7 @@ TARGET = StorageTarget(
 
 
 def question(**mode):
-    decision = Decision(
+    decision = StorageDecision(
         TARGET,
         StorageContext(
             kind=StorageQuestionKind.STATIC_KEYS, may_ask=True, **mode

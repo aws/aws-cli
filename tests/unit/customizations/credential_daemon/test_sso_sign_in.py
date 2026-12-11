@@ -354,7 +354,7 @@ class TestLines:
     def test_ignored_storage_warning(self):
         assert lines.ignored_storage_warning(target(ignored='file')) == (
             "warning: credential_storage in profile 'dev' is ignored by aws "
-            'sso login and aws configure sso, because the profile uses '
+            'sso login, because the profile uses '
             "sso-session 'acme'."
         )
         assert lines.ignored_storage_warning(target()) is None

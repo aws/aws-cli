@@ -228,7 +228,7 @@ def ignored_storage_warning(target):
         return None
     return (
         f"warning: {CREDENTIAL_STORAGE} in profile '{_shown(target.profile)}' "
-        'is ignored by aws sso login and aws configure sso, because the '
+        'is ignored by aws sso login, because the '
         f'profile uses {_shown(target.group.label())}.'
     )
 

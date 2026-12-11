@@ -984,7 +984,7 @@ class TestSessionProfiles:
         file_login.assert_not_called()
         assert (
             "warning: credential_storage in profile 'dev' is ignored by aws "
-            'sso login and aws configure sso, because the profile uses '
+            'sso login, because the profile uses '
             "sso-session 'acme'.\n"
         ) in capsys.readouterr().err
 

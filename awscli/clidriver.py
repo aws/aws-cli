@@ -768,6 +768,9 @@ class ServiceCommand(CLICommand):
     def _create_command_table(self):
         command_table = OrderedDict()
         service_model = self._get_service_model()
+        # One caller serves every operation: building one per operation copies
+        # os.environ once per operation (OutputStreamFactory).
+        operation_caller = CLIOperationCaller(self.session)
         for operation_name in service_model.operation_names:
             cli_name = xform_name(operation_name, '-')
             operation_model = service_model.operation_model(operation_name)
@@ -776,7 +779,7 @@ class ServiceCommand(CLICommand):
                 parent_name=self._name,
                 session=self.session,
                 operation_model=operation_model,
-                operation_caller=CLIOperationCaller(self.session),
+                operation_caller=operation_caller,
             )
         self.session.emit(
             f'building-command-table.{self._name}',

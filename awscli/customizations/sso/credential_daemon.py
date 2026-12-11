@@ -132,12 +132,24 @@ class CredentialDaemonSSOSignInHandler:
     handlers the file sign-in uses. Its account and role questions are
     refused: nothing here can choose."""
 
-    def __init__(self, on_pending_authorization):
+    def __init__(self, on_pending_authorization, use_device_code=False):
         self._on_pending_authorization = on_pending_authorization
+        self._use_device_code = use_device_code
 
     def __call__(self, progress):
         kind = progress.get('type')
         if kind == AUTHORIZE_URL:
+            if self._use_device_code:
+                # A credential daemon that ignores remote sends a URL that
+                # redirects to this host's loopback, as for aws login
+                # --remote.
+                raise CredentialDaemonProtocolError(
+                    error_msg=(
+                        "This version of the credential daemon doesn't "
+                        f'support {DEVICE_CODE_FLAG}. Update it, or run '
+                        f'this command again without {DEVICE_CODE_FLAG}.'
+                    )
+                )
             self._show_authorize_url(progress)
         elif kind == DEVICE_CODE:
             self._show_device_code(progress)
@@ -301,7 +313,9 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             pair = self._first_pair(target)
             if pair is not None:
                 provider['account_id'], provider['role_name'] = pair
-        handler = CredentialDaemonSSOSignInHandler(on_pending_authorization)
+        handler = CredentialDaemonSSOSignInHandler(
+            on_pending_authorization, use_device_code
+        )
         files_command = self.files_command(choice.decision)
         try:
             with daemon_down_is_configuration_error(

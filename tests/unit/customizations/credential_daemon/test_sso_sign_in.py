@@ -142,6 +142,18 @@ class TestHandler:
             'cross_device_flag': '--use-device-code',
         }
 
+    def test_an_authorize_url_for_a_device_code_sign_in_is_refused(self):
+        shown = mock.Mock()
+        handler = CredentialDaemonSSOSignInHandler(shown, use_device_code=True)
+        with pytest.raises(CredentialDaemonProtocolError) as e:
+            handler({'type': 'authorize_url', 'url': 'https://x/a'})
+        assert str(e.value) == (
+            "This version of the credential daemon doesn't support "
+            '--use-device-code. Update it, or run this command again without '
+            '--use-device-code.'
+        )
+        shown.assert_not_called()
+
     def test_device_code_with_the_bare_url(self):
         assert self.show(
             {

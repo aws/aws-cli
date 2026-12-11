@@ -19,6 +19,7 @@ if not hasattr(socket, 'AF_UNIX'):
 from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
+    CredentialDaemonProtocolError,
     CredentialDaemonReauthRequiredError,
 )
 from botocore.session import Session
@@ -548,6 +549,18 @@ class TestFlows:
             'https://oidc.us-east-1.credential-daemon.invalid/authorize?'
             in out
         )
+
+    def test_a_daemon_that_ignores_remote_is_refused(
+        self, fake, config, browser, file_login
+    ):
+        # As a credential daemon without remote would: the authorization
+        # code flow, with a loopback redirect this host can't get.
+        with mock.patch(f'{SSO_DAEMON}.flow_fields', return_value={}):
+            with pytest.raises(CredentialDaemonProtocolError) as e:
+                sso_login(fake, args=('--profile', 'dev', '--use-device-code'))
+        assert "doesn't support --use-device-code" in str(e.value)
+        browser.assert_not_called()
+        assert 'credential_daemon' not in read_config(config)
 
     def test_use_device_code_sends_remote(
         self, fake, config, browser, file_login, capsys

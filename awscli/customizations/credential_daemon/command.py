@@ -73,8 +73,7 @@ def _files_command(session, decision):
         # moves the whole group to files.
         if decision.source in (Source.SAVED, Source.PROFILE):
             if target.answer_section.name is None:
-                # aws configure sso for a legacy group, before the profile
-                # it adds has a name: no section to name.
+                # A legacy group's profile has no name yet.
                 return None
             return lines.file_command(target.answer_section)
         return None

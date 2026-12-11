@@ -108,13 +108,8 @@ class CredentialStorage:
     def decision_for(
         self, profile_name, mode, sso_session=None, **session_facts
     ):
-        """The decision ``profile_name`` (None is the default profile), or
-        ``sso_session`` for an SSO sign-in of a session, already has,
-        without asking, with this command's environment, for the command's
-        ``Mode``: whether it may ask, and about what. A refusal is raised,
-        for the checks a command makes before it asks anything.
-        ``session_facts`` go to ``profiles.read_target``: aws configure
-        sso's ``adds_profile``, ``session_config`` and ``start_url``."""
+        """The decision for ``profile_name`` or ``sso_session``, made
+        without asking; a refusal is raised."""
         return raise_if_refused(
             decide_profile(
                 self._session,

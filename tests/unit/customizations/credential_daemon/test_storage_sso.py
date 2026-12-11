@@ -94,8 +94,6 @@ class TestSessionGroup:
     [
         (ON_ACME, SessionGroup('acme')),
         ({'sso_session': 'acme'}, SessionGroup('acme')),
-        # A legacy profile, with sso_start_url and no sso_session: the
-        # profiles on that start URL, as written.
         (LEGACY, StartUrlGroup('https://acme.awsapps.com/start')),
         ({**LEGACY, 'sso_start_url': ' '}, None),
         ({**LEGACY, 'sso_session': ''}, None),
@@ -574,7 +572,6 @@ def test_sso_session_profiles(profiles, signer, fields):
     session_profiles = sso_session_profiles(
         config, SessionGroup('acme'), signer
     )
-    # member_storage has its own test.
     assert replace(session_profiles, member_storage=()) == SSOSessionProfiles(
         **fields
     )
@@ -1051,8 +1048,6 @@ def test_profiles_left_on_files(files):
 
 
 class TestAddsProfile:
-    """aws configure sso: decided for the session before the profile it
-    adds has a name, then read again for that profile."""
 
     ROLE_ARN_ONLY = (
         '[profile ra]\nsso_session = acme\n'
@@ -1122,7 +1117,6 @@ class TestAddsProfile:
         assert new.session_profiles.eligible == ('dev', 'admin')
         assert new.session_profiles.signer_replaces == 'login.admin'
         assert not new.session_profiles.adds_profile
-        # Every other fact is the first target's.
         assert (
             replace(
                 new, profile=None, session_profiles=target.session_profiles
@@ -1131,9 +1125,7 @@ class TestAddsProfile:
         )
 
     def test_with_new_profile_on_a_session_not_written_yet(self, files):
-        # aws configure sso --profile dev entering a new acme, where dev
-        # has credential_daemon = login.dev: the reader's SSO check reads
-        # acme as the command will write it.
+        # dev's SSO check reads acme as the command will write it.
         session = session_for(
             files, '[profile dev]\ncredential_daemon = login.dev\n'
         )
@@ -1157,9 +1149,6 @@ class TestAddsProfile:
     def test_a_session_not_written_yet_keeps_its_profiles_in_the_daemon(
         self, files
     ):
-        # dev already points at sso.acme, and aws configure sso writes acme
-        # again: before the browser, dev counts as in the daemon, as it
-        # does once the new profile has a name.
         session = session_for(
             files,
             '[profile dev]\nsso_session = acme\n'
@@ -1198,7 +1187,6 @@ class TestAddsProfile:
 
 
 class TestStartUrlGroup:
-    """Legacy profiles: sso_start_url and no sso_session."""
 
     URL = 'https://acme.awsapps.com/start'
 
@@ -1222,13 +1210,11 @@ class TestStartUrlGroup:
     @pytest.mark.parametrize(
         'url, name',
         [
-            # The scheme and a trailing slash count, as for the token file.
             ('http://acme.awsapps.com/start', 'sso.acme.awsapps.com-start-'),
             (
                 'https://acme.awsapps.com/start/',
                 'sso.acme.awsapps.com-start--',
             ),
-            # Cut to fit, with the hash kept.
             ('https://' + 'a' * 80 + '.com', 'sso.' + 'a' * 51 + '-'),
         ],
     )
@@ -1295,7 +1281,6 @@ class TestStartUrlGroup:
             'sso_role_name = Dev\ncredential_storage = daemon\n',
         )
         overlay = {'sso_start_url': self.URL, 'sso_region': 'us-east-1'}
-        # Without --profile, nothing is saved for the profile being added.
         target = read_target(
             session,
             None,
@@ -1310,7 +1295,6 @@ class TestStartUrlGroup:
             ('old',),
         )
         assert target.sso_region == 'us-east-1'
-        # With --profile old, old's answer.
         target = read_target(
             session,
             'old',

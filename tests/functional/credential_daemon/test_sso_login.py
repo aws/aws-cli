@@ -1337,7 +1337,6 @@ OLD2 = '''
     sso_account_id = 222222222222
     sso_role_name = Admin
 '''
-# Reads the legacy group's token: no account, no role.
 TOK = '''
     [profile tok]
     sso_start_url = https://acme.awsapps.com/start
@@ -1347,8 +1346,6 @@ LEGACY_NAME = 'sso.acme.awsapps.com-start-66ae158b'
 
 
 def legacy_reader_changed(profile):
-    """The line after a sign-in of a legacy group that tok reads the token
-    of changed ``profile``'s saved daemon to file, word for word."""
     return f"Changed credential_storage for profile '{profile}' to file.\n"
 
 
@@ -1362,8 +1359,6 @@ LEGACY_QUESTION = (
 
 
 class TestLegacyGroups:
-    """Profiles with sso_start_url and no sso_session: one group per start
-    URL, as upstream's token file, and the answer on the profiles."""
 
     def old_login(self, fake, **kwargs):
         return sso_login(fake, args=('--profile', 'old'), **kwargs)
@@ -1398,7 +1393,6 @@ class TestLegacyGroups:
         request = bootstraps(fake)[0]
         assert request['credential'] == LEGACY_NAME
         provider = request['provider']
-        # As upstream, a legacy profile signs in with a device code.
         assert provider['remote'] is True
         assert provider['start_url'] == LEGACY_URL
         assert provider['allowed_roles'] == ACME_PAIRS
@@ -1454,9 +1448,6 @@ class TestLegacyGroups:
     def test_with_no_answer_a_member_that_says_file_follows_the_group(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # old is in the credential daemon already, so the group signs in
-        # there; old2's file would move the group back at its next
-        # sign-in, so it's changed. old says nothing, and stays so.
         write_config(
             aws_dir,
             OLD,
@@ -1537,15 +1528,12 @@ class TestLegacyGroups:
             "~/.aws/sso/cache, which the credential daemon doesn't serve.\n"
         ) in out
         assert legacy_reader_changed('old') in out
-        # The answer is copied to the other profile, as for any answer.
         assert "Changed credential_storage for profile 'tok' to file.\n" in out
         assert read_config(aws_dir).count('credential_storage = file') == 2
 
     def test_through_old_each_daemon_member_is_changed_to_file(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # old signs in, and old2 also said daemon: both are changed to
-        # file, one line each.
         write_config(
             aws_dir,
             OLD,
@@ -1566,11 +1554,8 @@ class TestLegacyGroups:
     def test_a_members_answer_in_the_credentials_file_is_refused_first(
         self, fake, aws_dir, browser, file_login
     ):
-        # A no through old would change old2's daemon to file in
-        # ~/.aws/config, but old2's daemon is in ~/.aws/credentials, which
-        # wins: old2 would still say daemon while the command said it
-        # changed. So nothing is signed in, sent or written, and the error
-        # names old2 and the file that holds its answer.
+        # old2's daemon is in ~/.aws/credentials, which wins over a change in config,
+        # so nothing is signed in or written.
         from awscli.customizations.credential_daemon.storage.profiles import (
             ShadowedWriteError,
         )
@@ -1595,12 +1580,6 @@ class TestLegacyGroups:
     def test_signing_in_through_the_token_reader_moves_the_group_out(
         self, fake, aws_dir, browser, file_login, capsys, tty
     ):
-        # tok reads the group's token, so a sign-in through it keeps the
-        # group on files, as one through old does. old and old2 said daemon
-        # and pointed at the group's credential: their pointers go, and
-        # each is changed to file, as an sso-session's answer is, so the
-        # next sign-in through old doesn't ask for the daemon again. The
-        # reason prints with the move, in a terminal or not.
         fake.seed(LEGACY_NAME, kind=KIND_SSO, principal=None, tags=CLI_TAGS)
         write_config(
             aws_dir,
@@ -1621,7 +1600,6 @@ class TestLegacyGroups:
         assert 'credential_daemon' not in config
         assert 'credential_storage = daemon' not in config
         assert config.count('credential_storage = file') == 2
-        # tok said nothing, and still says nothing.
         assert config.endswith(textwrap.dedent(TOK))
         assert ('credential/logout', {'credential': LEGACY_NAME}) in (
             fake.calls
@@ -1647,8 +1625,6 @@ class TestLegacyGroups:
     def test_through_the_token_reader_a_daemon_member_is_changed_once(
         self, fake, aws_dir, browser, file_login, capsys, tok_says, environ
     ):
-        # Whatever tok says, or the variable, old's daemon becomes file,
-        # with one Changed line.
         write_config(aws_dir, OLD, 'credential_storage = daemon\n', TOK)
         with open(aws_dir / 'config', 'a') as f:
             f.write(tok_says)
@@ -1663,7 +1639,6 @@ class TestLegacyGroups:
     def test_signing_in_through_the_token_reader_changes_only_daemon(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # A member that says nothing, or file, is left as it is.
         write_config(aws_dir, OLD, OLD2, 'credential_storage = file\n', TOK)
         before = read_config(aws_dir)
         _, rc = sso_login(fake, args=('--profile', 'tok'))
@@ -1674,9 +1649,6 @@ class TestLegacyGroups:
     def test_a_failed_write_leaves_the_pointer_for_the_next_sign_in(
         self, fake, aws_dir, browser, file_login, capsys
     ):
-        # Through tok, old's answer and its pointer are in one section,
-        # written after old3's answer: a write that fails on old3 leaves
-        # old's pointer, so the next sign-in moves the group out.
         fake.seed(LEGACY_NAME, kind=KIND_SSO, principal=None, tags=CLI_TAGS)
         write_config(
             aws_dir,
@@ -1740,7 +1712,6 @@ class TestLegacyGroups:
     def test_another_start_url_is_another_group(
         self, fake, aws_dir, browser, file_login
     ):
-        # The URL as written, so a trailing slash makes another group.
         write_config(
             aws_dir,
             OLD,
@@ -1785,8 +1756,6 @@ class TestLegacyGroups:
     def test_a_redirect_port_is_ignored_with_the_device_code(
         self, fake, aws_dir, browser, file_login
     ):
-        # As upstream ignores it for legacy profiles: no port is listened
-        # on, so none is refused or sent.
         write_config(aws_dir, OLD, 'credential_storage = daemon\n')
         _, rc = sso_login(
             fake, args=('--profile', 'old', '--redirect-port', '80')
@@ -1800,9 +1769,7 @@ class TestLegacyGroups:
     def test_a_signer_whose_name_has_a_bracket_uses_files(
         self, fake, aws_dir, browser, file_login
     ):
-        # Its answer would go in [profile old]x], which the config writer
-        # can't find: it would add the section again, and the file would
-        # no longer parse. The sign-in uses files, as before.
+        # [profile old]x] can't be found by the config writer, so it signs in with files.
         write_config(
             aws_dir, OLD.replace('[profile old]', '[profile old]x]'), OLD2
         )
@@ -1818,8 +1785,6 @@ class TestLegacyGroups:
     def test_a_header_with_a_space_is_written_in_place(
         self, fake, aws_dir, browser, file_login, spaced
     ):
-        # [profile old ] is read as old: its answer and pointer go in that
-        # section, and no [profile old] is added that would replace it.
         from botocore.configloader import load_config
 
         header = f'[profile {spaced}]'
@@ -1839,10 +1804,7 @@ class TestLegacyGroups:
     def test_another_region_needs_the_daemons_approval(
         self, fake, aws_dir, browser, file_login
     ):
-        # One credential per start URL, signed in with the region of the
-        # profile signing in. A region that differs from the stored one is
-        # a change, which the credential daemon asks to approve: exit 253,
-        # nothing written. The CLI doesn't retry.
+        # A region different from the stored one needs approval: exit 253, nothing written.
         write_config(
             aws_dir,
             OLD,

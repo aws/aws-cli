@@ -21,13 +21,15 @@ from botocore.exceptions import (
     CredentialDaemonUntrustedSocketError,
 )
 
-from awscli.customizations.credential_daemon.client import command_client
+from awscli.customizations.credential_daemon.client import (
+    check_credential_daemon_ready,
+    command_client,
+)
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     USE_FILES_HERE_ENV_HINT,
     USE_FILES_HERE_HINT,
     approval_message,
-    check_credential_daemon_ready,
     profile_subject,
     quoted_names,
     redirect_port_refused_error,
@@ -35,10 +37,12 @@ from awscli.customizations.credential_daemon.messages import (
     signed_out_count_message,
     unavailable_here_error,
     use_files_hint,
-    warn_unsupported_platform,
 )
 from awscli.customizations.credential_daemon.model import is_logout_unsupported
 from awscli.customizations.credential_daemon.names import CLI_TAGS
+from awscli.customizations.credential_daemon.notices import (
+    warn_unsupported_platform,
+)
 from awscli.customizations.credential_daemon.results import (
     Cleared,
     ClearOutcome,

@@ -24,7 +24,7 @@ from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 GLOBALS = Namespace(region='us-west-2', endpoint_url=None, verify_ssl=None)
 HANDLER = 'awscli.customizations.login.credential_daemon'
-MESSAGES = 'awscli.customizations.credential_daemon.messages'
+QUESTIONS = 'awscli.customizations.credential_daemon.questions'
 # The sign-in reads the home region from the ID token.
 SAMPLE_ID_TOKEN = (
     'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzM4NCJ9.eyJpc3MiOiJodHRwczovL3NpZ25pbi5hd'
@@ -165,8 +165,8 @@ def login(
     with (
         mock.patch(f'{HANDLER}.is_stdin_a_tty', return_value=tty),
         mock.patch(f'{HANDLER}.yes_no_choice', ask_replace),
-        mock.patch(f'{MESSAGES}.is_stdin_a_tty', return_value=tty),
-        mock.patch(f'{MESSAGES}.yes_no_choice', ask_replace),
+        mock.patch(f'{QUESTIONS}.is_stdin_a_tty', return_value=tty),
+        mock.patch(f'{QUESTIONS}.yes_no_choice', ask_replace),
         mock.patch(
             f'{HANDLER}.compat_input',
             read_input or mock.Mock(side_effect=list(codes)),

@@ -6,9 +6,9 @@ command writes and prints for the answer."""
 import sys
 from dataclasses import dataclass
 
-from awscli.customizations.credential_daemon.messages import (
+from awscli.customizations.credential_daemon.messages import refusal_error
+from awscli.customizations.credential_daemon.notices import (
     print_preview_notice,
-    raise_if_refused,
 )
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.decide import (
@@ -33,6 +33,20 @@ from awscli.customizations.credential_daemon.storage.values import (
 from awscli.customizations.prompts import yes_no_choice
 from awscli.customizations.utils import uni_print
 from awscli.utils import is_a_tty, is_stdin_a_tty
+
+
+def raise_if_refused(decision):
+    """``decision``, or its refusal raised (``refusal_error``). The one
+    place a storage decision's refusal is raised."""
+    # decide() returns a refusal instead of raising it, so every command
+    # raises the same text from here, before it asks or changes anything.
+    # For example, with AWS_CREDENTIAL_STORAGE=deamon, aws login --profile
+    # dev fails before the region prompt with 'Invalid value "deamon" for
+    # AWS_CREDENTIAL_STORAGE. Use "daemon" or "file".', and nothing is
+    # signed in or written.
+    if decision.refusal is not None:
+        raise refusal_error(decision.refusal)
+    return decision
 
 
 @dataclass(frozen=True)

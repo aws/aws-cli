@@ -8,7 +8,6 @@ from dataclasses import dataclass
 
 from botocore.configloader import (
     build_profile_map,
-    load_config,
     raw_config_parse,
 )
 from botocore.credential_daemon.config import (
@@ -21,10 +20,9 @@ from botocore.credential_daemon.config import (
 from botocore.credential_daemon.text import strip_control_characters
 from botocore.credentials import load_sso_profile_config
 from botocore.exceptions import (
-    BotoCoreError,
-    ConfigNotFound,
     InvalidConfigError,
 )
+
 from awscli.customizations.credential_daemon.storage.decide import (
     NO_RULES,
     StorageTarget,

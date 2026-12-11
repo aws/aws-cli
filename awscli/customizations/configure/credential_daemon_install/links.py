@@ -24,10 +24,12 @@ from botocore.exceptions import CredentialDaemonError
 from awscli.customizations.configure.credential_daemon_install.release import (
     CREDENTIAL_DAEMON_PRODUCT,
 )
+from awscli.customizations.credential_daemon.client import (
+    cli_advice_added,
+)
 from awscli.customizations.credential_daemon.messages import (
     LINK_COMMAND,
     LINK_REMOVE_COMMAND,
-    cli_advice_added,
 )
 from awscli.customizations.exceptions import ConfigurationError
 

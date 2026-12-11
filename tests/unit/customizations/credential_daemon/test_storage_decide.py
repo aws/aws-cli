@@ -12,8 +12,10 @@ from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
 )
 from awscli.customizations.credential_daemon.messages import (
-    raise_if_refused,
     refusal_error,
+)
+from awscli.customizations.credential_daemon.storage.ask import (
+    raise_if_refused,
 )
 from awscli.customizations.credential_daemon.storage.decide import (
     Decision,

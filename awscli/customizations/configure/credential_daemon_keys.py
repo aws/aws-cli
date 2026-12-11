@@ -80,20 +80,22 @@ from awscli.customizations.credential_daemon.messages import (
     keys_pointer_left_error,
     keys_removal_approval,
     keys_token_left_reason,
-    note_copy_left_uninstalled,
     other_case_reason,
     pointer_not_read_reason,
     profile_subject,
-    raise_if_refused,
     reread_failed_reason,
     still_there_reason,
     two_sections_reason,
+)
+from awscli.customizations.credential_daemon.notices import (
+    note_copy_left_uninstalled,
     warn_copy_left_on_unsupported_platform,
 )
 from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
+    raise_if_refused,
 )
 from awscli.customizations.credential_daemon.storage.decide import decide
 from awscli.customizations.credential_daemon.storage.lines import (

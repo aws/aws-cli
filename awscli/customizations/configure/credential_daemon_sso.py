@@ -17,9 +17,11 @@ from botocore.exceptions import (
     CredentialDaemonReauthRequiredError,
 )
 
+from awscli.customizations.credential_daemon.client import (
+    daemon_down_is_configuration_error,
+)
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
-    daemon_down_is_configuration_error,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     ACCOUNT_ID_FORM,

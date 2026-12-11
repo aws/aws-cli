@@ -38,12 +38,10 @@ from awscli.customizations.credential_daemon.keys.typed import (
     CONFIGURE,
     typed_from,
 )
-from awscli.customizations.credential_daemon.messages import (
-    raise_if_refused,
-)
 from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
+    raise_if_refused,
 )
 from awscli.customizations.credential_daemon.storage.decide import Decision
 from awscli.customizations.credential_daemon.storage.profiles import (
@@ -304,7 +302,7 @@ def _streams(inputs):
         for module in (
             'awscli.customizations.credential_daemon.storage.ask',
             'awscli.customizations.credential_daemon.hint',
-            'awscli.customizations.credential_daemon.messages',
+            'awscli.customizations.credential_daemon.questions',
             'awscli.customizations.login.login',
             'awscli.customizations.login.credential_daemon',
         ):

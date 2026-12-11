@@ -22,11 +22,11 @@ from awscli.customizations.credential_daemon.client import (
 )
 from awscli.customizations.credential_daemon.messages import (
     PREVIEW_NOTICE,
-    raise_if_refused,
 )
 from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
+    raise_if_refused,
 )
 from awscli.customizations.credential_daemon.storage.decide import (
     Decision,

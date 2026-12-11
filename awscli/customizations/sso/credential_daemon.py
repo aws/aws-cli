@@ -11,6 +11,11 @@ from botocore.exceptions import (
     CredentialDaemonProtocolError,
 )
 
+from awscli.customizations.credential_daemon.client import (
+    daemon_down_is_configuration_error,
+    mark_created_by_cli,
+    required_progress_text,
+)
 from awscli.customizations.credential_daemon.command import (
     RUN_AGAIN,
     CredentialDaemonCommandSupport,
@@ -18,10 +23,7 @@ from awscli.customizations.credential_daemon.command import (
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     another_kind_message,
-    daemon_down_is_configuration_error,
-    mark_created_by_cli,
     quoted_names,
-    required_progress_text,
     use_files_hint,
     uses_phrase,
 )

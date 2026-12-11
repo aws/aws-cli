@@ -23,16 +23,17 @@ from awscli.customizations.configure.credential_daemon_keys import (
 from awscli.customizations.credential_daemon.advice import (
     sign_in_advice,
 )
+from awscli.customizations.credential_daemon.client import (
+    daemon_down_is_configuration_error,
+    required_progress_text,
+)
 from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
 )
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     USE_FILES_HERE_HINT,
-    daemon_down_is_configuration_error,
     profile_subject,
-    raise_if_refused,
-    required_progress_text,
     unavailable_here_error,
 )
 from awscli.customizations.credential_daemon.model import (
@@ -40,6 +41,9 @@ from awscli.customizations.credential_daemon.model import (
     find_credential_row,
 )
 from awscli.customizations.credential_daemon.names import is_cli_keys_row
+from awscli.customizations.credential_daemon.storage.ask import (
+    raise_if_refused,
+)
 from awscli.customizations.credential_daemon.storage.decide import decide
 from awscli.customizations.credential_daemon.storage.lines import (
     command_arg,

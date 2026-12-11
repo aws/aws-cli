@@ -138,13 +138,7 @@ class CredentialStorage:
         # example, a command asked about profiles dev and ci says it before
         # each question.
         print_preview_notice()
-        try:
-            answer = self._ask(self._question(decision), default=True)
-        except EOFError:
-            # Ctrl-D stops the command as Ctrl-C does (exit 130), before
-            # anything is signed in or saved. from None: the EOFError has
-            # nothing to add.
-            raise KeyboardInterrupt from None
+        answer = self._ask_or_stop(self._question(decision), default=True)
         storage = Storage.DAEMON if answer else Storage.FILE
         return Choice(decision, storage, Source.NEW_ANSWER)
 
@@ -163,9 +157,14 @@ class CredentialStorage:
 
     def confirm(self, prompt):
         """Ask the yes/no ``prompt``; Ctrl-D stops the command."""
+        return self._ask_or_stop(prompt)
+
+    def _ask_or_stop(self, prompt, **options):
         try:
-            return self._ask(prompt)
+            return self._ask(prompt, **options)
         except EOFError:
+            # Ctrl-D stops the command as Ctrl-C does (exit 130), before
+            # anything is signed in or saved.
             raise KeyboardInterrupt from None
 
     def files_choice(self, profile_name):

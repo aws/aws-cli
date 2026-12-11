@@ -310,9 +310,7 @@ class SSOStorageFlow:
         )
         return choice
 
-    def confirm_pointer_removal(
-        self, choice, profile, replaces, before_sign_in=True
-    ):
+    def confirm_pointer_removal(self, choice, profile, replaces):
         """Ask once per profile whether to remove the credential it names,
         ``replaces`` (None: nothing to ask)."""
         # Nobody chose files, so ask before the browser. A saved file,
@@ -328,9 +326,7 @@ class SSOStorageFlow:
         if choice.source in lines.FILES_CHANGED_LINES:
             if lines.chose_files(choice.target):
                 return
-            note = self.storage.storage_line(
-                choice, before_sign_in=before_sign_in
-            )
+            note = self.storage.storage_line(choice, before_sign_in=True)
             if note is not None:
                 uni_print(f'{note}\n')
                 self._files_note_printed = True

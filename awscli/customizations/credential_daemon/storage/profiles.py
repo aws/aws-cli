@@ -122,6 +122,17 @@ def credential_daemon_name(profile_name, loaded_config):
     return Pointer(present=True, name=name)
 
 
+def profiles_naming_in_use(loaded_config, name, exclude=()):
+    """The sorted profiles not in ``exclude`` whose ``credential_daemon``,
+    as tools read it, names ``name``."""
+    return sorted(
+        other
+        for other in loaded_config.get('profiles', {})
+        if other not in exclude
+        and credential_daemon_name(other, loaded_config).name == name
+    )
+
+
 def _sso_profile_config(profile_name, config, loaded_config):
     try:
         return load_sso_profile_config(loaded_config, profile_name)

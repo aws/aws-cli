@@ -36,8 +36,8 @@ from awscli.customizations.credential_daemon.names import (
 from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.profiles import (
-    credential_daemon_name,
     profile_config,
+    profiles_naming_in_use,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.utils import (
@@ -367,14 +367,8 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
         return 0
 
     def _others_using(self):
-        # The other profiles that use the old credential.
-        loaded_config = self._session.full_config
-        return sorted(
-            other
-            for other in loaded_config.get('profiles', {})
-            if other != self._profile
-            and credential_daemon_name(other, loaded_config).name
-            == self._old_name
+        return profiles_naming_in_use(
+            self._session.full_config, self._old_name, exclude={self._profile}
         )
 
     def _shown(self):
@@ -399,4 +393,4 @@ def _sign_out_replaced(client, name, seen):
 
 
 def _quoted(name):
-    return quoted_names([strip_control_characters(name)])
+    return quoted_names([name])

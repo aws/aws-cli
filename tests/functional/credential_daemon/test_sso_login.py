@@ -1742,9 +1742,19 @@ class TestMoveOut:
             socket_path=str(sock_dir / 'none.sock'),
             timeout=SCRIPTED_CALL_TIMEOUT,
         )
-        _, rc = sso_login(fake, client=client)
+        printed_before = []
+        with mock.patch.object(
+            LoginCommand,
+            '_after_sign_in',
+            side_effect=lambda *args: printed_before.append(
+                capsys.readouterr().err
+            ),
+        ):
+            _, rc = sso_login(fake, client=client)
         assert rc == 0
         assert 'credential_daemon' not in read_config(aws_dir)
+        # In the summary, after the sign-in's own lines.
+        assert 'Note: no credential daemon' not in printed_before[0]
         err = capsys.readouterr().err
         assert err.startswith('Note: no credential daemon is running at ')
         assert "clear credential 'sso.acme' there." in err
@@ -1852,6 +1862,7 @@ class TestMoveOut:
     def test_where_the_daemon_doesnt_run_it_warns(
         self, fake, aws_dir, pointed, file_login, capsys
     ):
+        printed_before = []
         with open(aws_dir / 'config', 'a') as f:
             f.write('credential_storage = file\n')
         with mock.patch(
@@ -1859,9 +1870,19 @@ class TestMoveOut:
             'credential_daemon_runs_here',
             return_value=False,
         ):
-            _, rc = sso_login(fake)
+            with mock.patch.object(
+                LoginCommand,
+                '_after_sign_in',
+                side_effect=lambda *args: printed_before.append(
+                    capsys.readouterr().err
+                ),
+            ):
+                _, rc = sso_login(fake)
         assert rc == 0
         assert 'credential_daemon' not in read_config(aws_dir)
+        # In the summary, after the sign-in's own lines, as the other
+        # move-out lines are.
+        assert "can't be cleared" not in printed_before[0]
         assert ("can't be cleared on this platform") in (
             capsys.readouterr().err
         )

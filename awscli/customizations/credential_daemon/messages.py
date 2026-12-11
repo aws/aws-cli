@@ -376,12 +376,19 @@ def warn_copy_left_on_unsupported_platform(subject, where, name):
     warning, not an error, as in ``warn_unsupported_platform``: running the
     command again can never help."""
     uni_print(
+        f'{copy_left_on_unsupported_platform(subject, where, name)}\n',
+        sys.stderr,
+    )
+
+
+def copy_left_on_unsupported_platform(subject, where, name):
+    """The text of ``warn_copy_left_on_unsupported_platform``."""
+    return (
         f'warning: {strip_control_characters(subject)} moved to {where}. '
         f'Its copy in the {CREDENTIAL_DAEMON} '
         f'(credential {quoted_names([name])}) can\'t be cleared on this '
         f'platform; clear it on the machine where the {CREDENTIAL_DAEMON} '
-        'runs.\n',
-        sys.stderr,
+        'runs.'
     )
 
 
@@ -398,13 +405,19 @@ def note_copy_left_uninstalled(
     for this profile wouldn't reach the copy. The note names the
     credential instead.
     """
-    shown = strip_control_characters(socket_path or SHOWN_HOME_SOCKET)
     uni_print(
+        f'{copy_left_uninstalled(socket_path, name, what)}\n', sys.stderr
+    )
+
+
+def copy_left_uninstalled(socket_path, name, what="this profile's credential"):
+    """The text of ``note_copy_left_uninstalled``."""
+    shown = strip_control_characters(socket_path or SHOWN_HOME_SOCKET)
+    return (
         f'Note: no {CREDENTIAL_DAEMON} is running at {shown}, so its old '
         f'copy of {strip_control_characters(what)} wasn\'t cleared. If the '
         f'{CREDENTIAL_DAEMON} runs elsewhere (for example, on the host of '
-        f'this container), clear credential {quoted_names([name])} there.\n',
-        sys.stderr,
+        f'this container), clear credential {quoted_names([name])} there.'
     )
 
 

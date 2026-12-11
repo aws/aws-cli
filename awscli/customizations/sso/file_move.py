@@ -12,13 +12,13 @@ from awscli.customizations.credential_daemon.command import (
 )
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
+    copy_left_on_unsupported_platform,
+    copy_left_uninstalled,
     copy_not_cleared_message,
     moved_out_message,
-    note_copy_left_uninstalled,
     quoted_names,
     sso_session_live_warning,
     uses_phrase,
-    warn_copy_left_on_unsupported_platform,
 )
 from awscli.customizations.credential_daemon.model import find_credential_row
 from awscli.customizations.credential_daemon.names import (
@@ -64,14 +64,18 @@ class MoveOut(CredentialDaemonCommandSupport):
         if cleared.outcome is ClearOutcome.UNSUPPORTED_PLATFORM:
             # Such as Windows: clearing can never work from here, so it's
             # a warning, not a failure.
-            warn_copy_left_on_unsupported_platform(
-                label, _SSO_CACHE_SHOWN, name
+            self.notes.append(
+                copy_left_on_unsupported_platform(
+                    label, _SSO_CACHE_SHOWN, name
+                )
             )
             return 0
         if cleared.outcome is ClearOutcome.ABSENT:
             # No credential daemon, such as after an uninstall: nothing is
             # sent, and there's nothing to clear it with.
-            note_copy_left_uninstalled(cleared.socket_path, name, label)
+            self.notes.append(
+                copy_left_uninstalled(cleared.socket_path, name, label)
+            )
             return 0
         if cleared.outcome is ClearOutcome.FAILED:
             # No profile names it any more, so only aws sso logout reaches

@@ -6,10 +6,7 @@ import os
 import re
 from dataclasses import dataclass
 
-from botocore.configloader import (
-    build_profile_map,
-    raw_config_parse,
-)
+from botocore.configloader import raw_config_parse
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     CREDENTIAL_LOCATION_KEYS,
@@ -115,16 +112,6 @@ def _sso_profile_config(profile_name, config, loaded_config):
                 f'lines after it.'
             )
         )
-
-
-def config_sections(config, kind, name):
-    """The section names in ``config`` that botocore reads as ``name``."""
-    key = 'sso_sessions' if kind is SectionKind.SSO_SESSION else 'profiles'
-    return [
-        section
-        for section in config
-        if name in build_profile_map({section: {}})[key]
-    ]
 
 
 def is_role_pair(pair):

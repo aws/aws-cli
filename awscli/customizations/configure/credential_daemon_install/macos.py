@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Installing and uninstalling aws-credential-daemon's per-user package on
-macOS."""
+"""Installing and uninstalling aws-credential-daemon's per-user macOS package."""
 
 import os
 import plistlib
@@ -21,22 +20,8 @@ from awscli.customizations.credential_daemon.platform import (
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 
-# Where aws-credential-daemon's installers put things (its docs/install.md),
-# relative to the root of the file system or the user's home. Read from its
-# source and checked against the v0.1.0 release:
-# - macOS: the signed release .pkg installs only for one user, never as a
-#   system service (that exists only for builds from source), and `credsd`
-#   refuses `--user` under sudo. Installed with -target
-#   CurrentUserHomeDirectory, it puts Credsd.app in ~/Applications, links
-#   credsd and creds into ~/.local/bin and registers the user's LaunchAgent.
-#   Its ProgramArguments[0] is the in-bundle path, never a link. `credsd
-#   uninstall --user` removes only that agent. Nothing in
-#   aws-credential-daemon removes the bundle, the links or the package
-#   receipt. Uninstall matches that: it leaves them, and says how to remove
-#   them.
-# - macOS: the LaunchAgent's Label is com.amazon.aws.credsd.daemon, the package
-#   ID, like its file name. With no agent plist, `credsd uninstall --user` has
-#   nothing to remove and exits 0.
+# Where aws-credential-daemon's installer puts things, relative to the user's
+# home.
 _MACOS_BUNDLE = 'Applications/Credsd.app'
 
 
@@ -57,13 +42,11 @@ _MAX_INFO_BYTES = 1024 * 1024
 _MACOS_USER_BIN = '.local/bin'
 
 
-# The links the package adds to ~/.local/bin, into the bundle.
 _MACOS_USER_LINKS = ('credsd', 'creds')
 
 
-# aws-credential-daemon's per-user macOS install adds a PATH block, marked
-# with this line, to one of these when ~/.local/bin isn't on PATH. Uninstall
-# leaves it and says where it is.
+# The install adds a PATH block marked with this line to one of these files
+# when ~/.local/bin isn't on PATH.
 _PATH_BLOCK_MARKER = '# Added by credsd'
 
 
@@ -97,14 +80,7 @@ def _shell_home(shown):
 
 
 class MacOSInstall:
-    """The current user's install: ~/Applications/Credsd.app, its links and
-    its LaunchAgent.
-
-    Like aws-credential-daemon's own uninstall --user, this removes only
-    the LaunchAgent.
-    The app, its links and the package receipt stay. Running it again runs
-    aws-credential-daemon's uninstaller again, which has nothing left to do.
-    """
+    """The current user's install; uninstall removes only the LaunchAgent."""
 
     whose = ' for this user'
 
@@ -119,8 +95,7 @@ class MacOSInstall:
         return os.path.lexists(self.host.home_path(_MACOS_LAUNCH_AGENT))
 
     def installed_version(self):
-        """The bundle's version from its Info.plist, or None. Only while
-        it's installed: the app stays after an uninstall."""
+        """The bundle's version from its Info.plist while installed, else None."""
         if not self.is_installed():
             return None
         try:
@@ -163,9 +138,7 @@ class MacOSInstall:
         )
 
     def notes(self):
-        """What uninstall left: the app and its links, which
-        aws-credential-daemon's own uninstall leaves too, and a per-user
-        PATH block."""
+        """Notes on what uninstall left: the app, its links and a PATH block."""
         notes = []
         left = [
             path
@@ -210,7 +183,7 @@ class MacOSInstall:
             )
 
     def reinstall_note(self):
-        """What install says about an install that's already here."""
+        """What install says about an existing install."""
         if not self.is_installed():
             return ''
         return (

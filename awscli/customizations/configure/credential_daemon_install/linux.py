@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Installing and uninstalling aws-credential-daemon's system service on
-Linux."""
+"""Installing and uninstalling aws-credential-daemon's Linux system service."""
 
 import errno
 import fnmatch
@@ -38,24 +37,11 @@ from awscli.customizations.credential_daemon.platform import (
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 
-# Where aws-credential-daemon's installers put things (its docs/install.md),
-# relative to the root of the file system or the user's home. Read from its
-# source and checked against the v0.1.0 release:
-# - Linux: aws-credential-daemon stages a root-owned copy at its libexec path,
-#   and the service runs that, only when the program it's run from could be
-#   replaced by someone other than root. Install runs it from a new directory
-#   under /tmp (/var/tmp if /tmp is noexec) and checks the service runs the
-#   staged copy. `credsd uninstall` removes the units, the staged copy and its
-#   .credsd.staging file, and keeps aws-credential-daemon's data, logs and
-#   account.
-# - Linux: aws-credential-daemon's units are credsd.service, with one
-#   ExecStart line that runs the staged copy, and credsd.socket, which starts
-#   credsd.service by name. With no units left, `credsd uninstall` still
-#   removes the staged copy; the CLI removes it itself.
+# Where aws-credential-daemon's installer puts things, relative to the root of
+# the file system.
 _LINUX_STAGED_CREDENTIAL_DAEMON = 'usr/local/libexec/credsd/credsd'
 
 
-# aws-credential-daemon's temporary file while it stages its copy.
 _LINUX_STAGING = '.credsd.staging'
 
 
@@ -80,7 +66,7 @@ _SYSTEMCTL_PATHS = ('/usr/bin/systemctl', '/bin/systemctl')
 _UNIT_PROPERTIES = 'LoadState,UnitFileState,ActiveState'
 
 
-# What systemd itself will run for credsd.service, drop-ins included.
+# What systemd will run for credsd.service, drop-ins included.
 _SERVICE_EXEC_PROPERTIES = (
     'ExecStartPre',
     'ExecStart',
@@ -101,27 +87,22 @@ _SERVICE_PROPERTIES = ','.join(
 _SHOWN_EXEC_PATH = re.compile(r'(?:^|[{;]\s*)path=([^ ;]*)')
 
 
-# The program a unit runs when a rollback that kept our temp folder was cut
-# short (a second SIGINT, a kill): the copy extracted under the temp root.
+# The copy under the temp root that a unit runs after a cut-short rollback.
 _KEPT_COPY_PATTERN = 'tmp*/release/credsd-linux-*/credsd'
 
 
-# How long `credsd --version` may take.
 _VERSION_TIMEOUT_SECONDS = 10
 
 
-# The TPM build's library a host without tpm2-tss lacks, as the loader names
-# it: "error while loading shared libraries: libtss2-esys.so.0".
+# The library a host without tpm2-tss lacks, as the loader names it.
 _TPM_LIBRARY = 'libtss2'
 
 
-# The folders on the way to the staged copy that credsd's installer
-# resolves. See _linked_folder_refusal.
+# Folders on the way to the staged copy that credsd's installer resolves.
 _STAGED_FOLDERS = ('usr', 'usr/local', 'usr/local/libexec')
 
 
-# UnitFileStates that can't start a unit. Anything else (enabled, linked,
-# alias, indirect, static, generated, bad, ...) counts as still there.
+# UnitFileStates that can't start a unit; anything else counts as still there.
 _UNIT_FILE_STATES_OFF = ('', 'disabled', 'masked', 'masked-runtime')
 
 
@@ -142,13 +123,11 @@ _MAX_UNIT_BYTES = 64 * 1024
 _LOCAL_ARCHIVE = 'aws-credential-daemon.tar.gz'
 
 
-# The most of a program's output an error message shows.
 _SHOWN_OUTPUT_CHARACTERS = 200
 
 
 def _first_line(output):
-    """The first printable line of a program's output, shortened, or
-    'nothing'."""
+    """The first printable line of a program's output, shortened."""
     lines = printable_lines(output).split('\n')
     line = lines[0] if lines else ''
     if len(line) > _SHOWN_OUTPUT_CHARACTERS:
@@ -184,9 +163,8 @@ def _service_staging_problem(service):
     return None
 
 
-# systemd Exec* directives whose value is a list of paths, not a command line
-# (systemd.exec(5)). Any other Exec* key is read as a command, so one systemd
-# adds later is still checked.
+# Exec* directives that hold path lists, not commands; any other Exec* key is
+# read as a command.
 _NON_COMMAND_EXEC_DIRECTIVES = frozenset({'ExecPaths', 'ExecSearchPath'})
 
 
@@ -239,16 +217,7 @@ def _remove_empty_dir(path, left):
 
 
 class LinuxInstall:
-    """A system install: aws-credential-daemon's staged copy and its systemd
-    units.
-
-    Each step skips what's already gone, so running uninstall again after a
-    partial cleanup finishes the rest. With the staged copy there and a unit
-    left, aws-credential-daemon's own uninstaller runs. Without it, the CLI
-    finishes by itself, but only with what it can show is from this install: a
-    root-only unit whose Exec lines run the staged copy, the socket next
-    to such a service, and the staged copy. Anything else is reported.
-    """
+    """A system install: the staged copy and its systemd units."""
 
     whose = ''
 
@@ -258,8 +227,8 @@ class LinuxInstall:
         self._service, self._socket = (
             host.path(unit) for unit in _LINUX_UNITS
         )
-        # The socket first, so a run that stops halfway leaves the
-        # service, which is what shows the socket is this install's.
+        # The socket first: a half-done run then leaves the service, which
+        # shows the socket is this install's.
         self._units = [self._socket, self._service]
         self._staging = os.path.join(
             os.path.dirname(self._credential_daemon), _LINUX_STAGING
@@ -278,8 +247,7 @@ class LinuxInstall:
         self._rolling_back = False
 
     def is_installed(self):
-        # The staging file alone is what an interrupted install
-        # leaves, and that counts too.
+        # The staging file alone is what an interrupted install leaves.
         return any(
             os.path.lexists(path)
             for path in [self._credential_daemon, self._staging] + self._units
@@ -314,14 +282,8 @@ class LinuxInstall:
             )
 
     def _other_install_remedy(self):
-        """How to remove units another install left.
-
-        Named as the unit runs it, since `credsd` may not be on PATH, but
-        only when root alone can change that program: the CLI never
-        suggests running as root what another user could have put there.
-        For example, a unit left running /tmp/tmpab12cd34/release/.../credsd
-        after a reboot cleared /tmp gets the systemctl commands instead.
-        """
+        """How to remove units another install left."""
+        # Names the unit's program only when root alone can change it.
         program = self._service_program(exec_start_only=True)
         if (
             program is not None
@@ -357,8 +319,7 @@ class LinuxInstall:
             left.append((path, reason))
         left.extend(self._remove_units(ours))
         if not left:
-            # Only once no unit is left: one still on disk may still run
-            # that copy, so its folder stays until the unit is gone.
+            # Only once no unit is left: one may still run that copy.
             left.extend(self._remove_kept_copies())
         if os.path.lexists(self._credential_daemon):
             left.extend(self._remove_staged_copy())
@@ -369,10 +330,7 @@ class LinuxInstall:
         return left
 
     def _classify_units(self):
-        """([ours], [(path, kind, reason)]) for the units still there.
-
-        kind 'other' means the unit runs another program, so it's from
-        another install."""
+        """([ours], [(path, kind, reason)]) for the units still there."""
         service = self._unit_problem(self._service)
         ours, others = [], []
         if os.path.lexists(self._socket):
@@ -441,24 +399,15 @@ class LinuxInstall:
         return None
 
     def _is_kept_copy(self, program):
-        """Whether program is the copy a cut-short install or rollback left
-        under a temp root, in a folder only root can change.
-
-        For example, after a second Ctrl-C during the rollback,
-        credsd.service still runs
-        /tmp/tmpab12cd34/release/credsd-linux-x64-tpm/credsd. That's this
-        install's, so uninstall removes the units and the folder. A path
-        someone else could have made there isn't, and is refused.
-        """
+        """Whether program is a copy a cut-short install left under a temp root."""
         for temp_root in self._temp_roots():
             relative = os.path.relpath(os.path.normpath(program), temp_root)
             if relative.startswith('..') or not fnmatch.fnmatchcase(
                 relative, _KEPT_COPY_PATTERN
             ):
                 continue
-            # From the program up to our tmpXXXX folder: /tmp itself is
-            # writable by everyone, but sticky, so only its owner can
-            # rename that folder.
+            # Checked up to our tmpXXXX folder: /tmp is sticky, so only its
+            # owner can rename that.
             kept = os.path.join(temp_root, relative.split(os.sep)[0])
             return self._root_only_problem(program, root=kept) is None
         return False
@@ -469,8 +418,7 @@ class LinuxInstall:
         return [self.host.path(root.lstrip('/')) for root in LINUX_TEMP_ROOTS]
 
     def _remove_kept_copies(self):
-        """Remove the temp folders whose copy units ran, now that they're
-        gone."""
+        """Remove the temp folders whose copy units ran."""
         left = []
         for program in sorted(self._kept_copies):
             for temp_root in self._temp_roots():
@@ -549,27 +497,15 @@ class LinuxInstall:
         return []
 
     def before_download(self):
-        # Before anything is downloaded. aws-credential-daemon's own
-        # installer checks the rest of what it needs from the machine.
+        # Before anything is downloaded.
         self.linux_arch()
         self._refuse_linked_folders('nothing was downloaded')
         self._temp_root = self.host.linux_temp_root()
-        # Its signature check needs gpg. Checked here, so a machine without
-        # it is refused before the download and before install says it
-        # starts: for example, a minimal container image with no gnupg.
+        # The signature check needs gpg: refuse before the download.
         find_gpg()
 
     def _refuse_linked_folders(self, outcome):
-        """Refuse a /usr/local (or /usr, or /usr/local/libexec) that's a
-        symbolic link, before anything happens.
-
-        For example, on rpm-ostree systems (Fedora Silverblue, CoreOS)
-        /usr/local links to /var/usrlocal. credsd's installer writes the
-        real path into its unit, ExecStart=/var/usrlocal/libexec/credsd/
-        credsd, so the check that the service runs the staged copy at
-        /usr/local/libexec/credsd/credsd would fail after a good install
-        and roll it back. Refusing up front says why before the download.
-        """
+        """Refuse a symbolic-link /usr, /usr/local or libexec, as on rpm-ostree."""
         for relative in _STAGED_FOLDERS:
             if os.path.islink(self.host.path(relative)):
                 message = (
@@ -583,22 +519,19 @@ class LinuxInstall:
                     and os.path.isfile(staged)
                     and self._root_only_problem(staged) is None
                 ):
-                    # Its own uninstaller works there, and only root can
-                    # have put it there.
+                    # Its own uninstaller works there.
                     shown = shlex.quote(strip_control_characters(staged))
                     message += f' Uninstall it with: sudo {shown} uninstall'
                 raise ConfigurationError(message)
 
     def reinstall_note(self):
-        """What install says about an install that's already here, once
-        the release is known to install."""
+        """What install says about an install that's already here."""
         service = os.path.join(self.host.root, _LINUX_UNITS[0])
         other = None
         if os.path.lexists(service) and self._staging_problem() is not None:
             other = self._service_program()
         if other is not None:
-            # A service set up some other way, such as from source. credsd's
-            # installer rewrites the units, so say what changes.
+            # A service set up some other way: credsd's installer rewrites it.
             other = strip_control_characters(other)
             return (
                 f'{CREDENTIAL_DAEMON_PRODUCT}\'s service runs {other}, not the '
@@ -613,9 +546,7 @@ class LinuxInstall:
         return ''
 
     def installed_version(self):
-        """The installed staged copy's version, or None if there's none, it
-        can't be shown to be root's, or it doesn't say. It runs as root, so
-        it runs only once only root could have written it."""
+        """The staged copy's version, or None; runs it only if root alone owns it."""
         if not os.path.lexists(self._credential_daemon):
             return None
         if self._root_only_problem(self._credential_daemon) is not None:
@@ -638,9 +569,7 @@ class LinuxInstall:
         )
 
     def _service_program(self, exec_start_only=False):
-        """The first program credsd.service runs that isn't the staged
-        copy, from its unit file (its ExecStart lines only, with
-        ``exec_start_only``), or None."""
+        """The first program credsd.service runs that isn't the staged copy."""
         service = os.path.join(self.host.root, _LINUX_UNITS[0])
         staged = '/' + _LINUX_STAGED_CREDENTIAL_DAEMON
         try:
@@ -661,23 +590,15 @@ class LinuxInstall:
         return None
 
     def install(self, source, release):
-        """Install the system service as root: download, check the signature,
-        run aws-credential-daemon's installer, and check the service runs its
-        staged copy. Returns the exit code."""
+        """Install the system service as root; returns the exit code."""
         self._source = source
-        # aws-credential-daemon stages its own copy only when the program
-        # it's run from could be replaced by someone other than root, and
-        # /tmp can be. Under a root-only TMPDIR it would skip staging and
-        # its service would run our copy, which is deleted below. The
-        # directory itself is new, 0700 and the caller's (root's).
+        # Under a root-only TMPDIR credsd wouldn't stage, and its service
+        # would run our copy, which is deleted below.
         tmp = tempfile.mkdtemp(
             dir=self._temp_root or self.host.linux_temp_root()
         )
-        # A unit the installer wrote may run our copy. Once the directory
-        # is removed, anyone can recreate its path in /tmp, and that unit
-        # would run their program. So from the install on, the directory
-        # stays unless a check shows no unit runs from it: an interrupted
-        # install or rollback keeps it.
+        # A unit may run our copy, and anyone could recreate its path once the
+        # directory is gone: keep it unless no unit runs from it.
         self._keep_temp_dir = False
         self._kept_temp_dir_reported = False
         self._rolling_back = False
@@ -685,21 +606,16 @@ class LinuxInstall:
             credential_daemon = self._download_linux(release, tmp)
             self._had_staged_install = self._runs_staged_copy()
             self._keep_temp_dir = True
-            # aws-credential-daemon's own installer creates its
-            # account, units and socket.
             try:
                 self.host.run_installer([credential_daemon, 'install'])
             except (Exception, KeyboardInterrupt) as e:
-                # On a reinstall aws-credential-daemon doesn't undo a
-                # half-done install, so a rewritten credsd.service can be
-                # left enabled and running our copy.
+                # A reinstall isn't undone by credsd, so credsd.service can
+                # be left running our copy.
                 self._roll_back_failed_install(credential_daemon, e, tmp)
                 raise
             # Check while our copy still exists.
             problem = self._staging_problem()
             if problem is not None:
-                # Nothing is installed after the rollback, so it exits
-                # like any other install that fails (253).
                 raise ConfigurationError(
                     self._roll_back_linux(
                         credential_daemon, problem, tmp
@@ -746,8 +662,7 @@ class LinuxInstall:
         )
 
     def _root_only_problem(self, path, root=None):
-        """host.root_only_problem with this host's install root and trusted
-        owner and groups."""
+        """host.root_only_problem with this host's root and trusted ids."""
         return root_only_problem(
             path,
             root=self.host.root if root is None else root,
@@ -797,16 +712,9 @@ class LinuxInstall:
         return self._release_program(extracted, release)
 
     def _release_program(self, extracted, release):
-        """The archive's credsd, checked to be the release it was
-        downloaded as.
-
-        The signature covers the archive's bytes only, not its name or
-        tag, so any archive the key ever signed would pass. What the signed
-        bytes say is checked instead: the folder they unpack to, and what
-        credsd itself reports. For example, v0.1.0's al2023 build uploaded
-        as credsd-linux-x64-tpm.tar.gz under v9.9.9 unpacks to
-        credsd-al2023-x64-tpm/ and reports 0.1.0, so it's refused.
-        """
+        """The archive's credsd, checked to be the release it was downloaded as."""
+        # The signature covers only the archive's bytes, so check the folder it
+        # unpacks to and the version credsd reports.
         folder = linux_asset_name(self.linux_arch())[: -len('.tar.gz')]
         program = os.path.join(extracted, folder, 'credsd')
         try:
@@ -820,7 +728,6 @@ class LinuxInstall:
                 'installed.'
             )
         os.chmod(program, 0o755)
-        # A signature-checked program, run as root from our 0700 folder.
         output = self._release_version_output(program)
         version, backends = credential_daemon_version(output)
         if version is None:
@@ -842,10 +749,7 @@ class LinuxInstall:
         return program
 
     def _release_version_output(self, program):
-        """What the downloaded program's ``--version`` printed. Raises, with its exit code and error
-        output, if it couldn't run or failed: for example, without
-        tpm2-tss the TPM build can't load libtss2-esys.so.0 and exits 127,
-        which isn't a release that says another version."""
+        """What the downloaded program's ``--version`` printed; raises if it failed."""
         not_run = f'Couldn\'t run the downloaded {CREDENTIAL_DAEMON_PRODUCT}'
         try:
             result = self._run_version(program)
@@ -876,14 +780,7 @@ class LinuxInstall:
         return result.stdout
 
     def _roll_back_failed_install(self, credential_daemon, error, tmp):
-        """Roll back a failed install if credsd.service runs our copy.
-
-        Raises a ConfigurationError that adds the rollback's report to
-        the installer's error. With no credsd.service, or one that runs
-        the staged copy, there is nothing to roll back: the report lists
-        what the installer left, if anything, and the caller re-raises a
-        non-ConfigurationError.
-        """
+        """Roll back a failed install if credsd.service runs our copy."""
         service = os.path.join(self.host.root, _LINUX_UNITS[0])
         problem = None
         if os.path.lexists(service):
@@ -891,8 +788,7 @@ class LinuxInstall:
         if problem is not None:
             report = self._roll_back_linux(credential_daemon, problem, tmp)
         else:
-            # No service, or one that runs the staged copy: nothing runs
-            # ours.
+            # Nothing runs our copy.
             self._keep_temp_dir = False
             report = self._installer_leftovers()
         if not report:
@@ -902,8 +798,7 @@ class LinuxInstall:
         uni_print(report, sys.stderr)
 
     def _installer_leftovers(self):
-        """What a failed install left in place (its staged copy and
-        units), with the command that removes it, or '' if nothing."""
+        """What a failed install left, with the command that removes it, or ''."""
         staged = os.path.join(self.host.root, _LINUX_STAGED_CREDENTIAL_DAEMON)
         staging = os.path.join(os.path.dirname(staged), _LINUX_STAGING)
         units = [os.path.join(self.host.root, unit) for unit in _LINUX_UNITS]
@@ -913,8 +808,7 @@ class LinuxInstall:
         if not left:
             return ''
         if self._had_staged_install and self._runs_staged_copy():
-            # A failed reinstall over an earlier install, whose service still
-            # runs the staged copy. Uninstalling would remove that install.
+            # A failed reinstall: uninstalling would remove the earlier install.
             return (
                 f'The earlier install of {CREDENTIAL_DAEMON_PRODUCT} is still '
                 f'there: its service runs /{_LINUX_STAGED_CREDENTIAL_DAEMON}.\n'
@@ -933,15 +827,10 @@ class LinuxInstall:
         return os.path.lexists(service) and self._staging_problem() is None
 
     def _roll_back_linux(self, credential_daemon, problem, tmp):
-        """Undo an install whose service doesn't run the staged copy.
-
-        Runs before our temp directory, tmp, is removed. The units are
-        disabled first, socket first, so nothing can start the service
-        while aws-credential-daemon's own uninstaller (our temp copy)
-        removes them.
-        Prints why first, so an interrupted rollback still says it. Returns
-        the rest of the message. If units are left, tmp is kept.
-        """
+        """Undo an install whose service doesn't run the staged copy."""
+        # Units are disabled first, socket first, so nothing starts the service
+        # while our copy's uninstaller removes them. Why is printed first, so
+        # an interrupted rollback still says it.
         uni_print(
             f'{CREDENTIAL_DAEMON_PRODUCT}\'s installer didn\'t '
             'set up its service as '
@@ -974,24 +863,17 @@ class LinuxInstall:
                 f'Its uninstaller keeps its system account, /var/lib/credsd '
                 f'and /var/log/credsd.\n'
             )
-        # A unit left may still run our copy, so its folder stays (the
-        # caller set _keep_temp_dir), owned by root, until the unit is gone.
+        # A unit left may still run our copy, so its folder stays.
         lines = ['The CLI couldn\'t undo the install. Still there:\n']
         lines.extend(f'  {what}\n' for what in left)
         lines.extend(f'  ({error})\n' for error in errors)
-        # The rollback ran to its end, so it isn't reported as interrupted.
         self._rolling_back = False
         lines.append(self._kept_temp_dir_report(tmp))
         self._kept_temp_dir_reported = True
         return ''.join(lines)
 
     def _kept_temp_dir_report(self, tmp):
-        """What's left, and the commands that remove it.
-
-        The units are named whenever credsd.service doesn't run the staged
-        copy, wherever it runs from. The warning about tmp is added when its
-        Exec lines may run a program in tmp, or it can't be read.
-        """
+        """What's left, and the commands that remove it."""
         service, socket = (
             os.path.join(self.host.root, unit) for unit in _LINUX_UNITS
         )
@@ -1005,10 +887,8 @@ class LinuxInstall:
                 path for path in (socket, service) if os.path.lexists(path)
             ]
         if self._rolling_back and units:
-            # For example, a Ctrl-C after `systemctl disable --now`: the
-            # units are stopped and disabled, but still on disk. Uninstall
-            # removes them (and the folder, if they run our copy from it),
-            # so it's the one command given.
+            # Units stopped but still on disk: uninstall removes them and the
+            # folder, so it's the one command given.
             return (
                 'The rollback was interrupted. '
                 f'{_LINUX_SOCKET} and {_LINUX_SERVICE} may be stopped and '
@@ -1043,12 +923,8 @@ class LinuxInstall:
         return ''.join(lines)
 
     def _runs_from(self, service, tmp):
-        """Whether service's Exec lines may run a program in tmp.
-
-        Any mention of tmp's own name counts, so that a path spelled another
-        way (``/tmp//tmpX``) or a shell's command line (``sh -c "..."``)
-        does too.
-        """
+        """Whether service's Exec lines may run a program in tmp."""
+        # Any mention of tmp's name counts, so other spellings and shell lines do.
         try:
             with open(service, 'rb') as f:
                 data = f.read(_MAX_UNIT_BYTES + 1)
@@ -1063,8 +939,7 @@ class LinuxInstall:
         )
 
     def _linux_units_left(self, systemctl, names):
-        """What of aws-credential-daemon's units is still enabled, running or
-        on disk."""
+        """What of the units is still enabled, running or on disk."""
         left = []
         for name, state in zip(
             names, self._linux_unit_states(systemctl, names)
@@ -1091,12 +966,7 @@ class LinuxInstall:
         return left
 
     def _linux_unit_states(self, systemctl, names):
-        """systemctl show's properties for each unit, or None if unknown.
-
-        Unlike is-enabled, which prints nothing for a missing unit and
-        stops there, show prints one block per unit, in argument order,
-        with LoadState=not-found for a missing one.
-        """
+        """systemctl show's properties for each unit, or None if unknown."""
         unknown = [None] * len(names)
         try:
             result = self.host.run(
@@ -1121,21 +991,10 @@ class LinuxInstall:
         return states
 
     def _staging_problem(self):
-        """Why credsd.service doesn't run the staged copy, or None.
-
-        systemd is asked what it will run, so a drop-in's ExecStart counts:
-        for example, an override.conf with ``ExecStart=/bin/true`` fails
-        this check though the unit file itself runs the staged copy. Paths
-        are compared by their real path, so a staged copy reached through
-        another spelling of the same path passes (a /usr/local that's a
-        link is refused before this runs). If systemctl's answer can't be
-        read, the unit file's text is checked instead.
-        """
+        """Why credsd.service doesn't run the staged copy, or None."""
         service = os.path.join(self.host.root, _LINUX_UNITS[0])
-        # The unit file on disk too: systemd's view is out of date until a
-        # daemon-reload, so a unit an interrupted installer rewrote to run
-        # our temp copy would still show the staged copy, and our folder,
-        # which anyone can recreate in /tmp, would be deleted.
+        # The file on disk too: systemd's view lags until a daemon-reload, so
+        # a unit rewritten to run our copy could still show the staged one.
         problem = _service_staging_problem(service)
         if problem is not None:
             return problem
@@ -1180,8 +1039,7 @@ class LinuxInstall:
         return None
 
     def _shown_service_properties(self):
-        """systemctl show's Exec*, DropInPaths and FragmentPath for
-        credsd.service, or None if they can't be read."""
+        """systemctl show's Exec*, DropInPaths and FragmentPath, or None."""
         try:
             result = self.host.run(
                 [
@@ -1207,8 +1065,7 @@ class LinuxInstall:
         return shown
 
     def _drop_in_problem(self, drop_in):
-        """Why a drop-in of credsd.service may change what it runs, or
-        None: it must be root's alone and have no Exec line."""
+        """Why a drop-in may change what credsd.service runs, or None."""
         shown = strip_control_characters(drop_in)
         problem = self._root_only_problem(drop_in)
         if problem is not None:

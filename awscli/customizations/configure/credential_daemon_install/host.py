@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""What ``install``, ``uninstall`` and ``link`` share: the host they run on,
-and its test seams."""
+"""The host ``install``, ``uninstall`` and ``link`` run on, and its seams."""
 
 import math
 import os
@@ -42,27 +41,20 @@ from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 from awscli.utils import is_stdin_a_tty
 
-# Linux's ST_NOEXEC (mount flag "noexec"). Python defines os.ST_NOEXEC only
-# on Linux, so reading it directly raises AttributeError on macOS. 8 is the
-# value in <sys/statvfs.h> on Linux; only the Linux install path reads it.
+# os.ST_NOEXEC exists only on Linux; 8 is its value there.
 ST_NOEXEC = getattr(os, 'ST_NOEXEC', 8)
 
-# How long install waits for the installed daemon to answer system/health.
 _SOCKET_WAIT_SECONDS = 30
 
 
 _HEALTH_POLL_SECONDS = 0.5
 
 
-# The longest one system/health call may take while install waits.
 _HEALTH_CALL_SECONDS = 5
 
 
-# Where the Linux install downloads and runs aws-credential-daemon's installer
-# from: the first of these that isn't mounted noexec. aws-credential-daemon
-# stages its own root-owned copy only when the program it's run from could be
-# replaced by someone other than root, so the folder must be sticky and
-# writable by everyone, as /tmp and /var/tmp are.
+# Where the Linux install runs the installer from: the first not mounted
+# noexec. The folder must be sticky and world-writable, as these are.
 LINUX_TEMP_ROOTS = ('/tmp', '/var/tmp')
 
 
@@ -79,23 +71,12 @@ class _HealthClient(CredentialDaemonClient):
 
 
 def check_daemon_health(path, timeout):
-    """Send ``system/health``, which needs no authorization, to the socket
-    at ``path``, with the checks a command that sends secrets runs.
-
-    Unlike a bare connect, it shows the daemon itself answers, not only
-    that systemd or launchd holds its socket, and the daemon doesn't log
-    a peer that closed before it could be read. Returns the reply, such
-    as ``{'protocol': 1, 'version': '0.2.0'}``; raises what a call would.
-    """
+    """Send ``system/health`` to ``path`` with a secret-sending command's checks."""
     return _HealthClient(socket_path=path, timeout=timeout).health()
 
 
 def _not_answering(error):
-    """Whether a system/health error means the daemon isn't answering yet,
-    so install waits on: nothing listens, the call timed out, or the
-    connection closed or sent something unreadable (a service that's
-    starting, or crashing). A socket that fails its checks is answering:
-    waiting won't fix it."""
+    """Whether a system/health error means the daemon isn't answering yet."""
     if isinstance(error, CredentialDaemonUntrustedSocketError):
         return False
     return isinstance(
@@ -104,19 +85,9 @@ def _not_answering(error):
 
 
 def wait_until_running(host, target, install, version):
-    """Wait, up to ``host.socket_wait`` seconds, for the installed daemon,
-    the release at ``version``, to answer system/health on ``target``.
-    Raises a ConfigurationError (253), with the remedy, if it doesn't.
-
-    The installers can exit 0 for a daemon that never runs: for example,
-    without a tss group credsd.service crash-loops on the TPM, and a macOS
-    package whose LaunchAgent couldn't be registered only logs it. An
-    answer counts only from protocol 1 and the release's version: credsd's
-    installer restarts the service only on a best-effort basis, so after an
-    upgrade the old daemon can be the one that answers. An error that isn't
-    "not answering" (such as a socket that fails its checks) ends the wait,
-    and the link's check reports it.
-    """
+    """Wait for ``version`` to answer system/health on ``target``, else raise."""
+    # An answer counts only from protocol 1 and this version: the installer's
+    # restart is best-effort, so after an upgrade the old daemon can answer.
     deadline = host.clock() + host.socket_wait
     error = None
     # The last reply that wasn't the release, if the last try got one.
@@ -124,10 +95,8 @@ def wait_until_running(host, target, install, version):
     while True:
         remaining = max(deadline - host.clock(), 0)
         try:
-            # Whole seconds, rounded up: the client's timeout error repeats
-            # this number in the "isn't running" message, so a fraction
-            # would print as 2.474012944032438. The last try still gets a
-            # second: a timeout of 0 would fail before connecting.
+            # Whole seconds, rounded up, so the error shows no fraction; at
+            # least 1, since 0 would fail before connecting.
             timeout = min(_HEALTH_CALL_SECONDS, math.ceil(remaining)) or 1
             reply = host.health(target, timeout=timeout)
         except CredentialDaemonError as e:
@@ -146,7 +115,6 @@ def wait_until_running(host, target, install, version):
     shown = strip_control_characters(target)
     expected = f'{CREDENTIAL_DAEMON_PRODUCT} {format_version(version)}'
     if answered is not _NO_REPLY:
-        # A daemon runs, but not the release just installed.
         raise ConfigurationError(
             f'{expected} was installed, but for {host.socket_wait} seconds '
             f'{shown} answered as {_shown_reply(answered)}.\n'
@@ -163,8 +131,7 @@ _NO_REPLY = object()
 
 
 def _is_release(reply, version):
-    """Whether a system/health reply is from the release just installed:
-    protocol 1 and ``version``."""
+    """Whether a system/health reply is from the release just installed."""
     if not isinstance(reply, dict):
         return False
     answered = reply.get('version')
@@ -227,9 +194,8 @@ def _not_running_remedy(host, install):
             f'gui/{os.getuid()}/com.amazon.aws.credsd.daemon\n'
             f'Once it answers, run: {LINK_COMMAND}'
         )
-    # credsd.service's unit is written at install, so a fix (such as
-    # adding the tss group) takes effect only when install runs again,
-    # which links too.
+    # The unit is written at install, so a fix (such as the tss group) takes
+    # effect only when install runs again.
     return (
         'Fix what journalctl -u credsd or sudo tail '
         '/var/log/credsd/credsd.log shows, then run again:\n'
@@ -237,12 +203,8 @@ def _not_running_remedy(host, install):
     )
 
 
-# The environment of every program install, uninstall and link run on Linux,
-# where they run as root. Nothing comes from the caller's environment: under
-# sudo -E, for example, CREDSD_DATA_DIR would point credsd's installer at the
-# user's folder, LD_LIBRARY_PATH (set by the official installer's bundled
-# Python) would load the CLI's own copies of libz into gpg and systemctl, and
-# a PATH of the user's could put another program first.
+# Linux children run as root with nothing from the caller's environment: sudo
+# -E could pass CREDSD_DATA_DIR, LD_LIBRARY_PATH or a user PATH.
 _LINUX_CHILD_PATH = '/usr/sbin:/usr/bin:/sbin:/bin'
 
 
@@ -268,8 +230,7 @@ def _not_run(command, error):
 
 
 def error_detail(e):
-    """A failed command's error output, without escape sequences: its
-    stderr, else its stdout, else its exit code."""
+    """A failed command's stderr, else stdout, else exit code, printable."""
     for detail in (
         getattr(e, 'stderr', None),
         getattr(e, 'stdout', None),
@@ -285,40 +246,33 @@ def error_detail(e):
 
 
 def _passwd_entry(name):
-    """``pwd.getpwnam(name)``. ``pwd`` is imported here, not at the top,
-    because it doesn't exist on Windows, and the CLI imports this module
-    for every ``aws configure`` command."""
+    """``pwd.getpwnam(name)``, imported here as ``pwd`` is missing on Windows."""
     import pwd
 
     return pwd.getpwnam(name)
 
 
 def root_passwd_home():
-    """Root's home folder from its passwd entry. See ``_passwd_entry``."""
+    """Root's home folder from its passwd entry."""
     import pwd
 
     return pwd.getpwuid(0).pw_dir
 
 
 def refuse_platform_or_user(command, host):
-    """Install and uninstall run only on Linux and macOS: as root on Linux,
-    and never as root on macOS. Raises the refusal before anything is
-    downloaded, asked or changed."""
+    """Refuse an unsupported platform or user before anything happens."""
     if host.system not in ('linux', 'darwin'):
         raise ConfigurationError(
             f'{CREDENTIAL_DAEMON_PRODUCT} doesn\'t run on this platform.'
         )
     is_root = host.runs_as_root()
     if host.system == 'darwin' and is_root:
-        # aws-credential-daemon's signed .pkg installs only for one user (its
-        # system service exists only for builds from source). Under sudo, ~
-        # can still be the user's home, so the per-user `credsd`, a file the
-        # user can change, would run as root.
+        # The signed .pkg installs for one user; under sudo, ~ can be the
+        # user's, so their changeable `credsd` would run as root.
         raise ConfigurationError(_macos_root_refusal(command))
     if host.system == 'linux' and not is_root:
-        # The CLI never runs itself as root: the customer runs sudo, as
-        # with aws update on a system install. A self-run sudo would run
-        # an aws, and a Python, that the user may be able to change.
+        # The CLI never runs itself as root: a self-run sudo would run an aws
+        # the user may be able to change.
         if command == 'install':
             needs_root = (
                 f'Installing {CREDENTIAL_DAEMON_PRODUCT} as a system service '
@@ -335,15 +289,11 @@ def refuse_platform_or_user(command, host):
 
 
 def sudo_command(subcommand):
-    """The command a Linux "needs root" message prints, such as ``sudo aws
-    configure credential-daemon install``. It's always plain ``aws``: the
-    CLI doesn't work out which aws sudo would run (root's PATH, a venv,
-    the official installer's versioned path)."""
+    """The "needs root" command, always plain ``aws``."""
     return f'sudo aws configure credential-daemon {subcommand}'
 
 
-# The proxy hint's command: sudo drops the proxy's settings and the CA
-# bundle (env_reset) unless they're kept.
+# sudo drops the proxy's settings and CA bundle (env_reset) unless kept.
 _PROXY_SUDO_INSTALL = (
     'sudo --preserve-env=HTTPS_PROXY,https_proxy,NO_PROXY,no_proxy,'
     'AWS_CA_BUNDLE aws configure credential-daemon install'
@@ -351,15 +301,7 @@ _PROXY_SUDO_INSTALL = (
 
 
 def root_only_problem(path, root='/', trusted_uid=0, trusted_gids=(0,)):
-    """(kind, checked path, detail) if users other than root could
-    have written path, or None. kind is 'error', 'writable',
-    'symlink' or 'not-regular'.
-
-    Every folder from path's up to ``root`` is checked, not only its
-    own: a user who can rename any of them can swap in another program.
-    None may be a symbolic link, and none may be writable by others, or
-    by a group other than one in ``trusted_gids``.
-    """
+    """(kind, checked path, detail) if non-root could have written path or a parent."""
     try:
         st = os.lstat(path)
     except OSError as e:
@@ -397,8 +339,7 @@ def _temp_root_problem(path):
         st = os.stat(path)
     except OSError:
         return 'missing'
-    # Sticky and writable by everyone, so aws-credential-daemon stages
-    # its root-owned copy (see LINUX_TEMP_ROOTS).
+    # Sticky and world-writable, as LINUX_TEMP_ROOTS requires.
     if not (
         stat.S_ISDIR(st.st_mode)
         and st.st_mode & stat.S_ISVTX
@@ -408,23 +349,18 @@ def _temp_root_problem(path):
     return None
 
 
-# credsd's installer's warning that it staged a root-owned copy of the
-# program it was run from. Install always runs it from a temp folder others
-# can write, so it always stages: the warning would print on every install,
-# though staging is what install wants.
+# credsd's warning that it staged a root-owned copy; install always stages,
+# so it would print every time.
 _STAGING_WARNING = re.compile(
     r'warning: .* can be modified by a non-root user\b', re.IGNORECASE
 )
 
 
-# A warning that tells the user to run credsd's own installer again.
 _NAMES_CREDSD_INSTALL = '`credsd install`'
 
 
 def installer_warnings(stderr):
-    """The installer's ``warning:`` lines, each with its indented
-    continuation lines, without escape sequences and without the staging
-    warning (see _STAGING_WARNING)."""
+    """The installer's ``warning:`` lines and continuations, minus the staging one."""
     kept = []
     keep = False
     for raw in (stderr or '').split('\n'):
@@ -441,13 +377,7 @@ def installer_warnings(stderr):
 
 
 class InstallHost:
-    """The platform, environment and test seams that ``install``,
-    ``uninstall`` and ``link`` share.
-
-    Made with ``InstallHost()`` for a real run. Tests pass the seams they
-    replace: the platform, root, the program runner, the terminal
-    and the clock, the passwd lookup and the linking helpers.
-    """
+    """The platform, environment and test seams the three commands share."""
 
     def __init__(
         self,
@@ -480,21 +410,18 @@ class InstallHost:
         self.http_session = http_session
         self.run = run or self._run
         self.root = root
-        # The folder to run the installer from, instead of the first of
-        # LINUX_TEMP_ROOTS that works (tests).
+        # Overrides LINUX_TEMP_ROOTS (tests).
         self.temp_root = temp_root
         self.home = home
         self.trusted_uid = trusted_uid
-        # Groups that may write a folder on the way to a program run as
-        # root: gid 0 only.
+        # Groups that may write a folder on the way to a root program.
         if trusted_gids is None:
             trusted_gids = (0,)
         self.trusted_gids = frozenset(trusted_gids)
         self.environ = os.environ if environ is None else environ
         self.is_tty = is_tty or is_stdin_a_tty
         self.root_home = root_home
-        # The socket to link to, instead of aws-credential-daemon's own
-        # (tests).
+        # Overrides aws-credential-daemon's own socket (tests).
         self.own_socket = own_socket
         self.socket_wait = socket_wait
         self.sleep = sleep or time.sleep
@@ -512,15 +439,7 @@ class InstallHost:
         )
 
     def child_environ(self):
-        """The environment of the programs install, uninstall and link run.
-
-        On Linux they run as root, so it's fixed: a PATH of system folders
-        only, the C locale, and root's home from its passwd entry, and
-        nothing from the caller. For example, sudo -E would otherwise pass
-        on the user's CREDSD_DATA_DIR, RUST_LOG, proxies and the official
-        installer's LD_LIBRARY_PATH. On macOS they run as the user, with
-        the user's environment, less the bundled Python's library path.
-        """
+        """Fixed on Linux, where children run as root; the user's on macOS."""
         if self.system == 'linux':
             return {
                 'PATH': _LINUX_CHILD_PATH,
@@ -530,8 +449,7 @@ class InstallHost:
         return user_child_environ(self.environ)
 
     def proxy_hint(self):
-        """How to keep a proxy's settings and CA bundle under sudo, which
-        drops them (env_reset), for a download that couldn't connect."""
+        """How to keep a proxy's settings and CA bundle under sudo."""
         command = _PROXY_SUDO_INSTALL
         return (
             f'Behind a proxy, keep its settings under sudo:\n  {command}\n'
@@ -560,15 +478,13 @@ class InstallHost:
         return os.path.join(home, relative)
 
     def linux_temp_root(self):
-        """The folder the Linux install runs the installer from. Refuses,
-        before anything is downloaded, if none of them can run programs."""
+        """The folder to run the installer from; refuses if none can run programs."""
         if self.temp_root is not None:
             return self.temp_root
         for path in LINUX_TEMP_ROOTS:
             if _temp_root_problem(path) is None:
                 return path
-        # A noexec /tmp is a common hardening control (CIS). The installer
-        # must run from a folder everyone can write to, so a root-only one
+        # The installer needs a world-writable folder, so a root-only one
         # isn't a fallback.
         roots = ' and '.join(LINUX_TEMP_ROOTS)
         raise ConfigurationError(
@@ -578,8 +494,7 @@ class InstallHost:
         )
 
     def run_installer(self, command):
-        """Run aws-credential-daemon's installer, and print the warnings it
-        gave on success, such as a missing tss group."""
+        """Run aws-credential-daemon's installer and print its warnings."""
         try:
             result = self.run(command)
         except subprocess.CalledProcessError as e:

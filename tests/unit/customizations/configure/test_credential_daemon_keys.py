@@ -117,13 +117,13 @@ def keys_choice(storage, mfa_device=None, profile='ci'):
         where=f'profile "{profile}"',
         own_key=False,
     )
-    mode = StorageContext(
+    context = StorageContext(
         kind=StorageQuestionKind.STATIC_KEYS,
         may_ask=True,
         mfa_device=mfa_device,
     )
     return Choice(
-        StorageDecision(target, mode),
+        StorageDecision(target, context),
         storage,
         StorageDecisionSource.NEW_ANSWER,
     )

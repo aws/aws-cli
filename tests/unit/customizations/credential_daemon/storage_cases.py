@@ -59,7 +59,7 @@ UNTRUSTED = 'untrusted'
 # answers, as a hung credential daemon does.
 NOT_ANSWERING = 'not-answering'
 
-# The command (input C), and its mode.
+# The command (input C), and its context.
 LOGIN = 'aws login'
 # aws login --redirect-port 80: a port the credential daemon refuses.
 LOGIN_PORT_REFUSED = 'aws login --redirect-port 80'

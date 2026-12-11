@@ -277,7 +277,7 @@ def read_target(
     session,
     profile_name,
     environ=None,
-    mode=StorageContext(),
+    context=StorageContext(),
     sso_session=None,
     adds_profile=False,
     session_config=None,
@@ -303,10 +303,12 @@ def read_target(
         )
     profile_name = profile_or_default(profile_name)
     config = profile_config(session, profile_name)
-    section = answer_section(profile_name, config, mode.kind)
+    section = answer_section(profile_name, config, context.kind)
     env_raw, saved_raw, where = raw_setting(session, section, environ)
     # Only an SSO sign-in reads the group.
-    group = sso_group(config) if mode.kind is StorageQuestionKind.SSO else None
+    group = (
+        sso_group(config) if context.kind is StorageQuestionKind.SSO else None
+    )
     sso_key = None
     if is_sso_profile_without_role(config) and not (
         group is not None and 'role_arn' in config
@@ -469,15 +471,15 @@ def decide_profile(
     session,
     profile_name,
     environ=None,
-    mode=StorageContext(),
+    context=StorageContext(),
     sso_session=None,
     **session_facts,
 ):
     """The ``StorageDecision`` for ``profile_name`` or ``sso_session``."""
     target = read_target(
-        session, profile_name, environ, mode, sso_session, **session_facts
+        session, profile_name, environ, context, sso_session, **session_facts
     )
-    return decide(target, mode)
+    return decide(target, context)
 
 
 def credential_daemon_name_in_use(profile_name, loaded_config):

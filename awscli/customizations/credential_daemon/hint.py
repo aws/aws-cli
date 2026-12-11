@@ -78,7 +78,9 @@ def print_keys_install_hint(session, profile_name, path, choice=None):
                 decide_profile(
                     session,
                     profile_name,
-                    mode=StorageContext(kind=StorageQuestionKind.STATIC_KEYS),
+                    context=StorageContext(
+                        kind=StorageQuestionKind.STATIC_KEYS
+                    ),
                 )
             )
         if (

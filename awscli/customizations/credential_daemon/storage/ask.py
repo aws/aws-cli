@@ -57,7 +57,7 @@ class Choice:
 
     @property
     def kind(self):
-        return self.decision.mode.kind
+        return self.decision.context.kind
 
 
 def _in_a_terminal():
@@ -84,7 +84,7 @@ class CredentialStorage:
         self._sso_without_role_printed = False
 
     def decision_for(
-        self, profile_name, mode, sso_session=None, **session_facts
+        self, profile_name, context, sso_session=None, **session_facts
     ):
         """The decision for ``profile_name``, made without asking."""
         return raise_if_refused(
@@ -92,7 +92,7 @@ class CredentialStorage:
                 self._session,
                 profile_name,
                 self._environ,
-                mode,
+                context,
                 sso_session,
                 **session_facts,
             )
@@ -108,7 +108,7 @@ class CredentialStorage:
                 self._print_notes()
             return choice
         # A command that can't use the daemon for this sign-in doesn't ask.
-        if not decision.mode.may_ask or not self._is_tty():
+        if not decision.context.may_ask or not self._is_tty():
             return Choice(
                 decision,
                 CredentialLocation.FILE,

@@ -90,26 +90,28 @@ SECTION_TEXTS = {
 
 def question(decision, credentials_file):
     """The storage question for ``decision``'s kind of credentials."""
-    kind = decision.mode.kind
+    kind = decision.context.kind
     if kind is StorageQuestionKind.SSO:
         return _sso_question(decision)
     if kind is StorageQuestionKind.STATIC_KEYS:
         removal_line = ''
-        if decision.mode.replaces_file_keys:
+        if decision.context.replaces_file_keys:
             # The one question says what a yes removes, so there's no second prompt.
             removal_line = (
                 'The keys for this profile in '
-                f'{_shown(decision.mode.replaces_file_keys)} will be '
+                f'{_shown(decision.context.replaces_file_keys)} will be '
                 'removed.\n'
             )
-            if decision.mode.source_users:
+            if decision.context.source_users:
                 # Named after the removal, so those profiles are known to keep working.
                 removal_line += (
-                    _source_users_line(decision.mode.source_users, will=True)
+                    _source_users_line(
+                        decision.context.source_users, will=True
+                    )
                     + '\n'
                 )
         mfa_line = ''
-        if decision.mode.mfa_device:
+        if decision.context.mfa_device:
             # The daemon serves only MFA sessions for keys with a device.
             mfa_line = mfa_login_line('This profile has an MFA device', 'it')
         return _QUESTIONS[kind].format(
@@ -331,7 +333,7 @@ def storage_line(choice, in_terminal, socket_present, before_sign_in=False):
         return _keys_stored_line(
             f'Stored in the {CREDENTIAL_DAEMON}',
             choice.profile,
-            choice.decision.mode.mfa_device,
+            choice.decision.context.mfa_device,
         )
     if choice.storage is CredentialLocation.DAEMON:
         return f'Credentials are stored in the {CREDENTIAL_DAEMON}.'

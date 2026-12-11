@@ -93,14 +93,14 @@ NEW = facts()
 
 
 def decide(facts, typed, decision_of, **kwargs):
-    # As the commands run them: keys_mode, the decision for its mode (if
+    # As the commands run them: keys_context, the decision for its context (if
     # any), then keys_action with that choice.
-    mode = actions.keys_mode(facts, typed, **kwargs)
-    choice = None if mode is None else decision_of(mode)
+    context = actions.keys_context(facts, typed, **kwargs)
+    choice = None if context is None else decision_of(context)
     return actions.keys_action(facts, typed, choice, **kwargs)
 
 
-# A decision_of that gives storage and keeps each mode.
+# A decision_of that gives storage and keeps each context.
 class DecisionOf:
     def __init__(
         self,
@@ -109,14 +109,14 @@ class DecisionOf:
     ):
         self._storage = storage
         self._source = source
-        self.modes = []
+        self.contexts = []
 
-    def __call__(self, mode):
-        self.modes.append(mode)
+    def __call__(self, context):
+        self.contexts.append(context)
         return SimpleNamespace(storage=self._storage, source=self._source)
 
 
-def keys_mode(device=None, replaces=None, source_users=()):
+def keys_context(device=None, replaces=None, source_users=()):
     return StorageContext(
         kind=StorageQuestionKind.STATIC_KEYS,
         may_ask=True,
@@ -135,7 +135,7 @@ class TestNothingTyped:
             decision_of,
         )
         assert action == Upstream()
-        assert decision_of.modes == []
+        assert decision_of.contexts == []
 
 
 class TestBrokenDaemonSetting:
@@ -149,7 +149,7 @@ class TestBrokenDaemonSetting:
         assert action.code is KeysErrorCode.BROKEN_DAEMON_SETTING
         (message,) = action.args
         assert 'my keys' in message
-        assert decision_of.modes == []
+        assert decision_of.contexts == []
 
     def test_a_pointer_next_to_role_arn_refuses(self):
         action = decide(
@@ -179,7 +179,7 @@ class TestOtherSource:
         decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(facts(config), typed, decision_of)
         assert action == Upstream()
-        assert decision_of.modes == []
+        assert decision_of.contexts == []
 
     def test_another_source_in_the_credentials_file_too(self):
         decision_of = DecisionOf(CredentialLocation.DAEMON)
@@ -187,14 +187,14 @@ class TestOtherSource:
             facts({}, {'credential_process': '/bin/creds'}), PAIR, decision_of
         )
         assert action == Upstream()
-        assert decision_of.modes == []
+        assert decision_of.contexts == []
 
     def test_an_sso_profile_without_a_role_isnt_another_source(self):
         # Tools use its keys in the files, so the storage decides.
         decision_of = DecisionOf(CredentialLocation.FILE)
         action = decide(facts({'sso_session': 'acme'}), PAIR, decision_of)
         assert action == Upstream()
-        assert len(decision_of.modes) == 1
+        assert len(decision_of.contexts) == 1
 
 
 class TestTwoSections:
@@ -206,7 +206,7 @@ class TestTwoSections:
             decision_of,
         )
         assert action == Upstream()
-        assert decision_of.modes == []
+        assert decision_of.contexts == []
 
 
 class TestValidDaemonSetting:
@@ -221,7 +221,7 @@ class TestValidDaemonSetting:
         )
         assert action == ToFiles('keys.ci')
         assert names.row_reads == 0
-        assert decision_of.modes == [
+        assert decision_of.contexts == [
             StorageContext(kind=StorageQuestionKind.STATIC_KEYS)
         ]
 
@@ -346,27 +346,27 @@ class TestValidDaemonSetting:
             decision_of,
         )
         assert action == Upstream()
-        assert len(decision_of.modes) == 1
+        assert len(decision_of.contexts) == 1
 
 
 class TestPair:
     def test_a_pair_asks_with_no_removal_for_a_new_profile(self):
         decision_of = DecisionOf(CredentialLocation.FILE)
         assert decide(NEW, PAIR, decision_of) == Upstream()
-        assert decision_of.modes == [keys_mode()]
+        assert decision_of.contexts == [keys_context()]
 
     def test_the_question_names_the_keys_a_yes_removes(self):
         decision_of = DecisionOf(CredentialLocation.FILE)
         decide(facts({}, OLD_PAIR), PAIR, decision_of)
-        assert decision_of.modes == [
-            keys_mode(replaces='~/.aws/credentials [ci]')
+        assert decision_of.contexts == [
+            keys_context(replaces='~/.aws/credentials [ci]')
         ]
 
     def test_the_question_names_the_profiles_that_use_them_too(self):
         decision_of = DecisionOf(CredentialLocation.FILE)
         decide(facts({}, OLD_PAIR, source_users=('admin',)), PAIR, decision_of)
-        assert decision_of.modes == [
-            keys_mode(
+        assert decision_of.contexts == [
+            keys_context(
                 replaces='~/.aws/credentials [ci]', source_users=('admin',)
             )
         ]
@@ -422,7 +422,7 @@ class TestPair:
         decision_of = DecisionOf(CredentialLocation.DAEMON)
         action = decide(facts(config, credentials), PAIR, decision_of)
         assert action.device == DEVICE
-        assert decision_of.modes[0].mfa_device == DEVICE
+        assert decision_of.contexts[0].mfa_device == DEVICE
 
     @pytest.mark.parametrize('device', ['', {'a': 'b'}])
     def test_a_device_that_names_none_is_none(self, device):
@@ -488,7 +488,7 @@ class TestTemporary:
         assert action == KeepFiles(
             (KeysNote.TEMPORARY_IN_FILES, ('~/.aws/credentials',))
         )
-        assert decision_of.modes == [
+        assert decision_of.contexts == [
             StorageContext(kind=StorageQuestionKind.STATIC_KEYS)
         ]
 
@@ -512,7 +512,7 @@ class TestOneKey:
             ),
             key_id='AKIAOLD',
         )
-        assert decision_of.modes == [
+        assert decision_of.contexts == [
             StorageContext(kind=StorageQuestionKind.STATIC_KEYS)
         ]
 
@@ -524,7 +524,7 @@ class TestOneKey:
             decision_of,
         )
         assert (action.key_id, action.device) == ('AKIAOLD', DEVICE)
-        assert decision_of.modes == [
+        assert decision_of.contexts == [
             StorageContext(
                 kind=StorageQuestionKind.STATIC_KEYS, mfa_device=DEVICE
             )
@@ -589,7 +589,7 @@ class TestDefaultKeysInProfileDefault:
         )
         assert action == HIDDEN
         # Not asked: a yes would only be refused.
-        assert [mode.may_ask for mode in decision_of.modes] == [False]
+        assert [context.may_ask for context in decision_of.contexts] == [False]
 
     def test_file_storage_is_upstream(self):
         action = decide(
@@ -607,7 +607,7 @@ class TestDefaultKeysInProfileDefault:
             decision_of,
         )
         assert action == Upstream()
-        assert decision_of.modes == []
+        assert decision_of.contexts == []
 
     def test_temporary_keys_stay_in_files(self):
         action = decide(
@@ -642,7 +642,7 @@ class TestDecisionRefusals:
     @pytest.mark.parametrize('typed', [PAIR, TEMP, ONE_KEY])
     def test_a_refused_decision_raises_through(self, typed):
         # Such as credential_storage = daemn: decision_of raises it.
-        def decision_of(mode):
+        def decision_of(context):
             raise ValueError('refused')
 
         with pytest.raises(ValueError):
@@ -713,7 +713,7 @@ def test_every_combination_hits_one_row(
     assert type(action) is outcome, row
     # Only the outcomes that depend on the storage read it, once.
     reads = 1 if row.startswith('storage') else 0
-    assert len(decision_of.modes) == reads, row
+    assert len(decision_of.contexts) == reads, row
 
 
 def section_facts(profile, section, credentials=None):
@@ -748,7 +748,7 @@ class TestSectionAwsConfigureWouldNotEdit:
             section_facts(profile, section, credentials), PAIR, decision_of
         )
         assert action == Upstream()
-        assert decision_of.modes == []
+        assert decision_of.contexts == []
 
     @pytest.mark.parametrize(
         'profile, section',

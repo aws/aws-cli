@@ -118,12 +118,12 @@ class TestSettingReader:
 
 class TestDecide:
     def test_never_raises_and_keeps_target_and_mode(self):
-        mode = StorageContext(may_ask=True)
+        context = StorageContext(may_ask=True)
         t = target(env_raw='bogus', saved_raw='also bogus')
-        decision = decide(t, mode)
+        decision = decide(t, context)
         assert decision == StorageDecision(
             t,
-            mode,
+            context,
             refusal=StorageRefusal(
                 StorageRefusalCode.INVALID_VALUE,
                 ('bogus', 'AWS_CREDENTIAL_STORAGE'),

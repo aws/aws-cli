@@ -322,19 +322,19 @@ def test_a_token_only_signer_keeps_files(files, value):
         + ACME_SECTION
         + f'credential_storage = {value}\n',
     )
-    for mode, source in (
+    for context, source in (
         (SSO, StorageDecisionSource.TOKEN_READER),
         (SESSION, StorageDecisionSource.SSO_WITHOUT_ROLE),
     ):
-        decision = decide_profile(session, 'ci', {}, mode)
+        decision = decide_profile(session, 'ci', {}, context)
         assert (decision.storage, decision.source) == (
             CredentialLocation.FILE,
             source,
         )
 
 
-@pytest.mark.parametrize('mode', [SESSION, KEYS])
-def test_other_commands_decide_as_before_on_an_sso_profile(files, mode):
+@pytest.mark.parametrize('context', [SESSION, KEYS])
+def test_other_commands_decide_as_before_on_an_sso_profile(files, context):
     session = session_for(
         files,
         config_text(
@@ -342,7 +342,7 @@ def test_other_commands_decide_as_before_on_an_sso_profile(files, mode):
             acme='credential_storage = file\n',
         ),
     )
-    decision = decide_profile(session, 'dev', {}, mode)
+    decision = decide_profile(session, 'dev', {}, context)
     assert (decision.storage, decision.source) == (
         CredentialLocation.DAEMON,
         StorageDecisionSource.PROFILE,
@@ -626,11 +626,11 @@ def test_another_profile_in_the_daemon_decides_for_the_group(files):
         + '[profile prod]\nsso_session = acme\n'
         'sso_account_id = 222222222222\nsso_role_name = Admin\n',
     )
-    for mode, expected in [
+    for context, expected in [
         (SSO, (CredentialLocation.DAEMON, StorageDecisionSource.PROFILE)),
         (SESSION, (None, None)),
     ]:
-        decision = decide_profile(session, 'prod', {}, mode)
+        decision = decide_profile(session, 'prod', {}, context)
         assert (decision.storage, decision.source) == expected
 
 
@@ -915,10 +915,10 @@ def test_extra_scopes(files):
     assert read_target(session, 'dev', {}, SESSION).extra_scopes == ()
 
 
-@pytest.mark.parametrize('mode', [SESSION, KEYS])
-def test_other_commands_ignore_scopes_and_session_profiles(files, mode):
+@pytest.mark.parametrize('context', [SESSION, KEYS])
+def test_other_commands_ignore_scopes_and_session_profiles(files, context):
     session = session_for(files, ADMIN_ON_ACME + ACME_SECTION + SCOPES)
-    decision = decide_profile(session, 'admin', {}, mode)
+    decision = decide_profile(session, 'admin', {}, context)
     assert decision.source not in (
         StorageDecisionSource.SCOPES,
         StorageDecisionSource.NO_SESSION_PROFILES,
@@ -1010,10 +1010,10 @@ def test_a_profile_with_only_a_role_reads_no_token(files):
     )
 
 
-@pytest.mark.parametrize('mode', [SESSION, KEYS])
-def test_other_commands_ignore_token_readers(files, mode):
+@pytest.mark.parametrize('context', [SESSION, KEYS])
+def test_other_commands_ignore_token_readers(files, context):
     session = session_for(files, config_text() + CI_ON_ACME)
-    decision = decide_profile(session, 'dev', {}, mode)
+    decision = decide_profile(session, 'dev', {}, context)
     assert decision.source is not StorageDecisionSource.TOKEN_READER
 
 
@@ -1061,7 +1061,6 @@ def test_profiles_left_on_files(files):
 
 
 class TestAddsProfile:
-
     ROLE_ARN_ONLY = (
         '[profile ra]\nsso_session = acme\n'
         'role_arn = arn:aws:iam::1:role/R\nsource_profile = x\n'
@@ -1206,7 +1205,6 @@ class TestAddsProfile:
 
 
 class TestStartUrlGroup:
-
     URL = 'https://acme.awsapps.com/start'
 
     def test_its_attributes(self):

@@ -61,13 +61,13 @@ class StorageDecision:
     """Where ``target``'s credentials go, or why the command is refused."""
 
     target: StorageTarget
-    mode: StorageContext
+    context: StorageContext
     storage: object = None
     source: object = None
     refusal: object = None
 
 
-def decide(target, mode=StorageContext()):
+def decide(target, context=StorageContext()):
     """The ``StorageDecision`` for ``target``; the first match wins."""
     # The variable is checked first for every profile, so a typo is
     # reported even where it couldn't apply.
@@ -75,19 +75,22 @@ def decide(target, mode=StorageContext()):
     if target.env_raw is not None:
         env = parse_storage(target.env_raw, CREDENTIAL_STORAGE_ENV_VAR)
         if isinstance(env, StorageRefusal):
-            return _refused(target, mode, env)
+            return _refused(target, context, env)
     elif target.saved_raw is not None:
         # A set variable wins, so the setting is read only without one.
         saved = parse_storage(
             target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
         )
-    if mode.kind is StorageQuestionKind.SSO and target.extra_scopes:
+    if context.kind is StorageQuestionKind.SSO and target.extra_scopes:
         # Other tools read the token of such a session from the files.
         return StorageDecision(
-            target, mode, CredentialLocation.FILE, StorageDecisionSource.SCOPES
+            target,
+            context,
+            CredentialLocation.FILE,
+            StorageDecisionSource.SCOPES,
         )
     if (
-        mode.kind is StorageQuestionKind.SSO
+        context.kind is StorageQuestionKind.SSO
         and target.session_profiles is not None
         and target.session_profiles.token_readers
     ):
@@ -95,16 +98,18 @@ def decide(target, mode=StorageContext()):
         # on files whichever profile signs in.
         return StorageDecision(
             target,
-            mode,
+            context,
             CredentialLocation.FILE,
             StorageDecisionSource.TOKEN_READER,
         )
     if target.sso_without_role_key is not None:
         # Tools skip credential_daemon for this profile, so daemon is
         # refused and files used. An SSO sign-in's answer is the group's.
-        own_saved = saved if mode.kind is not StorageQuestionKind.SSO else None
+        own_saved = (
+            saved if context.kind is not StorageQuestionKind.SSO else None
+        )
         if isinstance(own_saved, StorageRefusal):
-            return _refused(target, mode, own_saved)
+            return _refused(target, context, own_saved)
         if CredentialLocation.DAEMON in (env, own_saved):
             # The refusal names what said daemon, so its way out fits.
             source = (
@@ -114,7 +119,7 @@ def decide(target, mode=StorageContext()):
             )
             return _refused(
                 target,
-                mode,
+                context,
                 StorageRefusal(
                     StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
                     (target.profile, target.sso_without_role_key, source),
@@ -123,26 +128,26 @@ def decide(target, mode=StorageContext()):
         if env is CredentialLocation.FILE:
             return StorageDecision(
                 target,
-                mode,
+                context,
                 CredentialLocation.FILE,
                 StorageDecisionSource.ENV,
             )
         return StorageDecision(
             target,
-            mode,
+            context,
             CredentialLocation.FILE,
             StorageDecisionSource.SSO_WITHOUT_ROLE,
         )
     if env is not None:
-        return StorageDecision(target, mode, env, StorageDecisionSource.ENV)
+        return StorageDecision(target, context, env, StorageDecisionSource.ENV)
     if isinstance(saved, StorageRefusal):
-        return _refused(target, mode, saved)
+        return _refused(target, context, saved)
     if saved is not None:
         return StorageDecision(
-            target, mode, saved, StorageDecisionSource.SAVED
+            target, context, saved, StorageDecisionSource.SAVED
         )
     if (
-        mode.kind is StorageQuestionKind.SSO
+        context.kind is StorageQuestionKind.SSO
         and target.session_profiles is not None
         and not target.session_profiles.eligible
         and not target.session_profiles.adds_profile
@@ -151,32 +156,32 @@ def decide(target, mode=StorageContext()):
         # aws configure sso, whose new profile will.
         return StorageDecision(
             target,
-            mode,
+            context,
             CredentialLocation.FILE,
             StorageDecisionSource.NO_SESSION_PROFILES,
         )
     # A group already read from the daemon keeps signing in there.
     if (
-        mode.kind is StorageQuestionKind.SSO
+        context.kind is StorageQuestionKind.SSO
         and target.session_profiles is not None
         and target.session_profiles.in_daemon
     ):
         return StorageDecision(
             target,
-            mode,
+            context,
             CredentialLocation.DAEMON,
             StorageDecisionSource.PROFILE,
         )
     # credential_daemon wins over the profile's other settings, so files
     # would never be used. Not for an SSO sign-in: the answer is the group's.
-    if target.own_key and mode.kind is not StorageQuestionKind.SSO:
+    if target.own_key and context.kind is not StorageQuestionKind.SSO:
         return StorageDecision(
             target,
-            mode,
+            context,
             CredentialLocation.DAEMON,
             StorageDecisionSource.PROFILE,
         )
-    return StorageDecision(target, mode)
+    return StorageDecision(target, context)
 
 
 def files_without_setting(target):
@@ -189,5 +194,5 @@ def files_without_setting(target):
     )
 
 
-def _refused(target, mode, refusal):
-    return StorageDecision(target, mode, refusal=refusal)
+def _refused(target, context, refusal):
+    return StorageDecision(target, context, refusal=refusal)

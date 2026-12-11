@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Collects the events of one turn into its final state."""
 
+import time
+
 
 class Turn:
     """A turn is one question and the assistant's answer. We parse all of the
@@ -9,7 +11,12 @@ class Turn:
     instance, which then drives the display.
     """
 
-    def __init__(self):
+    def __init__(self, clock=time.monotonic):
+        self._clock = clock
+        self.started_at = clock()
+        # When the first answer text arrived and when the last event did.
+        self.first_text_at = None
+        self.last_event_at = None
         self.conversation_id = None
         self.utterance_id = None
         # The answer as plain Markdown deltas, used when no component text
@@ -21,10 +28,29 @@ class Turn:
         self._components = {}
 
     def add_event(self, event):
+        self.last_event_at = self._clock()
         for event_type, data in event.items():
             handler = getattr(self, f'_on_{event_type}', None)
             if handler is not None:
                 handler(data)
+
+    @property
+    def time_to_first_text(self):
+        """Seconds from the start of the turn to the first answer text."""
+        if self.first_text_at is None:
+            return None
+        return self.first_text_at - self.started_at
+
+    @property
+    def total_time(self):
+        """Seconds from the start of the turn to its last event."""
+        if self.last_event_at is None:
+            return None
+        return self.last_event_at - self.started_at
+
+    def _text_arrived(self):
+        if self.first_text_at is None:
+            self.first_text_at = self.last_event_at
 
     @property
     def components(self):
@@ -35,7 +61,10 @@ class Turn:
         self.utterance_id = data.get('utteranceId')
 
     def _on_assistantResponseEvent(self, data):
-        self.response_text += data.get('content', '')
+        content = data.get('content', '')
+        if content:
+            self._text_arrived()
+        self.response_text += content
 
     def _on_interactionComponentsEvent(self, data):
         for entry in data.get('interactionComponentEntries', []):
@@ -44,9 +73,10 @@ class Turn:
                 # An entry without an id can never be updated, so it gets
                 # a key of its own.
                 component_id = object()
-            self._components[component_id] = entry.get(
-                'interactionComponent', {}
-            )
+            component = entry.get('interactionComponent', {})
+            if (component.get('text') or {}).get('content'):
+                self._text_arrived()
+            self._components[component_id] = component
 
     def _on_supplementaryWebLinksEvent(self, data):
         self.links.extend(data.get('supplementaryWebLinks', []))

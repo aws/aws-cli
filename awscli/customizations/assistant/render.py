@@ -7,8 +7,9 @@ deltas. Component text is preferred, because the service can rewrite it
 after sending it; the deltas are the fallback when there is none.
 
 Only ``text`` and ``alert`` components are shown. ``progress`` rows report
-what the assistant did rather than what it found, so a one-shot answer
-leaves them out. Any other kind is counted as not shown.
+what the assistant did rather than what it found, so ``render_turn``
+leaves them out and ``progress_steps`` returns them for a display that
+lists them. Any other kind is counted as not shown.
 """
 
 import re
@@ -48,6 +49,32 @@ def render_turn(turn):
         parts.append(links)
     answer = _CONTROL_RE.sub('', '\n\n'.join(parts))
     return (answer + '\n' if answer else ''), not_shown
+
+
+ACTIVE_STATES = ('LOADING', 'IN_PROGRESS')
+
+
+def progress_steps(turn):
+    """``(label, state)`` for each labelled step, in order."""
+    steps = []
+    for component in turn.components:
+        if _kind(component) != 'progress':
+            continue
+        for item in component['progress'].get('content') or []:
+            step = item.get('step') or {}
+            # Some labels end in an ellipsis of their own ("Planning...").
+            label = (step.get('label') or '').strip().rstrip('.…').strip()
+            if label:
+                steps.append((label, step.get('state')))
+    return steps
+
+
+def active_step_index(steps):
+    """The index of the last step in ``steps`` still running, or None."""
+    for i in reversed(range(len(steps))):
+        if steps[i][1] in ACTIVE_STATES:
+            return i
+    return None
 
 
 def _kind(component):

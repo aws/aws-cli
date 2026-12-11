@@ -32,3 +32,13 @@ def test_entries_without_id_are_never_replaced():
     turn.add_event(components_event(alert))
     turn.add_event(components_event(alert))
     assert len(turn.components) == 2
+
+
+def test_timing_counts_from_the_start_to_the_first_text():
+    ticks = iter([10.0, 11.0, 12.5, 14.0])
+    turn = Turn(clock=lambda: next(ticks))
+    turn.add_event({'messageMetadataEvent': {'conversationId': 'c'}})
+    turn.add_event({'assistantResponseEvent': {'content': 'Hi'}})
+    turn.add_event({'assistantResponseEvent': {'content': '!'}})
+    assert turn.time_to_first_text == 2.5
+    assert turn.total_time == 4.0

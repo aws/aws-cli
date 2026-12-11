@@ -7,6 +7,7 @@ Standard output carries only the answer; the conversation id for a
 follow-up goes to standard error.
 """
 
+import logging
 import sys
 
 import colorama
@@ -27,6 +28,8 @@ from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.utils import uni_print
 from awscli.utils import is_a_tty
+
+LOG = logging.getLogger(__name__)
 
 
 class AskCommand(BasicCommand):
@@ -109,12 +112,12 @@ class AskCommand(BasicCommand):
         )
 
         client = AssistantClient(self._session, parsed_globals, region)
+        turn = Turn()
         stream = client.send_message(
             question,
             target_region,
             conversation_id=parsed_args.conversation_id,
         )
-        turn = Turn()
         try:
             for event in stream:
                 turn.add_event(event)
@@ -129,6 +132,11 @@ class AskCommand(BasicCommand):
         return 0
 
     def _print_turn(self, turn, parsed_globals):
+        LOG.debug(
+            'Turn timing: first text after %s s, total %s s',
+            _seconds(turn.time_to_first_text),
+            _seconds(turn.total_time),
+        )
         answer, not_shown = render_turn(turn)
         if answer:
             uni_print(
@@ -151,3 +159,7 @@ def format_answer(answer, color, is_tty):
     if use_color:
         colorama.init(strip=False)  # noqa
     return render(answer, color=use_color)
+
+
+def _seconds(value):
+    return 'n/a' if value is None else f'{value:.2f}'

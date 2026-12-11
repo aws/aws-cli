@@ -1,6 +1,10 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-from awscli.customizations.assistant.render import render_turn
+from awscli.customizations.assistant.render import (
+    active_step_index,
+    progress_steps,
+    render_turn,
+)
 from awscli.customizations.assistant.turn import Turn
 
 
@@ -66,3 +70,29 @@ def test_control_characters_are_removed():
 def test_markdown_is_returned_unrendered():
     turn = make_turn([{'text': {'content': '**156** buckets'}}])
     assert render_turn(turn) == ('**156** buckets\n', False)
+
+
+def step(label, state):
+    return {'step': {'id': 0, 'state': state, 'label': label}}
+
+
+def test_progress_steps_and_the_active_one():
+    progress = {
+        'progress': {
+            'content': [
+                step('ListBuckets', 'SUCCEEDED'),
+                step('Planning...', 'LOADING'),
+                step('', 'LOADING'),
+                step('GetBucketPolicy', 'FAILED'),
+            ]
+        }
+    }
+    steps = progress_steps(make_turn([progress]))
+    # Blank labels are dropped and a label's own ellipsis is trimmed.
+    assert steps == [
+        ('ListBuckets', 'SUCCEEDED'),
+        ('Planning', 'LOADING'),
+        ('GetBucketPolicy', 'FAILED'),
+    ]
+    assert active_step_index(steps) == 1
+    assert active_step_index(steps[:1]) is None

@@ -1,10 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-import binascii
-import json
-import struct
+from unittest import mock
 
-from botocore.awsrequest import AWSResponse
 from urllib3.exceptions import ReadTimeoutError
 
 from awscli.customizations.assistant.client import (
@@ -13,78 +10,16 @@ from awscli.customizations.assistant.client import (
     TARGET_HEADER_VALUE,
 )
 from awscli.customizations.assistant.render import NOT_SHOWN_NOTE
-from awscli.testutils import BaseCLIDriverTest, capture_output
-
-
-def _frame(headers, payload):
-    """One application/vnd.amazon.eventstream message."""
-    encoded = b''
-    for name, value in headers.items():
-        name, value = name.encode(), value.encode()
-        encoded += (
-            bytes([len(name)])
-            + name
-            + bytes([7])
-            + struct.pack('>H', len(value))
-            + value
-        )
-    body = json.dumps(payload).encode()
-    total = 12 + len(encoded) + len(body) + 4
-    prelude = struct.pack('>II', total, len(encoded))
-    prelude += struct.pack('>I', binascii.crc32(prelude))
-    message = prelude + encoded + body
-    return message + struct.pack('>I', binascii.crc32(message))
-
-
-def event(event_type, payload):
-    return _frame(
-        {
-            ':message-type': 'event',
-            ':event-type': event_type,
-            ':content-type': 'application/json',
-        },
-        payload,
-    )
-
-
-def error_frame(code='InternalFailure', message='An internal error'):
-    """The unmodelled error frame the service sends mid-stream."""
-    return _frame(
-        {
-            ':message-type': 'error',
-            ':error-code': code,
-            ':error-message': message,
-        },
-        {},
-    )
-
-
-def metadata(conversation_id='c-42'):
-    return event(
-        'messageMetadataEvent',
-        {'conversationId': conversation_id, 'utteranceId': 'u-1'},
-    )
-
-
-def components(*entries):
-    return event(
-        'interactionComponentsEvent', {'interactionComponentEntries': entries}
-    )
-
-
-class RawStream:
-    def __init__(self, data):
-        self._data = data
-
-    def stream(self, **kwargs):
-        yield self._data
-
-    def read(self, *args):
-        data, self._data = self._data, b''
-        return data
-
-    def close(self):
-        pass
+from awscli.customizations.assistant.turn import Turn
+from awscli.testutils import BaseCLIDriverTest
+from tests.functional.assistant import (
+    BaseAssistantTest,
+    RawStream,
+    components,
+    error_frame,
+    event,
+    metadata,
+)
 
 
 class TimingOutStream(RawStream):
@@ -95,52 +30,9 @@ class TimingOutStream(RawStream):
         raise ReadTimeoutError(None, None, 'Read timed out.')
 
 
-class BaseAskTest(BaseCLIDriverTest):
-    """Runs ``aws ask`` through real botocore; only the HTTP send is faked."""
-
-    def setUp(self):
-        super().setUp()
-        self.sent = []
-        self.stream_class = RawStream
-        self.frames = metadata() + event(
-            'assistantResponseEvent', {'content': 'Two buckets.'}
-        )
-        self.driver.session.register(
-            f'before-send.{SERVICE_NAME}.SendMessage', self._send
-        )
-
-    def _send(self, request, **kwargs):
-        self.sent.append(
-            {
-                'url': request.url,
-                'headers': {
-                    k: v.decode() if isinstance(v, bytes) else v
-                    for k, v in request.headers.items()
-                },
-                'body': json.loads(request.body),
-            }
-        )
-        return AWSResponse(
-            request.url,
-            200,
-            {'content-type': 'application/vnd.amazon.eventstream'},
-            self.stream_class(event('initial-response', {}) + self.frames),
-        )
-
+class BaseAskTest(BaseAssistantTest):
     def run_ask(self, *args):
-        with capture_output() as captured:
-            rc = self.driver.main(['ask', *args])
-        return rc, captured.stdout.getvalue(), captured.stderr.getvalue()
-
-    @property
-    def request(self):
-        self.assertEqual(len(self.sent), 1)
-        return self.sent[0]
-
-    @property
-    def context(self):
-        message = self.request['body']['conversationState']['currentMessage']
-        return message['userInputMessage']['userInputMessageContext']
+        return self.run_cli('ask', *args)
 
 
 class TestCommandTable(BaseCLIDriverTest):
@@ -237,6 +129,18 @@ class TestAskRegions(BaseAskTest):
 
 
 class TestAskOutput(BaseAskTest):
+    def test_debug_timing_includes_the_request(self):
+        def make_turn():
+            # Five seconds elapse while the HTTP request is in flight.
+            return Turn(clock=lambda: 5.0 if self.sent else 0.0)
+
+        with mock.patch('awscli.customizations.assistant.ask.Turn', make_turn):
+            rc, _, stderr = self.run_ask('q', '--debug')
+        self.assertEqual(rc, 0, stderr)
+        self.assertIn(
+            'Turn timing: first text after 5.00 s, total 5.00 s', stderr
+        )
+
     def test_answer_on_stdout_conversation_id_on_stderr(self):
         rc, stdout, stderr = self.run_ask('q')
         self.assertEqual(rc, 0)
@@ -273,10 +177,10 @@ class TestAskOutput(BaseAskTest):
     def test_read_timeout_keeps_the_partial_answer(self):
         # botocore reads the event stream straight from urllib3, so a
         # timeout mid-stream raises urllib3's error, not botocore's.
-        self.stream_class = TimingOutStream
-        self.frames = metadata() + event(
+        frames = metadata() + event(
             'assistantResponseEvent', {'content': 'So far'}
         )
+        self.turns = [TimingOutStream(event('initial-response', {}) + frames)]
         rc, stdout, stderr = self.run_ask('q')
         self.assertEqual(rc, 255)
         self.assertEqual(stdout, 'So far\n')

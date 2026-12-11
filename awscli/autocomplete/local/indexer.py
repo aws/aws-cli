@@ -36,6 +36,7 @@ class ModelIndexer:
         'update',
         'amplifygen3',
         'ask',
+        'chat',
     ]
 
     _CREATE_CMD_TABLE = """\

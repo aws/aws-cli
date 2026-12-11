@@ -24,16 +24,12 @@ _ERRORS_BY_CODE = {
     'PROVIDER_UNAVAILABLE': CredentialDaemonProviderUnavailableError,
     'APPROVAL_REQUIRED': CredentialDaemonApprovalRequiredError,
     'CONFIG_DRIFTED': CredentialDaemonCredentialUnusableError,
-    # The caller's config.toml or credentials.toml parses but doesn't
-    # validate, so credsd refuses to read or list credentials until it's
-    # fixed and revalidated.
+    # config.toml or credentials.toml parses but doesn't validate.
     'CONFIG_INVALID': CredentialDaemonCredentialUnusableError,
     'INTEGRITY_UNVERIFIABLE': CredentialDaemonCredentialUnusableError,
     'CUSTODY_BROKEN': CredentialDaemonCredentialUnusableError,
     # credential/login signed in as another principal than the credential
-    # records, or it records none. The sign-in finished and
-    # was refused, and the old session still works, so it isn't
-    # AUTH_CANCELLED, REAUTH_REQUIRED or an unusable credential.
+    # records. The old session still works, so it isn't REAUTH_REQUIRED.
     'IDENTITY_MISMATCH': CredentialDaemonIdentityMismatchError,
 }
 # Shown after the credential daemon's message for these codes, so the
@@ -50,10 +46,7 @@ _CODE_SHOWN = frozenset(
 
 
 def _result_from_reply(message):
-    # The SEP's reply shape: jsonrpc "2.0" and exactly one of result and
-    # error. The reply's id isn't compared with the request's: a connection
-    # carries one request, so its reply is for that request. The messages
-    # say what's wrong but never quote the reply, which can carry secrets.
+    # The reply's id isn't compared: a connection carries one request.
     if message.get('jsonrpc') != '2.0':
         raise CredentialDaemonProtocolError(
             error_msg=(
@@ -61,7 +54,7 @@ def _result_from_reply(message):
                 'isn\'t "2.0".'
             )
         )
-    # A null result or error counts as absent (the SEP).
+    # A null result or error counts as absent.
     has_result = message.get('result') is not None
     has_error = message.get('error') is not None
     if has_result and has_error:
@@ -104,9 +97,8 @@ def _error_from_response(error):
     if not isinstance(data, dict):
         data = {}
     if error.get('code') != _DOMAIN_ERROR:
-        # The credential daemon refused the request itself: a client bug, or
-        # a credential daemon version this client doesn't match. The SEP
-        # counts it as any other error reply.
+        # The daemon refused the request itself: a client bug or a version
+        # mismatch.
         return CredentialDaemonRequestRejectedError(
             error_msg=(
                 f'The credential daemon rejected the request: {message}'
@@ -125,9 +117,8 @@ def _error_from_response(error):
         )
     error_class = _ERRORS_BY_CODE.get(code)
     if error_class is None:
-        # The SEP's REQUEST_REJECTED, naming the credential daemon's code.
-        # ``code`` stays the credential daemon's, so commands can still act on
-        # codes they know, such as AUTH_CANCELLED.
+        # ``code`` stays the daemon's, so commands can still act on codes they
+        # know.
         shown = message
         if isinstance(code, str) and code:
             shown = f'{message} ({strip_control_characters(code)})'

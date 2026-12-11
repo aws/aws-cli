@@ -11,7 +11,7 @@ from awscli.customizations.credential_daemon.keys.actions import (
 from awscli.customizations.credential_daemon.keys.apply import (
     Applied,
     Step,
-    store_then_point,
+    store_then_set,
 )
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     CONFIG_FILE,
@@ -48,9 +48,9 @@ def writer():
     return mock.Mock()
 
 
-class TestStoreThenPoint:
-    def test_a_store_sends_then_points(self, store, writer):
-        applied = store_then_point(
+class TestStoreThenSet:
+    def test_a_store_sends_then_sets_the_daemon_setting(self, store, writer):
+        applied = store_then_set(
             store, writer, facts('us-west-2'), Store('keys.dev'), PAIR
         )
         assert applied == Applied()
@@ -63,15 +63,15 @@ class TestStoreThenPoint:
         )
 
     def test_a_store_over_the_clis_keys_replaces(self, store, writer):
-        store_then_point(
+        store_then_set(
             store, writer, facts(), Store('keys.dev', replaces=True), PAIR
         )
         store.replace.assert_called_once_with(
             'keys.dev', KEY_ID, SECRET, None, None
         )
 
-    def test_a_replace_writes_no_pointer(self, store, writer):
-        applied = store_then_point(
+    def test_a_replace_writes_no_daemon_setting(self, store, writer):
+        applied = store_then_set(
             store, writer, facts(), Replace('keys.dev', 'arn:d'), PAIR
         )
         assert applied.ok
@@ -81,7 +81,7 @@ class TestStoreThenPoint:
         writer.update_config.assert_not_called()
 
     def test_a_missing_credential_is_a_new_store(self, store, writer):
-        store_then_point(
+        store_then_set(
             store, writer, facts(), Replace('keys.dev', missing=True), PAIR
         )
         store.store_new.assert_called_once()
@@ -90,26 +90,26 @@ class TestStoreThenPoint:
     def test_a_failed_store_writes_nothing(self, store, writer):
         failed = StoreFailed('keys.dev')
         store.store_new.side_effect = failed
-        applied = store_then_point(
+        applied = store_then_set(
             store, writer, facts(), Store('keys.dev'), PAIR
         )
         assert applied == Applied(Step.STORE, failed)
         writer.update_config.assert_not_called()
 
-    def test_a_failed_pointer_write_is_named(self, store, writer):
+    def test_a_failed_daemon_setting_write_is_named(self, store, writer):
         failed = PermissionError('read-only')
         writer.update_config.side_effect = failed
-        applied = store_then_point(
+        applied = store_then_set(
             store, writer, facts(), Store('keys.dev'), PAIR
         )
-        assert applied == Applied(Step.POINTER_WRITE, failed)
+        assert applied == Applied(Step.DAEMON_SETTING_WRITE, failed)
         assert not applied.ok
 
     def test_only_a_new_secret_goes_with_the_current_key_id(
         self, store, writer
     ):
         typed = Typed(TypedKind.ONE_KEY, secret=SECRET)
-        store_then_point(
+        store_then_set(
             store, writer, facts(), Store('keys.dev', key_id='AKIAOLD'), typed
         )
         store.store_new.assert_called_once_with(

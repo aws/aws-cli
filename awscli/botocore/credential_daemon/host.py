@@ -12,11 +12,7 @@ from botocore.exceptions import CredentialDaemonUnsupportedPlatformError
 
 @dataclass(frozen=True)
 class Host:
-    """The platform and environment the credential daemon checks see.
-
-    Made with ``Host.current()`` each time a check runs, never at import,
-    so a caller's ``environ`` or ``platform`` is used where it passes one.
-    """
+    """The platform and environment the credential daemon checks see."""
 
     platform: str
     environ: Mapping
@@ -33,11 +29,8 @@ class Host:
 
     @property
     def home(self):
-        # HOME comes from the environment, as the daemon reads it, not from
-        # the passwd entry (which expanduser falls back to). An
-        # unset, empty ("" + "/x" is absolute) or relative HOME skips
-        # ~/.aws/credential-daemon.sock, so the path never resolves against /
-        # or the cwd.
+        # From the environment, not the passwd entry. Unset, empty or relative
+        # HOME gives None, so the path never resolves against / or the cwd.
         home = self.environ.get('HOME')
         if home and os.path.isabs(home):
             return home
@@ -50,9 +43,7 @@ class Host:
         return 108
 
     def effective_uid(self):
-        """The caller's effective uid. Raises the unsupported-platform
-        ``CredentialDaemonConnectionError`` if there's none to get, so the
-        daemon checks never pass by default."""
+        """The caller's effective uid; raises if there's none to get."""
         geteuid = getattr(os, 'geteuid', None)
         try:
             euid = geteuid() if geteuid is not None else None
@@ -66,7 +57,6 @@ class Host:
 
 
 def _unsupported_platform(reason):
-    # The error for a platform without Unix sockets, with the reason.
     return CredentialDaemonUnsupportedPlatformError(
         error_msg=(
             'The credential daemon isn\'t available on this platform: '

@@ -104,7 +104,6 @@ def browser():
 
 
 def pick(account_id='555555555555', role_name='ReadOnly'):
-
     def selector(items, display_format=None):
         for item in items:
             if isinstance(item, dict) and item['accountId'] == account_id:
@@ -227,7 +226,7 @@ def profile_write(writer, name='admin'):
 
 
 class TestNewSession:
-    def test_yes_signs_in_with_the_pickers_and_points_the_profile(
+    def test_yes_signs_in_with_the_pickers_and_sets_the_daemon_setting(
         self, fake, aws_dir, browser, capsys
     ):
         ask, rc, writer, _, file_login = configure_sso(fake)
@@ -521,7 +520,7 @@ class TestExistingSession:
             capsys.readouterr().out
         )
 
-    def test_a_saved_file_with_pointers_moves_out(
+    def test_a_saved_file_with_daemon_settings_moves_out(
         self, fake, aws_dir, browser, capsys
     ):
         write_config(
@@ -548,7 +547,9 @@ class TestQuotedProfileHeader:
         ],
         ids=['no sso keys', 'on the session'],
     )
-    def test_the_profile_is_pointed(self, fake, aws_dir, browser, existing):
+    def test_the_profile_gets_the_daemon_setting(
+        self, fake, aws_dir, browser, existing
+    ):
         from botocore.configloader import load_config
 
         write_config(aws_dir, '[profile "my p"]\n' + existing, ACME)
@@ -577,7 +578,7 @@ class TestNamesWithABracket:
         assert bootstraps(fake) == []
 
     @skip_if_header_ends_at_first_bracket
-    def test_a_new_profile_named_with_a_bracket_is_pointed(
+    def test_a_new_profile_named_with_a_bracket_gets_the_daemon_setting(
         self, fake, aws_dir, browser
     ):
         from botocore.configloader import load_config
@@ -615,7 +616,7 @@ class TestReplace:
             'as shown:\n\naws sts get-caller-identity --profile admin\n'
         )
 
-    def test_a_no_removes_the_pointer_and_keeps_the_old_credential(
+    def test_a_no_removes_the_daemon_setting_and_keeps_the_old_credential(
         self, fake, aws_dir, browser, capsys
     ):
         fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
@@ -652,18 +653,18 @@ ADMIN_ON_LOGIN = '''
 [profile admin]
 credential_daemon = login.admin
 '''
-REMOVE_ADMIN_POINTER_QUESTION = (
+REMOVE_ADMIN_DAEMON_SETTING_QUESTION = (
     "\nProfile 'admin' gets its credentials from the credential daemon "
     "(login.admin). Remove credential_daemon so 'admin' uses this SSO "
     'sign-in? (y/n): '
 )
-KEPT_ADMIN_POINTER_WARNING = (
+KEPT_ADMIN_DAEMON_SETTING_WARNING = (
     "warning: Profile 'admin' still gets its credentials from the "
     'credential daemon (login.admin), not from this SSO sign-in. To use the '
     "SSO sign-in, remove credential_daemon from profile 'admin', or run "
     'this command again and choose to remove it.\n'
 )
-REMOVED_ADMIN_POINTER = (
+REMOVED_ADMIN_DAEMON_SETTING = (
     "Removed credential_daemon from profile 'admin'; it now uses the SSO "
     'sign-in.\n'
 )
@@ -721,12 +722,12 @@ class TestNotAskedReplace:
             fake, capsys, True, how, 'admin'
         )
         assert rc == 0
-        ask.assert_called_once_with(REMOVE_ADMIN_POINTER_QUESTION)
+        ask.assert_called_once_with(REMOVE_ADMIN_DAEMON_SETTING_QUESTION)
         assert asked_before == 1
         assert profile_write(writer)[0]['credential_daemon'] is None
         assert 'credential_daemon' not in read_config(aws_dir)
         assert fake.credential('login.admin').status == ACTIVE
-        assert capsys.readouterr().out.count(REMOVED_ADMIN_POINTER) == 1
+        assert capsys.readouterr().out.count(REMOVED_ADMIN_DAEMON_SETTING) == 1
 
     @pytest.mark.parametrize('how', ['stopped', 'port'])
     def test_with_profile_a_no_keeps_it(
@@ -737,7 +738,7 @@ class TestNotAskedReplace:
             fake, capsys, False, how, 'admin'
         )
         assert rc == 0
-        ask.assert_called_once_with(REMOVE_ADMIN_POINTER_QUESTION)
+        ask.assert_called_once_with(REMOVE_ADMIN_DAEMON_SETTING_QUESTION)
         assert asked_before == 1
         assert 'credential_daemon' not in profile_write(writer)[0]
         config = read_config(aws_dir)
@@ -746,7 +747,7 @@ class TestNotAskedReplace:
         assert fake.credential('login.admin').status == ACTIVE
         captured = capsys.readouterr()
         assert 'Removed credential_daemon' not in captured.out
-        assert KEPT_ADMIN_POINTER_WARNING in captured.err
+        assert KEPT_ADMIN_DAEMON_SETTING_WARNING in captured.err
 
     @pytest.mark.parametrize('answer', [True, False])
     def test_a_typed_profile_is_asked_once_it_is_named(
@@ -758,7 +759,7 @@ class TestNotAskedReplace:
         )
         assert rc == 0
         assert asked_before == 0
-        ask.assert_called_once_with(REMOVE_ADMIN_POINTER_QUESTION)
+        ask.assert_called_once_with(REMOVE_ADMIN_DAEMON_SETTING_QUESTION)
         config = read_config(aws_dir)
         assert ('credential_daemon = login.admin' in config) is not answer
 
@@ -777,7 +778,7 @@ class TestNotAskedReplace:
         )
         assert rc == 0
         assert asked_before == 1
-        ask.assert_called_once_with(REMOVE_ADMIN_POINTER_QUESTION)
+        ask.assert_called_once_with(REMOVE_ADMIN_DAEMON_SETTING_QUESTION)
         assert 'login.admin' not in read_config(aws_dir)
 
     def test_the_port_note_comes_before_the_question(
@@ -796,7 +797,7 @@ class TestNotAskedReplace:
             fake, ask=ask, profile='admin', args=('--redirect-port', '80')
         )
         assert rc == 0
-        assert order == [PORT_80_NOTE, REMOVE_ADMIN_POINTER_QUESTION]
+        assert order == [PORT_80_NOTE, REMOVE_ADMIN_DAEMON_SETTING_QUESTION]
 
     def test_no_terminal_removes_it_without_asking(
         self, fake, aws_dir, browser, capsys
@@ -809,7 +810,7 @@ class TestNotAskedReplace:
         assert rc == 0
         ask.assert_not_called()
         assert 'credential_daemon' not in read_config(aws_dir)
-        assert REMOVED_ADMIN_POINTER in capsys.readouterr().out
+        assert REMOVED_ADMIN_DAEMON_SETTING in capsys.readouterr().out
 
 
 CONFIGURE_SCOPES = (
@@ -877,12 +878,12 @@ class TestForcedFilesReplace:
         ask, rc, writer, before = self.run(fake, capsys, True, profile)
         assert rc == 0
         assert before == asked_before
-        ask.assert_called_once_with(REMOVE_ADMIN_POINTER_QUESTION)
+        ask.assert_called_once_with(REMOVE_ADMIN_DAEMON_SETTING_QUESTION)
         assert profile_write(writer)[0]['credential_daemon'] is None
         assert 'credential_daemon' not in read_config(aws_dir)
         assert fake.credential('login.admin').status == ACTIVE
         captured = capsys.readouterr()
-        assert captured.out.count(REMOVED_ADMIN_POINTER) == 1
+        assert captured.out.count(REMOVED_ADMIN_DAEMON_SETTING) == 1
         assert 'warning:' not in captured.err
 
     @pytest.mark.parametrize('case', list(FORCED_FILES_NOTES))
@@ -893,7 +894,7 @@ class TestForcedFilesReplace:
         self.write(fake, aws_dir, case)
         ask, rc, writer, _ = self.run(fake, capsys, False, profile)
         assert rc == 0
-        ask.assert_called_once_with(REMOVE_ADMIN_POINTER_QUESTION)
+        ask.assert_called_once_with(REMOVE_ADMIN_DAEMON_SETTING_QUESTION)
         assert 'credential_daemon' not in profile_write(writer)[0]
         assert (
             read_config(aws_dir).count('credential_daemon = login.admin') == 1
@@ -902,7 +903,7 @@ class TestForcedFilesReplace:
         assert [m for m, _ in fake.calls if m == 'credential/logout'] == []
         captured = capsys.readouterr()
         assert 'Removed credential_daemon' not in captured.out
-        assert KEPT_ADMIN_POINTER_WARNING in captured.err
+        assert KEPT_ADMIN_DAEMON_SETTING_WARNING in captured.err
 
     @pytest.mark.parametrize('case', list(FORCED_FILES_NOTES))
     @pytest.mark.parametrize('profile', ['admin', None])
@@ -925,10 +926,10 @@ class TestForcedFilesReplace:
             note = note.replace('Signed in with files', 'Signs in with files')
             assert note.startswith('Signs in with files: ')
         assert order[-2].endswith(note)
-        assert order[-1] == REMOVE_ADMIN_POINTER_QUESTION
+        assert order[-1] == REMOVE_ADMIN_DAEMON_SETTING_QUESTION
         out = capsys.readouterr().out
         assert 'with files' not in out
-        assert REMOVED_ADMIN_POINTER in out
+        assert REMOVED_ADMIN_DAEMON_SETTING in out
 
     @pytest.mark.parametrize('case', list(FORCED_FILES_NOTES))
     def test_no_terminal_removes_it_without_asking(
@@ -939,7 +940,7 @@ class TestForcedFilesReplace:
         assert rc == 0
         ask.assert_not_called()
         assert 'credential_daemon' not in read_config(aws_dir)
-        assert capsys.readouterr().out.count(REMOVED_ADMIN_POINTER) == 1
+        assert capsys.readouterr().out.count(REMOVED_ADMIN_DAEMON_SETTING) == 1
 
     @pytest.mark.parametrize('case', list(FORCED_FILES_NOTES))
     @pytest.mark.parametrize(
@@ -957,7 +958,7 @@ class TestForcedFilesReplace:
         assert rc == 0
         ask.assert_not_called()
         assert 'credential_daemon' not in read_config(aws_dir)
-        assert capsys.readouterr().out.count(REMOVED_ADMIN_POINTER) == 1
+        assert capsys.readouterr().out.count(REMOVED_ADMIN_DAEMON_SETTING) == 1
 
 
 class TestForcedFilesReplaceEdges:
@@ -976,7 +977,7 @@ class TestForcedFilesReplaceEdges:
             fake, ask=mock.Mock(side_effect=ask), profile='admin'
         )
         assert rc == 0
-        assert order[-1] == REMOVE_ADMIN_POINTER_QUESTION
+        assert order[-1] == REMOVE_ADMIN_DAEMON_SETTING_QUESTION
         assert 'with files' not in order[-2]
         assert 'credential_daemon' not in read_config(aws_dir)
 
@@ -1023,7 +1024,7 @@ class TestForcedFilesReplaceEdges:
         assert rc == 0
         ask.assert_not_called()
         assert 'credential_daemon' not in read_config(aws_dir)
-        assert capsys.readouterr().out.count(REMOVED_ADMIN_POINTER) == 1
+        assert capsys.readouterr().out.count(REMOVED_ADMIN_DAEMON_SETTING) == 1
 
 
 class TestRedirectPortNote:

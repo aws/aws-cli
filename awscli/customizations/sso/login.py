@@ -16,7 +16,9 @@ import sys
 from botocore.useragent import register_feature_id
 
 from awscli.customizations.configure.writer import ConfigFileWriter
-from awscli.customizations.credential_daemon.storage.values import Storage
+from awscli.customizations.credential_daemon.storage.values import (
+    CredentialLocation,
+)
 from awscli.customizations.sso.resolve import resolve_start_url
 from awscli.customizations.sso.storage_flow import SSOStorageFlow
 from awscli.customizations.sso.utils import (
@@ -78,7 +80,7 @@ class LoginCommand(BaseSSOCommand):
             use_device_code=parsed_args.use_device_code,
         )
         writes = None if choice is None else flow.plan(choice)
-        if choice is not None and choice.storage is Storage.DAEMON:
+        if choice is not None and choice.storage is CredentialLocation.DAEMON:
             # The daemon doesn't follow a vanity URL's redirect.
             flow.sign_in(
                 choice,

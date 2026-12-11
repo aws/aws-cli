@@ -45,16 +45,18 @@ from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
 )
-from awscli.customizations.credential_daemon.storage.decide import Decision
+from awscli.customizations.credential_daemon.storage.decide import (
+    StorageDecision,
+)
 from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
     read_target,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Kind,
-    Mode,
-    Source,
-    Storage,
+    CredentialLocation,
+    StorageContext,
+    StorageDecisionSource,
+    StorageQuestionKind,
 )
 from awscli.customizations.login.backends import (
     SignInRequest,
@@ -186,7 +188,7 @@ def _after(inputs):
     choice = _choice(session, inputs)
     if inputs.command == c.CONFIGURE_NEW:
         saved = Saved(choice, storage.values_for_write(choice))
-        if choice.storage is Storage.DAEMON:
+        if choice.storage is CredentialLocation.DAEMON:
             saved.name = 'keys.dev'
             saved.action = Store('keys.dev')
         TypedKeys(session, storage=storage).after_write(saved)
@@ -206,7 +208,7 @@ def _after(inputs):
         choice=choice,
     )
     backend = command._sign_in_backend(request)
-    if choice.storage is Storage.DAEMON:
+    if choice.storage is CredentialLocation.DAEMON:
         name = f'login.{choice.profile}'
         # What DaemonSignIn.sign_in leaves for after_write, as it builds
         # it after a sign-in that worked. A field added there fails here.
@@ -331,15 +333,23 @@ def _streams(inputs):
 
 
 def _choice(session, inputs):
-    kind = Kind.SESSION
+    kind = StorageQuestionKind.SESSION
     if inputs.command in (c.CONFIGURE_NEW, c.CONFIGURE_EXISTING):
-        kind = Kind.STATIC_KEYS
+        kind = StorageQuestionKind.STATIC_KEYS
     # Undecided when the question or the default chose.
     target = read_target(session, inputs.profile)
-    storage, source = Storage(inputs.storage), Source[inputs.source]
-    decision = Decision(target, Mode(kind=kind))
-    if source not in (Source.NEW_ANSWER, Source.DEFAULT):
-        decision = Decision(target, Mode(kind=kind), storage, source)
+    storage, source = (
+        CredentialLocation(inputs.storage),
+        StorageDecisionSource[inputs.source],
+    )
+    decision = StorageDecision(target, StorageContext(kind=kind))
+    if source not in (
+        StorageDecisionSource.NEW_ANSWER,
+        StorageDecisionSource.DEFAULT,
+    ):
+        decision = StorageDecision(
+            target, StorageContext(kind=kind), storage, source
+        )
     return Choice(decision, storage, source)
 
 

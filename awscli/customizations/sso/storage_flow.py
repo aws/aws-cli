@@ -50,12 +50,12 @@ from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     DAEMON,
     FILE,
-    Kind,
-    Mode,
-    Section,
-    SectionKind,
-    Source,
-    Storage,
+    ConfigSection,
+    ConfigSectionKind,
+    CredentialLocation,
+    StorageContext,
+    StorageDecisionSource,
+    StorageQuestionKind,
     normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -90,18 +90,18 @@ class SSOWrites:
         """Take ``section``'s values out of the write, or {}."""
         return self.sections.pop(section, {})
 
-    def pointed(self, credential_name):
-        """The profiles this write points at ``credential_name``."""
+    def naming(self, credential_name):
+        """The profiles this write sets to name ``credential_name``."""
         return [
             section.name
             for section, values in self.sections.items()
-            if section.kind is SectionKind.PROFILE
+            if section.kind is ConfigSectionKind.PROFILE
             and values.get(CREDENTIAL_DAEMON_KEY) == credential_name
         ]
 
 
 class LeftoverCredentialProcess:
-    """Warns for each pointed profile that has a ``credential_process``."""
+    """Warns for each profile naming the credential with a ``credential_process``."""
 
     def __init__(self, session, profiles, credential_name):
         self._session = session
@@ -128,36 +128,37 @@ def save_answer(flow, choice, writes):
     # A legacy group's first plan has no profile to hold the answer yet.
     if plan.profile_values and plan.profile is not None:
         writes.add(
-            Section(SectionKind.PROFILE, plan.profile), plan.profile_values
+            ConfigSection(ConfigSectionKind.PROFILE, plan.profile),
+            plan.profile_values,
         )
     for section, values in plan.other_sections.items():
         writes.add(section, values)
     return None
 
 
-def point_profiles(flow, choice, writes):
-    """Points every profile that can read the group's credential at it."""
-    if choice.storage is not Storage.DAEMON:
+def set_daemon_settings(flow, choice, writes):
+    """Sets each profile that can read the group's credential to name it."""
+    if choice.storage is not CredentialLocation.DAEMON:
         return None
     session_profiles = choice.target.session_profiles
     name = choice.target.group.credential_name()
-    # Profiles already pointed, or naming another credential, get no write;
+    # Profiles already naming it, or naming another credential, get no write;
     # replace_credential replaces it for the profile signing in.
-    pointed = list(session_profiles.in_daemon)
+    named = list(session_profiles.in_daemon)
     for profile in session_profiles.eligible:
         if profile in session_profiles.in_daemon:
             continue
         writes.add(
-            Section(SectionKind.PROFILE, profile),
+            ConfigSection(ConfigSectionKind.PROFILE, profile),
             {CREDENTIAL_DAEMON_KEY: name},
         )
-        pointed.append(profile)
-    return LeftoverCredentialProcess(flow.session, pointed, name)
+        named.append(profile)
+    return LeftoverCredentialProcess(flow.session, named, name)
 
 
 def _still_forced(choice):
     # Whether what forced files is still there once the write is done.
-    return choice.source is not Source.TOKEN_READER or bool(
+    return choice.source is not StorageDecisionSource.TOKEN_READER or bool(
         choice.target.session_profiles.token_readers
     )
 
@@ -178,26 +179,30 @@ def keep_session_on_files(flow, choice, writes):
 
 
 def replace_credential(flow, choice, writes):
-    """Sign out the credential the profile named, or remove its pointer."""
+    """Sign out the profile's credential, or remove its daemon setting."""
     # dev's section is written last: a failed write then leaves the old
     # credential for the next sign-in to replace.
     session_profiles = choice.target.session_profiles
     if session_profiles.signer_replaces is None:
         return None
-    signer = Section(SectionKind.PROFILE, choice.profile)
-    if choice.storage is Storage.FILE and flow.keeps_pointer(choice.profile):
+    signer = ConfigSection(ConfigSectionKind.PROFILE, choice.profile)
+    if choice.storage is CredentialLocation.FILE and flow.keeps_daemon_setting(
+        choice.profile
+    ):
         # A no: nothing is written and dev keeps its credential.
         writes.warnings.append(
-            lines.kept_pointer_warning(
+            lines.kept_daemon_setting_warning(
                 choice.profile, session_profiles.signer_replaces
             )
         )
         return None
-    if choice.storage is Storage.FILE:
-        # With files, remove only the signing-in profile's pointer, without
-        # signing the credential out.
+    if choice.storage is CredentialLocation.FILE:
+        # With files, remove only the signing-in profile's daemon setting,
+        # without signing the credential out.
         writes.add(signer, {CREDENTIAL_DAEMON_KEY: None})
-        writes.changed.append(lines.removed_pointer_line(choice.profile))
+        writes.changed.append(
+            lines.removed_daemon_setting_line(choice.profile)
+        )
         return None
     if signer in writes.sections:
         writes.sections[signer] = writes.sections.pop(signer)
@@ -215,13 +220,13 @@ def copy_to_group(flow, choice, writes):
     target = choice.target
     if not target.group.members_hold_answer:
         return None
-    if choice.source is Source.PROFILE:
+    if choice.source is StorageDecisionSource.PROFILE:
         # The group signs in to the daemon, so a member that says file is
         # changed to daemon, else its next sign-in moves the group back.
         for profile, raw in target.session_profiles.member_storage:
             if isinstance(raw, str) and normalize(raw) != DAEMON:
                 writes.add(
-                    Section(SectionKind.PROFILE, profile),
+                    ConfigSection(ConfigSectionKind.PROFILE, profile),
                     {CREDENTIAL_STORAGE: DAEMON},
                 )
                 writes.changed.append(
@@ -241,7 +246,8 @@ def copy_to_group(flow, choice, writes):
         if isinstance(raw, str) and normalize(raw) == answer:
             continue
         writes.add(
-            Section(SectionKind.PROFILE, profile), {CREDENTIAL_STORAGE: answer}
+            ConfigSection(ConfigSectionKind.PROFILE, profile),
+            {CREDENTIAL_STORAGE: answer},
         )
         writes.changed.append(lines.member_changed_line(profile, answer))
     return None
@@ -256,7 +262,7 @@ def _change_daemon_members_to_file(choice, writes):
             continue
         if isinstance(raw, str) and normalize(raw) == DAEMON:
             writes.add(
-                Section(SectionKind.PROFILE, profile),
+                ConfigSection(ConfigSectionKind.PROFILE, profile),
                 {CREDENTIAL_STORAGE: FILE},
             )
             writes.changed.append(lines.member_changed_line(profile, FILE))
@@ -268,8 +274,8 @@ def _answer_after_write(choice, writes):
     planned = writes.sections.get(choice.target.answer_section, {})
     if CREDENTIAL_STORAGE in planned:
         return planned[CREDENTIAL_STORAGE]
-    if choice.source is Source.SAVED:
-        return DAEMON if choice.storage is Storage.DAEMON else FILE
+    if choice.source is StorageDecisionSource.SAVED:
+        return DAEMON if choice.storage is CredentialLocation.DAEMON else FILE
     return None
 
 
@@ -277,7 +283,7 @@ def move_in(flow, choice, writes):
     """Delete the files a sign-in with files cached for the group."""
     # The token file goes last, so a failure leaves it for the next
     # sign-in to retry.
-    if choice.storage is not Storage.DAEMON:
+    if choice.storage is not CredentialLocation.DAEMON:
         return None
     step = MoveToDaemon(
         flow.session, choice.target, flow.token_dir(), flow.credentials_dir()
@@ -286,19 +292,19 @@ def move_in(flow, choice, writes):
 
 
 def move_out(flow, choice, writes):
-    """With files, remove the pointers in the write, then sign the credential out."""
-    # The pointer removals are the plan's last sections, so a failed write
-    # leaves one and the next sign-in retries.
+    """With files, remove the daemon settings, then sign the credential out."""
+    # The daemon setting removals are the plan's last sections, so a failed
+    # write leaves one and the next sign-in retries.
     target = choice.target
     session_profiles = target.session_profiles
-    moving = session_profiles.in_daemon + session_profiles.refused_pointed
-    if choice.storage is not Storage.FILE or not moving:
+    moving = session_profiles.in_daemon + session_profiles.refused_named
+    if choice.storage is not CredentialLocation.FILE or not moving:
         return None
     if not _still_forced(choice):
         # Files for this run only.
         return None
     for profile in moving:
-        section = Section(SectionKind.PROFILE, profile)
+        section = ConfigSection(ConfigSectionKind.PROFILE, profile)
         writes.add(section, {CREDENTIAL_DAEMON_KEY: None})
         writes.sections[section] = writes.sections.pop(section)
     return MoveToFiles(
@@ -314,7 +320,7 @@ PLANNERS = (
     save_answer,
     keep_session_on_files,
     copy_to_group,
-    point_profiles,
+    set_daemon_settings,
     replace_credential,
     move_in,
     move_out,
@@ -341,8 +347,9 @@ class SSOStorageFlow:
         self._signed_out = False
         self._token_dir = token_dir
         self._credentials_dir = credentials_dir
-        # Profile name: the answer to remove_pointer_question, once per command.
-        self._pointer_answers = {}
+        # Profile name: the answer to remove_daemon_setting_question, once
+        # per command.
+        self._daemon_setting_answers = {}
         # Whether the note on why files are used was printed before the question.
         self._files_note_printed = False
 
@@ -392,7 +399,7 @@ class SSOStorageFlow:
         # A port the credential daemon can't listen on means no question.
         decision = self.storage.decision_for(
             profile_name,
-            Mode(Kind.SSO, may_ask=not port_refused),
+            StorageContext(StorageQuestionKind.SSO, may_ask=not port_refused),
             sso_session,
             **session_facts,
         )
@@ -411,29 +418,26 @@ class SSOStorageFlow:
         if warning is not None:
             uni_print(f'{warning}\n', sys.stderr)
         choice = self.storage.choose(decision)
-        if choice.storage is Storage.DAEMON:
+        if choice.storage is CredentialLocation.DAEMON:
             # After the question, which may keep the sign-in on files.
             self._existing = self.sign_in_backend.check_credential(
                 choice.decision
             )
         # After the note above: it says why there was no question.
-        self.confirm_pointer_removal(
+        self.confirm_daemon_setting_removal(
             choice, choice.profile, target.session_profiles.signer_replaces
         )
         return choice
 
-    def confirm_pointer_removal(
+    def confirm_daemon_setting_removal(
         self, choice, profile, replaces, before_sign_in=True
     ):
-        """Ask once per profile whether to remove the credential it names,
-        ``replaces`` (None: nothing to ask)."""
-        # Nobody chose files, so ask before the browser. A saved file,
-        # AWS_CREDENTIAL_STORAGE=file, or no terminal removes it without asking.
-        # A session its config keeps on files is asked too.
+        """Asks once per profile whether to remove the credential ``replaces``."""
+        # Asked before the browser unless files were chosen or there's no terminal.
         if (
             replaces is None
-            or profile in self._pointer_answers
-            or choice.storage is not Storage.FILE
+            or profile in self._daemon_setting_answers
+            or choice.storage is not CredentialLocation.FILE
             or not self.storage.in_a_terminal()
         ):
             return
@@ -446,15 +450,15 @@ class SSOStorageFlow:
             if note is not None:
                 uni_print(f'{note}\n')
                 self._files_note_printed = True
-        elif choice.source is not Source.DEFAULT:
+        elif choice.source is not StorageDecisionSource.DEFAULT:
             return
-        self._pointer_answers[profile] = self.storage.confirm(
-            lines.remove_pointer_question(profile, replaces)
+        self._daemon_setting_answers[profile] = self.storage.confirm(
+            lines.remove_daemon_setting_question(profile, replaces)
         )
 
-    def keeps_pointer(self, profile):
-        """Whether the customer said no to removing ``profile``'s pointer."""
-        return self._pointer_answers.get(profile) is False
+    def keeps_daemon_setting(self, profile):
+        """Whether the customer said no to removing ``profile``'s setting."""
+        return self._daemon_setting_answers.get(profile) is False
 
     @property
     def existing(self):
@@ -525,7 +529,7 @@ class SSOStorageFlow:
 
     def _sign_out_unnamed(self, choice, writes, written):
         """Sign out a new credential no profile names; return a sentence."""
-        if choice.storage is not Storage.DAEMON:
+        if choice.storage is not CredentialLocation.DAEMON:
             return ''
         existing = self._existing
         if existing is not None and (
@@ -536,10 +540,10 @@ class SSOStorageFlow:
         name = choice.target.group.credential_name()
         profiles = choice.target.session_profiles
         # A profile the command wrote itself names it when it's eligible.
-        named = set(profiles.in_daemon + profiles.refused_pointed) | {
+        named = set(profiles.in_daemon + profiles.refused_named) | {
             section.name
             for section in written
-            if section.kind is SectionKind.PROFILE
+            if section.kind is ConfigSectionKind.PROFILE
             and (
                 section.name in profiles.eligible
                 if section not in writes.sections
@@ -579,18 +583,18 @@ class SSOStorageFlow:
         err.extend(writes.warnings)
         if writes.failed:
             return out, err
-        if choice.storage is Storage.DAEMON:
+        if choice.storage is CredentialLocation.DAEMON:
             # Not the profile signing in.
-            pointed = [
+            named = [
                 name
-                for name in writes.pointed(
+                for name in writes.naming(
                     choice.target.group.credential_name()
                 )
                 if name != choice.profile
             ]
-            pointed_line = lines.pointed_line(pointed)
-            if pointed_line is not None:
-                out.append(pointed_line)
+            named_line = lines.daemon_setting_line(named)
+            if named_line is not None:
+                out.append(named_line)
         saved_line = self.storage.saved_line(choice)
         if saved_line is not None:
             out.append(saved_line)
@@ -621,7 +625,7 @@ def _section_name(path, section):
     found = config_sections(config, section.kind, section.name)
     if found:
         return found[-1]
-    if section.kind is SectionKind.SSO_SESSION:
+    if section.kind is ConfigSectionKind.SSO_SESSION:
         return get_section_header('sso-session', section.name)
     return profile_to_section(section.name)
 
@@ -648,6 +652,6 @@ def _write_failed(written, error):
 
 def _section_label(section):
     shown = strip_control_characters(section.name)
-    if section.kind is SectionKind.SSO_SESSION:
+    if section.kind is ConfigSectionKind.SSO_SESSION:
         return f"sso-session '{shown}'"
     return f"profile '{shown}'"

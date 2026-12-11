@@ -16,7 +16,7 @@ from awscli.customizations.credential_daemon.messages import (
     refusal_error,
 )
 from awscli.customizations.credential_daemon.storage.decide import (
-    Decision,
+    StorageDecision,
     StorageTarget,
     decide,
 )
@@ -25,13 +25,13 @@ from awscli.customizations.credential_daemon.storage.setting import (
     raw_setting,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Mode,
-    Refusal,
-    RefusalCode,
-    Section,
-    SectionKind,
-    Source,
-    Storage,
+    ConfigSection,
+    ConfigSectionKind,
+    CredentialLocation,
+    StorageContext,
+    StorageDecisionSource,
+    StorageRefusal,
+    StorageRefusalCode,
     parse_storage,
 )
 from awscli.customizations.exceptions import (
@@ -46,7 +46,7 @@ COMMAND = 'awscli.customizations.credential_daemon.command'
 def target(**fields):
     values = {
         'profile': 'dev',
-        'answer_section': Section(SectionKind.PROFILE, 'dev'),
+        'answer_section': ConfigSection(ConfigSectionKind.PROFILE, 'dev'),
         'env_raw': None,
         'saved_raw': None,
         'where': 'profile "dev"',
@@ -59,19 +59,22 @@ def target(**fields):
 class TestParseStorage:
     @pytest.mark.parametrize(
         'raw, storage',
-        [('daemon', Storage.DAEMON), (' File\n', Storage.FILE)],
+        [
+            ('daemon', CredentialLocation.DAEMON),
+            (' File\n', CredentialLocation.FILE),
+        ],
     )
     def test_values_ignore_case_and_spaces(self, raw, storage):
         assert parse_storage(raw, 'X') is storage
 
     def test_an_invalid_value_is_a_refusal(self):
-        assert parse_storage('yes', 'X') == Refusal(
-            RefusalCode.INVALID_VALUE, ('yes', 'X')
+        assert parse_storage('yes', 'X') == StorageRefusal(
+            StorageRefusalCode.INVALID_VALUE, ('yes', 'X')
         )
 
     def test_a_value_that_isnt_one_line_is_a_refusal(self):
-        assert parse_storage({'a': 'b'}, 'X') == Refusal(
-            RefusalCode.NOT_ONE_VALUE, ('X',)
+        assert parse_storage({'a': 'b'}, 'X') == StorageRefusal(
+            StorageRefusalCode.NOT_ONE_VALUE, ('X',)
         )
 
 
@@ -97,7 +100,7 @@ class TestSettingReader:
         }
         assert raw_setting(
             session,
-            Section(SectionKind.PROFILE, 'dev'),
+            ConfigSection(ConfigSectionKind.PROFILE, 'dev'),
             {'AWS_CREDENTIAL_STORAGE': 'file'},
         ) == ('file', 'daemon', 'profile "dev"')
 
@@ -109,27 +112,28 @@ class TestSettingReader:
             'sso_sessions': {'acme': {'credential_storage': 'daemon'}},
         }
         assert raw_setting(
-            session, Section(SectionKind.SSO_SESSION, 'acme'), {}
+            session, ConfigSection(ConfigSectionKind.SSO_SESSION, 'acme'), {}
         ) == (None, 'daemon', 'sso-session "acme"')
 
 
 class TestDecide:
     def test_never_raises_and_keeps_target_and_mode(self):
-        mode = Mode(may_ask=True)
+        context = StorageContext(may_ask=True)
         t = target(env_raw='bogus', saved_raw='also bogus')
-        decision = decide(t, mode)
-        assert decision == Decision(
+        decision = decide(t, context)
+        assert decision == StorageDecision(
             t,
-            mode,
-            refusal=Refusal(
-                RefusalCode.INVALID_VALUE, ('bogus', 'AWS_CREDENTIAL_STORAGE')
+            context,
+            refusal=StorageRefusal(
+                StorageRefusalCode.INVALID_VALUE,
+                ('bogus', 'AWS_CREDENTIAL_STORAGE'),
             ),
         )
 
     def test_the_saved_value_names_where_it_is(self):
         decision = decide(target(saved_raw='x'))
-        assert decision.refusal == Refusal(
-            RefusalCode.INVALID_VALUE,
+        assert decision.refusal == StorageRefusal(
+            StorageRefusalCode.INVALID_VALUE,
             ('x', 'credential_storage in profile "dev"'),
         )
 
@@ -137,21 +141,21 @@ class TestDecide:
         decision = decide(
             target(env_raw='daemon', sso_without_role_key='sso_start_url')
         )
-        assert decision.refusal == Refusal(
-            RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-            ('dev', 'sso_start_url', Source.ENV),
+        assert decision.refusal == StorageRefusal(
+            StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+            ('dev', 'sso_start_url', StorageDecisionSource.ENV),
         )
 
     @pytest.mark.parametrize(
         'env_raw, saved_raw, source',
         [
-            ('daemon', None, Source.ENV),
-            (None, 'daemon', Source.SAVED),
+            ('daemon', None, StorageDecisionSource.ENV),
+            (None, 'daemon', StorageDecisionSource.SAVED),
             # The variable wins, so it's what the refusal names.
-            ('daemon', 'daemon', Source.ENV),
-            ('daemon', 'file', Source.ENV),
+            ('daemon', 'daemon', StorageDecisionSource.ENV),
+            ('daemon', 'file', StorageDecisionSource.ENV),
             # With the variable set, the setting isn't read, even invalid.
-            ('daemon', 'bogus', Source.ENV),
+            ('daemon', 'bogus', StorageDecisionSource.ENV),
         ],
     )
     def test_sso_without_role_names_what_said_daemon(
@@ -164,8 +168,9 @@ class TestDecide:
                 sso_without_role_key='sso_session',
             )
         )
-        assert decision.refusal == Refusal(
-            RefusalCode.SSO_WITHOUT_ROLE_DAEMON, ('dev', 'sso_session', source)
+        assert decision.refusal == StorageRefusal(
+            StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+            ('dev', 'sso_session', source),
         )
 
 
@@ -174,18 +179,20 @@ class TestRefusalError:
         'refusal, text',
         [
             (
-                Refusal(RefusalCode.INVALID_VALUE, ('y\x1bes', 'X')),
+                StorageRefusal(
+                    StorageRefusalCode.INVALID_VALUE, ('y\x1bes', 'X')
+                ),
                 'Invalid value "yes" for X. Use "daemon" or "file".',
             ),
             (
-                Refusal(RefusalCode.NOT_ONE_VALUE, ('X',)),
+                StorageRefusal(StorageRefusalCode.NOT_ONE_VALUE, ('X',)),
                 'Invalid value for X: it isn\'t a single value. Use '
                 '"daemon" or "file", on the same line as the key.',
             ),
             (
-                Refusal(
-                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-                    ('ci', 'sso_session', Source.ENV),
+                StorageRefusal(
+                    StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+                    ('ci', 'sso_session', StorageDecisionSource.ENV),
                 ),
                 "Profile 'ci' has sso_session without an account or role, "
                 "so the credential daemon can't serve its credentials. "
@@ -194,9 +201,9 @@ class TestRefusalError:
                 'command again with AWS_CREDENTIAL_STORAGE=file.',
             ),
             (
-                Refusal(
-                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-                    ('ci', 'sso_session', Source.SAVED),
+                StorageRefusal(
+                    StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+                    ('ci', 'sso_session', StorageDecisionSource.SAVED),
                 ),
                 "Profile 'ci' has sso_session without an account or role, "
                 "so the credential daemon can't serve its credentials. The "
@@ -209,9 +216,9 @@ class TestRefusalError:
             (
                 # The profile name is quoted for the shell in the command,
                 # with control characters removed everywhere.
-                Refusal(
-                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-                    ('my c\x1bi', 'sso_session', Source.SAVED),
+                StorageRefusal(
+                    StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+                    ('my c\x1bi', 'sso_session', StorageDecisionSource.SAVED),
                 ),
                 "Profile 'my ci' has sso_session without an account or "
                 "role, so the credential daemon can't serve its "
@@ -310,7 +317,7 @@ class TestCommandChecks:
 
     def test_unavailable_here_from_the_variable(self):
         decision = decide(target(env_raw='daemon'))
-        assert decision.source is Source.ENV
+        assert decision.source is StorageDecisionSource.ENV
         assert 'AWS_CREDENTIAL_STORAGE=file' in str(
             self.support().unavailable_here(decision)
         )

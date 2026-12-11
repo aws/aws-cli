@@ -17,34 +17,21 @@ IMPORT = 'import'
 
 _KEY_NAMES = (ACCESS_KEY_ID_KEY, SECRET_ACCESS_KEY_KEY, SESSION_TOKEN_KEY)
 
-# An access key ID that starts with this is a temporary one, which needs a
-# session token.
 _TEMPORARY_KEY_ID_PREFIX = 'ASIA'
 
 
 class TypedKind(enum.Enum):
     """What kind of keys a run typed."""
 
-    # No key or token, such as only a new region.
     NONE = 'none'
-    # A long-term key ID and its secret, typed together, with no token.
     PAIR = 'pair'
-    # A key or token, and the profile's keys once written are temporary.
     TEMP = 'temp'
-    # One key only, and the profile's keys once written are long-term.
     ONE_KEY = 'one_key'
 
 
 @dataclass(frozen=True)
 class Typed:
-    """What a run typed: its ``kind``, and the ``key_id``, ``secret`` and
-    ``token`` it typed (None for one it didn't).
-
-    ``files_complete`` is whether the run leaves a pair it typed in the
-    files: it typed both a key ID and a secret, long-term or temporary.
-    ``temporary`` is whether the profile's keys, once written, are
-    temporary.
-    """
+    """What a run typed; None marks a value it didn't type."""
 
     kind: TypedKind
     key_id: object = None
@@ -55,15 +42,7 @@ class Typed:
 
 
 def typed_from(command, new_values, section):
-    """The ``Typed`` for ``new_values``, the values ``command``
-    (``CONFIGURE``, or ``IMPORT`` for one row of the CSV) is about to write
-    for a profile whose keys before the write are ``section``
-    (``profile_keys.KeySection``)."""
-    # aws configure import writes a row's key ID and secret over the
-    # profile's, as aws configure does when both are typed, so the same
-    # kinds apply. It leaves a session token in the section: a pair with
-    # no token is still PAIR, which stores it and removes that token with
-    # the old keys.
+    """The ``Typed`` for the values ``command`` is about to write over ``section``."""
     if command not in (CONFIGURE, IMPORT):
         raise ValueError(f'No typed keys for command {command!r}')
     key_id = new_values.get(ACCESS_KEY_ID_KEY)
@@ -81,9 +60,6 @@ def typed_from(command, new_values, section):
         and not key_id.startswith(_TEMPORARY_KEY_ID_PREFIX)
         and not token
     ):
-        # Only both keys, typed together: a lone key ID or secret, or
-        # temporary keys (an ASIA key ID, or a session token), go to the
-        # files as before.
         kind = TypedKind.PAIR
     elif temporary:
         kind = TypedKind.TEMP
@@ -94,19 +70,13 @@ def typed_from(command, new_values, section):
         key_id=key_id,
         secret=secret,
         token=token,
-        # Only a run that typed both keys leaves a pair it typed. For
-        # example, only a new session token is TEMP but leaves the
-        # profile's old key ID and secret, so it isn't complete.
         files_complete=bool(key_id and secret),
         temporary=temporary,
     )
 
 
 def from_files(pair):
-    """The ``Typed`` for a pair already in the files, ``pair``
-    (``profile_keys.KeyFacts.used_pair``), as if it had been typed: such
-    as the pair a lone typed secret replaces the secret of
-    (``actions._one_key``)."""
+    """The ``Typed`` for a pair already in the files, as if it had been typed."""
     key_id = pair.values.get(ACCESS_KEY_ID_KEY)
     secret = pair.values.get(SECRET_ACCESS_KEY_KEY)
     token = next(
@@ -129,8 +99,6 @@ def from_files(pair):
 
 
 def _temporary(key_id, token):
-    # The profile's keys once written: a session token, or an ASIA key
-    # ID, is temporary.
     return bool(token) or bool(
         key_id and key_id.startswith(_TEMPORARY_KEY_ID_PREFIX)
     )

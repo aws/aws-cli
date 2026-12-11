@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The latest aws-credential-daemon release: where it comes from, how it is
-downloaded and how its signature is checked."""
+"""Finding, downloading and checking the latest aws-credential-daemon release."""
 
 import ipaddress
 import os
@@ -29,14 +28,11 @@ from awscli.customizations.gpg import gpg_keyring
 RELEASE_REPO = 'aws/credential-daemon'
 
 
-# The daemon's name in this command's messages; the help text spells it out.
 CREDENTIAL_DAEMON_PRODUCT = 'aws-credential-daemon'
 
 
-# github.com redirects this to the latest release's tag page. It's read
-# instead of api.github.com's releases API, which allows only 60
-# unauthenticated requests an hour per address, shared by everyone behind
-# the same NAT or CI egress.
+# Redirects to the latest tag page; read instead of api.github.com, which
+# allows only 60 unauthenticated requests an hour per address.
 _LATEST_RELEASE_URL = f'https://github.com/{RELEASE_REPO}/releases/latest'
 
 
@@ -46,23 +42,18 @@ _RELEASE_TAG_URL = f'https://github.com/{RELEASE_REPO}/releases/tag/'
 _RELEASE_DOWNLOAD_URL = f'https://github.com/{RELEASE_REPO}/releases/download/'
 
 
-# The release's files are named by credsd's release workflow, so their URLs
-# are built from the tag and these names, not read from the network.
+# Named by credsd's release workflow; URLs are built from the tag, not read
+# from the network.
 MACOS_ASSET = 'credsd-macos-aarch64.pkg'
 
 
-# The Linux archives' detached PGP signatures: the archive's name plus this.
 LINUX_SIGNATURE_SUFFIX = '.sig'
 
 
-# Every release must be at least this version. On Linux the version
-# comes from the signed `credsd --version`, on macOS from the signed
-# package's PackageInfo, and both must equal the tag.
 MINIMUM_CREDENTIAL_DAEMON_VERSION = (0, 2, 0)
 
 
-# Release downloads redirect from github.com to GitHub's storage hosts.
-# Nothing is fetched from anywhere else, and only over HTTPS.
+# Release downloads redirect from github.com to these storage hosts.
 _STORAGE_HOSTS = (
     'objects.githubusercontent.com',
     'release-assets.githubusercontent.com',
@@ -78,8 +69,6 @@ _MAX_REDIRECTS = 5
 _REDIRECTS = (301, 302, 303, 307, 308)
 
 
-# The CLI's User-Agent, sent on every request to GitHub, so it doesn't
-# depend on urllib3 adding its own.
 _USER_AGENT = f'aws-cli/{awscli_version}'
 
 
@@ -89,9 +78,8 @@ _MAX_DOWNLOAD_BYTES = 256 * 1024 * 1024
 _DOWNLOAD_CHUNK_BYTES = 1024 * 1024
 
 
-# The key aws-credential-daemon signs its Linux release archives with, and its
-# fingerprint: the armored block in the repository's KEYS file at tag v0.1.0
-# (commit 573f321d). It expires on 2030-10-08.
+# From the repository's KEYS file at tag v0.1.0 (commit 573f321d); expires
+# 2030-10-08.
 CREDENTIAL_DAEMON_PGP_KEY = """-----BEGIN PGP PUBLIC KEY BLOCK-----
 
 mQINBGrJH2oBEADCwbGV0a0lkB7bwJZmXq7ZfBREtuMb18DRAwFe2eloh8UEdmFu
@@ -128,13 +116,8 @@ feurlPhI6Vi9YskmgPW1uA==
 CREDENTIAL_DAEMON_PGP_FINGERPRINT = '91AA53FE815B7D0DC20D1467189A6EBAE4B4D2A4'
 
 
-# CREDENTIAL_DAEMON_TEAM_ID and CREDENTIAL_DAEMON_PACKAGE_ID, which the
-# macOS package must be signed with, live in botocore.credential_daemon, next
-# to the code requirement every command checks the running daemon against.
-# A release's version is read from its tag, vMAJOR.MINOR.PATCH. Each part is
-# ASCII digits and short enough for int(), which refuses more than 4300
-# digits. Nothing signs the tag, so on macOS the version in the signed
-# package's PackageInfo, MAJOR.MINOR.PATCH, must match it.
+# Parts are short ASCII digits (int() refuses over 4300 digits). Nothing signs
+# the tag, so macOS also checks the signed package's version.
 _RELEASE_TAG = re.compile(r'v?([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})')
 
 
@@ -144,21 +127,18 @@ _PACKAGE_VERSION = re.compile(r'([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})')
 _SHOWN_TAG_LENGTH = 64
 
 
-# `credsd --version`'s first line, "credsd 0.2.0", and its backends line,
-# "storage backends: tpm, file".
+# `credsd --version` prints "credsd 0.2.0", then "storage backends: tpm, file".
 _CREDENTIAL_DAEMON_VERSION_LINE = re.compile(r'(?:credsd )?(\S+)')
 
 
 _STORAGE_BACKENDS_PREFIX = 'storage backends:'
 
 
-# Control characters in a URL from the network. A URL with any is
-# refused, and they're escaped before it's printed.
+# A network URL with any of these is refused, and they're escaped when shown.
 _URL_CONTROL_CHARACTERS = re.compile(r'[\x00-\x1f\x7f-\x9f]')
 
 
-# A "?" or "#" right after a URL or path, up to the next space or quote:
-# what _shown_error leaves out of an error's text.
+# A "?" or "#" part after a URL or path, which _shown_error leaves out.
 _ERROR_URL_QUERY = re.compile(r'(?<=\S)([?#])[^\s\'"]+')
 
 
@@ -167,7 +147,7 @@ _ERROR_URL_QUERY = re.compile(r'(?<=\S)([?#])[^\s\'"]+')
 _PKGUTIL = '/usr/sbin/pkgutil'
 
 
-# A certificate in pkgutil --check-signature's chain: "1. Developer ID ...".
+# A numbered certificate in pkgutil --check-signature's chain.
 _PKGUTIL_CHAIN_ENTRY = re.compile(r'([0-9]{1,3})\. (.+)')
 
 
@@ -175,8 +155,7 @@ _GPG_SEARCH_PATH = os.pathsep.join(['/usr/bin', '/bin'])
 
 
 def find_gpg():
-    """The gpg that checks the Linux release's signature. Refuses when
-    there's none, so Linux install checks for it before the download."""
+    """The gpg that checks the Linux release's signature; refuses if none."""
     gpg = shutil.which('gpg', path=_GPG_SEARCH_PATH)
     if gpg is None:
         raise ConfigurationError(
@@ -233,11 +212,7 @@ def parse_version(text):
 
 
 def credential_daemon_version(output):
-    """(version or None, storage backends) from ``credsd --version``.
-
-    The output is ``credsd 0.2.0`` (or just ``0.2.0``), then a line
-    ``storage backends: tpm, file``.
-    """
+    """(version or None, storage backends) from ``credsd --version``."""
     lines = (output or '').strip().splitlines()
     version = None
     if lines:
@@ -257,18 +232,9 @@ def credential_daemon_version(output):
 
 
 def check_release_version(release_version, installed_version):
-    """Refuse a release below the minimum, or older than what's
-    installed (``installed_version``, None if unknown).
-
-    Nothing signs GitHub's "latest", so it can point at any release the
-    key or certificate ever signed. For example, with 0.2.0 installed and
-    "latest" moved back to 0.1.0, install would otherwise replace 0.2.0
-    with 0.1.0 and print "Installed". So a release older than
-    MINIMUM_CREDENTIAL_DAEMON_VERSION is refused before the download, and
-    one older than the installed version is refused before anything
-    changes. The same version reinstalls. There's no override: raising the
-    minimum takes a CLI release.
-    """
+    """Refuse a release below the minimum or older than ``installed_version``."""
+    # Nothing signs GitHub's "latest", so it can point at an older signed
+    # release.
     if release_version < MINIMUM_CREDENTIAL_DAEMON_VERSION:
         raise ConfigurationError(
             f'{CREDENTIAL_DAEMON_PRODUCT}\'s latest release is '
@@ -285,11 +251,9 @@ def check_release_version(release_version, installed_version):
 
 
 def check_package_version(components, release_version):
-    """Check the signed package's own version, not just the tag's.
-
-    The package's signature covers its PackageInfo, so a package
-    re-uploaded under another tag is caught here. Every component must be the release's version.
-    """
+    """Check every component's version is the release's."""
+    # The signature covers PackageInfo, so a package re-uploaded under another
+    # tag is caught here.
     for _, version in components:
         package_version = parse_version(version)
         if package_version is None:
@@ -334,8 +298,7 @@ def _exit(result):
 
 
 def _imported_pinned_key(status):
-    """Whether gpg's --import --status-fd output has an IMPORT_OK line for
-    the pinned key: "[GNUPG:] IMPORT_OK <reasons> <fingerprint>"."""
+    """Whether gpg's --import status output has an IMPORT_OK line for the pinned key."""
     pinned = CREDENTIAL_DAEMON_PGP_FINGERPRINT.replace(' ', '').upper()
     for line in (status or '').splitlines():
         fields = line.split()
@@ -350,11 +313,7 @@ def _imported_pinned_key(status):
 
 
 def _signed_by_pinned_key(status):
-    """Whether gpg's --status-fd output shows a good pinned signature.
-
-    VALIDSIG's first field is the signing key's fingerprint and its last
-    the primary key's, so a release signed by a subkey also matches.
-    """
+    """Whether gpg's --status-fd output shows a good pinned signature."""
     pinned = CREDENTIAL_DAEMON_PGP_FINGERPRINT.replace(' ', '').upper()
     valid = False
     for line in status.splitlines():
@@ -364,17 +323,16 @@ def _signed_by_pinned_key(status):
         if fields[1] in _GPG_BAD_STATUS:
             return False
         if fields[1] == 'VALIDSIG' and len(fields) > 2:
+            # First field: the signing key; last: the primary key, so a subkey
+            # signature also matches.
             valid = valid or pinned in (fields[2].upper(), fields[-1].upper())
     return valid
 
 
 def _package_components(expanded):
-    """The (identifier, version) of an expanded package's components.
-
-    A component package has its PackageInfo at the top; a product archive
-    has one in each component's directory. Empty if any PackageInfo
-    isn't XML.
-    """
+    """The (identifier, version) of an expanded package's components."""
+    # A component package has PackageInfo at the top; a product archive has
+    # one per component directory. Empty if any isn't XML.
     paths = [os.path.join(expanded, 'PackageInfo')]
     if os.path.isdir(expanded):
         paths += [
@@ -394,18 +352,9 @@ def _package_components(expanded):
 
 
 def _read_pkgutil_signature(output):
-    """(status, notarization, certificate chain) from the output of
-    ``pkgutil --check-signature``, or ('', '', []) if it isn't in the
-    expected form.
-
-    Read line by line, by position: the ``Package "<path>":`` line, then
-    indented ``Name: value`` lines, then the numbered certificate chain,
-    leaf first. The first line echoes the path, so nothing in it counts.
-    Blank lines, such as the one pkgutil ends with, are skipped. Lines end
-    only at a newline: str.splitlines() also ends one at characters such as
-    U+2028, which a path can hold.
-    """
+    """(status, notarization, chain) of ``pkgutil --check-signature``, else empty."""
     unreadable = ('', '', [])
+    # Not splitlines(): it also splits at U+2028, which a path can hold.
     lines = output.split('\n')
     if not lines or not (
         lines[0].startswith('Package "') and lines[0].endswith('":')
@@ -420,8 +369,7 @@ def _read_pkgutil_signature(output):
         if not line[:1].isspace():
             return unreadable
         if chain is not None:
-            # Each entry's own lines (Expires, SHA256 Fingerprint, ...)
-            # are indented further, and aren't numbered.
+            # An entry's own lines are indented further and aren't numbered.
             entry = _PKGUTIL_CHAIN_ENTRY.match(text)
             if entry is not None:
                 if int(entry.group(1)) != len(chain) + 1:
@@ -448,14 +396,9 @@ def _check_url(url):
 
 
 def _check_host(url, hosts):
-    """Check url is HTTPS to one of hosts, and return its urlsplit parts.
-
-    urllib3 makes the connection, and it doesn't always split a URL the
-    way urlsplit does: it ends the host at a backslash, so
-    ``https://evil\\@github.com/`` connects to ``evil``. So a URL with a
-    backslash or a control character is refused, and urlsplit and
-    urllib3 must both find exactly an allowed host, with no user or port.
-    """
+    """Check url is HTTPS to one of hosts, and return its urlsplit parts."""
+    # urllib3 ends the host at a backslash, so ``https://evil\\@github.com/``
+    # connects to ``evil``: urlsplit and urllib3 must agree on the host.
     try:
         parts = urlsplit(url)
         connects_to = parse_url(url)
@@ -475,11 +418,7 @@ def _check_host(url, hosts):
 
 
 def _check_asset_url(url, tag, name=None):
-    """Check url is a file of aws-credential-daemon's GitHub release with this
-    tag.
-
-    With name, the file must be that asset.
-    """
+    """Check url is a file of this tag's release, and ``name`` if given."""
     parts = _check_host(url, ('github.com',))
     prefix = f'/{RELEASE_REPO}/releases/download/{tag}/'
     file_name = None
@@ -517,9 +456,8 @@ def _refused(url):
 
 
 def _check_bracketed_netloc(netloc):
-    # A copy of CPython's urllib.parse._check_bracketed_netloc, which
-    # urlsplit runs only from 3.11.4 and in later 3.9/3.10 security
-    # releases, so every Python shows the same URL. Raises ValueError.
+    # Copy of CPython's urllib.parse._check_bracketed_netloc, which urlsplit
+    # runs only in newer releases, so every Python shows the same URL.
     if '[' not in netloc:
         return
     before, bracket, rest = netloc.rpartition('@')[2].partition('[')
@@ -537,16 +475,8 @@ def _check_bracketed_netloc(netloc):
 
 
 def _shown_url(url):
-    """url as it's printed: its scheme, host, port and path.
-
-    GitHub's storage redirects carry a temporary access token in the
-    query string, and a user part can hold a password, so the query,
-    the fragment and the user part are left out, and "..." marks where.
-    The URL comes from the network, so its control characters are
-    escaped. A URL that doesn't split prints as a placeholder.
-    """
-    # Escaped first: urlsplit drops tabs and newlines. The escapes are
-    # only backslashes, x and hex digits, so they don't change the split.
+    """url as printed, without its query, fragment or user part."""
+    # Escaped first: urlsplit drops tabs and newlines.
     try:
         parts = urlsplit(_escape_control_characters(url))
         _check_bracketed_netloc(parts.netloc)
@@ -570,14 +500,7 @@ def _escape_control_characters(text):
 
 
 def _shown_error(error, url):
-    """error's text, with any query string or fragment in it left out.
-
-    botocore's and urllib3's errors repeat the URL, query string
-    included, for example "Max retries exceeded with url: /x?sig=...".
-    url's own query string and fragment go wherever they appear after
-    their "?" or "#", and so does any other "?" or "#" part that follows
-    a URL or path.
-    """
+    """error's text, with any query string or fragment left out."""
     text = str(error)
     try:
         parts = urlsplit(url)
@@ -615,10 +538,7 @@ def extract_safely(archive, destination):
 
 
 def _read_capped(response, url):
-    """The response's body, or an error once it passes the size limit.
-
-    Reads at most one chunk past the limit, whatever Content-Length says.
-    """
+    """The response's body, or an error once it passes the size limit."""
     too_large = ConfigurationError(
         f'{_shown_url(url)} is larger than expected.'
     )
@@ -649,25 +569,14 @@ def _read_capped(response, url):
 
 
 class ReleaseSource:
-    """Reads the latest release from GitHub, downloads its files, and checks
-    their signatures. The host supplies the HTTP session and the checking
-    tools' runner. ``verify`` is the CA bundle to check GitHub's
-    certificates with (``AWS_CA_BUNDLE``, ``ca_bundle`` or ``--ca-bundle``),
-    or None for the default."""
+    """Reads the latest release from GitHub, downloads and checks its files."""
 
     def __init__(self, host, verify=None):
         self.host = host
         self.verify = verify
 
     def latest_release(self):
-        """The latest release's tag, version and assets.
-
-        The tag comes from where github.com's releases/latest redirects:
-        exactly the release's tag page. ``assets`` maps each of the
-        release's known file names to its download URL, built from the
-        tag. Refuses a release whose tag isn't a version, before anything
-        is downloaded.
-        """
+        """The latest release's tag, version and assets; refuses a non-version tag."""
         response = self._send(_LATEST_RELEASE_URL)
         try:
             location = None
@@ -680,9 +589,8 @@ class ReleaseSource:
             'latest release from GitHub.'
         )
         if location is None:
-            # A page instead of the redirect, such as from a repository
-            # with no releases yet, or a proxy that answers for GitHub,
-            # names no tag.
+            # A page instead of the redirect (no releases yet, or a proxy
+            # answering for GitHub) names no tag.
             if response.status_code == 200:
                 raise unreadable
             raise ConfigurationError(
@@ -706,9 +614,7 @@ class ReleaseSource:
 
     def download(self, release, name, path):
         url = release.assets[name]
-        # Only from the release the version came from: an asset pointing
-        # at another release or repository isn't the release the tag
-        # names.
+        # Only from the release the version came from.
         _check_asset_url(url, release.tag, name)
         missing = ConfigurationError(
             f'{CREDENTIAL_DAEMON_PRODUCT}\'s {_shown_tag(release.tag)} '
@@ -724,8 +630,7 @@ class ReleaseSource:
             f.write(content)
 
     def fetch(self, url, check_url=None, missing=None):
-        """GET url, following redirects that pass ``check_url``. With
-        ``missing``, a 404 on url itself raises it."""
+        """GET url, following redirects that pass ``check_url``."""
         check_url = check_url or _check_url
         first = url
         for _ in range(_MAX_REDIRECTS + 1):
@@ -741,9 +646,8 @@ class ReleaseSource:
                         # https://[::1.
                         raise _refused(location) from None
                     continue
-                # Only on the asset's own URL: a 404 from the storage host
-                # after a good redirect is a broken download, not an asset
-                # the release lacks.
+                # Only on the asset's own URL: a 404 after a good redirect is
+                # a broken download.
                 if (
                     missing is not None
                     and url == first
@@ -764,8 +668,7 @@ class ReleaseSource:
         )
 
     def _send(self, url):
-        """One GET of url, streamed so the body is read only up to the
-        size limit. Not redirected: the caller checks each hop."""
+        """One streamed GET of url, not redirected: the caller checks each hop."""
         session = self.host.http_session or self._session(url)
         request = AWSRequest(
             method='GET',
@@ -776,28 +679,21 @@ class ReleaseSource:
         try:
             return session.send(request)
         except Exception as e:
-            # from None: with --debug the CLI logs the traceback, and
-            # the chained error has the whole URL.
+            # from None: with --debug the chained error would show the whole
+            # URL.
             message = (
                 f'Couldn\'t download {_shown_url(url)}: '
                 f'{_shown_error(e, url)}'
             )
             if self.host.system == 'linux' and self._may_be_proxy(e):
-                # Install runs under sudo there, which drops the proxy
-                # settings unless they're kept.
+                # Install runs under sudo there, which drops proxy settings.
                 message += f'\n{self.host.proxy_hint()}'
             raise ConfigurationError(message) from None
 
     def _may_be_proxy(self, error):
-        """Whether a failed request may have needed a proxy's settings:
-        a connection that failed, or a TLS failure without a CA bundle
-        (a proxy that inspects TLS). Not an HTTP error, which a server
-        answered, nor a TLS failure with a bundle that sudo kept.
-
-        The classes come from botocore.exceptions, as httpsession raises
-        them: awscli.botocore.exceptions is the same file loaded as a
-        second module, so a real EndpointConnectionError isn't an
-        instance of its ConnectionError."""
+        """Whether a failed request may have needed a proxy's settings."""
+        # botocore.exceptions, as httpsession raises them:
+        # awscli.botocore.exceptions is a second module copy.
         if isinstance(error, botocore_exceptions.SSLError):
             return self.verify is None
         return isinstance(
@@ -809,8 +705,7 @@ class ReleaseSource:
         )
 
     def _session(self, url):
-        """A session for url, through the environment's proxies (unless
-        NO_PROXY skips them for its host) and with the CLI's CA bundle."""
+        """A session for url through the environment's proxies and CA bundle."""
         verify = True if self.verify is None else self.verify
         return URLLib3Session(proxies=get_environ_proxies(url), verify=verify)
 
@@ -819,13 +714,8 @@ class ReleaseSource:
         options, keyfile = gpg_keyring(
             gpg, tmp, CREDENTIAL_DAEMON_PGP_KEY, 'release-key.asc'
         )
-        # Unlike aws update, which judges only --verify, a failed import is
-        # an error here: install runs as root and installs a program that
-        # gets secrets, so it stops on gpg's own import error rather than
-        # going on to a verify that can only fail. The import is judged by
-        # gpg's IMPORT_OK status line for the pinned key, not its exit
-        # code, which can be non-zero for a warning about a key that
-        # imported. --verify and the pinned VALIDSIG below stay the gate.
+        # Judged by IMPORT_OK for the pinned key, not gpg's exit code, which
+        # can be non-zero for a warning about a key that imported.
         imported = self.host.run_tool(
             options + ['--status-fd', '1', '--import', keyfile]
         )
@@ -861,8 +751,6 @@ class ReleaseSource:
             and chain[0].endswith(f'({CREDENTIAL_DAEMON_TEAM_ID})')
         )
         if result.returncode != 0 or not (signed and notarized and ours):
-            # pkgutil's own words, such as "no signature" or a revoked
-            # certificate, and its exit code.
             shown_status = strip_control_characters(status) or (
                 'not in the expected form'
             )
@@ -875,12 +763,9 @@ class ReleaseSource:
             )
 
     def verify_package_identifier(self, package, tmp):
-        """Check every component of the package is aws-credential-daemon's.
-
-        The signature check alone would accept any package signed with
-        Amazon's Team ID. Returns the components' PackageInfo
-        ``(identifier, version)`` pairs.
-        """
+        """Check every component is aws-credential-daemon's; return them."""
+        # The signature alone would accept any package signed with Amazon's
+        # Team ID.
         expanded = os.path.join(tmp, 'expanded')
         result = self.host.run_tool([_PKGUTIL, '--expand', package, expanded])
         components = []

@@ -36,10 +36,10 @@ from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Source as DecisionSource,
+    CredentialLocation,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Storage,
+    StorageDecisionSource as DecisionSource,
 )
 from awscli.customizations.login.login import LoginCommand
 from awscli.customizations.login.signup import SignupCommand
@@ -92,7 +92,7 @@ def supported():
 def file_choice(source):
     """A files ``Choice`` for profile dev, from ``source``."""
     decision = CredentialStorage(Session()).files_choice('dev').decision
-    return Choice(decision, Storage.FILE, source)
+    return Choice(decision, CredentialLocation.FILE, source)
 
 
 def write_config(home, text):

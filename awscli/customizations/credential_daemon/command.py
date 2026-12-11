@@ -1,10 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""What the commands that use the credential daemon share.
-
-Each command keeps its own flow for files and puts the credential daemon's
-part in a class of its own that builds on ``CredentialDaemonCommandSupport``.
-"""
+"""What the commands that use the credential daemon share."""
 
 import sys
 
@@ -56,42 +52,37 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
-    SectionKind,
-    Source,
-    Storage,
+    ConfigSectionKind,
+    CredentialLocation,
+    StorageDecisionSource,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 
 
 def _files_command(session, decision):
-    """The command that moves ``decision``'s next sign-in to files, when
-    that alone is the way to files, else None."""
+    """The command that moves ``decision``'s next sign-in to files, if that alone is the way."""
     target = decision.target
     if target.group is not None:
         # An SSO sign-in's answer is its group's, so setting file there
         # moves the whole group to files.
-        if decision.source in (Source.SAVED, Source.PROFILE):
+        if decision.source in (
+            StorageDecisionSource.SAVED,
+            StorageDecisionSource.PROFILE,
+        ):
             if target.answer_section.name is None:
                 # A legacy group's profile has no name yet.
                 return None
             return lines.file_command(target.answer_section)
         return None
-    # Only a saved answer: the command names the section that holds it.
-    # For example, with credential_storage = daemon in profile dev, it's
-    # "aws configure set credential_storage file --profile dev".
-    # AWS_CREDENTIAL_STORAGE=daemon wins over any saved answer, and a
-    # profile with credential_daemon would still name its credential, so
-    # those errors keep their own hints.
-    if decision.source is not Source.SAVED or target.own_key:
+    # Only a saved answer has a section to name. AWS_CREDENTIAL_STORAGE and a
+    # profile's credential_daemon keep their own hints.
+    if decision.source is not StorageDecisionSource.SAVED or target.own_key:
         return None
     section = target.answer_section
     # aws configure set writes ~/.aws/config, which the credentials file
-    # overrides. For example, with credential_storage = daemon under [dev]
-    # in ~/.aws/credentials, the command would leave the profile refused,
-    # so the error names none and the unsupported-platform one names
-    # AWS_CREDENTIAL_STORAGE=file instead, which wins over both files.
-    if section.kind is SectionKind.PROFILE and (
+    # overrides, so the command wouldn't help for a profile set there.
+    if section.kind is ConfigSectionKind.PROFILE and (
         CREDENTIAL_STORAGE in credentials_file_profile(session, section.name)
     ):
         return None
@@ -121,49 +112,31 @@ class CredentialDaemonCommandSupport:
         return self._client
 
     def profile_config(self, profile_name):
-        """The profile's config, from both the config and credentials
-        files."""
+        """The profile's config, from both the config and credentials files."""
         return self._session.full_config.get('profiles', {}).get(
             profile_name, {}
         )
 
     def check_ready(self, decision):
-        """Fail now, before the command asks anything or holds anything, if
-        ``decision`` sends the profile's credentials to the credential
-        daemon and it isn't there (``require_daemon``).
-
-        Where it doesn't run, such as Windows, the refusal names the
-        profile and how to use files for it (``unavailable_here``).
-        """
-        if decision.storage is Storage.DAEMON:
+        """Fail now if ``decision`` sends the credentials to the daemon and it isn't there."""
+        if decision.storage is CredentialLocation.DAEMON:
             self.require_daemon(
                 unavailable=lambda: self.unavailable_here(decision),
                 files_command=self.files_command(decision),
             )
 
     def files_command(self, decision):
-        """The command that moves ``decision``'s next sign-in to files,
-        for the end of its errors, or None (``_files_command``)."""
+        """The command that moves ``decision``'s next sign-in to files, or None."""
         return _files_command(self._session, decision)
 
     def require_daemon(self, unavailable, files_command=None):
-        """Fail now if the credential daemon isn't there for the command's
-        next call (``check_credential_daemon_ready``; its error ends with
-        ``files_command`` when given). Where it doesn't run, such as
-        Windows, raise ``unavailable()``, the command's own refusal, and
-        dial nothing."""
+        """Fail now if the daemon isn't there for the command's next call."""
         if not credential_daemon_runs_here():
             raise unavailable()
         check_credential_daemon_ready(self.client(), files_command)
 
     def unavailable_here(self, decision):
-        """The ``ConfigurationError`` for a command whose ``decision`` uses
-        the credential daemon where it doesn't run, such as Windows.
-
-        The hint names every setting that would refuse the next run too:
-        credential_daemon if the profile names a credential, and
-        credential_storage or AWS_CREDENTIAL_STORAGE if it says daemon.
-        """
+        """The ``ConfigurationError`` for a command using the daemon where it doesn't run."""
         target = decision.target
         if target.group is not None:
             # The group holds the answer, so the error names it.
@@ -172,9 +145,9 @@ class CredentialDaemonCommandSupport:
                 use_files_hint(self.files_command(decision)),
             )
         subject = profile_subject(target.profile)
-        from_env = decision.source is Source.ENV
+        from_env = decision.source is StorageDecisionSource.ENV
         if target.own_key:
-            if from_env and decision.storage is Storage.DAEMON:
+            if from_env and decision.storage is CredentialLocation.DAEMON:
                 # The variable wins over the profile, so editing the
                 # profile alone would be refused again.
                 return unavailable_here_error(subject, USE_FILES_HERE_ENV_HINT)
@@ -184,8 +157,7 @@ class CredentialDaemonCommandSupport:
         )
 
     def bootstrap(self, provider, handler, unchanged_text, **naming):
-        """Sign in with ``provider``; a replace held for approval fails with
-        the approval message and ``unchanged_text``."""
+        """Sign in with ``provider``; a replace held for approval fails with a message."""
         try:
             return self.client().bootstrap(
                 provider, on_progress=handler, **naming
@@ -200,30 +172,16 @@ class CredentialDaemonCommandSupport:
             ) from e
 
     def refuse_redirect_port(self, decision, port_refused):
-        """Refuse a --redirect-port the credential daemon can't listen on
-        (``port_refused``) when ``decision`` sends the sign-in there without
-        asking."""
-        if port_refused and decision.storage is Storage.DAEMON:
+        """Refuse a --redirect-port the daemon can't listen on."""
+        if port_refused and decision.storage is CredentialLocation.DAEMON:
             raise redirect_port_refused_error()
 
     def runs_here(self):
-        """Whether the credential daemon runs on this platform. Where it
-        doesn't, such as Windows, commands behave as an AWS CLI without
-        credential daemon support, and a profile that uses it is refused
-        (``unavailable_here``)."""
+        """Whether the credential daemon runs on this platform."""
         return credential_daemon_runs_here()
 
     def clear_old_copy(self, call):
-        """Clear a credential's old copy from the credential daemon, after
-        a move back to files, with ``call(client)``, such as a
-        ``credential/logout``. Returns a ``Cleared``; each caller says what
-        each outcome means for it.
-
-        Nothing is sent where the credential daemon doesn't run, such as
-        Windows (UNSUPPORTED_PLATFORM), or when nothing is at its socket,
-        such as after an uninstall (ABSENT): there's nothing to clear it
-        with.
-        """
+        """Clear a credential's old copy from the daemon with ``call(client)``."""
         client = self.client()
         if not self.runs_here():
             return Cleared(ClearOutcome.UNSUPPORTED_PLATFORM)
@@ -249,31 +207,10 @@ class CredentialDaemonCommandSupport:
         name_left=False,
         on_signed_out=None,
     ):
-        """Sign out of the sessions the CLI made or signed in, whatever
-        they're named and whether or not the config still names them: they
-        carry the CLI's tags. Other tools' sessions are theirs to sign out.
-        Returns a ``SweepResult``.
-
-        ``select(row)`` picks the command's sessions from the listed rows
-        that have one, and ``what`` names one, such as ``session``.
-        ``command`` is the command to run again. ``profiles_using()`` lists
-        the profiles that use them: a listing that fails is an error only
-        when there's one. With none, a credential daemon that's absent is
-        silent (``log_message`` goes to ``log`` at debug), and one that's
-        stopped, hung or broken gets a warning, so scripts on machines that
-        use it only for other tools don't fail.
-
-        One failed sign-out doesn't keep the others signed in, unless the
-        credential daemon is gone, since the rest fail too. ``name_left``
-        names the sessions left in the error. ``on_signed_out(name,
-        result)`` sees each sign-out's ``LogoutResult``.
-        """
+        """Sign out of the sessions the CLI made, whatever they're named."""
         if not self.runs_here():
-            # Such as Windows: as an AWS CLI without credential daemon
-            # support, whatever AWS_CREDENTIAL_DAEMON_SOCKET says. Profiles
-            # that name a credential, such as a config copied from a Mac,
-            # get a warning: signing out can't succeed here, so it isn't an
-            # error.
+            # Such as Windows. Profiles that name a credential, such as a config
+            # copied from a Mac, only warn: signing out can't succeed here.
             profiles = profiles_using()
             if profiles:
                 warn_unsupported_platform(profiles)
@@ -287,8 +224,8 @@ class CredentialDaemonCommandSupport:
                 row.name for row in rows if has_session(row) and select(row)
             ]
         except CredentialDaemonError as e:
-            # For example, aws logout --all with a stopped daemon and no
-            # profile with credential_daemon warns and exits 0.
+            # With no profile using the daemon, a broken one only warns, so
+            # scripts on machines that use it for other tools don't fail.
             if profiles_using():
                 self.report_uncleared(label, e, "weren't", command)
                 return SweepResult(False, 0, [])
@@ -339,8 +276,7 @@ class CredentialDaemonCommandSupport:
         return SweepResult(True, cleared, left)
 
     def report_uncleared(self, what, error, verb, command):
-        """Say that ``what`` (in the credential daemon) ``verb`` (wasn't or
-        weren't) cleared, and how to run ``command`` again."""
+        """Say that ``what`` ``verb`` cleared, and how to run ``command`` again."""
         uni_print(
             f"{what} in the {CREDENTIAL_DAEMON} {verb} cleared: "
             f"{end_sentence(strip_control_characters(str(error)))}"
@@ -349,11 +285,7 @@ class CredentialDaemonCommandSupport:
         )
 
     def run_again_hint(self, error, command, tail='again.'):
-        """How to say to run ``command``, after a space, or nothing for an
-        untrusted socket: running a command can't help until the socket is
-        fixed, which the trust error says how. Nor where the credential
-        daemon doesn't run, such as Windows. It starts with how to start
-        the credential daemon when ``error`` says it isn't running."""
+        """How to say to run ``command``, or nothing where running it can't help."""
         if isinstance(
             error,
             (
@@ -365,16 +297,13 @@ class CredentialDaemonCommandSupport:
         return f" {run_hint_start(error)} '{command}' {tail}"
 
     def logout_all_hint(self, error):
-        """How to sign out a session left in the credential daemon after
-        ``error``."""
+        """How to sign out a session left in the daemon after ``error``."""
         return self.run_again_hint(
             error, 'aws logout --all', 'to sign it out.'
         )
 
     def warn_unchecked(self, what, error, command):
-        """Warn that ``what`` in the credential daemon weren't checked
-        because of ``error``. For when no profile uses the credential
-        daemon, so ``command`` doesn't fail on a daemon it doesn't need."""
+        """Warn that ``what`` in the daemon weren't checked because of ``error``."""
         hint = self.run_again_hint(error, command, 'again to clear them.')
         uni_print(
             f"warning: {what} in the {CREDENTIAL_DAEMON} weren't checked: "

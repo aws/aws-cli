@@ -64,12 +64,7 @@ from awscli.customizations.utils import uni_print
 
 _NEXT_STEPS = 'Your next sign-in will ask whether to store its session here.\n'
 
-# Profiles should move back before the uninstall: moving back after
-# uninstalling can't check the identity or clear aws-credential-daemon's
-# copy. Only aws login sessions move at the next sign-in. A keys profile
-# doesn't: for example, credential_daemon = keys.ci with credential_storage
-# = file makes aws login refuse, and aws configure on that profile writes
-# files while credential_daemon still wins. So the warning says to remove
+# A keys profile doesn't move at a sign-in, so the warning says to remove
 # credential_daemon first.
 _UNINSTALL_WARNING = (
     f'Profiles that use the {CREDENTIAL_DAEMON} stop working until they '
@@ -89,10 +84,6 @@ _UNINSTALL_SYSTEM_QUESTION = (
 
 class InstallCredentialDaemonCommand(BasicCommand):
     NAME = 'install'
-    # The last sentence names only what this release moves: an aws login
-    # session at its next sign-in, and keys entered with aws configure. A
-    # profile whose keys are in ~/.aws/credentials, such as [ci], stays
-    # there until its keys are entered again.
     DESCRIPTION = (
         'Downloads aws-credential-daemon from its GitHub '
         'releases, checks its signature, and installs it. Then it waits for '
@@ -127,9 +118,7 @@ class InstallCredentialDaemonCommand(BasicCommand):
         # Before anything is downloaded or asked.
         refuse_platform_or_user('install', self.host)
         if getattr(parsed_globals, 'verify_ssl', None) is False:
-            # Not ignored silently: behind a TLS-inspecting proxy the
-            # download would fail with a certificate error, and the user
-            # wouldn't learn the flag did nothing. A usage error (252).
+            # Refused, not ignored: a proxy user would think it did something.
             raise ParamValidationError(
                 'install always checks TLS, so --no-verify-ssl isn\'t '
                 'supported. Pass --ca-bundle for a proxy\'s CA. Nothing was '
@@ -140,7 +129,6 @@ class InstallCredentialDaemonCommand(BasicCommand):
             return rc
         if self.host.system == 'linux':
             return self._install_as_root(install, version)
-        # macOS: the per-user install, then the user's link.
         target = self.host.own_socket or own_socket_path(
             self.host.environ, 'darwin'
         )
@@ -158,21 +146,14 @@ class InstallCredentialDaemonCommand(BasicCommand):
         return 0
 
     def _install_as_root(self, install, version):
-        """Linux as root, such as ``sudo aws configure credential-daemon
-        install``: once the service answers, a link in root's own ~/.aws,
-        and, under sudo, the link of the user who ran sudo, made as that
-        user. A link the caller needs that couldn't be made exits 1, as on
-        macOS."""
+        """Linux as root: link for root and, under sudo, for the sudo user."""
         target = self._linux_socket()
         wait_until_running(self.host, target, install, version)
-        # Root's home from the passwd entry: under sudo, HOME can still be
-        # the user's, and a link root makes there would be root's, not
-        # theirs.
+        # Root's home from passwd: under sudo, HOME can still be the user's.
         environ = dict(self.host.environ)
         environ['HOME'] = self.host.root_home or root_passwd_home()
         sudo_user = self.host.environ.get('SUDO_USER')
         if not sudo_user or sudo_user == 'root':
-            # Root is the caller, so its link is the one it asked for.
             if not self._link(environ, target):
                 return 1
             uni_print(
@@ -180,10 +161,8 @@ class InstallCredentialDaemonCommand(BasicCommand):
                 f'sudo: {LINK_COMMAND}\n'
             )
         else:
-            # Under sudo, root's own link is a note: the link the caller
-            # needs is their own, so a failure of root's doesn't change the
-            # exit code. link refuses to run under sudo, so there's no
-            # command to suggest for root's.
+            # Only the sudo user's link sets the exit code. link refuses to
+            # run under sudo, so there's no command to suggest for root's.
             self._link(environ, target, suggest_link=False)
             if not self._link_sudo_user(sudo_user):
                 uni_print(
@@ -195,9 +174,7 @@ class InstallCredentialDaemonCommand(BasicCommand):
         return 0
 
     def _link_sudo_user(self, name):
-        """Link the ~/.aws/credential-daemon.sock of the user who ran sudo,
-        as that user, from their passwd entry, as link does. Returns whether
-        it's linked; prints why not."""
+        """Link the sudo user's socket link as that user; True if linked."""
         try:
             entry = self.host.user_entry(name)
         except KeyError:
@@ -234,10 +211,7 @@ class InstallCredentialDaemonCommand(BasicCommand):
         return self.host.own_socket or own_socket_path({}, 'linux')
 
     def _link(self, environ, target, suggest_link=True):
-        """Link ``~/.aws/credential-daemon.sock`` under ``environ``'s HOME
-        to ``target``, as link does, and say so. Prints why not, and how to
-        do it later with ``suggest_link``, and returns False, if it
-        can't."""
+        """Link under ``environ``'s HOME to ``target``; False if it can't."""
         replaced = replaced_entry(environ, target)
         try:
             link = create_home_link(target, environ, remedy=None)
@@ -254,8 +228,7 @@ class InstallCredentialDaemonCommand(BasicCommand):
         uni_print(f'Linked {link} to {strip_control_characters(target)}.\n')
         uni_print(replaced_line(link, replaced))
         if not _under_sudo(self.host):
-            # Under sudo the variable here is what sudo kept, not
-            # necessarily what the caller's shell uses, so no note.
+            # Under sudo this variable may not match the caller's shell.
             uni_print(_socket_override_note(self.host.environ), sys.stderr)
         return True
 
@@ -263,9 +236,7 @@ class InstallCredentialDaemonCommand(BasicCommand):
         return shown_link(self.host.environ if environ is None else environ)
 
     def _install_system(self, parsed_globals):
-        """Install aws-credential-daemon: the system service on Linux (as
-        root), the per-user package on macOS. Returns the exit code, the
-        install and the release's version."""
+        """Install; return the exit code, the install and the version."""
         host = self.host
         if host.system == 'darwin':
             install = MacOSInstall(host)
@@ -274,12 +245,9 @@ class InstallCredentialDaemonCommand(BasicCommand):
         install.before_download()
         source = ReleaseSource(host, verify=self._ca_bundle(parsed_globals))
         release = source.latest_release()
-        # Before the download: no older release than the minimum, and no
-        # downgrade of the installed one.
+        # Refuses releases below the minimum, and downgrades.
         check_release_version(release.version, install.installed_version())
-        # After the refusals of this machine and this release (such as no
-        # gpg, or a downgrade), so a refused install doesn't print it. A
-        # download or signature check that fails can still follow.
+        # After the refusals, so a refused install doesn't print it.
         print_preview_notice()
         uni_print(install.reinstall_note())
         uni_print(
@@ -289,14 +257,7 @@ class InstallCredentialDaemonCommand(BasicCommand):
         return install.install(source, release), install, release.version
 
     def _ca_bundle(self, parsed_globals):
-        """The CA bundle to download with: --ca-bundle, else AWS_CA_BUNDLE
-        or the profile's ca_bundle.
-
-        --no-verify-ssl is refused before this (see _run_main): install
-        runs as root and installs a program that holds secrets, so TLS is
-        always checked, as with a proxy that inspects TLS and whose CA is
-        given with --ca-bundle.
-        """
+        """--ca-bundle, else AWS_CA_BUNDLE or the profile's ca_bundle."""
         verify = getattr(parsed_globals, 'verify_ssl', None)
         if isinstance(verify, str):
             return verify
@@ -314,8 +275,7 @@ def _under_sudo(host):
 
 
 def _socket_override_note(environ):
-    """A note when AWS_CREDENTIAL_DAEMON_SOCKET is set, since the CLI
-    then dials that socket, not the link, or ''."""
+    """A note when AWS_CREDENTIAL_DAEMON_SOCKET overrides the link, or ''."""
     if not socket_override(environ):
         return ''
     return (
@@ -326,7 +286,6 @@ def _socket_override_note(environ):
 
 class UninstallCredentialDaemonCommand(BasicCommand):
     NAME = 'uninstall'
-    # As in _UNINSTALL_WARNING: a keys profile doesn't move at a sign-in.
     DESCRIPTION = (
         'Uninstalls the aws-credential-daemon that ``aws configure '
         'credential-daemon install`` installed: runs its own uninstaller. '
@@ -423,10 +382,7 @@ class UninstallCredentialDaemonCommand(BasicCommand):
         return 0
 
     def _remove_links(self):
-        """Remove the ~/.aws/credential-daemon.sock links to
-        aws-credential-daemon's socket that this uninstall can: the
-        caller's on macOS; root's and, under sudo, the invoking user's on
-        Linux. Returns ``(removed, line)`` for each one found."""
+        """Remove the links this uninstall can; ``(removed, line)`` for each."""
         if self.host.system == 'darwin':
             environ = self.host.environ
             if self.host.home is not None:
@@ -435,8 +391,7 @@ class UninstallCredentialDaemonCommand(BasicCommand):
             link = home_socket_path(environ)
             if link is None or target is None:
                 return []
-            # The caller's own link, removed as link --remove does. Only
-            # root, removing it in its own process, checks the folder.
+            # Only root, removing in its own process, checks the folder.
             uid = os.geteuid()
             result = remove_own_link(link, target, uid, check_folder=uid == 0)
             return [] if result is None else [result]
@@ -461,9 +416,7 @@ class UninstallCredentialDaemonCommand(BasicCommand):
         return [result for result in results if result is not None]
 
     def _remove_sudo_users_link(self, name, target):
-        """Remove the link of the user who ran sudo, as that user, only if
-        it's their link to ``target``. The unlink runs as that user, so
-        root never removes anything they couldn't."""
+        """Remove the sudo user's link to ``target``, unlinking as that user."""
         later = (
             False,
             f'To remove your link, run without sudo: {LINK_REMOVE_COMMAND}\n',
@@ -551,7 +504,6 @@ class LinkCredentialDaemonCommand(BasicCommand):
         if is_root is None:
             is_root = os.geteuid() == 0
         if is_root and self.host.environ.get('SUDO_USER', 'root') != 'root':
-            # The link is the user's, and must be owned by them.
             command = (
                 LINK_REMOVE_COMMAND if parsed_args.remove else LINK_COMMAND
             )
@@ -561,9 +513,7 @@ class LinkCredentialDaemonCommand(BasicCommand):
             )
         environ = self.host.environ
         if is_root:
-            # Root links its own ~/.aws only, from its passwd entry: after
-            # su, HOME can still be another user's, and a link root makes
-            # there would be root's, not theirs.
+            # Root's home from passwd: after su, HOME can still be another's.
             environ = dict(
                 environ, HOME=self.host.root_home or root_passwd_home()
             )

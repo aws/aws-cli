@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Asks once per profile where its credentials go, and says what a
-command writes and prints for the answer."""
+"""Asks where a profile's credentials go."""
 
 import sys
 from dataclasses import dataclass
@@ -12,7 +11,7 @@ from awscli.customizations.credential_daemon.messages import (
 )
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.decide import (
-    Decision,
+    StorageDecision,
     files_without_setting,
 )
 from awscli.customizations.credential_daemon.storage.presence import (
@@ -24,10 +23,10 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
-    Mode,
-    SectionKind,
-    Source,
-    Storage,
+    ConfigSectionKind,
+    CredentialLocation,
+    StorageContext,
+    StorageDecisionSource,
     WritePlan,
 )
 from awscli.customizations.prompts import yes_no_choice
@@ -37,18 +36,16 @@ from awscli.utils import is_a_tty, is_stdin_a_tty
 
 @dataclass(frozen=True)
 class Choice:
-    """Where a sign-in's or store's credentials go: ``storage`` and
-    ``source``, from ``decision`` or from the storage question."""
+    """Where a sign-in's or store's credentials go."""
 
-    decision: Decision
-    storage: Storage
-    source: Source
+    decision: StorageDecision
+    storage: CredentialLocation
+    source: StorageDecisionSource
 
     @property
     def new_answer(self):
-        """Whether the storage question just gave this answer, which the
-        command saves with its write (``values_for_write``)."""
-        return self.source is Source.NEW_ANSWER
+        """Whether the storage question just gave this answer."""
+        return self.source is StorageDecisionSource.NEW_ANSWER
 
     @property
     def target(self):
@@ -60,35 +57,16 @@ class Choice:
 
     @property
     def kind(self):
-        return self.decision.mode.kind
+        return self.decision.context.kind
 
 
 def _in_a_terminal():
-    """Whether a person can see the question and answer it: it's written
-    to stdout and read from stdin, so both are terminals, as for aws
-    configure's region prompt."""
-    # For example, for a profile with nothing set,
-    #   aws login --profile dev > out.txt
-    # asks nothing and uses the files. Checking stdin alone would print the
-    # question into out.txt and wait for an answer nobody sees.
+    """Whether the question is written to a terminal and read from one."""
     return is_stdin_a_tty() and is_a_tty()
 
 
 class CredentialStorage:
-    """Decides whether a profile's new credentials go to the credential
-    daemon or files, for one command.
-
-    ``AWS_CREDENTIAL_STORAGE`` or the profile's saved answer decides. With
-    neither, a terminal gets asked once, if the credential daemon is
-    running. Otherwise the credentials go to files as before, and nothing
-    is saved.
-
-    Nothing here writes config. Once the sign-in has worked or the keys
-    are stored, the command writes ``values_for_write(choice)`` with the
-    rest of the profile in one update, so a cancelled or failed sign-in,
-    or a failed write, saves nothing. It prints ``saved_line(choice)`` at
-    the end of a sign-in that succeeded.
-    """
+    """Decides whether a profile's new credentials go to the daemon or files."""
 
     def __init__(
         self,
@@ -106,52 +84,52 @@ class CredentialStorage:
         self._sso_without_role_printed = False
 
     def decision_for(
-        self, profile_name, mode, sso_session=None, **session_facts
+        self, profile_name, context, sso_session=None, **session_facts
     ):
-        """The decision for ``profile_name`` or ``sso_session``, made
-        without asking; a refusal is raised."""
+        """The decision for ``profile_name``, made without asking."""
         return raise_if_refused(
             decide_profile(
                 self._session,
                 profile_name,
                 self._environ,
-                mode,
+                context,
                 sso_session,
                 **session_facts,
             )
         )
 
     def choose(self, decision):
-        """The ``Choice`` for ``decision``: its own storage when it has
-        one, else the storage question's answer, asked only when
-        ``decision.mode.may_ask``, in a terminal, with the credential
-        daemon there to answer for. Otherwise files, and nothing is saved.
-        """
+        """The ``Choice`` for ``decision``, asking the question if needed."""
         if decision.storage is not None:
-            if decision.source is Source.SSO_WITHOUT_ROLE:
+            if decision.source is StorageDecisionSource.SSO_WITHOUT_ROLE:
                 self._print_sso_without_role(decision.target)
             choice = Choice(decision, decision.storage, decision.source)
-            if choice.storage is Storage.DAEMON and self._is_tty():
+            if choice.storage is CredentialLocation.DAEMON and self._is_tty():
                 self._print_notes()
             return choice
-        # A command that can't use the credential daemon for this sign-in,
-        # such as aws login on a --redirect-port the credential daemon
-        # refuses, doesn't ask, and doesn't call the credential daemon.
-        if not decision.mode.may_ask or not self._is_tty():
-            return Choice(decision, Storage.FILE, Source.DEFAULT)
+        # A command that can't use the daemon for this sign-in doesn't ask.
+        if not decision.context.may_ask or not self._is_tty():
+            return Choice(
+                decision,
+                CredentialLocation.FILE,
+                StorageDecisionSource.DEFAULT,
+            )
         if not self._answers_for_question():
-            return Choice(decision, Storage.FILE, Source.DEFAULT)
-        # Each time the question is asked, not once per command: for
-        # example, a command asked about profiles dev and ci says it before
-        # each question.
+            return Choice(
+                decision,
+                CredentialLocation.FILE,
+                StorageDecisionSource.DEFAULT,
+            )
+        # Said before each question, not once per command.
         print_preview_notice()
         answer = self._ask_or_stop(self._question(decision), default=True)
-        storage = Storage.DAEMON if answer else Storage.FILE
-        return Choice(decision, storage, Source.NEW_ANSWER)
+        storage = (
+            CredentialLocation.DAEMON if answer else CredentialLocation.FILE
+        )
+        return Choice(decision, storage, StorageDecisionSource.NEW_ANSWER)
 
     def would_ask(self, decision):
-        """Whether ``choose`` could ask the question, checking the socket
-        file only and never calling the credential daemon."""
+        """Whether ``choose`` could ask, checking only the socket file."""
         return (
             decision.storage is None
             and self._is_tty()
@@ -170,31 +148,22 @@ class CredentialStorage:
         try:
             return self._ask(prompt, **options)
         except EOFError:
-            # Ctrl-D stops the command as Ctrl-C does (exit 130), before
-            # anything is signed in or saved.
+            # Ctrl-D stops the command as Ctrl-C does.
             raise KeyboardInterrupt from None
 
     def files_choice(self, profile_name):
-        """Files for ``profile_name``, without reading the setting or
-        asking: for aws signup."""
-        # aws signup can't sign in through the credential daemon (it can't
-        # ask Sign-In to create an account), so AWS_CREDENTIAL_STORAGE and
-        # credential_storage never decide or refuse it. For example, with
-        # AWS_CREDENTIAL_STORAGE=deamon (a typo), aws signup --profile dev
-        # signs in with files and prints nothing about it, where aws login
-        # refuses the typo.
+        """Files for ``profile_name``, without reading the setting."""
         target = read_target(self._session, profile_name, self._environ)
         decision = files_without_setting(target)
         return Choice(decision, decision.storage, decision.source)
 
     def values_for_write(self, choice):
-        """The ``WritePlan`` for ``choice``'s new answer, in the section
-        that holds it."""
+        """The ``WritePlan`` for ``choice``'s new answer."""
         answer = {}
         if choice.new_answer:
             answer[CREDENTIAL_STORAGE] = choice.storage.value
         section = choice.target.answer_section
-        if section.kind is SectionKind.PROFILE:
+        if section.kind is ConfigSectionKind.PROFILE:
             return WritePlan(choice.profile, answer)
         # The answer is saved in the section it is read from.
         other_sections = {section: answer} if answer else {}
@@ -210,8 +179,7 @@ class CredentialStorage:
         )
 
     def saved_line(self, choice):
-        """The line for a new no, once the command has written it, or
-        None (``lines.saved_line``)."""
+        """The line for a new answer, once written, or None."""
         return lines.saved_line(choice, self._credentials_file())
 
     def _question(self, decision):
@@ -222,18 +190,11 @@ class CredentialStorage:
         return self._session.get_config_variable('credentials_file')
 
     def _answers_for_question(self):
-        """Whether the credential daemon answers, for the storage
-        question, in a terminal, after the notes that go before it.
-        Says so when the answer moves the profile to files quietly: an
-        installed credential daemon that can't be used."""
+        """Whether the credential daemon is there to answer the question."""
         availability = self._availability.check()
         if availability.discovery_notes:
             self._print_notes()
-        # A daemon that's here but can't be used, such as one stopped or
-        # with an untrusted socket, keeps this profile's credentials in
-        # files with a note instead of failing. No profile chose the daemon
-        # yet and nothing was sent to it, so the command can still work as
-        # it did before the daemon was installed.
+        # An unusable daemon keeps credentials in files with a note.
         if availability.unusable is not None:
             note = lines.unusable_note(
                 availability.unusable, availability.named_socket
@@ -242,15 +203,12 @@ class CredentialStorage:
         return availability.available
 
     def _print_notes(self):
-        # Once per command. Only the CLI's sign-in commands say this; the
-        # credential provider's lookup logs it at debug.
+        # Once per command.
         for note in self._availability.notes():
             uni_print(f'{lines.discovery_note(note)}\n', sys.stderr)
 
     def _print_sso_without_role(self, target):
-        # Once per command, where the question would otherwise be asked:
-        # in a terminal with a credential daemon socket here. Scripts and
-        # machines without the credential daemon see what they did before.
+        # Once per command, where the question would otherwise be asked.
         if (
             self._sso_without_role_printed
             or not self._is_tty()

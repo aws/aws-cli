@@ -1,34 +1,31 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Where a profile's credentials go, without asking: one pure function,
-``decide``, over the facts ``profiles.read_target`` read. Nothing here
-reads files or the environment, or raises."""
+"""Decides where a profile's credentials go, without asking."""
 
 from dataclasses import dataclass
 
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
-    Kind,
-    Mode,
-    Refusal,
-    RefusalCode,
-    Section,
-    Source,
-    Storage,
+    ConfigSection,
+    CredentialLocation,
+    StorageContext,
+    StorageDecisionSource,
+    StorageQuestionKind,
+    StorageRefusal,
+    StorageRefusalCode,
     parse_storage,
 )
 
 
 @dataclass(frozen=True)
 class StorageTarget:
-    """What a storage decision reads, as ``profiles.read_target`` read it.
-    Values are as read: nothing here is parsed yet."""
+    """What a storage decision reads, as ``profiles.read_target`` read it."""
 
     # The profile, with 'default' for none.
     profile: str
     # Where credential_storage is read and saved.
-    answer_section: Section
+    answer_section: ConfigSection
     # AWS_CREDENTIAL_STORAGE, or None when it's unset or blank.
     env_raw: object
     # credential_storage in answer_section, or None when it isn't there.
@@ -44,8 +41,8 @@ class StorageTarget:
     group: object = None
     # The profiles in that group (values.SSOSessionProfiles).
     session_profiles: object = None
-    # (profile, profiles.BrokenPointer) when tools refuse the signing
-    # profile's credential_daemon; else None.
+    # (profile, profiles.BrokenCredentialDaemonSetting) when tools refuse
+    # the signing profile's credential_daemon; else None.
     broken_signer: object = None
     # credential_storage in the signing profile, which an SSO sign-in
     # ignores; else None.
@@ -60,143 +57,142 @@ class StorageTarget:
 
 
 @dataclass(frozen=True)
-class Decision:
-    """Where ``target``'s credentials go (``storage``, ``source``), None
-    for both when nothing decides yet, or why the command is refused
-    (``refusal``; ``messages.raise_if_refused`` raises it)."""
+class StorageDecision:
+    """Where ``target``'s credentials go, or why the command is refused."""
 
     target: StorageTarget
-    mode: Mode
+    context: StorageContext
     storage: object = None
     source: object = None
     refusal: object = None
 
 
-def decide(target, mode=Mode()):
-    """The ``Decision`` for ``target``. First match wins:
-
-    - an invalid ``AWS_CREDENTIAL_STORAGE`` is refused;
-    - an SSO group with extra registration scopes, or one a profile reads
-      the access token of: files, whatever the setting says;
-    - an SSO profile with no account and no role uses files: the variable
-      or ``credential_storage`` (not read for an SSO sign-in) can say
-      file, ``daemon`` in either is refused, and so is an invalid
-      ``credential_storage``;
-    - a valid ``AWS_CREDENTIAL_STORAGE``;
-    - ``credential_storage`` in the profile (an invalid one is refused);
-    - an SSO group with no profile that could use the credential daemon:
-      files, not asked;
-    - an SSO group with a profile already in it: the credential daemon;
-    - ``credential_daemon`` in the profile: the credential daemon, except
-      for an SSO sign-in;
-    - else undecided, for the storage question.
-    """
-    # The variable is checked first for every profile, so a typo in it is
-    # reported even where it couldn't apply. For example, with
-    # AWS_CREDENTIAL_STORAGE=deamon, aws login --profile ci is refused for
-    # the typo, even when ci is an SSO profile with only sso_session = acme,
-    # which uses files whatever the variable says.
+def decide(target, context=StorageContext()):
+    """The ``StorageDecision`` for ``target``; the first match wins."""
+    # The variable is checked first for every profile, so a typo is
+    # reported even where it couldn't apply.
     env = saved = None
     if target.env_raw is not None:
         env = parse_storage(target.env_raw, CREDENTIAL_STORAGE_ENV_VAR)
-        if isinstance(env, Refusal):
-            return _refused(target, mode, env)
+        if isinstance(env, StorageRefusal):
+            return _refused(target, context, env)
     elif target.saved_raw is not None:
-        # A set variable wins, so the setting is read only without one. An
-        # invalid one is refused wherever it is read, so a typo of daemon
-        # isn't read as files.
+        # A set variable wins, so the setting is read only without one.
         saved = parse_storage(
             target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
         )
-    if mode.kind is Kind.SSO and target.extra_scopes:
+    if context.kind is StorageQuestionKind.SSO and target.extra_scopes:
         # Other tools read the token of such a session from the files.
-        return Decision(target, mode, Storage.FILE, Source.SCOPES)
+        return StorageDecision(
+            target,
+            context,
+            CredentialLocation.FILE,
+            StorageDecisionSource.SCOPES,
+        )
     if (
-        mode.kind is Kind.SSO
+        context.kind is StorageQuestionKind.SSO
         and target.session_profiles is not None
         and target.session_profiles.token_readers
     ):
         # A profile reads this session's token from the files, so it stays
         # on files whichever profile signs in.
-        return Decision(target, mode, Storage.FILE, Source.TOKEN_READER)
+        return StorageDecision(
+            target,
+            context,
+            CredentialLocation.FILE,
+            StorageDecisionSource.TOKEN_READER,
+        )
     if target.sso_without_role_key is not None:
-        # An SSO profile with no account and no role, such as [profile ci]
-        # with only sso_session = acme, keeps its own credentials in files.
-        # Tools skip credential_daemon for it and use the keys in the
-        # files, so keys stored in the daemon would never be used. So:
-        # files, never a question, and daemon is refused wherever it's
-        # set. For example, with credential_storage = daemon in
-        # [profile ci], aws login --profile ci is refused as with
-        # AWS_CREDENTIAL_STORAGE=daemon, rather than quietly signing in
-        # with files while the profile says daemon. A set variable wins,
-        # as for every profile, so the refusal's way out,
-        # AWS_CREDENTIAL_STORAGE=file, works for the setting too.
-        #
-        # Not credential_storage for an SSO sign-in: that answer is the
-        # whole SSO group's.
-        own_saved = saved if mode.kind is not Kind.SSO else None
-        if isinstance(own_saved, Refusal):
-            return _refused(target, mode, own_saved)
-        if Storage.DAEMON in (env, own_saved):
-            # The refusal names what said daemon, so its way out fits:
-            # Source.SAVED for credential_storage = daemon in [profile ci],
-            # Source.ENV for AWS_CREDENTIAL_STORAGE=daemon.
-            source = Source.ENV if env is Storage.DAEMON else Source.SAVED
+        # Tools skip credential_daemon for this profile, so daemon is
+        # refused and files used. An SSO sign-in's answer is the group's.
+        own_saved = (
+            saved if context.kind is not StorageQuestionKind.SSO else None
+        )
+        if isinstance(own_saved, StorageRefusal):
+            return _refused(target, context, own_saved)
+        if CredentialLocation.DAEMON in (env, own_saved):
+            # The refusal names what said daemon, so its way out fits.
+            source = (
+                StorageDecisionSource.ENV
+                if env is CredentialLocation.DAEMON
+                else StorageDecisionSource.SAVED
+            )
             return _refused(
                 target,
-                mode,
-                Refusal(
-                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
+                context,
+                StorageRefusal(
+                    StorageRefusalCode.SSO_WITHOUT_ROLE_DAEMON,
                     (target.profile, target.sso_without_role_key, source),
                 ),
             )
-        if env is Storage.FILE:
-            return Decision(target, mode, Storage.FILE, Source.ENV)
-        return Decision(target, mode, Storage.FILE, Source.SSO_WITHOUT_ROLE)
+        if env is CredentialLocation.FILE:
+            return StorageDecision(
+                target,
+                context,
+                CredentialLocation.FILE,
+                StorageDecisionSource.ENV,
+            )
+        return StorageDecision(
+            target,
+            context,
+            CredentialLocation.FILE,
+            StorageDecisionSource.SSO_WITHOUT_ROLE,
+        )
     if env is not None:
-        return Decision(target, mode, env, Source.ENV)
-    if isinstance(saved, Refusal):
-        return _refused(target, mode, saved)
+        return StorageDecision(target, context, env, StorageDecisionSource.ENV)
+    if isinstance(saved, StorageRefusal):
+        return _refused(target, context, saved)
     if saved is not None:
-        return Decision(target, mode, saved, Source.SAVED)
+        return StorageDecision(
+            target, context, saved, StorageDecisionSource.SAVED
+        )
     if (
-        mode.kind is Kind.SSO
+        context.kind is StorageQuestionKind.SSO
         and target.session_profiles is not None
         and not target.session_profiles.eligible
         and not target.session_profiles.adds_profile
     ):
-        # No profile could read the group's credential from the credential
-        # daemon, so there is nothing to ask about. Not for aws configure
-        # sso, whose new profile reads it once written.
-        return Decision(target, mode, Storage.FILE, Source.NO_SESSION_PROFILES)
-    # A group whose profiles already read its credential from the
-    # credential daemon keeps signing in there, without asking.
+        # Nothing could read the daemon credential, so don't ask. Not for
+        # aws configure sso, whose new profile will.
+        return StorageDecision(
+            target,
+            context,
+            CredentialLocation.FILE,
+            StorageDecisionSource.NO_SESSION_PROFILES,
+        )
+    # A group already read from the daemon keeps signing in there.
     if (
-        mode.kind is Kind.SSO
+        context.kind is StorageQuestionKind.SSO
         and target.session_profiles is not None
         and target.session_profiles.in_daemon
     ):
-        return Decision(target, mode, Storage.DAEMON, Source.PROFILE)
-    # With nothing set, a profile that already names a credential stores
-    # new credentials in the credential daemon without asking:
-    #   [profile dev]
-    #   credential_daemon = login.dev
-    # aws login --profile dev signs in to the daemon, with no question.
-    # credential_daemon wins over the profile's other settings, so new
-    # credentials written to files would never be used.
-    #
-    # Not for an SSO sign-in: the answer is the session's.
-    if target.own_key and mode.kind is not Kind.SSO:
-        return Decision(target, mode, Storage.DAEMON, Source.PROFILE)
-    return Decision(target, mode)
+        return StorageDecision(
+            target,
+            context,
+            CredentialLocation.DAEMON,
+            StorageDecisionSource.PROFILE,
+        )
+    # credential_daemon wins over the profile's other settings, so files
+    # would never be used. Not for an SSO sign-in: the answer is the group's.
+    if target.own_key and context.kind is not StorageQuestionKind.SSO:
+        return StorageDecision(
+            target,
+            context,
+            CredentialLocation.DAEMON,
+            StorageDecisionSource.PROFILE,
+        )
+    return StorageDecision(target, context)
 
 
 def files_without_setting(target):
-    """Files for ``target``, decided without reading anything it holds:
-    for a command that always keeps credentials in files, whatever the
-    setting says (``aws signup``)."""
-    return Decision(target, Mode(), Storage.FILE, Source.DEFAULT)
+    """Files for ``target``, for a command that ignores the setting."""
+    return StorageDecision(
+        target,
+        StorageContext(),
+        CredentialLocation.FILE,
+        StorageDecisionSource.DEFAULT,
+    )
 
 
-def _refused(target, mode, refusal):
-    return Decision(target, mode, refusal=refusal)
+def _refused(target, context, refusal):
+    return StorageDecision(target, context, refusal=refusal)

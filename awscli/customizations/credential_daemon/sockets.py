@@ -1,8 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The AWS credential daemon's own socket, which the CLI links
-~/.aws/credential-daemon.sock to, and notes on socket discovery for the
-CLI's commands to show."""
+"""The credential daemon's own socket, and notes on socket discovery for the CLI."""
 
 import os
 
@@ -20,18 +18,13 @@ from botocore.credential_daemon.trust import (
     OWN_SOCKET_FILE_NAME,
 )
 
-# The per-user data folder on macOS, relative to HOME, where the AWS
-# credential daemon's signed package puts its per-user socket.
+# The per-user data folder on macOS, relative to HOME, where the signed
+# package puts its socket.
 MACOS_USER_DATA_SUBPATH = os.path.join('Library', 'Application Support')
 
 
 def own_socket_path(environ=None, platform=None):
-    """The AWS credential daemon's own socket, which the link points at.
-
-    Its per-user socket on macOS, under ``HOME`` (None if ``HOME`` isn't
-    an absolute path), and its system socket on Linux. None where it
-    doesn't run.
-    """
+    """The daemon's own socket, which the link points at; None where it doesn't run."""
     host = Host.current(environ, platform)
     if host.platform == 'darwin':
         home = host.home
@@ -58,16 +51,7 @@ def _too_long(path, platform):
 
 
 def socket_discovery_notes(environ=None, platform=None):
-    """Why socket discovery passed over a location the customer may have
-    meant, one line each, for a CLI command to show.
-
-    ``~/.aws/credential-daemon.sock`` skipped because HOME isn't absolute,
-    or with a path too long to dial, and an ``AWS_CREDENTIAL_DAEMON_SOCKET``
-    that isn't absolute. Nothing at ``~/.aws/credential-daemon.sock`` gets
-    no note: the error then says what to do. This changes nothing about
-    discovery: ``default_socket_path`` logs the same at debug, and the
-    credential provider shows nothing.
-    """
+    """Why socket discovery passed over a location the customer may have meant."""
     host = Host.current(environ, platform)
     environ = host.environ
     notes = []

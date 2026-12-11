@@ -7,21 +7,14 @@ from botocore.credential_daemon.text import (
     strip_control_characters,
 )
 
-# What the client and the credential provider say where the credential
-# daemon doesn't run, such as Windows (unavailable_here_message). Nothing
-# that can't work there, such as starting or installing it.
+# Said where the credential daemon doesn't run, such as Windows.
 UNSUPPORTED_PLATFORM_MESSAGE = (
     'The credential daemon isn\'t available on this platform.'
 )
 
 
 def unavailable_here_message(subject=None, way_out=None):
-    """What to say when ``subject``, such as ``profile 'dev'``, uses the
-    credential daemon on a platform it doesn't run on, such as Windows.
-
-    ``way_out``, from the caller, says how to use files instead. With
-    neither, only that the credential daemon isn't available.
-    """
+    """What to say when ``subject`` uses the daemon on a platform it doesn't run on."""
     if subject is None:
         message = UNSUPPORTED_PLATFORM_MESSAGE
     else:
@@ -35,13 +28,7 @@ def unavailable_here_message(subject=None, way_out=None):
 
 
 def approval_instructions(data):
-    """The credential daemon's own instructions for approving what an
-    ``APPROVAL_REQUIRED`` error holds, from ``data.remediation``, or None.
-
-    They're shown as sent, with control characters removed, rather than
-    replaced with other text. ``data.challenge`` is an object nothing here
-    reads.
-    """
+    """The daemon's own approval instructions, from ``data.remediation``, or None."""
     if not isinstance(data, dict):
         return None
     remediation = data.get('remediation')
@@ -51,10 +38,7 @@ def approval_instructions(data):
 
 
 def _with_approval_instructions(message, data):
-    """Add the credential daemon's instructions for approving to
-    ``message``. Without them, the message stays as the credential daemon
-    sent it.
-    """
+    """Add the daemon's approval instructions to ``message``, if it sent any."""
     instructions = approval_instructions(data)
     if instructions is None:
         return message

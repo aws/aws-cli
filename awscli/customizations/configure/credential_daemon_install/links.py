@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The ``~/.aws/credential-daemon.sock`` link: creating, checking and
-removing it."""
+"""Creating, checking and removing the ``~/.aws/credential-daemon.sock`` link."""
 
 import errno
 import json
@@ -33,15 +32,7 @@ from awscli.customizations.exceptions import ConfigurationError
 
 
 def link_problem(link, target, uid, check_folder=False):
-    """Why the link at ``link`` isn't one to remove, or None.
-
-    'missing': nothing is there. 'elsewhere': a link to something other
-    than ``target``. 'not_link': the entry isn't a link, so ``link
-    --remove`` would refuse it too. 'unsafe': the entry isn't ``uid``'s,
-    or can't be read. With ``check_folder``, for root's own link,
-    'unsafe_folder': its folder isn't a folder only ``uid`` can change.
-    The link itself is never followed.
-    """
+    """Why ``link`` isn't one to remove ('missing', 'elsewhere', ...), or None."""
     if check_folder:
         try:
             folder = os.stat(os.path.dirname(link))
@@ -76,11 +67,7 @@ def link_problem(link, target, uid, check_folder=False):
 def remove_own_link(
     link, target, uid, check_folder=False, remedy=LINK_REMOVE_COMMAND
 ):
-    """Remove ``link`` if it's ``uid``'s link to ``target``, in the caller's
-    own process. With ``check_folder`` (root), only from a folder only
-    ``uid`` can change. Returns ``(removed, line)``, or None if nothing is
-    there. ``remedy`` is the command that removes it later, if any.
-    """
+    """Remove ``uid``'s link to ``target``; ``(removed, line)``, or None if absent."""
     shown = strip_control_characters(link)
     later = f' To remove it, run: {remedy}' if remedy else ''
     problem = link_problem(link, target, uid, check_folder=check_folder)
@@ -120,7 +107,6 @@ def left_elsewhere(link):
 
 
 def left_not_link(link):
-    # A file or socket at the path: link --remove would refuse it too.
     return (
         False,
         f'Left {strip_control_characters(link)}: it isn\'t a link to '
@@ -129,8 +115,7 @@ def left_not_link(link):
 
 
 def unlink_as_user(path, uid, gid):
-    """Unlink ``path`` as ``uid``, in a child process, so root never
-    removes anything that user couldn't. Raises OSError if it fails."""
+    """Unlink ``path`` as ``uid`` in a child process; raises OSError if it fails."""
     pid = os.fork()
     if pid == 0:
         code = 1
@@ -150,21 +135,15 @@ def unlink_as_user(path, uid, gid):
 
 
 def link_as_user(entry, target):
-    """Link ``~/.aws/credential-daemon.sock`` in the home of the passwd
-    ``entry`` to ``target``, as that user, in a child process that drops to
-    their uid, gid and groups before it touches their home, so root never
-    creates or follows anything there. The child links as ``link`` does.
-    Returns ``(link as shown, what it replaced or None)``. Raises
-    ConfigurationError with why if it wasn't linked, or OSError if the
-    child failed."""
+    """Link in ``entry``'s home as that user, in a child that drops privileges."""
     read_fd, write_fd = os.pipe()
     pid = os.fork()
     if pid == 0:
         code = 1
         try:
             os.close(read_fd)
-            # Not caught below: if it can't run as the user, the child
-            # exits 1 before it touches their home.
+            # Uncaught on purpose: if it can't run as the user, the child
+            # exits 1 before touching their home.
             if os.geteuid() == 0:
                 os.initgroups(entry.pw_name, entry.pw_gid)
                 os.setgid(entry.pw_gid)
@@ -203,7 +182,6 @@ def link_as_user(entry, target):
     raise ConfigurationError(str(result.get('error', 'unknown error')))
 
 
-# The most link_as_user reads back from its child: a path or an error message.
 _LINK_AS_REPLY_BYTES = 64 * 1024
 
 
@@ -224,16 +202,7 @@ def _check_socket_folders(target):
 
 
 def _create_users_link(home, target):
-    """Link ``<home>/.aws/credential-daemon.sock`` to ``target`` as ``link``
-    does, run as the user (``link_as_user``'s child). Returns ``(link as
-    shown, what it replaced or None)``, as ``replaced_entry`` says it.
-
-    The same rule as ``link``, so ``sudo aws configure credential-daemon
-    install`` and ``link`` give one result: a missing ~/.aws is created
-    with the umask, an existing one isn't checked or changed, and a link
-    or socket at the path is replaced. The child already runs as the user,
-    so a check on their folder would protect nothing root does.
-    """
+    """Link as ``link`` does, run as the user in ``link_as_user``'s child."""
     environ = {'HOME': home}
     replaced = replaced_entry(environ, target)
     return create_home_link(target, environ, remedy=None), replaced
@@ -242,21 +211,7 @@ def _create_users_link(home, target):
 def create_home_link(
     target, environ=None, check_target=True, remedy=LINK_COMMAND
 ):
-    """Point ``~/.aws/credential-daemon.sock`` at ``target``, the credential
-    daemon's own socket, and return the link's path.
-
-    HOME comes from ``environ``. ``~/.aws`` is created with the umask if
-    it's missing, as ``aws configure`` creates it, and is never changed. With
-    ``check_target``, the target first passes every check a command that
-    sends secrets runs (nothing is sent), and the new link passes the
-    checks every client runs before it's dialed. Without it (the target
-    doesn't answer yet), only the folders on the way to the target are
-    checked, and the link is checked when it's used. The link is
-    written under a temporary name and renamed over the old one, so the
-    path is never missing or half-written. A link or a socket at the path
-    is replaced; anything else is refused, with ``remedy``, the command to
-    run once it's removed, if any.
-    """
+    """Point the home link at ``target`` and return its path; refuse a non-link."""
     link = home_socket_path(environ)
     if link is None:
         raise ConfigurationError(
@@ -311,8 +266,7 @@ def create_home_link(
 
 
 def replaced_entry(environ, target):
-    """What linking ``~/.aws/credential-daemon.sock`` to ``target`` would
-    replace, as a phrase, or None: a link to another socket, or a socket."""
+    """What linking to ``target`` would replace, as a phrase, or None."""
     link = home_socket_path(environ)
     if link is None:
         return None
@@ -336,9 +290,7 @@ def replaced_line(link, replaced):
 
 
 def remove_home_link(environ=None):
-    """Remove ``~/.aws/credential-daemon.sock`` if it's a link. Returns the
-    path removed, or None if nothing was there. Anything else at the path
-    is refused."""
+    """Remove the home link; the path removed, or None if absent."""
     link = home_socket_path(environ)
     if link is None:
         raise ConfigurationError(

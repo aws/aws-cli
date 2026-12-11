@@ -373,12 +373,6 @@ class SSOStorageFlow:
             # No step runs: each is for a write that worked.
             signed_out = self._sign_out_unnamed(choice, writes, written)
             uni_print(f'{_write_failed(written, e)}{signed_out}\n', sys.stderr)
-            # Say how to finish when the written sections erased the trigger.
-            for step in writes.after:
-                note = getattr(step, 'write_failed_note', None)
-                note = note(written) if note is not None else None
-                if note is not None:
-                    uni_print(f'{note}\n', sys.stderr)
             writes.failed = True
             return 1
         exit_code = 0

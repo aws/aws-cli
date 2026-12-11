@@ -27,7 +27,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
     Mode,
     SectionKind,
-    Source,
+    StorageDecisionSource,
     WritePlan,
 )
 from awscli.customizations.prompts import yes_no_choice
@@ -42,13 +42,13 @@ class Choice:
 
     decision: Decision
     storage: CredentialLocation
-    source: Source
+    source: StorageDecisionSource
 
     @property
     def new_answer(self):
         """Whether the storage question just gave this answer, which the
         command saves with its write (``values_for_write``)."""
-        return self.source is Source.NEW_ANSWER
+        return self.source is StorageDecisionSource.NEW_ANSWER
 
     @property
     def target(self):
@@ -128,7 +128,7 @@ class CredentialStorage:
         daemon there to answer for. Otherwise files, and nothing is saved.
         """
         if decision.storage is not None:
-            if decision.source is Source.SSO_WITHOUT_ROLE:
+            if decision.source is StorageDecisionSource.SSO_WITHOUT_ROLE:
                 self._print_sso_without_role(decision.target)
             choice = Choice(decision, decision.storage, decision.source)
             if choice.storage is CredentialLocation.DAEMON and self._is_tty():
@@ -138,9 +138,17 @@ class CredentialStorage:
         # such as aws login on a --redirect-port the credential daemon
         # refuses, doesn't ask, and doesn't call the credential daemon.
         if not decision.mode.may_ask or not self._is_tty():
-            return Choice(decision, CredentialLocation.FILE, Source.DEFAULT)
+            return Choice(
+                decision,
+                CredentialLocation.FILE,
+                StorageDecisionSource.DEFAULT,
+            )
         if not self._answers_for_question():
-            return Choice(decision, CredentialLocation.FILE, Source.DEFAULT)
+            return Choice(
+                decision,
+                CredentialLocation.FILE,
+                StorageDecisionSource.DEFAULT,
+            )
         # Each time the question is asked, not once per command: for
         # example, a command asked about profiles dev and ci says it before
         # each question.
@@ -149,7 +157,7 @@ class CredentialStorage:
         storage = (
             CredentialLocation.DAEMON if answer else CredentialLocation.FILE
         )
-        return Choice(decision, storage, Source.NEW_ANSWER)
+        return Choice(decision, storage, StorageDecisionSource.NEW_ANSWER)
 
     def would_ask(self, decision):
         """Whether ``choose`` could ask the question, checking the socket

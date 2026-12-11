@@ -58,7 +58,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CredentialLocation,
     SectionKind,
-    Source,
+    StorageDecisionSource,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
@@ -71,7 +71,10 @@ def _files_command(session, decision):
     if target.group is not None:
         # An SSO sign-in's answer is its group's, so setting file there
         # moves the whole group to files.
-        if decision.source in (Source.SAVED, Source.PROFILE):
+        if decision.source in (
+            StorageDecisionSource.SAVED,
+            StorageDecisionSource.PROFILE,
+        ):
             if target.answer_section.name is None:
                 # A legacy group's profile has no name yet.
                 return None
@@ -83,7 +86,7 @@ def _files_command(session, decision):
     # AWS_CREDENTIAL_STORAGE=daemon wins over any saved answer, and a
     # profile with credential_daemon would still name its credential, so
     # those errors keep their own hints.
-    if decision.source is not Source.SAVED or target.own_key:
+    if decision.source is not StorageDecisionSource.SAVED or target.own_key:
         return None
     section = target.answer_section
     # aws configure set writes ~/.aws/config, which the credentials file
@@ -172,7 +175,7 @@ class CredentialDaemonCommandSupport:
                 use_files_hint(self.files_command(decision)),
             )
         subject = profile_subject(target.profile)
-        from_env = decision.source is Source.ENV
+        from_env = decision.source is StorageDecisionSource.ENV
         if target.own_key:
             if from_env and decision.storage is CredentialLocation.DAEMON:
                 # The variable wins over the profile, so editing the

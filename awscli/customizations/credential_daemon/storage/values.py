@@ -33,7 +33,7 @@ class CredentialLocation(Enum):
     FILE = FILE
 
 
-class Source(Enum):
+class StorageDecisionSource(Enum):
     """Where a storage decision came from."""
 
     ENV = 'env'
@@ -226,7 +226,7 @@ class RefusalCode(Enum):
     INVALID_VALUE = 'invalid-value'
     # AWS_CREDENTIAL_STORAGE=daemon, or credential_storage = daemon in the
     # profile, for an SSO profile with no account and no role. Its args end
-    # with the Source that said daemon: ENV or SAVED.
+    # with the StorageDecisionSource that said daemon: ENV or SAVED.
     SSO_WITHOUT_ROLE_DAEMON = 'sso-without-role-daemon'
 
 

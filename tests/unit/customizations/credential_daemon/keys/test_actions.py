@@ -35,7 +35,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
     Kind,
     Mode,
-    Source,
+    StorageDecisionSource,
 )
 
 DEVICE = 'arn:aws:iam::111122223333:mfa/ci'
@@ -102,7 +102,11 @@ def decide(facts, typed, decision_of, **kwargs):
 
 # A decision_of that gives storage and keeps each mode.
 class DecisionOf:
-    def __init__(self, storage=CredentialLocation.FILE, source=Source.SAVED):
+    def __init__(
+        self,
+        storage=CredentialLocation.FILE,
+        source=StorageDecisionSource.SAVED,
+    ):
         self._storage = storage
         self._source = source
         self.modes = []
@@ -298,10 +302,10 @@ class TestValidPointer:
     @pytest.mark.parametrize(
         'source, credentials, set_in',
         [
-            (Source.SAVED, None, None),
-            (Source.ENV, None, 'env'),
+            (StorageDecisionSource.SAVED, None, None),
+            (StorageDecisionSource.ENV, None, 'env'),
             (
-                Source.SAVED,
+                StorageDecisionSource.SAVED,
                 {'credential_storage': 'daemon'},
                 '~/.aws/credentials [ci]',
             ),

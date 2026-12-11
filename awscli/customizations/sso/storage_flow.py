@@ -55,7 +55,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     Mode,
     Section,
     SectionKind,
-    Source,
+    StorageDecisionSource,
     normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
@@ -157,7 +157,7 @@ def point_profiles(flow, choice, writes):
 
 def _still_forced(choice):
     # Whether what forced files is still there once the write is done.
-    return choice.source is not Source.TOKEN_READER or bool(
+    return choice.source is not StorageDecisionSource.TOKEN_READER or bool(
         choice.target.session_profiles.token_readers
     )
 
@@ -217,7 +217,7 @@ def copy_to_group(flow, choice, writes):
     target = choice.target
     if not target.group.members_hold_answer:
         return None
-    if choice.source is Source.PROFILE:
+    if choice.source is StorageDecisionSource.PROFILE:
         # The group signs in to the daemon, so a member that says file is
         # changed to daemon, else its next sign-in moves the group back.
         for profile, raw in target.session_profiles.member_storage:
@@ -270,7 +270,7 @@ def _answer_after_write(choice, writes):
     planned = writes.sections.get(choice.target.answer_section, {})
     if CREDENTIAL_STORAGE in planned:
         return planned[CREDENTIAL_STORAGE]
-    if choice.source is Source.SAVED:
+    if choice.source is StorageDecisionSource.SAVED:
         return DAEMON if choice.storage is CredentialLocation.DAEMON else FILE
     return None
 
@@ -448,7 +448,7 @@ class SSOStorageFlow:
             if note is not None:
                 uni_print(f'{note}\n')
                 self._files_note_printed = True
-        elif choice.source is not Source.DEFAULT:
+        elif choice.source is not StorageDecisionSource.DEFAULT:
             return
         self._pointer_answers[profile] = self.storage.confirm(
             lines.remove_pointer_question(profile, replaces)

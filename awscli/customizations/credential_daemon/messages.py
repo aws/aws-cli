@@ -42,7 +42,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     DAEMON,
     FILE,
     RefusalCode,
-    Source,
+    StorageDecisionSource,
 )
 from awscli.customizations.exceptions import (
     ConfigurationError,
@@ -519,8 +519,9 @@ def sso_without_role_error(profile_name, key, source):
     """The ``ConfigurationError`` for a request to store the own
     credentials of an SSO profile with no account and no role (named by
     ``key``) in the credential daemon: ``AWS_CREDENTIAL_STORAGE=daemon``
-    (``source`` is ``Source.ENV``), or ``credential_storage = daemon`` in
-    the profile (``Source.SAVED``)."""
+    (``source`` is ``StorageDecisionSource.ENV``), or
+    ``credential_storage = daemon`` in the profile
+    (``StorageDecisionSource.SAVED``)."""
     reason = sso_without_role_reason(profile_name, key)
     use_files = (
         f'run the command again with {CREDENTIAL_STORAGE_ENV_VAR}={FILE}'
@@ -531,7 +532,7 @@ def sso_without_role_error(profile_name, key, source):
     # changes the setting comes first. With AWS_CREDENTIAL_STORAGE=daemon,
     # only the variable is named: it wins over the setting, so changing
     # the setting alone wouldn't help.
-    if source is Source.SAVED:
+    if source is StorageDecisionSource.SAVED:
         return ConfigurationError(
             f"{reason} The profile's {CREDENTIAL_STORAGE} = {DAEMON} can't "
             f'be used, so nothing was changed. To store them in files, run '

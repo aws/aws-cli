@@ -23,7 +23,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     Mode,
     Section,
     SectionKind,
-    Source,
+    StorageDecisionSource,
 )
 
 DEVICE = 'arn:aws:iam::111122223333:mfa/ci'
@@ -118,7 +118,9 @@ def keys_choice(storage, mfa_device=None, profile='ci'):
         own_key=False,
     )
     mode = Mode(kind=Kind.STATIC_KEYS, may_ask=True, mfa_device=mfa_device)
-    return Choice(Decision(target, mode), storage, Source.NEW_ANSWER)
+    return Choice(
+        Decision(target, mode), storage, StorageDecisionSource.NEW_ANSWER
+    )
 
 
 class TestStoredLine:

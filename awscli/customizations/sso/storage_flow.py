@@ -347,7 +347,8 @@ class SSOStorageFlow:
         self._signed_out = False
         self._token_dir = token_dir
         self._credentials_dir = credentials_dir
-        # Profile name: the answer to remove_pointer_question, once per command.
+        # Profile name: the answer to remove_daemon_setting_question, once
+        # per command.
         self._daemon_setting_answers = {}
         # Whether the note on why files are used was printed before the question.
         self._files_note_printed = False

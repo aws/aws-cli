@@ -54,13 +54,11 @@ from awscli.customizations.credential_daemon.storage.values import (
     ConfigSectionKind,
     CredentialLocation,
     StorageContext,
+    StorageQuestionKind,
     WritePlan,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     StorageDecisionSource as DecisionSource,
-)
-from awscli.customizations.credential_daemon.storage.values import (
-    StorageQuestionKind as CredentialKind,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from tests import mock
@@ -84,7 +82,7 @@ def known_decision(session, profile_name, environ=None):
 def choose(
     storage,
     profile_name,
-    kind=CredentialKind.SESSION,
+    kind=StorageQuestionKind.SESSION,
     may_ask=True,
     mfa_device=None,
 ):
@@ -531,7 +529,7 @@ class TestSsoProfileWithoutRole:
         )
 
     @pytest.mark.parametrize(
-        'kind', [CredentialKind.SESSION, CredentialKind.STATIC_KEYS]
+        'kind', [StorageQuestionKind.SESSION, StorageQuestionKind.STATIC_KEYS]
     )
     def test_nothing_is_asked_or_saved(self, config_file, capsys, kind):
         storage, _, ask = make_storage(
@@ -850,7 +848,7 @@ class TestCredentialStorage:
 
     def test_static_keys_question(self, config_file):
         storage, _, ask = make_storage(config_file, {'ci': {}}, answer=True)
-        choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
+        choose(storage, 'ci', kind=StorageQuestionKind.STATIC_KEYS)
         question = ask.call_args[0][0]
         assert 'Store these keys in the credential daemon' in question
         assert 'IAM calls without MFA' in question
@@ -859,7 +857,7 @@ class TestCredentialStorage:
         self, config_file
     ):
         storage, _, ask = make_storage(config_file, {'ci': {}}, answer=True)
-        choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
+        choose(storage, 'ci', kind=StorageQuestionKind.STATIC_KEYS)
         assert 'MFA device' not in ask.call_args[0][0]
 
     def test_static_keys_question_says_a_device_means_no_credentials(
@@ -869,7 +867,7 @@ class TestCredentialStorage:
         choose(
             storage,
             'ci',
-            kind=CredentialKind.STATIC_KEYS,
+            kind=StorageQuestionKind.STATIC_KEYS,
             mfa_device='arn:aws:iam::1:mfa/ci',
         )
         assert (
@@ -891,7 +889,7 @@ class TestCredentialStorage:
             {'ci': {'mfa_serial': 'arn:aws:iam::1:mfa/ci'}},
             answer=True,
         )
-        choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
+        choose(storage, 'ci', kind=StorageQuestionKind.STATIC_KEYS)
         assert 'MFA device' not in ask.call_args[0][0]
 
     def test_session_question_has_no_mfa_line(self, config_file):
@@ -904,13 +902,13 @@ class TestCredentialStorage:
     ):
         storage, _, ask = make_storage(config_file, {'ci': {}}, answer=True)
         use_credentials_file(storage, config_file, '~/.aws/credentials')
-        choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
+        choose(storage, 'ci', kind=StorageQuestionKind.STATIC_KEYS)
         assert ask.call_args[0][0].startswith(
             'Store these keys in the credential daemon instead of '
             '~/.aws/credentials?\n'
         )
         use_credentials_file(storage, config_file, '~/work/aws-keys')
-        choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
+        choose(storage, 'ci', kind=StorageQuestionKind.STATIC_KEYS)
         assert ask.call_args[0][0].startswith(
             'Store these keys in the credential daemon instead of '
             '~/work/aws-keys?\n'
@@ -919,7 +917,7 @@ class TestCredentialStorage:
     def test_static_keys_no_says_the_keys_stay(self, config_file, capsys):
         storage, _, _ = make_storage(config_file, {'ci': {}}, answer=False)
         use_credentials_file(storage, config_file, '~/.aws/credentials')
-        choice = choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
+        choice = choose(storage, 'ci', kind=StorageQuestionKind.STATIC_KEYS)
         assert storage.saved_line(choice) == (
             'Saved credential_storage = file for \'ci\'. The keys stay in '
             '~/.aws/credentials.'
@@ -928,7 +926,7 @@ class TestCredentialStorage:
     def test_static_keys_no_names_custom_credentials_file(self, config_file):
         storage, _, _ = make_storage(config_file, {'ci': {}}, answer=False)
         use_credentials_file(storage, config_file, '~/work/aws-keys')
-        choice = choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
+        choice = choose(storage, 'ci', kind=StorageQuestionKind.STATIC_KEYS)
         assert storage.saved_line(choice) == (
             'Saved credential_storage = file for \'ci\'. The keys stay in '
             '~/work/aws-keys.'
@@ -939,7 +937,7 @@ class TestCredentialStorage:
     ):
         storage, _, _ = make_storage(config_file, {'ci': {}}, answer=False)
         use_credentials_file(storage, config_file, '~/.aws/credentials')
-        choice = choose(storage, 'ci', kind=CredentialKind.STATIC_KEYS)
+        choice = choose(storage, 'ci', kind=StorageQuestionKind.STATIC_KEYS)
         assert capsys.readouterr().out == ''
         assert storage.saved_line(choice) == (
             'Saved credential_storage = file for \'ci\'. The keys stay in '
@@ -1069,7 +1067,7 @@ class TestQuestionAndShownNames:
             config_file, {'my ci': {}}, answer=False
         )
         use_credentials_file(storage, config_file, '~/.aws/cred\x1b[2Jentials')
-        choice = choose(storage, 'my ci', kind=CredentialKind.STATIC_KEYS)
+        choice = choose(storage, 'my ci', kind=StorageQuestionKind.STATIC_KEYS)
         assert 'instead of ~/.aws/cred[2Jentials?' in ask.call_args[0][0]
         assert storage.saved_line(choice) == (
             "Saved credential_storage = file for 'my ci'. The keys stay in "

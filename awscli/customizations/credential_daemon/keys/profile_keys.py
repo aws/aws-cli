@@ -66,7 +66,7 @@ CONFIG_FILE = 'config_file'
 
 class NamedCredentialKind(enum.Enum):
     """What the credential a profile's ``credential_daemon`` names holds
-    (``KeyFacts.pointer_kind``)."""
+    (``KeyFacts.named_credential_kind``)."""
 
     # Access keys the CLI stored (``names.is_cli_keys_row``).
     KEYS = 'keys'

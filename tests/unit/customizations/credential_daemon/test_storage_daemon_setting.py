@@ -17,7 +17,7 @@ ON_ACME = {
 
 
 # A profile's credential_daemon as the storage code reads it: config ->
-# Pointer, with the start of a refused value's config error.
+# Daemon setting, with the start of a refused value's config error.
 DAEMON_SETTINGS = [
     pytest.param(
         {}, CredentialDaemonSetting(present=False), None, id='no key'

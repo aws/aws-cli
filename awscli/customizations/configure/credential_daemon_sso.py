@@ -153,7 +153,10 @@ class CredentialDaemonConfigureSSO:
 
         if self._flow.existing:
             return self._sign_in_existing(
-                choice.target.group.credential_name(), sign_in, current
+                choice.target.group.credential_name(),
+                sign_in,
+                current,
+                self._flow.sign_in_backend.files_command(choice.decision),
             )
         answers = {}
         result = sign_in(
@@ -262,14 +265,14 @@ class CredentialDaemonConfigureSSO:
         for line in err:
             uni_print(f'{line}\n', sys.stderr)
 
-    def _sign_in_existing(self, name, sign_in, current):
+    def _sign_in_existing(self, name, sign_in, current, files_command):
         # Signing in again keeps the credential's stored account and role
         # and asks nothing, so they're picked from the credential daemon's
         # lists first. The pick joins allowed_roles in the same sign-in:
         # one the credential doesn't serve yet needs the credential
         # daemon's approval before anything is written.
         try:
-            pair, _ = self._picked_from_daemon(name, current)
+            pair, _ = self._picked_from_daemon(name, current, files_command)
         except CredentialDaemonReauthRequiredError:
             # The session has ended, so there's no token to list with,
             # such as a week after the last sign-in. Signing in again first
@@ -281,13 +284,15 @@ class CredentialDaemonConfigureSSO:
                 'in again, then choose the account and role.\n'
             )
             sign_in()
-            pair, served = self._picked_from_daemon(name, current)
+            pair, served = self._picked_from_daemon(
+                name, current, files_command
+            )
             if served:
                 return pair
         sign_in(extra_pairs=(pair,))
         return pair
 
-    def _picked_from_daemon(self, name, current):
+    def _picked_from_daemon(self, name, current, files_command):
         # The command's own pickers, as for files, over the accounts and
         # roles the credential daemon lists for the session it holds.
         # Returns the pair and whether the credential serves it already.
@@ -296,7 +301,9 @@ class CredentialDaemonConfigureSSO:
         try:
             # As for the sign-in: a credential daemon that stopped since
             # the command checked the credential gets the same advice.
-            with daemon_down_is_configuration_error():
+            with daemon_down_is_configuration_error(
+                files_command=files_command
+            ):
                 accounts = client.list_accounts(name)
             listed = _listed(accounts, 'accounts')
         except CredentialDaemonError as e:
@@ -315,7 +322,9 @@ class CredentialDaemonConfigureSSO:
         )
         answers['account_id'] = account_id
         try:
-            with daemon_down_is_configuration_error():
+            with daemon_down_is_configuration_error(
+                files_command=files_command
+            ):
                 roles = client.list_roles(name, account_id)
             listed = _listed(roles, 'roles')
         except CredentialDaemonError as e:

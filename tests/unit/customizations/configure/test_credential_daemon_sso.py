@@ -275,7 +275,7 @@ class TestPickedFromDaemon:
         configure = existing(
             ACCOUNTS, {'roles': [{'name': 'ReadOnly', 'servable': True}]}
         )
-        assert configure._picked_from_daemon('sso.acme', {}) == (
+        assert configure._picked_from_daemon('sso.acme', {}, None) == (
             ('555555555555', 'ReadOnly'),
             True,
         )
@@ -285,7 +285,7 @@ class TestPickedFromDaemon:
         configure = existing(
             ACCOUNTS, {'roles': [{'name': 'ReadOnly', 'servable': servable}]}
         )
-        _, served = configure._picked_from_daemon('sso.acme', {})
+        _, served = configure._picked_from_daemon('sso.acme', {}, None)
         assert served is False
         assert 'needs your approval' in capsys.readouterr().out
 
@@ -303,7 +303,7 @@ class TestPickedFromDaemon:
     )
     def test_listings_aws_never_gives_are_refused(self, accounts, roles):
         with pytest.raises(CredentialDaemonProtocolError):
-            existing(accounts, roles)._picked_from_daemon('sso.acme', {})
+            existing(accounts, roles)._picked_from_daemon('sso.acme', {}, None)
 
     def test_listed_names_and_emails_lose_control_characters(self):
         configure = existing(
@@ -318,7 +318,7 @@ class TestPickedFromDaemon:
             },
             {'roles': [{'name': 'ReadOnly', 'servable': True}]},
         )
-        configure._picked_from_daemon('sso.acme', {})
+        configure._picked_from_daemon('sso.acme', {}, None)
         configure._prompts.choose_account.assert_called_once_with(
             [
                 {
@@ -334,7 +334,7 @@ class TestPickedFromDaemon:
             error_msg='not SSO', code='ROLE_SELECTION_UNSUPPORTED'
         )
         with pytest.raises(CredentialDaemonError) as e:
-            existing(error)._picked_from_daemon('sso.acme', {})
+            existing(error)._picked_from_daemon('sso.acme', {}, None)
         assert e.value is error
 
     def test_a_stopped_daemon_gets_the_sign_ins_advice(self):
@@ -342,7 +342,7 @@ class TestPickedFromDaemon:
             ACCOUNTS, CredentialDaemonNotRunningError(error_msg='gone')
         )
         with pytest.raises(ConfigurationError):
-            configure._picked_from_daemon('sso.acme', {})
+            configure._picked_from_daemon('sso.acme', {}, None)
 
     def test_an_unavailable_role_listing_asks_for_the_role(self, capsys):
         configure = existing(
@@ -353,7 +353,7 @@ class TestPickedFromDaemon:
             ),
         )
         configure._prompts.get_value.side_effect = lambda *a, **k: 'Admin'
-        assert configure._picked_from_daemon('sso.acme', {}) == (
+        assert configure._picked_from_daemon('sso.acme', {}, None) == (
             ('555555555555', 'Admin'),
             False,
         )
@@ -375,7 +375,7 @@ class TestPickedFromDaemon:
             '555555555555',
             'Admin',
         ]
-        assert configure._picked_from_daemon('sso.acme', {}) == (
+        assert configure._picked_from_daemon('sso.acme', {}, None) == (
             ('555555555555', 'Admin'),
             False,
         )
@@ -400,7 +400,7 @@ class TestPickedFromDaemon:
             '555555555555',
             'Admin',
         ]
-        configure._picked_from_daemon('sso.acme', {})
+        configure._picked_from_daemon('sso.acme', {}, None)
         out = capsys.readouterr().out
         assert out.startswith(
             "IAM Identity Center couldn't list your AWS accounts. Enter "

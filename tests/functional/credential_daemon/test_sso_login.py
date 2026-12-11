@@ -107,7 +107,8 @@ ACME_PAIRS = [
 ]
 QUESTION = (
     "Store sso-session 'acme' (profiles: 'dev', 'prod') in the credential "
-    'daemon instead of in ~/.aws? [Y/n] '
+    "daemon instead of in ~/.aws?\nTools built on older AWS SDKs won't be "
+    'able to use these profiles (see docs for a workaround). [Y/n] '
 )
 DAEMON_LINE = 'Credentials are stored in the credential daemon.\n'
 PORT_80_NOTE = (

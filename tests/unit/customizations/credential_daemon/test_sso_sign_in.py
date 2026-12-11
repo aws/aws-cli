@@ -294,7 +294,15 @@ class TestLines:
     def test_the_question(self):
         assert self.question() == (
             "Store sso-session 'acme' (profiles: 'dev', 'prod') in the "
-            'credential daemon instead of in ~/.aws? [Y/n] '
+            'credential daemon instead of in ~/.aws?\n'
+            "Tools built on older AWS SDKs won't be able to use these "
+            'profiles (see docs for a workaround). [Y/n] '
+        )
+
+    def test_the_question_for_one_profile(self):
+        assert self.question(eligible=('dev',)).endswith(
+            "won't be able to use this profile (see docs for a workaround). "
+            '[Y/n] '
         )
 
     def test_the_question_cuts_a_long_list_short(self):
@@ -306,7 +314,8 @@ class TestLines:
     def test_the_question_with_no_profile_to_list(self):
         assert self.question(eligible=()) == (
             "Store sso-session 'acme' in the credential daemon instead of in "
-            '~/.aws? [Y/n] '
+            "~/.aws?\nTools built on older AWS SDKs won't be able to use its "
+            'profiles (see docs for a workaround). [Y/n] '
         )
 
     def test_other_kinds_keep_their_questions(self):

@@ -175,15 +175,18 @@ def listed_names(names):
 
 def _sso_question(decision, credentials_file):
     # The question is about the group, not the profile signing in: the
-    # answer is saved on the session and every profile on it follows. For
-    # example: Store sso-session 'acme' (profiles: 'dev', 'prod') in the
-    # credential daemon instead of in ~/.aws? [Y/n]
+    # answer is saved on the session and every profile on it follows.
     target = decision.target
     eligible = target.peers.eligible if target.peers is not None else ()
     profiles = f' (profiles: {listed_names(eligible)})' if eligible else ''
+    them = {0: 'its profiles', 1: 'this profile'}.get(
+        len(eligible), 'these profiles'
+    )
     return (
         f'Store {_shown(target.group.label())}{profiles} in the '
-        f'{CREDENTIAL_DAEMON} instead of in ~/.aws? [Y/n] '
+        f'{CREDENTIAL_DAEMON} instead of in ~/.aws?\n'
+        f"Tools built on older AWS SDKs won't be able to use {them} (see "
+        'docs for a workaround). [Y/n] '
     )
 
 

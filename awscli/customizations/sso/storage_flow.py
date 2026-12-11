@@ -6,18 +6,13 @@ import os
 import sys
 from dataclasses import dataclass, field, replace
 
-from botocore.configloader import raw_config_parse
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
 )
-from botocore.exceptions import ConfigNotFound, ConfigParseError
+from botocore.exceptions import ConfigParseError
 
-from awscli.customizations.configure import (
-    get_section_header,
-    profile_to_section,
-)
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.command import (
     refuses_redirect_port,
@@ -31,10 +26,13 @@ from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
-    config_sections,
     profile_config,
     profile_or_default,
     refuse_shadowed_sections,
+)
+from awscli.customizations.credential_daemon.storage.snapshot import (
+    CONFIG_FILE,
+    ConfigSnapshot,
 )
 from awscli.customizations.credential_daemon.storage.sso_cache import (
     token_file_exists,
@@ -753,25 +751,10 @@ class SSOStorageFlow:
 
 
 def _section_name(path, section):
-    # The section botocore reads, as written, so the writer updates it in
-    # place. For example, [profile "my p"] or [profile default] for a
-    # profile, or [sso-session "my s"]: written as aws configure names them,
-    # [profile 'my p'] or [default], the writer would add a section, and
-    # botocore would read only the new one. With more than one, it's the last,
-    # which botocore reads. The writer still matches a decoy such as
-    # [profile "dev"] above [profile dev] first, as with aws configure set. A
-    # section the file doesn't have yet gets the name aws configure gives
-    # it.
-    try:
-        config = raw_config_parse(path)
-    except ConfigNotFound:
-        config = {}
-    found = config_sections(config, section.kind, section.name)
-    if found:
-        return found[-1]
-    if section.kind is SectionKind.SSO_SESSION:
-        return get_section_header('sso-session', section.name)
-    return profile_to_section(section.name)
+    # The section botocore reads, as written (ConfigSnapshot.write_header).
+    return ConfigSnapshot({CONFIG_FILE: path}).write_header(
+        section.kind, section.name
+    )
 
 
 def _group_for(session, profile_name, named):

@@ -111,7 +111,7 @@ class ConfigFileWriter:
         section_found = self.find_section(contents, section_name) is not None
         lines = self.render_sections(contents, {section_name: new_values})
         if section_found and remove_empty_section:
-            self._remove_section_if_empty(lines, section_name)
+            self.remove_section_if_empty(lines, section_name)
         rendered = ''.join(lines)
         if section_found:
             with open(config_filename, 'w') as f:
@@ -221,7 +221,7 @@ class ConfigFileWriter:
             contents, section_name, {name: None for name in names}
         )
         if remove_empty_section:
-            self._remove_section_if_empty(contents, section_name)
+            self.remove_section_if_empty(contents, section_name)
         left = self._options_left(contents, names, section_name)
         if left:
             raise OptionsNotRemovedError(section_name, left=left)
@@ -417,7 +417,12 @@ class ConfigFileWriter:
                 new_values=new_values,
             )
 
-    def _remove_section_if_empty(self, contents, section_name):
+    def remove_section_if_empty(self, contents, section_name):
+        """In ``contents``, a list of the file's lines as edited, remove
+        ``section_name``'s header if nothing but comments and blank lines
+        is left under it. Comments and blank lines stay where they are,
+        and a comment after the header on its line stays as a line of its
+        own."""
         start = self.find_section(contents, section_name)
         for entry in contents[start + 1 :]:
             if self.SECTION_REGEX.search(entry) is not None:

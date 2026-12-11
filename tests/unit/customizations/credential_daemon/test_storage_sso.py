@@ -36,9 +36,9 @@ from awscli.customizations.credential_daemon.storage.values import (
     Section,
     SectionKind,
     SessionGroup,
-    Source,
     SSOSessionProfiles,
     StartUrlGroup,
+    StorageDecisionSource,
     WritePlan,
 )
 from tests import mock
@@ -214,14 +214,14 @@ SSO_DECISIONS = [
         '',
         'credential_storage = daemon\n',
         {},
-        (CredentialLocation.DAEMON, Source.SAVED),
+        (CredentialLocation.DAEMON, StorageDecisionSource.SAVED),
         id='the session says daemon',
     ),
     pytest.param(
         '',
         'credential_storage = file\n',
         {},
-        (CredentialLocation.FILE, Source.SAVED),
+        (CredentialLocation.FILE, StorageDecisionSource.SAVED),
         id='the session says file',
     ),
     pytest.param(
@@ -249,28 +249,28 @@ SSO_DECISIONS = [
         'credential_daemon = sso.acme\n',
         '',
         {},
-        (CredentialLocation.DAEMON, Source.PROFILE),
+        (CredentialLocation.DAEMON, StorageDecisionSource.PROFILE),
         id='a group already in the credential daemon signs in there',
     ),
     pytest.param(
         'credential_daemon = sso.acme\n',
         'credential_storage = file\n',
         {},
-        (CredentialLocation.FILE, Source.SAVED),
+        (CredentialLocation.FILE, StorageDecisionSource.SAVED),
         id='a saved answer wins over the pointers',
     ),
     pytest.param(
         'credential_daemon = sso.acme\n',
         '',
         {'AWS_CREDENTIAL_STORAGE': 'file'},
-        (CredentialLocation.FILE, Source.ENV),
+        (CredentialLocation.FILE, StorageDecisionSource.ENV),
         id='the variable wins over the pointers',
     ),
     pytest.param(
         '',
         'credential_storage = daemon\n',
         {'AWS_CREDENTIAL_STORAGE': 'file'},
-        (CredentialLocation.FILE, Source.ENV),
+        (CredentialLocation.FILE, StorageDecisionSource.ENV),
         id='the variable wins',
     ),
 ]
@@ -307,7 +307,7 @@ def test_a_role_arn_signer_follows_the_session(files):
     decision = decide_profile(session, 'admin', {}, SSO)
     assert (decision.storage, decision.source) == (
         CredentialLocation.DAEMON,
-        Source.SAVED,
+        StorageDecisionSource.SAVED,
     )
     assert decision.target.session_profiles.eligible == ('dev',)
 
@@ -323,8 +323,8 @@ def test_a_token_only_signer_keeps_files(files, value):
         + f'credential_storage = {value}\n',
     )
     for mode, source in (
-        (SSO, Source.TOKEN_READER),
-        (SESSION, Source.SSO_WITHOUT_ROLE),
+        (SSO, StorageDecisionSource.TOKEN_READER),
+        (SESSION, StorageDecisionSource.SSO_WITHOUT_ROLE),
     ):
         decision = decide_profile(session, 'ci', {}, mode)
         assert (decision.storage, decision.source) == (
@@ -345,7 +345,7 @@ def test_other_commands_decide_as_before_on_an_sso_profile(files, mode):
     decision = decide_profile(session, 'dev', {}, mode)
     assert (decision.storage, decision.source) == (
         CredentialLocation.DAEMON,
-        Source.PROFILE,
+        StorageDecisionSource.PROFILE,
     )
 
 
@@ -387,7 +387,11 @@ def test_values_for_write(files, section, new_answer, storage, plan):
     target = read_target(session, 'dev', {}, SSO)
     target = replace(target, answer_section=section)
     decision = replace(decide_profile(session, 'dev', {}, SSO), target=target)
-    source = Source.NEW_ANSWER if new_answer else Source.SAVED
+    source = (
+        StorageDecisionSource.NEW_ANSWER
+        if new_answer
+        else StorageDecisionSource.SAVED
+    )
     choice = Choice(decision, storage, source)
     assert CredentialStorage(session).values_for_write(choice) == plan
 
@@ -623,7 +627,7 @@ def test_another_profile_in_the_daemon_decides_for_the_group(files):
         'sso_account_id = 222222222222\nsso_role_name = Admin\n',
     )
     for mode, expected in [
-        (SSO, (CredentialLocation.DAEMON, Source.PROFILE)),
+        (SSO, (CredentialLocation.DAEMON, StorageDecisionSource.PROFILE)),
         (SESSION, (None, None)),
     ]:
         decision = decide_profile(session, 'prod', {}, mode)
@@ -687,7 +691,7 @@ class TestSessionTarget:
         decision = decide_profile(session, None, {}, SSO, sso_session='acme')
         assert (decision.storage, decision.source) == (
             CredentialLocation.FILE,
-            Source.NO_SESSION_PROFILES,
+            StorageDecisionSource.NO_SESSION_PROFILES,
         )
 
 
@@ -786,25 +790,25 @@ FILES_DECISIONS = [
     pytest.param(
         config_text(acme=SCOPES),
         {},
-        (CredentialLocation.FILE, Source.SCOPES),
+        (CredentialLocation.FILE, StorageDecisionSource.SCOPES),
         id='scopes, no answer: files, not asked',
     ),
     pytest.param(
         config_text(acme=SCOPES + 'credential_storage = daemon\n'),
         {},
-        (CredentialLocation.FILE, Source.SCOPES),
+        (CredentialLocation.FILE, StorageDecisionSource.SCOPES),
         id='scopes win over a saved daemon',
     ),
     pytest.param(
         config_text(acme=SCOPES),
         {'AWS_CREDENTIAL_STORAGE': 'daemon'},
-        (CredentialLocation.FILE, Source.SCOPES),
+        (CredentialLocation.FILE, StorageDecisionSource.SCOPES),
         id='scopes win over the variable',
     ),
     pytest.param(
         config_text(acme=SCOPES + 'credential_storage = deamon\n'),
         {},
-        (CredentialLocation.FILE, Source.SCOPES),
+        (CredentialLocation.FILE, StorageDecisionSource.SCOPES),
         id='an invalid saved answer is not read',
     ),
     pytest.param(
@@ -813,7 +817,7 @@ FILES_DECISIONS = [
             acme=SCOPES,
         ),
         {},
-        (CredentialLocation.FILE, Source.SCOPES),
+        (CredentialLocation.FILE, StorageDecisionSource.SCOPES),
         id='scopes win over profiles in the daemon',
     ),
     pytest.param(
@@ -825,31 +829,31 @@ FILES_DECISIONS = [
     pytest.param(
         config_text() + CI_ON_ACME,
         {},
-        (CredentialLocation.FILE, Source.TOKEN_READER),
+        (CredentialLocation.FILE, StorageDecisionSource.TOKEN_READER),
         id='a token reader, no answer: files, not asked',
     ),
     pytest.param(
         config_text(acme='credential_storage = daemon\n') + CI_ON_ACME,
         {},
-        (CredentialLocation.FILE, Source.TOKEN_READER),
+        (CredentialLocation.FILE, StorageDecisionSource.TOKEN_READER),
         id='a token reader wins over a saved daemon',
     ),
     pytest.param(
         config_text() + CI_ON_ACME,
         {'AWS_CREDENTIAL_STORAGE': 'daemon'},
-        (CredentialLocation.FILE, Source.TOKEN_READER),
+        (CredentialLocation.FILE, StorageDecisionSource.TOKEN_READER),
         id='a token reader wins over the variable',
     ),
     pytest.param(
         config_text(dev='credential_daemon = sso.acme\n') + CI_ON_ACME,
         {},
-        (CredentialLocation.FILE, Source.TOKEN_READER),
+        (CredentialLocation.FILE, StorageDecisionSource.TOKEN_READER),
         id='a token reader wins over profiles in the daemon',
     ),
     pytest.param(
         config_text(acme=SCOPES) + CI_ON_ACME,
         {},
-        (CredentialLocation.FILE, Source.SCOPES),
+        (CredentialLocation.FILE, StorageDecisionSource.SCOPES),
         id='scopes and a token reader: the scopes decide',
     ),
     pytest.param(
@@ -868,19 +872,19 @@ FILES_DECISIONS = [
     pytest.param(
         ADMIN_ON_ACME + ACME_SECTION,
         {},
-        (CredentialLocation.FILE, Source.NO_SESSION_PROFILES),
+        (CredentialLocation.FILE, StorageDecisionSource.NO_SESSION_PROFILES),
         id='no profile could use the daemon: files, not asked',
     ),
     pytest.param(
         ADMIN_ON_ACME + ACME_SECTION + 'credential_storage = daemon\n',
         {},
-        (CredentialLocation.DAEMON, Source.SAVED),
+        (CredentialLocation.DAEMON, StorageDecisionSource.SAVED),
         id='a saved daemon wins with no eligible profile',
     ),
     pytest.param(
         ADMIN_ON_ACME + ACME_SECTION,
         {'AWS_CREDENTIAL_STORAGE': 'daemon'},
-        (CredentialLocation.DAEMON, Source.ENV),
+        (CredentialLocation.DAEMON, StorageDecisionSource.ENV),
         id='the variable wins with no eligible profile',
     ),
 ]
@@ -915,7 +919,10 @@ def test_extra_scopes(files):
 def test_other_commands_ignore_scopes_and_session_profiles(files, mode):
     session = session_for(files, ADMIN_ON_ACME + ACME_SECTION + SCOPES)
     decision = decide_profile(session, 'admin', {}, mode)
-    assert decision.source not in (Source.SCOPES, Source.NO_SESSION_PROFILES)
+    assert decision.source not in (
+        StorageDecisionSource.SCOPES,
+        StorageDecisionSource.NO_SESSION_PROFILES,
+    )
 
 
 def test_a_token_only_signer_on_a_scopes_session_gets_the_scopes_row(files):
@@ -927,14 +934,14 @@ def test_a_token_only_signer_on_a_scopes_session_gets_the_scopes_row(files):
         + 'credential_storage = daemon\n',
     )
     decision = decide_profile(session, 'ci', {}, SSO)
-    assert decision.source is Source.SCOPES
+    assert decision.source is StorageDecisionSource.SCOPES
     decision = decide_profile(
         session, 'ci', {'AWS_CREDENTIAL_STORAGE': 'daemon'}, SSO
     )
     assert decision.refusal is None
     assert (decision.storage, decision.source) == (
         CredentialLocation.FILE,
-        Source.SCOPES,
+        StorageDecisionSource.SCOPES,
     )
 
 
@@ -942,7 +949,7 @@ def test_scopes_for_a_session_target(files):
     session = session_for(files, config_text(acme=SCOPES))
     decision = decide_profile(session, None, {}, SSO, sso_session='acme')
     assert decision.target.extra_scopes == ('codewhisperer:x',)
-    assert decision.source is Source.SCOPES
+    assert decision.source is StorageDecisionSource.SCOPES
 
 
 def test_token_readers(files):
@@ -962,7 +969,7 @@ def test_token_readers(files):
 def test_a_token_reader_decides_for_a_session_target(files):
     session = session_for(files, config_text() + CI_ON_ACME)
     decision = decide_profile(session, None, {}, SSO, sso_session='acme')
-    assert decision.source is Source.TOKEN_READER
+    assert decision.source is StorageDecisionSource.TOKEN_READER
 
 
 def test_the_token_reader_signing_in_gets_the_token_reader_row(files):
@@ -975,7 +982,7 @@ def test_the_token_reader_signing_in_gets_the_token_reader_row(files):
         assert decision.refusal is None
         assert (decision.storage, decision.source) == (
             CredentialLocation.FILE,
-            Source.TOKEN_READER,
+            StorageDecisionSource.TOKEN_READER,
         )
 
 
@@ -1007,7 +1014,7 @@ def test_a_profile_with_only_a_role_reads_no_token(files):
 def test_other_commands_ignore_token_readers(files, mode):
     session = session_for(files, config_text() + CI_ON_ACME)
     decision = decide_profile(session, 'dev', {}, mode)
-    assert decision.source is not Source.TOKEN_READER
+    assert decision.source is not StorageDecisionSource.TOKEN_READER
 
 
 @skip_if_header_ends_at_first_bracket
@@ -1063,7 +1070,13 @@ class TestAddsProfile:
     def test_a_session_with_no_reader_is_asked(self, files):
         session = session_for(files, self.ROLE_ARN_ONLY + ACME_SECTION)
         for adds_profile, expected in [
-            (False, (CredentialLocation.FILE, Source.NO_SESSION_PROFILES)),
+            (
+                False,
+                (
+                    CredentialLocation.FILE,
+                    StorageDecisionSource.NO_SESSION_PROFILES,
+                ),
+            ),
             (True, (None, None)),
         ]:
             decision = decide_profile(
@@ -1097,7 +1110,7 @@ class TestAddsProfile:
         assert target.extra_scopes == ('x:y',)
         assert target.sso_start_url == 'https://acme.awsapps.com/start'
         assert target.registration_scopes == ('sso:account:access', 'x:y')
-        assert decide(target, SSO).source is Source.SCOPES
+        assert decide(target, SSO).source is StorageDecisionSource.SCOPES
 
     def test_with_new_profile_reads_the_peers_for_the_new_profile(self, files):
         session = session_for(
@@ -1174,7 +1187,7 @@ class TestAddsProfile:
             },
         )
         assert target.session_profiles.in_daemon == ('dev',)
-        assert decide(target, SSO).source is Source.PROFILE
+        assert decide(target, SSO).source is StorageDecisionSource.PROFILE
         new = with_new_profile(target, session.full_config, 'prod', ON_ACME)
         assert new.session_profiles.in_daemon == ('dev',)
 
@@ -1277,7 +1290,7 @@ class TestStartUrlGroup:
             target.sso_region,
             target.registration_scopes,
         ) == (self.URL, 'us-west-2', None)
-        assert decide(target, SSO).source is Source.SAVED
+        assert decide(target, SSO).source is StorageDecisionSource.SAVED
 
     def test_configures_first_target(self, files):
         session = session_for(

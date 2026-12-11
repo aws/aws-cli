@@ -12,7 +12,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Source as DecisionSource,
+    StorageDecisionSource as DecisionSource,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.login.backends import SignInRequest

@@ -39,7 +39,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
     Kind,
     SectionKind,
-    Source,
+    StorageDecisionSource,
     normalize,
 )
 
@@ -402,18 +402,18 @@ def storage_line(choice, in_terminal, socket_present, before_sign_in=False):
             return _FILES_NOTES[choice.source](choice.target, before_sign_in)
         return None
     if not in_terminal or choice.source in (
-        Source.DEFAULT,
+        StorageDecisionSource.DEFAULT,
         # The note before the sign-in already said where and why.
-        Source.SSO_WITHOUT_ROLE,
-        Source.NO_SESSION_PROFILES,
+        StorageDecisionSource.SSO_WITHOUT_ROLE,
+        StorageDecisionSource.NO_SESSION_PROFILES,
     ):
         return None
     plaintext = 'Credentials are stored in ~/.aws, in plaintext.'
-    if choice.source is Source.NEW_ANSWER:
+    if choice.source is StorageDecisionSource.NEW_ANSWER:
         return plaintext
     if not socket_present():
         return None
-    if choice.source is Source.SAVED:
+    if choice.source is StorageDecisionSource.SAVED:
         return (
             'Credentials are stored in ~/.aws, in plaintext '
             f'({CREDENTIAL_STORAGE} = {FILE}).\n'
@@ -527,14 +527,14 @@ def _token_reader_condition(target):
 
 # The note for each reason a session signs in with files.
 _FILES_NOTES = {
-    Source.SCOPES: scopes_note,
-    Source.TOKEN_READER: token_reader_note,
+    StorageDecisionSource.SCOPES: scopes_note,
+    StorageDecisionSource.TOKEN_READER: token_reader_note,
 }
 
 # The line after such a session's saved daemon became file.
 FILES_CHANGED_LINES = {
-    Source.SCOPES: scopes_changed_line,
-    Source.TOKEN_READER: token_reader_changed_line,
+    StorageDecisionSource.SCOPES: scopes_changed_line,
+    StorageDecisionSource.TOKEN_READER: token_reader_changed_line,
 }
 
 

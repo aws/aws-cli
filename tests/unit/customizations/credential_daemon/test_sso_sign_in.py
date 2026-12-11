@@ -33,9 +33,9 @@ from awscli.customizations.credential_daemon.storage.values import (
     Section,
     SectionKind,
     SessionGroup,
-    Source,
     SSOSessionProfiles,
     StartUrlGroup,
+    StorageDecisionSource,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.credential_daemon import (
@@ -307,7 +307,11 @@ def choice(
 ):
     decision = Decision(target(**target_args), Mode(Kind.SSO, may_ask=True))
     if source is None:
-        source = Source.NEW_ANSWER if new_answer else Source.SAVED
+        source = (
+            StorageDecisionSource.NEW_ANSWER
+            if new_answer
+            else StorageDecisionSource.SAVED
+        )
     return Choice(decision, storage, source)
 
 
@@ -451,7 +455,9 @@ class TestScopesLines:
 
         t = replace(target(), saved_raw=saved, env_raw=env)
         c = Choice(
-            Decision(t, Mode(Kind.SSO)), CredentialLocation.FILE, Source.SCOPES
+            Decision(t, Mode(Kind.SSO)),
+            CredentialLocation.FILE,
+            StorageDecisionSource.SCOPES,
         )
         line = lines.storage_line(c, in_terminal, lambda: socket)
         assert (line is not None) is printed
@@ -460,13 +466,16 @@ class TestScopesLines:
         c = Choice(
             Decision(target(), Mode(Kind.SSO)),
             CredentialLocation.FILE,
-            Source.NO_SESSION_PROFILES,
+            StorageDecisionSource.NO_SESSION_PROFILES,
         )
         assert lines.storage_line(c, True, lambda: True) is None
 
 
 class TestFilesNoteBeforeTheSignIn:
-    @pytest.mark.parametrize('source', [Source.SCOPES, Source.TOKEN_READER])
+    @pytest.mark.parametrize(
+        'source',
+        [StorageDecisionSource.SCOPES, StorageDecisionSource.TOKEN_READER],
+    )
     def test_before_the_sign_in_only_the_tense_changes(self, source):
         t = target(token_readers=('ci',))
         c = Choice(
@@ -533,7 +542,7 @@ class TestTokenReaderLines:
         c = Choice(
             Decision(t, Mode(Kind.SSO)),
             CredentialLocation.FILE,
-            Source.TOKEN_READER,
+            StorageDecisionSource.TOKEN_READER,
         )
         line = lines.storage_line(c, in_terminal, lambda: socket)
         assert (line == lines.token_reader_note(t)) is printed
@@ -619,7 +628,9 @@ class TestPlan:
 
         t = replace(target(), saved_raw=saved)
         c = Choice(
-            Decision(t, Mode(Kind.SSO)), CredentialLocation.FILE, Source.SCOPES
+            Decision(t, Mode(Kind.SSO)),
+            CredentialLocation.FILE,
+            StorageDecisionSource.SCOPES,
         )
         writes = flow().plan(c)
         if rewritten:
@@ -641,7 +652,7 @@ class TestPlan:
         c = Choice(
             Decision(t, Mode(Kind.SSO)),
             CredentialLocation.FILE,
-            Source.TOKEN_READER,
+            StorageDecisionSource.TOKEN_READER,
         )
         writes = flow().plan(c)
         if rewritten:
@@ -682,7 +693,7 @@ class TestPlan:
         c = Choice(
             Decision(t, Mode(Kind.SSO)),
             CredentialLocation.FILE,
-            Source.TOKEN_READER,
+            StorageDecisionSource.TOKEN_READER,
         )
         writes = flow().plan(c)
         assert writes.sections == {

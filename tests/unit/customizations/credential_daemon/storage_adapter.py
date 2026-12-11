@@ -54,7 +54,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
     Kind,
     Mode,
-    Source,
+    StorageDecisionSource,
 )
 from awscli.customizations.login.backends import (
     SignInRequest,
@@ -336,9 +336,15 @@ def _choice(session, inputs):
         kind = Kind.STATIC_KEYS
     # Undecided when the question or the default chose.
     target = read_target(session, inputs.profile)
-    storage, source = CredentialLocation(inputs.storage), Source[inputs.source]
+    storage, source = (
+        CredentialLocation(inputs.storage),
+        StorageDecisionSource[inputs.source],
+    )
     decision = Decision(target, Mode(kind=kind))
-    if source not in (Source.NEW_ANSWER, Source.DEFAULT):
+    if source not in (
+        StorageDecisionSource.NEW_ANSWER,
+        StorageDecisionSource.DEFAULT,
+    ):
         decision = Decision(target, Mode(kind=kind), storage, source)
     return Choice(decision, storage, source)
 

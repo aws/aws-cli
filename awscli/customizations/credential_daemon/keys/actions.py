@@ -30,7 +30,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     CredentialLocation,
     Kind,
     Mode,
-    Source,
+    StorageDecisionSource,
 )
 
 
@@ -393,7 +393,7 @@ def _storage_set_in(facts, choice):
     # ~/.aws/credentials [dev]) when it sets credential_storage there,
     # which wins over ~/.aws/config; else None, where aws configure set
     # writes it.
-    if choice.source is Source.ENV:
+    if choice.source is StorageDecisionSource.ENV:
         return STORAGE_ENV
     if CREDENTIAL_STORAGE in (facts.credentials or {}):
         return keys_where(facts.files[CREDENTIALS_FILE], facts.profile)

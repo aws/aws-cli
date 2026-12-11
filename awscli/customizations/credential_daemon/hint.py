@@ -31,7 +31,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 from awscli.customizations.credential_daemon.storage.values import (
     Kind,
     Mode,
-    Source,
+    StorageDecisionSource,
 )
 from awscli.customizations.utils import uni_print
 from awscli.utils import is_stderr_a_tty, is_stdin_a_tty
@@ -52,7 +52,10 @@ def print_session_install_hint(choice, cache_dir):
     nothing.
     """
     try:
-        if choice.source is not Source.DEFAULT or not _in_terminal():
+        if (
+            choice.source is not StorageDecisionSource.DEFAULT
+            or not _in_terminal()
+        ):
             return
         step = _missing_step()
         if step is None:
@@ -89,7 +92,10 @@ def print_keys_install_hint(session, profile_name, path, choice=None):
                     session, profile_name, mode=Mode(kind=Kind.STATIC_KEYS)
                 )
             )
-        if storage.source not in (None, Source.DEFAULT) or not _in_terminal():
+        if (
+            storage.source not in (None, StorageDecisionSource.DEFAULT)
+            or not _in_terminal()
+        ):
             return
         step = _missing_step()
         if step is None:

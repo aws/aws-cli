@@ -31,7 +31,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     RefusalCode,
     Section,
     SectionKind,
-    Source,
+    StorageDecisionSource,
     parse_storage,
 )
 from awscli.customizations.exceptions import (
@@ -142,19 +142,19 @@ class TestDecide:
         )
         assert decision.refusal == Refusal(
             RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-            ('dev', 'sso_start_url', Source.ENV),
+            ('dev', 'sso_start_url', StorageDecisionSource.ENV),
         )
 
     @pytest.mark.parametrize(
         'env_raw, saved_raw, source',
         [
-            ('daemon', None, Source.ENV),
-            (None, 'daemon', Source.SAVED),
+            ('daemon', None, StorageDecisionSource.ENV),
+            (None, 'daemon', StorageDecisionSource.SAVED),
             # The variable wins, so it's what the refusal names.
-            ('daemon', 'daemon', Source.ENV),
-            ('daemon', 'file', Source.ENV),
+            ('daemon', 'daemon', StorageDecisionSource.ENV),
+            ('daemon', 'file', StorageDecisionSource.ENV),
             # With the variable set, the setting isn't read, even invalid.
-            ('daemon', 'bogus', Source.ENV),
+            ('daemon', 'bogus', StorageDecisionSource.ENV),
         ],
     )
     def test_sso_without_role_names_what_said_daemon(
@@ -188,7 +188,7 @@ class TestRefusalError:
             (
                 Refusal(
                     RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-                    ('ci', 'sso_session', Source.ENV),
+                    ('ci', 'sso_session', StorageDecisionSource.ENV),
                 ),
                 "Profile 'ci' has sso_session without an account or role, "
                 "so the credential daemon can't serve its credentials. "
@@ -199,7 +199,7 @@ class TestRefusalError:
             (
                 Refusal(
                     RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-                    ('ci', 'sso_session', Source.SAVED),
+                    ('ci', 'sso_session', StorageDecisionSource.SAVED),
                 ),
                 "Profile 'ci' has sso_session without an account or role, "
                 "so the credential daemon can't serve its credentials. The "
@@ -214,7 +214,7 @@ class TestRefusalError:
                 # with control characters removed everywhere.
                 Refusal(
                     RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-                    ('my c\x1bi', 'sso_session', Source.SAVED),
+                    ('my c\x1bi', 'sso_session', StorageDecisionSource.SAVED),
                 ),
                 "Profile 'my ci' has sso_session without an account or "
                 "role, so the credential daemon can't serve its "
@@ -313,7 +313,7 @@ class TestCommandChecks:
 
     def test_unavailable_here_from_the_variable(self):
         decision = decide(target(env_raw='daemon'))
-        assert decision.source is Source.ENV
+        assert decision.source is StorageDecisionSource.ENV
         assert 'AWS_CREDENTIAL_STORAGE=file' in str(
             self.support().unavailable_here(decision)
         )

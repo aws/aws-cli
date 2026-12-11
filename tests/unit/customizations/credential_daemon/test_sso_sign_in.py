@@ -256,12 +256,13 @@ def target(
     ignored=None,
     broken_signer=None,
     token_readers=(),
+    saved=None,
 ):
     return StorageTarget(
         profile=profile,
         answer_section=ACME_SECTION,
         env_raw=None,
-        saved_raw=None,
+        saved_raw=saved,
         where='sso-session "acme"',
         own_key=False,
         group=ACME,
@@ -343,10 +344,19 @@ class TestLines:
 
     def test_ignored_storage_warning(self):
         assert lines.ignored_storage_warning(target(ignored='file')) == (
-            "warning: credential_storage in profile 'dev' is ignored, "
-            "because the profile uses sso-session 'acme'."
+            "warning: credential_storage in profile 'dev' is ignored by aws "
+            'sso login and aws configure sso, because the profile uses '
+            "sso-session 'acme'."
         )
         assert lines.ignored_storage_warning(target()) is None
+
+    def test_no_ignored_storage_warning_when_both_agree(self):
+        assert (
+            lines.ignored_storage_warning(
+                target(ignored='File ', saved='file')
+            )
+            is None
+        )
 
     def test_broken_signer_note(self):
         broken = BrokenPointer('my\x1bkeys', 'The value "my\x1bkeys" is bad')

@@ -979,9 +979,23 @@ class TestPeers:
         sso_login(fake)
         file_login.assert_not_called()
         assert (
-            "warning: credential_storage in profile 'dev' is ignored, "
-            "because the profile uses sso-session 'acme'.\n"
+            "warning: credential_storage in profile 'dev' is ignored by aws "
+            'sso login and aws configure sso, because the profile uses '
+            "sso-session 'acme'.\n"
         ) in capsys.readouterr().err
+
+    def test_the_same_answer_on_the_profile_gets_no_warning(
+        self, fake, aws_dir, browser, file_login, capsys
+    ):
+        write_config(
+            aws_dir,
+            DEV,
+            'credential_storage = daemon\n',
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        sso_login(fake)
+        assert 'warning' not in capsys.readouterr().err
 
 
 class TestSectionsAsWritten:

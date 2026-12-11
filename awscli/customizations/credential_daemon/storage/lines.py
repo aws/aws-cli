@@ -222,13 +222,22 @@ def redirect_port_files_note(port):
 def ignored_storage_warning(target):
     """The warning for an SSO sign-in through a profile whose own
     credential_storage the sign-in ignores, because its group holds the
-    answer, or None."""
-    if target.ignored_profile_raw is None:
+    answer, or None. None too when the two say the same."""
+    raw = target.ignored_profile_raw
+    if raw is None or _same_value(raw, target.saved_raw):
         return None
     return (
         f"warning: {CREDENTIAL_STORAGE} in profile '{_shown(target.profile)}' "
-        f'is ignored, because the profile uses '
-        f'{_shown(target.group.label())}.'
+        'is ignored by aws sso login and aws configure sso, because the '
+        f'profile uses {_shown(target.group.label())}.'
+    )
+
+
+def _same_value(raw, other):
+    return (
+        isinstance(raw, str)
+        and isinstance(other, str)
+        and normalize(raw) == normalize(other)
     )
 
 

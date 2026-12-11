@@ -35,11 +35,18 @@ def trust_policy_document():
 def execution_role_inline_policy(partition, account_id, function_name):
     """Return a compact policy that allows the runtime to publish logs.
 
-    Access is limited to the function's default log group, the ``.local``
-    log group that Lambda also writes to, and their log streams. The Region
-    is a wildcard because the role name depends only on the function name
-    and the role outlives the function, so a function deleted in one Region
-    and created again with the same name in another reuses the role.
+    Access is limited to the function's default log group and its ``.local``
+    group, plus their log streams. Lambda writes in-Region logs to ``.local``
+    and centralizes them into the default group; without ``.local`` no logs
+    are delivered. See
+    https://docs.aws.amazon.com/lambda/latest/dg/web-functions-permissions.html#web-functions-permissions-execution-role
+
+    The Region is a wildcard because the role outlives the function, so a
+    function recreated with the same name in another Region reuses it.
+
+    If a later revision sets a custom ``logGroup``, updates keep this role and
+    its logs are silently denied. Such functions need their own role, passed
+    with ``--execution-role-arn``.
     """
     log_group = naming.log_group_name(function_name)
     log_group_arn = (

@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Moving an SSO group between files and the credential daemon, after a
-sign-in's config write has worked."""
+"""Moving an SSO group between files and the credential daemon."""
 
 import os
 from dataclasses import dataclass
@@ -47,13 +46,7 @@ _TOKEN_FILE = 'SSO token file'
 
 
 class MoveToDaemon:
-    """After a sign-in of ``target``'s group through the credential
-    daemon: delete what a sign-in with files left on disk for it.
-
-    ``release()`` returns 1 when a file is still there, else 0. ``lines``
-    then holds the moved line and ``notes`` what was kept or left, for the
-    summary.
-    """
+    """Deletes the files a file sign-in left for the group."""
 
     def __init__(self, session, target, token_dir, credentials_dir):
         self._session = session
@@ -69,11 +62,7 @@ class MoveToDaemon:
         kept = target.session_profiles.kept_on_files
         role_files, kept_role_files = self._role_credential_files()
         if kept:
-            # The CLI deletes only what no other profile uses. For example,
-            # [profile dev]q] on sso_session = acme gets no pointer (the
-            # config writer can't address it), so it still reads acme's
-            # token file and client registration: both stay, each sign-in
-            # says so, and the session moves in once dev]q is renamed.
+            # Files a profile left on files still reads stay.
             self.notes.append(
                 f'Kept the SSO token file and client registration for '
                 f'{label} in {_dir_shown(self._token_dir)}, because '
@@ -91,10 +80,8 @@ class MoveToDaemon:
         sso_cache_deleted = False
         role_deleted = False
         left = False
-        # The token file last, and only when everything before it was
-        # deleted: while it's there, the next sign-in through the credential
-        # daemon moves in again, so a file that couldn't be deleted is tried
-        # again then.
+        # The token file goes last, so a failed delete is retried by the
+        # next sign-in.
         for what, path in role_files + sso_cache_files:
             if left and what == _TOKEN_FILE:
                 self.notes.append(
@@ -122,11 +109,8 @@ class MoveToDaemon:
         return 1 if left else 0
 
     def _sso_cache_files(self):
-        # Named by botocore's own functions, as a sign-in with files names
-        # them. The token's name comes from the session's name; the client
-        # registration's from the session's raw start URL, its region and
-        # scopes, which a vanity URL's target doesn't change. The token is
-        # last (release).
+        # Named by botocore's functions, as a sign-in with files names them.
+        # The token is last.
         target = self._target
         files = []
         if target.sso_start_url and target.sso_region:
@@ -152,10 +136,8 @@ class MoveToDaemon:
         return files
 
     def _role_credential_files(self):
-        # The role credentials a sign-in with files cached for each profile
-        # the sign-in pointed, named as botocore's SSOCredentialFetcher
-        # names them, as (what, path) pairs; and whether one that a profile
-        # left on files shares was kept: it still reads that file.
+        # (what, path) pairs for each pointed profile's role credentials,
+        # and whether one shared with a profile left on files was kept.
         target = self._target
         profiles = self._session.full_config.get('profiles', {})
         kept = {
@@ -187,17 +169,14 @@ class MoveToDaemon:
 
 
 def moved_in_line(label, deleted):
-    """The line after ``label``, such as ``sso-session 'acme'``, moved into
-    the credential daemon, naming what was ``deleted``."""
+    """The line saying ``label`` moved in, naming what was ``deleted``."""
     files = f' and deleted its {" and ".join(deleted)}' if deleted else ''
     return f'Moved {_shown(label)} into the {CREDENTIAL_DAEMON}{files}.'
 
 
 def _delete(what, label, path):
-    """Delete ``path``. Returns ``(deleted, note)``: the note says which
-    file is left when it couldn't be deleted, else None."""
-    # os.remove never follows a symlink: a link at the path is removed,
-    # not what it points at. A directory there isn't removed.
+    """Delete ``path``; returns ``(deleted, note)``, the note set on failure."""
+    # os.remove removes a symlink itself, not its target.
     try:
         os.remove(path)
     except FileNotFoundError:

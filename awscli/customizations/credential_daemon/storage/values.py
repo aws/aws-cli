@@ -96,8 +96,7 @@ class SSOGroup:
         raise NotImplementedError
 
     def cache_key(self):
-        """The key of the group's token in ~/.aws/sso/cache, as upstream
-        names the file."""
+        """The key of the group's token file in the SSO cache."""
         raise NotImplementedError
 
 
@@ -108,8 +107,7 @@ class SessionGroup(SSOGroup):
     name: str
 
     def cache_key(self):
-        """The key of the group's token in ~/.aws/sso/cache, as upstream
-        names the file: from the session's name."""
+        """The key of the group's token file: from the session's name."""
         return sso_token_cache_key(None, session_name=self.name)
 
     def credential_name(self):
@@ -127,9 +125,7 @@ class SessionGroup(SSOGroup):
 
 @dataclass(frozen=True)
 class SSOSessionProfiles:
-    """The profiles in an SSO group, as one sign-in through ``signer``
-    sees them (``profiles.sso_session_profiles``). Profile names are in
-    config file order."""
+    """The profiles in an SSO group, in config file order."""
 
     # The profiles the group's credential is for.
     eligible: tuple = ()
@@ -138,18 +134,13 @@ class SSOSessionProfiles:
     # Profiles naming the group's credential whose account or role the
     # daemon refuses.
     refused_pointed: tuple = ()
-    # The credential the signing profile names, such as login.dev, which
-    # the sign-in replaces with the group's (the profile is then eligible),
-    # or with files removes from the profile, or None.
+    # The credential the signing profile names, or None.
     signer_replaces: object = None
-    # Profiles in the group that read the group's SSO access token from
-    # the files themselves: no account, no role and no role_arn, such as
-    # [profile ci] with only sso_session = acme.
+    # Profiles with no account, role or role_arn, which read the token
+    # from the files.
     token_readers: tuple = ()
-    # Profiles in the group that keep reading the group's SSO token from
-    # the files when it's in the credential daemon, because the sign-in
-    # can't point them there, such as [profile dev]q], whose section the
-    # config writer can't find.
+    # Profiles the sign-in can't point at the credential daemon, such as
+    # [profile dev]q], whose section the config writer can't find.
     kept_on_files: tuple = ()
 
 

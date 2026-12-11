@@ -141,15 +141,8 @@ def _sso_profile_config(profile_name, config, loaded_config):
 
 
 def sso_session_profiles(loaded_config, group, signer=None):
-    """The ``SSOSessionProfiles`` of ``group`` among the profiles of
-    ``loaded_config`` (the full config, as from ``Session.full_config``,
-    profiles in file order), for a sign-in through the profile ``signer``
-    (None for none). The only place that turns the profiles'
-    pointers into those facts."""
-    # The group's name is made from its config, so a profile that points
-    # at the group stores that same name: any other name is another
-    # credential. For example, with [sso-session acme], sso.acme is the
-    # group's and login.dev isn't.
+    """The ``SSOSessionProfiles`` of ``group``, for a sign-in through ``signer``."""
+    # A profile pointing at any name but the group's own has another credential.
     credential_name = group.credential_name()
     eligible = []
     in_daemon = []
@@ -167,13 +160,8 @@ def sso_session_profiles(loaded_config, group, signer=None):
             token_readers.append(name)
             continue
         if ']' in name:
-            # The config writer finds a section by its header up to the
-            # first "]", so it can't find [profile dev]q]: a write for it
-            # would land in [profile dev], or in a new section. Such a
-            # profile is left out of the group's sign-in: no pointer, no
-            # role, not listed. Without a pointer it keeps reading the
-            # group's token file, which a move into the credential daemon
-            # then keeps.
+            # The config writer can't find a section whose name has "]",
+            # so the profile is left out of the sign-in.
             if _can_use_group_credential(config) and (
                 CREDENTIAL_DAEMON_KEY not in config
             ):
@@ -196,20 +184,11 @@ def sso_session_profiles(loaded_config, group, signer=None):
             eligible.append(name)
             in_daemon.append(name)
         elif name == signer:
-            # The profile signing in names another credential, such as
-            # credential_daemon = login.dev on dev, and aws sso login
-            # --profile dev asks for the group's sign-in: the sign-in
-            # replaces it. Through the credential daemon, dev is pointed at
-            # sso.acme in the same write, and login.dev is signed out once
-            # that write worked, unless another profile still names it.
-            # With files, dev's pointer is removed and login.dev is kept
-            # (storage_flow.replace_credential). A profile that isn't
-            # signing in keeps its own credential.
+            # The signing profile's own pointer is replaced by the group's
+            # sign-in.
             eligible.append(name)
             signer_replaces = pointer.name
-        # Else it names another credential, such as credential_daemon =
-        # login.dev: it keeps that credential, and the group's sign-in
-        # doesn't change it.
+        # Else it keeps its own credential.
     return SSOSessionProfiles(
         eligible=tuple(eligible),
         in_daemon=tuple(in_daemon),
@@ -289,14 +268,8 @@ def read_target(
     if is_sso_profile_without_role(config) and not (
         group is not None and 'role_arn' in config
     ):
-        # A profile with no account and no role, such as [profile ci] with
-        # only sso_session = acme, keeps its own credentials in files: aws
-        # login --profile ci uses files. An SSO sign-in through ci follows
-        # the session's rule for a profile that reads its token instead
-        # (decide.decide), which comes first. Not one with role_arn: aws
-        # sso login --profile admin, with sso_session = acme and role_arn,
-        # signs in for the profiles admin's role reads from, so it follows
-        # acme's answer, and is asked about acme when it has none.
+        # A profile with no role keeps its own credentials in files. One
+        # with role_arn follows its session's answer instead.
         sso_key = _sso_without_role_key(config)
     session_profiles = None
     broken_signer = None
@@ -348,10 +321,8 @@ def _session_target(session, sso_session, environ):
 
 
 def _session_settings(session, group):
-    # What names the client registration a file sign-in of the session
-    # cached, as upstream reads it: the raw start URL (not a vanity URL's
-    # target), the region, and the scopes as parse_sso_registration_scopes
-    # splits them, or None with no key.
+    # What names the client registration a file sign-in cached, as upstream
+    # reads it.
     if group is None:
         return {}
     config = session.full_config.get('sso_sessions', {}).get(group.name, {})

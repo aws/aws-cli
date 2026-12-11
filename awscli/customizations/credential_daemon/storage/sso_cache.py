@@ -6,11 +6,7 @@ import os
 
 
 def token_file(group, directory):
-    """The path of ``group``'s token file in ``directory`` (the SSO token
-    cache, ~/.aws/sso/cache), from ``group.cache_key()``."""
-    # The caller passes the directory: the sso commands read it from
-    # their own setting each time, so this and the files they write never
-    # disagree.
+    """The path of ``group``'s token file in the SSO cache ``directory``."""
     return os.path.join(directory, f'{group.cache_key()}.json')
 
 

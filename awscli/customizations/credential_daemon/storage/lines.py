@@ -219,8 +219,7 @@ def redirect_port_files_note(port):
 
 
 def signed_out_before_line(profile):
-    """The line after an SSO sign-in signed out the credential that
-    ``profile`` named before the sign-in pointed it at the group's."""
+    """The line after a sign-in signed out ``profile``'s old credential."""
     return (
         f"Signed out of the session that profile '{_shown(profile)}' used "
         'before.'
@@ -228,9 +227,7 @@ def signed_out_before_line(profile):
 
 
 def removed_pointer_line(profile):
-    """The line after an SSO sign-in with files removed ``profile``'s
-    credential_daemon, which named another credential, so the profile
-    reads the sign-in's files."""
+    """The line after a files sign-in removed ``profile``'s credential_daemon."""
     return (
         f"Removed {CREDENTIAL_DAEMON_KEY} from profile '{_shown(profile)}'; "
         'it now uses the SSO sign-in.'
@@ -238,9 +235,7 @@ def removed_pointer_line(profile):
 
 
 def remove_pointer_question(profile, credential):
-    """The yes/no question before an SSO sign-in with files that wasn't
-    asked about storage, through ``profile``, whose credential_daemon
-    names another ``credential``: whether to remove it."""
+    """The question whether to remove ``profile``'s credential_daemon."""
     shown = _shown(profile)
     return (
         f"\nProfile '{shown}' gets its credentials from the "
@@ -250,19 +245,13 @@ def remove_pointer_question(profile, credential):
 
 
 def chose_files(target):
-    """Whether the customer chose files for ``target``: its saved answer
-    or AWS_CREDENTIAL_STORAGE says file. For a session its config keeps on
-    files, which is decided before either is read."""
-    # Either one: with AWS_CREDENTIAL_STORAGE=daemon over a saved file,
-    # the customer still chose files once, so nothing asks again.
+    """Whether the saved answer or AWS_CREDENTIAL_STORAGE says file."""
     raws = [target.saved_raw, target.env_raw]
     return any(isinstance(raw, str) and normalize(raw) == FILE for raw in raws)
 
 
 def kept_pointer_warning(profile, credential):
-    """The warning after an SSO sign-in with files through ``profile``,
-    after a no to ``remove_pointer_question``: the profile still uses
-    ``credential``, and how to change that."""
+    """The warning that ``profile`` still uses ``credential`` after a no."""
     shown = _shown(profile)
     return (
         f"warning: Profile '{shown}' still gets its credentials from the "
@@ -356,8 +345,7 @@ def storage_line(choice, in_terminal, socket_present, before_sign_in=False):
     credential daemon see the output of an AWS CLI without credential
     daemon support. After a saved no it reminds the customer how to
     switch; under ``AWS_CREDENTIAL_STORAGE`` it doesn't, because an admin
-    chose. ``before_sign_in`` is for a line that prints before the
-    browser (``_files_note_lead``).
+    chose. ``before_sign_in``: the line prints before the browser.
     """
     if choice.kind is Kind.STATIC_KEYS:
         if choice.storage is not Storage.DAEMON:
@@ -439,20 +427,14 @@ def _keys_stored_line(start, profile, device):
 
 
 def _files_note_lead(before_sign_in):
-    # The note says what the sign-in did: "Signed in with files: ...". When
-    # it prints before the browser, ahead of the question about removing a
-    # pointer in aws sso login or aws configure sso --profile, it says what
-    # the sign-in does: "Signs in with files: sso-session 'acme' sets ...".
-    # aws configure sso without --profile asks that question after the
-    # browser, so its note says what the sign-in did.
+    # Tense: before the browser the sign-in hasn't happened yet.
     if before_sign_in:
         return 'Signs in with files'
     return 'Signed in with files'
 
 
 def scopes_note(target, before_sign_in=False):
-    """Why an SSO session with extra registration scopes signed in with
-    files, or signs in with them ``before_sign_in``."""
+    """Why an SSO session with extra registration scopes uses files."""
     return (
         f'{_files_note_lead(before_sign_in)}: '
         f'{_shown(target.group.label())} sets '
@@ -478,11 +460,8 @@ def scopes_changed_line(target):
 
 
 def token_reader_note(target, before_sign_in=False):
-    """Why an SSO session that a profile reads the access token of
-    signed in with files: it names the profile signing in when it's such
-    a profile, else the first."""
-    # The profile signing in when it's one, such as aws sso login --profile
-    # ci, else the first in the file.
+    """Why a session whose token a profile reads uses files."""
+    # The profile signing in if it is a reader, else the first.
     readers = target.session_profiles.token_readers
     reader = target.profile if target.profile in readers else readers[0]
     return (

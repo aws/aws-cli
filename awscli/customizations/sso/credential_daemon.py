@@ -296,14 +296,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
 
 
 class SignOutReplaced(CredentialDaemonCommandSupport):
-    """After a sign-in through the credential daemon whose write pointed
-    ``profile`` at the group's credential instead of ``old_name``, the
-    credential it named before: sign ``old_name`` out, as aws logout would.
-
-    ``release()`` returns 1 when ``old_name`` is still signed in because
-    signing it out failed, else 0. ``lines`` then holds what it signed
-    out and ``notes`` what it kept or left, for the summary.
-    """
+    """Signs out the credential a profile named before a sign-in replaced it."""
 
     def __init__(self, session, profile, old_name, client=None):
         super().__init__(session, client=client)
@@ -316,10 +309,7 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
         name = self._old_name
         others = self._others_using()
         if others:
-            # The CLI signs out only what no other profile uses. For
-            # example, with credential_daemon = login.dev on dev and on
-            # dev2, aws sso login --profile dev points dev at sso.acme and
-            # keeps login.dev for dev2.
+            # Only a credential no other profile uses is signed out.
             self.notes.append(
                 f'Kept credential {_quoted(name)} in the '
                 f'{CREDENTIAL_DAEMON}, because {uses_phrase(others)}.'
@@ -330,16 +320,14 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
             lambda client: _sign_out_replaced(client, name, seen)
         )
         if cleared.outcome is ClearOutcome.NOT_FOUND:
-            # Already gone, such as after aws logout --all: nothing to sign
-            # out, and nothing to say.
+            # Already gone: nothing to say.
             return 0
         if cleared.outcome in (
             ClearOutcome.UNSUPPORTED_PLATFORM,
             ClearOutcome.ABSENT,
         ):
-            # The sign-in just went through the credential daemon, so it
-            # stopped since. Nothing is sent; the note names the credential
-            # so it can be signed out once the credential daemon is back.
+            # The daemon stopped after the sign-in; the note names the
+            # credential to sign out later.
             self.notes.append(
                 f"Profile '{self._shown()}' no longer uses credential "
                 f"{_quoted(name)}, but it wasn't signed out: the "
@@ -349,17 +337,14 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
         if cleared.outcome is ClearOutcome.FAILED:
             e = cleared.error
             if is_logout_unsupported(e):
-                # Such as access keys (keys.dev): there's no sign-in to
-                # clear, and they may exist nowhere else, so they stay.
+                # Access keys have no sign-in to clear, so they stay.
                 self.notes.append(
                     f'Kept credential {_quoted(name)} in the '
                     f"{CREDENTIAL_DAEMON}: it isn't a sign-in, and the CLI "
                     "doesn't remove it."
                 )
                 return 0
-            # No profile names it any more. aws logout --all reaches it
-            # only if the CLI tagged it; one another tool made, such as an
-            # untagged login.dev, is that tool's to sign out.
+            # aws logout --all reaches only credentials the CLI tagged.
             hint = ''
             if _reached_by_logout_all(seen.get('row')):
                 hint = self.logout_all_hint(e)
@@ -371,9 +356,7 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
             return 1
         result = cleared.result
         if isinstance(result, _KeptSsoSession):
-            # Another SSO session, such as credential_daemon = sso.other
-            # on dev: aws sso logout signs out the SSO sessions the CLI
-            # made, so this one isn't signed out on its own here.
+            # aws sso logout signs out SSO sessions.
             tail = ''
             if result.tagged:
                 tail = ' aws sso logout signs it out.'
@@ -384,17 +367,13 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
             return 0
         if result.signed_out:
             self.lines.append(lines.signed_out_before_line(self._profile))
-        # Else it was signed out already, such as an expired login.dev
-        # whose sign-in ended: nothing to say.
+        # Else it was signed out already: nothing to say.
         return 0
 
     def write_failed_note(self, written):
-        """What to say when the config write failed after ``written``
-        (the sections written, in order), so this step never ran, or
-        None. Once ``profile`` is written, its old credential has no
-        reader, and no later sign-in signs it out."""
+        """A note for when the config write failed after ``written``, or None."""
         if Section(SectionKind.PROFILE, self._profile) not in written:
-            # profile still names it, so the next sign-in replaces it.
+            # The profile still names it, so the next sign-in replaces it.
             return None
         if self._others_using():
             return None
@@ -419,8 +398,7 @@ class SignOutReplaced(CredentialDaemonCommandSupport):
         return note
 
     def _others_using(self):
-        # The profiles other than the one replacing it whose
-        # credential_daemon tools use, and names it.
+        # The other profiles that use the old credential.
         loaded_config = self._session.full_config
         return sorted(
             other
@@ -446,10 +424,8 @@ _UNKNOWN_ROW = object()
 
 
 def _sign_out_replaced(client, name, seen):
-    # The CLI signs out the profile's old sign-in, such as an aws login
-    # session (login.dev), as aws logout would. Not an SSO session: that's
-    # another group's, which aws sso logout signs out. ``seen['row']`` is
-    # the row it found.
+    # Skips an SSO session, which aws sso logout signs out. ``seen['row']``
+    # gets the row found.
     row = find_credential_row(client.list_credentials(), name)
     seen['row'] = row
     if row is not None and is_cli_sso_row(row):

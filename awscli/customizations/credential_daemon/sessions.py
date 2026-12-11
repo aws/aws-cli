@@ -126,13 +126,7 @@ def has_session(row):
 
 
 def profiles_using_credential_daemon(session, sso=False):
-    """The profiles with ``credential_daemon``, sorted: with ``sso``, only
-    SSO profiles (``sso_session`` or ``sso_start_url``)."""
-    # aws sso logout asks with sso: a credential daemon that's down is an
-    # error only when an SSO profile uses it. For example, a stopped
-    # credential daemon with only [profile dev] credential_daemon =
-    # login.dev in the config doesn't fail aws sso logout, which has no SSO
-    # session there to sign out.
+    """The sorted profiles with ``credential_daemon``; SSO ones if ``sso``."""
     return sorted(
         name
         for name, profile in session.full_config.get('profiles', {}).items()

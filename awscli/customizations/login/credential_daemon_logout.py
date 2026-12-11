@@ -123,22 +123,10 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
         return True
 
     def credential_name(self, profile):
-        """The aws login credential the profile names in the credential
-        daemon, or None.
-
-        None for any SSO profile, so files handle it as they do without the
-        credential daemon. aws logout signs out only aws login sessions; an
-        SSO profile's credential is aws sso logout's.
-        """
+        """The aws login credential the profile names, or None for SSO."""
         config = self.profile_config(profile)
         if is_sso_profile(config):
-            # For example, [profile dev] with sso_session = acme, an
-            # account, a role and credential_daemon = sso.acme: aws logout
-            # --profile dev leaves sso.acme signed in and prints "no login
-            # session found", as on files, where it leaves SSO's token
-            # cache alone. Without an account and role, tools skip
-            # credential_daemon and use the profile's aws login session in
-            # files, which is what aws logout signs out there.
+            # aws logout leaves SSO credentials to aws sso logout.
             return None
         return credential_daemon_value(profile, config)
 

@@ -210,18 +210,15 @@ def pointed_line(names):
     )
 
 
-# One text for every sign-in command that a --redirect-port keeps on files.
-REDIRECT_PORT_FILES_NOTE = (
-    "note: The {daemon} can't listen on port {port}, so this sign-in uses "
-    'files. To store it in the {daemon}, use a port from 1024 to 65535.'
-)
-
-
 def redirect_port_files_note(port):
     """The note before a sign-in that would have been asked about the
     credential daemon, but uses files because the credential daemon can't
     listen on ``port`` (its --redirect-port)."""
-    return REDIRECT_PORT_FILES_NOTE.format(daemon=CREDENTIAL_DAEMON, port=port)
+    return (
+        f"Note: The {CREDENTIAL_DAEMON} can't listen on port {port}, so this "
+        f'sign-in uses files. To store it in the {CREDENTIAL_DAEMON}, use a '
+        'port from 1024 to 65535.'
+    )
 
 
 def ignored_storage_warning(target):

@@ -111,7 +111,7 @@ QUESTION = (
 )
 DAEMON_LINE = 'Credentials are stored in the credential daemon.\n'
 PORT_80_NOTE = (
-    "note: The credential daemon can't listen on port 80, so this sign-in "
+    "Note: The credential daemon can't listen on port 80, so this sign-in "
     'uses files. To store it in the credential daemon, use a port from 1024 '
     'to 65535.\n'
 )

@@ -1480,6 +1480,27 @@ class TestExistingSessionListings:
         }
         assert read_config(aws_dir) == before
 
+    def test_a_daemon_stopped_before_the_listing_says_how_to_use_files(
+        self, fake, aws_dir, browser
+    ):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        sso_login(fake)
+        real = CredentialDaemonClient.list_accounts
+
+        def list_accounts(client, name):
+            fake.stop()
+            return real(client, name)
+
+        with mock.patch.object(
+            CredentialDaemonClient, 'list_accounts', list_accounts
+        ):
+            with pytest.raises(ConfigurationError) as e:
+                configure_sso(fake)
+        assert str(e.value).endswith(
+            'or to use files: aws configure set credential_storage file '
+            '--sso-session acme'
+        )
+
     def test_a_failed_account_listing_types_both(
         self, fake, aws_dir, browser, capsys
     ):

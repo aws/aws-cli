@@ -16,7 +16,10 @@ from botocore.credential_daemon.discovery import (
     check_home_socket,
     home_socket_path,
 )
-from botocore.credential_daemon.text import strip_control_characters
+from botocore.credential_daemon.text import (
+    end_sentence,
+    strip_control_characters,
+)
 from botocore.credential_daemon.transport import probe_socket
 from botocore.credential_daemon.trust import check_socket_folders
 from botocore.exceptions import CredentialDaemonError
@@ -288,6 +291,7 @@ def create_home_link(
         f'.{HOME_SOCKET_FILE_NAME}.{os.getpid()}.{secrets.token_hex(4)}',
     )
     os.symlink(target, tmp)
+    previous = None
     try:
         if hasattr(os, 'lchmod'):
             # macOS gives links 0755; the mode means nothing, but 0600
@@ -296,18 +300,142 @@ def create_home_link(
                 os.lchmod(tmp, 0o600)
             except (OSError, NotImplementedError):
                 pass
+        if check_target:
+            # What's there right before the rename, so a failed check
+            # below can put it back.
+            previous = _PreviousEntry.save(link, tmp)
         os.replace(tmp, link)
     except BaseException:
         os.unlink(tmp)
+        if previous is not None:
+            previous.discard()
         raise
     if check_target:
         try:
             _check_home_socket(link)
-        except BaseException:
-            if os.path.islink(link) and os.readlink(link) == target:
-                os.unlink(link)
+        except BaseException as e:
+            put_back = previous.restore(link, target)
+            if put_back and isinstance(e, (CredentialDaemonError, OSError)):
+                raise CredentialDaemonError(
+                    error_msg=f'{end_sentence(link_error(e))} {put_back}'
+                ) from e
             raise
+        previous.discard()
     return shown
+
+
+class _PreviousEntry:
+    """What was at the link's path before a link replaced it: a link to
+    another socket, a socket, or nothing.
+
+    If the new link fails its check, ``restore`` puts that back, rather
+    than leaving nothing at the path. For example, a link from
+    ~/.aws/credential-daemon.sock to another credential daemon's socket
+    stays that link when the new target stops answering between the probe
+    and the check, so the clients that used it still reach it. A socket
+    is kept as a hard link under a temporary name until then, since it
+    can't be made again.
+    """
+
+    def __init__(self, tmp, target=None, backup=None, lost_socket=False):
+        # The new link's temporary name, to name the old one's after it.
+        self._tmp = tmp
+        # The link's target, or the hard link that keeps a socket.
+        self._target = target
+        self._backup = backup
+        # A socket was there, but couldn't be kept.
+        self._lost_socket = lost_socket
+
+    @classmethod
+    def save(cls, link, tmp):
+        try:
+            entry = os.lstat(link)
+        except OSError:
+            return cls(tmp)
+        if stat.S_ISLNK(entry.st_mode):
+            try:
+                return cls(tmp, target=os.readlink(link))
+            except OSError:
+                return cls(tmp)
+        if not stat.S_ISSOCK(entry.st_mode):
+            return cls(tmp)
+        backup = f'{tmp}.old'
+        try:
+            _hard_link(link, backup)
+            kept = os.lstat(backup)
+            # The same socket, not something swapped in since the lstat
+            # above.
+            if not (
+                stat.S_ISSOCK(kept.st_mode)
+                and (kept.st_dev, kept.st_ino) == (entry.st_dev, entry.st_ino)
+            ):
+                raise OSError(errno.ESTALE, 'the socket changed')
+        except BaseException as e:
+            # Such as a file system that refuses a hard link to a socket.
+            try:
+                os.unlink(backup)
+            except OSError:
+                pass
+            if not isinstance(e, OSError):
+                raise
+            return cls(tmp, lost_socket=True)
+        return cls(tmp, backup=backup)
+
+    def restore(self, link, target):
+        """Put the entry back if the path still holds the new link, and
+        return the sentence that says so, or ''. With nothing to put back,
+        the new link is removed."""
+        try:
+            return self._restore(link, target)
+        finally:
+            # Such as after a second Ctrl-C: no temporary name is left.
+            self.discard()
+
+    def _restore(self, link, target):
+        shown = strip_control_characters(link)
+        if not (os.path.islink(link) and os.readlink(link) == target):
+            return ''
+        try:
+            if self._target is not None:
+                tmp = f'{self._tmp}.old'
+                os.symlink(self._target, tmp)
+                try:
+                    os.replace(tmp, link)
+                except BaseException:
+                    os.unlink(tmp)
+                    raise
+                if self._target == target:
+                    # The old link already pointed to this socket, so
+                    # what's there is unchanged.
+                    return ''
+                previous = strip_control_characters(self._target)
+                return f'Put {shown} back (it points to {previous}).'
+            if self._backup is not None:
+                os.replace(self._backup, link)
+                self._backup = None
+                return f'Put the socket at {shown} back.'
+            os.unlink(link)
+        except OSError as e:
+            return f'Couldn\'t put back what was at {shown}: {link_error(e)}'
+        if self._lost_socket:
+            return f'The socket at {shown} was replaced and couldn\'t be kept.'
+        return ''
+
+    def discard(self):
+        if self._backup is not None:
+            try:
+                os.unlink(self._backup)
+            except OSError:
+                pass
+            self._backup = None
+
+
+def _hard_link(path, new):
+    # Never follow a link at path: on macOS, link(2) follows one.
+    try:
+        os.link(path, new, follow_symlinks=False)
+    except NotImplementedError:
+        os.link(path, new)
 
 
 def replaced_entry(environ, target):

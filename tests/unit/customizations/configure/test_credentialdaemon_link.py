@@ -924,6 +924,160 @@ class TestCreateHomeLink:
             create_home_link(target, environ)
 
 
+@pytest.fixture
+def other_daemon(short_dir):
+    # Another credential daemon's socket the link pointed to before.
+    folder = short_dir / 'other'
+    folder.mkdir(mode=0o700)
+    path = folder / 'o.sock'
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(str(path))
+    server.listen(4)
+    with server:
+        yield str(path)
+
+
+def failing_check():
+    from botocore.exceptions import CredentialDaemonNotRunningError
+
+    error = CredentialDaemonNotRunningError(error_msg='Not running.')
+    return mock.patch.object(links, 'check_home_socket', side_effect=error)
+
+
+class TestAFailedCheckPutsBackWhatWasThere:
+    """A new link that fails its check is replaced by what it replaced, so
+    the path isn't left empty."""
+
+    def test_a_link_to_another_socket(self, home, target, other_daemon):
+        (home / '.aws').mkdir(mode=0o700)
+        link_path(home).symlink_to(other_daemon)
+        with failing_check():
+            with pytest.raises(CredentialDaemonError) as e:
+                create_home_link(target, {'HOME': str(home)})
+        assert os.readlink(link_path(home)) == other_daemon
+        assert str(e.value) == (
+            f'Not running. Put {link_path(home)} back (it points to '
+            f'{other_daemon}).'
+        )
+        assert os.listdir(home / '.aws') == ['credential-daemon.sock']
+
+    def test_a_socket(self, home, target):
+        (home / '.aws').mkdir(mode=0o700)
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.bind(str(link_path(home)))
+        sock.close()
+        inode = os.lstat(link_path(home)).st_ino
+        with failing_check():
+            with pytest.raises(CredentialDaemonError) as e:
+                create_home_link(target, {'HOME': str(home)})
+        entry = os.lstat(link_path(home))
+        assert stat.S_ISSOCK(entry.st_mode)
+        assert entry.st_ino == inode
+        assert str(e.value).endswith(
+            f'Put the socket at {link_path(home)} back.'
+        )
+        assert os.listdir(home / '.aws') == ['credential-daemon.sock']
+
+    def test_a_socket_that_cant_be_kept_is_named(self, home, target):
+        (home / '.aws').mkdir(mode=0o700)
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.bind(str(link_path(home)))
+        sock.close()
+        with mock.patch.object(
+            links.os, 'link', side_effect=OSError(1, 'Not permitted')
+        ):
+            with failing_check():
+                with pytest.raises(CredentialDaemonError) as e:
+                    create_home_link(target, {'HOME': str(home)})
+        assert not os.path.lexists(link_path(home))
+        assert str(e.value).endswith(
+            f"The socket at {link_path(home)} was replaced and couldn't be "
+            'kept.'
+        )
+        assert os.listdir(home / '.aws') == []
+
+    def test_a_second_ctrl_c_in_the_restore_leaves_no_temporary_name(
+        self, home, target
+    ):
+        (home / '.aws').mkdir(mode=0o700)
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.bind(str(link_path(home)))
+        sock.close()
+        real_replace = os.replace
+
+        def replace(src, dst):
+            if src.endswith('.old'):
+                raise KeyboardInterrupt
+            return real_replace(src, dst)
+
+        with mock.patch.object(
+            links, 'check_home_socket', side_effect=KeyboardInterrupt
+        ):
+            with mock.patch.object(links.os, 'replace', replace):
+                with pytest.raises(KeyboardInterrupt):
+                    create_home_link(target, {'HOME': str(home)})
+        assert os.listdir(home / '.aws') == ['credential-daemon.sock']
+
+    def test_ctrl_c_in_the_check(self, home, target, other_daemon):
+        (home / '.aws').mkdir(mode=0o700)
+        link_path(home).symlink_to(other_daemon)
+        with mock.patch.object(
+            links, 'check_home_socket', side_effect=KeyboardInterrupt
+        ):
+            with pytest.raises(KeyboardInterrupt):
+                create_home_link(target, {'HOME': str(home)})
+        assert os.readlink(link_path(home)) == other_daemon
+        assert os.listdir(home / '.aws') == ['credential-daemon.sock']
+
+    def test_another_runs_link_to_the_same_socket_stays(self, home, target):
+        # Another link run links the path to the same socket between this
+        # run's probe and its rename.
+        (home / '.aws').mkdir(mode=0o700)
+        real = links.probe_socket
+
+        def probe(path):
+            real(path)
+            link_path(home).symlink_to(target)
+
+        with mock.patch.object(links, 'probe_socket', probe):
+            with failing_check():
+                with pytest.raises(CredentialDaemonError) as e:
+                    create_home_link(target, {'HOME': str(home)})
+        assert os.readlink(link_path(home)) == target
+        assert str(e.value) == 'Not running.'
+
+    def test_the_link_command_says_it_put_the_link_back(
+        self, home, target, other_daemon
+    ):
+        # The daemon restarts right after the probe: its socket goes away
+        # before the new link is checked.
+        (home / '.aws').mkdir(mode=0o700)
+        link_path(home).symlink_to(other_daemon)
+        real = links.probe_socket
+
+        def probe(path):
+            real(path)
+            os.unlink(target)
+
+        command = LinkCredentialDaemonCommand(
+            mock.Mock(),
+            InstallHost(
+                system='linux',
+                environ={'HOME': str(home)},
+                is_root=False,
+                own_socket=target,
+            ),
+        )
+        with mock.patch.object(links, 'probe_socket', probe):
+            with pytest.raises(ConfigurationError) as e:
+                command._run_main(Namespace(remove=False), GLOBALS)
+        assert os.readlink(link_path(home)) == other_daemon
+        assert str(e.value).startswith(f"{link_path(home)} wasn't linked: ")
+        assert str(e.value).endswith(
+            f'Put {link_path(home)} back (it points to {other_daemon}).'
+        )
+
+
 class TestCreateHomeLinkLeavesTheFolder:
     """~/.aws gets no special treatment: a missing one is created as
     ``aws configure`` creates it, with the umask, and an existing one is

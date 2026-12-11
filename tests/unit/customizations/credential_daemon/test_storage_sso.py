@@ -27,6 +27,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     with_new_profile,
 )
 from awscli.customizations.credential_daemon.storage.values import (
+    UNSET,
     Kind,
     Mode,
     Refusal,
@@ -613,7 +614,7 @@ def test_read_target_fills_the_peers(files):
     assert target.peers == SSOPeers(
         eligible=('dev', 'prod'),
         credential_name='sso.acme',
-        member_storage=(('dev', None), ('prod', None)),
+        member_storage=(('dev', UNSET), ('prod', UNSET)),
     )
 
 
@@ -1260,11 +1261,14 @@ class TestStartUrlGroup:
         assert peers.eligible == ('old', 'old2')
         assert peers.token_readers == ('tok',)
         assert peers.credential_name == 'sso.acme.awsapps.com-start-66ae158b'
-        assert peers.member_storage == (
-            ('old', 'daemon'),
-            ('old2', 'deamon'),
-            ('tok', None),
-        )
+        assert [
+            (name, setting.raw, setting.storage)
+            for name, setting in peers.member_storage
+        ] == [
+            ('old', 'daemon', Storage.DAEMON),
+            ('old2', 'deamon', None),
+            ('tok', None, None),
+        ]
 
     def test_a_signers_answer_is_its_own(self, files):
         session = session_for(

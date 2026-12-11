@@ -103,9 +103,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     refuse_shadowed_write,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    CREDENTIAL_STORAGE,
     Storage,
-    parse_storage,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
@@ -721,12 +719,9 @@ def _hides_saved_daemon(target, decision):
     # Whether an invalid AWS_CREDENTIAL_STORAGE refused ``decision`` for a
     # profile that saves credential_storage = daemon. Tools use the files
     # for an SSO profile with no account and no role, whatever it saves.
-    if decision.refusal is None or target.env_raw is None:
+    if decision.env.refusal is None or target.sso_without_role_key:
         return False
-    if target.saved_raw is None or target.sso_without_role_key is not None:
-        return False
-    saved = parse_storage(target.saved_raw, CREDENTIAL_STORAGE)
-    return saved is Storage.DAEMON
+    return decision.saved.says(Storage.DAEMON)
 
 
 class Saved:

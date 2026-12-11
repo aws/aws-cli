@@ -40,7 +40,6 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     Source,
     Storage,
-    normalize,
 )
 
 _QUESTIONS = {
@@ -283,22 +282,25 @@ def remove_pointer_question(profile, credential):
     )
 
 
-def chose_files(target):
-    """Whether the customer chose files for ``target``: its saved answer
-    or AWS_CREDENTIAL_STORAGE says file. For a session its config keeps on
-    files, which is decided before either is read."""
+def chose_files(decision):
+    """Whether the customer chose files for ``decision``'s target: its
+    saved answer or AWS_CREDENTIAL_STORAGE says file. For a session its
+    config keeps on files, which is decided before either is read."""
     # Either one: with AWS_CREDENTIAL_STORAGE=daemon over a saved file,
     # the customer still chose files once, so nothing asks again.
-    raws = [target.saved_raw, target.env_raw]
+    settings = [decision.saved, decision.env]
+    target = decision.target
     group, peers = target.group, target.peers
     if group is not None and peers is not None and group.members_hold_answer:
         # A legacy profile named only after the browser, such as old typed
         # at aws configure sso's profile name prompt, holds its own answer,
         # which the target read before it was named doesn't have.
-        raws.extend(
-            raw for name, raw in peers.member_storage if name == target.profile
+        settings.extend(
+            setting
+            for name, setting in peers.member_storage
+            if name == target.profile
         )
-    return any(isinstance(raw, str) and normalize(raw) == FILE for raw in raws)
+    return any(setting.says(Storage.FILE) for setting in settings)
 
 
 def kept_pointer_warning(profile, credential):
@@ -409,7 +411,7 @@ def storage_line(choice, in_terminal, socket_present, before_sign_in=False):
         # Always when the variable or the saved answer said daemon: the
         # customer asked for the credential daemon and got files. Else as
         # for any session in files.
-        if _says_daemon(choice.target) or (in_terminal and socket_present()):
+        if _says_daemon(choice.decision) or (in_terminal and socket_present()):
             return _FILES_NOTES[choice.source](choice.target, before_sign_in)
         return None
     if not in_terminal or choice.source in (
@@ -565,27 +567,19 @@ _FILES_NOTES = {
     Source.TOKEN_READER: token_reader_note,
 }
 
-# The line after such a session's saved daemon was changed to file.
+# The line after such a session's saved daemon was changed to file, by
+# the rule that forced files (decide.Decision.forced_by).
 FILES_CHANGED_LINES = {
     Source.SCOPES: scopes_changed_line,
     Source.TOKEN_READER: token_reader_changed_line,
 }
 
 
-def saves_daemon(target):
-    """Whether ``target``'s saved answer says daemon."""
+def _says_daemon(decision):
     return (
-        isinstance(target.saved_raw, str)
-        and normalize(target.saved_raw) == DAEMON
-    )
-
-
-def _says_daemon(target):
-    env = target.env_raw
-    return (
-        saves_daemon(target)
-        or _member_saves_daemon(target)
-        or (isinstance(env, str) and normalize(env) == DAEMON)
+        decision.saved.says(Storage.DAEMON)
+        or decision.env.says(Storage.DAEMON)
+        or _member_saves_daemon(decision.target)
     )
 
 
@@ -597,8 +591,7 @@ def _member_saves_daemon(target):
     if group is None or peers is None or not group.members_hold_answer:
         return False
     return any(
-        isinstance(raw, str) and normalize(raw) == DAEMON
-        for _, raw in peers.member_storage
+        setting.says(Storage.DAEMON) for _, setting in peers.member_storage
     )
 
 

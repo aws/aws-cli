@@ -36,6 +36,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SSOPeers,
     StartUrlGroup,
     Storage,
+    parse_setting,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.credential_daemon import (
@@ -260,6 +261,20 @@ def test_is_cli_sso_row(source, expected):
     assert is_cli_sso_row(row) is expected
 
 
+def forced(t, source):
+    """The decision a rule that forces files (``source``) makes for
+    ``t``, with its settings parsed as ``decide`` parses them."""
+    return Decision(
+        t,
+        Mode(Kind.SSO),
+        Storage.FILE,
+        source,
+        env=parse_setting(t.env_raw, 'AWS_CREDENTIAL_STORAGE'),
+        saved=parse_setting(t.saved_raw, f'credential_storage in {t.where}'),
+        forced_by=source,
+    )
+
+
 def target(
     profile='dev',
     eligible=('dev', 'prod'),
@@ -416,7 +431,7 @@ class TestScopesLines:
         from dataclasses import replace
 
         t = replace(target(), saved_raw=saved, env_raw=env)
-        c = Choice(Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.SCOPES)
+        c = Choice(forced(t, Source.SCOPES), Storage.FILE, Source.SCOPES)
         line = lines.storage_line(c, in_terminal, lambda: socket)
         assert (line is not None) is printed
 
@@ -494,7 +509,7 @@ class TestTokenReaderLines:
             target(token_readers=('ci',)), saved_raw=saved, env_raw=env
         )
         c = Choice(
-            Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.TOKEN_READER
+            forced(t, Source.TOKEN_READER), Storage.FILE, Source.TOKEN_READER
         )
         line = lines.storage_line(c, in_terminal, lambda: socket)
         assert (line == lines.token_reader_note(t)) is printed
@@ -581,7 +596,7 @@ class TestPlan:
         from dataclasses import replace
 
         t = replace(target(), saved_raw=saved)
-        c = Choice(Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.SCOPES)
+        c = Choice(forced(t, Source.SCOPES), Storage.FILE, Source.SCOPES)
         writes = flow().plan(c)
         if rewritten:
             assert writes.sections == {
@@ -600,7 +615,7 @@ class TestPlan:
 
         t = replace(target(token_readers=('ci',)), saved_raw=saved)
         c = Choice(
-            Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.TOKEN_READER
+            forced(t, Source.TOKEN_READER), Storage.FILE, Source.TOKEN_READER
         )
         writes = flow().plan(c)
         if rewritten:
@@ -635,7 +650,7 @@ class TestPlan:
             sso_without_role_key='sso_session',
         )
         c = Choice(
-            Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.TOKEN_READER
+            forced(t, Source.TOKEN_READER), Storage.FILE, Source.TOKEN_READER
         )
         writes = flow().plan(c)
         assert writes.sections == {

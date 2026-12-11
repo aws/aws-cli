@@ -52,7 +52,6 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     Source,
     Storage,
-    normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso import utils as sso_utils
@@ -205,15 +204,15 @@ def keep_session_on_files(flow, choice, writes):
     # AWS_CREDENTIAL_STORAGE=daemon saves nothing, as any variable answer.
     # It recovers by itself: a rewrite that wasn't written is made again.
     target = choice.target
-    changed_line = lines.FILES_CHANGED_LINES.get(choice.source)
+    forced_by = choice.decision.forced_by
     if (
-        changed_line is None
+        forced_by is None
         or not _still_forced(choice)
-        or not lines.saves_daemon(target)
+        or not choice.decision.saved.says(Storage.DAEMON)
     ):
         return None
     writes.add(target.answer_section, {CREDENTIAL_STORAGE: FILE})
-    writes.changed.append(changed_line(target))
+    writes.changed.append(lines.FILES_CHANGED_LINES[forced_by](target))
     return None
 
 
@@ -290,8 +289,8 @@ def copy_to_group(flow, choice, writes):
         # (the one signing in included, when aws configure sso writes it),
         # is changed to daemon: else the next sign-in through it would move
         # the whole group back. One that says nothing is left as it is.
-        for profile, raw in target.peers.member_storage:
-            if isinstance(raw, str) and normalize(raw) != DAEMON:
+        for profile, setting in target.peers.member_storage:
+            if setting.says_other_than(Storage.DAEMON):
                 writes.add(
                     Section(SectionKind.PROFILE, profile),
                     {CREDENTIAL_STORAGE: DAEMON},
@@ -302,15 +301,13 @@ def copy_to_group(flow, choice, writes):
         return None
     answer = _answer_after_write(choice, writes)
     if answer is None:
-        if choice.source in lines.FILES_CHANGED_LINES and _still_forced(
-            choice
-        ):
+        if choice.decision.forced_by is not None and _still_forced(choice):
             _change_daemon_members_to_file(choice, writes)
         return None
-    for profile, raw in target.peers.member_storage:
+    for profile, setting in target.peers.member_storage:
         if profile == target.profile:
             continue
-        if isinstance(raw, str) and normalize(raw) == answer:
+        if setting.says(Storage(answer)):
             continue
         writes.add(
             Section(SectionKind.PROFILE, profile), {CREDENTIAL_STORAGE: answer}
@@ -331,10 +328,10 @@ def _change_daemon_members_to_file(choice, writes):
     # again. Members that say nothing, file or an invalid value are left
     # as they are: nothing asked for the daemon there.
     target = choice.target
-    for profile, raw in target.peers.member_storage:
+    for profile, setting in target.peers.member_storage:
         if profile == target.profile:
             continue
-        if isinstance(raw, str) and normalize(raw) == DAEMON:
+        if setting.says(Storage.DAEMON):
             writes.add(
                 Section(SectionKind.PROFILE, profile),
                 {CREDENTIAL_STORAGE: FILE},
@@ -596,8 +593,8 @@ class SSOStorageFlow:
             or not self.storage.in_a_terminal()
         ):
             return
-        if choice.source in lines.FILES_CHANGED_LINES:
-            if lines.chose_files(choice.target):
+        if choice.decision.forced_by is not None:
+            if lines.chose_files(choice.decision):
                 return
             note = self.storage.storage_line(
                 choice, before_sign_in=before_sign_in

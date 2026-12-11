@@ -30,6 +30,9 @@ from awscli.customizations.credential_daemon.storage.decide import (
     StorageTarget,
     decide,
 )
+from awscli.customizations.credential_daemon.storage.lines import (
+    section_where,
+)
 from awscli.customizations.credential_daemon.storage.setting import (
     env_raw as variable_raw,
 )
@@ -47,6 +50,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SSOPeers,
     StartUrlGroup,
     normalize,
+    parse_setting,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import parse_sso_registration_scopes
@@ -219,7 +223,16 @@ def sso_peers(
             # each one says now, so the sign-in can make them agree. Not
             # [profile dev]q], whose section the config writer can't find
             # (below).
-            member_storage.append((name, config.get(CREDENTIAL_STORAGE)))
+            member_storage.append(
+                (
+                    name,
+                    parse_setting(
+                        config.get(CREDENTIAL_STORAGE),
+                        f'{CREDENTIAL_STORAGE} in '
+                        f'{section_where(Section(SectionKind.PROFILE, name))}',
+                    ),
+                )
+            )
         if _reads_token(config):
             # Such as [profile ci] with only sso_session = acme, a
             # CodeCatalyst profile: it gets no AWS credentials, and reads

@@ -4,11 +4,12 @@
 ``decide``, over the facts ``profiles.read_target`` read. Nothing here
 reads files or the environment, or raises."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
+    UNSET,
     Kind,
     Mode,
     Refusal,
@@ -16,7 +17,8 @@ from awscli.customizations.credential_daemon.storage.values import (
     Section,
     Source,
     Storage,
-    parse_storage,
+    StorageSetting,
+    parse_setting,
 )
 
 
@@ -65,13 +67,23 @@ class StorageTarget:
 class Decision:
     """Where ``target``'s credentials go (``storage``, ``source``), None
     for both when nothing decides yet, or why the command is refused
-    (``refusal``; ``messages.raise_if_refused`` raises it)."""
+    (``refusal``; ``messages.raise_if_refused`` raises it).
+
+    ``env`` and ``saved`` are AWS_CREDENTIAL_STORAGE and the saved
+    credential_storage, each parsed once here (``StorageSetting``), so no
+    caller reads or parses them again. Both are kept whichever one
+    decided. ``forced_by`` is the ``Source`` of a rule that chose files
+    whatever either one says, such as ``Source.SCOPES``, else None.
+    """
 
     target: StorageTarget
     mode: Mode
     storage: object = None
     source: object = None
     refusal: object = None
+    env: StorageSetting = UNSET
+    saved: StorageSetting = UNSET
+    forced_by: object = None
 
 
 def decide(target, mode=Mode()):
@@ -97,24 +109,30 @@ def decide(target, mode=Mode()):
       for an SSO sign-in;
     - else undecided, for the storage question.
     """
+    env_setting = parse_setting(target.env_raw, CREDENTIAL_STORAGE_ENV_VAR)
+    saved_setting = parse_setting(
+        target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
+    )
+    decision = _decide(target, mode, env_setting, saved_setting)
+    return replace(decision, env=env_setting, saved=saved_setting)
+
+
+def _decide(target, mode, env_setting, saved_setting):
     # The variable is checked first for every profile, so a typo in it is
     # reported even where it couldn't apply. For example, with
     # AWS_CREDENTIAL_STORAGE=deamon, aws login --profile ci is refused for
     # the typo, even when ci is an SSO profile with only sso_session = acme,
     # which uses files whatever the variable says.
-    env = saved = None
-    if target.env_raw is not None:
-        env = parse_storage(target.env_raw, CREDENTIAL_STORAGE_ENV_VAR)
-        if isinstance(env, Refusal):
-            return _refused(target, mode, env)
-    elif target.saved_raw is not None:
+    if env_setting.refusal is not None:
+        return _refused(target, mode, env_setting.refusal)
+    env = env_setting.storage
+    saved = None
+    if env_setting.raw is None:
         # A set variable wins, so the setting is read only without one. An
         # invalid one is refused wherever the decision reads it, so a typo
         # of daemon isn't read as files. An SSO sign-in of a profile with
         # no account and no role doesn't read it (below).
-        saved = parse_storage(
-            target.saved_raw, f'{CREDENTIAL_STORAGE} in {target.where}'
-        )
+        saved = saved_setting.refusal or saved_setting.storage
     if mode.kind is Kind.SSO and target.extra_scopes:
         # A session with sso_registration_scopes beyond sso:account:access
         # signs in with files, exit 0, even when the variable or its saved
@@ -123,7 +141,9 @@ def decide(target, mode=Mode()):
         # completions. Those scopes exist so another tool reads the access
         # token from ~/.aws/sso/cache, and the credential daemon never hands
         # it out. An invalid saved value isn't read either.
-        return Decision(target, mode, Storage.FILE, Source.SCOPES)
+        return Decision(
+            target, mode, Storage.FILE, Source.SCOPES, forced_by=Source.SCOPES
+        )
     if (
         mode.kind is Kind.SSO
         and target.peers is not None
@@ -146,7 +166,13 @@ def decide(target, mode=Mode()):
         # at sso.acme, as a sign-in through dev does. Else they'd keep
         # reading sso.acme, which nobody signs in any more while ci keeps
         # signing in with files.
-        return Decision(target, mode, Storage.FILE, Source.TOKEN_READER)
+        return Decision(
+            target,
+            mode,
+            Storage.FILE,
+            Source.TOKEN_READER,
+            forced_by=Source.TOKEN_READER,
+        )
     if target.sso_without_role_key is not None:
         # An SSO profile with no account and no role, such as [profile ci]
         # with only sso_session = acme, keeps its own credentials in files.

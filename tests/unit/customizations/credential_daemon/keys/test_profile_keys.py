@@ -231,7 +231,7 @@ class TestRegion:
         assert KeyFacts('ci', config=config).region is None
 
 
-class TestPointer:
+class TestDaemonSetting:
     def test_no_credential_daemon(self):
         facts = KeyFacts('ci', config={'region': 'x'})
         assert facts.daemon_setting == CredentialDaemonSetting(present=False)

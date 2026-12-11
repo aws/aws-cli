@@ -186,12 +186,12 @@ def replace_credential(flow, choice, writes):
     if session_profiles.signer_replaces is None:
         return None
     signer = ConfigSection(ConfigSectionKind.PROFILE, choice.profile)
-    if choice.storage is CredentialLocation.FILE and flow.keeps_pointer(
+    if choice.storage is CredentialLocation.FILE and flow.keeps_daemon_setting(
         choice.profile
     ):
         # A no: nothing is written and dev keeps its credential.
         writes.warnings.append(
-            lines.kept_pointer_warning(
+            lines.kept_daemon_setting_warning(
                 choice.profile, session_profiles.signer_replaces
             )
         )
@@ -200,7 +200,9 @@ def replace_credential(flow, choice, writes):
         # With files, remove only the signing-in profile's pointer, without
         # signing the credential out.
         writes.add(signer, {CREDENTIAL_DAEMON_KEY: None})
-        writes.changed.append(lines.removed_pointer_line(choice.profile))
+        writes.changed.append(
+            lines.removed_daemon_setting_line(choice.profile)
+        )
         return None
     if signer in writes.sections:
         writes.sections[signer] = writes.sections.pop(signer)
@@ -346,7 +348,7 @@ class SSOStorageFlow:
         self._token_dir = token_dir
         self._credentials_dir = credentials_dir
         # Profile name: the answer to remove_pointer_question, once per command.
-        self._pointer_answers = {}
+        self._daemon_setting_answers = {}
         # Whether the note on why files are used was printed before the question.
         self._files_note_printed = False
 
@@ -421,12 +423,12 @@ class SSOStorageFlow:
                 choice.decision
             )
         # After the note above: it says why there was no question.
-        self.confirm_pointer_removal(
+        self.confirm_daemon_setting_removal(
             choice, choice.profile, target.session_profiles.signer_replaces
         )
         return choice
 
-    def confirm_pointer_removal(
+    def confirm_daemon_setting_removal(
         self, choice, profile, replaces, before_sign_in=True
     ):
         """Ask once per profile whether to remove the credential it names,
@@ -436,7 +438,7 @@ class SSOStorageFlow:
         # A session its config keeps on files is asked too.
         if (
             replaces is None
-            or profile in self._pointer_answers
+            or profile in self._daemon_setting_answers
             or choice.storage is not CredentialLocation.FILE
             or not self.storage.in_a_terminal()
         ):
@@ -452,13 +454,13 @@ class SSOStorageFlow:
                 self._files_note_printed = True
         elif choice.source is not StorageDecisionSource.DEFAULT:
             return
-        self._pointer_answers[profile] = self.storage.confirm(
-            lines.remove_pointer_question(profile, replaces)
+        self._daemon_setting_answers[profile] = self.storage.confirm(
+            lines.remove_daemon_setting_question(profile, replaces)
         )
 
-    def keeps_pointer(self, profile):
+    def keeps_daemon_setting(self, profile):
         """Whether the customer said no to removing ``profile``'s pointer."""
-        return self._pointer_answers.get(profile) is False
+        return self._daemon_setting_answers.get(profile) is False
 
     @property
     def existing(self):

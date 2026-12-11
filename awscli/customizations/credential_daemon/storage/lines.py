@@ -252,7 +252,7 @@ def signed_out_before_line(profile, name):
     )
 
 
-def removed_pointer_line(profile):
+def removed_daemon_setting_line(profile):
     """The line after a files sign-in removed ``profile``'s credential_daemon."""
     return (
         f"Removed {CREDENTIAL_DAEMON_KEY} from profile '{_shown(profile)}'; "
@@ -260,7 +260,7 @@ def removed_pointer_line(profile):
     )
 
 
-def remove_pointer_question(profile, credential):
+def remove_daemon_setting_question(profile, credential):
     """The question whether to remove ``profile``'s credential_daemon."""
     shown = _shown(profile)
     return (
@@ -289,7 +289,7 @@ def chose_files(target):
     return any(isinstance(raw, str) and normalize(raw) == FILE for raw in raws)
 
 
-def kept_pointer_warning(profile, credential):
+def kept_daemon_setting_warning(profile, credential):
     """The warning that ``profile`` still uses ``credential`` after a no."""
     shown = _shown(profile)
     return (

@@ -47,7 +47,7 @@ KEYS = {
     'tmp': ('ASIAIOSFODNN7EXAMPLE', DEV_SECRET),
 }
 OLD_PAIR = 'aws_access_key_id = AKIAOLD\naws_secret_access_key = oldsecret\n'
-POINTER = 'credential_daemon = keys.dev\n'
+DAEMON_SETTING = 'credential_daemon = keys.dev\n'
 DEVICE = 'arn:aws:iam::111122223333:mfa/dev'
 STORED_DEV = "Stored the keys for profile 'dev' in the credential daemon.\n"
 REPLACED_DEV = (
@@ -180,7 +180,7 @@ class TestStore:
         assert fake.credential('keys.dev').kind == KIND_IAM_USER
         assert fake.credential('keys.dev').tags == CLI_TAGS
         assert read(home, 'config') == (
-            '[profile dev]\ncredential_storage = daemon\n' + POINTER
+            '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )
         assert read(home, 'credentials') == CI_IN_FILES
 
@@ -200,7 +200,7 @@ class TestStore:
         )
         assert stored_keys(fake, 'keys.ci') == (CI_ID, CI_SECRET)
         assert read(home, 'config') == (
-            '[profile dev]\n' + POINTER + '[profile ci]\n'
+            '[profile dev]\n' + DAEMON_SETTING + '[profile ci]\n'
             'credential_daemon = keys.ci\n'
         )
         assert read(home, 'credentials') == ''
@@ -430,7 +430,10 @@ class TestRefused:
         write(
             home,
             'config',
-            '[profile dev]\n' + POINTER + '[profile ci]\n' + POINTER,
+            '[profile dev]\n'
+            + DAEMON_SETTING
+            + '[profile ci]\n'
+            + DAEMON_SETTING,
         )
         run = import_csv(fake, capsys, 'dev', 'ci')
         assert run.rc == 253
@@ -445,7 +448,7 @@ class TestRefused:
     ):
         # Decided before anything is sent, so the message doesn't say the
         # keys may not have been stored.
-        write(home, 'config', '[profile ci]\n' + POINTER)
+        write(home, 'config', '[profile ci]\n' + DAEMON_SETTING)
         run = import_csv(
             fake,
             capsys,
@@ -464,15 +467,15 @@ class TestRefused:
     def test_a_shadowed_move_back(self, fake, home, capsys):
         fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
         write(home, 'config', '[profile dev]\ncredential_storage = file\n')
-        write(home, 'credentials', '[dev]\n' + POINTER)
+        write(home, 'credentials', '[dev]\n' + DAEMON_SETTING)
         run = import_csv(fake, capsys, 'dev', 'ci')
         assert run.rc == 253
         assert run.err.startswith(error('Not imported: ')[:-1])
         assert 'Nothing was imported.' in run.err
-        assert read(home, 'credentials') == '[dev]\n' + POINTER
+        assert read(home, 'credentials') == '[dev]\n' + DAEMON_SETTING
 
     def test_where_it_doesnt_run(self, fake, home, capsys):
-        write(home, 'config', '[profile dev]\n' + POINTER)
+        write(home, 'config', '[profile dev]\n' + DAEMON_SETTING)
         unsupported = CredentialDaemonUnsupportedPlatformError(
             error_msg='Not here.'
         )
@@ -493,7 +496,7 @@ class TestRefused:
 
 
 class TestReplace:
-    CONFIG = '[profile dev]\nregion = us-west-2\n' + POINTER
+    CONFIG = '[profile dev]\nregion = us-west-2\n' + DAEMON_SETTING
 
     @pytest.fixture(autouse=True)
     def given(self, fake, home):
@@ -591,7 +594,7 @@ class TestStopped:
         assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = daemon\n'
-            + POINTER
+            + DAEMON_SETTING
             + '[profile ci]\ncredential_storage = daemon\n'
         )
         assert read(home, 'credentials') == ''
@@ -630,7 +633,7 @@ class TestStopped:
 
 
 class TestMoveBackToFiles:
-    CONFIG = '[profile dev]\n' + POINTER + 'credential_storage = file\n'
+    CONFIG = '[profile dev]\n' + DAEMON_SETTING + 'credential_storage = file\n'
 
     @pytest.fixture(autouse=True)
     def given(self, fake, home):
@@ -655,7 +658,7 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is None
 
     def test_another_profile_that_names_it_keeps_it(self, fake, home, capsys):
-        write(home, 'config', self.CONFIG + '[profile qa]\n' + POINTER)
+        write(home, 'config', self.CONFIG + '[profile qa]\n' + DAEMON_SETTING)
         run = import_csv(fake, capsys, 'dev')
         assert run.rc == 0
         assert run.err == (
@@ -766,7 +769,7 @@ class TestFilesFailAfterStores:
         write(
             home,
             'config',
-            '[profile dev]\n' + POINTER + 'credential_storage = file\n',
+            '[profile dev]\n' + DAEMON_SETTING + 'credential_storage = file\n',
         )
         real = ConfigFileWriter.update_config
 
@@ -793,7 +796,7 @@ class TestFilesFailAfterStores:
 
 
 class TestMoveBackChecks:
-    CONFIG = '[profile dev]\n' + POINTER + 'credential_storage = file\n'
+    CONFIG = '[profile dev]\n' + DAEMON_SETTING + 'credential_storage = file\n'
 
     @pytest.fixture(autouse=True)
     def given(self, fake, home):
@@ -826,7 +829,7 @@ class TestMoveBackChecks:
         write(
             home,
             'config',
-            '[profile tmp]\n' + POINTER + 'credential_storage = file\n',
+            '[profile tmp]\n' + DAEMON_SETTING + 'credential_storage = file\n',
         )
         run = import_csv(fake, capsys, 'tmp')
         assert run.rc == 253
@@ -885,7 +888,7 @@ class TestMoveBackChecks:
             'config',
             self.CONFIG
             + '[profile ci]\n'
-            + POINTER
+            + DAEMON_SETTING
             + 'credential_storage = file\n',
         )
         run = import_csv(fake, capsys, 'dev', 'ci')
@@ -910,7 +913,7 @@ class TestMoveBackChecks:
         config = (
             '[profile dev]\nCREDENTIAL_DAEMON = keys.dev\n'
             'credential_storage = file\n'
-            '[profile ci]\n' + POINTER + 'credential_storage = file\n'
+            '[profile ci]\n' + DAEMON_SETTING + 'credential_storage = file\n'
         )
         write(home, 'config', config)
         run = import_csv(fake, capsys, 'dev', 'ci')

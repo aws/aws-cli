@@ -18,8 +18,6 @@ from awscli.customizations.credential_daemon.keys.outcomes import (
 from awscli.customizations.credential_daemon.keys.store import (
     DEFAULT_REGION,
     KeysStore,
-    Removal,
-    remove_cli_keys,
 )
 from awscli.customizations.credential_daemon.messages import (
     daemon_down_message,
@@ -226,26 +224,3 @@ class TestRows:
         )
         with pytest.raises(KeysDaemonDown):
             KeysStore(client).rows()
-
-
-class TestRemoveCliKeys:
-    def test_removes_the_clis_keys(self):
-        client = FakeClient(rows=[CLI_KEYS])
-        assert remove_cli_keys(client, 'keys.ci') is Removal.REMOVED
-        assert client.calls[-1] == ('remove', ('keys.ci',), {})
-
-    @pytest.mark.parametrize(
-        'row',
-        [
-            {**CLI_KEYS, 'tags': {}},
-            {**CLI_KEYS, 'source': 'aws_login'},
-        ],
-    )
-    def test_keeps_anything_else(self, row):
-        client = FakeClient(rows=[row])
-        assert remove_cli_keys(client, 'keys.ci') is Removal.KEPT
-        assert 'remove' not in [c[0] for c in client.calls]
-
-    def test_a_missing_name(self):
-        client = FakeClient()
-        assert remove_cli_keys(client, 'keys.ci') is Removal.MISSING

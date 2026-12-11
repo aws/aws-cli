@@ -16,6 +16,7 @@ from awscli.customizations.credential_daemon.command import (
 )
 from awscli.customizations.credential_daemon.model import CredentialRow
 from awscli.customizations.credential_daemon.names import is_cli_sso_row
+from awscli.customizations.credential_daemon.release import AfterWrite
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.ask import Choice
 from awscli.customizations.credential_daemon.storage.decide import (
@@ -718,7 +719,8 @@ class TestFinish:
     ):
         writer = mock.Mock()
         writer.update_config.side_effect = [None, OSError('disk full')]
-        step = mock.Mock(spec=['release'])
+        step = mock.Mock(spec=AfterWrite)
+        step.write_failed_note.return_value = None
         writes = SSOWrites(
             sections={
                 ACME_SECTION: {'credential_storage': 'daemon'},

@@ -17,6 +17,7 @@ from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.command import (
     refuses_redirect_port,
 )
+from awscli.customizations.credential_daemon.release import AfterWrite
 from awscli.customizations.credential_daemon.sessions import (
     leftover_credential_process,
     warn_leftover_credential_process,
@@ -71,11 +72,7 @@ class SSOWrites:
 
     ``sections`` maps each ``Section`` to the values written there, in the
     order they're written; a value of None removes the key. ``after`` is
-    the steps to run after the write, in order: each has ``release()``,
-    which returns 1 if it left something behind, else 0. A step may also
-    have ``lines`` and ``notes``, what it did and what it kept or left,
-    which the summary prints, and ``write_failed_note(written)``, what to
-    run when a failed write erased what would have triggered it again.
+    the steps (``release.AfterWrite``) to run after the write, in order.
     """
 
     sections: dict = field(default_factory=dict)
@@ -111,13 +108,14 @@ class SSOWrites:
         ]
 
 
-class LeftoverCredentialProcess:
+class LeftoverCredentialProcess(AfterWrite):
     """After a sign-in that pointed profiles at the credential daemon:
     warn, as aws login does, for each one that still runs a
     ``credential_process``. The credential daemon wins, but older tools
     run it."""
 
     def __init__(self, session, profiles, credential_name):
+        super().__init__()
         self._session = session
         self._profiles = profiles
         self._credential_name = credential_name
@@ -690,8 +688,7 @@ class SSOStorageFlow:
         # A step whose trigger the written sections erased says how to
         # finish its part, since signing in again won't.
         for step in writes.after:
-            note = getattr(step, 'write_failed_note', None)
-            note = note(written) if note is not None else None
+            note = step.write_failed_note(written)
             if note is not None:
                 uni_print(f'{note}\n', sys.stderr)
         writes.failed = True
@@ -736,8 +733,8 @@ class SSOStorageFlow:
         # The moved lines, after what the write changed, and what a move
         # kept or left.
         for step in writes.after:
-            out.extend(getattr(step, 'lines', ()))
-            err.extend(getattr(step, 'notes', ()))
+            out.extend(step.lines)
+            err.extend(step.notes)
         return out, err
 
     def _write(self, section, values):

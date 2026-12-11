@@ -32,8 +32,11 @@ class ConfigSnapshot:
     the session does. Take a new snapshot after a write to see it.
     """
 
-    def __init__(self, files):
+    def __init__(self, files, loaded=None):
         self.files = dict(files)
+        # The merged view already read, such as Session.full_config, or
+        # None to read it from the files.
+        self._given_loaded = loaded
 
     @classmethod
     def load(cls, session):
@@ -44,6 +47,13 @@ class ConfigSnapshot:
                 for variable in (CONFIG_FILE, CREDENTIALS_FILE)
             }
         )
+
+    @classmethod
+    def from_session(cls, session):
+        """The files ``session`` reads, as it read them first: its
+        ``full_config`` is the merged view. For checks before a command
+        writes, which see what the rest of the command sees."""
+        return cls(cls.load(session).files, loaded=session.full_config)
 
     @cached_property
     def config(self):
@@ -66,6 +76,8 @@ class ConfigSnapshot:
     def loaded(self):
         """Both files merged as ``Session.full_config`` merges them: the
         credentials file's keys over the config file's profile."""
+        if self._given_loaded is not None:
+            return self._given_loaded
         loaded = build_profile_map(self.config)
         profiles = loaded['profiles']
         for name, values in self.credentials.items():

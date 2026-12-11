@@ -62,8 +62,6 @@ ARGS = Namespace(no_browser=False, use_device_code=False, redirect_port=None)
 GLOBALS = Namespace(
     region=None, endpoint_url=None, verify_ssl=None, connect_timeout=None
 )
-# What each prompt gets, by its text. A new session gets the start URL,
-# region and scopes; the profile is named admin.
 ANSWERS = {
     'SSO session name': 'acme',
     'SSO start URL': 'https://acme.awsapps.com/start',
@@ -106,7 +104,6 @@ def browser():
 
 
 def pick(account_id='555555555555', role_name='ReadOnly'):
-    """The command's selector, picking this account and role."""
 
     def selector(items, display_format=None):
         for item in items:
@@ -120,7 +117,6 @@ def pick(account_id='555555555555', role_name='ReadOnly'):
 
 
 class SpyWriter(ConfigFileWriter):
-    """The config writer, recording each section it writes and with what."""
 
     def __init__(self):
         super().__init__()
@@ -144,9 +140,6 @@ def configure_sso(
     client=None,
     ask=None,
 ):
-    """Run aws configure sso against ``fake``. Returns the storage question
-    mock, the exit code, the command's writer, the prompter and the file
-    sign-in mock."""
     session = Session(profile=profile)
     if client is None:
         client = CredentialDaemonClient(
@@ -187,8 +180,6 @@ def configure_sso(
         sso_login=sso_login,
         storage_flow=flow,
     )
-    # A sign-in with files lists the accounts and roles with the token;
-    # that's upstream's, so it's left out here.
     with mock.patch.object(
         ConfigureSSOCommand,
         '_choose_account_and_role',
@@ -204,8 +195,6 @@ def configure_sso(
 
 
 def fail_write(section):
-    """The command's writer, failing its write of ``section`` (such as
-    'profile admin') with a full disk."""
     real = SpyWriter.update_config
 
     def update_config(self, new_values, config_filename):
@@ -227,7 +216,6 @@ class TestNewSession:
     ):
         ask, rc, writer, _, file_login = configure_sso(fake)
         assert rc == 0
-        # Asked after the session prompts, before the browser.
         assert ask.call_args[0][0] == NEW_SESSION_QUESTION
         file_login.assert_not_called()
         provider = bootstraps(fake)[0]['provider']
@@ -250,8 +238,6 @@ class TestNewSession:
             credential_storage = daemon
             '''
         )
-        # The pointer rides in upstream's profile write, and the answer in
-        # its session write: nothing else is written.
         assert [w['__section__'] for w in writer.writes] == [
             'profile admin',
             'sso-session acme',
@@ -317,7 +303,6 @@ class TestNewSession:
         file_login.assert_not_called()
         config = read_config(aws_dir)
         assert 'credential_daemon = sso.acme' in config
-        # The variable's answer isn't saved.
         assert 'credential_storage' not in config
 
 
@@ -336,11 +321,9 @@ class TestExistingSession:
         )
         config = read_config(aws_dir)
         assert config.count('credential_daemon = sso.acme') == 2
-        # dev's pair is allowed; the new profile's is the one picked.
         assert bootstraps(fake)[0]['provider']['allowed_roles'] == [
             {'account_id': '111111111111', 'role_name': 'Dev'}
         ]
-        # dev is pointed by the rest of the write, after upstream's two.
         assert [w['__section__'] for w in writer.writes] == [
             'profile admin',
             'sso-session acme',
@@ -354,8 +337,6 @@ class TestExistingSession:
     def test_a_session_with_only_role_arn_profiles_is_asked(
         self, fake, aws_dir, browser
     ):
-        # aws sso login wouldn't ask (no profile could read the
-        # credential), but the new profile will.
         write_config(
             aws_dir,
             '''
@@ -374,8 +355,6 @@ class TestExistingSession:
     def test_a_saved_daemon_in_the_daemon_asks_for_the_account_and_role(
         self, fake, aws_dir, browser, capsys
     ):
-        # The credential daemon already has sso.acme, so signing in again
-        # asks nothing and it can't list accounts and roles: they're typed.
         write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
         sso_login(fake)
         capsys.readouterr()
@@ -463,9 +442,6 @@ class TestExistingSession:
 
 
 class TestQuotedProfileHeader:
-    """aws configure sso for [profile "my p"]: the pointer goes in the
-    command's own write of the profile, as upstream writes it, and tools
-    read the profile with it."""
 
     @pytest.mark.parametrize(
         'existing',
@@ -490,15 +466,12 @@ class TestQuotedProfileHeader:
 
 
 class TestNamesWithABracket:
-    """The config writer finds a section by its header up to the first
-    "]" (profiles.session_writable)."""
 
     @skip_if_header_ends_at_first_bracket
     def test_a_session_named_with_a_bracket_signs_in_with_files(
         self, fake, aws_dir, browser
     ):
-        # [sso-session a]b] can't be updated in place, so aws configure
-        # sso signs in with files, as before, without asking.
+        # [sso-session a]b] can't be updated in place, so it signs in with files.
         ask, rc, _, _, sso_login = configure_sso(
             fake, answers={'SSO session name': 'a]b'}
         )
@@ -511,8 +484,6 @@ class TestNamesWithABracket:
     def test_a_new_profile_named_with_a_bracket_is_pointed(
         self, fake, aws_dir, browser
     ):
-        # The command writes the profile it adds itself, so dev]q gets its
-        # pointer in that write, as any new profile does.
         from botocore.configloader import load_config
 
         write_config(aws_dir, ACME)
@@ -550,9 +521,6 @@ class TestReplace:
     def test_a_no_removes_the_pointer_and_keeps_the_old_credential(
         self, fake, aws_dir, browser, capsys
     ):
-        # With files, admin's pointer is removed in the command's own
-        # profile write, so admin reads the files this sign-in writes.
-        # login.admin isn't signed out.
         fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
         write_config(
             aws_dir,
@@ -618,13 +586,9 @@ def stopped_client():
 
 
 class TestNotAskedReplace:
-    """aws configure sso with files and no storage question, in a
-    terminal, for a profile whose credential_daemon names another
-    credential: asked before its pointer is removed."""
 
     def run(self, fake, capsys, answer, how, profile):
         fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
-        # What the file sign-in saw: the questions asked before it.
         seen = []
         ask_calls = []
 
@@ -681,7 +645,6 @@ class TestNotAskedReplace:
         assert 'credential_daemon' not in profile_write(writer)[0]
         config = read_config(aws_dir)
         assert config.count('credential_daemon = login.admin') == 1
-        # The rest of the profile is written as for files.
         assert 'sso_session = acme' in config
         assert fake.credential('login.admin').status == ACTIVE
         captured = capsys.readouterr()
@@ -692,7 +655,6 @@ class TestNotAskedReplace:
     def test_a_typed_profile_is_asked_once_it_is_named(
         self, fake, aws_dir, browser, capsys, answer
     ):
-        # The profile name is asked after the browser, so that's when.
         write_config(aws_dir, ADMIN_ON_LOGIN, ACME)
         ask, rc, _, _, asked_before = self.run(
             fake, capsys, answer, 'stopped', None
@@ -706,9 +668,7 @@ class TestNotAskedReplace:
     def test_with_profile_on_another_session_is_asked_before_the_browser(
         self, fake, aws_dir, browser, capsys
     ):
-        # admin has no account or role yet, so tools skip its pointer
-        # today; once written it has both, and acme's sign-in would
-        # replace login.admin, so it's asked before the browser.
+        # admin has no account or role yet, but acme's sign-in would replace login.admin.
         write_config(
             aws_dir,
             ADMIN_ON_LOGIN,
@@ -777,10 +737,6 @@ FORCED_FILES_NOTES = {
 
 
 class TestForcedFilesReplace:
-    """aws configure sso for a profile whose credential_daemon names
-    another credential, on a session its config keeps on files (extra
-    registration scopes, or a profile that reads its token): asked before
-    the pointer is removed, as when the credential daemon is stopped."""
 
     def write(self, fake, aws_dir, case, saved=''):
         fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
@@ -792,7 +748,6 @@ class TestForcedFilesReplace:
             write_config(aws_dir, ADMIN_ON_LOGIN, CONFIGURE_CI, ACME, saved)
 
     def run(self, fake, capsys, answer, profile, **kwargs):
-        # What the file sign-in saw: how many questions came before it.
         ask_calls = []
         ask = mock.Mock(return_value=answer)
 
@@ -824,7 +779,6 @@ class TestForcedFilesReplace:
         self.write(fake, aws_dir, case)
         ask, rc, writer, before = self.run(fake, capsys, True, profile)
         assert rc == 0
-        # With --profile before the browser; a typed name once it's named.
         assert before == asked_before
         ask.assert_called_once_with(REMOVE_ADMIN_POINTER_QUESTION)
         assert profile_write(writer)[0]['credential_daemon'] is None
@@ -871,8 +825,6 @@ class TestForcedFilesReplace:
         assert rc == 0
         note = FORCED_FILES_NOTES[case]
         if profile is not None:
-            # Asked before the browser, so it says what the sign-in does.
-            # Without --profile it's asked after, and says what it did.
             note = note.replace('Signed in with files', 'Signs in with files')
             assert note.startswith('Signs in with files: ')
         assert order[-2].endswith(note)
@@ -915,10 +867,6 @@ class TestForcedFilesReplaceEdges:
     def test_a_profile_that_stops_reading_the_token_gets_no_note(
         self, fake, aws_dir, browser, capsys
     ):
-        # admin is acme's only token reader until this command gives it an
-        # account and a role, so acme still signs in with files, and admin
-        # is asked about login.admin; the note, read for admin as written,
-        # has no reader to name.
         fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
         write_config(aws_dir, ADMIN_ON_LOGIN, 'sso_session = acme\n', ACME)
         order = []
@@ -938,11 +886,7 @@ class TestForcedFilesReplaceEdges:
     def test_the_last_token_reader_given_a_role_changes_nothing_else(
         self, fake, aws_dir, browser, capsys
     ):
-        # ci is acme's only token reader until this command gives it an
-        # account and a role. acme still signs in with files this time, but
-        # nothing reads its token any more, so its saved daemon stays, dev
-        # keeps credential_daemon = sso.acme, and sso.acme stays signed in:
-        # the next sign-in uses the credential daemon again.
+        # acme signs in with files, but nothing reads its token, so dev keeps its daemon.
         fake.seed('sso.acme', kind=KIND_SSO, principal=None)
         write_config(
             aws_dir,
@@ -967,8 +911,6 @@ class TestForcedFilesReplaceEdges:
     def test_a_typed_legacy_profile_that_saved_file_isnt_asked(
         self, fake, aws_dir, browser, capsys
     ):
-        # tok reads the start URL's token, so the group uses files; admin,
-        # named at the prompt, already saved file, so nothing asks.
         fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
         write_config(
             aws_dir,
@@ -1004,7 +946,6 @@ class TestRedirectPortNote:
         )
         assert rc == 0
         ask.assert_not_called()
-        # Before the browser.
         assert seen == [PORT_80_NOTE]
 
     @pytest.mark.parametrize(
@@ -1057,8 +998,6 @@ class TestStopsAndFailures:
     def test_a_run_stopped_after_the_sign_in_removes_the_credential_it_made(
         self, fake, aws_dir, browser
     ):
-        # Nothing names it yet, so it's removed: a run again starts over,
-        # with the pickers.
         with pytest.raises(KeyboardInterrupt):
             configure_sso(
                 fake, answers={'Default client Region': KeyboardInterrupt()}
@@ -1117,7 +1056,6 @@ class TestStopsAndFailures:
     def test_a_failed_write_names_the_commands_own_writes(
         self, fake, aws_dir, browser, capsys
     ):
-        # dev's pointer is written after upstream's two writes.
         write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
         with fail_write('profile dev'):
             _, rc, _, _, _ = configure_sso(fake)
@@ -1127,14 +1065,11 @@ class TestStopsAndFailures:
             "Written so far: profile 'admin', sso-session 'acme'. Sign in "
             'again to finish.'
         ) in captured.err
-        # Nothing says how to use a profile the write didn't finish.
         assert '--profile' not in captured.out
 
     def test_a_failed_write_doesnt_count_an_own_profile_that_cant_use_it(
         self, fake, aws_dir, browser, capsys
     ):
-        # admin keeps its role_arn, so the profile the command wrote doesn't
-        # use sso.acme, and the new session is signed out.
         write_config(
             aws_dir,
             '[profile admin]\nrole_arn = arn:aws:iam::222222222222:role/A\n'
@@ -1159,10 +1094,6 @@ class TestStopsAndFailures:
     def test_a_failed_own_write_removes_the_credential_it_made(
         self, fake, aws_dir, browser, capsys, failing, done
     ):
-        # The command's own two writes, the profile then the session: one
-        # that fails takes the same path as a failed write of the rest. The
-        # run didn't finish, so the credential it made is removed, and the
-        # next run starts over.
         with fail_write(failing):
             _, rc, _, _, _ = configure_sso(fake)
         assert rc == 1
@@ -1173,15 +1104,12 @@ class TestStopsAndFailures:
             f'space left on device. {done} Sign in again to finish.\n'
         ) in captured.err
         assert 'which no profile uses' not in captured.err
-        # The credential is gone, and the profile may not be written.
         assert DAEMON_LINE not in captured.out
         assert '--profile admin' not in captured.out
 
     def test_a_failed_own_write_keeps_a_credential_that_was_there(
         self, fake, aws_dir, browser, capsys
     ):
-        # Another run made sso.acme, so this one keeps it, and says where
-        # the credentials are.
         write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
         sso_login(fake)
         capsys.readouterr()
@@ -1205,8 +1133,6 @@ class TestStopsAndFailures:
     def test_a_failed_removal_after_the_profile_write_doesnt_say_unused(
         self, fake, aws_dir, browser, capsys
     ):
-        # admin names sso.acme once its write worked, so the note about the
-        # credential left doesn't say no profile uses it.
         fake.fail_next('credential/logout', 'INTERNAL', 'Storage is locked')
         with fail_write('sso-session acme'):
             _, rc, _, _, _ = configure_sso(fake)
@@ -1221,8 +1147,6 @@ class TestStopsAndFailures:
     def test_a_failed_write_with_files_fails_as_upstream(
         self, fake, aws_dir, browser, sock_dir
     ):
-        # No credential daemon here, so the sign-in uses files, and a write
-        # that fails raises as it does without the credential daemon.
         client = CredentialDaemonClient(
             socket_path=str(sock_dir / 'none.sock'),
             timeout=SCRIPTED_CALL_TIMEOUT,
@@ -1234,7 +1158,6 @@ class TestStopsAndFailures:
     def test_a_failed_profile_write_keeps_the_replaced_credential(
         self, fake, aws_dir, browser, capsys
     ):
-        # admin still names login.admin, so the next run replaces it.
         fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
         write_config(
             aws_dir, ADMIN_ON_LOGIN, ACME, 'credential_storage = daemon\n'
@@ -1252,8 +1175,6 @@ class TestStopsAndFailures:
     def test_a_failed_session_write_names_the_replaced_credential(
         self, fake, aws_dir, browser, capsys
     ):
-        # admin now names sso.acme, so no later sign-in replaces
-        # login.admin: the note says how to sign it out.
         fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
         write_config(
             aws_dir, ADMIN_ON_LOGIN, ACME, 'credential_storage = daemon\n'
@@ -1266,7 +1187,6 @@ class TestStopsAndFailures:
         assert ('credential/logout', {'credential': 'login.admin'}) not in (
             fake.calls
         )
-        # The credential this run made is removed: the run didn't finish.
         assert fake.credential('sso.acme') is None
         err = capsys.readouterr().err
         assert (
@@ -1285,8 +1205,6 @@ class TestStopsAndFailures:
         fake.fail_auth_code_sign_in(reason)
         with pytest.raises(CredentialDaemonError) as e:
             configure_sso(fake)
-        # Printed as upstream's sign-in failures are: no "(...)" label,
-        # exit 255.
         assert printed(e.value) == (f'\naws: [ERROR]: {message}\n', 255)
         assert e.value.data['reason'] == reason
         assert len(bootstraps(fake)) == 1
@@ -1307,7 +1225,6 @@ class TestStopsAndFailures:
     def test_typed_values_dont_default_to_another_profiles(
         self, fake, aws_dir, browser
     ):
-        # Without --profile, [default] isn't the profile being added.
         write_config(
             aws_dir,
             '''
@@ -1357,7 +1274,6 @@ class TestStopsAndFailures:
             'https://d-1234567890.portal.us-west-2.app.aws'
         )
         assert provider['sso_region'] == 'us-west-2'
-        # The credential keeps the session's name.
         assert bootstraps(fake)[0]['credential'] == 'sso.acme'
 
 
@@ -1366,8 +1282,6 @@ LEGACY_NAME = 'sso.acme.awsapps.com-start-66ae158b'
 
 
 class TestLegacyFormat:
-    """No session name: the profile joins the legacy profiles on its start
-    URL, and the answer is on the profiles."""
 
     def test_the_question_names_the_group_and_the_answer_goes_on_the_profile(
         self, fake, aws_dir, browser, capsys
@@ -1394,7 +1308,6 @@ class TestLegacyFormat:
         )
         file_login.assert_not_called()
         assert bootstraps(fake)[0]['provider']['remote'] is True
-        # The new profile's answer and pointer in its own write, then old.
         admin = profile_write(writer)[0]
         assert admin['credential_storage'] == 'daemon'
         assert admin['credential_daemon'] == LEGACY_NAME
@@ -1426,9 +1339,6 @@ class TestLegacyFormat:
     def test_an_existing_member_named_at_the_prompt_is_changed_to_match(
         self, fake, aws_dir, browser, capsys
     ):
-        # old is in the credential daemon, so the group signs in there
-        # without asking; old2, named at the profile prompt, said file and
-        # is changed, so it doesn't move the group back.
         write_config(
             aws_dir,
             f"""

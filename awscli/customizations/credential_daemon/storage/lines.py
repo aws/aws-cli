@@ -46,8 +46,7 @@ from awscli.customizations.credential_daemon.storage.values import (
 # How many names a list of profiles shows before "and N more".
 _LISTED_NAMES = 3
 
-# The profile aws configure sso adds, as the storage question lists it
-# before it has a name.
+# What the storage question calls the profile aws configure sso adds.
 _NEW_PROFILE = 'the new profile'
 
 _QUESTIONS = {
@@ -191,9 +190,7 @@ def _sso_question(decision):
         target.session_profiles is not None
         and target.session_profiles.adds_profile
     ):
-        # aws configure sso asks before the profile it adds has a name:
-        # (profiles: 'dev' and the new profile), or (profiles: the new
-        # profile) for a new session.
+        # aws configure sso asks before the profile it adds has a name.
         listed = f'{listed} and {_NEW_PROFILE}' if listed else _NEW_PROFILE
         count += 1
     profiles = f' (profiles: {listed})' if listed else ''
@@ -222,9 +219,7 @@ def pointed_line(names):
 
 
 def member_changed_line(profile, value):
-    """The line after a sign-in of a legacy SSO group changed another
-    profile's credential_storage to ``value``, to match the profile that
-    signed in."""
+    """The line after another profile's credential_storage was changed."""
     return (
         f"Changed {CREDENTIAL_STORAGE} for profile '{_shown(profile)}' to "
         f'{value}.'
@@ -232,9 +227,7 @@ def member_changed_line(profile, value):
 
 
 def answer_label(target):
-    """The section that holds ``target``'s answer, as lines name it:
-    ``sso-session 'acme'``, or for a legacy SSO group, whose profiles hold
-    it, ``profile 'old'``."""
+    """The section that holds ``target``'s answer, as lines name it."""
     section = target.answer_section
     if section.kind is SectionKind.PROFILE:
         return f"profile '{_shown(section.name)}'"
@@ -286,9 +279,8 @@ def chose_files(target):
         and session_profiles is not None
         and group.members_hold_answer
     ):
-        # A legacy profile named only after the browser, such as old typed
-        # at aws configure sso's profile name prompt, holds its own answer,
-        # which the target read before it was named doesn't have.
+        # A legacy profile named after the target was read holds its own
+        # answer.
         raws.extend(
             raw
             for name, raw in session_profiles.member_storage
@@ -507,16 +499,11 @@ def scopes_changed_line(target):
 
 
 def token_reader_note(target, before_sign_in=False):
-    """Why an SSO session that a profile reads the access token of
-    signed in with files: it names the profile signing in when it's such
-    a profile, else the first, or None when there's none left to name."""
+    """Why a session whose token a profile reads uses files, or None."""
     if not target.session_profiles.token_readers:
-        # aws configure sso decided on files because the profile it was
-        # adding read the token, and that profile now has an account and a
-        # role: it no longer does.
+        # The profile aws configure sso was adding no longer reads the token.
         return None
-    # The profile signing in when it's one, such as aws sso login --profile
-    # ci, else the first in the file.
+    # The profile signing in if it is a reader, else the first.
     readers = target.session_profiles.token_readers
     reader = target.profile if target.profile in readers else readers[0]
     return (
@@ -569,9 +556,7 @@ def _says_daemon(target):
 
 
 def _member_saves_daemon(target):
-    # For a legacy SSO group, whose profiles each hold the answer, any
-    # member's saved daemon: a sign-in through tok, which says nothing,
-    # says why the group stays on files when old says daemon.
+    # For a legacy SSO group, any member's saved daemon.
     group, session_profiles = target.group, target.session_profiles
     if (
         group is None
@@ -597,8 +582,7 @@ def saved_line(choice, credentials_file):
 
 
 def _saved_for(choice):
-    # An SSO sign-in's answer is the group's: "for sso-session 'acme'", or
-    # for a legacy group, "for profile 'old'", which holds it.
+    # An SSO sign-in's answer is the group's.
     if choice.target.group is not None:
         return answer_label(choice.target)
     return f"'{_shown(choice.profile)}'"

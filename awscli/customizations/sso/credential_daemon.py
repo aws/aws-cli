@@ -2,8 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """IAM Identity Center sign-in through the credential daemon."""
 
-import re
-
 from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
@@ -61,12 +59,6 @@ AUTHORIZE_URL = 'authorize_url'
 DEVICE_CODE = 'device_code'
 
 DEVICE_CODE_FLAG = '--use-device-code'
-
-# The forms the credential daemon takes for an account ID and role name. A
-# profile's pair of another form could never be served, and the credential
-# daemon refuses a whole bootstrap that lists one.
-ACCOUNT_ID_FORM = re.compile(r'[0-9]{12}')
-ROLE_NAME_FORM = re.compile(r'[A-Za-z0-9+=,.@_-]{1,64}')
 
 _NO_PAIR = (
     'Set sso_account_id and sso_role_name in the profile and sign in '
@@ -349,21 +341,8 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         return next(iter(self._pairs(names)), None)
 
     def _pairs(self, profile_names):
-        # In the order given, with only pairs the credential daemon takes.
+        # In the order given. Eligible profiles have only pairs the
+        # credential daemon takes (profiles.is_role_pair).
         for name in profile_names:
             config = profile_config(self._session, name)
-            pair = (config.get('sso_account_id'), config.get('sso_role_name'))
-            if _is_role_pair(pair):
-                yield pair
-
-
-def _is_role_pair(pair):
-    """Whether ``pair`` is an account ID and role name of the forms the
-    credential daemon takes."""
-    account_id, role_name = pair
-    return (
-        isinstance(account_id, str)
-        and isinstance(role_name, str)
-        and ACCOUNT_ID_FORM.fullmatch(account_id) is not None
-        and ROLE_NAME_FORM.fullmatch(role_name) is not None
-    )
+            yield (config.get('sso_account_id'), config.get('sso_role_name'))

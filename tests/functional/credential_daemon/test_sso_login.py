@@ -866,6 +866,20 @@ class TestPeers:
             capsys.readouterr().out
         )
 
+    def test_a_malformed_pair_is_neither_asked_about_nor_pointed(
+        self, fake, aws_dir, browser, file_login
+    ):
+        write_config(aws_dir, DEV, PROD.replace('222222222222', '2222'), ACME)
+        ask, rc = sso_login(fake, answer=True)
+        assert rc == 0
+        assert ask.call_args[0][0].startswith(
+            "Store sso-session 'acme' (profiles: 'dev') in"
+        )
+        assert read_config(aws_dir).count('credential_daemon') == 1
+        assert bootstraps(fake)[0]['provider']['allowed_roles'] == [
+            ACME_PAIRS[0]
+        ]
+
     def test_a_token_only_profile_keeps_signing_in_with_files(
         self, fake, aws_dir, browser, file_login
     ):

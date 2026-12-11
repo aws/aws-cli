@@ -3,6 +3,7 @@
 """Reads and writes of a profile's settings in the config files."""
 
 import os
+import re
 from dataclasses import dataclass
 
 from botocore.configloader import (
@@ -46,6 +47,12 @@ from awscli.customizations.credential_daemon.storage.values import (
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import parse_sso_registration_scopes
+
+# The forms the credential daemon takes for an account ID and role name. A
+# profile's pair of another form could never be served, and the credential
+# daemon refuses a whole bootstrap that lists one.
+ACCOUNT_ID_FORM = re.compile(r'[0-9]{12}')
+ROLE_NAME_FORM = re.compile(r'[A-Za-z0-9+=,.@_-]{1,64}')
 
 
 def answer_section(profile_name, config, kind=Kind.SESSION):
@@ -274,8 +281,25 @@ def _can_use_group_credential(config):
     # either: the sign-in still refreshes the group for it.
     if not all(key in config for key in SSO_ROLE_CONFIG_VARS):
         return False
+    if not is_role_pair(
+        (config.get('sso_account_id'), config.get('sso_role_name'))
+    ):
+        # The credential daemon would refuse every call from it.
+        return False
     return not any(
         key in config for key in ('role_arn', 'web_identity_token_file')
+    )
+
+
+def is_role_pair(pair):
+    """Whether ``pair`` is an account ID and role name of the forms the
+    credential daemon takes."""
+    account_id, role_name = pair
+    return (
+        isinstance(account_id, str)
+        and isinstance(role_name, str)
+        and ACCOUNT_ID_FORM.fullmatch(account_id) is not None
+        and ROLE_NAME_FORM.fullmatch(role_name) is not None
     )
 
 

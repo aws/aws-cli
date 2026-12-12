@@ -170,14 +170,19 @@ def check_home_socket(path):
 
     Raises ``CredentialDaemonNotRunningError`` if nothing is there any more,
     or if it's a link whose target is missing; that error names the link
-    and its target. A link to a socket that's there passes, and the dial
-    then shows whether anything listens on it.
+    and its target. Raises ``CredentialDaemonUntrustedSocketError`` if the
+    link can't be looked at for another reason, such as a ~/.aws the
+    caller can't search. A link to a socket that's there passes, and the
+    dial then shows whether anything listens on it.
     """
     shown = strip_control_characters(path)
+    # As in check_socket: only a missing link or folder is no socket. Any
+    # other error, such as EACCES from a ~/.aws the caller can't search,
+    # is UNTRUSTED_SOCKET (_unchecked).
     try:
         os.lstat(path)
     except OSError as e:
-        raise _not_running(shown, _os_error(e)) from e
+        raise _unchecked(shown, e) from e
     if os.path.islink(path):
         # A link whose target is gone is "not running". For example, with
         # ~/.aws/credential-daemon.sock pointing to /run/credsd/credsd.sock
@@ -190,8 +195,8 @@ def check_home_socket(path):
         except (FileNotFoundError, NotADirectoryError) as e:
             raise _dangling_link(path) from e
         except OSError:
-            # The dial reports it, such as a folder on the way the process
-            # can't search.
+            # check_socket reports it, such as a folder on the way the
+            # process can't search, or a link loop.
             pass
 
 
@@ -253,3 +258,16 @@ def _not_running(shown, reason):
             f'{shown}: {reason}. {START_REMEDY}'
         )
     )
+
+
+def _unchecked(shown, error, what='it'):
+    # An OSError that kept ``what``, on the way to the socket, from being
+    # resolved or looked at. Only a missing file or folder (ENOENT,
+    # ENOTDIR) is no socket, so NOT_RUNNING. Any other error is
+    # UNTRUSTED_SOCKET: for example EACCES from ~/.aws mode 700 owned by
+    # another user, or a folder mode 000 above the socket, or ELOOP from a
+    # link loop in a folder on the way. Why: "start the daemon" is the
+    # wrong remedy, and a check that can't finish isn't trusted.
+    if isinstance(error, (FileNotFoundError, NotADirectoryError)):
+        return _not_running(shown, _os_error(error))
+    return _untrusted(shown, f'{what} can\'t be checked: {_os_error(error)}')

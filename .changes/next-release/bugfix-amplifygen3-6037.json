@@ -1,0 +1,5 @@
+{
+  "type": "bugfix",
+  "category": "amplifygen3",
+  "description": "Fix ``amplifygen3 var set`` failing with a \"modified concurrently\" conflict (exit code 248) when another write to the same environment's variables happens at the same time. It now retries the write up to three more times, with a short wait, before reporting the conflict."
+}

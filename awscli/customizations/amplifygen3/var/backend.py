@@ -41,10 +41,36 @@ is missing -- the failure mode for a malformed wire payload is to
 render the value as plaintext, which is loud rather than silent.
 """
 
+import random
+import time
+
 from awscli.customizations.amplifygen3.arn_utils import build_environment_arn
+from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyResourceConflictError,
+)
 from awscli.customizations.amplifygen3.var.integration_vars import (
     compute_integration_variables,
 )
+
+# The service keeps an environment's variables in one record, so two writes
+# at once race for it. It retries that itself and, when it gives up, answers
+# ``ConflictException`` "Environment variables for <env> were modified
+# concurrently. Retry the request." All conflicts share that wire code, so
+# the message is the only thing that tells this one from the others.
+_CONCURRENT_WRITE_MESSAGE = 'were modified concurrently'
+
+# Seconds to wait before each further attempt at a write that lost that
+# race: four attempts in all, about two seconds at most. Each wait is
+# jittered so writers that collided do not collide again in step.
+_CONCURRENT_WRITE_RETRY_DELAYS = (0.25, 0.5, 1.0)
+
+
+def _is_concurrent_write(error):
+    """Whether ``error`` says the write lost the race for the environment's
+    variables, which a retry can win. Other conflicts are not retried."""
+    return isinstance(
+        error, AmplifyResourceConflictError
+    ) and _CONCURRENT_WRITE_MESSAGE in str(error)
 
 
 def _is_sensitive(variable):
@@ -254,10 +280,15 @@ compute_integration_variables` aggregator. Leaf commands that do not
         ``sensitive=True`` on an existing PLAINTEXT entry promotes
         it to SENSITIVE.
 
-        Concurrency: a concurrent writer's ``ResourceConflictException``
-        is translated by the API client to an :class:`AmplifyError`
-        recommending retry; the merge/upsert wire still leaves the
-        env in a coherent state (either pre-write or post-write).
+        Concurrency: a write that loses the race for the environment's
+        variables to another writer's is answered with a conflict that
+        says the variables "were modified concurrently". The write is a
+        merge/upsert of one key, so repeating it is safe and this method
+        does, after a short jittered wait, up to three more times
+        (:data:`_CONCURRENT_WRITE_RETRY_DELAYS`), then raises that
+        conflict. Any other error is raised at once. Writers of the
+        *same* key can both succeed, the later replacing the earlier;
+        the service does not report that, so nothing here can retry it.
         """
         new_type = 'SENSITIVE' if sensitive else 'PLAINTEXT'
         new_entry = {
@@ -268,11 +299,18 @@ compute_integration_variables` aggregator. Leaf commands that do not
             'Scope': scope,
         }
         payload = [_to_envvar_input(new_entry)]
-        self._api.put_environment_variables(
-            self._app_name,
-            environment,
-            payload,
-        )
+        for delay in (*_CONCURRENT_WRITE_RETRY_DELAYS, None):
+            try:
+                self._api.put_environment_variables(
+                    self._app_name,
+                    environment,
+                    payload,
+                )
+                return
+            except AmplifyResourceConflictError as e:
+                if delay is None or not _is_concurrent_write(e):
+                    raise
+                time.sleep(delay / 2 + random.uniform(0, delay / 2))
 
     def unset_variable(self, environment, key):
         """Remove a single variable from the environment.

@@ -15,6 +15,7 @@ from awscli.customizations.lambdaweb.runtimes import python as python_runtime
 
 _PYTHON_RUNTIME = python_runtime.RUNTIME.latest
 _PYTHON_ENTRYPOINT_ENV_VAR = python_runtime.ENTRYPOINT_ENV_VAR
+_PYTHON_DEFAULT_MODULE = python_runtime.DEFAULT_ENTRY.split(':', 1)[0]
 
 _EXCLUDED_PATTERNS_HELP = ', '.join(
     f'``{pattern}``' for pattern in constants.DEFAULT_EXCLUDE_PATTERNS
@@ -59,14 +60,23 @@ ARG_TABLE = [
         # not required here: it defaults to ``./<name>`` with
         # --hello-world, and omitting it reuses the deployed code.
         'help_text': (
-            'Path to the directory that contains the Web Function source code. '
+            'Path to the directory that contains the Web Function source code, '
+            'or to a prebuilt .zip deployment package. '
             'This option is required when you create a Web Function unless you '
             'use ``--hello-world``. When you create a Web Function and omit '
             '``--runtime``, the command detects a Node.js or Python project '
             'from files such as ``package.json`` or ``requirements.txt``. For '
             'an existing Web Function, omit this option to update '
             'configuration and reuse the deployed code. With '
-            '``--hello-world``, the default is ``./&lt;name&gt;``.'
+            '``--hello-world``, the default is ``./&lt;name&gt;``. The '
+            'command uploads a .zip file as is: it does not exclude files, '
+            'such as ``.env`` or ``*.pem``, or add an ``index.js`` wrapper, '
+            'so check that the package contains only what the application '
+            'needs. Without ``--entry-point``, a Node.js package must '
+            f'contain ``{constants.RUNTIME_ENTRY_FILE}`` and a Python '
+            f'package must contain ``{_PYTHON_DEFAULT_MODULE}.py`` at its '
+            'root. You can\'t use ``--include-hidden-files`` or '
+            '``--force-include`` with a .zip file.'
         ),
     },
     {
@@ -116,14 +126,18 @@ ARG_TABLE = [
             'checks the ``main`` and ``exports`` fields in ``package.json``, '
             'then checks common files such as ``index.js`` and ``server.js``. '
             'If the entry file is not ``index.js``, the command adds an '
-            '``index.js`` wrapper that imports it. To have the runtime load a '
+            '``index.js`` wrapper that imports it. When ``--code`` is a '
+            '.zip file, the command does not change the package and sets '
+            f'``{constants.ENTRYPOINT_ENV_VAR}`` instead, and it does not '
+            'check ``package.json``. To have the runtime load a '
             f'file directly, set ``{constants.ENTRYPOINT_ENV_VAR}`` with '
             '``--env`` instead. For a Python runtime, specify the application '
             'object as ``module:object``, as you would for uvicorn or '
             'gunicorn (for example, ``app.main:app``), optionally prefixed '
             'with ``asgi:`` or ``wsgi:``, or specify the path to a ``.py`` '
             'file. If you omit this option, the command checks common modules '
-            'such as ``main.py`` and ``app.py`` and Django projects. The '
+            'such as ``main.py`` and ``app.py`` and Django projects, except '
+            'for a .zip file. The '
             f'default is ``{python_runtime.DEFAULT_ENTRY}``. For another '
             f'entry point, the command sets ``{_PYTHON_ENTRYPOINT_ENV_VAR}`` '
             'on the revision. Do not use ``--entry-point`` together with '

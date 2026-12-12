@@ -26,9 +26,14 @@ from botocore.utils import generate_login_cache_key
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
+from awscli.customizations.credential_daemon.messages import display_path
 from awscli.customizations.credential_daemon.model import LogoutResult
 from awscli.customizations.credential_daemon.names import CLI_TAGS
-from awscli.customizations.login.logout import LogoutCommand
+from awscli.customizations.login.logout import (
+    LoginTokenSweeper,
+    LogoutCommand,
+)
+from awscli.testutils import create_clidriver
 from tests import mock
 from tests.functional.credential_daemon.login_helpers import (
     login,
@@ -48,6 +53,24 @@ OLD_SESSION = 'arn:aws:sts::123456789012:assumed-role/Admin/old'
 LEFTOVER_PROFILES = {
     'dev': {'credential_daemon': 'dev', 'login_session': OLD_SESSION}
 }
+
+
+needs_file_modes = pytest.mark.skipif(
+    not hasattr(os, 'geteuid') or os.geteuid() == 0,
+    reason='root ignores file modes',
+)
+
+
+@pytest.fixture
+def read_only_cache(tmp_path):
+    # A session file the CLI can read but not delete: its folder is
+    # read-only, as for a managed or shared cache folder.
+    cache = tmp_path / 'cache'
+    cache.mkdir()
+    write_session_file(cache, 'session')
+    cache.chmod(0o500)
+    yield cache
+    cache.chmod(0o700)
 
 
 def write_session_file(cache_dir, name):
@@ -481,6 +504,120 @@ class TestSsoProfileWithoutRole:
 
 
 class TestAll:
+    @needs_file_modes
+    def test_a_file_that_cant_be_deleted_still_signs_out_the_daemon(
+        self, fake, read_only_cache, capsys
+    ):
+        fake.seed('dev', tags=CLI_TAGS)
+        rc = logout(fake, {}, all_=True, cache_dir=read_only_cache)
+        # Exit 1: the plaintext session file is still on disk.
+        assert rc == 1
+        assert fake.credential('dev').status == NO_SESSION
+        assert (read_only_cache / 'session.json').exists()
+        err = capsys.readouterr().err
+        assert (
+            "warning: couldn't delete the cached login session file "
+            f"{read_only_cache / 'session.json'}: "
+        ) in err
+        assert (
+            'The plaintext session file is still there. Delete it by hand.'
+        ) in err
+
+    @needs_file_modes
+    def test_a_file_that_cant_be_deleted_exits_1_through_the_cli(
+        self, fake, read_only_cache, monkeypatch
+    ):
+        fake.seed('dev', tags=CLI_TAGS)
+        config = read_only_cache.parent / 'config'
+        config.write_text('')
+        monkeypatch.setenv('AWS_CONFIG_FILE', str(config))
+        monkeypatch.setenv(
+            'AWS_SHARED_CREDENTIALS_FILE',
+            str(read_only_cache.parent / 'credentials'),
+        )
+        monkeypatch.setenv('AWS_CREDENTIAL_DAEMON_SOCKET', fake.socket_path)
+        # LogoutCommand's cache_dir default is read when the module is
+        # imported, so it's pointed at the test folder here.
+        with mock.patch.object(
+            LogoutCommand.__init__,
+            '__defaults__',
+            (str(read_only_cache), None),
+        ):
+            rc = create_clidriver().main(['logout', '--all'])
+        assert rc == 1
+        assert fake.credential('dev').status == NO_SESSION
+
+    def test_a_file_that_cant_be_deleted_is_named_and_the_sweep_goes_on(
+        self, fake, tmp_path, capsys
+    ):
+        # Runs as root too: the delete is refused by a patch, not by file
+        # modes. The name has control characters, which aren't printed.
+        cache = tmp_path / 'cache'
+        cache.mkdir()
+        stuck = write_session_file(cache, 'stuck\x1b[2J')
+        write_session_file(cache, 'other')
+        fake.seed('dev', tags=CLI_TAGS)
+        real_remove = os.remove
+
+        def remove(path):
+            if path == str(stuck):
+                raise PermissionError(13, 'Permission denied', path)
+            real_remove(path)
+
+        with mock.patch(
+            'awscli.customizations.login.logout.os.remove', remove
+        ):
+            rc = logout(fake, {}, all_=True, cache_dir=cache)
+        assert rc == 1
+        assert fake.credential('dev').status == NO_SESSION
+        assert sorted(os.listdir(cache)) == ['stuck\x1b[2J.json']
+        out, err = capsys.readouterr()
+        assert err == (
+            "warning: couldn't delete the cached login session file "
+            f'{display_path(os.path.join(cache, "stuck[2J.json"))}: '
+            'Permission denied. The plaintext '
+            'session file is still there. Delete it by hand.\n'
+        )
+        assert 'Removed 1 cached login credential.' in out
+        assert 'No cached login session tokens found.' not in out
+
+    def test_a_cache_file_that_isnt_a_json_object_is_skipped(
+        self, fake, tmp_path
+    ):
+        cache = tmp_path / 'cache'
+        cache.mkdir()
+        (cache / 'list.json').write_text('[]')
+        fake.seed('dev', tags=CLI_TAGS)
+        rc = logout(fake, {}, all_=True, cache_dir=cache)
+        assert rc == 0
+        assert fake.credential('dev').status == NO_SESSION
+        assert (cache / 'list.json').exists()
+
+    def test_a_file_another_logout_deleted_first_isnt_a_failure(
+        self, fake, tmp_path
+    ):
+        # Two aws logout --all runs at once: the other deletes the file
+        # after this one read it and before this one deletes it.
+        cache = tmp_path / 'cache'
+        cache.mkdir()
+        write_session_file(cache, 'session')
+        fake.seed('dev', tags=CLI_TAGS)
+        real_read = LoginTokenSweeper._get_json_contents
+
+        def read_then_other_run_deletes(sweeper, filepath):
+            contents = real_read(sweeper, filepath)
+            os.remove(filepath)
+            return contents
+
+        with mock.patch.object(
+            LoginTokenSweeper,
+            '_get_json_contents',
+            read_then_other_run_deletes,
+        ):
+            rc = logout(fake, {}, all_=True, cache_dir=cache)
+        assert rc == 0
+        assert fake.credential('dev').status == NO_SESSION
+
     def test_clears_the_clis_sessions_but_not_sso_ones(
         self, fake, tmp_path, capsys
     ):

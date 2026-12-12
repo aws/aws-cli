@@ -1,0 +1,56 @@
+{
+    "version": "1.0",
+    "parameters": {
+        "Endpoint": {
+            "type": "string",
+            "builtIn": "SDK::Endpoint",
+            "required": false,
+            "documentation": "Overrides the production endpoint, for beta and gamma."
+        }
+    },
+    "rules": [
+        {
+            "type": "endpoint",
+            "conditions": [
+                {
+                    "fn": "isSet",
+                    "argv": [
+                        {
+                            "ref": "Endpoint"
+                        }
+                    ]
+                }
+            ],
+            "endpoint": {
+                "url": {
+                    "ref": "Endpoint"
+                },
+                "properties": {
+                    "authSchemes": [
+                        {
+                            "name": "sigv4",
+                            "signingName": "q",
+                            "signingRegion": "us-east-1"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "type": "endpoint",
+            "conditions": [],
+            "endpoint": {
+                "url": "https://global.assistant.console.api.aws",
+                "properties": {
+                    "authSchemes": [
+                        {
+                            "name": "sigv4",
+                            "signingName": "q",
+                            "signingRegion": "us-east-1"
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

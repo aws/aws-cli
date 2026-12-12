@@ -1,8 +1,11 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import logging
+
 from botocore.config import Config
 from botocore.endpoint import DEFAULT_TIMEOUT
+from botocore.exceptions import ClientError
 
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.utils import create_client_from_parsed_globals
@@ -16,6 +19,18 @@ TARGET_HEADER_VALUE = 'gk'
 READ_TIMEOUT = 300
 SUPPORTED_REGIONS = ('us-east-1', 'eu-central-1')
 DEFAULT_REGION = 'us-east-1'
+# AWS Assistant Lite answers from AWS documentation only. It is one global
+# endpoint, signed for us-east-1, and its endpoint rules ignore the Region.
+# The client is still given one, because botocore can't create a client
+# without a Region, and with --lite none need be configured.
+LITE_SERVICE_NAME = 'qlite'
+LITE_REGION = 'us-east-1'
+LITE_MAX_PROMPT = 4000
+# The probe asks only whether the caller may use the full assistant, so its
+# message is a placeholder the server does not read.
+_PROBE_CONTENT = '-'
+
+LOG = logging.getLogger(__name__)
 
 
 def resolve_assistant_region(session, parsed_globals):
@@ -82,7 +97,9 @@ class AssistantClient:
             f'before-sign.{SERVICE_NAME}.SendMessage', _add_target_header
         )
 
-    def send_message(self, message, target_region, conversation_id=None):
+    def send_message(
+        self, message, target_region, conversation_id=None, *, dry_run=False
+    ):
         """Send one message and return the response event stream.
 
         The request is made before this returns; iterating the stream
@@ -101,7 +118,89 @@ class AssistantClient:
         }
         if conversation_id:
             conversation_state['conversationId'] = conversation_id
-        response = self._client.send_message(
-            source=SOURCE, conversationState=conversation_state
-        )
+        request = {'source': SOURCE, 'conversationState': conversation_state}
+        if dry_run:
+            request['dryRun'] = True
+        try:
+            response = self._client.send_message(**request)
+        except ClientError as e:
+            if not dry_run and _is_access_denied(e):
+                add_error_hint(
+                    e,
+                    'To ask from AWS documentation only, start a new '
+                    'conversation with --lite.',
+                )
+            raise
         return response['sendMessageResponse']
+
+    def probe(self, target_region):
+        """Return the access denial, or None to try the full assistant.
+
+        A ``dryRun`` SendMessage is answered before any conversation is
+        made. Surface other 403s and bad requests. Let the real turn
+        report transient failures such as throttling or timeouts.
+        """
+        try:
+            stream = self.send_message(
+                _PROBE_CONTENT, target_region, dry_run=True
+            )
+        except ClientError as e:
+            if _is_access_denied(e):
+                return e
+            status = e.response.get('ResponseMetadata', {}).get(
+                'HTTPStatusCode'
+            )
+            if status in (400, 403):
+                raise
+            LOG.debug('The probe failed; trying the full assistant: %s', e)
+        except Exception:
+            LOG.debug(
+                'The probe failed; trying the full assistant', exc_info=True
+            )
+        else:
+            stream.close()
+        return None
+
+
+def _is_access_denied(error):
+    return (
+        error.response.get('ResponseMetadata', {}).get('HTTPStatusCode') == 403
+        and error.response.get('Error', {}).get('Code')
+        == 'AccessDeniedException'
+    )
+
+
+def add_error_hint(error, hint):
+    # Human-readable output uses str(error). Structured formats read
+    # error.response and should retain the service's original fields.
+    error.args = (f'{error}\n{hint}',)
+
+
+class LiteClient:
+    """AWS Assistant Lite: answers from AWS documentation, keeping no
+    conversation of its own."""
+
+    def __init__(self, session, parsed_globals):
+        self._client = create_client_from_parsed_globals(
+            session,
+            LITE_SERVICE_NAME,
+            parsed_globals,
+            overrides={
+                'region_name': LITE_REGION,
+                'config': Config(read_timeout=_read_timeout(parsed_globals)),
+            },
+        )
+
+    def send_message(self, message, history, target_region):
+        """Send one message, with the earlier turns, and return the
+        response event stream."""
+        if len(message) > LITE_MAX_PROMPT:
+            raise ParamValidationError(
+                'Questions to the documentation-only assistant must be at '
+                f'most {LITE_MAX_PROMPT:,} characters.'
+            )
+        kwargs = {'prompt': message, 'regionContext': target_region}
+        if history:
+            kwargs['conversationHistory'] = history
+        response = self._client.send_message_lite(**kwargs)
+        return response['converseStreamOutput']

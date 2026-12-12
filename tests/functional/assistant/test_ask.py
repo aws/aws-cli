@@ -1,13 +1,19 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
+import json
 from unittest import mock
 
 from urllib3.exceptions import ReadTimeoutError
 
 from awscli.customizations.assistant.client import (
+    LITE_SERVICE_NAME,
     SERVICE_NAME,
     TARGET_HEADER,
     TARGET_HEADER_VALUE,
+)
+from awscli.customizations.assistant.conversation import (
+    LITE_NOTICE,
+    PROBE_MESSAGE,
 )
 from awscli.customizations.assistant.render import NOT_SHOWN_NOTE
 from awscli.customizations.assistant.turn import Turn
@@ -15,9 +21,11 @@ from awscli.testutils import BaseCLIDriverTest
 from tests.functional.assistant import (
     BaseAssistantTest,
     RawStream,
+    account_access_notice,
     components,
     error_frame,
     event,
+    lite_account_answer,
     metadata,
 )
 
@@ -40,6 +48,7 @@ class TestCommandTable(BaseCLIDriverTest):
         command_table = self.driver._get_command_table()
         self.assertIn('ask', command_table)
         self.assertNotIn(SERVICE_NAME, command_table)
+        self.assertNotIn(LITE_SERVICE_NAME, command_table)
 
 
 class TestAskRequest(BaseAskTest):
@@ -67,7 +76,8 @@ class TestAskRequest(BaseAskTest):
                 timeouts.clear()
                 rc, _, stderr = self.run_ask('q', *flags)
                 self.assertEqual(rc, 0, stderr)
-                self.assertEqual(timeouts, [expected])
+                # The probe and the question.
+                self.assertEqual(timeouts, [expected, expected])
 
     def test_request_identifies_the_cli(self):
         rc, _, _ = self.run_ask('how many buckets?')
@@ -212,3 +222,274 @@ class TestAskOutput(BaseAskTest):
         rc, stdout, _ = self.run_ask('q', '--color', 'on')
         self.assertEqual(rc, 0)
         self.assertEqual(stdout, 'ok]0;title done\n')
+
+
+class TestAskLite(BaseAskTest):
+    def test_account_access_alert_is_rendered(self):
+        self.lite_frames = components(
+            {
+                'interactionComponentId': 'account_access_required',
+                'interactionComponent': {
+                    'alert': {
+                        'type': 'WARNING',
+                        'content': [{'text': {'content': 'Access required.'}}],
+                    }
+                },
+            }
+        )
+        rc, stdout, stderr = self.run_ask('q', '--lite')
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(stdout, 'Warning: Access required.\n')
+
+    def test_account_access_notices_surround_the_answer_and_sources(self):
+        self.lite_frames = lite_account_answer()
+        rc, stdout, stderr = self.run_ask('q', '--lite')
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(
+            stdout,
+            'Access required.\n\nUse S3.\n\n'
+            'Sources:\n- S3: https://example.com/s3\n\nTry again.\n',
+        )
+
+    def test_stream_error_preserves_the_notice_and_partial_answer(self):
+        self.lite_frames = (
+            account_access_notice(
+                'account_access_required', 'Access required.'
+            )
+            + event('assistantResponseEvent', {'content': 'So far'})
+            + error_frame()
+        )
+        rc, stdout, _ = self.run_ask('q', '--lite')
+        self.assertEqual(rc, 254)
+        self.assertEqual(stdout, 'Access required.\n\nSo far\n')
+
+    def test_probe_asks_without_starting_a_conversation(self):
+        rc, _, stderr = self.run_ask('q', '--conversation-id', 'c-1')
+        self.assertEqual(rc, 0, stderr)
+        (probe,) = self.probes
+        self.assertTrue(probe['body']['dryRun'])
+        self.assertEqual(probe['body']['source'], 'AWS_CLI')
+        self.assertNotIn('conversationId', probe['body']['conversationState'])
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.lite_sent, [])
+
+    def test_probe_is_silent_even_on_a_terminal(self):
+        with mock.patch(
+            'awscli.customizations.assistant.conversation._stderr_is_a_tty',
+            return_value=True,
+        ):
+            rc, _, stderr = self.run_ask('q')
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(len(self.probes), 1)
+        self.assertNotIn(PROBE_MESSAGE, stderr)
+
+    def test_denied_probe_falls_back_to_lite(self):
+        self.probe_response = (
+            403,
+            'AccessDeniedException',
+            {'message': 'Denied q:SendMessage.'},
+        )
+        rc, stdout, stderr = self.run_ask('how do I make a bucket?')
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(stdout, 'Use the S3 console.\n')
+        self.assertIn(LITE_NOTICE, stderr)
+        self.assertNotIn('Denied q:SendMessage.', stderr)
+        self.assertNotIn('Conversation ID', stderr)
+        self.assertEqual(self.sent, [])
+        (request,) = self.lite_sent
+        self.assertEqual(
+            request['url'], 'https://global.assistant.console.api.aws/'
+        )
+        self.assertEqual(
+            request['body'],
+            {
+                'prompt': 'how do I make a bucket?',
+                'regionContext': 'us-east-1',
+            },
+        )
+        self.assertEqual(
+            request['headers']['X-Amz-Target'],
+            'AssistantService.SendMessageLite',
+        )
+
+    def test_lite_fallback_uses_the_same_explicit_endpoint_as_the_probe(self):
+        self.probe_response = (403, 'AccessDeniedException')
+        rc, _, stderr = self.run_ask(
+            'q',
+            '--region',
+            'eu-central-1',
+            '--target-region',
+            'eu-west-1',
+            '--endpoint-url',
+            'https://gk.example.com',
+        )
+        self.assertEqual(rc, 0, stderr)
+        (probe,) = self.probes
+        (request,) = self.lite_sent
+        self.assertEqual(probe['url'], 'https://gk.example.com/')
+        self.assertEqual(request['url'], probe['url'])
+        self.assertIn(
+            '/us-east-1/q/aws4_request', request['headers']['Authorization']
+        )
+        self.assertEqual(request['body']['regionContext'], 'eu-west-1')
+
+    def test_explicit_lite_uses_the_endpoint_override(self):
+        rc, _, stderr = self.run_ask(
+            'q', '--lite', '--endpoint-url', 'https://lite.example.com'
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(self.probes, [])
+        (request,) = self.lite_sent
+        self.assertEqual(request['url'], 'https://lite.example.com/')
+
+    def test_denied_probe_cannot_continue_a_conversation(self):
+        message = 'Missing Authentication Token'
+        self.probe_response = (
+            403,
+            'AccessDeniedException',
+            {'message': message},
+        )
+        rc, _, stderr = self.run_ask('q', '--conversation-id', 'c-1')
+        self.assertEqual(rc, 254)
+        self.assertIn(message, stderr)
+        self.assertIn('The conversation cannot be continued.', stderr)
+        rc, _, stderr = self.run_ask(
+            'q', '--conversation-id', 'c-1', '--cli-error-format', 'json'
+        )
+        self.assertEqual(rc, 254)
+        details = json.loads(stderr)
+        self.assertEqual(details['Code'], 'AccessDeniedException')
+        self.assertEqual(details['Message'], message)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.lite_sent, [])
+
+    def test_probe_400_is_an_error(self):
+        self.probe_response = (400, 'ValidationException')
+        rc, _, _ = self.run_ask('q')
+        self.assertEqual(rc, 254)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.lite_sent, [])
+
+    def test_probe_denial_message_is_not_shown(self):
+        message = 'The security token included in the request is expired.'
+        self.probe_response = (
+            403,
+            'AccessDeniedException',
+            {'message': message},
+        )
+        rc, stdout, stderr = self.run_ask('q')
+        self.assertEqual(rc, 0, stderr)
+        self.assertNotIn(message, stderr)
+        self.assertEqual(stderr, f'{LITE_NOTICE}\n')
+        self.assertEqual(stdout, 'Use the S3 console.\n')
+        self.assertEqual(self.sent, [])
+        self.assertEqual(len(self.lite_sent), 1)
+
+    def test_probe_requires_both_status_and_code_to_use_lite(self):
+        for status, code in (
+            (400, 'AccessDeniedException'),
+            (403, 'ExpiredTokenException'),
+        ):
+            with self.subTest(status=status, code=code):
+                self.probe_response = (
+                    status,
+                    code,
+                    {'message': 'Service detail'},
+                )
+                rc, _, stderr = self.run_ask('q', '--cli-error-format', 'json')
+                self.assertEqual(rc, 254)
+                details = json.loads(stderr)
+                self.assertEqual(details['Code'], code)
+                self.assertEqual(details['Message'], 'Service detail')
+                self.assertEqual(self.sent, [])
+                self.assertEqual(self.lite_sent, [])
+
+    def test_denied_full_turn_shows_service_message_and_offers_lite(self):
+        message = 'Missing Authentication Token'
+        self.turns = [(403, 'AccessDeniedException', {'message': message})]
+        rc, _, stderr = self.run_ask('q')
+        self.assertEqual(rc, 254)
+        self.assertIn(message, stderr)
+        self.assertIn('--lite', stderr)
+        self.assertEqual(self.lite_sent, [])
+
+    def test_other_probe_failures_try_the_full_assistant(self):
+        for status in (429, 500, 503):
+            with self.subTest(status=status):
+                self.sent.clear()
+                self.probe_response = (status, 'TransientError')
+                rc, stdout, stderr = self.run_ask('q')
+                self.assertEqual(rc, 0, stderr)
+                self.assertEqual(stdout, 'Two buckets.\n')
+                self.assertEqual(len(self.sent), 1)
+                self.assertEqual(self.lite_sent, [])
+
+    def test_lite_flag_skips_the_probe(self):
+        rc, stdout, stderr = self.run_ask('q', '--lite')
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(stdout, 'Use the S3 console.\n')
+        self.assertNotIn(LITE_NOTICE, stderr)
+        self.assertEqual(self.probes, [])
+        self.assertEqual(self.sent, [])
+        self.assertEqual(len(self.lite_sent), 1)
+
+    def test_lite_flag_cannot_continue_a_conversation(self):
+        rc, _, stderr = self.run_ask('q', '--lite', '--conversation-id', 'c')
+        self.assertEqual(rc, 252)
+        self.assertIn('--lite', stderr)
+        self.assertEqual(self.lite_sent, [])
+
+    def test_lite_prompt_limit_is_checked_before_sending(self):
+        rc, _, stderr = self.run_ask('x' * 4001, '--lite')
+        self.assertEqual(rc, 252)
+        self.assertIn('4,000 characters', stderr)
+        self.assertEqual(self.lite_sent, [])
+
+    def test_lite_passes_through_service_errors(self):
+        for status, code, message in (
+            (403, 'AccessDeniedException', 'Expired session.'),
+            (503, 'ServiceUnavailableException', 'Temporarily unavailable.'),
+            (402, 'ServiceQuotaExceededException', 'Quota reached.'),
+        ):
+            with self.subTest(code=code):
+                # botocore retries a 503, so answer every attempt.
+                self.lite_turns = [(status, code, {'message': message})] * 5
+                rc, _, stderr = self.run_ask('q', '--lite')
+                self.assertEqual(rc, 254)
+                self.assertIn(
+                    f'An error occurred ({code}) when calling the '
+                    'SendMessageLite operation',
+                    stderr,
+                )
+                self.assertTrue(
+                    stderr.rstrip().endswith(f': {message}'), stderr
+                )
+
+    def test_lite_flag_works_in_any_region(self):
+        rc, _, stderr = self.run_ask('q', '--lite', '--region', 'us-west-2')
+        self.assertEqual(rc, 0, stderr)
+        (request,) = self.lite_sent
+        self.assertEqual(request['body']['regionContext'], 'us-west-2')
+
+    def test_lite_quota_error_preserves_json_and_exit_code(self):
+        self.probe_response = (403, 'AccessDeniedException')
+        for flags in (['--lite'], []):
+            with self.subTest(flags=flags):
+                self.lite_turns = [
+                    (
+                        402,
+                        'ServiceQuotaExceededException',
+                        {'message': 'Quota reached.', 'quotaCode': 'DAILY'},
+                    )
+                ]
+                rc, stdout, stderr = self.run_ask(
+                    'q', '--cli-error-format', 'json', *flags
+                )
+                self.assertEqual(rc, 254)
+                self.assertEqual(stdout, '')
+                details = json.loads(stderr)
+                self.assertEqual(
+                    details['Code'], 'ServiceQuotaExceededException'
+                )
+                self.assertEqual(details['Message'], 'Quota reached.')
+                self.assertEqual(details['quotaCode'], 'DAILY')

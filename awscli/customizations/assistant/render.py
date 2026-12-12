@@ -20,11 +20,11 @@ SHOWN_KINDS = ('text', 'alert', 'progress')
 NOT_SHOWN_NOTE = 'This answer includes content this command cannot show.'
 
 
-def render_turn(turn):
+def render_turn(turn, include_footer=True):
     """Return ``(answer, not_shown)`` for a finished turn.
 
-    ``answer`` is the text to print. ``not_shown`` is true when a
-    component of a kind this command does not show was left out.
+    ``include_footer`` includes the sources and any closing access notice.
+    ``not_shown`` is true when an unsupported component was left out.
     """
     parts = []
     has_text = False
@@ -44,9 +44,12 @@ def render_turn(turn):
             not_shown = True
     if not has_text and turn.response_text.strip():
         parts.insert(0, turn.response_text.strip())
-    links = _render_links(turn.links)
-    if links:
-        parts.append(links)
+    notice = turn.access_notices['account_access_required'].strip()
+    if notice:
+        parts.insert(0, notice)
+    footer = render_footer(turn) if include_footer else ''
+    if footer:
+        parts.append(footer)
     answer = _CONTROL_RE.sub('', '\n\n'.join(parts))
     return (answer + '\n' if answer else ''), not_shown
 
@@ -102,14 +105,19 @@ def _render_alert(alert):
     return f'{label}: {body}'
 
 
-def _render_links(links):
+def render_footer(turn):
+    """The sources and closing account-access notice, in display order."""
     lines = []
-    for link in links:
+    for link in turn.links:
         title = link.get('title') or link.get('url', '')
         url = link.get('url', '')
         if not url:
             continue
         lines.append(f'- {title}: {url}' if title != url else f'- {url}')
-    if not lines:
-        return ''
-    return 'Sources:\n' + '\n'.join(lines)
+    parts = []
+    if lines:
+        parts.append('Sources:\n' + '\n'.join(lines))
+    notice = turn.access_notices['account_access_try_again'].strip()
+    if notice:
+        parts.append(notice)
+    return _CONTROL_RE.sub('', '\n\n'.join(parts))

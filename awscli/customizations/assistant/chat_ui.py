@@ -45,6 +45,7 @@ from awscli.customizations.assistant.render import (
     NOT_SHOWN_NOTE,
     active_step_index,
     progress_steps,
+    render_footer,
     render_turn,
 )
 from awscli.customizations.assistant.turn import Turn
@@ -117,6 +118,7 @@ MARKDOWN_STYLES = {
     styles.MUTED: 'fg:ansibrightblack',
 }
 _EXIT = object()
+LITE_LABEL = 'AWS documentation only'
 
 LOG = logging.getLogger(__name__)
 
@@ -129,11 +131,10 @@ class TurnRun:
     ``on_done(run, snapshot, error)`` at the end.
     """
 
-    def __init__(self, client, question, target_region, conversation_id):
-        self._client = client
-        self._question = question
-        self._target_region = target_region
-        self._conversation_id = conversation_id
+    def __init__(self, send, question):
+        # ``send(question)`` makes the request and returns the stream.
+        self._send = send
+        self.question = question
         self._stream_lock = threading.Lock()
         self._stream = None
         self._cancelled = False
@@ -168,11 +169,7 @@ class TurnRun:
         turn = Turn()
         error = None
         try:
-            stream = self._client.send_message(
-                self._question,
-                self._target_region,
-                conversation_id=self._conversation_id,
-            )
+            stream = self._send(self.question)
             with self._stream_lock:
                 self._stream = stream
                 cancelled = self._cancelled
@@ -190,7 +187,7 @@ class TurnRun:
             # it forever. The error is shown, not raised, so log the
             # traceback for --debug.
             LOG.debug('The turn failed', exc_info=True)
-            error = str(e) or type(e).__name__
+            error = e
         if not self._cancelled:
             post(on_done, self, Snapshot.of(turn), error)
 
@@ -205,24 +202,32 @@ class Snapshot:
         steps=(),
         conversation_id=None,
         total_time=None,
+        reply='',
+        footer='',
     ):
         self.answer = answer
+        # Show sources and the closing notice when the turn finishes.
+        self.footer = footer
         self.not_shown = not_shown
         self.steps = steps
         # The step the status line names, left out of the live list.
         self.active = active_step_index(steps)
         self.conversation_id = conversation_id
         self.total_time = total_time
+        # The assistant's own text, for a conversation the client holds.
+        self.reply = reply
 
     @classmethod
     def of(cls, turn):
-        answer, not_shown = render_turn(turn)
+        answer, not_shown = render_turn(turn, include_footer=False)
         return cls(
             answer=answer,
             not_shown=not_shown,
             steps=tuple(progress_steps(turn)),
             conversation_id=turn.conversation_id,
             total_time=turn.total_time,
+            reply=turn.response_text,
+            footer=render_footer(turn),
         )
 
     @property
@@ -231,13 +236,9 @@ class Snapshot:
 
 
 class ChatUI:
-    def __init__(
-        self, client, target_region, conversation_id=None, use_color=True
-    ):
+    def __init__(self, conversation, use_color=True):
         self._use_color = use_color
-        self._client = client
-        self._target_region = target_region
-        self.conversation_id = conversation_id
+        self._conversation = conversation
         self._pending = []
         self._current = None
         self._snapshot = Snapshot()
@@ -255,6 +256,10 @@ class ChatUI:
 
     def run(self):
         self._app.run()
+
+    @property
+    def conversation_id(self):
+        return self._conversation.conversation_id
 
     # Layout
 
@@ -388,7 +393,12 @@ class ChatUI:
 
     def _toolbar_info(self):
         room = self._app.output.get_size().columns - len(HINT) - 2
-        return toolbar_info(self.conversation_id, self._last_timing, room)
+        return toolbar_info(
+            self.conversation_id,
+            self._last_timing,
+            room,
+            lite=self._conversation.lite,
+        )
 
     def _status_text(self):
         elapsed = time.monotonic() - self._turn_started
@@ -463,9 +473,7 @@ class ChatUI:
         self._snapshot = Snapshot()
         self._turn_started = time.monotonic()
         self._text_grew_at = None
-        self._current = TurnRun(
-            self._client, question, self._target_region, self.conversation_id
-        )
+        self._current = TurnRun(self._conversation.send, question)
         self._current.start(self._post, self._on_update, self._on_done)
 
     def _post(self, callback, *args):
@@ -483,7 +491,8 @@ class ChatUI:
         if run is not self._current:
             return
         self._snapshot = snapshot
-        self._finish(error)
+        message = None if error is None else str(error) or type(error).__name__
+        self._finish(message)
 
     def _cancel_current(self):
         self._current.cancel()
@@ -491,8 +500,12 @@ class ChatUI:
 
     def _finish(self, message):
         snapshot = self._snapshot
-        if snapshot.conversation_id:
-            self.conversation_id = snapshot.conversation_id
+        self._conversation.record(
+            self._current.question,
+            snapshot.conversation_id,
+            snapshot.reply,
+            failed=bool(message),
+        )
         if snapshot.total_time is not None:
             self._last_timing = f'took {snapshot.total_time:.1f}s'
         notes = []
@@ -500,11 +513,14 @@ class ChatUI:
             notes.append(NOT_SHOWN_NOTE)
         if message:
             notes.append(message)
+        answer = '\n\n'.join(
+            p for p in (snapshot.answer.strip(), snapshot.footer) if p
+        )
         parts = [
             p
             for p in (
                 _checklist(snapshot.steps, self._use_color),
-                render(snapshot.answer, color=self._use_color),
+                render(answer, color=self._use_color),
             )
             if p
         ]
@@ -524,14 +540,19 @@ class ChatUI:
         run_in_terminal(write)
 
 
-def toolbar_info(conversation_id, timing, room):
+def toolbar_info(conversation_id, timing, room, lite=False):
     """The right side of the toolbar: as much as fits in ``room`` columns.
 
     The timing goes first when space runs short, then the label, so the
-    conversation id, which is needed to resume, is the last to go.
+    conversation id, which is needed to resume, is the last to go. A
+    documentation-only conversation has no id, and says so instead.
     """
     candidates = []
-    if conversation_id:
+    if lite:
+        if timing:
+            candidates.append(f'{LITE_LABEL}  {timing}')
+        candidates.append(LITE_LABEL)
+    elif conversation_id:
         if timing:
             candidates.append(f'conversation {conversation_id}  {timing}')
         candidates.append(f'conversation {conversation_id}')

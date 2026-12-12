@@ -14,9 +14,13 @@ import colorama
 
 from awscli.customizations.assistant.client import (
     SUPPORTED_REGIONS,
-    AssistantClient,
-    resolve_assistant_region,
     resolve_target_region,
+)
+from awscli.customizations.assistant.conversation import (
+    LITE_ARGUMENT,
+    LITE_DESCRIPTION,
+    open_conversation,
+    uses_text_error_format,
 )
 from awscli.customizations.assistant.markdown import render
 from awscli.customizations.assistant.render import (
@@ -53,9 +57,10 @@ class AskCommand(BasicCommand):
         'with no Region configured, it runs in us-east-1. It looks at '
         'resources in ``--target-region``, which defaults to the Region '
         'it runs in.\n\n'
-        'The answer is printed when it is complete. The conversation id '
-        'is printed on standard error; pass it to ``--conversation-id`` '
-        'to ask a follow-up question.\n\n'
+        f'{LITE_DESCRIPTION}\n\n'
+        'The answer is printed when it is complete. For full assistant '
+        'conversations, the CLI prints the conversation id on standard '
+        'error. Pass it to ``--conversation-id`` to ask a follow-up.\n\n'
         'The answer is written in Markdown. In a terminal it is formatted '
         'for display; when output is redirected or piped, the Markdown is '
         'printed unchanged. ``--color off`` formats it without color, and '
@@ -63,7 +68,7 @@ class AskCommand(BasicCommand):
     )
     SYNOPSIS = (
         'aws ask <question> [--conversation-id <value>] '
-        '[--target-region <value>]'
+        '[--target-region <value>] [--lite]'
     )
     EXAMPLES = (
         'Ask about your account::\n\n'
@@ -100,24 +105,31 @@ class AskCommand(BasicCommand):
                 'assistant runs in.'
             ),
         },
+        LITE_ARGUMENT,
     ]
 
     def _run_main(self, parsed_args, parsed_globals):
         question = parsed_args.question
         if not question.strip():
             raise ParamValidationError('The question must not be empty.')
-        region = resolve_assistant_region(self._session, parsed_globals)
         target_region = resolve_target_region(
             self._session, parsed_args.target_region
         )
 
-        client = AssistantClient(self._session, parsed_globals, region)
-        turn = Turn()
-        stream = client.send_message(
-            question,
+        conversation = open_conversation(
+            self._session,
+            parsed_globals,
             target_region,
-            conversation_id=parsed_args.conversation_id,
+            parsed_args.conversation_id,
+            parsed_args.lite,
         )
+        notice = conversation.notice
+        # Keep structured stderr parseable if the Lite request fails.
+        if notice and uses_text_error_format(self._session, parsed_globals):
+            uni_print(f'{notice}\n', sys.stderr)
+            notice = None
+        turn = Turn()
+        stream = conversation.send(question)
         try:
             for event in stream:
                 turn.add_event(event)
@@ -128,6 +140,8 @@ class AskCommand(BasicCommand):
             # urllib3's exception rather than botocore's
             self._print_turn(turn, parsed_globals)
             raise
+        if notice:
+            uni_print(f'{notice}\n', sys.stderr)
         self._print_turn(turn, parsed_globals)
         return 0
 

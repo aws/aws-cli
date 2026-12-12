@@ -20,9 +20,13 @@ class Turn:
         self.conversation_id = None
         self.utterance_id = None
         # The answer as plain Markdown deltas, used when no component text
-        # was sent.
+        # was sent for the answer itself.
         self.response_text = ''
         self.links = []
+        self.access_notices = {
+            'account_access_required': '',
+            'account_access_try_again': '',
+        }
         # Components by id, in the order each id was first seen. A later
         # entry with a seen id replaces that component in place.
         self._components = {}
@@ -74,8 +78,16 @@ class Turn:
                 # a key of its own.
                 component_id = object()
             component = entry.get('interactionComponent', {})
-            if (component.get('text') or {}).get('content'):
+            text = (component.get('text') or {}).get('content') or ''
+            if text:
                 self._text_arrived()
+            if component_id in self.access_notices:
+                self.access_notices[component_id] = text
+                # Text notices surround the answer. An alert with the same
+                # id goes through the regular component renderer.
+                if 'text' in component:
+                    self._components.pop(component_id, None)
+                    continue
             self._components[component_id] = component
 
     def _on_supplementaryWebLinksEvent(self, data):

@@ -3,12 +3,15 @@
 import pytest
 
 from awscli.customizations.assistant.chat_ui import (
+    LITE_LABEL,
+    Snapshot,
     _checklist,
     _markdown_fragments,
     _to_rows,
     status_note,
     toolbar_info,
 )
+from awscli.customizations.assistant.turn import Turn
 
 
 def test_rows_wrap_at_the_width_and_count_wide_characters():
@@ -75,3 +78,26 @@ def test_checklist_colours_each_glyph():
 )
 def test_toolbar_info_drops_what_does_not_fit(room, expected):
     assert toolbar_info('c-42', 'took 3.0s', room) == expected
+
+
+def test_toolbar_info_names_a_documentation_only_conversation():
+    assert toolbar_info(None, 'took 3.0s', 80, lite=True) == (
+        f'{LITE_LABEL}  took 3.0s'
+    )
+    assert toolbar_info(None, 'took 3.0s', len(LITE_LABEL), lite=True) == (
+        LITE_LABEL
+    )
+
+
+def test_snapshot_keeps_sources_and_the_closing_notice_out_of_the_live_answer():
+    turn = Turn()
+    turn.access_notices['account_access_required'] = 'Access required.'
+    turn.response_text = 'Use S3.'
+    turn.links = [{'title': 'S3', 'url': 'https://example.com/s3'}]
+    turn.access_notices['account_access_try_again'] = 'Try again.'
+    snapshot = Snapshot.of(turn)
+    assert snapshot.answer == 'Access required.\n\nUse S3.\n'
+    assert (
+        snapshot.footer
+        == 'Sources:\n- S3: https://example.com/s3\n\nTry again.'
+    )

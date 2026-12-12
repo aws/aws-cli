@@ -1,0 +1,63 @@
+{
+    "version": "1.0",
+    "testCases": [
+        {
+            "documentation": "No override: the production global endpoint",
+            "params": {},
+            "expect": {
+                "endpoint": {
+                    "url": "https://global.assistant.console.api.aws",
+                    "properties": {
+                        "authSchemes": [
+                            {
+                                "name": "sigv4",
+                                "signingName": "q",
+                                "signingRegion": "us-east-1"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "documentation": "Beta override",
+            "params": {
+                "Endpoint": "https://global.beta.assistant.console.api.aws"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://global.beta.assistant.console.api.aws",
+                    "properties": {
+                        "authSchemes": [
+                            {
+                                "name": "sigv4",
+                                "signingName": "q",
+                                "signingRegion": "us-east-1"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "documentation": "Gamma override",
+            "params": {
+                "Endpoint": "https://global.gamma.assistant.console.api.aws"
+            },
+            "expect": {
+                "endpoint": {
+                    "url": "https://global.gamma.assistant.console.api.aws",
+                    "properties": {
+                        "authSchemes": [
+                            {
+                                "name": "sigv4",
+                                "signingName": "q",
+                                "signingRegion": "us-east-1"
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+    ]
+}

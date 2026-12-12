@@ -991,9 +991,10 @@ MAIN_COMMAND_TABLE_OPS: list[
         'awscli.customizations.amplifygen3.amplify_command',
         'AmplifyCommand',
     ),
-    # The model only backs ``aws ask`` and ``aws chat``; it is not a public
-    # service command.
+    # The models only back ``aws ask`` and ``aws chat``; they are not public
+    # service commands.
     (CommandTableOp.REMOVE, 'qdeveloperstreaming'),
+    (CommandTableOp.REMOVE, 'qlite'),
     (
         CommandTableOp.ADD,
         'ask',

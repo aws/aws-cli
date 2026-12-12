@@ -1,5 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
+import contextlib
+import json
 import threading
 from unittest import mock
 
@@ -10,12 +12,17 @@ from prompt_toolkit.output import ColorDepth, DummyOutput
 
 from awscli.customizations.assistant.chat import WELCOME
 from awscli.customizations.assistant.chat_ui import CANCELLED
+from awscli.customizations.assistant.conversation import (
+    LITE_NOTICE,
+    PROBE_MESSAGE,
+)
 from tests.functional.assistant import (
     BaseAssistantTest,
     RawStream,
     components,
     error_frame,
     event,
+    lite_account_answer,
     metadata,
 )
 
@@ -72,8 +79,12 @@ class ChatOutput(DummyOutput):
 
 
 class BaseChatTest(BaseAssistantTest):
-    def run_chat(self, typed, *args, tty=True, then=None, output=None):
+    def run_chat(
+        self, typed, *args, tty=True, stderr_tty=None, then=None, output=None
+    ):
         """Run ``aws chat``, typing ``typed`` at the prompt.
+
+        ``stderr_tty`` defaults to ``tty``.
 
         ``then(pipe_input)``, if given, runs in a thread to type more.
         """
@@ -84,7 +95,17 @@ class BaseChatTest(BaseAssistantTest):
             )
             for name in ('is_stdin_a_tty', 'is_a_tty')
         ]
-        with create_pipe_input() as pipe_input, tty_patches[0], tty_patches[1]:
+        tty_patches.append(
+            mock.patch(
+                'awscli.customizations.assistant.conversation'
+                '._stderr_is_a_tty',
+                return_value=tty if stderr_tty is None else stderr_tty,
+            )
+        )
+        with contextlib.ExitStack() as stack:
+            for patch in tty_patches:
+                stack.enter_context(patch)
+            pipe_input = stack.enter_context(create_pipe_input())
             # Closing the input ends the chat, so a stuck test fails.
             guard = threading.Timer(TIMEOUT, pipe_input.close)
             guard.start()
@@ -164,6 +185,51 @@ class TestChat(BaseChatTest):
                     stdout,
                     f'> one\n{glyph} s3 ListBuckets\n\n{two} buckets.\n\n',
                 )
+
+    def test_access_check_is_shown_then_erased(self):
+        rc, _, stderr = self.run_chat('one\rexit\r')
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(len(self.probes), 1)
+        erase = f'\r{" " * len(PROBE_MESSAGE)}\r'
+        self.assertTrue(
+            stderr.startswith(PROBE_MESSAGE + erase + WELCOME), stderr
+        )
+
+    def test_probe_failure_preserves_structured_stderr(self):
+        self.probe_response = (
+            400,
+            'ValidationException',
+            {'message': 'Request rejected.'},
+        )
+        self.environ['AWS_CLI_ERROR_FORMAT'] = 'json'
+        # A program reading stderr means stderr isn't a terminal.
+        rc, _, stderr = self.run_chat('exit\r', stderr_tty=False)
+        self.assertEqual(rc, 254)
+        details = json.loads(stderr)
+        self.assertEqual(details['Code'], 'ValidationException')
+        self.assertEqual(details['Message'], 'Request rejected.')
+
+    def test_sources_follow_the_answer(self):
+        # The links can arrive before the text has finished.
+        self.frames = (
+            metadata()
+            + event('assistantResponseEvent', {'content': 'Use '})
+            + event(
+                'supplementaryWebLinksEvent',
+                {
+                    'supplementaryWebLinks': [
+                        {'title': 'S3', 'url': 'https://example.com/s3'}
+                    ]
+                },
+            )
+            + event('assistantResponseEvent', {'content': 'S3.'})
+        )
+        rc, stdout, stderr = self.run_chat('one\rexit\r', '--color', 'off')
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(
+            stdout,
+            '> one\nUse S3.\n\nSources:\n• S3: https://example.com/s3\n\n',
+        )
 
     def test_conversation_id_picks_up_a_conversation(self):
         self.run_chat('one\rexit\r', '--conversation-id', 'c-7')
@@ -301,3 +367,96 @@ class TestChat(BaseChatTest):
         self.assertEqual(rc, 252)
         self.assertIn('aws ask', stderr)
         self.assertEqual(self.sent, [])
+
+
+class TestChatLite(BaseChatTest):
+    def test_denied_probe_shows_a_notice_before_the_chat_prompt(self):
+        self.session.full_config['profiles']['sso-read'] = {}
+        self.session.set_credentials('testing', 'testing')
+        message = 'User is not authorized to perform: q:SendMessage'
+        self.probe_response = (
+            403,
+            'AccessDeniedException',
+            {'message': message},
+        )
+        rc, stdout, stderr = self.run_chat('exit\r', '--profile', 'sso-read')
+        self.assertEqual(rc, 0, stderr)
+        self.assertTrue(stderr.endswith(f'{LITE_NOTICE}\n{WELCOME}\n'), stderr)
+        self.assertNotIn(message, stdout + stderr)
+        self.assertNotIn('An error occurred', stderr)
+
+    def test_full_turn_denial_suggests_lite_and_keeps_the_prompt_open(self):
+        self.turns = [
+            (
+                403,
+                'AccessDeniedException',
+                {'message': 'Denied q:StartConversation.'},
+            ),
+            answer('Second.'),
+        ]
+        rc, stdout, stderr = self.run_chat('one\rtwo\rexit\r')
+        self.assertEqual(rc, 0, stderr)
+        self.assertIn('Denied q:StartConversation.', stderr)
+        self.assertIn('--lite', stderr)
+        self.assertIn('Second.', stdout)
+        self.assertEqual(self.lite_sent, [])
+
+    def test_account_access_notices_surround_the_answer_and_sources(self):
+        self.lite_frames = lite_account_answer()
+        rc, stdout, stderr = self.run_chat(
+            'one\rexit\r', '--lite', '--color', 'off'
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(
+            stdout,
+            '> one\nAccess required.\n\nUse S3.\n\n'
+            'Sources:\n• S3: https://example.com/s3\n\nTry again.\n\n',
+        )
+
+    def test_lite_chat_holds_the_conversation_in_memory(self):
+        message = 'Missing Authentication Token'
+        self.probe_response = (
+            403,
+            'AccessDeniedException',
+            {'message': message},
+        )
+        self.lite_turns = [
+            event('assistantResponseEvent', {'content': 'Use S3.${ref:1}'}),
+            error_frame(),
+            event('assistantResponseEvent', {'content': 'Yes.'}),
+        ]
+        rc, stdout, stderr = self.run_chat('one\rtwo\rthree\rexit\r')
+        self.assertEqual(rc, 0, stderr)
+        self.assertNotIn(message, stderr)
+        self.assertIn(LITE_NOTICE, stderr)
+        self.assertNotIn('Resume', stderr)
+        self.assertEqual(self.sent, [])
+        histories = [
+            r['body'].get('conversationHistory') for r in self.lite_sent
+        ]
+        first_turn = [
+            {'role': 'user', 'content': 'one'},
+            {'role': 'assistant', 'content': 'Use S3.'},
+        ]
+        # The failed second turn is left out of the third's history.
+        self.assertEqual(histories, [None, first_turn, first_turn])
+
+    def test_lite_flag_skips_the_probe(self):
+        rc, stdout, stderr = self.run_chat('one\rexit\r', '--lite')
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(self.probes, [])
+        self.assertNotIn(LITE_NOTICE, stderr)
+        self.assertNotIn(PROBE_MESSAGE, stderr)
+        self.assertEqual(stdout, '> one\nUse the S3 console.\n\n')
+
+    def test_lite_unavailable_fails_each_turn(self):
+        self.environ['AWS_MAX_ATTEMPTS'] = '1'
+        self.lite_turns = [
+            (503, 'ServiceUnavailableException', {'message': 'Lite is off.'})
+        ] * 2
+        rc, stdout, stderr = self.run_chat('one\rtwo\rexit\r', '--lite')
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(stderr.count('Lite is off.'), 2)
+        self.assertEqual(
+            [r['body']['prompt'] for r in self.lite_sent], ['one', 'two']
+        )

@@ -8,9 +8,13 @@ from botocore.exceptions import NoCredentialsError
 from awscli.compat import compat_shell_quote
 from awscli.customizations.assistant.client import (
     SUPPORTED_REGIONS,
-    AssistantClient,
-    resolve_assistant_region,
     resolve_target_region,
+)
+from awscli.customizations.assistant.conversation import (
+    LITE_ARGUMENT,
+    LITE_DESCRIPTION,
+    LITE_NOTICE,
+    open_conversation,
 )
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
@@ -43,13 +47,17 @@ class ChatCommand(BasicCommand):
         'with no Region configured, it runs in us-east-1. It looks at '
         'resources in ``--target-region``, which defaults to the Region '
         'it runs in.\n\n'
+        f'{LITE_DESCRIPTION}\n\n'
         'Each answer is shown as it arrives, and each question builds on '
         'the earlier ones. Press Ctrl+C to stop an answer, and type '
-        '``exit`` or press Ctrl+D to quit. On quitting, the command to '
-        'resume the conversation is printed on standard error. To ask a '
-        'single question from a script, use ``aws ask``.'
+        '``exit`` or press Ctrl+D to quit. When you leave a full assistant '
+        'conversation, the CLI prints a resume command on standard error. '
+        'To ask a single question from a script, use ``aws ask``.'
     )
-    SYNOPSIS = 'aws chat [--conversation-id <value>] [--target-region <value>]'
+    SYNOPSIS = (
+        'aws chat [--conversation-id <value>] [--target-region <value>] '
+        '[--lite]'
+    )
     EXAMPLES = (
         'Start a conversation::\n\n'
         '    $ aws chat\n\n'
@@ -78,6 +86,7 @@ class ChatCommand(BasicCommand):
                 'assistant runs in.'
             ),
         },
+        LITE_ARGUMENT,
     ]
 
     def _run_main(self, parsed_args, parsed_globals):
@@ -86,25 +95,31 @@ class ChatCommand(BasicCommand):
                 'aws chat needs an interactive terminal. To ask a single '
                 'question, use aws ask.'
             )
-        region = resolve_assistant_region(self._session, parsed_globals)
         target_region = resolve_target_region(
             self._session, parsed_args.target_region
         )
-        client = AssistantClient(self._session, parsed_globals, region)
         # Resolve credentials eagerly in case we need to MFA prompt
         if parsed_globals.sign_request:
             self._resolve_credentials()
+        conversation = open_conversation(
+            self._session,
+            parsed_globals,
+            target_region,
+            parsed_args.conversation_id,
+            parsed_args.lite,
+            show_probe=True,
+        )
 
         # Imported here since prompt_toolkit is heavy
         from awscli.customizations.assistant.chat_ui import ChatUI
 
         ui = ChatUI(
-            client,
-            target_region,
-            parsed_args.conversation_id,
+            conversation,
             # Chat requires a terminal, so --color auto enables color here.
             use_color=parsed_globals.color != 'off',
         )
+        if conversation.lite and not parsed_args.lite:
+            uni_print(f'{LITE_NOTICE}\n', sys.stderr)
         uni_print(f'{WELCOME}\n', sys.stderr)
         ui.run()
         if ui.conversation_id:

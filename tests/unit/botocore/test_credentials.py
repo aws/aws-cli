@@ -15,7 +15,10 @@ import logging
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
+import threading
+import time
 from datetime import datetime, timedelta
 
 import botocore.exceptions
@@ -3568,6 +3571,53 @@ class TestJSONCache(unittest.TestCase):
         custom_cache['test'] = {'bar': object()}
         self.assertEqual(custom_cache['test'], {'bar': 'custom foo'})
 
+    def test_atomic_write_and_failure_preserve_cache(self):
+        self.cache['mykey'] = {'foo': 'bar'}
+        with mock.patch('os.fsync', side_effect=OSError('disk error')):
+            with self.assertRaises(OSError):
+                self.cache['mykey'] = {'baz': 'newvalue'}
+        self.assertEqual(self.cache['mykey'], {'foo': 'bar'})
+        self.assertEqual(os.listdir(self.tempdir), ['mykey.json'])
+
+        self.cache['mykey'] = {'baz': 'qux'}
+        self.assertEqual(self.cache['mykey'], {'baz': 'qux'})
+        self.assertEqual(os.listdir(self.tempdir), ['mykey.json'])
+
+    @skip_if_windows('Cannot replace a file that is open on Windows.')
+    def test_write_does_not_corrupt_open_reader(self):
+        self.cache['mykey'] = {'foo': 'bar'}
+        with open(os.path.join(self.tempdir, 'mykey.json')) as reader:
+            self.cache['mykey'] = {'baz': 'qux'}
+            self.assertEqual(json.load(reader), {'foo': 'bar'})
+        self.assertEqual(self.cache['mykey'], {'baz': 'qux'})
+
+    def test_unreadable_cache_file_raises_key_error(self):
+        with open(os.path.join(self.tempdir, 'mykey.json'), 'wb') as f:
+            f.write(b'\x00' * 16)
+        with self.assertRaises(KeyError):
+            self.cache['mykey']
+
+    def test_write_retries_permission_error_on_windows(self):
+        real_replace = os.replace
+        attempts = 0
+
+        def flaky_replace(src, dst):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise PermissionError('sharing violation')
+            return real_replace(src, dst)
+
+        with (
+            mock.patch('botocore.utils.sys.platform', 'win32'),
+            mock.patch('botocore.utils.os.replace', side_effect=flaky_replace),
+        ):
+            self.cache['mykey'] = {'foo': 'bar'}
+
+        self.assertEqual(attempts, 2)
+        self.assertEqual(self.cache['mykey'], {'foo': 'bar'})
+        self.assertEqual(os.listdir(self.tempdir), ['mykey.json'])
+
 
 class TestRefreshLogic(unittest.TestCase):
     def test_mandatory_refresh_needed(self):
@@ -4947,3 +4997,143 @@ def test_login_refresh_without_sign_in_region(extra):
 
     client_creator.assert_called_once_with('signin', config=mock.ANY)
     assert 'region_name' not in client_creator.call_args.kwargs
+
+
+_LOGIN_SESSION = 'arn:aws:sts::123456789012:assumed-role/Admin/user'
+
+
+def _login_loader(tmp_path):
+    return botocore.utils.LoginCredentialsLoader(
+        credentials.JSONFileCache(str(tmp_path / 'login-cache'))
+    )
+
+
+def _cached_login_token(
+    akid='old-akid', refresh='refresh-1', expires='2025-11-19T00:02:00Z'
+):
+    tok = _expired_login_token(refreshToken=refresh)
+    tok['accessToken'].update({'accessKeyId': akid, 'expiresAt': expires})
+    return tok
+
+
+def test_login_refresh_when_token_missing_raises_load_error():
+    token_loader = mock.Mock()
+    token_loader.load_token.return_value = None
+    fetcher = credentials.LoginCredentialFetcher(
+        'test-session', token_loader, mock.Mock()
+    )
+    with pytest.raises(botocore.exceptions.LoginTokenLoadError):
+        fetcher.refresh_credentials()
+
+
+def test_login_refresh_serializes_concurrent_threads_and_reuses_token(
+    tmp_path,
+):
+    loader = _login_loader(tmp_path)
+    loader.save_token(_LOGIN_SESSION, _cached_login_token())
+    frozen_now = datetime(2025, 11, 19, 0, 0, 0, tzinfo=tzutc())
+    call_count, lock, barrier = 0, threading.Lock(), threading.Barrier(2)
+    results, errors = [], []
+
+    def create_client(*_args, **_kwargs):
+        client = mock.Mock()
+        client.exceptions.AccessDeniedException = ClientError
+
+        def refresh_call(**_kw):
+            nonlocal call_count
+            with lock:
+                call_count += 1
+            time.sleep(0.05)
+            return {
+                'tokenOutput': {
+                    'accessToken': {
+                        'accessKeyId': 'fresh-akid',
+                        'secretAccessKey': 's',
+                        'sessionToken': 't',
+                    },
+                    'refreshToken': 'refresh-2',
+                    'expiresIn': 900,
+                }
+            }
+
+        client.create_o_auth2_token.side_effect = refresh_call
+        return client
+
+    def worker():
+        try:
+            fetcher = credentials.LoginCredentialFetcher(
+                _LOGIN_SESSION,
+                _login_loader(tmp_path),
+                create_client,
+                lambda: frozen_now,
+            )
+            barrier.wait(timeout=5)
+            results.append(fetcher.refresh_credentials())
+        except Exception as e:  # pragma: no cover
+            errors.append(e)
+
+    threads = [threading.Thread(target=worker) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+
+    assert not errors and call_count == 1 and len(results) == 2
+    assert all(r['access_key'] == 'fresh-akid' for r in results)
+    saved = _login_loader(tmp_path).load_token(_LOGIN_SESSION)
+    assert (
+        saved['refreshToken'] == 'refresh-2'
+        and saved['accessToken']['accessKeyId'] == 'fresh-akid'
+    )
+
+
+def test_login_refresh_lock_waits_for_other_process_and_reuses_token(tmp_path):
+    cache_dir = str(tmp_path / 'login-cache')
+    loader = _login_loader(tmp_path)
+    loader.save_token(_LOGIN_SESSION, _cached_login_token())
+    child_code = (
+        'import datetime, json; from dateutil.tz import tzutc; '
+        'from awscli.botocore import credentials, utils\n'
+        f'loader = utils.LoginCredentialsLoader(utils.JSONFileCache({cache_dir!r}))\n'
+        'def fail(*a, **k): raise AssertionError("stale process should reuse cached refresh")\n'
+        f'f = credentials.LoginCredentialFetcher({_LOGIN_SESSION!r}, loader, fail, '
+        'lambda: datetime.datetime(2025, 11, 19, 0, 0, 0, tzinfo=tzutc()))\n'
+        'print(json.dumps(f.refresh_credentials()))\n'
+    )
+
+    with botocore.utils.login_refresh_lock(loader, _LOGIN_SESSION):
+        proc = subprocess.Popen(
+            [sys.executable, '-c', child_code],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        time.sleep(0.2)
+        assert proc.poll() is None
+        loader.save_token(
+            _LOGIN_SESSION,
+            _cached_login_token(
+                'child-akid', 'refresh-2', '2025-11-19T00:15:00Z'
+            ),
+        )
+
+    stdout, stderr = proc.communicate(timeout=15)
+    assert proc.returncode == 0, stderr
+    assert json.loads(stdout)['access_key'] == 'child-akid'
+
+
+def test_login_refresh_lock_timeout_raises_load_error(tmp_path):
+    fetcher = credentials.LoginCredentialFetcher(
+        _LOGIN_SESSION, _login_loader(tmp_path), mock.Mock()
+    )
+    with (
+        mock.patch('botocore.utils._LOGIN_LOCK_TIMEOUT', 0.1),
+        mock.patch(
+            'botocore.utils._try_lock_file', side_effect=OSError('locked')
+        ),
+        pytest.raises(
+            botocore.exceptions.LoginTokenLoadError,
+            match='Unable to acquire login refresh lock',
+        ),
+    ):
+        fetcher.refresh_credentials()

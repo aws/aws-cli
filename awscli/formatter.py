@@ -232,50 +232,68 @@ class TableFormatter(FullyBufferedFormatter):
                 # error about a closed pipe which we can safely ignore.
                 pass
 
-    def _build_table(self, title, current, indent_level=0):
-     if not current:
-         return False
-
-     if title is not None:
-         self.table.new_section(title, indent_level=indent_level)
-
-     if isinstance(current, list):
-         if all(isinstance(item, dict) for item in current):
-             self._build_sub_table_from_list(
-                 current, indent_level, title
-             )
-         else:
-             for item in current:
-                 if self._scalar_type(item):
-                     self.table.new_section(
-                         title, indent_level=indent_level
-                     )
-                     self.table.add_row([item])
- 
-                 elif isinstance(item, list) and all(
-                     self._scalar_type(el) for el in item
-                 ):
-                     self.table.new_section(
-                         title, indent_level=indent_level
-                     )
-                     self.table.add_row(item)
- 
-                 else:
-                     self.table.new_section(
-                         title, indent_level=indent_level
-                     )
-                     self._build_table(
-                         title=None,
-                         current=item,
-                         indent_level=indent_level,
-                     )
-
-     if isinstance(current, dict):
-         self._build_sub_table_from_dict(current, indent_level)
-
-     return True
     
+    
+    def _build_table(self, title, current, indent_level=0):
+        if not current:
+            return False
 
+        if title is not None:
+            self.table.new_section(title, indent_level=indent_level)
+
+        if isinstance(current, list):
+            index = 0
+            previous_was_dict = None
+
+            while index < len(current):
+                item = current[index]
+                is_dict = isinstance(item, dict)
+
+                if previous_was_dict is not None and is_dict != previous_was_dict:
+                    self.table.new_section(title, indent_level=indent_level)
+    
+                if is_dict:
+                    end = index + 1
+                    while (
+                        end < len(current)
+                        and isinstance(current[end], dict)
+                    ):
+                        end += 1
+
+                    self._build_sub_table_from_list(
+                        current[index:end], indent_level, title
+                    )
+                    index = end
+                    previous_was_dict = True
+
+                elif self._scalar_type(item):
+                    self.table.add_row([item])
+                    index += 1
+                    previous_was_dict = False
+
+                elif isinstance(item, list) and all(
+                    self._scalar_type(el) for el in item
+                ):
+                    self.table.add_row(item)
+                    index += 1
+                    previous_was_dict = False
+
+                else:
+                    self._build_table(
+                        title=None,
+                        current=item,
+                        indent_level=indent_level,
+                    )
+                    index += 1
+                    previous_was_dict = None
+
+        elif isinstance(current, dict):
+             self._build_sub_table_from_dict(current, indent_level)
+
+        return True
+
+
+    
     def _build_sub_table_from_dict(self, current, indent_level):
         # Render a single row section with keys as header
         # and the row as the values, unless the value
@@ -415,3 +433,4 @@ def get_formatter(format_type, args):
         raise ValueError("Unknown output type: %s" % format_type)
     format_type_cls = CLI_OUTPUT_FORMATS[format_type]
     return format_type_cls(args)
+

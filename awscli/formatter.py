@@ -233,27 +233,48 @@ class TableFormatter(FullyBufferedFormatter):
                 pass
 
     def _build_table(self, title, current, indent_level=0):
-        if not current:
-            return False
-        if title is not None:
-            self.table.new_section(title, indent_level=indent_level)
-        if isinstance(current, list):
-            if isinstance(current[0], dict):
-                self._build_sub_table_from_list(current, indent_level, title)
-            else:
-                for item in current:
-                    if self._scalar_type(item):
-                        self.table.add_row([item])
-                    elif all(self._scalar_type(el) for el in item):
-                        self.table.add_row(item)
-                    else:
-                        self._build_table(title=None, current=item)
-        if isinstance(current, dict):
-            # Render a single row section with keys as header
-            # and the row as the values, unless the value
-            # is a list.
-            self._build_sub_table_from_dict(current, indent_level)
-        return True
+     if not current:
+         return False
+
+     if title is not None:
+         self.table.new_section(title, indent_level=indent_level)
+
+     if isinstance(current, list):
+         if all(isinstance(item, dict) for item in current):
+             self._build_sub_table_from_list(
+                 current, indent_level, title
+             )
+         else:
+             for item in current:
+                 if self._scalar_type(item):
+                     self.table.new_section(
+                         title, indent_level=indent_level
+                     )
+                     self.table.add_row([item])
+ 
+                 elif isinstance(item, list) and all(
+                     self._scalar_type(el) for el in item
+                 ):
+                     self.table.new_section(
+                         title, indent_level=indent_level
+                     )
+                     self.table.add_row(item)
+ 
+                 else:
+                     self.table.new_section(
+                         title, indent_level=indent_level
+                     )
+                     self._build_table(
+                         title=None,
+                         current=item,
+                         indent_level=indent_level,
+                     )
+
+     if isinstance(current, dict):
+         self._build_sub_table_from_dict(current, indent_level)
+
+     return True
+    
 
     def _build_sub_table_from_dict(self, current, indent_level):
         # Render a single row section with keys as header

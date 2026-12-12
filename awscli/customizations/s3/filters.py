@@ -11,6 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import fnmatch
+import glob
 import logging
 import os
 
@@ -102,7 +103,7 @@ class Filter:
         full_patterns = []
         for pattern in original_patterns:
             full_patterns.append(
-                (pattern[0], os.path.join(rootdir, pattern[1]))
+                (pattern[0], os.path.join(glob.escape(rootdir), pattern[1]))
             )
         return full_patterns
 

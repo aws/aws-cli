@@ -10,16 +10,22 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-"""The ``--tags`` option of the commands that create a taggable resource.
+"""The resource-tag options: ``--tags`` on the commands that create a
+taggable resource, and ``--include-tags`` on the commands that show one.
 
 Each of ``app create``, ``env create``, ``deploy``, ``domain add``,
 ``network create`` and ``integration connect`` creates one resource whose
-Create API takes a ``Tags`` map. They share this option, so its help and
+Create API takes a ``Tags`` map. They share ``--tags``, so its help and
 its checks are the same everywhere.
 
 ``--tags`` is a map argument, as it is for the other AWS CLI commands,
 so the CLI parses both its shorthand (``KeyName1=string,KeyName2=string``)
 and its JSON (``{"string": "string"}``) syntax before the command runs.
+
+No Get API returns tags: only ``ListTagsForResource`` does. So ``app get``,
+``env get``, ``deployment get``, ``domain get``, ``network get``,
+``integration get`` and ``branch get`` read them only when
+``--include-tags`` is passed, and make no extra call without it.
 
 These are AWS resource tags. They are not the cache tags that
 ``cache revalidate --tag`` and ``cache purge --tag`` match.
@@ -28,7 +34,12 @@ These are AWS resource tags. They are not the cache tags that
 import re
 
 from awscli.arguments import CustomArgument, create_argument_model_from_schema
-from awscli.customizations.amplifygen3.exceptions import ValidationError
+from awscli.customizations.amplifygen3.exceptions import (
+    AmplifyError,
+    UnexpectedResponseError,
+    ValidationError,
+)
+from awscli.customizations.amplifygen3.output import detail_lines
 
 _TAGS_SCHEMA = {
     'type': 'map',
@@ -142,3 +153,78 @@ def _check_value(key, value):
             f"The value of tag '{key}' has a character that tags cannot "
             f'use. Use {_ALLOWED_CHARACTERS_TEXT}.'
         )
+
+
+#: The JSON member that ``--include-tags`` adds, beside the resource's ARN.
+TAGS_MEMBER = 'Tags'
+
+
+def build_include_tags_argument(resource, json_member=TAGS_MEMBER, note=''):
+    """Return the ``--include-tags`` switch for a command that shows
+    *resource*.
+
+    *json_member* is where ``--output json`` puts the tags, for the help.
+    *note* is appended to the help, as for :func:`build_tags_argument`.
+    """
+    help_text = (
+        f'Also show the tags on the {resource}. The tags are read with '
+        f'one more call, to ListTagsForResource, which needs the '
+        f'amplifygen3:ListTagsForResource permission. If that call '
+        f'fails, the command fails. With --output json, the tags are '
+        f'in {json_member}. Without this flag, the tags are not read.'
+    )
+    if note:
+        help_text = f'{help_text} {note}'
+    return CustomArgument(
+        name='include-tags',
+        action='store_true',
+        default=False,
+        required=False,
+        help_text=help_text,
+    )
+
+
+def wants_tags(parsed_args):
+    """Return True only when ``--include-tags`` was passed.
+
+    ``is True`` rather than a truthiness test, as ``deployment get`` reads
+    ``--watch``: a test double standing in for ``parsed_args`` (a bare
+    ``MagicMock``) has a truthy attribute for every name, which would make
+    every get call ``ListTagsForResource``.
+    """
+    return getattr(parsed_args, 'include_tags', False) is True
+
+
+def read_tags(api, resource_arn, resource):
+    """Return the tags on the resource at *resource_arn*, as a dict.
+
+    *resource* names it in an error, for example ``app 'my-app'``. A failed
+    call raises: the caller asked for the tags, so a view without them
+    would look like a resource that has none.
+    """
+    if not resource_arn:
+        raise UnexpectedResponseError(
+            f'The response for {resource} has no ARN, so its tags cannot '
+            f'be read.'
+        )
+    try:
+        return api.list_tags_for_resource(resource_arn)
+    except AmplifyError as e:
+        raise e.with_message(f'Could not read the tags of {resource}: {e}')
+
+
+def tag_lines(tags, title='Tags'):
+    """Return the lines of a human view's tag section, without newlines.
+
+    *title* follows the view's own section headings (``Tags`` or
+    ``Tags:``). The tags are sorted by key, one ``key:  value`` line each,
+    and a resource with none says ``None``.
+    """
+    if not tags:
+        return [title, '  None']
+    return [title, *detail_lines(sorted(tags.items()), indent='  ')]
+
+
+def tag_block(tags, title='Tags'):
+    """Return :func:`tag_lines` as one string that ends in a newline."""
+    return '\n'.join(tag_lines(tags, title)) + '\n'

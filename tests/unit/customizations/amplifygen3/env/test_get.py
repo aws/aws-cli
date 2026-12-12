@@ -155,11 +155,14 @@ def _make_command(session=None):
     return EnvGetCommand(session or _make_session())
 
 
-def _make_parsed_args(env='staging', app=None, config=None):
+def _make_parsed_args(
+    env='staging', app=None, config=None, include_tags=False
+):
     args = MagicMock()
     args.env = env
     args.app = app
     args.config = config
+    args.include_tags = include_tags
     return args
 
 
@@ -2122,3 +2125,45 @@ def _parse_with_bundled_model(operation, body):
     )
     parsed.pop('ResponseMetadata', None)
     return parsed
+
+
+class TestIncludeTags(unittest.TestCase):
+    """``--include-tags`` adds the environment's tags; without it they are
+    not read."""
+
+    _MODULE = 'awscli.customizations.amplifygen3.env.get'
+
+    def _run(self, include_tags, output=None, tags=None):
+        with patch(
+            f'{self._MODULE}.read_tags', return_value=tags or {}
+        ) as read_tags:
+            rc, out, _, api_cls, _ = _run(
+                _make_command(),
+                parsed_args=_make_parsed_args(include_tags=include_tags),
+                parsed_globals=_make_parsed_globals(output=output),
+            )
+        return rc, out, read_tags, api_cls.return_value
+
+    def test_no_tags_read_without_the_flag(self):
+        rc, out, read_tags, _ = self._run(include_tags=False)
+        self.assertEqual(rc, 0)
+        read_tags.assert_not_called()
+        self.assertNotIn('Tags:', out)
+
+    def test_tags_are_read_for_the_environment_arn(self):
+        _, _, read_tags, api = self._run(include_tags=True)
+        read_tags.assert_called_once_with(
+            api,
+            GET_ENV_RESPONSE['EnvironmentArn'],
+            "environment 'staging' of app 'my-app'",
+        )
+
+    def test_json_has_the_tags_beside_the_arn(self):
+        rc, out, _, _ = self._run(True, output='json', tags={'team': 'web'})
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out)['Tags'], {'team': 'web'})
+
+    def test_text_ends_with_the_tags(self):
+        rc, out, _, _ = self._run(True, tags={'team': 'web'})
+        self.assertEqual(rc, 0)
+        self.assertTrue(out.endswith('\n\nTags:\n  team:  web\n'), out)

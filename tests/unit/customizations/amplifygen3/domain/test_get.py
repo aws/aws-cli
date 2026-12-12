@@ -99,11 +99,14 @@ def _make_session():
     return session
 
 
-def _make_args(domain='www.acme.com', app=None, config=None):
+def _make_args(
+    domain='www.acme.com', app=None, config=None, include_tags=False
+):
     args = MagicMock()
     args.domain = domain
     args.app = app
     args.config = config
+    args.include_tags = include_tags
     return args
 
 
@@ -517,6 +520,48 @@ class TestPropagatedErrorRendering(unittest.TestCase):
             'Pass --app or run from a directory with amplify.jsonc.',
         )
         self.assertTrue(payload['Retryable'])
+
+
+class TestIncludeTags(unittest.TestCase):
+    """``--include-tags`` adds the domain's tags; without it they are not
+    read."""
+
+    _MODULE = 'awscli.customizations.amplifygen3.domain.get'
+    _ARN = 'arn:aws:amplifygen3:us-east-1:1:app/my-app/domain/www.acme.com'
+
+    def _run(self, include_tags, output=None, tags=None):
+        response = dict(SERVING_RESPONSE, DomainAssociationArn=self._ARN)
+        with patch(
+            f'{self._MODULE}.read_tags', return_value=tags or {}
+        ) as read_tags:
+            rc, out, _, api_cls = _run(
+                _make_args(include_tags=include_tags),
+                _make_globals(output=output),
+                get_result=response,
+            )
+        return rc, out, read_tags, api_cls.return_value
+
+    def test_no_tags_read_without_the_flag(self):
+        rc, out, read_tags, _ = self._run(include_tags=False)
+        self.assertEqual(rc, 0)
+        read_tags.assert_not_called()
+        self.assertNotIn('Tags:', out)
+
+    def test_tags_are_read_for_the_domain_arn(self):
+        _, _, read_tags, api = self._run(include_tags=True)
+        read_tags.assert_called_once_with(
+            api, self._ARN, "domain 'www.acme.com' of app 'my-app'"
+        )
+
+    def test_json_has_the_tags_beside_the_arn(self):
+        rc, out, _, _ = self._run(True, output='json', tags={'team': 'web'})
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out)['Tags'], {'team': 'web'})
+
+    def test_text_ends_with_the_tags(self):
+        rc, out, _, _ = self._run(True, tags={'team': 'web'})
+        self.assertEqual(rc, 0)
+        self.assertTrue(out.endswith('\n\nTags:\n  team:  web\n'), out)
 
 
 if __name__ == '__main__':

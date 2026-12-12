@@ -107,7 +107,6 @@ class JSONFormatter(FullyBufferedFormatter):
             )
             stream.write('\n')
 
-
 class YAMLDumper:
     def __init__(self):
         self._yaml = YAML(typ='safe')
@@ -232,26 +231,19 @@ class TableFormatter(FullyBufferedFormatter):
                 # error about a closed pipe which we can safely ignore.
                 pass
 
-    
-    
     def _build_table(self, title, current, indent_level=0):
         if not current:
             return False
-
         if title is not None:
             self.table.new_section(title, indent_level=indent_level)
-
         if isinstance(current, list):
             index = 0
             previous_was_dict = None
-
             while index < len(current):
                 item = current[index]
                 is_dict = isinstance(item, dict)
-
                 if previous_was_dict is not None and is_dict != previous_was_dict:
                     self.table.new_section(title, indent_level=indent_level)
-    
                 if is_dict:
                     end = index + 1
                     while (
@@ -259,7 +251,6 @@ class TableFormatter(FullyBufferedFormatter):
                         and isinstance(current[end], dict)
                     ):
                         end += 1
-
                     self._build_sub_table_from_list(
                         current[index:end], indent_level, title
                     )
@@ -270,14 +261,12 @@ class TableFormatter(FullyBufferedFormatter):
                     self.table.add_row([item])
                     index += 1
                     previous_was_dict = False
-
                 elif isinstance(item, list) and all(
                     self._scalar_type(el) for el in item
                 ):
                     self.table.add_row(item)
                     index += 1
                     previous_was_dict = False
-
                 else:
                     self._build_table(
                         title=None,
@@ -286,14 +275,11 @@ class TableFormatter(FullyBufferedFormatter):
                     )
                     index += 1
                     previous_was_dict = None
-
         elif isinstance(current, dict):
              self._build_sub_table_from_dict(current, indent_level)
 
         return True
-
-
-    
+  
     def _build_sub_table_from_dict(self, current, indent_level):
         # Render a single row section with keys as header
         # and the row as the values, unless the value

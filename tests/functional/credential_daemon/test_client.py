@@ -541,11 +541,14 @@ class TestConnecting:
 
         def answer(progress):
             answers.append(progress)
-            time.sleep(max(0, deadline - time.monotonic()) + 0.05)
+            # The client starts its 0.3s clock before the first notification
+            # arrives, so 0.35s from here is always past it. A deadline taken
+            # in the test instead could fall before the client's on a stalled
+            # runner, letting the CLI answer twice.
+            time.sleep(0.35)
             return {'selection': 'x'}
 
         with flooding_daemon(path):
-            deadline = time.monotonic() + 0.3
             error, _ = finishes_within(
                 SCRIPTED_CALL_TIMEOUT,
                 lambda: client._call(
@@ -557,6 +560,37 @@ class TestConnecting:
             )
         assert isinstance(error, CredentialDaemonTimeoutError)
         assert len(answers) == 1
+
+    def test_an_error_read_with_a_step_shows_after_the_timeout(self, sock_dir):
+        # One read brings both a sign-in step and the credential daemon's
+        # AUTH_TIMEOUT, then the customer answers after the deadline. The
+        # CLI shows that error, not "didn't respond in time".
+        path = str(sock_dir / 'credsd.sock')
+        timed_out = reply_line(
+            error={
+                'code': -32000,
+                'message': 'The sign-in timed out',
+                'data': {'code': 'AUTH_TIMEOUT'},
+            }
+        )
+        scripted_daemon(path, PROGRESS + timed_out)
+        client = CredentialDaemonClient(socket_path=path, timeout=1)
+
+        def answer(progress):
+            time.sleep(0.35)
+            return {'selection': 'x'}
+
+        error, _ = finishes_within(
+            SCRIPTED_CALL_TIMEOUT,
+            lambda: client._call(
+                'credential/bootstrap',
+                {'name': 'dev'},
+                on_progress=answer,
+                timeout=0.3,
+            ),
+        )
+        assert isinstance(error, CredentialDaemonError)
+        assert error.code == 'AUTH_TIMEOUT'
 
     @skip_if_windows('The link is for Linux and macOS.')
     def test_socket_is_looked_up_on_each_call(self, short_home):
@@ -1937,9 +1971,11 @@ class TestBootstrap:
             if progress['type'] == 'authorize_code':
                 # Paste only after the credential daemon has sent its
                 # AUTH_TIMEOUT and the CLI's 0.3-second deadline has
-                # passed, however slow the runner.
+                # passed, however slow the runner. The CLI starts its
+                # clock before this step arrives, so 0.35s from here is
+                # always past it.
                 assert gave_up.wait(SCRIPTED_CALL_TIMEOUT)
-                time.sleep(max(0, started + 0.3 - time.monotonic()) + 0.05)
+                time.sleep(0.35)
                 return {'selection': 'abc123'}
 
         with (
@@ -1954,7 +1990,6 @@ class TestBootstrap:
                 'SIGN_IN_TIMEOUT',
                 0.3,
             ):
-                started = time.monotonic()
                 with pytest.raises(CredentialDaemonError) as e:
                     client.bootstrap(
                         aws_login(remote=True),

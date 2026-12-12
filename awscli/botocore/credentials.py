@@ -2494,6 +2494,17 @@ class SSOProvider(CredentialProvider):
             # No reference to resolve, proceed with legacy flow
             return profile_config, ()
 
+        if isinstance(sso_session_name, dict):
+            # An indented line under "sso_session =" is parsed as a
+            # nested section, e.g. {'sso_region': 'us-east-1'}.
+            raise InvalidConfigError(
+                error_msg=(
+                    f'The sso_session in profile "{self._profile_name}" '
+                    'must be the name of an sso-session section, not a '
+                    'nested value.'
+                )
+            )
+
         if sso_session_name not in sso_sessions:
             error_msg = f'The specified sso-session does not exist: "{sso_session_name}"'
             raise InvalidConfigError(error_msg=error_msg)

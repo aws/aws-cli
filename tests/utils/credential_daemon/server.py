@@ -483,9 +483,12 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, FaultsMixin):
 
     def start(self):
         if self._socket_path is None:
-            # A short path: Unix socket paths are limited to ~100 bytes.
-            self._owned_dir = tempfile.mkdtemp(
-                prefix='credential-daemon-mock-'
+            # Resolved, so the path the trust checks show is this one: on
+            # macOS the temp folder is under /var, a link to /private/var.
+            # A short prefix: Unix socket paths are limited to 104 bytes on
+            # macOS, and its temp folder plus /private is about 60.
+            self._owned_dir = os.path.realpath(
+                tempfile.mkdtemp(prefix='credsd-mock-')
             )
             self._socket_path = os.path.join(self._owned_dir, 'daemon.sock')
         else:

@@ -68,7 +68,7 @@ from awscli.customizations.credential_daemon.messages import START_HINT
 from awscli.customizations.credential_daemon.model import CredentialRow
 from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.testutils import BaseAWSCommandParamsTest, skip_if_windows
-from tests import CLIRunner, HTTPResponse, StubbedSession, mock
+from tests import CLIRunner, HTTPResponse, StubbedSession, markers, mock
 from tests.functional.botocore.test_useragent import (
     parse_registered_feature_ids,
 )
@@ -698,7 +698,11 @@ def untrusted_socket(request, fake):
         folder = os.path.dirname(fake.socket_path)
         os.chmod(folder, 0o770)
         try:
-            yield f'the folder {folder} is writable by other users (mode 0770)'
+            yield (
+                f'the folder {folder} is writable by other users (mode '
+                f"0770). Run 'chmod go-w {folder}', or move the socket to a "
+                'folder only you can write to'
+            )
         finally:
             os.chmod(folder, 0o700)
     elif request.param == 'socket-owned-by-another-user':
@@ -725,7 +729,7 @@ def untrusted_socket(request, fake):
             )
 
 
-@skip_if_windows
+@markers.skip_if_windows
 class TestSocketChecks:
     """The credential provider's credential/get checks the socket's
     folders, its owner and the user serving it (SocketChecks.PEER), and
@@ -748,6 +752,7 @@ class TestSocketChecks:
         assert START_HINT not in str(e.value)
         assert fake.calls == []
 
+    @ONE_HOUR
     def test_the_provider_checks_a_trusted_socket(self, fake, aws_dir):
         fake.seed('dev')
         write_config(aws_dir, DEV_PROFILE)
@@ -764,7 +769,7 @@ class TestSocketChecks:
             credentials = cli_session(profile='dev').get_credentials()
             assert credentials.get_frozen_credentials().access_key
         assert check_socket.call_count == check_peer.call_count == 1
-        assert credential_gets(fake) == [{'name': 'dev'}]
+        assert credential_gets(fake) == [{'credential': 'dev'}]
 
     def test_the_provider_asks_for_the_peer_checks(self, fake, aws_dir):
         fake.seed('dev')
@@ -773,7 +778,9 @@ class TestSocketChecks:
             _Connection, 'open', wraps=_Connection.open
         ) as open_:
             cli_session(profile='dev').get_credentials()
-        assert open_.call_args.kwargs == {'checks': SocketChecks.PEER}
+        assert [c.kwargs for c in open_.call_args_list] == [
+            {'checks': SocketChecks.PEER}
+        ]
 
     def test_the_provider_never_checks_the_code_signature(self, fake, aws_dir):
         # On macOS, the signature check is for calls that send secrets or
@@ -791,15 +798,28 @@ class TestSocketChecks:
         ):
             cli_session(profile='dev').get_credentials()
         check.assert_not_called()
-        assert credential_gets(fake) == [{'name': 'dev'}]
+        assert credential_gets(fake) == [{'credential': 'dev'}]
 
     def test_other_calls_keep_the_full_checks(self, fake):
-        # Commands that send secrets or start sign-ins use the default.
-        with mock.patch.object(
-            _Connection, 'open', wraps=_Connection.open
-        ) as open_:
+        # Commands that send secrets or start sign-ins use the default,
+        # which checks the code signature on macOS. The fake isn't signed.
+        with (
+            mock.patch.object(
+                _Connection, 'open', wraps=_Connection.open
+            ) as open_,
+            mock.patch(
+                'botocore.credential_daemon.transport.checks_code_signature',
+                return_value=True,
+            ),
+            mock.patch(
+                'botocore.credential_daemon.transport.check_code_signature'
+            ) as check,
+        ):
             CredentialDaemonClient(socket_path=fake.socket_path).probe()
-        assert open_.call_args.kwargs == {'checks': SocketChecks.FULL}
+        assert [c.kwargs for c in open_.call_args_list] == [
+            {'checks': SocketChecks.FULL}
+        ]
+        check.assert_called_once()
 
 
 class TestErrorAdviceByKind:

@@ -340,7 +340,7 @@ def _pointer(facts, typed):
             # it to, as for the default profile's keys in [profile
             # default]; and by import, so a CSV doesn't replace keys the
             # next aws configure couldn't keep pointed at.
-            return _refuse_other_section(facts)
+            return section_refusal(facts)
         kind = facts.pointer_kind
         if kind is PointerKind.SIGN_IN:
             # Such as credential_daemon = login.dev: keys never replace a
@@ -467,7 +467,10 @@ def _refuse_hidden(facts):
     )
 
 
-def _refuse_other_section(facts):
+def section_refusal(facts):
+    """The refusal for a profile whose one config section isn't the one
+    aws configure writes to: it names that section and the one to rename
+    it to."""
     return Refuse(
         KeysErrorCode.POINTER_SECTION_HIDDEN,
         (

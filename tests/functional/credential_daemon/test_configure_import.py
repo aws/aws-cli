@@ -140,6 +140,7 @@ def stored_keys(fake, name='keys.dev'):
     return (secrets['access_key_id'], secrets['secret_access_key'])
 
 
+@pytest.mark.fake_only
 class TestFiles:
     def test_nothing_saved_writes_files_as_before(self, fake, home, capsys):
         run = import_csv(fake, capsys, 'dev', 'ci')
@@ -218,6 +219,7 @@ class TestStore:
         )
         assert stored_keys(fake, 'keys.test-dev') == (DEV_ID, DEV_SECRET)
 
+    @pytest.mark.fake_only
     def test_the_profiles_region_goes_with_the_keys(self, fake, home, capsys):
         write(
             home,
@@ -227,6 +229,7 @@ class TestStore:
         import_csv(fake, capsys, 'dev')
         assert bootstraps(fake)[0]['provider']['region'] == 'us-west-2'
 
+    @pytest.mark.fake_only
     def test_without_a_region_the_default_one(self, fake, home, capsys):
         write(home, 'config', '[profile dev]\ncredential_storage = daemon\n')
         import_csv(fake, capsys, 'dev')
@@ -268,6 +271,7 @@ class TestStore:
         assert run.err == ''
         assert read(home, 'credentials') == ''
 
+    @pytest.mark.fake_only
     def test_with_an_mfa_device(self, fake, home, capsys):
         write(
             home,
@@ -285,6 +289,7 @@ class TestStore:
         )
         assert fake.credential('keys.dev').mfa_serial == DEVICE
 
+    @pytest.mark.fake_only
     def test_temporary_keys_stay_in_files_with_a_note(
         self, fake, home, capsys
     ):
@@ -314,6 +319,7 @@ class TestStore:
         assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
         assert read(home, 'credentials') == ''
 
+    @pytest.mark.fake_only
     def test_daemon_down_writes_nothing(self, fake, home, capsys):
         fake.stop()
         run = import_csv(
@@ -331,6 +337,7 @@ class TestStore:
 
 
 class TestRefused:
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'header, user, target',
         [
@@ -362,6 +369,7 @@ class TestRefused:
         assert read(home, 'credentials') == ''
         assert bootstraps(fake) == []
 
+    @pytest.mark.fake_only
     def test_a_sign_in_refuses_the_whole_csv(self, fake, home, capsys):
         fake.seed('login.dev', kind=KIND_LOGIN, tags=CLI_TAGS)
         write(home, 'config', '[profile dev]\ncredential_daemon = login.dev\n')
@@ -392,6 +400,7 @@ class TestRefused:
         assert run.err.count('Not imported: Profile') == 2
         assert "'ci' signs in" in run.err
 
+    @pytest.mark.fake_only
     def test_the_same_profile_twice(self, fake, home, capsys):
         write(home, 'config', '[profile dev]\ncredential_storage = daemon\n')
         run = import_csv(fake, capsys, 'dev', 'dev')
@@ -403,6 +412,7 @@ class TestRefused:
         )
         assert bootstraps(fake) == []
 
+    @pytest.mark.fake_only
     def test_the_same_profile_twice_once_for_files(self, fake, home, capsys):
         # A long-term pair would be stored and dev pointed at it, and the
         # temporary pair written to files, where nothing uses it.
@@ -425,6 +435,7 @@ class TestRefused:
         assert run.rc == 0
         assert run.out == 'Successfully imported 2 profile(s)\n'
 
+    @pytest.mark.fake_only
     def test_two_profiles_sharing_a_credential(self, fake, home, capsys):
         fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
         write(
@@ -440,6 +451,7 @@ class TestRefused:
         ) in run.err
         assert bootstraps(fake) == []
 
+    @pytest.mark.fake_only
     def test_a_name_another_profile_uses_isnt_a_failed_store(
         self, fake, home, capsys
     ):
@@ -541,6 +553,7 @@ class TestReplace:
             + 'Successfully imported 2 profile(s)\n'
         )
 
+    @pytest.mark.fake_only
     def test_a_missing_credential_is_stored_under_the_name(
         self, fake, home, capsys
     ):
@@ -664,6 +677,7 @@ class TestMoveBackToFiles:
         )
         assert fake.credential('keys.dev') is not None
 
+    @pytest.mark.fake_only
     def test_a_daemon_that_is_down_keeps_the_move_and_exits_0(
         self, fake, home, capsys
     ):
@@ -691,6 +705,7 @@ class TestStoredRowsExitCode:
         assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
         assert read(home, 'credentials') == old + CI_IN_FILES
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'header, user',
         [

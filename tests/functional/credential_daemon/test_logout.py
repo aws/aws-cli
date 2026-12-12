@@ -103,6 +103,8 @@ def _logout_reply(signed_out):
 
 
 class TestOneProfile:
+    # The fake keeps the principal it recorded; credsd's list doesn't show it.
+    @pytest.mark.fake_only
     def test_clears_the_session(self, fake, capsys):
         fake.seed('dev')
         assert logout(fake, {'dev': {'credential_daemon': 'dev'}}) == 0
@@ -264,6 +266,7 @@ class TestOneProfile:
             'Then run \'aws logout\' again.'
         ) in captured.err
 
+    @pytest.mark.fake_only
     def test_deletes_the_leftover_file_on_an_unknown_credential_daemon_error(
         self, fake, tmp_path, capsys
     ):
@@ -281,6 +284,7 @@ class TestOneProfile:
         ) in captured.err
         assert 'Start the credential daemon' not in captured.err
 
+    @pytest.mark.fake_only
     def test_credential_gone_before_clear(self, fake, capsys):
         fake.seed('dev')
         fake.fail_next('credential/logout', 'CREDENTIAL_NOT_FOUND')
@@ -320,6 +324,7 @@ class TestOneProfile:
             'Then run \'aws logout\' again.'
         ) in err
 
+    @pytest.mark.fake_only
     def test_clears_without_reading_the_list(self, fake):
         # The credential daemon decides what it holds, so the list isn't
         # read.
@@ -327,6 +332,7 @@ class TestOneProfile:
         assert logout(fake, {'dev': {'credential_daemon': 'dev'}}) == 0
         assert [method for method, _ in fake.calls] == ['credential/logout']
 
+    @pytest.mark.fake_only
     def test_access_keys_have_no_session_to_clear(self, fake, capsys):
         fake.seed('ci', kind=KIND_IAM_USER)
         assert (
@@ -360,6 +366,7 @@ class TestOneProfile:
         assert 'Traceback' not in captured.err
         assert "sign-out reply the CLI can't read" in captured.err
 
+    @pytest.mark.fake_only
     def test_already_signed_out(self, fake, capsys):
         # credential/logout says there was no session to end.
         fake.seed('dev', status=NO_SESSION)
@@ -453,6 +460,7 @@ class TestOneProfile:
         ) in captured.err
 
 
+@pytest.mark.fake_only
 class TestSsoProfileWithoutRole:
     """A profile with sso_session and neither sso_account_id nor
     sso_role_name keeps its aws login session in files, beside the
@@ -481,6 +489,7 @@ class TestSsoProfileWithoutRole:
 
 
 class TestAll:
+    @pytest.mark.fake_only
     def test_clears_the_clis_sessions_but_not_sso_ones(
         self, fake, tmp_path, capsys
     ):
@@ -567,6 +576,7 @@ class TestAll:
         line = 'Signed out of 1 session in the credential daemon.'
         assert (line in out) is counted
 
+    @pytest.mark.fake_only
     def test_a_session_signed_in_without_a_creator_is_cleared(
         self, fake, tmp_path
     ):
@@ -599,6 +609,7 @@ class TestAll:
         )
         assert captured.err == ''
 
+    @pytest.mark.fake_only
     def test_clears_expired_sessions(self, fake, tmp_path, capsys):
         # An expired session may still hold a refresh token.
         fake.seed('dev', tags=CLI_TAGS)
@@ -835,6 +846,7 @@ class TestAll:
             'Then run \'aws logout --all\' again.'
         ) in capsys.readouterr().err
 
+    @pytest.mark.fake_only
     def test_credential_daemon_error_warns_without_credential_daemon_profiles(
         self, fake, tmp_path, capsys
     ):
@@ -849,6 +861,7 @@ class TestAll:
             'again to clear them.\n'
         )
 
+    @pytest.mark.fake_only
     def test_credential_daemon_error_fails_with_credential_daemon_profiles(
         self, fake, tmp_path, capsys
     ):
@@ -861,6 +874,7 @@ class TestAll:
             "Broken (INTERNAL). Run 'aws logout --all' again.\n"
         )
 
+    @pytest.mark.fake_only
     def test_the_warning_strips_control_characters(
         self, fake, tmp_path, capsys
     ):
@@ -870,6 +884,7 @@ class TestAll:
         assert '\x1b' not in err
         assert "weren't checked: Bro[2Jken (INTERNAL)." in err
 
+    @pytest.mark.fake_only
     def test_config_that_doesnt_validate_is_reported(
         self, fake, tmp_path, capsys
     ):
@@ -890,6 +905,7 @@ class TestAll:
         assert 'Traceback' not in captured.err
         assert fake.credential('dev').status == ACTIVE
 
+    @pytest.mark.fake_only
     def test_a_failed_clear_doesnt_stop_the_others(
         self, fake, tmp_path, capsys
     ):
@@ -906,6 +922,7 @@ class TestAll:
             "weren't cleared: Broken (INTERNAL). Run 'aws logout --all' again.\n"
         ) in captured.err
 
+    @pytest.mark.fake_only
     def test_a_session_gone_before_clear_isnt_a_failure(
         self, fake, tmp_path, capsys
     ):
@@ -920,6 +937,7 @@ class TestAll:
             in capsys.readouterr().out
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'source', ['unsupported', 'aws_roles_anywhere', 'static_secret']
     )
@@ -953,6 +971,7 @@ def socket_appears_after_first_lookup(first, then):
     )
 
 
+@pytest.mark.fake_only
 def test_all_stays_on_the_daemon_it_listed(tmp_path):
     # The clears go to the daemon whose rows the CLI checked, even if the
     # lookup finds another socket between the list and the clears.
@@ -981,6 +1000,7 @@ class TestSSOSessionsSSODidntEnd:
 
     PROFILES = {'dev': {'credential_daemon': 'acme'}}
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('provider', ['ended', 'token_rejected'])
     def test_no_warning_when_sso_took_the_sign_out(
         self, fake, capsys, provider
@@ -1000,6 +1020,7 @@ class TestSSOSessionsSSODidntEnd:
         assert logout(fake, {}, all_=True, cache_dir=tmp_path) == 0
         assert capsys.readouterr().err == ''
 
+    @pytest.mark.fake_only
     def test_all_leaves_sso_sessions_without_a_warning(
         self, fake, tmp_path, capsys
     ):

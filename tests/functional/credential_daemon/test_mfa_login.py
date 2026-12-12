@@ -126,6 +126,7 @@ def mfa_login(*args, codes=('123456',)):
 
 
 class TestStartsTheSessionInTheDaemon:
+    @pytest.mark.fake_only
     def test_the_code_starts_the_mfa_session(self, keys, aws_dir, capsys):
         before = snapshot(aws_dir)
         rc, typed = mfa_login('--profile', 'dev')
@@ -151,6 +152,7 @@ class TestStartsTheSessionInTheDaemon:
         credentials = cli_session(profile='dev').get_credentials()
         assert credentials.get_frozen_credentials().token
 
+    @pytest.mark.fake_only
     def test_an_ended_session_names_mfa_login(self, keys):
         assert mfa_login('--profile', 'dev')[0] == 0
         keys.expire('keys.dev')
@@ -161,6 +163,7 @@ class TestStartsTheSessionInTheDaemon:
     def test_a_matching_serial_number_is_accepted(self, keys):
         assert mfa_login('--profile', 'dev', '--serial-number', DEVICE)[0] == 0
 
+    @pytest.mark.fake_only
     def test_without_an_expiry_the_line_has_none(self, keys, capsys):
         keys.fail_next('credential/get', 'INTERNAL', 'boom')
         assert mfa_login('--profile', 'dev')[0] == 0
@@ -177,6 +180,7 @@ class TestStartsTheSessionInTheDaemon:
         )
         assert mfa_login('--profile', 'dev')[0] == 0
 
+    @pytest.mark.fake_only
     def test_profile_option_wins_over_env_keys(self, keys, monkeypatch):
         # --profile makes the credential provider skip AWS_ACCESS_KEY_ID,
         # so the profile's MFA session in the credential daemon is used.
@@ -185,6 +189,7 @@ class TestStartsTheSessionInTheDaemon:
         assert mfa_login('--profile', 'dev')[0] == 0
         assert 'credential/login' in methods(keys)
 
+    @pytest.mark.fake_only
     def test_an_empty_env_key_id_doesnt_count(
         self, fake, aws_dir, daemon_env, monkeypatch
     ):
@@ -198,6 +203,7 @@ class TestStartsTheSessionInTheDaemon:
 
 
 class TestRefusals:
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'args, option',
         [
@@ -216,6 +222,7 @@ class TestRefusals:
         )
         assert keys.calls == []
 
+    @pytest.mark.fake_only
     def test_a_stopped_daemon_fails_before_the_prompt(self, keys, capsys):
         keys.stop()
         rc, typed = mfa_login('--profile', 'dev')
@@ -224,6 +231,7 @@ class TestRefusals:
         err = capsys.readouterr().err
         assert 'Then try again.' in err
 
+    @pytest.mark.fake_only
     def test_a_failed_list(self, keys, capsys):
         keys.set_config_invalid('bad tag key')
         rc, typed = mfa_login('--profile', 'dev')
@@ -233,6 +241,7 @@ class TestRefusals:
             capsys.readouterr().err
         )
 
+    @pytest.mark.fake_only
     def test_a_name_the_daemon_doesnt_have(
         self, fake, aws_dir, daemon_env, capsys
     ):
@@ -248,6 +257,7 @@ class TestRefusals:
         )
         assert 'credential/login' not in methods(fake)
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'kind, advice',
         [
@@ -283,6 +293,7 @@ class TestRefusals:
         typed.assert_not_called()
         assert error(capsys) == NO_DEVICE
 
+    @pytest.mark.fake_only
     def test_another_serial_number(self, keys, capsys):
         rc, typed = mfa_login(
             '--profile', 'dev', '--serial-number', 'arn:aws:iam::1:mfa/old'
@@ -296,12 +307,14 @@ class TestRefusals:
         )
         assert keys.credential('keys.dev').mfa_expires_at is None
 
+    @pytest.mark.fake_only
     def test_no_code(self, keys, capsys):
         rc, _ = mfa_login('--profile', 'dev', codes=[''])
         assert rc == 1
         assert 'MFA token code is required' in capsys.readouterr().err
         assert keys.credential('keys.dev').mfa_expires_at is None
 
+    @pytest.mark.fake_only
     def test_a_wrong_code(self, keys, capsys):
         rc, _ = mfa_login('--profile', 'dev', codes=['000000'])
         assert rc == 1
@@ -309,11 +322,13 @@ class TestRefusals:
         assert 'invalid MFA one time pass code' in err
         assert keys.credential('keys.dev').mfa_expires_at is None
 
+    @pytest.mark.fake_only
     def test_ctrl_c_at_the_code_prompt(self, keys):
         rc, _ = mfa_login('--profile', 'dev', codes=[KeyboardInterrupt()])
         assert rc == 130
         assert keys.credential('keys.dev').mfa_expires_at is None
 
+    @pytest.mark.fake_only
     def test_a_code_after_the_daemon_stops_waiting(
         self, aws_dir, monkeypatch, capsys
     ):
@@ -363,6 +378,7 @@ class TestFilesFlow:
         with mock.patch(CREATE_CLIENT, return_value=client):
             yield client.get_session_token
 
+    @pytest.mark.fake_only
     def test_a_files_profile_never_calls_the_daemon(
         self, fake, aws_dir, daemon_env, sts
     ):
@@ -378,6 +394,7 @@ class TestFilesFlow:
             (aws_dir / 'credentials').read_text()
         )
 
+    @pytest.mark.fake_only
     def test_sso_profile_without_a_role_uses_files(
         self, fake, aws_dir, daemon_env, sts
     ):
@@ -393,6 +410,7 @@ class TestFilesFlow:
         assert rc == 0
         assert fake.calls == []
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('aws_profile', [None, 'dev'])
     def test_env_keys_without_profile_option_use_files(
         self, fake, aws_dir, daemon_env, sts, monkeypatch, aws_profile
@@ -417,6 +435,7 @@ class TestFilesFlow:
             (aws_dir / 'credentials').read_text()
         )
 
+    @pytest.mark.fake_only
     def test_env_key_id_alone_fails_as_before(
         self, fake, aws_dir, daemon_env, sts, monkeypatch
     ):
@@ -606,6 +625,7 @@ def test_help_text_is_unchanged_for_duration_seconds():
     ) in help_text
 
 
+@pytest.mark.fake_only
 def test_keys_removed_since_the_listing(keys, capsys):
     keys.fail_next(
         'credential/login', 'CREDENTIAL_NOT_FOUND', 'No credential named x'

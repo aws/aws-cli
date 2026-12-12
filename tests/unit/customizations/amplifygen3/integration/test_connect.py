@@ -111,9 +111,12 @@ def _next_deploy_lines(*envs):
     """The Next section the advisory ends with: one deploy per env."""
     lines = ['', 'Next:']
     for env in envs:
+        # A plain deploy already targets preview, so only the other
+        # environments are named.
+        flag = '' if env == 'preview' else f' --env {env}'
         lines += [
             f'  Deploy {env} to apply it:',
-            f'    aws amplifygen3 deploy --env {env}',
+            f'    aws amplifygen3 deploy{flag}',
         ]
     return lines
 
@@ -1839,7 +1842,7 @@ class TestTextOutput(unittest.TestCase):
                 '    aws amplifygen3 env edit --env preview '
                 '--role-permissions-mode full',
                 '  Deploy preview to apply it:',
-                '    aws amplifygen3 deploy --env preview',
+                '    aws amplifygen3 deploy',
             ],
         )
 
@@ -1867,7 +1870,7 @@ class TestTextOutput(unittest.TestCase):
         as much as a typed registration does."""
         run = _run(_bare(), get_result=_EXISTING_RECORD)
         self.assertIn(
-            '    aws amplifygen3 deploy --env preview',
+            '    aws amplifygen3 deploy',
             run.stdout.splitlines(),
         )
 
@@ -1878,8 +1881,9 @@ class TestTextOutput(unittest.TestCase):
             args=_args(env=['preview', 'production']),
         )
         lines = run.stdout.splitlines()
-        self.assertIn('    aws amplifygen3 deploy --env preview', lines)
+        self.assertIn('    aws amplifygen3 deploy', lines)
         self.assertIn('    aws amplifygen3 deploy --env production', lines)
+        self.assertNotIn('    aws amplifygen3 deploy --env preview', lines)
 
     def test_redeploy_note_omits_envs_that_failed_to_connect(self):
         """A failed env has nothing to apply, so it must not be
@@ -1894,7 +1898,7 @@ class TestTextOutput(unittest.TestCase):
             ],
         )
         lines = run.stdout.splitlines()
-        self.assertIn('    aws amplifygen3 deploy --env preview', lines)
+        self.assertIn('    aws amplifygen3 deploy', lines)
         self.assertNotIn(
             '    aws amplifygen3 deploy --env production',
             lines,

@@ -626,7 +626,7 @@ class TestHappyPathRender(unittest.TestCase):
                 '\n'
                 'Next:\n'
                 '  Deploy preview to apply it:\n'
-                '    aws amplifygen3 deploy --env preview\n'
+                '    aws amplifygen3 deploy\n'
             ),
             stdout,
         )

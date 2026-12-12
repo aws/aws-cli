@@ -2122,10 +2122,11 @@ class TestDeploySecurityLint(unittest.TestCase):
     def _warn(self, session='session', parsed_globals=None, **patches):
         """Run the deploy's lint. ``patches`` override the defaults: a
         branch with a relay connection (``relay``), a sign-in that mints
-        ``ASOA`` (``mint``), a host psql (``psql``) and findings (``sql``).
-        The deploy ran with ``--region ap-southeast-2`` unless
-        ``parsed_globals`` says otherwise.
-        Returns ``(stderr, resolve, run_sql, mint)``."""
+        ``ASOA`` (``mint``), a resolved psql (``psql``) and findings
+        (``sql``). The deploy ran with ``--region ap-southeast-2`` unless
+        ``parsed_globals`` says otherwise. Returns ``(stderr, resolve,
+        run_sql, mint)``; the ``resolve_psql`` mock is
+        ``self.resolve_psql``."""
         if parsed_globals is None:
             parsed_globals = MagicMock(region='ap-southeast-2')
         with (
@@ -2173,8 +2174,7 @@ class TestDeploySecurityLint(unittest.TestCase):
                 'preview',
                 'd-1',
             )
-        # A deploy never pulls the image for a warning.
-        resolve_psql.assert_called_once_with(pull=False)
+        self.resolve_psql = resolve_psql
         return err.getvalue(), resolve, run, mint
 
     def test_warns_findings_at_db_lints_default_level(self):
@@ -2254,22 +2254,102 @@ class TestDeploySecurityLint(unittest.TestCase):
             os.environ['PGCONNECT_TIMEOUT'] = '3'
             self.assertEqual(_db._pg_env('t')['PGCONNECT_TIMEOUT'], '3')
 
-    # A deploy never downloads the image for a warning.
-    # And the warning names the host psql that needs no
-    # container, for the deploy (the variable) and for db lint (--psql).
-    def test_no_recorded_image_skips_the_lint_with_a_warning(self):
-        err, _, run, _ = self._warn(psql={'return_value': None})
+    def test_a_named_psql_runs_the_lint(self):
+        _, _, run, _ = self._warn(psql={'return_value': '/env/psql'})
+        self.assertEqual(run.call_args[0][0], '/env/psql')
+        self.resolve_psql.assert_called_once_with(pull=False, has_flag=False)
+
+    def test_an_image_verified_here_runs_the_lint_without_a_pull(self):
+        err, _, run, _ = self._warn()
+        self.resolve_psql.assert_called_once_with(pull=False, has_flag=False)
+        self.assertEqual(run.call_args[0][0], 'psql')
+        self.assertNotIn('Pulling', err)
+
+    # The pull is opt-in: with no psql and no verified image, only
+    # AWS_AMPLIFY_LINT_PULL pulls the image rather than skip the lint.
+    def test_the_pull_variable_on_pulls_the_image(self):
+        for value in ('1', 'true', 'Yes', ' on '):
+            with patch.dict(os.environ, {'AWS_AMPLIFY_LINT_PULL': value}):
+                err, _, run, _ = self._warn(
+                    psql={'side_effect': [None, 'pulled']}
+                )
+            first, second = self.resolve_psql.call_args_list
+            self.assertEqual(first.kwargs, {'pull': False, 'has_flag': False})
+            self.assertEqual(second.kwargs['session'], 'session')
+            self.assertFalse(second.kwargs['has_flag'])
+            # The runtime's progress is captured, off the deploy's stdout.
+            self.assertTrue(second.kwargs['out'].json_mode)
+            self.assertEqual(run.call_args[0][0], 'pulled')
+            self.assertIn(
+                'Pulling the local backend image to run the security '
+                'lint...\n',
+                err,
+            )
+            self.assertIn('Warning: error rls_disabled_in_public', err)
+
+    def test_without_the_pull_variable_the_lint_is_skipped_unpulled(self):
+        for value in (None, '', '0', 'false', 'off', 'maybe'):
+            with patch.dict(os.environ):
+                os.environ.pop('AWS_AMPLIFY_LINT_PULL', None)
+                if value is not None:
+                    os.environ['AWS_AMPLIFY_LINT_PULL'] = value
+                err, _, run, _ = self._warn(psql={'return_value': None})
+            run.assert_not_called()
+            self.resolve_psql.assert_called_once_with(
+                pull=False, has_flag=False
+            )
+            self.assertNotIn('Pulling', err)
+            self.assertIn('Security lint NOT run', err)
+            self.assertIn('Set AWS_AMPLIFY_LINT_PULL=1', err)
+            self.assertIn('AWS_AMPLIFY_PSQL_BIN', err)
+
+    # A psql on PATH is never run: only one the variable names.
+    def test_a_psql_on_path_alone_is_not_a_host_psql(self):
+        with (
+            patch.dict(os.environ),
+            patch.object(_db.subprocess, 'check_output') as version,
+            patch.object(
+                _db.pg_container, 'container_client', return_value=None
+            ) as container,
+            patch('shutil.which', return_value='/usr/bin/psql'),
+        ):
+            os.environ.pop(_db.PSQL_ENV_VAR, None)
+            self.assertIsNone(_db.resolve_psql(pull=False, has_flag=False))
+        version.assert_not_called()
+        container.assert_called_once()
+
+    def test_has_flag_false_drops_the_flag_from_the_container_hint(self):
+        with (
+            patch.object(_db, '_host_client', return_value=None),
+            patch.object(
+                _db.pg_container, 'container_client', return_value='c'
+            ) as container,
+        ):
+            _db.resolve_psql(pull=False, has_flag=False)
+            self.assertIsNone(container.call_args[0][1])
+            _db.resolve_psql(pull=False)
+            self.assertEqual(container.call_args[0][1], '--psql')
+
+    def test_the_pull_variable_on_leaves_a_found_psql_alone(self):
+        with patch.dict(os.environ, {'AWS_AMPLIFY_LINT_PULL': '1'}):
+            err, _, run, _ = self._warn(psql={'return_value': '/env/psql'})
+        self.assertEqual(run.call_args[0][0], '/env/psql')
+        self.resolve_psql.assert_called_once_with(pull=False, has_flag=False)
+        self.assertNotIn('Pulling', err)
+
+    def test_a_pull_that_fails_skips_the_lint_with_its_reason(self):
+        failed = ConfigError(
+            'Could not pull and verify the local backend image.',
+            hint='Check the network, then retry.',
+        )
+        with patch.dict(os.environ, {'AWS_AMPLIFY_LINT_PULL': '1'}):
+            err, _, run, _ = self._warn(psql={'side_effect': [None, failed]})
         run.assert_not_called()
         self.assertIn(
             'Warning: Security lint NOT run: row level security on the migrated '
             'tables was not checked.\n'
-            '  Why: The lint runs psql in '
-            'the local backend image, and this machine has no verified one '
-            'for this app yet. The first db lint pulls the image once, '
-            'and every deploy after it lints without a pull. To lint without '
-            'a container, use a psql 16+ on this machine: set '
-            "AWS_AMPLIFY_PSQL_BIN to its path, which every deploy reads, or "
-            "pass --psql <path> to 'aws amplifygen3 db lint --env preview'.\n"
+            '  Why: Could not pull and verify the local backend image. '
+            'Check the network, then retry.\n'
             '  Run it: aws amplifygen3 db lint --env preview\n',
             err,
         )

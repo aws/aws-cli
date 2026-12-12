@@ -14,6 +14,7 @@ import os
 
 from botocore.useragent import register_feature_id
 
+from awscli.customizations.configure import get_section_header
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.sso.resolve import resolve_start_url
 from awscli.customizations.sso.utils import (
@@ -102,10 +103,10 @@ class LoginCommand(BaseSSOCommand):
         )
         writer = ConfigFileWriter()
         if session_name:
-            section = f'sso-session {session_name}'
+            section = get_section_header('sso-session', session_name)
         else:
             profile = self._session.get_config_variable('profile') or 'default'
-            section = f'profile {profile}'
+            section = get_section_header('profile', profile)
         writer.update_config(
             {'__section__': section, 'sso_region': new_region},
             config_path,

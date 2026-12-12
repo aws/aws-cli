@@ -5242,7 +5242,8 @@ class TestRunFrontendBackendEnv(_ChdirTmp):
             run_mod.BACKEND_URL_ENV,
             run_mod.BACKEND_PUBLISHABLE_KEY_ENV,
         ):
-            os.environ.pop(name, None)
+            for prefix in ("",) + run_mod.PUBLIC_ENV_PREFIXES:
+                os.environ.pop(prefix + name, None)
 
     def _env_passed(self, backend_data):
         with patch.object(run_mod, "subprocess") as sp:
@@ -5257,6 +5258,25 @@ class TestRunFrontendBackendEnv(_ChdirTmp):
         self.assertEqual(env["AMPLIFY_BACKEND_URL"], "http://localhost:3001")
         self.assertEqual(
             env["AMPLIFY_BACKEND_PUBLISHABLE_KEY"], "hpk_v1.local"
+        )
+
+    def test_sets_the_vite_and_next_public_copies(self):
+        env = self._env_passed(self._BACKEND)
+        for prefix in ("VITE_", "NEXT_PUBLIC_"):
+            self.assertEqual(
+                env[prefix + "AMPLIFY_BACKEND_URL"], "http://localhost:3001"
+            )
+            self.assertEqual(
+                env[prefix + "AMPLIFY_BACKEND_PUBLISHABLE_KEY"], "hpk_v1.local"
+            )
+
+    def test_copies_follow_a_customer_value_unless_set_themselves(self):
+        os.environ["AMPLIFY_BACKEND_URL"] = "https://mine.example"
+        os.environ["VITE_AMPLIFY_BACKEND_URL"] = "https://vite.example"
+        env = self._env_passed(self._BACKEND)
+        self.assertEqual(env["VITE_AMPLIFY_BACKEND_URL"], "https://vite.example")
+        self.assertEqual(
+            env["NEXT_PUBLIC_AMPLIFY_BACKEND_URL"], "https://mine.example"
         )
 
     def test_inherits_the_callers_environment(self):
@@ -5275,8 +5295,9 @@ class TestRunFrontendBackendEnv(_ChdirTmp):
     def test_no_backend_sets_nothing(self):
         for backend_data in (None, {}):
             env = self._env_passed(backend_data)
-            self.assertNotIn("AMPLIFY_BACKEND_URL", env)
-            self.assertNotIn("AMPLIFY_BACKEND_PUBLISHABLE_KEY", env)
+            for prefix in ("", "VITE_", "NEXT_PUBLIC_"):
+                self.assertNotIn(prefix + "AMPLIFY_BACKEND_URL", env)
+                self.assertNotIn(prefix + "AMPLIFY_BACKEND_PUBLISHABLE_KEY", env)
 
     def test_database_url_is_not_set(self):
         os.environ.pop("DATABASE_URL", None)
@@ -6952,6 +6973,9 @@ class TestEnsureStackNetwork(unittest.TestCase):
                 return _Proc(returncode=inspects.pop(0))
             if cmd[1:3] == ["network", "create"]:
                 return create
+            if cmd[1:3] == ["network", "ls"]:
+                # No stack networks to reclaim (TestStackNetworkReclaim has some).
+                return _Proc()
             raise AssertionError(cmd)
 
         with patch.object(
@@ -6981,7 +7005,9 @@ class TestEnsureStackNetwork(unittest.TestCase):
         )
         self.assertIn("non-overlapping IPv4 address pool", str(error))
         resolution = self.shared.network_create_resolution(error)
-        self.assertIn("docker network prune", resolution)
+        # Never a blanket prune: the networks are not all this CLI's.
+        self.assertNotIn("prune", resolution)
+        self.assertIn("docker network rm", resolution)
         self.assertIn("default-address-pools", resolution)
 
     def test_another_create_failure_names_the_runtimes_error(self):
@@ -7028,6 +7054,98 @@ class TestEnsureStackNetwork(unittest.TestCase):
         ensure.assert_called_once_with("amplify_demo_net")
 
 
+class TestStackNetworkReclaim(unittest.TestCase):
+    """When the address pools are used up, `run` frees the networks of local backends
+    that are not running and tries once more; a running stack keeps its network."""
+
+    def setUp(self):
+        from awscli.customizations.amplifygen3.local import _shared
+
+        self.shared = _shared
+        self.finch = FakeFinch()
+        self.finch.max_networks = 3
+        for name, value in (
+            ("runtime_path", "/usr/bin/docker"),
+            ("runtime_cli", "docker"),
+            ("runtime_name", "Docker"),
+        ):
+            patcher = patch.object(_shared, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = patch.object(_shared, "STOPPED_LOGS_DIR", Path(tmp.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = patch.object(
+            _shared.subprocess, "run", side_effect=self.finch
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _stack(self, project, state):
+        """A project's stack and Mailpit containers on its network, in `state`."""
+        network = f"amplify_{project}_net"
+        self.finch.networks.add(network)
+        self.finch.add_container(
+            f"amplify_{project}", network, (), state=state, output="ready\n"
+        )
+        self.finch.add_container(
+            f"amplify_{project}_mailpit", network, (), state=state
+        )
+        self.finch.volumes.add(f"amplify_{project}_data")
+
+    def test_a_stopped_stacks_network_is_freed_for_the_new_one(self):
+        self._stack("old", "exited")
+        self._stack("live", "running")
+        self.finch.networks.add("someone-elses")
+        self.shared.ensure_mailpit_network("amplify_new_net")
+        self.assertIn("amplify_new_net", self.finch.networks)
+        # The stopped stack went as `local stop` removes it: output kept, data kept.
+        self.assertNotIn("amplify_old_net", self.finch.networks)
+        self.assertNotIn("amplify_old", self.finch.containers)
+        self.assertNotIn("amplify_old_mailpit", self.finch.containers)
+        self.assertIn("amplify_old_data", self.finch.volumes)
+        self.assertTrue(self.shared.stopped_logs_path("amplify_old").is_file())
+        # A running stack, and a network that is not a stack's, are left alone.
+        self.assertIn("amplify_live_net", self.finch.networks)
+        self.assertEqual(self.finch.containers["amplify_live"]["state"], "running")
+        self.assertIn("someone-elses", self.finch.networks)
+
+    def test_a_leftover_network_with_no_containers_is_freed(self):
+        self.finch.networks.update(
+            {"amplify_gone_net", "amplify_gone2_net", "amplify_gone3_net"}
+        )
+        self.shared.ensure_mailpit_network("amplify_new_net")
+        self.assertEqual(self.finch.networks, {"amplify_new_net"})
+
+    def test_running_stacks_are_named_when_nothing_could_be_freed(self):
+        self._stack("a", "running")
+        self._stack("b", "running")
+        self.finch.networks.add("someone-elses")
+        with self.assertRaises(self.shared.NetworkCreateError) as caught:
+            self.shared.ensure_mailpit_network("amplify_new_net")
+        error = caught.exception
+        self.assertTrue(error.pools_exhausted)
+        self.assertEqual(error.held, ("a", "b"))
+        resolution = self.shared.network_create_resolution(error)
+        self.assertIn("a, b", resolution)
+        self.assertIn("aws amplifygen3 local stop", resolution)
+        self.assertNotIn("prune", resolution)
+        self.assertEqual(
+            {c["state"] for c in self.finch.containers.values()}, {"running"}
+        )
+
+    def test_a_stopped_stack_whose_output_cannot_be_saved_keeps_its_network(self):
+        self._stack("old", "exited")
+        self.finch.networks.update({"x", "y"})
+        self.finch.logs_error = "no such file"
+        with self.assertRaises(self.shared.NetworkCreateError):
+            self.shared.ensure_mailpit_network("amplify_new_net")
+        self.assertIn("amplify_old_net", self.finch.networks)
+        self.assertIn("amplify_old", self.finch.containers)
+
+
 class TestNetworkCreateFailureStopsRun(_ChdirTmp):
     """`run` stops at a network it cannot create: Mailpit and the stack would both fail on it."""
 
@@ -7065,9 +7183,9 @@ class TestNetworkCreateFailureStopsRun(_ChdirTmp):
         self.assertEqual(code, "network_create_failed")
         self.assertIn("non-overlapping IPv4 address pool", message)
         self.assertNotIn("not found", message)
-        self.assertIn(
-            "network prune", out.error.call_args.kwargs["resolution"]
-        )
+        resolution = out.error.call_args.kwargs["resolution"]
+        self.assertNotIn("prune", resolution)
+        self.assertIn("docker network rm", resolution)
         mailpit.assert_not_called()
 
 
@@ -8238,9 +8356,6 @@ class TestFinchStackLifecycle(_ChdirTmp):
             patch(
                 "awscli.customizations.amplifygen3.local._runtime.runtime_path",
                 return_value="/usr/bin/docker",
-            ),
-            patch.object(
-                stop_mod, "ports_outlive_containers", return_value=late
             ),
             patch.object(stop_mod, "port_free", side_effect=finch.port_free),
             patch.object(

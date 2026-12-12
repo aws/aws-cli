@@ -23,7 +23,9 @@ from awscli.customizations.eks.kubeconfig import (
     KubeconfigCorruptedError,
     KubeconfigInaccessableError,
 )
+from awscli.customizations.eks.ordered_yaml import ordered_yaml_load
 from awscli.customizations.eks.update_kubeconfig import UpdateKubeconfigCommand
+from awscli.customizations.exceptions import ParamValidationError
 from awscli.testutils import capture_output, mock, unittest
 from tests.functional.eks.test_util import (
     assume_role_response,
@@ -460,6 +462,61 @@ class TestUpdateKubeconfig(unittest.TestCase):
         self.assert_config_state(
             "valid_old_api_version", "valid_old_api_version_updated"
         )
+
+    def test_writes_external_id_to_kubeconfig(self):
+        self.initialize_tempfiles(None)
+        kubeconfig_path = self._get_temp_config("config")
+        with capture_output():
+            self.command(
+                [
+                    "--name",
+                    "ExampleCluster",
+                    "--kubeconfig",
+                    kubeconfig_path,
+                    "--role-arn",
+                    "arn:aws:iam::000000000000:role/ClusterAuth",
+                    "--external-id=-example-external-id",
+                ],
+                None,
+            )
+
+        with open(kubeconfig_path) as kubeconfig:
+            config = ordered_yaml_load(kubeconfig)
+        self.assertIn(
+            "--external-id=-example-external-id",
+            config["users"][0]["user"]["exec"]["args"],
+        )
+
+    def test_rejects_invalid_external_id_before_describing_cluster(self):
+        args = [
+            "--name",
+            "ExampleCluster",
+            "--role-arn",
+            "arn:aws:iam::000000000000:role/ClusterAuth",
+        ]
+        for external_id in ("", "x", "x" * 1225, "white space"):
+            with self.subTest(external_id=external_id):
+                with self.assertRaisesRegex(
+                    ParamValidationError, "--external-id must be 2 to 1224"
+                ):
+                    self.command([*args, f"--external-id={external_id}"], None)
+
+        self.mock_create_client.assert_not_called()
+
+    def test_external_id_requires_role_arn(self):
+        args = [
+            "--name",
+            "ExampleCluster",
+            "--external-id",
+            "example-external-id",
+        ]
+
+        with self.assertRaisesRegex(
+            ParamValidationError, "--external-id requires --role-arn"
+        ):
+            self.command(args, None)
+
+        self.mock_create_client.assert_not_called()
 
     def test_assume_role(self):
         """

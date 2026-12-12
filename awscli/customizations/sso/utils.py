@@ -22,17 +22,24 @@ import webbrowser
 from functools import partial
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import botocore
+import dateutil.parser
 from botocore.compat import parse_qs, urlparse
+from botocore.config import Config
 from botocore.credentials import JSONFileCache
 from botocore.exceptions import (
     AuthCodeFetcherError,
+    ClientError,
     PendingAuthorizationExpiredError,
+    SSOTokenLoadError,
 )
 from botocore.utils import (
     SSOTokenFetcher,
     SSOTokenFetcherAuth,
+    SSOTokenLoader,
     original_ld_library_path,
 )
+from dateutil.tz import tzutc
 
 from awscli import __version__ as awscli_version
 from awscli.customizations.assumerole import CACHE_DIR as AWS_CREDS_CACHE_DIR
@@ -44,6 +51,15 @@ from awscli.customizations.exceptions import (
 from awscli.customizations.utils import uni_print
 
 LOG = logging.getLogger(__name__)
+
+# Same window used by botocore when deciding if an SSO token is expired.
+_TOKEN_EXPIRY_WINDOW = 15 * 60
+_REFRESH_TOKEN_KEYS = (
+    'refreshToken',
+    'clientId',
+    'clientSecret',
+    'registrationExpiresAt',
+)
 
 SSO_TOKEN_DIR = os.path.expanduser(os.path.join('~', '.aws', 'sso', 'cache'))
 
@@ -100,6 +116,107 @@ def _serialize_utc_timestamp(obj):
 
 def _sso_json_dumps(obj):
     return json.dumps(obj, default=_serialize_utc_timestamp)
+
+
+def _utc_now():
+    return datetime.datetime.now(tzutc())
+
+
+def _parse_utc_timestamp(value):
+    if isinstance(value, str):
+        value = dateutil.parser.parse(value)
+    if not isinstance(value, datetime.datetime):
+        raise ValueError(f'Invalid timestamp: {value!r}')
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=tzutc())
+    return value
+
+
+def _refresh_cached_sso_token(
+    session, sso_region, start_url, parsed_globals, token, now
+):
+    missing_keys = [k for k in _REFRESH_TOKEN_KEYS if k not in token]
+    if missing_keys:
+        LOG.debug(
+            'Unable to refresh SSO token: missing keys: %s', missing_keys
+        )
+        return None
+    registration_expiry = _parse_utc_timestamp(token['registrationExpiresAt'])
+    if (registration_expiry - now).total_seconds() <= 0:
+        LOG.debug('SSO token registration expired at %s', registration_expiry)
+        return None
+    client = session.create_client(
+        'sso-oidc',
+        config=Config(
+            region_name=sso_region, signature_version=botocore.UNSIGNED
+        ),
+        verify=parsed_globals.verify_ssl,
+    )
+    try:
+        response = client.create_token(
+            grantType='refresh_token',
+            clientId=token['clientId'],
+            clientSecret=token['clientSecret'],
+            refreshToken=token['refreshToken'],
+        )
+    except ClientError:
+        LOG.debug('SSO token refresh attempt failed', exc_info=True)
+        return None
+    new_token = {
+        'startUrl': start_url,
+        'region': sso_region,
+        'accessToken': response['accessToken'],
+        'expiresAt': now + datetime.timedelta(seconds=response['expiresIn']),
+        'clientId': token['clientId'],
+        'clientSecret': token['clientSecret'],
+        'registrationExpiresAt': token['registrationExpiresAt'],
+    }
+    if 'refreshToken' in response:
+        new_token['refreshToken'] = response['refreshToken']
+    return new_token
+
+
+def try_reuse_cached_sso_token(
+    session,
+    sso_region,
+    start_url,
+    parsed_globals,
+    session_name=None,
+    token_cache=None,
+    time_fetcher=None,
+):
+    """Return a valid cached (or refreshed) SSO token dict, or None.
+
+    A cached access token is valid if it has more than 15 minutes left
+    before it expires. If it is not, the cached refresh token (only present
+    for sso-session configurations) is exchanged for a new access token,
+    which is saved to the cache. None is returned if neither works, in which
+    case the caller should perform a full login.
+    """
+    if token_cache is None:
+        token_cache = JSONFileCache(SSO_TOKEN_DIR, dumps_func=_sso_json_dumps)
+    if time_fetcher is None:
+        time_fetcher = _utc_now
+    token_loader = SSOTokenLoader(cache=token_cache)
+    try:
+        token = token_loader(start_url, session_name=session_name)
+        expires_at = _parse_utc_timestamp(token['expiresAt'])
+        now = time_fetcher()
+        if (expires_at - now).total_seconds() > _TOKEN_EXPIRY_WINDOW:
+            return token
+        new_token = _refresh_cached_sso_token(
+            session, sso_region, start_url, parsed_globals, token, now
+        )
+    except SSOTokenLoadError:
+        return None
+    except (ValueError, OverflowError, TypeError):
+        LOG.debug('Cached SSO token is malformed', exc_info=True)
+        return None
+    if new_token is not None:
+        token_loader.save_token(
+            start_url, new_token, session_name=session_name
+        )
+    return new_token
 
 
 def do_sso_login(

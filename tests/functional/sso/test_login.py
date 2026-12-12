@@ -10,6 +10,7 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import datetime
 import hashlib
 import json
 import os
@@ -537,6 +538,232 @@ class TestLoginCommand(BaseSSOTest):
             config=mock.ANY,
             verify=False,
         )
+
+
+class TestLoginSkipIfValid(BaseSSOTest):
+    SKIP_MESSAGE = 'is still valid. Skipping login.'
+    _TIMESTAMP_FORMAT_PATTERN = re.compile(
+        r'\d\d\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ'
+    )
+
+    def setUp(self):
+        super().setUp()
+        self.session_name = 'test-session'
+        self.set_config_file_content(
+            self.get_sso_session_config(self.session_name)
+        )
+
+    def _cache_key(self, name):
+        return hashlib.sha1(name.encode('utf-8')).hexdigest()
+
+    def _token_path(self, name):
+        return os.path.join(
+            self.token_cache_dir, self._cache_key(name) + '.json'
+        )
+
+    def _timestamp(self, seconds_from_now):
+        when = datetime.datetime.now(datetime.timezone.utc)
+        when += datetime.timedelta(seconds=seconds_from_now)
+        return when.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+    def write_cached_token(
+        self,
+        name=None,
+        expires_in=3600,
+        registration_expires_in=86400,
+        refresh_token='old-refresh-token',
+        access_token='cached.token',
+    ):
+        name = name or self.session_name
+        token = {
+            'startUrl': self.start_url,
+            'region': self.sso_region,
+            'accessToken': access_token,
+            'expiresAt': self._timestamp(expires_in),
+            'clientId': 'cached-client-id',
+            'clientSecret': 'cached-client-secret',
+            'registrationExpiresAt': self._timestamp(registration_expires_in),
+        }
+        if refresh_token is not None:
+            token['refreshToken'] = refresh_token
+        os.makedirs(self.token_cache_dir, exist_ok=True)
+        with open(self._token_path(name), 'w') as f:
+            json.dump(token, f)
+        return token
+
+    def read_cached_token(self, name=None):
+        with open(self._token_path(name or self.session_name)) as f:
+            return json.load(f)
+
+    def assert_skipped(self, stdout):
+        self.assertIn(self.SKIP_MESSAGE, stdout)
+        self.assertIn(self.start_url, stdout)
+        self.assertNotIn('Successfully logged into', stdout)
+        self.assertEqual(self.operations_called, [])
+        self.open_browser_mock.assert_not_called()
+
+    def assert_full_login(self, stdout, expected_token):
+        self.assertNotIn(self.SKIP_MESSAGE, stdout)
+        self.assertIn('Successfully logged into', stdout)
+        self.assertEqual(
+            self.read_cached_token()['accessToken'], expected_token
+        )
+
+    def test_valid_token_skips_login(self):
+        token = self.write_cached_token()
+        stdout, _, _ = self.run_cmd('sso login --skip-if-valid')
+        self.assert_skipped(stdout)
+        self.assertEqual(self.read_cached_token(), token)
+
+    def test_expired_token_refreshed(self):
+        self.write_cached_token(expires_in=-60)
+        self.parsed_responses = [
+            {
+                'accessToken': 'refreshed.token',
+                'refreshToken': 'new-refresh-token',
+                'expiresIn': self.expires_in,
+                'tokenType': 'Bearer',
+            }
+        ]
+        stdout, _, _ = self.run_cmd('sso login --skip-if-valid')
+        self.assertIn(self.SKIP_MESSAGE, stdout)
+        self.assertEqual(len(self.operations_called), 1)
+        model, params = self.operations_called[0]
+        self.assertEqual(model.name, 'CreateToken')
+        self.assertEqual(params['grantType'], 'refresh_token')
+        self.assertEqual(params['clientId'], 'cached-client-id')
+        self.assertEqual(params['clientSecret'], 'cached-client-secret')
+        self.assertEqual(params['refreshToken'], 'old-refresh-token')
+        self.open_browser_mock.assert_not_called()
+        cached = self.read_cached_token()
+        self.assertEqual(cached['accessToken'], 'refreshed.token')
+        self.assertEqual(cached['refreshToken'], 'new-refresh-token')
+        self.assertEqual(cached['clientId'], 'cached-client-id')
+        self.assertTrue(
+            self._TIMESTAMP_FORMAT_PATTERN.match(cached['expiresAt'])
+        )
+
+    def test_token_near_expiry_is_refreshed(self):
+        self.write_cached_token(expires_in=5 * 60)
+        self.parsed_responses = [
+            {
+                'accessToken': 'refreshed.token',
+                'expiresIn': self.expires_in,
+                'tokenType': 'Bearer',
+            }
+        ]
+        stdout, _, _ = self.run_cmd('sso login --skip-if-valid')
+        self.assertIn(self.SKIP_MESSAGE, stdout)
+        self.assertEqual(
+            [m.name for m, _ in self.operations_called], ['CreateToken']
+        )
+        self.assertEqual(
+            self.read_cached_token()['accessToken'], 'refreshed.token'
+        )
+
+    def test_refresh_failure_falls_back_to_full_login(self):
+        self.write_cached_token(expires_in=-60)
+        refresh_error = {
+            'Error': {
+                'Code': 'InvalidGrantException',
+                'Message': 'Invalid refresh token',
+            }
+        }
+        self.add_oidc_auth_code_responses('new.token')
+        self.parsed_responses.insert(0, refresh_error)
+        stdout, _, _ = self.run_cmd('sso login --skip-if-valid')
+        self.assert_full_login(stdout, 'new.token')
+        first_params = self.operations_called[0][1]
+        self.assertEqual(first_params['grantType'], 'refresh_token')
+        self.open_browser_mock.assert_called_once()
+
+    def test_registration_expired_goes_to_full_login(self):
+        self.write_cached_token(expires_in=-60, registration_expires_in=-60)
+        self.add_oidc_auth_code_responses(self.access_token)
+        stdout, _, _ = self.run_cmd('sso login --skip-if-valid')
+        self.assert_full_login(stdout, self.access_token)
+        self.assertEqual(self.operations_called[0][0].name, 'RegisterClient')
+        for _, params in self.operations_called:
+            self.assertNotEqual(params.get('grantType'), 'refresh_token')
+
+    def test_no_cached_token_does_full_login(self):
+        self.add_oidc_auth_code_responses(self.access_token)
+        stdout, _, _ = self.run_cmd('sso login --skip-if-valid')
+        self.assert_full_login(stdout, self.access_token)
+
+    def test_explicit_sso_session_uses_its_cache_key(self):
+        self.set_config_file_content(
+            self.get_sso_session_config('other-session', include_profile=False)
+            + self.get_sso_session_config(self.session_name)
+        )
+        # A valid token for the profile's session must not be used
+        self.write_cached_token(name=self.session_name)
+        self.add_oidc_auth_code_responses(self.access_token)
+        stdout, _, _ = self.run_cmd(
+            'sso login --skip-if-valid --sso-session other-session'
+        )
+        self.assertNotIn(self.SKIP_MESSAGE, stdout)
+        self.assertEqual(
+            self.read_cached_token('other-session')['accessToken'],
+            self.access_token,
+        )
+
+    def test_explicit_sso_session_valid_token_skips(self):
+        self.set_config_file_content(
+            self.get_sso_session_config('other-session', include_profile=False)
+        )
+        token = self.write_cached_token(name='other-session')
+        stdout, _, _ = self.run_cmd(
+            'sso login --skip-if-valid --sso-session other-session'
+        )
+        self.assert_skipped(stdout)
+        self.assertEqual(self.read_cached_token('other-session'), token)
+
+    def test_legacy_profile_valid_token_skips(self):
+        self.set_config_file_content(self.get_legacy_config())
+        token = self.write_cached_token(
+            name=self.start_url, refresh_token=None
+        )
+        stdout, _, _ = self.run_cmd('sso login --skip-if-valid')
+        self.assert_skipped(stdout)
+        self.assertEqual(self.read_cached_token(self.start_url), token)
+
+    def test_legacy_profile_expired_token_does_full_login(self):
+        self.set_config_file_content(self.get_legacy_config())
+        self.write_cached_token(
+            name=self.start_url, expires_in=-60, refresh_token=None
+        )
+        self.add_oidc_device_responses(self.access_token)
+        stdout, _, _ = self.run_cmd('sso login --skip-if-valid')
+        self.assertNotIn(self.SKIP_MESSAGE, stdout)
+        self.assertEqual(
+            self.read_cached_token(self.start_url)['accessToken'],
+            self.access_token,
+        )
+
+    def test_without_flag_valid_token_still_does_full_login(self):
+        self.write_cached_token()
+        self.add_oidc_auth_code_responses(self.access_token)
+        stdout, _, _ = self.run_cmd('sso login')
+        self.assert_full_login(stdout, self.access_token)
+        self.open_browser_mock.assert_called_once()
+
+    def test_skip_does_not_rewrite_sso_region(self):
+        self.write_cached_token()
+        self._resolve_patch.stop()
+        resolve_patch = mock.patch(
+            'awscli.customizations.sso.login.resolve_start_url',
+            return_value=(self.start_url, 'us-east-1'),
+        )
+        resolve_patch.start()
+        self.addCleanup(resolve_patch.stop)
+        stdout, _, _ = self.run_cmd('sso login --skip-if-valid')
+        self.assertIn(self.SKIP_MESSAGE, stdout)
+        self.assertNotIn('SSO region updated', stdout)
+        with open(self.config_file) as f:
+            config_content = f.read()
+        self.assertIn(f'sso_region={self.sso_region}', config_content)
+        self.assertNotIn('us-east-1', config_content)
 
 
 class TestLoginWithVanityUrl(BaseSSOTest):

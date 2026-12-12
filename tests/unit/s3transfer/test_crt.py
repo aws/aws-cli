@@ -15,13 +15,18 @@ import threading
 from concurrent.futures import Future
 
 import pytest
-from botocore.credentials import Credentials, ReadOnlyCredentials
+from botocore.credentials import (
+    Credentials,
+    ReadOnlyCredentials,
+    _ResilientRefreshableCredentials,
+)
 from botocore.exceptions import (
     ClientError,
     InvalidConfigError,
     InvalidRegionError,
     NoCredentialsError,
 )
+from botocore.model import OperationNotFoundError
 from botocore.session import Session
 from s3transfer.checksums import FullObjectChecksum
 from s3transfer.constants import GB
@@ -32,6 +37,7 @@ from tests import HAS_CRT, FileCreator, mock, requires_crt, unittest
 
 if HAS_CRT:
     import awscrt.auth
+    import awscrt.exceptions
     import awscrt.s3
     import s3transfer.crt
 
@@ -534,6 +540,473 @@ class TestBotocoreCRTCredentialsWrapper:
         get_credentials_future = crt_credentials_provider.get_credentials()
         crt_credentials = get_credentials_future.result()
         self.assert_crt_credentials(crt_credentials)
+
+    def test_records_error_raised_after_sequence(self):
+        error = NoCredentialsError()
+        mock_credentials = mock.Mock(Credentials)
+        mock_credentials.get_frozen_credentials.side_effect = error
+        wrapper = s3transfer.crt.BotocoreCRTCredentialsWrapper(
+            mock_credentials
+        )
+        sequence = wrapper.current_sequence()
+
+        with pytest.raises(NoCredentialsError):
+            wrapper()
+
+        saved = wrapper.error_since(sequence)
+        assert isinstance(saved, NoCredentialsError)
+        assert str(saved) == str(error)
+
+    def test_saved_error_keeps_error_details(self):
+        error = ClientError(
+            {'Error': {'Code': 'AccessDenied', 'Message': 'denied'}},
+            'AssumeRole',
+        )
+        mock_credentials = mock.Mock(Credentials)
+        mock_credentials.get_frozen_credentials.side_effect = error
+        wrapper = s3transfer.crt.BotocoreCRTCredentialsWrapper(
+            mock_credentials
+        )
+        sequence = wrapper.current_sequence()
+
+        with pytest.raises(ClientError):
+            wrapper()
+
+        saved = wrapper.error_since(sequence)
+        assert type(saved) is ClientError
+        assert saved.response == error.response
+        assert saved.operation_name == 'AssumeRole'
+
+    def test_saved_error_does_not_keep_traceback(self):
+        error = NoCredentialsError()
+        mock_credentials = mock.Mock(Credentials)
+        mock_credentials.get_frozen_credentials.side_effect = error
+        wrapper = s3transfer.crt.BotocoreCRTCredentialsWrapper(
+            mock_credentials
+        )
+        sequence = wrapper.current_sequence()
+
+        with pytest.raises(NoCredentialsError) as excinfo:
+            wrapper()
+
+        # The original error is raised unchanged to the CRT.
+        assert excinfo.value is error
+        assert error.__traceback__ is not None
+        saved = wrapper.error_since(sequence)
+        assert saved is not error
+        assert saved.__traceback__ is None
+
+    def test_ignores_error_raised_before_sequence(self):
+        mock_credentials = mock.Mock(Credentials)
+        mock_credentials.get_frozen_credentials.side_effect = [
+            NoCredentialsError(),
+            ReadOnlyCredentials('access_key', 'secret_key', 'token'),
+        ]
+        wrapper = s3transfer.crt.BotocoreCRTCredentialsWrapper(
+            mock_credentials
+        )
+        with pytest.raises(NoCredentialsError):
+            wrapper()
+        sequence = wrapper.current_sequence()
+
+        wrapper()
+
+        assert wrapper.error_since(sequence) is None
+
+    def test_access_key_since_returns_unchanged_key(self):
+        mock_credentials = mock.Mock(Credentials)
+        mock_credentials.get_frozen_credentials.return_value = (
+            ReadOnlyCredentials('access_key', 'secret_key', 'token')
+        )
+        wrapper = s3transfer.crt.BotocoreCRTCredentialsWrapper(
+            mock_credentials
+        )
+        wrapper()
+        sequence = wrapper.current_sequence()
+
+        wrapper()
+
+        assert wrapper.access_key_since(sequence) == 'access_key'
+
+    def test_access_key_since_returns_first_key(self):
+        wrapper = s3transfer.crt.BotocoreCRTCredentialsWrapper(
+            Credentials('access_key', 'secret_key', 'token')
+        )
+        sequence = wrapper.current_sequence()
+
+        wrapper()
+
+        assert wrapper.access_key_since(sequence) == 'access_key'
+
+    def test_access_key_since_is_unknown_when_key_changed(self):
+        mock_credentials = mock.Mock(Credentials)
+        mock_credentials.get_frozen_credentials.side_effect = [
+            ReadOnlyCredentials('access_key_1', 'secret_key', 'token'),
+            ReadOnlyCredentials('access_key_2', 'secret_key', 'token'),
+        ]
+        wrapper = s3transfer.crt.BotocoreCRTCredentialsWrapper(
+            mock_credentials
+        )
+        wrapper()
+        sequence = wrapper.current_sequence()
+
+        wrapper()
+
+        assert wrapper.access_key_since(sequence) is None
+
+    def test_access_key_since_counts_calls_that_finish_after_sequence(self):
+        # A call that started before the sequence but finishes after it,
+        # with a new key, means the key changed after the sequence.
+        refreshing = threading.Event()
+        finish_refresh = threading.Event()
+
+        def get_frozen_credentials():
+            if threading.current_thread().name == 'refresh':
+                refreshing.set()
+                finish_refresh.wait()
+                return ReadOnlyCredentials('new_key', 'secret_key', 'token')
+            return ReadOnlyCredentials('old_key', 'secret_key', 'token')
+
+        mock_credentials = mock.Mock(Credentials)
+        mock_credentials.get_frozen_credentials.side_effect = (
+            get_frozen_credentials
+        )
+        wrapper = s3transfer.crt.BotocoreCRTCredentialsWrapper(
+            mock_credentials
+        )
+        refresh = threading.Thread(target=wrapper, name='refresh')
+        refresh.start()
+        refreshing.wait()
+        sequence = wrapper.current_sequence()
+
+        wrapper()
+        finish_refresh.set()
+        refresh.join()
+
+        assert wrapper.access_key_since(sequence) is None
+
+    def test_access_key_since_is_unknown_before_any_call(self):
+        wrapper = s3transfer.crt.BotocoreCRTCredentialsWrapper(
+            Credentials('access_key', 'secret_key', 'token')
+        )
+
+        assert wrapper.access_key_since(wrapper.current_sequence()) is None
+
+
+@requires_crt_pytest
+class TestCRTTransferCoordinatorCredentials:
+    @pytest.fixture
+    def mock_credentials(self):
+        mock_credentials = mock.Mock(Credentials)
+        mock_credentials.get_frozen_credentials.return_value = (
+            ReadOnlyCredentials('access_key', 'secret_key', 'token')
+        )
+        return mock_credentials
+
+    @pytest.fixture
+    def wrapper(self, mock_credentials):
+        return s3transfer.crt.BotocoreCRTCredentialsWrapper(mock_credentials)
+
+    def _delegate_failure(self):
+        return awscrt.exceptions.AwsCrtError(
+            code=6153,
+            name='AWS_AUTH_CREDENTIALS_PROVIDER_DELEGATE_FAILURE',
+            message='Valid credentials could not be sourced',
+        )
+
+    def _expired_token_error(self):
+        return ClientError(
+            {'Error': {'Code': 'ExpiredToken', 'Message': 'expired'}},
+            'GetObject',
+        )
+
+    def test_raises_credentials_error_for_delegate_failure(
+        self, wrapper, mock_credentials
+    ):
+        coordinator = s3transfer.crt.CRTTransferCoordinator(
+            credentials_wrapper=wrapper
+        )
+        error = NoCredentialsError()
+        mock_credentials.get_frozen_credentials.side_effect = error
+        with pytest.raises(NoCredentialsError):
+            wrapper()
+        crt_error = self._delegate_failure()
+
+        with pytest.raises(NoCredentialsError) as excinfo:
+            coordinator.handle_exception(crt_error)
+
+        assert str(excinfo.value) == str(error)
+        assert excinfo.value.__cause__ is crt_error
+
+    def test_each_transfer_raises_its_own_credentials_error(
+        self, wrapper, mock_credentials
+    ):
+        first = s3transfer.crt.CRTTransferCoordinator(
+            credentials_wrapper=wrapper
+        )
+        second = s3transfer.crt.CRTTransferCoordinator(
+            credentials_wrapper=wrapper
+        )
+        mock_credentials.get_frozen_credentials.side_effect = (
+            NoCredentialsError()
+        )
+        sequence = wrapper.current_sequence()
+        with pytest.raises(NoCredentialsError):
+            wrapper()
+        first_crt_error = self._delegate_failure()
+        second_crt_error = self._delegate_failure()
+
+        with pytest.raises(NoCredentialsError) as first_excinfo:
+            first.handle_exception(first_crt_error)
+        with pytest.raises(NoCredentialsError) as second_excinfo:
+            second.handle_exception(second_crt_error)
+
+        assert first_excinfo.value is not second_excinfo.value
+        assert first_excinfo.value.__cause__ is first_crt_error
+        assert second_excinfo.value.__cause__ is second_crt_error
+        # Raising the copies doesn't modify the saved exception.
+        saved = wrapper.error_since(sequence)
+        assert saved.__traceback__ is None
+        assert saved.__cause__ is None
+
+    def test_raises_credentials_error_that_cannot_be_copied(
+        self, wrapper, mock_credentials
+    ):
+        class UncopyableError(Exception):
+            def __init__(self, message, detail):
+                super().__init__(message)
+                self.detail = detail
+
+        coordinator = s3transfer.crt.CRTTransferCoordinator(
+            credentials_wrapper=wrapper
+        )
+        error = UncopyableError('message', 'detail')
+        mock_credentials.get_frozen_credentials.side_effect = error
+        with pytest.raises(UncopyableError):
+            wrapper()
+        crt_error = self._delegate_failure()
+
+        with pytest.raises(UncopyableError) as excinfo:
+            coordinator.handle_exception(crt_error)
+
+        assert excinfo.value is error
+        assert excinfo.value.__cause__ is crt_error
+
+    def test_ignores_credentials_error_from_before_transfer(
+        self, wrapper, mock_credentials
+    ):
+        mock_credentials.get_frozen_credentials.side_effect = (
+            NoCredentialsError()
+        )
+        with pytest.raises(NoCredentialsError):
+            wrapper()
+        coordinator = s3transfer.crt.CRTTransferCoordinator(
+            credentials_wrapper=wrapper
+        )
+        crt_error = self._delegate_failure()
+
+        with pytest.raises(awscrt.exceptions.AwsCrtError) as excinfo:
+            coordinator.handle_exception(crt_error)
+
+        assert excinfo.value is crt_error
+
+    def test_other_crt_errors_are_unchanged(self, wrapper, mock_credentials):
+        coordinator = s3transfer.crt.CRTTransferCoordinator(
+            credentials_wrapper=wrapper
+        )
+        mock_credentials.get_frozen_credentials.side_effect = (
+            NoCredentialsError()
+        )
+        with pytest.raises(NoCredentialsError):
+            wrapper()
+        crt_error = awscrt.exceptions.from_code(0)
+
+        with pytest.raises(awscrt.exceptions.AwsCrtError) as excinfo:
+            coordinator.handle_exception(crt_error)
+
+        assert excinfo.value is crt_error
+
+    def test_delegate_failure_unchanged_without_wrapper(self):
+        coordinator = s3transfer.crt.CRTTransferCoordinator()
+        crt_error = self._delegate_failure()
+
+        with pytest.raises(awscrt.exceptions.AwsCrtError) as excinfo:
+            coordinator.handle_exception(crt_error)
+
+        assert excinfo.value is crt_error
+
+    def test_invalidates_credentials_rejected_by_s3(
+        self, wrapper, mock_credentials
+    ):
+        coordinator = s3transfer.crt.CRTTransferCoordinator(
+            exception_translator=lambda e: self._expired_token_error(),
+            credentials_wrapper=wrapper,
+        )
+        wrapper()
+
+        with mock.patch(
+            's3transfer.crt.invalidate_rejected_credentials'
+        ) as invalidate:
+            with pytest.raises(ClientError):
+                coordinator.handle_exception(Exception())
+
+        invalidate.assert_called_once_with(
+            mock_credentials, 'ExpiredToken', None, 'access_key'
+        )
+
+    def test_passes_operation_model(self, wrapper, mock_credentials):
+        service_model = mock.Mock()
+        coordinator = s3transfer.crt.CRTTransferCoordinator(
+            exception_translator=lambda e: self._expired_token_error(),
+            credentials_wrapper=wrapper,
+            service_model=service_model,
+        )
+        wrapper()
+
+        with mock.patch(
+            's3transfer.crt.invalidate_rejected_credentials'
+        ) as invalidate:
+            with pytest.raises(ClientError):
+                coordinator.handle_exception(Exception())
+
+        service_model.operation_model.assert_called_once_with('GetObject')
+        invalidate.assert_called_once_with(
+            mock_credentials,
+            'ExpiredToken',
+            service_model.operation_model.return_value,
+            'access_key',
+        )
+
+    def test_uses_service_model_without_operation_name(
+        self, wrapper, mock_credentials
+    ):
+        service_model = mock.Mock()
+        error = ClientError(
+            {'Error': {'Code': 'ExpiredToken', 'Message': 'expired'}}, None
+        )
+        coordinator = s3transfer.crt.CRTTransferCoordinator(
+            exception_translator=lambda e: error,
+            credentials_wrapper=wrapper,
+            service_model=service_model,
+        )
+        wrapper()
+
+        with mock.patch(
+            's3transfer.crt.invalidate_rejected_credentials'
+        ) as invalidate:
+            with pytest.raises(ClientError):
+                coordinator.handle_exception(Exception())
+
+        service_model.operation_model.assert_not_called()
+        # Without the operation, the error counts as modeled if the service
+        # models it for any operation.
+        invalidate.assert_called_once_with(
+            mock_credentials, 'ExpiredToken', service_model, 'access_key'
+        )
+
+    def test_uses_service_model_for_unknown_operation(
+        self, wrapper, mock_credentials
+    ):
+        service_model = mock.Mock()
+        service_model.operation_model.side_effect = OperationNotFoundError(
+            'GetObject'
+        )
+        coordinator = s3transfer.crt.CRTTransferCoordinator(
+            exception_translator=lambda e: self._expired_token_error(),
+            credentials_wrapper=wrapper,
+            service_model=service_model,
+        )
+        wrapper()
+
+        with mock.patch(
+            's3transfer.crt.invalidate_rejected_credentials'
+        ) as invalidate:
+            with pytest.raises(ClientError):
+                coordinator.handle_exception(Exception())
+
+        invalidate.assert_called_once_with(
+            mock_credentials, 'ExpiredToken', service_model, 'access_key'
+        )
+
+    @pytest.mark.parametrize('operation_name', ['GetObject', None])
+    def test_does_not_invalidate_modeled_error(self, operation_name):
+        resilient_credentials = mock.Mock(_ResilientRefreshableCredentials)
+        resilient_credentials.get_frozen_credentials.return_value = (
+            ReadOnlyCredentials('access_key', 'secret_key', 'token')
+        )
+        wrapper = s3transfer.crt.BotocoreCRTCredentialsWrapper(
+            resilient_credentials
+        )
+        service_model = mock.Mock()
+        # The service models the error, for this or another operation.
+        service_model.shape_for_error_code.return_value = mock.Mock()
+        service_model.operation_model.return_value.shape_for_error_code.return_value = mock.Mock()
+        error = ClientError(
+            {'Error': {'Code': 'ExpiredToken', 'Message': 'expired'}},
+            operation_name,
+        )
+        coordinator = s3transfer.crt.CRTTransferCoordinator(
+            exception_translator=lambda e: error,
+            credentials_wrapper=wrapper,
+            service_model=service_model,
+        )
+        wrapper()
+
+        with pytest.raises(ClientError):
+            coordinator.handle_exception(Exception())
+
+        resilient_credentials._invalidate.assert_not_called()
+
+    def test_lookup_failure_raises_original_error(self, wrapper):
+        service_model = mock.Mock()
+        service_model.operation_model.side_effect = Exception('boom')
+        coordinator = s3transfer.crt.CRTTransferCoordinator(
+            exception_translator=lambda e: self._expired_token_error(),
+            credentials_wrapper=wrapper,
+            service_model=service_model,
+        )
+        wrapper()
+
+        with mock.patch(
+            's3transfer.crt.invalidate_rejected_credentials'
+        ) as invalidate:
+            with pytest.raises(ClientError) as excinfo:
+                coordinator.handle_exception(Exception())
+
+        assert excinfo.value.response['Error']['Code'] == 'ExpiredToken'
+        invalidate.assert_not_called()
+
+    def test_does_not_invalidate_when_not_allowed(self, wrapper):
+        coordinator = s3transfer.crt.CRTTransferCoordinator(
+            exception_translator=lambda e: self._expired_token_error(),
+            credentials_wrapper=wrapper,
+            allow_invalidation=False,
+        )
+        wrapper()
+
+        with mock.patch(
+            's3transfer.crt.invalidate_rejected_credentials'
+        ) as invalidate:
+            with pytest.raises(ClientError):
+                coordinator.handle_exception(Exception())
+
+        invalidate.assert_not_called()
+
+    def test_invalidation_failure_raises_original_error(self, wrapper):
+        coordinator = s3transfer.crt.CRTTransferCoordinator(
+            exception_translator=lambda e: self._expired_token_error(),
+            credentials_wrapper=wrapper,
+        )
+        wrapper()
+
+        with mock.patch(
+            's3transfer.crt.invalidate_rejected_credentials',
+            side_effect=Exception('boom'),
+        ):
+            with pytest.raises(ClientError) as excinfo:
+                coordinator.handle_exception(Exception())
+
+        assert excinfo.value.response['Error']['Code'] == 'ExpiredToken'
 
 
 @requires_crt()

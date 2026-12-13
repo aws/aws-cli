@@ -312,6 +312,35 @@ class TestValidateTaggedUnion(BaseTestValidate):
 
 
 class TestValidateTypes(BaseTestValidate):
+    def test_type_errors_summarize_binary_values_only(self):
+        shapes = {
+            'Input': {
+                'type': 'structure',
+                'members': {
+                    'Name': {'shape': 'StringType'},
+                    'Document': {'shape': 'DocumentType'},
+                    'Count': {'shape': 'IntegerType'},
+                },
+            },
+            'StringType': {'type': 'string'},
+            'DocumentType': {'type': 'structure', 'document': True},
+            'IntegerType': {'type': 'integer'},
+        }
+        params = {
+            'Name': b'payload',
+            'Document': {'data': bytearray(b'payload')},
+            'Count': 'invalid',
+        }
+        report = self.get_validation_error_message(
+            shapes, params
+        ).generate_report()
+        self.assertNotIn('payload', report)
+        self.assertIn("Name, value: <7 bytes>, type: <class 'bytes'>", report)
+        self.assertIn(
+            "data, value: <7 bytes>, type: <class 'bytearray'>", report
+        )
+        self.assertIn('Count, value: invalid', report)
+
     def setUp(self):
         self.shapes = {
             'Input': {

@@ -506,7 +506,7 @@
         {"shape":"LimitExceededException"},
         {"shape":"InvalidNextTokenException"}
       ],
-      "documentation":"<p> Retrieves a list of your historical cost allocation tag backfill requests. </p>"
+      "documentation":"<p> Retrieves a list of your historical cost allocation tag backfill requests, starting with the most recent request. </p>"
     },
     "ListCostAllocationTags":{
       "name":"ListCostAllocationTags",
@@ -520,7 +520,7 @@
         {"shape":"LimitExceededException"},
         {"shape":"InvalidNextTokenException"}
       ],
-      "documentation":"<p>Get a list of cost allocation tags. All inputs in the API are optional and serve as filters. By default, all cost allocation tags are returned. </p>"
+      "documentation":"<p>Lists cost allocation tags. All inputs in the API are optional and serve as filters. By default, the operation returns all cost allocation tags.</p>"
     },
     "ListCostCategoryDefinitions":{
       "name":"ListCostCategoryDefinitions",
@@ -619,7 +619,7 @@
         {"shape":"LimitExceededException"},
         {"shape":"BackfillLimitExceededException"}
       ],
-      "documentation":"<p> Request a cost allocation tag backfill. This will backfill the activation status (either <code>active</code> or <code>inactive</code>) for all tag keys from <code>para:BackfillFrom</code> up to the time this request is made.</p> <p>You can request a backfill once every 24 hours. </p>"
+      "documentation":"<p> Backfills the activation status (either <code>active</code> or <code>inactive</code>) of all tag keys from <code>BackfillFrom</code> up to the time that you make this request, so that cost data for those months uses each tag key's current status. You can request a backfill once every 24 hours, and only when no other backfill is in progress. Otherwise, the request fails with a <code>BackfillLimitExceededException</code>. </p>"
     },
     "StartSavingsPlansPurchaseRecommendationGeneration":{
       "name":"StartSavingsPlansPurchaseRecommendationGeneration",
@@ -706,7 +706,7 @@
       "errors":[
         {"shape":"LimitExceededException"}
       ],
-      "documentation":"<p>Updates status for cost allocation tags in bulk, with maximum batch size of 20. If the tag status that's updated is the same as the existing tag status, the request doesn't fail. Instead, it doesn't have any effect on the tag status (for example, activating the active tag). </p>"
+      "documentation":"<p>Updates status for cost allocation tags in bulk, with maximum batch size of 20. If the tag status that's updated is the same as the existing tag status, the request doesn't fail. Instead, it doesn't change the tag status (for example, activating the active tag). If some tag keys in the request don't exist, the operation updates the other tag keys and returns an entry in <code>Errors</code> for each missing key.</p> <p>If none of the tag keys exist, the request fails with a <code>ValidationException</code>. Check that the tag keys exist, then try again. If the update would take your account over its quota of active cost allocation tag keys, the request fails with a <code>ValidationException</code>. In that case, the request doesn't change the status of any tag key. You can't include the same tag key more than once in a request.</p>"
     },
     "UpdateCostCategoryDefinition":{
       "name":"UpdateCostCategoryDefinition",
@@ -721,7 +721,7 @@
         {"shape":"ServiceQuotaExceededException"},
         {"shape":"LimitExceededException"}
       ],
-      "documentation":"<p>Updates an existing cost category. Changes made to the cost category rules will be used to categorize the current month’s expenses and future expenses. This won’t change categorization for the previous months.</p>"
+      "documentation":"<p>Updates an existing cost category. Changes apply from <code>EffectiveStart</code>, or from the first day of the current month if you don't specify it. To apply changes to earlier months, set <code>EffectiveStart</code> to the first day of a month in the previous 12 months.</p>"
     }
   },
   "shapes":{
@@ -1060,7 +1060,7 @@
       "members":{
         "Message":{"shape":"ErrorMessage"}
       },
-      "documentation":"<p> A request to backfill is already in progress. Once the previous request is complete, you can create another request. </p>",
+      "documentation":"<p> The error that's returned when a backfill request is already in progress or was made less than 24 hours ago. Wait until the current request finishes and 24 hours have passed since your last request, then try again. </p>",
       "exception":true
     },
     "BillExpirationException":{
@@ -1144,7 +1144,7 @@
         },
         "Type":{
           "shape":"CostAllocationTagType",
-          "documentation":"<p>The type of cost allocation tag. You can use <code>AWSGenerated</code> or <code>UserDefined</code> type tags. <code>AWSGenerated</code> type tags are tags that Amazon Web Services defines and applies to support Amazon Web Services resources for cost allocation purposes. <code>UserDefined</code> type tags are tags that you define, create, and apply to resources. </p>"
+          "documentation":"<p>The tag type depends on the key:</p> <dl> <dt>AWSGenerated</dt> <dd> <p>The key starts with <code>aws:</code>. Amazon Web Services defines and applies these tags to supported Amazon Web Services resources for cost allocation purposes.</p> </dd> <dt>UserDefined</dt> <dd> <p>The key doesn't start with <code>aws:</code>.</p> </dd> </dl>"
         },
         "Status":{
           "shape":"CostAllocationTagStatus",
@@ -1152,7 +1152,7 @@
         },
         "LastUpdatedDate":{
           "shape":"ZonedDateTime",
-          "documentation":"<p>The last date that the tag was either activated or deactivated.</p>"
+          "documentation":"<p>The tag status last changed on this date. This field is empty if the tag status has never changed.</p>"
         },
         "LastUsedDate":{
           "shape":"ZonedDateTime",
@@ -1229,7 +1229,7 @@
       "members":{
         "TagKey":{
           "shape":"TagKey",
-          "documentation":"<p>The key for the cost allocation tag. </p>"
+          "documentation":"<p>The key identifies the cost allocation tag. Use the key exactly as <code>ListCostAllocationTags</code> returns it. Tag keys are case sensitive, and some tag types have a prefix in the key.</p>"
         },
         "Status":{
           "shape":"CostAllocationTagStatus",
@@ -1326,7 +1326,7 @@
         },
         "DimensionKey":{
           "shape":"GenericString",
-          "documentation":"<p>The key to extract cost category values.</p>"
+          "documentation":"<p>The key to extract cost category values. When <code>DimensionName</code> is <code>TAG</code>, you must specify <code>DimensionKey</code> as the tag key. The tag key can be up to 128 characters. Don't specify <code>DimensionKey</code> when <code>DimensionName</code> is <code>LINKED_ACCOUNT_NAME</code>.</p>"
         }
       },
       "documentation":"<p>When you create or update a cost category, you can define the <code>CostCategoryRule</code> rule type as <code>INHERITED_VALUE</code>. This rule type adds the flexibility to define a rule that dynamically inherits the cost category value from the dimension value that's defined by <code>CostCategoryInheritedValueDimension</code>. For example, suppose that you want to dynamically group costs that are based on the value of a specific tag key. First, choose an inherited value rule type, and then choose the tag dimension and specify the tag key to use.</p>"
@@ -1406,7 +1406,7 @@
           "documentation":"<p> The resource types supported by a specific cost category. The valid values are <code>billing:rispgroupsharing</code>, <code>billing:billingview</code>, <code>billing:creditsharing</code>, <code>billing:benefitlevelsharing</code>, and <code>billing:benefitgroupsharing</code>. </p>"
         }
       },
-      "documentation":"<p>A reference to a cost category containing only enough information to identify the Cost Category.</p> <p>You can use this information to retrieve the full cost category information using <code>DescribeCostCategory</code>.</p>"
+      "documentation":"<p>A reference to a cost category containing only enough information to identify the Cost Category.</p> <p>You can use this information to retrieve the full cost category information using <code>DescribeCostCategoryDefinition</code>.</p>"
     },
     "CostCategoryReferencesList":{
       "type":"list",
@@ -1434,10 +1434,13 @@
     "CostCategoryRule":{
       "type":"structure",
       "members":{
-        "Value":{"shape":"CostCategoryValue"},
+        "Value":{
+          "shape":"CostCategoryValue",
+          "documentation":"<p>The cost category value that Amazon Web Services assigns to a cost when the cost matches the <code>Rule</code> expression. You must specify <code>Value</code> for <code>REGULAR</code> rules. Don't specify it for <code>INHERITED_VALUE</code> rules. These rules take their value from <code>InheritedValue</code>.</p>"
+        },
         "Rule":{
           "shape":"Expression",
-          "documentation":"<p>An <a href=\"https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_Expression.html\">Expression</a> object used to categorize costs. This supports dimensions, tags, and nested expressions. Currently the only dimensions supported are <code>LINKED_ACCOUNT</code>, <code>SERVICE_CODE</code>, <code>RECORD_TYPE</code>, <code>LINKED_ACCOUNT_NAME</code>, <code>REGION</code>, and <code>USAGE_TYPE</code>.</p> <p> <code>RECORD_TYPE</code> is a dimension used for Cost Explorer APIs, and is also supported for cost category expressions. This dimension uses different terms, depending on whether you're using the console or API/JSON editor. For a detailed comparison, see <a href=\"https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/manage-cost-categories.html#cost-categories-terms\">Term Comparisons</a> in the <i>Billing and Cost Management User Guide</i>.</p>"
+          "documentation":"<p>An <a href=\"https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_Expression.html\">Expression</a> object used to categorize costs. This supports dimensions, tags, cost categories, product attributes, and nested expressions. You must specify <code>Rule</code> for <code>REGULAR</code> rules. Don't specify it for <code>INHERITED_VALUE</code> rules.</p> <p>The supported dimensions are <code>LINKED_ACCOUNT</code>, <code>LINKED_ACCOUNT_NAME</code>, <code>SERVICE</code>, <code>SERVICE_CODE</code>, <code>RECORD_TYPE</code>, <code>REGION</code>, <code>USAGE_TYPE</code>, and <code>BILLING_ENTITY</code>.</p> <p> <code>SERVICE</code> is the service name that Amazon Web Services Cost Explorer shows, such as <code>EC2 - Other</code>. <code>SERVICE_CODE</code> is the product code as shown in the Amazon Web Services Cost and Usage Report, such as <code>AmazonEC2</code>. They are separate dimensions.</p> <p>Tags, cost categories, product attributes, and the <code>LINKED_ACCOUNT_NAME</code>, <code>SERVICE</code>, and <code>USAGE_TYPE</code> dimensions support the <code>CONTAINS</code>, <code>STARTS_WITH</code>, and <code>ENDS_WITH</code> match options. Only tags support the <code>ABSENT</code> match option.</p> <p>For the product attribute keys and how product attribute conditions match, see <a href=\"https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/manage-cost-categories.html#cost-categories-product-attributes\">Product attributes</a> in the <i>Billing and Cost Management User Guide</i>.</p> <p>For more information about supported dimensions and operations, see <a href=\"https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/manage-cost-categories.html#cost-categories-dimensions\">Supported dimensions</a> and <a href=\"https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/manage-cost-categories.html#cost-categories-ops\">Supported operations</a> in the <i>Billing and Cost Management User Guide</i>.</p> <p> <code>RECORD_TYPE</code> is a dimension used for Cost Explorer APIs, and is also supported for cost category expressions. This dimension uses different terms, depending on whether you're using the console or API/JSON editor. For a detailed comparison, see <a href=\"https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/manage-cost-categories.html#cost-categories-terms\">Term Comparisons</a> in the <i>Billing and Cost Management User Guide</i>.</p>"
         },
         "InheritedValue":{
           "shape":"CostCategoryInheritedValueDimension",
@@ -1494,11 +1497,11 @@
         },
         "Method":{
           "shape":"CostCategorySplitChargeMethod",
-          "documentation":"<p>The method that's used to define how to split your source costs across your targets. </p> <p> <code>Proportional</code> - Allocates charges across your targets based on the proportional weighted cost of each target.</p> <p> <code>Fixed</code> - Allocates charges across your targets based on your defined allocation percentage.</p> <p>&gt;<code>Even</code> - Allocates costs evenly across all targets.</p>"
+          "documentation":"<p>The method that's used to define how to split your source costs across your targets. </p> <p> <code>Proportional</code> – Allocates charges across your targets based on the proportional weighted cost of each target.</p> <p> <code>Fixed</code> – Allocates charges across your targets based on your defined allocation percentage.</p> <p> <code>Even</code> – Allocates costs evenly across all targets.</p>"
         },
         "Parameters":{
           "shape":"CostCategorySplitChargeRuleParametersList",
-          "documentation":"<p>The parameters for a split charge method. This is only required for the <code>FIXED</code> method. </p>"
+          "documentation":"<p>The parameters for a split charge method. This is only required for the <code>FIXED</code> method. </p> <p>For the <code>FIXED</code> method, specify one <code>ALLOCATION_PERCENTAGES</code> parameter with one value for each target, in the same order as <code>Targets</code>. Each value must be a positive number, and the values must add up to 100. Use <code>ALLOCATION_PERCENTAGES</code> only with the <code>FIXED</code> method.</p>"
         }
       },
       "documentation":"<p>Use the split charge rule to split the cost of one cost category value across several other target values. </p>"
@@ -1516,7 +1519,7 @@
         },
         "Values":{
           "shape":"CostCategorySplitChargeRuleParameterValuesList",
-          "documentation":"<p>The parameter values. </p>"
+          "documentation":"<p>The parameter values. For <code>ALLOCATION_PERCENTAGES</code>, specify one percentage for each target, in the same order as <code>Targets</code>. The percentages must add up to 100.</p>"
         }
       },
       "documentation":"<p>The parameters for a split charge method. </p>"
@@ -1942,7 +1945,7 @@
         },
         "EffectiveEnd":{
           "shape":"ZonedDateTime",
-          "documentation":"<p>The effective end date of the cost category as a result of deleting it. No costs after this date is categorized by the deleted cost category. </p>"
+          "documentation":"<p>The effective end date of the cost category after you delete it. The deleted cost category doesn't categorize costs after this date.</p>"
         }
       }
     },
@@ -2328,10 +2331,10 @@
         },
         "ProductAttributes":{
           "shape":"ProductAttributeValues",
-          "documentation":"<p>The filter that's based on <code>ProductAttributeValues</code>. Use it to filter the costs of supported services, such as Amazon Bedrock, by product attributes. The following operations support this filter: <code>GetCostAndUsage</code>, <code>GetCostAndUsageWithResources</code>, <code>GetDimensionValues</code> (in the <code>COST_AND_USAGE</code> context), <code>GetTags</code>, and <code>GetCostCategories</code>. For the supported services and keys, see <a href=\"https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_ProductAttributeValues.html\"> <code>ProductAttributeValues</code> </a>.</p>"
+          "documentation":"<p>The filter that's based on <code>ProductAttributeValues</code>. Use it to filter the costs of supported services, such as Amazon Bedrock, by product attributes. The following operations support this filter: <code>GetCostAndUsage</code>, <code>GetCostAndUsageWithResources</code>, <code>GetDimensionValues</code> (in the <code>COST_AND_USAGE</code> context), <code>GetTags</code>, and <code>GetCostCategories</code>. Cost category rules also support product attributes. For more information, see <a href=\"https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_CostCategoryRule.html\">CostCategoryRule</a>. For the supported services and keys, see <a href=\"https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_ProductAttributeValues.html\"> <code>ProductAttributeValues</code> </a>.</p>"
         }
       },
-      "documentation":"<p>Use <code>Expression</code> to filter in various Cost Explorer APIs.</p> <p>Not all <code>Expression</code> types are supported in each API. Refer to the documentation for each specific API to see what is supported.</p> <p>There are two patterns:</p> <ul> <li> <p>Simple dimension values.</p> <ul> <li> <p>There are four types of simple dimension values: <code>CostCategories</code>, <code>Tags</code>, <code>Dimensions</code>, and <code>ProductAttributes</code>.</p> <ul> <li> <p>Specify the <code>CostCategories</code> field to define a filter that acts on Cost Categories.</p> </li> <li> <p>Specify the <code>Tags</code> field to define a filter that acts on Cost Allocation Tags.</p> </li> <li> <p>Specify the <code>Dimensions</code> field to define a filter that acts on the <a href=\"https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_DimensionValues.html\"> <code>DimensionValues</code> </a>.</p> </li> <li> <p>Specify the <code>ProductAttributes</code> field to define a filter that acts on the product attributes of supported services, such as Amazon Bedrock. Only <code>GetCostAndUsage</code>, <code>GetCostAndUsageWithResources</code>, <code>GetDimensionValues</code> (in the <code>COST_AND_USAGE</code> context), <code>GetTags</code>, and <code>GetCostCategories</code> support <code>ProductAttributes</code>. For the supported services, keys and <code>SERVICE</code> filter rules, see <a href=\"https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_ProductAttributeValues.html\"> <code>ProductAttributeValues</code> </a>.</p> </li> </ul> </li> <li> <p>For each filter type, you can set the dimension name and values for the filters that you plan to use.</p> <ul> <li> <p>For example, you can filter for <code>REGION==us-east-1 OR REGION==us-west-1</code>. For <code>GetRightsizingRecommendation</code>, the Region is a full name (for example, <code>REGION==US East (N. Virginia)</code>.</p> </li> <li> <p>The corresponding <code>Expression</code> for this example is as follows: <code>{ \"Dimensions\": { \"Key\": \"REGION\", \"Values\": [ \"us-east-1\", \"us-west-1\" ] } }</code> </p> </li> <li> <p>As shown in the previous example, lists of dimension values are combined with <code>OR</code> when applying the filter.</p> </li> </ul> </li> <li> <p>You can also set different match options to further control how the filter behaves. Not all APIs support match options. Refer to the documentation for each specific API to see what is supported.</p> <ul> <li> <p>For example, you can filter for linked account names that start with \"a\".</p> </li> <li> <p>The corresponding <code>Expression</code> for this example is as follows: <code>{ \"Dimensions\": { \"Key\": \"LINKED_ACCOUNT_NAME\", \"MatchOptions\": [ \"STARTS_WITH\" ], \"Values\": [ \"a\" ] } }</code> </p> </li> </ul> </li> </ul> </li> <li> <p>Compound <code>Expression</code> types with logical operations.</p> <ul> <li> <p>You can use multiple <code>Expression</code> types and the logical operators <code>AND/OR/NOT</code> to create a list of one or more <code>Expression</code> objects. By doing this, you can filter by more advanced options.</p> </li> <li> <p>For example, you can filter by <code>((REGION == us-east-1 OR REGION == us-west-1) OR (TAG.Type == Type1)) AND (USAGE_TYPE != DataTransfer)</code>.</p> </li> <li> <p>The corresponding <code>Expression</code> for this example is as follows: <code>{ \"And\": [ {\"Or\": [ {\"Dimensions\": { \"Key\": \"REGION\", \"Values\": [ \"us-east-1\", \"us-west-1\" ] }}, {\"Tags\": { \"Key\": \"TagName\", \"Values\": [\"Value1\"] } } ]}, {\"Not\": {\"Dimensions\": { \"Key\": \"USAGE_TYPE\", \"Values\": [\"DataTransfer\"] }}} ] } </code> </p> </li> </ul> <note> <p>Because each <code>Expression</code> can have only one operator, the service returns an error if more than one is specified. The following example shows an <code>Expression</code> object that creates an error: <code> { \"And\": [ ... ], \"Dimensions\": { \"Key\": \"USAGE_TYPE\", \"Values\": [ \"DataTransfer\" ] } } </code> </p> <p>The following is an example of the corresponding error message: <code>\"Expression has more than one roots. Only one root operator is allowed for each expression: And, Or, Not, Dimensions, Tags, CostCategories\"</code> </p> </note> </li> </ul> <note> <p>For the <code>GetRightsizingRecommendation</code> action, a combination of OR and NOT isn't supported. OR isn't supported between different dimensions, or dimensions and tags. NOT operators aren't supported. Dimensions are also limited to <code>LINKED_ACCOUNT</code>, <code>REGION</code>, or <code>RIGHTSIZING_TYPE</code>.</p> <p>For the <code>GetReservationPurchaseRecommendation</code> action, only NOT is supported. AND and OR aren't supported. Dimensions are limited to <code>LINKED_ACCOUNT</code>.</p> </note>"
+      "documentation":"<p>Use <code>Expression</code> to filter in various Cost Explorer APIs.</p> <p>Not all <code>Expression</code> types are supported in each API. Refer to the documentation for each specific API to see what is supported.</p> <p>There are two patterns:</p> <ul> <li> <p>Simple dimension values.</p> <ul> <li> <p>There are four types of simple dimension values: <code>CostCategories</code>, <code>Tags</code>, <code>Dimensions</code>, and <code>ProductAttributes</code>.</p> <ul> <li> <p>Specify the <code>CostCategories</code> field to define a filter that acts on Cost Categories.</p> </li> <li> <p>Specify the <code>Tags</code> field to define a filter that acts on Cost Allocation Tags.</p> </li> <li> <p>Specify the <code>Dimensions</code> field to define a filter that acts on the <a href=\"https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_DimensionValues.html\"> <code>DimensionValues</code> </a>.</p> </li> <li> <p>Specify the <code>ProductAttributes</code> field to define a filter that acts on the product attributes of supported services, such as Amazon Bedrock. Only <code>GetCostAndUsage</code>, <code>GetCostAndUsageWithResources</code>, <code>GetDimensionValues</code> (in the <code>COST_AND_USAGE</code> context), <code>GetTags</code>, <code>GetCostCategories</code>, and <code>CostCategoryRule</code> support <code>ProductAttributes</code>. For the supported services, keys and <code>SERVICE</code> filter rules, see <a href=\"https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_ProductAttributeValues.html\"> <code>ProductAttributeValues</code> </a>.</p> </li> </ul> </li> <li> <p>For each filter type, you can set the dimension name and values for the filters that you plan to use.</p> <ul> <li> <p>For example, you can filter for <code>REGION==us-east-1 OR REGION==us-west-1</code>. For <code>GetRightsizingRecommendation</code>, the Region is a full name (for example, <code>REGION==US East (N. Virginia)</code>.</p> </li> <li> <p>The corresponding <code>Expression</code> for this example is as follows: <code>{ \"Dimensions\": { \"Key\": \"REGION\", \"Values\": [ \"us-east-1\", \"us-west-1\" ] } }</code> </p> </li> <li> <p>As shown in the previous example, lists of dimension values are combined with <code>OR</code> when applying the filter.</p> </li> </ul> </li> <li> <p>You can also set different match options to further control how the filter behaves. Not all APIs support match options. Refer to the documentation for each specific API to see what is supported.</p> <ul> <li> <p>For example, you can filter for linked account names that start with \"a\".</p> </li> <li> <p>The corresponding <code>Expression</code> for this example is as follows: <code>{ \"Dimensions\": { \"Key\": \"LINKED_ACCOUNT_NAME\", \"MatchOptions\": [ \"STARTS_WITH\" ], \"Values\": [ \"a\" ] } }</code> </p> </li> </ul> </li> </ul> </li> <li> <p>Compound <code>Expression</code> types with logical operations.</p> <ul> <li> <p>You can use multiple <code>Expression</code> types and the logical operators <code>AND/OR/NOT</code> to create a list of one or more <code>Expression</code> objects. By doing this, you can filter by more advanced options.</p> </li> <li> <p>For example, you can filter by <code>((REGION == us-east-1 OR REGION == us-west-1) OR (TAG.Type == Type1)) AND (USAGE_TYPE != DataTransfer)</code>.</p> </li> <li> <p>The corresponding <code>Expression</code> for this example is as follows: <code>{ \"And\": [ {\"Or\": [ {\"Dimensions\": { \"Key\": \"REGION\", \"Values\": [ \"us-east-1\", \"us-west-1\" ] }}, {\"Tags\": { \"Key\": \"TagName\", \"Values\": [\"Value1\"] } } ]}, {\"Not\": {\"Dimensions\": { \"Key\": \"USAGE_TYPE\", \"Values\": [\"DataTransfer\"] }}} ] } </code> </p> </li> </ul> <note> <p>Because each <code>Expression</code> can have only one operator, the service returns an error if more than one is specified. The following example shows an <code>Expression</code> object that creates an error: <code> { \"And\": [ ... ], \"Dimensions\": { \"Key\": \"USAGE_TYPE\", \"Values\": [ \"DataTransfer\" ] } } </code> </p> <p>The following is an example of the corresponding error message: <code>\"Expression has more than one roots. Only one root operator is allowed for each expression: And, Or, Not, Dimensions, Tags, CostCategories\"</code> </p> </note> </li> </ul> <note> <p>For the <code>GetRightsizingRecommendation</code> action, a combination of OR and NOT isn't supported. OR isn't supported between different dimensions, or dimensions and tags. NOT operators aren't supported. Dimensions are also limited to <code>LINKED_ACCOUNT</code>, <code>REGION</code>, or <code>RIGHTSIZING_TYPE</code>.</p> <p>For the <code>GetReservationPurchaseRecommendation</code> action, only NOT is supported. AND and OR aren't supported. Dimensions are limited to <code>LINKED_ACCOUNT</code>.</p> </note>"
     },
     "Expressions":{
       "type":"list",
@@ -3823,11 +3826,11 @@
         },
         "TagKeys":{
           "shape":"CostAllocationTagKeyList",
-          "documentation":"<p>The list of cost allocation tag keys that are returned for this request. </p>"
+          "documentation":"<p>The request returns only the cost allocation tag keys in this list. Each key must match exactly, including case and any prefix. List each key only once. Otherwise, the request fails with a <code>ValidationException</code>.</p>"
         },
         "Type":{
           "shape":"CostAllocationTagType",
-          "documentation":"<p>The type of <code>CostAllocationTag</code> object that are returned for this request. The <code>AWSGenerated</code> type tags are tags that Amazon Web Services defines and applies to support Amazon Web Services resources for cost allocation purposes. The <code>UserDefined</code> type tags are tags that you define, create, and apply to resources. </p>"
+          "documentation":"<p>The request returns only <code>CostAllocationTag</code> objects of this type. The tag type depends on the key:</p> <dl> <dt>AWSGenerated</dt> <dd> <p>The key starts with <code>aws:</code>. Amazon Web Services defines and applies these tags to supported Amazon Web Services resources for cost allocation purposes.</p> </dd> <dt>UserDefined</dt> <dd> <p>The key doesn't start with <code>aws:</code>.</p> </dd> </dl>"
         },
         "NextToken":{
           "shape":"NextPageToken",
@@ -3866,7 +3869,7 @@
         },
         "MaxResults":{
           "shape":"CostCategoryMaxResults",
-          "documentation":"<p>The number of entries a paginated response contains. </p>",
+          "documentation":"<p>The number of entries a paginated response contains. The default is 100. To get the next page of results, use <code>NextToken</code>.</p>",
           "box":true
         },
         "SupportedResourceTypes":{
@@ -3901,7 +3904,7 @@
         },
         "MaxResults":{
           "shape":"CostCategoryMaxResults",
-          "documentation":"<p> The number of entries a paginated response contains. </p>",
+          "documentation":"<p> The number of entries a paginated response contains. The default is 100. To get the next page of results, use <code>NextToken</code>. </p>",
           "box":true
         }
       }
@@ -4233,7 +4236,7 @@
           "documentation":"<p>The match options that you can use to filter your results. Valid values:</p> <ul> <li> <p> <code>EQUALS</code> - Matches the values that you specify.</p> </li> <li> <p> <code>ABSENT</code> - Matches costs that have no value for the key. Omit <code>Values</code>.</p> </li> <li> <p> <code>CASE_SENSITIVE</code> - Use only with <code>EQUALS</code>. Values are always matched case-sensitively.</p> </li> </ul> <p>Default values are <code>EQUALS</code> and <code>CASE_SENSITIVE</code>.</p>"
         }
       },
-      "documentation":"<p>The product attribute values that you can use to filter the costs of supported services. Currently, Amazon Bedrock is the only supported service.</p> <p>The following product attribute keys are available for each supported service:</p> <ul> <li> <p>Amazon Bedrock</p> <ul> <li> <p> <code>provider</code> - The model provider, such as <code>Anthropic</code>, <code>Cohere</code>, or <code>OpenAI</code>.</p> </li> <li> <p> <code>model</code> - The model, such as <code>Claude Sonnet 5</code> or <code>Claude Haiku 4.5</code>.</p> </li> <li> <p> <code>inferenceType</code> - The type of inference usage, such as <code>Input tokens</code> or <code>Output tokens</code>.</p> </li> <li> <p> <code>feature</code> - The feature that was used, such as <code>On-demand Inference</code> or <code>Reranker</code>.</p> </li> </ul> </li> </ul> <p>The following operations support product attributes: <code>GetCostAndUsage</code>, <code>GetCostAndUsageWithResources</code>, <code>GetDimensionValues</code> (in the <code>COST_AND_USAGE</code> context), <code>GetTags</code>, and <code>GetCostCategories</code>.</p> <p>Product attribute data is available for time periods that start on or after September 1, 2026. Requests for earlier time periods that use product attributes fail with a <code>DataUnavailableException</code>.</p> <p>The <code>SERVICE</code> filter rules for product attributes depend on the operation:</p> <ul> <li> <p> <code>GetCostAndUsage</code> and <code>GetCostAndUsageWithResources</code> - Optional.</p> </li> <li> <p> <code>GetDimensionValues</code> - Required when the filter includes <code>ProductAttributes</code>, for any <code>Dimension</code>. Otherwise, optional.</p> </li> <li> <p> <code>GetTags</code> and <code>GetCostCategories</code> - Required when the filter includes <code>ProductAttributes</code>.</p> </li> </ul> <p>A <code>SERVICE</code> filter must contain only supported services, or the request fails with a <code>ValidationException</code>. Service names are matched exactly. To list them, use <code>GetDimensionValues</code> with <code>Dimension</code> set to <code>SERVICE</code> and the same <code>TimePeriod</code>, for example with <code>SearchString</code> set to <code>Bedrock</code>.</p> <p>The costs of a supported service can appear under multiple service names. When the <code>SERVICE</code> filter is optional, omit it so that your results include all of those costs.</p> <p>For example, the following <code>Expression</code> filters for the costs of one model: <code>{ \"ProductAttributes\": { \"Key\": \"model\", \"Values\": [ \"Claude Sonnet 5\" ], \"MatchOptions\": [ \"EQUALS\" ] } }</code> </p>"
+      "documentation":"<p>The product attribute values that you can use to filter the costs of supported services. Currently, Amazon Bedrock is the only supported service.</p> <p>The following product attribute keys are available for each supported service:</p> <ul> <li> <p>Amazon Bedrock</p> <ul> <li> <p> <code>provider</code> - The model provider, such as <code>Anthropic</code>, <code>Cohere</code>, or <code>OpenAI</code>.</p> </li> <li> <p> <code>model</code> - The model, such as <code>Claude Sonnet 5</code> or <code>Claude Haiku 4.5</code>.</p> </li> <li> <p> <code>inferenceType</code> - The type of inference usage, such as <code>Input tokens</code> or <code>Output tokens</code>.</p> </li> <li> <p> <code>feature</code> - The feature that was used, such as <code>On-demand Inference</code> or <code>Reranker</code>.</p> </li> </ul> </li> </ul> <p>The following operations support product attributes: <code>GetCostAndUsage</code>, <code>GetCostAndUsageWithResources</code>, <code>GetDimensionValues</code> (in the <code>COST_AND_USAGE</code> context), <code>GetTags</code>, and <code>GetCostCategories</code>. Cost category rules also support product attributes. For more information, see <a href=\"https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_CostCategoryRule.html\">CostCategoryRule</a>.</p> <p>Product attribute data is available for time periods that start on or after September 1, 2026. Requests for earlier time periods that use product attributes fail with a <code>DataUnavailableException</code>.</p> <p>The <code>SERVICE</code> filter rules for product attributes depend on the operation:</p> <ul> <li> <p> <code>GetCostAndUsage</code> and <code>GetCostAndUsageWithResources</code> - Optional.</p> </li> <li> <p> <code>GetDimensionValues</code> - Required when the filter includes <code>ProductAttributes</code>, for any <code>Dimension</code>. Otherwise, optional.</p> </li> <li> <p> <code>GetTags</code> and <code>GetCostCategories</code> - Required when the filter includes <code>ProductAttributes</code>.</p> </li> </ul> <p>A <code>SERVICE</code> filter must contain only supported services, or the request fails with a <code>ValidationException</code>. Service names are matched exactly. To list them, use <code>GetDimensionValues</code> with <code>Dimension</code> set to <code>SERVICE</code> and the same <code>TimePeriod</code>, for example with <code>SearchString</code> set to <code>Bedrock</code>.</p> <p>The costs of a supported service can appear under multiple service names. When the <code>SERVICE</code> filter is optional, omit it so that your results include all of those costs.</p> <p>For example, the following <code>Expression</code> filters for the costs of one model: <code>{ \"ProductAttributes\": { \"Key\": \"model\", \"Values\": [ \"Claude Sonnet 5\" ], \"MatchOptions\": [ \"EQUALS\" ] } }</code> </p>"
     },
     "ProvideAnomalyFeedbackRequest":{
       "type":"structure",
@@ -5756,7 +5759,7 @@
       "members":{
         "BackfillFrom":{
           "shape":"ZonedDateTime",
-          "documentation":"<p> The date you want the backfill to start from. The date can only be a first day of the month (a billing start date). Dates can't precede the previous twelve months, or in the future.</p>"
+          "documentation":"<p> The date you want the backfill to start from. The date must be the first day of a month at 00:00:00 UTC, for example <code>2024-02-01T00:00:00Z</code>. You can choose the current month or any of the previous 12 months. You can't choose a future month.</p>"
         }
       }
     },

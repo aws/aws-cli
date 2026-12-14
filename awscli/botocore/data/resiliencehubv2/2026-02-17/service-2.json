@@ -182,6 +182,44 @@
       ],
       "documentation":"<p>Creates a test for a service by configuring a test template. Each service has one test per template.</p>"
     },
+    "CreateTestTemplate":{
+      "name":"CreateTestTemplate",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v2/create-test-template",
+        "responseCode":200
+      },
+      "input":{"shape":"CreateTestTemplateRequest"},
+      "output":{"shape":"CreateTestTemplateResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>The <code>CreateTestTemplate</code> operation creates a custom test template in AWS Resilience Hub. A custom test template defines the fault actions to run, the order to run them in, the test boundary, and the evaluation criteria. You can then create tests for your services from the template. The new template starts at version 1.</p> <p>You don't specify a test duration. The maximum duration of a test run is the duration of the longest chain of actions in the template, up to 720 minutes. Each account has a quota of 100 test templates. If you exceed this quota, the operation fails with a <code>ServiceQuotaExceededException</code>.</p>"
+    },
+    "CreateTestTemplateVersion":{
+      "name":"CreateTestTemplateVersion",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v2/create-test-template-version",
+        "responseCode":200
+      },
+      "input":{"shape":"CreateTestTemplateVersionRequest"},
+      "output":{"shape":"CreateTestTemplateVersionResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Creates a new version of a custom test template. You must specify at least one of <code>evaluationCriteria</code>, <code>actions</code>, or <code>versionDescription</code>. Every request creates a new version, even if it matches the previous version. The new version becomes the latest version of the template, and fields that you don't specify keep their values from the previous latest version.</p> <p>Tests that you pinned to an earlier version keep using that version until you update them. You can't create versions of recommended test templates.</p>"
+    },
     "CreateUserJourney":{
       "name":"CreateUserJourney",
       "http":{
@@ -360,6 +398,26 @@
         {"shape":"AccessDeniedException"}
       ],
       "documentation":"<p>Removes monitoring sources from a test. The operation is transactional and idempotent — removing a source that is not attached is a no-op.</p>"
+    },
+    "DeleteTestTemplate":{
+      "name":"DeleteTestTemplate",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v2/delete-test-template",
+        "responseCode":200
+      },
+      "input":{"shape":"DeleteTestTemplateRequest"},
+      "output":{"shape":"DeleteTestTemplateResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Deletes a custom test template and all of its versions. You can't delete recommended test templates.</p>",
+      "idempotent":true
     },
     "DeleteUserJourney":{
       "name":"DeleteUserJourney",
@@ -1047,6 +1105,25 @@
       "documentation":"<p>Lists the monitoring sources attached to a test, optionally filtered by type.</p>",
       "readonly":true
     },
+    "ListTestTemplateVersions":{
+      "name":"ListTestTemplateVersions",
+      "http":{
+        "method":"GET",
+        "requestUri":"/v2/list-test-template-versions",
+        "responseCode":200
+      },
+      "input":{"shape":"ListTestTemplateVersionsRequest"},
+      "output":{"shape":"ListTestTemplateVersionsResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ValidationException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Lists the versions of a test template. We recommend using pagination to ensure that the operation returns quickly and successfully.</p>",
+      "readonly":true
+    },
     "ListTestTemplates":{
       "name":"ListTestTemplates",
       "http":{
@@ -1392,6 +1469,25 @@
         {"shape":"AccessDeniedException"}
       ],
       "documentation":"<p>Updates the configuration of an existing test.</p>"
+    },
+    "UpdateTestTemplate":{
+      "name":"UpdateTestTemplate",
+      "http":{
+        "method":"POST",
+        "requestUri":"/v2/update-test-template",
+        "responseCode":200
+      },
+      "input":{"shape":"UpdateTestTemplateRequest"},
+      "output":{"shape":"UpdateTestTemplateResponse"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"AccessDeniedException"}
+      ],
+      "documentation":"<p>Updates the description and organization sharing of a custom test template. These settings apply to the template as a whole and don't create a new version. To change the actions or evaluation criteria, use <code>CreateTestTemplateVersion</code>.</p>"
     },
     "UpdateUserJourney":{
       "name":"UpdateUserJourney",
@@ -1922,6 +2018,10 @@
           "shape":"ReportType",
           "documentation":"<p>The type of report to generate.</p>"
         },
+        "testRunId":{
+          "shape":"TestRunId",
+          "documentation":"<p>The identifier of the test run to generate the report for. Required when reportType is TESTING, and not supported for other report types.</p>"
+        },
         "clientToken":{
           "shape":"ClientToken",
           "idempotencyToken":true
@@ -2107,6 +2207,10 @@
         "parameters":{
           "shape":"TestParameters",
           "documentation":"<p>The parameter values for the test.</p>"
+        },
+        "testTemplateVersion":{
+          "shape":"TestTemplateVersionId",
+          "documentation":"<p>The version of a custom test template to create the test from. If you don't specify a version, the test uses the latest version. Member accounts can use only the latest version of a shared test template, and recommended test templates have only version 1.</p>"
         }
       }
     },
@@ -2117,6 +2221,98 @@
         "test":{
           "shape":"Test",
           "documentation":"<p>The created test.</p>"
+        }
+      }
+    },
+    "CreateTestTemplateRequest":{
+      "type":"structure",
+      "required":[
+        "name",
+        "description",
+        "testBoundary",
+        "evaluationCriteria",
+        "actions"
+      ],
+      "members":{
+        "name":{
+          "shape":"EntityName",
+          "documentation":"<p>The name of the test template. The name must meet the following requirements:</p> <ul> <li> <p>Contains 2-60 letters, numbers, hyphens, or underscores, and starts with a letter or number.</p> </li> <li> <p>Doesn't start with <code>aws</code>, in any combination of uppercase and lowercase letters.</p> </li> <li> <p>Is unique among the test templates in your account and Region.</p> </li> </ul> <p>You can't change the name after you create the template.</p>"
+        },
+        "description":{
+          "shape":"EntityDescription",
+          "documentation":"<p>A description of the test template. You must provide a description, and it can't be blank.</p>"
+        },
+        "testBoundary":{
+          "shape":"TestTemplateTestBoundary",
+          "documentation":"<p>The scope of the disruption that the test template simulates. You can't change the test boundary after you create the template.</p>"
+        },
+        "evaluationCriteria":{
+          "shape":"TestTemplateEvaluationCriteria",
+          "documentation":"<p>How AWS Resilience Hub evaluates the runs of tests that you create from this template.</p>"
+        },
+        "actions":{
+          "shape":"TestTemplateActionInputsList",
+          "documentation":"<p>The fault actions that the test template runs. A template can have up to 10 actions, including wait actions.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags to add to the test template.</p>"
+        },
+        "sharingEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether you share the test template with your organization. To enable sharing, you must be the delegated administrator or the management account of your organization. The default is false.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If this token matches a previous request, AWS Resilience Hub ignores the request, but doesn't return an error, and returns the test template that the first request created.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateTestTemplateResponse":{
+      "type":"structure",
+      "required":["testTemplate"],
+      "members":{
+        "testTemplate":{
+          "shape":"TestTemplate",
+          "documentation":"<p>The test template that was created.</p>"
+        }
+      }
+    },
+    "CreateTestTemplateVersionRequest":{
+      "type":"structure",
+      "required":["testTemplateArn"],
+      "members":{
+        "testTemplateArn":{
+          "shape":"ServiceOwnedArn",
+          "documentation":"<p>The ARN of the test template to create a version of.</p>"
+        },
+        "evaluationCriteria":{
+          "shape":"TestTemplateEvaluationCriteria",
+          "documentation":"<p>How AWS Resilience Hub evaluates the runs of tests that use this version.</p>"
+        },
+        "actions":{
+          "shape":"TestTemplateActionInputsList",
+          "documentation":"<p>The fault actions for the new version. When specified, this list replaces all of the actions of the previous version.</p>"
+        },
+        "versionDescription":{
+          "shape":"EntityDescription",
+          "documentation":"<p>A description of the changes in this version.</p>"
+        },
+        "clientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure that the operation completes no more than one time. If this token matches a previous request, AWS Resilience Hub ignores the request, but doesn't return an error.</p>",
+          "idempotencyToken":true
+        }
+      }
+    },
+    "CreateTestTemplateVersionResponse":{
+      "type":"structure",
+      "required":["testTemplate"],
+      "members":{
+        "testTemplate":{
+          "shape":"TestTemplate",
+          "documentation":"<p>The test template at the new version.</p>"
         }
       }
     },
@@ -2386,6 +2582,26 @@
     "DeleteTestSourcesResponse":{
       "type":"structure",
       "members":{}
+    },
+    "DeleteTestTemplateRequest":{
+      "type":"structure",
+      "required":["testTemplateArn"],
+      "members":{
+        "testTemplateArn":{
+          "shape":"ServiceOwnedArn",
+          "documentation":"<p>The ARN of the test template to delete.</p>"
+        }
+      }
+    },
+    "DeleteTestTemplateResponse":{
+      "type":"structure",
+      "required":["testTemplateArn"],
+      "members":{
+        "testTemplateArn":{
+          "shape":"ServiceOwnedArn",
+          "documentation":"<p>The ARN of the deleted test template.</p>"
+        }
+      }
     },
     "DeleteUserJourneyRequest":{
       "type":"structure",
@@ -3504,6 +3720,12 @@
           "documentation":"<p>The ARN of the test template to retrieve.</p>",
           "location":"querystring",
           "locationName":"testTemplateArn"
+        },
+        "testTemplateVersion":{
+          "shape":"TestTemplateVersionId",
+          "documentation":"<p>The version of the test template to retrieve. If you don't specify a version, the operation returns the latest version.</p>",
+          "location":"querystring",
+          "locationName":"testTemplateVersion"
         }
       }
     },
@@ -4808,9 +5030,53 @@
         "nextToken":{"shape":"NextToken"}
       }
     },
+    "ListTestTemplateVersionsRequest":{
+      "type":"structure",
+      "required":["testTemplateArn"],
+      "members":{
+        "testTemplateArn":{
+          "shape":"ServiceOwnedArn",
+          "documentation":"<p>The ARN of the test template to list versions for.</p>",
+          "location":"querystring",
+          "locationName":"testTemplateArn"
+        },
+        "maxResults":{
+          "shape":"MaxResults",
+          "documentation":"<p>The maximum number of results to return in a single call. The default is 100.</p>",
+          "location":"querystring",
+          "locationName":"maxResults"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token for the next page of results.</p>",
+          "location":"querystring",
+          "locationName":"nextToken"
+        }
+      }
+    },
+    "ListTestTemplateVersionsResponse":{
+      "type":"structure",
+      "required":["testTemplateVersions"],
+      "members":{
+        "testTemplateVersions":{
+          "shape":"TestTemplateVersionSummaryList",
+          "documentation":"<p>The versions of the test template.</p>"
+        },
+        "nextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The token to use to retrieve the next page of results. This value is null when there are no more results to return.</p>"
+        }
+      }
+    },
     "ListTestTemplatesRequest":{
       "type":"structure",
       "members":{
+        "source":{
+          "shape":"TestTemplateSource",
+          "documentation":"<p>Filters the test templates by where they come from. If you don't specify a source, the operation returns test templates from all sources.</p>",
+          "location":"querystring",
+          "locationName":"source"
+        },
         "maxResults":{
           "shape":"MaxResults",
           "location":"querystring",
@@ -7604,6 +7870,10 @@
           "shape":"ServiceOwnedArn",
           "documentation":"<p>The ARN of the test template the test was created from.</p>"
         },
+        "testTemplateVersion":{
+          "shape":"TestTemplateVersionId",
+          "documentation":"<p>The version of the test template that the test is pinned to. This value is 1 for recommended test templates.</p>"
+        },
         "serviceArn":{
           "shape":"Arn",
           "documentation":"<p>The ARN of the service the test belongs to.</p>"
@@ -7631,6 +7901,18 @@
         "parameters":{
           "shape":"TestParameters",
           "documentation":"<p>The parameter values configured for the test.</p>"
+        },
+        "evaluationCriteria":{
+          "shape":"TestEvaluationCriteria",
+          "documentation":"<p>How AWS Resilience Hub evaluates the runs of the test, from the template version that the test is pinned to. Present for tests created from custom test templates only.</p>"
+        },
+        "testBoundary":{
+          "shape":"TestBoundary",
+          "documentation":"<p>The test boundary of the test template that the test was created from. Present for tests created from custom test templates only.</p>"
+        },
+        "maxDurationInMinutes":{
+          "shape":"Integer",
+          "documentation":"<p>The maximum duration of a test run, in minutes, from the template version that the test is pinned to. Present for tests created from custom test templates only.</p>"
         },
         "totalTestRuns":{
           "shape":"Integer",
@@ -7665,6 +7947,18 @@
         "resourceType":{
           "shape":"String",
           "documentation":"<p>The resource type that the action targets.</p>"
+        },
+        "actionName":{
+          "shape":"TestTemplateActionName",
+          "documentation":"<p>The name of the action within the test template. Present for custom test templates only.</p>"
+        },
+        "parameters":{
+          "shape":"TestTemplateActionParameters",
+          "documentation":"<p>The parameters of the FIS action. Present for custom test templates only.</p>"
+        },
+        "startAfter":{
+          "shape":"TestTemplateActionStartAfterList",
+          "documentation":"<p>The names of the actions in the same test template that must finish before this action starts.</p>"
         }
       },
       "documentation":"<p>Represents a fault action that a test runs, along with the resource type it targets.</p>"
@@ -7672,6 +7966,23 @@
     "TestActionList":{
       "type":"list",
       "member":{"shape":"TestAction"}
+    },
+    "TestBoundary":{
+      "type":"string",
+      "documentation":"<p>The scope of the disruption that a test simulates. Same values as <code>TestTemplateTestBoundary</code>.</p>",
+      "enum":[
+        "MULTI_REGION",
+        "AVAILABILITY_ZONE",
+        "REGION"
+      ]
+    },
+    "TestEvaluationCriteria":{
+      "type":"string",
+      "documentation":"<p>How AWS Resilience Hub evaluates the runs of a test. Same values as <code>TestTemplateEvaluationCriteria</code>.</p>",
+      "enum":[
+        "RTO",
+        "SUSTAINED_HEALTH"
+      ]
     },
     "TestId":{
       "type":"string",
@@ -7731,6 +8042,10 @@
           "shape":"TestParameters",
           "documentation":"<p>The parameter values used for the test run.</p>"
         },
+        "maxDurationInMinutes":{
+          "shape":"Integer",
+          "documentation":"<p>The maximum duration of the test run, in minutes, when the run started. Present for test runs of tests created from custom test templates only.</p>"
+        },
         "errorMessage":{
           "shape":"String",
           "documentation":"<p>A human-readable reason for test run failure. Only present when the status is FAILED or ERROR.</p>"
@@ -7754,6 +8069,10 @@
         "testTemplateArn":{
           "shape":"ServiceOwnedArn",
           "documentation":"<p>The ARN of the test template snapshotted from the test when the run was started.</p>"
+        },
+        "testTemplateVersion":{
+          "shape":"TestTemplateVersionId",
+          "documentation":"<p>The version of the test template that the test run used. This value is 1 for recommended test templates.</p>"
         },
         "reportConfiguration":{
           "shape":"TestRunReportConfiguration",
@@ -8303,6 +8622,10 @@
           "shape":"ServiceOwnedArn",
           "documentation":"<p>The ARN of the test template the test run was based on.</p>"
         },
+        "testTemplateVersion":{
+          "shape":"TestTemplateVersionId",
+          "documentation":"<p>The version of the test template that the test run used. This value is 1 for recommended test templates.</p>"
+        },
         "serviceArn":{
           "shape":"Arn",
           "documentation":"<p>The ARN of the service the test run belongs to.</p>"
@@ -8404,6 +8727,10 @@
           "shape":"ServiceOwnedArn",
           "documentation":"<p>The ARN of the test template the test was created from.</p>"
         },
+        "testTemplateVersion":{
+          "shape":"TestTemplateVersionId",
+          "documentation":"<p>The version of the test template that the test is pinned to. This value is 1 for recommended test templates.</p>"
+        },
         "serviceArn":{
           "shape":"Arn",
           "documentation":"<p>The ARN of the service the test belongs to.</p>"
@@ -8442,9 +8769,21 @@
           "shape":"String",
           "documentation":"<p>The name of the test template.</p>"
         },
+        "testBoundary":{
+          "shape":"TestTemplateTestBoundary",
+          "documentation":"<p>The scope of the disruption that the test template simulates.</p>"
+        },
+        "evaluationCriteria":{
+          "shape":"TestTemplateEvaluationCriteria",
+          "documentation":"<p>How AWS Resilience Hub evaluates the runs of tests that you create from this test template.</p>"
+        },
         "description":{
           "shape":"String",
           "documentation":"<p>A description of the test template.</p>"
+        },
+        "versionDescription":{
+          "shape":"String",
+          "documentation":"<p>The description of the changes in this version. Absent when the version has no description.</p>"
         },
         "parameters":{
           "shape":"TestTemplateParameterList",
@@ -8453,9 +8792,117 @@
         "actions":{
           "shape":"TestActionList",
           "documentation":"<p>The fault actions the test template runs.</p>"
+        },
+        "maxDurationInMinutes":{
+          "shape":"Integer",
+          "documentation":"<p>The maximum duration of a test run, in minutes, calculated from the longest chain of actions in the test template. Present for custom test templates only.</p>"
+        },
+        "version":{
+          "shape":"TestTemplateVersionId",
+          "documentation":"<p>The version of the test template. Recommended test templates have a single version, 1.</p>"
+        },
+        "createdAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the test template was created.</p>"
+        },
+        "updatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the description or organization sharing of the test template was last updated.</p>"
+        },
+        "versionCreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that this version was created. Absent for version 1. For version 1, see <code>createdAt</code>.</p>"
+        },
+        "tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags on the test template. Recommended test templates don't have tags.</p>"
+        },
+        "sharingEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the owner shares the test template with their organization. Returned only to the account that owns the template.</p>"
+        },
+        "organizationId":{
+          "shape":"OrganizationId",
+          "documentation":"<p>The identifier of the organization that the test template is shared with. Present only while sharing is enabled.</p>"
         }
       },
       "documentation":"<p>A pre-configured, AWS recommended test that defines which resilience capability to validate, the fault actions it runs, and the parameters it accepts.</p>"
+    },
+    "TestTemplateActionId":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"\\S{1,255}"
+    },
+    "TestTemplateActionInput":{
+      "type":"structure",
+      "required":[
+        "actionName",
+        "actionId"
+      ],
+      "members":{
+        "actionName":{
+          "shape":"TestTemplateActionName",
+          "documentation":"<p>A name for the action that is unique within the test template. The name can have up to 64 characters and can't contain whitespace. Other actions use this name in <code>startAfter</code>.</p>"
+        },
+        "actionId":{
+          "shape":"TestTemplateActionId",
+          "documentation":"<p>The identifier of the AWS Fault Injection Service (FIS) action to run, for example <code>aws:ec2:stop-instances</code>.</p>"
+        },
+        "parameters":{
+          "shape":"TestTemplateActionParameters",
+          "documentation":"<p>The parameters of the FIS action, as key-value pairs.</p>"
+        },
+        "startAfter":{
+          "shape":"TestTemplateActionStartAfterList",
+          "documentation":"<p>The names of the actions in the same test template that must finish before this action starts. You can specify up to 9 unique action names, and the actions can't form a loop. If you don't specify any, the action starts when the test run starts.</p>"
+        }
+      },
+      "documentation":"<p>Defines a fault action in a custom test template.</p>"
+    },
+    "TestTemplateActionInputsList":{
+      "type":"list",
+      "member":{"shape":"TestTemplateActionInput"},
+      "max":10,
+      "min":0
+    },
+    "TestTemplateActionName":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"\\S{1,255}"
+    },
+    "TestTemplateActionParamKey":{
+      "type":"string",
+      "max":255,
+      "min":1,
+      "pattern":"\\S{1,255}"
+    },
+    "TestTemplateActionParamValue":{
+      "type":"string",
+      "max":1024,
+      "min":1
+    },
+    "TestTemplateActionParameters":{
+      "type":"map",
+      "key":{"shape":"TestTemplateActionParamKey"},
+      "value":{"shape":"TestTemplateActionParamValue"},
+      "max":60,
+      "min":0
+    },
+    "TestTemplateActionStartAfterList":{
+      "type":"list",
+      "member":{"shape":"TestTemplateActionName"},
+      "max":9,
+      "min":0
+    },
+    "TestTemplateEvaluationCriteria":{
+      "type":"string",
+      "documentation":"<p>How AWS Resilience Hub evaluates the runs of tests that you create from a test template. The value is one of the following:</p> <ul> <li> <p>RTO — the service must recover within its recovery time objective (RTO).</p> </li> <li> <p>SUSTAINED_HEALTH — the service must stay healthy for the whole test run.</p> </li> </ul>",
+      "enum":[
+        "RTO",
+        "SUSTAINED_HEALTH"
+      ]
     },
     "TestTemplateParameter":{
       "type":"structure",
@@ -8496,6 +8943,15 @@
       "type":"list",
       "member":{"shape":"TestTemplateParameter"}
     },
+    "TestTemplateSource":{
+      "type":"string",
+      "documentation":"<p>Where a test template comes from, relative to you. The value is one of the following:</p> <ul> <li> <p>AWS — a recommended test template owned by AWS.</p> </li> <li> <p>SELF — a custom test template in your account, including one that you share with your organization.</p> </li> <li> <p>CROSS_ACCOUNT — a custom test template that another account in your organization shares with you.</p> </li> </ul>",
+      "enum":[
+        "AWS",
+        "SELF",
+        "CROSS_ACCOUNT"
+      ]
+    },
     "TestTemplateSummary":{
       "type":"structure",
       "required":[
@@ -8515,6 +8971,30 @@
         "description":{
           "shape":"String",
           "documentation":"<p>A description of the test template.</p>"
+        },
+        "testBoundary":{
+          "shape":"TestTemplateTestBoundary",
+          "documentation":"<p>The scope of the disruption that the test template simulates.</p>"
+        },
+        "latestVersion":{
+          "shape":"TestTemplateVersionId",
+          "documentation":"<p>The latest version of the test template.</p>"
+        },
+        "source":{
+          "shape":"TestTemplateSource",
+          "documentation":"<p>Where the test template comes from, relative to you.</p>"
+        },
+        "createdAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that the test template was created.</p>"
+        },
+        "sharingEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the owner shares the test template with their organization. Returned only to the account that owns the template.</p>"
+        },
+        "organizationId":{
+          "shape":"OrganizationId",
+          "documentation":"<p>The identifier of the organization that the test template is shared with. Present only while sharing is enabled.</p>"
         }
       },
       "documentation":"<p>Contains summary information about a test template.</p>"
@@ -8522,6 +9002,57 @@
     "TestTemplateSummaryList":{
       "type":"list",
       "member":{"shape":"TestTemplateSummary"}
+    },
+    "TestTemplateTestBoundary":{
+      "type":"string",
+      "documentation":"<p>The scope of the disruption that a test template simulates. The value is one of the following:</p> <ul> <li> <p>AVAILABILITY_ZONE — the actions affect a single Availability Zone. Every action must be able to target a single Availability Zone.</p> </li> <li> <p>REGION — the actions affect a single AWS Region.</p> </li> <li> <p>MULTI_REGION — the actions affect more than one AWS Region.</p> </li> </ul>",
+      "enum":[
+        "MULTI_REGION",
+        "AVAILABILITY_ZONE",
+        "REGION"
+      ]
+    },
+    "TestTemplateVersionId":{
+      "type":"string",
+      "pattern":"[1-9][0-9]{0,9}"
+    },
+    "TestTemplateVersionSummary":{
+      "type":"structure",
+      "required":[
+        "testTemplateArn",
+        "name"
+      ],
+      "members":{
+        "testTemplateArn":{
+          "shape":"ServiceOwnedArn",
+          "documentation":"<p>The ARN of the test template.</p>"
+        },
+        "name":{
+          "shape":"String",
+          "documentation":"<p>The name of the test template.</p>"
+        },
+        "description":{
+          "shape":"String",
+          "documentation":"<p>The description of the test template.</p>"
+        },
+        "versionDescription":{
+          "shape":"String",
+          "documentation":"<p>The description of the changes in this version. Absent when the version has no description.</p>"
+        },
+        "versionCreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time that this version was created. Absent for version 1. For version 1, see the <code>createdAt</code> of the test template.</p>"
+        },
+        "version":{
+          "shape":"TestTemplateVersionId",
+          "documentation":"<p>The version number.</p>"
+        }
+      },
+      "documentation":"<p>Contains summary information about a version of a test template.</p>"
+    },
+    "TestTemplateVersionSummaryList":{
+      "type":"list",
+      "member":{"shape":"TestTemplateVersionSummary"}
     },
     "TestingRecommendation":{
       "type":"structure",
@@ -8874,6 +9405,10 @@
         "parameters":{
           "shape":"TestParameters",
           "documentation":"<p>The updated parameter values for the test.</p>"
+        },
+        "testTemplateVersion":{
+          "shape":"TestTemplateVersionId",
+          "documentation":"<p>The version of the custom test template to pin the test to. The test takes the actions, evaluation criteria, and duration of that version. Member accounts can use only the latest version of a shared test template. You can't change the version of a test that you created from a recommended test template.</p> <p>AWS Resilience Hub checks the test boundary and RTO again for the new version. If the version can't be used, the operation fails with the message <code>Version N can't be used for this test</code>, followed by the reason.</p>"
         }
       }
     },
@@ -8884,6 +9419,34 @@
         "test":{
           "shape":"Test",
           "documentation":"<p>The updated test.</p>"
+        }
+      }
+    },
+    "UpdateTestTemplateRequest":{
+      "type":"structure",
+      "required":["testTemplateArn"],
+      "members":{
+        "testTemplateArn":{
+          "shape":"ServiceOwnedArn",
+          "documentation":"<p>The Amazon Resource Name (ARN) of the test template to update.</p>"
+        },
+        "description":{
+          "shape":"EntityDescription",
+          "documentation":"<p>The new description of the test template.</p>"
+        },
+        "sharingEnabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether you share the test template with your organization. To enable sharing, you must be the delegated administrator or the management account of your organization.</p>"
+        }
+      }
+    },
+    "UpdateTestTemplateResponse":{
+      "type":"structure",
+      "required":["testTemplate"],
+      "members":{
+        "testTemplate":{
+          "shape":"TestTemplate",
+          "documentation":"<p>The updated test template.</p>"
         }
       }
     },

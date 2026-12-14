@@ -209,7 +209,6 @@ _PROVIDER_PARAMS = {
         'account_id',
         'role_name',
         'allowed_roles',
-        'select_account_and_role',
     ),
     KIND_IAM_USER: (
         'type',

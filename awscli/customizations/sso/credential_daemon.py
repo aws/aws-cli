@@ -62,9 +62,6 @@ AUTHORIZE_URL = 'authorize_url'
 DEVICE_CODE = 'device_code'
 
 DEVICE_CODE_FLAG = '--use-device-code'
-# Asks the credential daemon to offer accounts and roles instead of taking
-# a pair the request names.
-SELECT_ACCOUNT_AND_ROLE = 'select_account_and_role'
 
 _NO_PAIR = (
     'Set sso_account_id and sso_role_name in the profile and sign in '
@@ -279,12 +276,9 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         provider.update(
             flow_fields(target.group, use_device_code, redirect_port)
         )
-        if existing is None and on_select is not None:
-            # No pair is named: the credential daemon offers what it can list.
-            provider[SELECT_ACCOUNT_AND_ROLE] = True
-        elif existing is None:
+        if existing is None and on_select is None:
             # A new credential gets a pair a profile uses; a stored one keeps
-            # its own.
+            # its own. With on_select the daemon offers its lists.
             pair = self._first_pair(target)
             if pair is not None:
                 provider['account_id'], provider['role_name'] = pair

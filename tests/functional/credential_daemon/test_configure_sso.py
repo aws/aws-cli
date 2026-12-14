@@ -245,8 +245,10 @@ class TestNewSession:
         assert ask.call_args[0][0] == NEW_SESSION_QUESTION
         file_login.assert_not_called()
         provider = bootstraps(fake)[0]['provider']
-        assert provider['select_account_and_role'] is True
+        # No pair, so the credential daemon offers what it can list.
         assert 'account_id' not in provider
+        assert 'role_name' not in provider
+        assert 'select_account_and_role' not in provider
         assert provider['allowed_roles'] == []
         assert read_config(aws_dir) == textwrap.dedent(
             '''\

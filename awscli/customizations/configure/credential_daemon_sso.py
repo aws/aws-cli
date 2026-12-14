@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The credential daemon's part of ``aws configure sso``."""
 
-import logging
 import sys
 from collections import namedtuple
 from urllib.parse import urlparse
@@ -48,8 +47,6 @@ from awscli.customizations.sso.storage_flow import (
     SSOWrites,
 )
 from awscli.customizations.utils import uni_print
-
-LOG = logging.getLogger(__name__)
 
 # The command's prompt and pickers; each returns what was chosen.
 ConfigurePrompts = namedtuple(
@@ -136,9 +133,13 @@ class CredentialDaemonConfigureSSO:
     ):
         """Sign ``choice``'s session in and return the account ID and role
         name."""
-        start_url, sso_region = self._resolved(args, verify)
+        resolved = []
 
         def sign_in(**options):
+            # Only a sign-in needs the URL, so a served pick never resolves.
+            if not resolved:
+                resolved.append(self._resolved(args, verify))
+            start_url, sso_region = resolved[0]
             return self._flow.sign_in(
                 choice,
                 start_url,
@@ -197,16 +198,12 @@ class CredentialDaemonConfigureSSO:
         hostname = urlparse(start_url).hostname
         if not hostname or is_aws_owned_domain(hostname):
             return start_url, args['sso_region']
-        try:
-            return resolve_start_url(
-                start_url,
-                session=self._session,
-                configured_region=args['sso_region'],
-                verify=verify,
-            )
-        except Exception as e:
-            LOG.debug("Failed to resolve vanity URL '%s': %s", start_url, e)
-            return start_url, args['sso_region']
+        return resolve_start_url(
+            start_url,
+            session=self._session,
+            configured_region=args['sso_region'],
+            verify=verify,
+        )
 
     def writes_for(self, choice, name, profile_values, session_values):
         """``(choice, writes)`` for the profile ``name``: the command's own

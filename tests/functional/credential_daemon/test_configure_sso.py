@@ -81,6 +81,15 @@ NEW_SESSION_QUESTION = (
     'able to use this profile (see docs for a workaround). [Y/n] '
 )
 DAEMON_LINE = 'Credentials are stored in the credential daemon.\n'
+RESOLVE = (
+    'awscli.customizations.configure.credential_daemon_sso.resolve_start_url'
+)
+VANITY_SESSION = '''
+[sso-session acme]
+sso_start_url = https://sso.acme.com
+sso_region = us-east-1
+'''
+PORTAL = ('https://d-1234567890.portal.us-west-2.app.aws', 'us-west-2')
 
 
 @pytest.fixture(autouse=True)
@@ -1552,22 +1561,8 @@ class TestStopsAndFailures:
     def test_an_existing_vanity_session_sends_the_portal_url(
         self, fake, aws_dir, browser
     ):
-        write_config(
-            aws_dir,
-            '''
-            [sso-session acme]
-            sso_start_url = https://sso.acme.com
-            sso_region = us-east-1
-            ''',
-        )
-        with mock.patch(
-            'awscli.customizations.configure.credential_daemon_sso.'
-            'resolve_start_url',
-            return_value=(
-                'https://d-1234567890.portal.us-west-2.app.aws',
-                'us-west-2',
-            ),
-        ):
+        write_config(aws_dir, VANITY_SESSION)
+        with mock.patch(RESOLVE, return_value=PORTAL):
             _, rc, _, _, _ = configure_sso(fake)
         assert rc == 0
         provider = bootstraps(fake)[0]['provider']
@@ -1576,6 +1571,56 @@ class TestStopsAndFailures:
         )
         assert provider['sso_region'] == 'us-west-2'
         assert bootstraps(fake)[0]['credential'] == 'sso.acme'
+
+    def test_a_failed_vanity_resolution_fails_before_the_sign_in(
+        self, fake, aws_dir, browser
+    ):
+        # As aws sso login does: sending the vanity URL would ask to
+        # approve a start URL the daemon can't follow.
+        write_config(aws_dir, VANITY_SESSION)
+        with mock.patch(
+            RESOLVE,
+            side_effect=ConfigurationError(
+                'Failed to resolve start URL: certificate verify failed'
+            ),
+        ):
+            with pytest.raises(ConfigurationError, match='certificate'):
+                configure_sso(fake)
+        assert bootstraps(fake) == []
+        assert read_config(aws_dir) == textwrap.dedent(VANITY_SESSION)
+
+    def test_a_served_pick_doesnt_resolve_the_vanity_url(
+        self, fake, aws_dir, browser
+    ):
+        fake.roles.append(DEV_ROLE)
+        write_config(
+            aws_dir, VANITY_SESSION, DEV, 'credential_daemon = sso.acme\n'
+        )
+        with mock.patch(
+            'awscli.customizations.sso.login.resolve_start_url',
+            return_value=PORTAL,
+        ):
+            sso_login(fake)
+        with mock.patch(
+            RESOLVE, side_effect=ConfigurationError('Failed to resolve')
+        ) as resolve:
+            _, rc, _, _, _ = configure_sso(
+                fake, selector=pick('111111111111', 'Dev')
+            )
+        assert rc == 0
+        resolve.assert_not_called()
+        assert len(bootstraps(fake)) == 1
+
+    def test_the_ca_bundle_reaches_the_vanity_resolution(
+        self, fake, aws_dir, browser
+    ):
+        write_config(
+            aws_dir, '[default]\nca_bundle = /certs/ca.pem\n', VANITY_SESSION
+        )
+        with mock.patch(RESOLVE, return_value=PORTAL) as resolve:
+            _, rc, _, _, _ = configure_sso(fake)
+        assert rc == 0
+        assert resolve.call_args.kwargs['verify'] == '/certs/ca.pem'
 
 
 class TestListingFailures:

@@ -161,12 +161,18 @@ def _sso_profile_config(profile_name, config, loaded_config):
 
 
 def sso_session_profiles(
-    loaded_config, group, signer=None, adds_profile=False, written=None
+    loaded_config,
+    group,
+    signer=None,
+    adds_profile=False,
+    written=None,
+    configured_profile=None,
 ):
     """The ``SSOSessionProfiles`` of ``group``, for a sign-in through ``signer``.
 
     ``adds_profile``: the command is adding a profile to the group.
     ``written``: a profile the command writes itself.
+    ``configured_profile``: the profile aws configure sso --profile names.
     """
     # A profile that points at the group stores the group's own name; any
     # other name is another credential.
@@ -231,6 +237,7 @@ def sso_session_profiles(
         kept_on_files=tuple(kept_on_files),
         member_storage=tuple(member_storage),
         adds_profile=adds_profile,
+        configured_profile=configured_profile,
     )
 
 
@@ -298,12 +305,13 @@ def read_target(
     adds_profile=False,
     session_config=None,
     start_url=None,
+    configured_profile=None,
 ):
     """The ``StorageTarget`` for ``profile_name``'s storage decision.
 
     ``sso_session`` or ``start_url`` makes the target an SSO group with no
-    signing profile. ``adds_profile`` and ``session_config`` are for aws
-    configure sso.
+    signing profile. ``adds_profile``, ``session_config`` and
+    ``configured_profile`` are for aws configure sso.
     """
     if sso_session is not None:
         return _group_target(
@@ -312,6 +320,7 @@ def read_target(
             environ,
             adds_profile,
             session_config,
+            configured_profile,
         )
     if start_url is not None:
         return _group_target(
@@ -320,6 +329,7 @@ def read_target(
             environ,
             adds_profile,
             session_config,
+            configured_profile,
             answer_profile=profile_name,
         )
     profile_name = profile_or_default(profile_name)
@@ -366,7 +376,13 @@ def read_target(
 
 
 def _group_target(
-    session, group, environ, adds_profile=False, overlay=None, **answer
+    session,
+    group,
+    environ,
+    adds_profile=False,
+    overlay=None,
+    configured_profile=None,
+    **answer,
 ):
     # No profile signs: the sign-in points every profile on the group.
     config = _session_config(session, group, overlay=overlay)
@@ -384,6 +400,7 @@ def _group_target(
             _with_session_settings(session.full_config, group, overlay),
             group,
             adds_profile=adds_profile,
+            configured_profile=configured_profile,
         ),
         extra_scopes=_extra_scopes(config),
         **_session_settings(config),

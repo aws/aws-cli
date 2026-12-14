@@ -235,11 +235,23 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             )
         return row
 
-    def allowed_roles(self, session_profiles, extra_pairs=()):
+    def allowed_roles(
+        self, session_profiles, extra_pairs=(), before_pick=False
+    ):
         """The sorted, distinct account and role pairs of the profiles and
         ``extra_pairs``."""
         # Sent even when empty, so pairs no profile uses are dropped.
-        pairs = {pair for pair in self._pairs(session_profiles.eligible)}
+        configured = session_profiles.configured_profile
+        if before_pick and configured in session_profiles.in_daemon:
+            # Nothing is picked yet, so it still reads its pair.
+            configured = None
+        pairs = set(
+            self._pairs(
+                name
+                for name in session_profiles.eligible
+                if name != configured
+            )
+        )
         pairs.update(pair for pair in extra_pairs if is_role_pair(pair))
         return [
             {'account_id': account_id, 'role_name': role_name}
@@ -257,6 +269,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         existing=None,
         on_select=None,
         extra_pairs=(),
+        before_pick=False,
     ):
         """Sign ``choice``'s group in through the credential daemon and
         return the result with the credential's ``name``.
@@ -270,7 +283,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             'start_url': start_url,
             'sso_region': sso_region,
             'allowed_roles': self.allowed_roles(
-                target.session_profiles, extra_pairs
+                target.session_profiles, extra_pairs, before_pick
             ),
         }
         provider.update(

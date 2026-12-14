@@ -548,6 +548,58 @@ class TestExistingSession:
         file_login.assert_called_once()
         assert 'credential_daemon' not in read_config(aws_dir)
 
+    def test_a_new_sign_in_leaves_out_the_old_pair_of_the_profile(
+        self, fake, aws_dir, browser
+    ):
+        write_config(aws_dir, DEV, OPS, ACME)
+        _, rc, _, _, _ = configure_sso(fake, profile='dev')
+        assert rc == 0
+        assert bootstraps(fake)[0]['provider']['allowed_roles'] == [
+            {'account_id': '333333333333', 'role_name': 'Ops'}
+        ]
+
+    def test_a_new_pick_leaves_out_the_old_pair_of_the_profile(
+        self, fake, aws_dir, browser
+    ):
+        write_config(aws_dir, DEV, OPS, ACME, 'credential_storage = daemon\n')
+        sso_login(fake)
+        # dev no longer reads the credential, so its pair isn't in use.
+        write_config(
+            aws_dir,
+            DEV,
+            OPS,
+            'credential_daemon = sso.acme\n',
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        # The pick isn't served yet, and the fake refuses the approval.
+        with pytest.raises(ConfigurationError, match='No profile was changed'):
+            configure_sso(fake, profile='dev')
+        assert bootstraps(fake)[1]['provider']['allowed_roles'] == [
+            {'account_id': '333333333333', 'role_name': 'Ops'},
+            {'account_id': '555555555555', 'role_name': 'ReadOnly'},
+        ]
+
+    def test_a_profile_reading_the_credential_loses_its_old_pair(
+        self, fake, aws_dir, browser
+    ):
+        write_config(aws_dir, DEV, OPS, ACME, 'credential_storage = daemon\n')
+        sso_login(fake)
+        with pytest.raises(ConfigurationError, match='No profile was changed'):
+            configure_sso(fake, profile='dev')
+        assert bootstraps(fake)[1]['provider']['allowed_roles'] == [
+            {'account_id': '333333333333', 'role_name': 'Ops'},
+            {'account_id': '555555555555', 'role_name': 'ReadOnly'},
+        ]
+
+
+OPS = '''
+    [profile ops]
+    sso_session = acme
+    sso_account_id = 333333333333
+    sso_role_name = Ops
+'''
+
 
 class TestQuotedProfileHeader:
 
@@ -1591,6 +1643,33 @@ class TestExistingSessionListings:
             'then choose the account and role.\n'
         ) in capsys.readouterr().out
         assert read_config(aws_dir).count('credential_daemon = sso.acme') == 2
+
+    def test_an_ended_session_keeps_the_profiles_pair_until_the_pick(
+        self, fake, aws_dir, browser
+    ):
+        fake.roles += [
+            DEV_ROLE,
+            {'account_id': '333333333333', 'role_name': 'Ops'},
+        ]
+        write_config(
+            aws_dir,
+            DEV_IN_DAEMON,
+            OPS,
+            'credential_daemon = sso.acme\n',
+            ACME,
+            'credential_storage = daemon\n',
+        )
+        sso_login(fake, args=('--profile', 'ops'))
+        fake.expire('sso.acme')
+        _, rc, _, _, _ = configure_sso(
+            fake, profile='dev', selector=pick('111111111111', 'Dev')
+        )
+        assert rc == 0
+        assert bootstraps(fake)[1]['provider']['allowed_roles'] == [
+            {'account_id': '111111111111', 'role_name': 'Dev'},
+            {'account_id': '333333333333', 'role_name': 'Ops'},
+        ]
+        assert len(bootstraps(fake)) == 2
 
     def test_an_ended_session_and_a_new_pick_sign_in_again(
         self, fake, aws_dir, browser

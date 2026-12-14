@@ -160,6 +160,8 @@ class SSOSessionProfiles:
     # Whether the command is about to add a profile to the group, which
     # then has a reader even before any profile has a pointer.
     adds_profile: bool = False
+    # The profile aws configure sso --profile names, or None.
+    configured_profile: str = None
 
 
 @dataclass(frozen=True)

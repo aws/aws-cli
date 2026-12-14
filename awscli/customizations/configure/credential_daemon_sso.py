@@ -93,6 +93,7 @@ class CredentialDaemonConfigureSSO:
             redirect_port=parsed_args.redirect_port,
             use_device_code=parsed_args.use_device_code,
             adds_profile=True,
+            configured_profile=profile_name,
             **group,
         )
         if choice is None:
@@ -261,7 +262,7 @@ class CredentialDaemonConfigureSSO:
                 f'Your session in the {CREDENTIAL_DAEMON} has ended. Sign '
                 'in again, then choose the account and role.\n'
             )
-            sign_in()
+            sign_in(before_pick=True)
             pair, served = self._picked_from_daemon(
                 name, current, files_command
             )

@@ -24,11 +24,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from awscli.customizations.amplifygen3 import dbexec_core
-from awscli.customizations.amplifygen3.local import _runtime
-from tests.unit.customizations.amplifygen3.local import runtime_stderr
-from awscli.customizations.amplifygen3.local import _db
+from awscli.customizations.amplifygen3.local import _db, _runtime
 from awscli.testutils import skip_if_windows
 from tests.unit.customizations.amplifygen3 import fake_pg_client
+from tests.unit.customizations.amplifygen3.local import runtime_stderr
 
 
 @contextlib.contextmanager
@@ -170,14 +169,17 @@ _CLIENT_CALLS = {
 
 def _stub_runtime(returncode=0, stdout="", stderr="", not_running=False):
     """Patch the runtime: ``docker`` on PATH, each client call answered with
-    ``returncode``/``stdout``/``stderr``, the container state ``not_running``.
-    Yields the list each client argv is appended to."""
+    ``returncode``/``stdout``/``stderr`` (encoded: the clients run without
+    text mode), the container state ``not_running``. Yields the list each
+    client argv is appended to."""
     argvs = []
 
     def fake_run(argv, **kwargs):
         argvs.append(argv)
         return SimpleNamespace(
-            returncode=returncode, stdout=stdout, stderr=stderr
+            returncode=returncode,
+            stdout=stdout.encode(),
+            stderr=stderr.encode(),
         )
 
     stack = contextlib.ExitStack()
@@ -356,7 +358,7 @@ class TestInterruptReachesTheClient(unittest.TestCase):
             calls.append(argv)
             if len(calls) == 1:
                 raise first
-            return SimpleNamespace(returncode=0, stdout="", stderr="")
+            return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
 
         with (
             patch.object(_db, "_resolve_runtime", return_value="docker"),
@@ -738,8 +740,8 @@ class TestSqlExecution(unittest.TestCase):
             patch.object(
                 _db.subprocess,
                 "run",
-                return_value=SimpleNamespace(
-                    returncode=0, stdout="", stderr=""
+                side_effect=lambda *args, **kwargs: SimpleNamespace(
+                    returncode=0, stdout=b"", stderr=b""
                 ),
             ) as run,
         ):
@@ -813,6 +815,75 @@ class TestSqlExecution(unittest.TestCase):
         stack, _ = _stub_runtime(returncode=3)
         with stack:
             self.assertEqual(_db.psql_interactive(_CONN), 3)
+
+
+# A dump and a value that hold a lone carriage return and one before a line
+# feed. pg_dump writes a CR in a function body, a view or a default as is.
+_CR_DUMP = (
+    b"CREATE FUNCTION public.cr_fn() RETURNS text\n"
+    b"    LANGUAGE sql\n    AS $$select 'a\rb'$$;\n"
+    b"COMMENT ON FUNCTION public.cr_fn() IS 'one\r\ntwo';\n"
+)
+_CR_VALUE = b"a\rb\r\nc"
+
+
+@skip_if_windows("The stand-in runtime starts through a #! line.")
+class TestClientOutputKeepsCarriageReturns(unittest.TestCase):
+    """A carriage return psql or pg_dump writes is data, so the local edge
+    returns it as the client in the stack container wrote it. That client is
+    Linux's on every host, Windows included."""
+
+    def _assert_kept(self, output, run, expected, what):
+        """``run()`` returns ``expected`` when the client prints ``output``,
+        under this machine's line separator and under Windows'."""
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        runtime = fake_pg_client.write_fake_output_client(
+            d.name, output, name="docker"
+        )
+        with patch.object(_db, "_resolve_runtime", return_value=runtime):
+            for linesep in ("\n", "\r\n"):
+                with (
+                    self.subTest(linesep=linesep),
+                    patch.object(_db.os, "linesep", linesep),
+                ):
+                    self.assertEqual(
+                        run(),
+                        expected,
+                        f"{what}: a carriage return came back as a line feed",
+                    )
+
+    def test_dump_keeps_carriage_returns(self):
+        self._assert_kept(
+            _CR_DUMP,
+            lambda: _db.run_pg_dump(_CONN, []),
+            _CR_DUMP.decode(),
+            "local db dump",
+        )
+
+    def test_query_result_keeps_carriage_returns(self):
+        self._assert_kept(
+            _CR_VALUE,
+            lambda: _db.run_sql_results(_CONN, "select 1")[0]["rows"],
+            [[_CR_VALUE.decode()]],
+            "local db query",
+        )
+
+    def test_csv_value_keeps_carriage_returns(self):
+        self._assert_kept(
+            _CR_VALUE,
+            lambda: dbexec_core.parse_csv(_db.run_sql_csv(_CONN, "select 1")),
+            [{"value": _CR_VALUE.decode()}],
+            "a local --csv run of psql",
+        )
+
+    def test_text_keeps_carriage_returns(self):
+        self._assert_kept(
+            _CR_VALUE,
+            lambda: _db.run_sql_text(_CONN, "select 1"),
+            _CR_VALUE.decode() + "\n",
+            "a local -tAq run of psql",
+        )
 
 
 if __name__ == '__main__':

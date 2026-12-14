@@ -54,12 +54,6 @@ try:
     import termios
 except ImportError:  # Windows
     termios = None
-from awscli.customizations.amplifygen3.local._runtime import (
-    UnsupportedRuntimeError,
-    runtime_cli,
-    runtime_missing_message,
-    runtime_path,
-)
 
 from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
 from awscli.customizations.amplifygen3.local._dev_server import (
@@ -70,6 +64,12 @@ from awscli.customizations.amplifygen3.local._config import (
     STACK_DB_PORT,
     load_config,
     project_name,
+)
+from awscli.customizations.amplifygen3.local._runtime import (
+    UnsupportedRuntimeError,
+    runtime_cli,
+    runtime_missing_message,
+    runtime_path,
 )
 from awscli.customizations.amplifygen3.local._shared import (
     container_not_running,
@@ -532,15 +532,10 @@ def _run_client(
     leaf commands catch only LocalDbError.
     """
     try:
-        # Pin decode to UTF-8, not the platform locale: psql/pg_dump output is
-        # UTF-8, and the leaves re-encode it UTF-8 downstream. A non-UTF-8
-        # locale would otherwise corrupt (or fail to decode) non-ASCII output.
         proc = subprocess.run(
             [*client.argv, *args],
-            input=stdin,
+            input=dbexec_core.encode_client_input(stdin),
             capture_output=True,
-            text=True,
-            encoding="utf-8",
             timeout=timeout,
             env=client.env,
             stdin=(
@@ -557,6 +552,11 @@ def _run_client(
         raise LocalDbError("database client timed out") from e
     except OSError as e:
         raise LocalDbError(f"Failed to launch {runtime_cli()}: {e}") from e
+    # Decode as UTF-8, not the platform locale: psql/pg_dump output is UTF-8,
+    # and the leaves re-encode it UTF-8 downstream. The client in the stack
+    # container is Linux's, so its stdout comes back with every carriage
+    # return it wrote.
+    dbexec_core.decode_client_output(proc)
     stderr = proc.stderr
     if stdin is not None:
         # SQL over stdin reports as psql:<stdin>:N: ERROR: ...

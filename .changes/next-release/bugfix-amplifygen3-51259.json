@@ -1,0 +1,5 @@
+{
+  "type": "bugfix",
+  "category": "amplifygen3",
+  "description": "``aws amplifygen3 db dump`` and ``aws amplifygen3 local db dump`` turned each carriage return in pg_dump's output, such as one in a function body, into a line feed, so a restore changed the object. The dump now keeps them, and so do the values that ``db query``, ``db inspect``, ``db lint`` and ``db report`` return, locally and in the cloud."
+}

@@ -1235,6 +1235,35 @@ class TestStopsAndFailures:
                 configure_sso(fake)
         assert fake.credential('sso.acme').status == NO_SESSION
 
+    def test_an_error_after_the_writes_signs_out_the_credential(
+        self, fake, aws_dir, browser
+    ):
+        # The guard only signs out, so the written profile's next sign-in
+        # fixes it.
+        real = SSOStorageFlow.finish
+
+        def finish(self, *args, **kwargs):
+            real(self, *args, **kwargs)
+            raise RuntimeError('Unexpected')
+
+        with mock.patch.object(SSOStorageFlow, 'finish', finish):
+            with pytest.raises(RuntimeError, match='Unexpected'):
+                configure_sso(fake)
+        assert '[profile admin]' in read_config(aws_dir)
+        assert fake.credential('sso.acme').status == NO_SESSION
+        assert removes(fake) == []
+
+    def test_an_error_after_finish_keeps_the_credential(
+        self, fake, aws_dir, browser
+    ):
+        with mock.patch.object(
+            SSOStorageFlow, 'summary_lines', side_effect=RuntimeError('Late')
+        ):
+            with pytest.raises(RuntimeError, match='Late'):
+                configure_sso(fake)
+        assert '[profile admin]' in read_config(aws_dir)
+        assert fake.credential('sso.acme').status == ACTIVE
+
     def test_a_stopped_run_keeps_a_credential_that_was_there(
         self, fake, aws_dir, browser
     ):

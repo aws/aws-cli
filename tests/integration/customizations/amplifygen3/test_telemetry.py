@@ -339,7 +339,8 @@ class TestTelemetryPreferenceCommands(unittest.TestCase):
 
     Each test runs with its own home directory, so the preference file the
     commands write is the test's alone, and with no ``AWS_AMPLIFY_TELEMETRY``,
-    so the stored preference is what decides. The command measured is the
+    so the stored preference is what decides, and with no AWS profile, which
+    that home could not hold. The command measured is the
     locally failing one the other suites use: it reaches the emit path with
     no credentials.
     """
@@ -358,6 +359,11 @@ class TestTelemetryPreferenceCommands(unittest.TestCase):
             AWS_AMPLIFY_TELEMETRY_ENDPOINT=self._collector.url,
         )
         self.env.pop('AWS_AMPLIFY_TELEMETRY', None)
+        # The empty home has no AWS config, so a profile the caller names
+        # is not found there and every command fails before telemetry. These
+        # commands need no credentials.
+        for name in ('AWS_PROFILE', 'AWS_DEFAULT_PROFILE'):
+            self.env.pop(name, None)
         if is_telemetry_disabled():
             self.skipTest(
                 'AWS_CLI_SESSION_ID_DISABLED turns telemetry off whatever '

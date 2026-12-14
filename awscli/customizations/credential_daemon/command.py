@@ -63,6 +63,9 @@ from awscli.customizations.credential_daemon.storage.values import (
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 
+# How an approval message says to finish the command.
+RUN_AGAIN = "Once it's approved, run this command again."
+
 
 def _files_command(session, decision):
     """The command that moves ``decision``'s next sign-in to files, when
@@ -72,6 +75,9 @@ def _files_command(session, decision):
         # An SSO sign-in's answer is its group's, so setting file there
         # moves the whole group to files.
         if decision.source in (Source.SAVED, Source.PROFILE):
+            if target.answer_section.name is None:
+                # A legacy group's profile has no name yet.
+                return None
             return lines.file_command(target.answer_section)
         return None
     # Only a saved answer: the command names the section that holds it.
@@ -180,20 +186,23 @@ class CredentialDaemonCommandSupport:
             subject, use_files_hint(self.files_command(decision))
         )
 
-    def bootstrap(self, provider, handler, unchanged_text, **naming):
+    def bootstrap(
+        self,
+        provider,
+        handler,
+        unchanged_text,
+        rerun=RUN_AGAIN,
+        **naming,
+    ):
         """Sign in with ``provider``; a replace held for approval fails with
-        the approval message and ``unchanged_text``."""
+        the approval message, ``rerun`` and ``unchanged_text``."""
         try:
             return self.client().bootstrap(
                 provider, on_progress=handler, **naming
             )
         except CredentialDaemonApprovalRequiredError as e:
             raise ConfigurationError(
-                approval_message(
-                    e,
-                    f"Once it's approved, run this command again. "
-                    f'{unchanged_text}',
-                )
+                approval_message(e, f'{rerun} {unchanged_text}')
             ) from e
 
     def refuse_redirect_port(self, decision, port_refused):

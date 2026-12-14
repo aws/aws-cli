@@ -135,6 +135,18 @@ def bootstraps(fake):
     return [p for m, p in fake.calls if m == 'credential/bootstrap']
 
 
+def removal_waits(fake, name='keys.dev'):
+    # What aws configure import prints when the credential daemon holds the
+    # remove of name for approval, as it holds every remove.
+    (request_id,) = fake.approval_requests()
+    return (
+        f'To remove {name} from the credential daemon, approve it:\n'
+        f'  sudo creds request approve {request_id}\n'
+        f'{name} stays in the credential daemon until you approve. No '
+        'profile uses it.\n'
+    )
+
+
 def stored_keys(fake, name='keys.dev'):
     secrets = fake.credential(name).secrets
     return (secrets['access_key_id'], secrets['secret_access_key'])
@@ -637,21 +649,21 @@ class TestMoveBackToFiles:
         fake.seed('keys.dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
         write(home, 'config', self.CONFIG)
 
-    def test_the_keys_go_to_files_and_the_old_copy_is_removed(
+    def test_the_keys_go_to_files_and_the_old_copy_is_removed_once_approved(
         self, fake, home, capsys
     ):
         run = import_csv(fake, capsys, 'dev', 'ci')
-        assert (run.rc, run.err) == (0, '')
+        assert (run.rc, run.err) == (1, removal_waits(fake))
         assert run.out == (
             "Moved profile 'dev' to files: its keys are in "
             '~/.aws/credentials.\n'
-            'Removed keys.dev from the credential daemon.\n'
             'Successfully imported 2 profile(s)\n'
         )
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = file\n'
         )
         assert read(home, 'credentials') == DEV_IN_FILES + CI_IN_FILES
+        fake.approve()
         assert fake.credential('keys.dev') is None
 
     def test_another_profile_that_names_it_keeps_it(self, fake, home, capsys):
@@ -789,7 +801,7 @@ class TestFilesFailAfterStores:
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = file\n'
         )
-        assert fake.credential('keys.dev') is None
+        assert removal_waits(fake) in run.err
 
 
 class TestMoveBackChecks:
@@ -889,17 +901,17 @@ class TestMoveBackChecks:
             + 'credential_storage = file\n',
         )
         run = import_csv(fake, capsys, 'dev', 'ci')
-        assert run.rc == 0
+        assert run.rc == 1
         # dev moves first, while ci still names it.
         assert run.err == (
             "Note: keys.dev stays in the credential daemon: profile 'ci' "
-            'still uses it.\n'
+            'still uses it.\n' + removal_waits(fake)
         )
         assert run.out.endswith(
-            'Removed keys.dev from the credential daemon.\n'
+            "Moved profile 'ci' to files: its keys are in "
+            '~/.aws/credentials.\n'
             'Successfully imported 2 profile(s)\n'
         )
-        assert fake.credential('keys.dev') is None
 
     def test_a_pointer_the_write_leaves_keeps_the_shared_credential(
         self, fake, home, capsys
@@ -916,6 +928,7 @@ class TestMoveBackChecks:
         run = import_csv(fake, capsys, 'dev', 'ci')
         assert run.rc == 1
         assert fake.credential('keys.dev') is not None
+        assert 'credential/remove' not in [m for m, _ in fake.calls]
         assert "profile 'dev' still uses it" in run.err
 
     def test_the_default_profiles_own_section_loses_the_pointer(
@@ -933,9 +946,9 @@ class TestMoveBackChecks:
             f'default,{DEV_ID},{DEV_SECRET}\n'
         )
         run = import_csv(fake, capsys, text=rows)
-        assert run.rc == 0
+        assert (run.rc, run.err) == (1, removal_waits(fake, 'keys.default'))
         assert read(home, 'config') == (
             '[profile default]\nregion = us-west-2\n'
             'credential_storage = file\n'
         )
-        assert fake.credential('keys.default') is None
+        assert fake.credential('keys.default') is not None

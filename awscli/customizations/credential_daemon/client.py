@@ -185,6 +185,16 @@ class CredentialDaemonClient(_BaseCredentialDaemonClient):
             timeout=SIGN_IN_TIMEOUT,
         )
 
+    def list_accounts(self, name):
+        """``credential/accounts``: the accounts credential ``name`` holds."""
+        return self._call('credential/accounts', {'credential': name})
+
+    def list_roles(self, name, account_id):
+        """``credential/roles``: the roles credential ``name`` holds in an account."""
+        return self._call(
+            'credential/roles', {'credential': name, 'account_id': account_id}
+        )
+
     def bootstrap(
         self, provider, name=None, on_progress=None, name_prefix=None
     ):

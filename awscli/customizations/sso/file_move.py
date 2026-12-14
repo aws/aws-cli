@@ -136,7 +136,7 @@ class MoveToDaemon:
                 target.sso_start_url,
                 target.sso_region,
                 None if scopes is None else list(scopes),
-                target.group.name,
+                target.group.session_name,
             )
             files.append(
                 (
@@ -181,7 +181,10 @@ class MoveToDaemon:
         if not isinstance(account_id, str) or not isinstance(role_name, str):
             return None
         return sso_role_credentials_cache_key(
-            account_id, role_name, session_name=self._target.group.name
+            account_id,
+            role_name,
+            session_name=self._target.group.session_name,
+            start_url=self._target.sso_start_url,
         )
 
 

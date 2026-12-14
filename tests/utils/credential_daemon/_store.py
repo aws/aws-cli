@@ -46,6 +46,7 @@ from tests.utils.credential_daemon._protocol import (
     _tag_filter,
     _tags_match,
     _validate_name,
+    approval_data,
 )
 
 
@@ -269,11 +270,22 @@ class StoreMixin:
         return result
 
     def _remove(self, params):
+        # As credsd's built-in gate: every remove waits for approval, and
+        # approving it (approve) is what removes the credential.
         name = _require_name(params, 'credential')
         with self._lock:
             self._lookup(name)
-            del self._credentials[name]
-        return {}
+            data = approval_data(
+                f"remove credential '{name}' and its sealed data"
+            )
+            request_id = data['challenge']['id']
+            self._approvals[request_id] = [None, False]
+            self._removals[request_id] = name
+        raise DomainError(
+            'APPROVAL_REQUIRED',
+            f'approval required: {data["challenge"]["description"]}',
+            **data,
+        )
 
     def _store_session(
         self, name, kind, principal, account_id, provider, params

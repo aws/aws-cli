@@ -46,6 +46,9 @@ from awscli.customizations.credential_daemon.storage.values import (
 # How many names a list of profiles shows before "and N more".
 _LISTED_NAMES = 3
 
+# What the storage question calls the profile aws configure sso adds.
+_NEW_PROFILE = 'the new profile'
+
 _QUESTIONS = {
     Kind.SESSION: (
         f'The {CREDENTIAL_DAEMON} is installed on this machine. Store this '
@@ -181,10 +184,17 @@ def _sso_question(decision):
         if target.session_profiles is not None
         else ()
     )
-    profiles = f' (profiles: {listed_names(eligible)})' if eligible else ''
-    them = {0: 'its profiles', 1: 'this profile'}.get(
-        len(eligible), 'these profiles'
-    )
+    count = len(eligible)
+    listed = listed_names(eligible) if eligible else ''
+    if (
+        target.session_profiles is not None
+        and target.session_profiles.adds_profile
+    ):
+        # aws configure sso asks before the profile it adds has a name.
+        listed = f'{listed} and {_NEW_PROFILE}' if listed else _NEW_PROFILE
+        count += 1
+    profiles = f' (profiles: {listed})' if listed else ''
+    them = {0: 'its profiles', 1: 'this profile'}.get(count, 'these profiles')
     return (
         f'Store {_shown(target.group.label())}{profiles} in the '
         f'{CREDENTIAL_DAEMON} instead of in ~/.aws?\n'
@@ -206,6 +216,22 @@ def pointed_line(names):
         f'{who} {listed_names(names)} now {gets} credentials from the '
         f'{CREDENTIAL_DAEMON}.'
     )
+
+
+def member_changed_line(profile, value):
+    """The line after another profile's credential_storage was changed."""
+    return (
+        f"Changed {CREDENTIAL_STORAGE} for profile '{_shown(profile)}' to "
+        f'{value}.'
+    )
+
+
+def answer_label(target):
+    """The section that holds ``target``'s answer, as lines name it."""
+    section = target.answer_section
+    if section.kind is SectionKind.PROFILE:
+        return f"profile '{_shown(section.name)}'"
+    return _shown(target.group.label())
 
 
 def redirect_port_files_note(port):
@@ -247,6 +273,19 @@ def remove_pointer_question(profile, credential):
 def chose_files(target):
     """Whether the saved answer or AWS_CREDENTIAL_STORAGE says file."""
     raws = [target.saved_raw, target.env_raw]
+    group, session_profiles = target.group, target.session_profiles
+    if (
+        group is not None
+        and session_profiles is not None
+        and group.members_hold_answer
+    ):
+        # A legacy profile named after the target was read holds its own
+        # answer.
+        raws.extend(
+            raw
+            for name, raw in session_profiles.member_storage
+            if name == target.profile
+        )
     return any(isinstance(raw, str) and normalize(raw) == FILE for raw in raws)
 
 
@@ -453,14 +492,17 @@ def scopes_changed_line(target):
         # Removing the scopes isn't enough while a profile reads the token.
         condition = f'{condition} and {_token_reader_condition(target)}'
     return (
-        f'Changed {CREDENTIAL_STORAGE} for {_shown(target.group.label())} to '
+        f'Changed {CREDENTIAL_STORAGE} for {answer_label(target)} to '
         f'{FILE}. To use the {CREDENTIAL_DAEMON} {condition}: '
         f'{switch_command(target)}'
     )
 
 
 def token_reader_note(target, before_sign_in=False):
-    """Why a session whose token a profile reads uses files."""
+    """Why a session whose token a profile reads uses files, or None."""
+    if not target.session_profiles.token_readers:
+        # The profile aws configure sso was adding no longer reads the token.
+        return None
     # The profile signing in if it is a reader, else the first.
     readers = target.session_profiles.token_readers
     reader = target.profile if target.profile in readers else readers[0]
@@ -474,7 +516,7 @@ def token_reader_note(target, before_sign_in=False):
 def token_reader_changed_line(target):
     """The line after a token-reader session's saved daemon became file."""
     return (
-        f'Changed {CREDENTIAL_STORAGE} for {_shown(target.group.label())} to '
+        f'Changed {CREDENTIAL_STORAGE} for {answer_label(target)} to '
         f'{FILE}.'
     )
 
@@ -506,8 +548,25 @@ def saves_daemon(target):
 
 def _says_daemon(target):
     env = target.env_raw
-    return saves_daemon(target) or (
-        isinstance(env, str) and normalize(env) == DAEMON
+    return (
+        saves_daemon(target)
+        or _member_saves_daemon(target)
+        or (isinstance(env, str) and normalize(env) == DAEMON)
+    )
+
+
+def _member_saves_daemon(target):
+    # For a legacy SSO group, any member's saved daemon.
+    group, session_profiles = target.group, target.session_profiles
+    if (
+        group is None
+        or session_profiles is None
+        or not group.members_hold_answer
+    ):
+        return False
+    return any(
+        isinstance(raw, str) and normalize(raw) == DAEMON
+        for _, raw in session_profiles.member_storage
     )
 
 
@@ -523,9 +582,9 @@ def saved_line(choice, credentials_file):
 
 
 def _saved_for(choice):
-    group = choice.target.group
-    if group is not None:
-        return _shown(group.label())
+    # An SSO sign-in's answer is the group's.
+    if choice.target.group is not None:
+        return answer_label(choice.target)
     return f"'{_shown(choice.profile)}'"
 
 

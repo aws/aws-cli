@@ -4,7 +4,7 @@
 
 import os
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from botocore.configloader import raw_config_parse
 from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
@@ -44,9 +44,11 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     refuse_shadowed_sections,
     session_writable,
     sso_group,
+    with_new_profile,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
+    DAEMON,
     FILE,
     Kind,
     Mode,
@@ -54,6 +56,7 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     Source,
     Storage,
+    normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso import utils as sso_utils
@@ -71,16 +74,24 @@ class SSOWrites:
 
     sections: dict = field(default_factory=dict)
     after: list = field(default_factory=list)
+    # Whether a write failed.
     failed: bool = False
     # Lines for changes the customer didn't ask for.
     changed: list = field(default_factory=list)
     # Warnings about what the sign-in left as it was.
     warnings: list = field(default_factory=list)
+    # The command's own sections, written under upstream's headers.
+    own: set = field(default_factory=set)
 
     def add(self, section, values):
         """Add ``values`` to ``section``'s, over earlier ones."""
         if values:
             self.sections.setdefault(section, {}).update(values)
+
+    def add_own(self, section, values):
+        """``add`` for a section the command writes itself."""
+        self.own.add(section)
+        self.add(section, values)
 
     def pointed(self, credential_name):
         """The profiles this write points at ``credential_name``."""
@@ -117,7 +128,8 @@ def save_answer(flow, choice, writes):
     if not choice.new_answer:
         return None
     plan = flow.storage.values_for_write(choice)
-    if plan.profile_values:
+    # A legacy group's first plan has no profile to hold the answer yet.
+    if plan.profile_values and plan.profile is not None:
         writes.add(
             Section(SectionKind.PROFILE, plan.profile), plan.profile_values
         )
@@ -146,11 +158,22 @@ def point_profiles(flow, choice, writes):
     return LeftoverCredentialProcess(flow.session, pointed, name)
 
 
+def _still_forced(choice):
+    # Whether what forced files is still there once the write is done.
+    return choice.source is not Source.TOKEN_READER or bool(
+        choice.target.session_profiles.token_readers
+    )
+
+
 def keep_session_on_files(flow, choice, writes):
     """Rewrites a saved daemon answer to file for a session that uses files."""
     target = choice.target
     changed_line = lines.FILES_CHANGED_LINES.get(choice.source)
-    if changed_line is None or not lines.saves_daemon(target):
+    if (
+        changed_line is None
+        or not _still_forced(choice)
+        or not lines.saves_daemon(target)
+    ):
         return None
     writes.add(target.answer_section, {CREDENTIAL_STORAGE: FILE})
     writes.changed.append(changed_line(target))
@@ -189,6 +212,70 @@ def replace_credential(flow, choice, writes):
     )
 
 
+def copy_to_group(flow, choice, writes):
+    """For a legacy group: the signing profile's answer on every other member."""
+    # A variable answer is never saved, so nothing is copied then.
+    target = choice.target
+    if not target.group.members_hold_answer:
+        return None
+    if choice.source is Source.PROFILE:
+        # The group signs in to the daemon, so a member that says file is
+        # changed to daemon, else its next sign-in moves the group back.
+        for profile, raw in target.session_profiles.member_storage:
+            if isinstance(raw, str) and normalize(raw) != DAEMON:
+                writes.add(
+                    Section(SectionKind.PROFILE, profile),
+                    {CREDENTIAL_STORAGE: DAEMON},
+                )
+                writes.changed.append(
+                    lines.member_changed_line(profile, DAEMON)
+                )
+        return None
+    answer = _answer_after_write(choice, writes)
+    if answer is None:
+        if choice.source in lines.FILES_CHANGED_LINES and _still_forced(
+            choice
+        ):
+            _change_daemon_members_to_file(choice, writes)
+        return None
+    for profile, raw in target.session_profiles.member_storage:
+        if profile == target.profile:
+            continue
+        if isinstance(raw, str) and normalize(raw) == answer:
+            continue
+        writes.add(
+            Section(SectionKind.PROFILE, profile), {CREDENTIAL_STORAGE: answer}
+        )
+        writes.changed.append(lines.member_changed_line(profile, answer))
+    return None
+
+
+def _change_daemon_members_to_file(choice, writes):
+    # A group on files whatever its answer says: each other member that
+    # says daemon is changed to file, so its next sign-in agrees.
+    target = choice.target
+    for profile, raw in target.session_profiles.member_storage:
+        if profile == target.profile:
+            continue
+        if isinstance(raw, str) and normalize(raw) == DAEMON:
+            writes.add(
+                Section(SectionKind.PROFILE, profile),
+                {CREDENTIAL_STORAGE: FILE},
+            )
+            writes.changed.append(lines.member_changed_line(profile, FILE))
+
+
+def _answer_after_write(choice, writes):
+    # The signing profile's credential_storage once the write is done, or
+    # None when there's none to copy.
+    planned = writes.sections.get(choice.target.answer_section, {})
+    if CREDENTIAL_STORAGE in planned:
+        return planned[CREDENTIAL_STORAGE]
+    if choice.source is Source.SAVED:
+        return DAEMON if choice.storage is Storage.DAEMON else FILE
+    return None
+
+
 def move_in(flow, choice, writes):
     """Delete the files a sign-in with files cached for the group."""
     # The token file goes last, so a failure leaves it for the next
@@ -210,6 +297,9 @@ def move_out(flow, choice, writes):
     moving = session_profiles.in_daemon + session_profiles.refused_pointed
     if choice.storage is not Storage.FILE or not moving:
         return None
+    if not _still_forced(choice):
+        # Files for this run only.
+        return None
     for profile in moving:
         section = Section(SectionKind.PROFILE, profile)
         writes.add(section, {CREDENTIAL_DAEMON_KEY: None})
@@ -223,6 +313,7 @@ def move_out(flow, choice, writes):
 PLANNERS = (
     save_answer,
     keep_session_on_files,
+    copy_to_group,
     point_profiles,
     replace_credential,
     move_in,
@@ -270,19 +361,40 @@ class SSOStorageFlow:
         sso_session=None,
         redirect_port=None,
         use_device_code=False,
+        **session_facts,
     ):
         """The ``Choice`` for the sign-in, or None to sign in with files."""
         if sso_session is not None and not session_writable(sso_session):
             return None
-        if sso_session is None and not _in_a_group(self.session, profile_name):
-            # A legacy profile has no group; its credential_storage isn't read.
+        named = sso_session is not None or 'start_url' in session_facts
+        group = _group_for(self.session, profile_name, named)
+        if not named and group is None:
+            # Upstream's own error: nothing here refuses the sign-in.
             return None
+        if (
+            group is not None
+            and group.members_hold_answer
+            and ']' in profile_or_default(profile_name)
+        ):
+            # The answer goes in the signing profile's section, which the
+            # config writer can't find: files, as before.
+            return None
+        # A device code sign-in listens on no port, so --redirect-port is
+        # ignored.
         port_refused = refuses_redirect_port(
-            redirect_port, not use_device_code
+            redirect_port,
+            not (
+                use_device_code
+                or (group is not None and group.device_code_only)
+                or 'start_url' in session_facts
+            ),
         )
         # A port the credential daemon can't listen on means no question.
         decision = self.storage.decision_for(
-            profile_name, Mode(Kind.SSO, may_ask=not port_refused), sso_session
+            profile_name,
+            Mode(Kind.SSO, may_ask=not port_refused),
+            sso_session,
+            **session_facts,
         )
         target = decision.target
         self.sign_in_backend.refuse_redirect_port(decision, port_refused)
@@ -310,7 +422,9 @@ class SSOStorageFlow:
         )
         return choice
 
-    def confirm_pointer_removal(self, choice, profile, replaces):
+    def confirm_pointer_removal(
+        self, choice, profile, replaces, before_sign_in=True
+    ):
         """Ask once per profile whether to remove the credential it names,
         ``replaces`` (None: nothing to ask)."""
         # Nobody chose files, so ask before the browser. A saved file,
@@ -326,7 +440,9 @@ class SSOStorageFlow:
         if choice.source in lines.FILES_CHANGED_LINES:
             if lines.chose_files(choice.target):
                 return
-            note = self.storage.storage_line(choice, before_sign_in=True)
+            note = self.storage.storage_line(
+                choice, before_sign_in=before_sign_in
+            )
             if note is not None:
                 uni_print(f'{note}\n')
                 self._files_note_printed = True
@@ -340,9 +456,30 @@ class SSOStorageFlow:
         """Whether the customer said no to removing ``profile``'s pointer."""
         return self._pointer_answers.get(profile) is False
 
-    def plan(self, choice):
-        """The ``SSOWrites`` for ``choice``, planned before the browser."""
-        writes = SSOWrites()
+    @property
+    def existing(self):
+        """Whether the credential daemon had the group's credential."""
+        return self._existing is not None
+
+    def with_profile(self, choice, name, values):
+        """``choice`` for the profile ``name``, with the group's profiles read again."""
+        # Not decided again: that could ask a second question after the
+        # browser.
+        target = with_new_profile(
+            choice.target,
+            self.session.full_config,
+            name,
+            values,
+        )
+        return replace(
+            choice, decision=replace(choice.decision, target=target)
+        )
+
+    def plan(self, choice, writes=None):
+        """The ``SSOWrites`` for ``choice``, added to ``writes``; a write the
+        credentials file would override is refused now."""
+        if writes is None:
+            writes = SSOWrites()
         for planner in PLANNERS:
             step = planner(self, choice, writes)
             if step is not None:
@@ -356,19 +493,40 @@ class SSOStorageFlow:
             choice, start_url, sso_region, existing=self._existing, **options
         )
 
-    def finish(self, choice, writes):
-        """Write the sections, run the steps, and return the exit code."""
+    def finish(
+        self,
+        choice,
+        writes,
+        raise_own_errors=False,
+        retry='Sign in again to finish.',
+    ):
+        """Write the sections, run the steps, and return the exit code.
+
+        ``raise_own_errors``: a failed write of one of ``writes.own`` raises,
+        as upstream's do. ``retry`` ends a failed write's message.
+        """
         written = []
+        section = None
         try:
             # The credentials file may have changed while the browser was open.
             refuse_shadowed_sections(self.session, writes.sections)
             for section, values in writes.sections.items():
-                self._write(section, values)
+                self._write(section, values, own=section in writes.own)
                 written.append(section)
         except (ConfigurationError, ConfigParseError, OSError) as e:
+            if raise_own_errors and section in writes.own:
+                raise
             # No step runs: each is for a write that worked.
             signed_out = self._sign_out_unnamed(choice, writes, written)
-            uni_print(f'{_write_failed(written, e)}{signed_out}\n', sys.stderr)
+            uni_print(
+                f'{_write_failed(written, e, retry)}{signed_out}\n', sys.stderr
+            )
+            # Say how to finish when the written sections erased the trigger.
+            for step in writes.after:
+                note = getattr(step, 'write_failed_note', None)
+                note = note(written) if note is not None else None
+                if note is not None:
+                    uni_print(f'{note}\n', sys.stderr)
             writes.failed = True
             return 1
         exit_code = 0
@@ -449,13 +607,13 @@ class SSOStorageFlow:
             err.extend(getattr(step, 'notes', ()))
         return out, err
 
-    def _write(self, section, values):
+    def _write(self, section, values, own=False):
         path = os.path.expanduser(
             self.session.get_config_variable('config_file')
         )
+        header = _new_header(section) if own else _section_name(path, section)
         self._config_writer.update_config(
-            dict(values, __section__=_section_name(path, section)),
-            path,
+            dict(values, __section__=header), path
         )
 
 
@@ -469,20 +627,24 @@ def _section_name(path, section):
     found = config_sections(config, section.kind, section.name)
     if found:
         return found[-1]
+    return _new_header(section)
+
+
+def _new_header(section):
+    # The header upstream writes, whatever the file has.
     if section.kind is SectionKind.SSO_SESSION:
         return get_section_header('sso-session', section.name)
     return profile_to_section(section.name)
 
 
-def _in_a_group(session, profile_name):
-    """Whether ``profile_name`` (None is the default) is in an SSO group."""
-    return (
-        sso_group(profile_config(session, profile_or_default(profile_name)))
-        is not None
-    )
+def _group_for(session, profile_name, named):
+    """The SSO group ``profile_name`` signs in with, or None."""
+    if named:
+        return None
+    return sso_group(profile_config(session, profile_or_default(profile_name)))
 
 
-def _write_failed(written, error):
+def _write_failed(written, error, retry):
     if written:
         shown = ', '.join(_section_label(section) for section in written)
         done = f'Written so far: {shown}.'
@@ -491,7 +653,7 @@ def _write_failed(written, error):
     reason = end_sentence(strip_control_characters(str(error)))
     return (
         f"Signed in, but the config file wasn't updated: {reason} {done} "
-        'Sign in again to finish.'
+        f'{retry}'
     )
 
 

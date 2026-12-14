@@ -1400,8 +1400,10 @@ class TestCalls:
 
     def test_remove(self, fake, client):
         client.store_keys('ci', ACCESS_KEY, SECRET_KEY, REGION)
-        assert client.remove('ci') == {}
+        with pytest.raises(CredentialDaemonApprovalRequiredError):
+            client.remove('ci')
         assert dict(fake.calls)['credential/remove'] == {'credential': 'ci'}
+        fake.approve()
         assert fake.credential('ci') is None
         with pytest.raises(CredentialDaemonCredentialNotFoundError):
             client.remove('ci')

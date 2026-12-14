@@ -548,6 +548,32 @@ class TestExistingSession:
         file_login.assert_called_once()
         assert 'credential_daemon' not in read_config(aws_dir)
 
+    def test_a_member_given_by_profile_isnt_called_new(
+        self, fake, aws_dir, browser
+    ):
+        write_config(aws_dir, DEV, ACME)
+        ask, rc, _, _, _ = configure_sso(fake, profile='dev')
+        assert rc == 0
+        assert ask.call_args[0][0] == (
+            "Store sso-session 'acme' (profiles: 'dev') in the credential "
+            "daemon instead of in ~/.aws?\nTools built on older AWS SDKs "
+            "won't be able to use this profile (see docs for a "
+            'workaround). [Y/n] '
+        )
+
+    def test_a_profile_given_by_profile_that_isnt_a_member_is_new(
+        self, fake, aws_dir, browser
+    ):
+        write_config(aws_dir, DEV, ACME)
+        ask, rc, _, _, _ = configure_sso(fake, profile='admin')
+        assert rc == 0
+        assert ask.call_args[0][0] == (
+            "Store sso-session 'acme' (profiles: 'dev' and the new profile) "
+            "in the credential daemon instead of in ~/.aws?\nTools built on "
+            "older AWS SDKs won't be able to use these profiles (see docs "
+            'for a workaround). [Y/n] '
+        )
+
     def test_a_new_sign_in_leaves_out_the_old_pair_of_the_profile(
         self, fake, aws_dir, browser
     ):

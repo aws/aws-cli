@@ -228,6 +228,9 @@ def sso_session_profiles(
             eligible.append(name)
             signer_replaces = pointer.name
         # Else it keeps its own credential.
+    if configured_profile in eligible:
+        # --profile names a member already, so no profile is added.
+        adds_profile = False
     return SSOSessionProfiles(
         eligible=tuple(eligible),
         in_daemon=tuple(in_daemon),

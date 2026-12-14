@@ -63,6 +63,9 @@ from awscli.customizations.credential_daemon.storage.values import (
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.utils import uni_print
 
+# How an approval message says to finish the command.
+RUN_AGAIN = "Once it's approved, run this command again."
+
 
 def _files_command(session, decision):
     """The command that moves ``decision``'s next sign-in to files, when
@@ -183,20 +186,23 @@ class CredentialDaemonCommandSupport:
             subject, use_files_hint(self.files_command(decision))
         )
 
-    def bootstrap(self, provider, handler, unchanged_text, **naming):
+    def bootstrap(
+        self,
+        provider,
+        handler,
+        unchanged_text,
+        rerun=RUN_AGAIN,
+        **naming,
+    ):
         """Sign in with ``provider``; a replace held for approval fails with
-        the approval message and ``unchanged_text``."""
+        the approval message, ``rerun`` and ``unchanged_text``."""
         try:
             return self.client().bootstrap(
                 provider, on_progress=handler, **naming
             )
         except CredentialDaemonApprovalRequiredError as e:
             raise ConfigurationError(
-                approval_message(
-                    e,
-                    f"Once it's approved, run this command again. "
-                    f'{unchanged_text}',
-                )
+                approval_message(e, f'{rerun} {unchanged_text}')
             ) from e
 
     def refuse_redirect_port(self, decision, port_refused):

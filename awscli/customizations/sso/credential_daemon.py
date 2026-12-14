@@ -12,6 +12,7 @@ from botocore.exceptions import (
 )
 
 from awscli.customizations.credential_daemon.command import (
+    RUN_AGAIN,
     CredentialDaemonCommandSupport,
 )
 from awscli.customizations.credential_daemon.messages import (
@@ -269,6 +270,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         existing=None,
         on_select=None,
         extra_pairs=(),
+        rerun=RUN_AGAIN,
         before_pick=False,
     ):
         """Sign ``choice``'s group in through the credential daemon and
@@ -304,7 +306,11 @@ class SSOSignIn(CredentialDaemonCommandSupport):
                 files_command=files_command
             ):
                 result = self.bootstrap(
-                    provider, handler, 'No profile was changed.', name=name
+                    provider,
+                    handler,
+                    'No profile was changed.',
+                    rerun=rerun,
+                    name=name,
                 )
         except CredentialDaemonError as e:
             message = sign_in_failed_message(e)

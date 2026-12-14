@@ -304,7 +304,7 @@ class TestPickedFromDaemon:
         )
         _, served = configure._picked_from_daemon('sso.acme', {}, None)
         assert served is False
-        assert 'needs your approval' in capsys.readouterr().out
+        assert 'may need your approval' in capsys.readouterr().out
 
     @pytest.mark.parametrize(
         'accounts,roles',

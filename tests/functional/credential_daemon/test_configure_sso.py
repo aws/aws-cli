@@ -452,7 +452,7 @@ class TestExistingSession:
         out = capsys.readouterr().out
         assert 'There are 3 AWS accounts available to you.\n' in out
         assert 'Using the account ID 111111111111\n' in out
-        assert 'needs your approval' not in out
+        assert 'your approval' not in out
         config = read_config(aws_dir)
         assert config.count('credential_daemon = sso.acme') == 2
         assert 'sso_role_name = Dev' in config
@@ -473,7 +473,7 @@ class TestExistingSession:
         assert rc == 0
         assert len(bootstraps(fake)) == 1
         browser.assert_not_called()
-        assert 'needs your approval' not in capsys.readouterr().out
+        assert 'your approval' not in capsys.readouterr().out
         config = read_config(aws_dir)
         assert config.count('credential_daemon = sso.acme') == 2
         assert '[profile again]' in config
@@ -500,9 +500,12 @@ class TestExistingSession:
         capsys.readouterr()
         with pytest.raises(ConfigurationError) as e:
             configure_sso(fake)
-        assert 'No profile was changed.' in str(e.value)
+        assert str(e.value).endswith(
+            "Once it's approved, run this command again with the same account "
+            'and role. No profile was changed.'
+        )
         assert (
-            'The credential daemon needs your approval to serve role '
+            'The credential daemon may need your approval to serve role '
             '"ReadOnly" in account 555555555555 from this session.\n'
         ) in capsys.readouterr().out
         provider = bootstraps(fake)[1]['provider']
@@ -512,6 +515,18 @@ class TestExistingSession:
             {'account_id': '555555555555', 'role_name': 'ReadOnly'},
         ]
         assert read_config(aws_dir) == before
+
+    def test_the_approved_pick_is_applied_by_the_rerun(
+        self, fake, aws_dir, browser
+    ):
+        write_config(aws_dir, DEV, ACME, 'credential_storage = daemon\n')
+        sso_login(fake)
+        with pytest.raises(ConfigurationError):
+            configure_sso(fake)
+        fake.approve()
+        _, rc, _, _, _ = configure_sso(fake)
+        assert rc == 0
+        assert 'sso_role_name = ReadOnly' in read_config(aws_dir)
 
     def test_a_stopped_daemon_fails_before_the_browser(
         self, fake, aws_dir, browser

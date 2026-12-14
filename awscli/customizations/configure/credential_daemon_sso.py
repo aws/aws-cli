@@ -273,7 +273,14 @@ class CredentialDaemonConfigureSSO:
             if served and not force_refresh:
                 # Signed in already, as files reuse the cached token.
                 return pair
-        sign_in(extra_pairs=(pair,))
+        # The approval is for this exact request, so the rerun must match.
+        sign_in(
+            extra_pairs=(pair,),
+            rerun=(
+                "Once it's approved, run this command again with the same "
+                'account and role.'
+            ),
+        )
         return pair
 
     def _picked_from_daemon(self, name, current, files_command):
@@ -331,8 +338,9 @@ class CredentialDaemonConfigureSSO:
             # Said now, before the browser: the sign-in adds this pair and
             # needs approval.
             uni_print(
-                f'The {CREDENTIAL_DAEMON} needs your approval to serve role '
-                f'"{role_name}" in account {account_id} from this session.\n'
+                f'The {CREDENTIAL_DAEMON} may need your approval to serve '
+                f'role "{role_name}" in account {account_id} from this '
+                'session.\n'
             )
         return (account_id, role_name), served.get(role_name, False)
 

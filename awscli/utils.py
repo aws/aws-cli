@@ -437,11 +437,16 @@ class OutputStreamFactory:
         if not preferred_pager:
             preferred_pager = self._get_configured_pager()
         popen_kwargs = self._get_process_pager_kwargs(preferred_pager)
-        process = LazyPager(self._popen, **popen_kwargs)
-        with ignore_ctrl_c():
+        with contextlib.ExitStack() as stack:
+            def popen(**kwargs):
+                process = self._popen(**kwargs)
+                stack.enter_context(ignore_ctrl_c())
+                return process
+
+            process = LazyPager(popen, **popen_kwargs)
             try:
                 yield process.stdin
-            except IOError:
+            except OSError:
                 # Ignore broken pipes when the pager closes early
                 pass
             finally:

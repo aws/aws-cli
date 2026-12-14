@@ -86,8 +86,8 @@ class SignInMixin:
 
     def approve(self, request_id=None):
         """Approve a waiting approval request, as a person does with the
-        credential daemon's own tool: one id, or the latest one. Returns
-        the id."""
+        credential daemon's own tool: one id, or the latest one. An
+        approved remove removes the credential then. Returns the id."""
         with self._lock:
             if request_id is None:
                 if not self._approvals:
@@ -96,6 +96,11 @@ class SignInMixin:
             if request_id not in self._approvals:
                 raise InvalidParams(f'No approval request {request_id}')
             self._approvals[request_id][1] = True
+            name = self._removals.pop(request_id, None)
+            if name is not None:
+                # credsd removes on approval; the remove isn't sent again.
+                del self._approvals[request_id]
+                self._credentials.pop(name, None)
         return request_id
 
     def approval_requests(self):

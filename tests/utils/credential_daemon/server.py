@@ -443,8 +443,10 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
         # Why the caller's configuration doesn't validate, while it doesn't
         # (set_config_invalid).
         self._config_errors = None
-        # Approval requests for gated bootstraps: id -> [digest, approved].
+        # Approval requests for gated calls: id -> [digest, approved].
         self._approvals = {}
+        # The credential each approval request for a remove removes.
+        self._removals = {}
         self.protocol_version = PROTOCOL_VERSION
         # What an SSO credential/logout reports SSO did (set_sso_logout).
         self._sso_logout = (SSO_LOGOUT_ENDED, _SESSION_END)
@@ -545,6 +547,7 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
             self._failures.clear()
             self._config_errors = None
             self._approvals.clear()
+            self._removals.clear()
             self._sso_logout = (SSO_LOGOUT_ENDED, _SESSION_END)
             self._auth_code_failure = None
             self._sso_renewal_failure = None

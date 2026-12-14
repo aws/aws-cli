@@ -969,11 +969,30 @@ class TestLogout:
         assert result['signed_out'] is True
         assert fake.credential('wif').status == NO_SESSION
 
-    def test_remove_deletes_the_credential(self, fake, client):
+    def test_remove_waits_for_approval(self, fake, client):
         import_keys(client)
-        assert client.call('credential/remove', {'credential': 'ci'}) == {}
+        error = domain_error(
+            client.call, 'credential/remove', {'credential': 'ci'}
+        )
+        assert error.data_code == 'APPROVAL_REQUIRED'
+        assert error.message == (
+            "approval required: remove credential 'ci' and its sealed data"
+        )
+        request_id = error.data['challenge']['id']
+        assert error.data['remediation'] == (
+            f'sudo creds request approve {request_id}'
+        )
+        assert fake.approval_requests() == [request_id]
+        # Nothing is removed until it's approved.
+        assert fake.credential('ci') is not None
+
+    def test_remove_deletes_the_credential_once_approved(self, fake, client):
+        import_keys(client)
+        domain_error(client.call, 'credential/remove', {'credential': 'ci'})
+        fake.approve()
         assert fake.credential('ci') is None
         assert client.call('credential/list')['credentials'] == []
+        assert not fake.approval_requests()
 
     @pytest.mark.parametrize(
         'method', ['credential/get', 'credential/logout', 'credential/remove']

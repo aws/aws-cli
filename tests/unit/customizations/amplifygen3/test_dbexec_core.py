@@ -1172,6 +1172,14 @@ class TestDropBackendEntries(unittest.TestCase):
             pg_dump_output.RESTORABLE,
         )
 
+    def test_drops_the_event_trigger_entries_pg_restore_leaves_out(self):
+        # pg_restore cut the same dump at its own entry boundaries, so the
+        # dump cut with and without the event triggers reads the same.
+        self.assertEqual(
+            _restorable(pg_dump_output.WITHOUT_EVENT_TRIGGERS),
+            pg_dump_output.RESTORABLE,
+        )
+
     def test_reads_windows_line_endings(self):
         # pg_dump in text mode on Windows ends every line with \r\n.
         self.assertEqual(

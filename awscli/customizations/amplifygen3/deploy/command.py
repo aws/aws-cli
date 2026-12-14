@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 import argparse
 import contextlib
+import json
 import os
 import shlex
 import sys
@@ -27,6 +28,17 @@ from awscli.customizations.amplifygen3._progress import (
     progress_enabled,
 )
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
+from awscli.customizations.amplifygen3.app.utils import (
+    APP_NAME_FROM_DIRECTORY,
+    APP_NAME_FROM_PACKAGE_JSON,
+    get_root_directory,
+    resolve_app_name_and_source,
+    resolve_filter,
+    stored_backend_status,
+    stored_build_config,
+    validate_aws_credentials,
+    validate_new_app_name,
+)
 from awscli.customizations.amplifygen3.arn_utils import (
     parse_branch_arn,
 )
@@ -46,6 +58,10 @@ from awscli.customizations.amplifygen3.config import (
     lacks_frontend_build,
     refuse_missing_frontend,
     validate_deploy_block,
+)
+from awscli.customizations.amplifygen3.constants import (
+    BACKEND_PUBLISHABLE_KEY_ENV,
+    BACKEND_URL_ENV,
 )
 from awscli.customizations.amplifygen3.deploy._migration_step import (
     migration_step,
@@ -72,10 +88,16 @@ from awscli.customizations.amplifygen3.deploy.get import (
     _build_payload,
 )
 from awscli.customizations.amplifygen3.deploy.list import DeploymentListCommand
+from awscli.customizations.amplifygen3.deploy.prebuilt_backend import (
+    warn_if_backend_url_missing,
+)
 from awscli.customizations.amplifygen3.deploy.promote import (
     DeploymentPromoteCommand,
 )
-from awscli.customizations.amplifygen3.deploy.readiness import report_readiness
+from awscli.customizations.amplifygen3.deploy.readiness import (
+    backend_url,
+    report_readiness,
+)
 from awscli.customizations.amplifygen3.deploy.source import (
     prebuilt_path,
     resolve_deployment_source,
@@ -91,19 +113,19 @@ from awscli.customizations.amplifygen3.exceptions import (
     ValidationError,
 )
 from awscli.customizations.amplifygen3.framework import (
-    complete_build_config,
     CONFIGURED_ADAPTERS,
     adapter_config_step,
     adapter_install_commands,
     adapter_is_declared,
     adapter_is_wired,
     adapter_setup_steps,
+    complete_build_config,
+    detect_framework,
     install_adapter_package,
     install_commands_text,
     is_static_site,
     pnpm_ignored_builds_hint,
     prebuilt_deploy_command,
-    detect_framework,
     resolve_build_config,
     server_rendering_notice,
     static_site_notice,
@@ -116,8 +138,8 @@ from awscli.customizations.amplifygen3.integration.utils import (
     _ShortAliasArgument,
 )
 from awscli.customizations.amplifygen3.local._auth_config import (
-    app_name_warning,
     auth_config_problems,
+    auth_config_warnings,
 )
 from awscli.customizations.amplifygen3.log_streamer import LogStreamer
 from awscli.customizations.amplifygen3.logs.logs import LogGroupResolver
@@ -134,6 +156,10 @@ from awscli.customizations.amplifygen3.prompts import (
     confirm_deletion,
     confirm_offer,
     is_headless,
+)
+from awscli.customizations.amplifygen3.resource_tags import (
+    build_tags_argument,
+    validate_tags,
 )
 from awscli.customizations.amplifygen3.app.utils import (
     APP_NAME_FROM_DIRECTORY,
@@ -186,28 +212,46 @@ _PRODUCTION_ENVIRONMENT = 'production'
 _INFERRED_NAME_SOURCES = (APP_NAME_FROM_PACKAGE_JSON, APP_NAME_FROM_DIRECTORY)
 
 
-def check_backend_auth(config_data, config_path):
+def check_backend_auth(config_data, config_path, environment=None):
     """Refuse the deploy when amplify.jsonc's ``backend.auth`` is not valid.
 
     The service reads ``backend.auth`` out of the uploaded amplify.jsonc
     and checks it only once the deployment runs, a minute or more after the
     app, its roles and the upload exist. This holds it to the same schema
     first. An absent, null or empty block is the default auth config.
+    ``env.<environment>.backend.auth``, which replaces the root block for
+    that environment, gets the same warnings but is not validated here.
+    When it is set, the root block is still validated but not warned about,
+    since it is not what this environment runs.
     """
     backend = (config_data or {}).get('backend')
     if not isinstance(backend, dict):
         return
+    env_auth = _env_backend_auth(config_data, environment)
+    _check_root_backend_auth(
+        backend, config_path, warn=not isinstance(env_auth, dict)
+    )
+    if isinstance(env_auth, dict):
+        _warn_backend_auth(
+            config_path,
+            auth_config_warnings(env_auth, default_applies=env_auth == {}),
+            block=f'env.{environment}.backend.auth',
+        )
+
+
+def _check_root_backend_auth(backend, config_path, warn=True):
+    """Refuse an invalid ``backend.auth`` and, when ``warn``, warn about a
+    valid one."""
     auth = backend.get('auth')
     if auth is None:
         # No block: the deployment keeps the environment's current auth settings.
         return
     if auth == {}:
         # An empty block resets the environment to the default auth settings.
-        sys.stderr.write(
-            f'Warning: backend.auth in {config_path} '
-            f'{app_name_warning(auth, default_applies=True)}\n'
-        )
-        sys.stderr.flush()
+        if warn:
+            _warn_backend_auth(
+                config_path, auth_config_warnings(auth, default_applies=True)
+            )
         return
     problems = auth_config_problems(auth)
     if problems:
@@ -217,10 +261,98 @@ def check_backend_auth(config_data, config_path):
             hint=f'Fix backend.auth in {config_path} and deploy again.',
             code='INVALID_AUTH_CONFIG',
         )
-    warning = app_name_warning(auth)
-    if warning:
-        sys.stderr.write(f'Warning: backend.auth in {config_path} {warning}\n')
-        sys.stderr.flush()
+    if warn:
+        _warn_backend_auth(config_path, auth_config_warnings(auth))
+
+
+# The warning for a deploy that creates a backend from an amplify.jsonc with
+# no backend.auth: the new backend starts on the default auth settings, which
+# name the app "App". A later deploy with no block keeps the environment's
+# settings, so only the first is warned about.
+NEW_BACKEND_DEFAULT_AUTH = (
+    'has no backend.auth, so the new backend uses the default auth settings '
+    'and your users see "App" on the sign-in pages and in auth email. Add a '
+    'backend.auth with an appName to set a friendly app name (recommended).'
+)
+
+
+def _new_backend_gets_default_auth(config_data, environment, app_dict):
+    """Whether this deploy creates a backend that starts on the default auth
+    settings: amplify.jsonc declares a ``backend`` and sets no ``auth`` for
+    ``environment`` (neither ``backend.auth`` nor
+    ``env.<environment>.backend.auth``), and the app (``app_dict``, None for
+    one this deploy creates) has no backend yet."""
+    config_data = config_data or {}
+    backend = config_data.get('backend')
+    if not isinstance(backend, dict) or backend.get('auth') is not None:
+        return False
+    if _env_backend_auth(config_data, environment) is not None:
+        return False
+    return app_dict is None or stored_backend_status(app_dict) is None
+
+
+# The warning for a deploy whose amplify.jsonc auth config replaces a
+# different one stored for the environment, ex: by env edit --auth-config.
+STORED_AUTH_REPLACED = (
+    'replaces the auth config stored for environment "{environment}", which '
+    'differs from it (ex: one set with env edit --auth-config). Remove the '
+    'block from amplify.jsonc to keep the stored one.'
+)
+
+
+def _stored_auth_replaced(api, app_name, environment, config_data, app_dict):
+    """The amplify.jsonc block (``backend.auth`` or
+    ``env.<environment>.backend.auth``) whose auth config this deploy puts in
+    place of a different one stored for ``environment``, or None.
+
+    Only a backend that exists can have one stored. A failure to read the
+    environment, or a stored document that is not JSON, says nothing: this
+    only decides a warning.
+    """
+    if app_dict is None or stored_backend_status(app_dict) is None:
+        return None
+    file_auth = _env_backend_auth(config_data, environment)
+    block = f'env.{environment}.backend.auth'
+    if file_auth is None:
+        backend = (config_data or {}).get('backend')
+        file_auth = backend.get('auth') if isinstance(backend, dict) else None
+        block = 'backend.auth'
+    if not isinstance(file_auth, dict):
+        return None
+    try:
+        stored_env = api.get_environment(app_name, environment) or {}
+    except Exception:
+        return None
+    stored_backend = stored_env.get('Backend')
+    stored_document = (
+        stored_backend.get('Auth')
+        if isinstance(stored_backend, dict)
+        else None
+    )
+    if not stored_document:
+        return None
+    try:
+        stored_auth = json.loads(stored_document)
+    except (TypeError, ValueError):
+        return None
+    return block if stored_auth != file_auth else None
+
+
+def _env_backend_auth(config_data, environment):
+    """``env.<environment>.backend.auth`` from amplify.jsonc, or None."""
+    env = (config_data or {}).get('env')
+    env_block = env.get(environment) if isinstance(env, dict) else None
+    env_backend = (
+        env_block.get('backend') if isinstance(env_block, dict) else None
+    )
+    return env_backend.get('auth') if isinstance(env_backend, dict) else None
+
+
+def _warn_backend_auth(config_path, warnings, block='backend.auth'):
+    """Print each of ``warnings`` about amplify.jsonc's ``block``."""
+    for warning in warnings:
+        sys.stderr.write(f'Warning: {block} in {config_path} {warning}\n')
+    sys.stderr.flush()
 
 
 def _uploads_config(prebuilt):
@@ -406,6 +538,7 @@ def _create_deployment(
     deployment_source,
     branch_arn=None,
     publishable_key_action=None,
+    tags=None,
 ):
     """Call ``api.create_deployment``, retrying on
     ``RoleNotAssumableException``.
@@ -415,8 +548,9 @@ def _create_deployment(
     ``publishable_key_action`` is ``'CREATE_NEW'`` when
     ``--create-publishable-key`` was passed and ``None`` otherwise,
     which leaves the service reusing the branch's current key.
+    ``tags`` is ``--tags``, already checked by ``validate_tags``.
 
-    Both are forwarded on every retry: a retry is the same deployment
+    All three are forwarded on every retry: a retry is the same deployment
     attempt, so dropping the key action on the second try would silently
     deploy without rotating.
 
@@ -444,6 +578,7 @@ def _create_deployment(
                 _CLI_DEPLOYMENT_DESCRIPTION,
                 branch_arn=branch_arn,
                 publishable_key_action=publishable_key_action,
+                tags=tags,
             )
         except AmplifyError as e:
             if not _is_role_not_assumable(e):
@@ -636,7 +771,12 @@ class DeployCommand(AmplifyBaseCommand):
                 'config file, since build output does not contain it, '
                 'unless the directory has a migrations folder of its own. '
                 'A zip file is uploaded as it is, so it needs its own '
-                'migrations folder at its root.'
+                'migrations folder at its root. Browser code keeps what '
+                'the local build inlined, so for an app with a backend '
+                f'build with {BACKEND_URL_ENV} and '
+                f'{BACKEND_PUBLISHABLE_KEY_ENV} set; the deploy warns when '
+                'no file it uploaded holds the backend URL the deployment '
+                'injected.'
             ),
         },
         {
@@ -755,6 +895,15 @@ class DeployCommand(AmplifyBaseCommand):
     # entries in place so argparse accepts both forms.
     _SHORT_ALIASES = {'app': '-a', 'env': '-e', 'config': '-c', 'yes': '-y'}
 
+    _TAG_HELP_NOTE = (
+        'The tags go on this deployment. When the deploy creates the app, '
+        'they also go on the app, and Amplify adds them to the preview and '
+        'production environments it creates with the app. The command adds '
+        'them to the IAM role it creates for each of those environments, '
+        'which needs the iam:TagRole permission. An existing app, its '
+        'environments and their roles are not tagged.'
+    )
+
     def _build_arg_table(self):
         arg_table = super()._build_arg_table()
         specs = {arg['name']: arg for arg in self.ARG_TABLE}
@@ -767,6 +916,9 @@ class DeployCommand(AmplifyBaseCommand):
             arg_table[name] = _ShortAliasArgument(
                 name=name, short_name=short_name, **spec
             )
+        arg_table['tags'] = build_tags_argument(
+            'deployment', note=self._TAG_HELP_NOTE
+        )
         return arg_table
 
     INTERRUPT_MESSAGE = 'Deploy interrupted.'
@@ -805,6 +957,10 @@ class DeployCommand(AmplifyBaseCommand):
                 '--allow-destroy can delete the backend with all of its '
                 'branches.'
             )
+        # Before anything is created or uploaded: the first calls that send
+        # the tags are the new app's CreateRole calls, or CreateDeployment
+        # after the upload.
+        tags = validate_tags(parsed_args.tags)
 
         # --filter targets a subdirectory of a monorepo. The config file is
         # read from inside that directory and the build is rooted there
@@ -888,7 +1044,7 @@ class DeployCommand(AmplifyBaseCommand):
         # Before anything is created, written or uploaded: a backend.auth the
         # service will refuse fails here, not after the app exists.
         if _uploads_config(parsed_args.prebuilt):
-            check_backend_auth(existing_config, config_path)
+            check_backend_auth(existing_config, config_path, environment)
         # So are the backend's email templates: a file the service would
         # refuse, or a prebuilt output that would collide with them. A
         # prebuilt .zip carries its own and is uploaded as it is.
@@ -993,6 +1149,32 @@ class DeployCommand(AmplifyBaseCommand):
         self._refuse_root_directory_mismatch(
             app_dict, app_name, root_directory
         )
+        # A new backend starts on the default auth settings, which name the
+        # app "App", when amplify.jsonc sets none for it.
+        if _uploads_config(
+            parsed_args.prebuilt
+        ) and _new_backend_gets_default_auth(
+            existing_config, environment, app_dict
+        ):
+            sys.stderr.write(
+                f'Warning: {config_path} {NEW_BACKEND_DEFAULT_AUTH}\n'
+            )
+            sys.stderr.flush()
+        # An auth config in amplify.jsonc replaces the environment's stored
+        # one, so say so when they differ.
+        replaced_block = (
+            _stored_auth_replaced(
+                api, app_name, environment, existing_config, app_dict
+            )
+            if _uploads_config(parsed_args.prebuilt)
+            else None
+        )
+        if replaced_block:
+            _warn_backend_auth(
+                config_path,
+                [STORED_AUTH_REPLACED.format(environment=environment)],
+                block=replaced_block,
+            )
 
         # Where the upload carries the config the CLI read, as amplify.jsonc
         # whatever --config called the local file (see SourceUploader): the
@@ -1123,6 +1305,7 @@ class DeployCommand(AmplifyBaseCommand):
                 build_config,
                 backend_config=backend_request(existing_config.get('backend')),
                 parsed_globals=parsed_globals,
+                tags=tags,
             )
 
         # Manually adding 'CREATING' as initial status for a new app
@@ -1232,6 +1415,7 @@ class DeployCommand(AmplifyBaseCommand):
             publishable_key_action=(
                 'CREATE_NEW' if parsed_args.create_publishable_key else None
             ),
+            tags=tags,
         )
         deployment_id = deployment['DeploymentId']
         self._deployment_id = deployment_id
@@ -1283,6 +1467,17 @@ class DeployCommand(AmplifyBaseCommand):
             if need_new_app:
                 sys.stdout.write('\n' + agent_skill_tip())
             sys.stdout.flush()
+            # Before the backend is ready the deployment names no URL yet,
+            # and then this says nothing.
+            if backend_status is not None:
+                warn_if_backend_url_missing(
+                    source,
+                    backend_url(created),
+                    app_name,
+                    environment,
+                    branch_arn=branch_arn,
+                    archived=uploader.archived,
+                )
             self._result = _build_payload(created, None)
             return 0
 
@@ -1376,6 +1571,18 @@ class DeployCommand(AmplifyBaseCommand):
             has_backend=backend_status is not None,
             ca_bundle=self._session.get_config_variable('ca_bundle'),
         )
+        # A --prebuilt upload carries what the local build inlined, so say
+        # when it has no trace of the backend URL the deployment injected:
+        # /health answering above does not mean the page can reach it.
+        if backend_status is not None:
+            warn_if_backend_url_missing(
+                source,
+                backend_url(final_deployment),
+                app_name,
+                environment,
+                branch_arn=branch_arn,
+                archived=uploader.archived,
+            )
         execution = migration_step(final_deployment) or {}
         if execution.get('AppliedMigrationNames'):
             warn_security_findings(
@@ -1739,6 +1946,7 @@ class DeployCommand(AmplifyBaseCommand):
         build_config,
         backend_config=None,
         parsed_globals=None,
+        tags=None,
     ):
         """Create the app when the account has none by that name.
 
@@ -1766,6 +1974,11 @@ class DeployCommand(AmplifyBaseCommand):
         caller's ``amplify.jsonc`` (``config.backend_request``; None when
         there is no file or no ``backend`` section), the same one
         ``app create`` sends.
+
+        ``tags`` is ``--tags``, already checked by ``validate_tags``. They
+        go on the new app and its IAM roles as they do for ``app create
+        --tags``, and the service also puts them on the two environments it
+        creates with the app.
         """
         sys.stdout.write(
             f'{IN_PROGRESS_MARK} App "{app_name}" not found in '
@@ -1788,6 +2001,7 @@ class DeployCommand(AmplifyBaseCommand):
             region_name=region_name,
             account_id=account_id,
             parsed_globals=parsed_globals,
+            tags=tags,
         )
 
         # The roles exist only for this app, so a failed CreateApp (or a
@@ -1799,6 +2013,7 @@ class DeployCommand(AmplifyBaseCommand):
                 role_arns=role_arns,
                 build_config=build_config,
                 backend_config=backend_config,
+                tags=tags,
             )
         except BaseException:
             for role_info in role_arns:

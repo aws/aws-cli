@@ -26,14 +26,14 @@ from unittest.mock import MagicMock, patch
 import jmespath
 
 from awscli.argparser import ArgTableArgParser
-from awscli.customizations.amplifygen3 import dbexec_core
-from awscli.customizations.amplifygen3.backend import _db
+from awscli.customizations.amplifygen3 import db_commands_core, dbexec_core
 from awscli.customizations.amplifygen3.amplify_command import AmplifyCommand
-from awscli.customizations.amplifygen3 import db_commands_core
+from awscli.customizations.amplifygen3.backend import _db
 from awscli.customizations.amplifygen3.backend.db import _leaf, relay
 from awscli.customizations.amplifygen3.backend.db import (
     inspect as inspect_mod,
 )
+from awscli.customizations.amplifygen3.backend.db import lint as lint_mod
 from awscli.customizations.amplifygen3.backend.db.command import (
     BackendDbCommand,
 )
@@ -46,7 +46,6 @@ from awscli.customizations.amplifygen3.backend.db.dump import (
 from awscli.customizations.amplifygen3.backend.db.inspect import (
     BackendDbInspectCommand,
 )
-from awscli.customizations.amplifygen3.backend.db import lint as lint_mod
 from awscli.customizations.amplifygen3.backend.db.lint import (
     BackendDbLintCommand,
 )
@@ -81,11 +80,15 @@ from awscli.customizations.amplifygen3.local import _image as local_image
 from awscli.customizations.amplifygen3.local import _runtime as local_runtime
 from awscli.customizations.amplifygen3.local.db import _leaf as local_leaf
 from awscli.testutils import skip_if_windows
-from tests.unit.customizations.amplifygen3 import fake_pg_client, psql_output
-from tests.unit.customizations.amplifygen3.step_order import step
+from tests.unit.customizations.amplifygen3 import (
+    fake_pg_client,
+    pg_dump_output,
+    psql_output,
+)
 from tests.unit.customizations.amplifygen3.local.test_db_core import (
     override_read_at_import,
 )
+from tests.unit.customizations.amplifygen3.step_order import step
 
 _ARN = (
     'arn:aws:amplifygen3:us-east-1:123456789012:app/my-app/environment/'
@@ -325,8 +328,9 @@ class TestWiring(unittest.TestCase):
 
 class TestCloudTarget(unittest.TestCase):
     def _completed(self, stdout='', rc=0, stderr=''):
+        # The clients run without text mode, so their output is bytes.
         return subprocess.CompletedProcess(
-            [], rc, stdout=stdout, stderr=stderr
+            [], rc, stdout=stdout.encode(), stderr=stderr.encode()
         )
 
     def test_run_sql_csv_passes_csv_and_token_in_env(self):
@@ -572,6 +576,108 @@ class TestCloudTarget(unittest.TestCase):
             self.assertEqual(_db.resolve_psql(), '/env/psql')
 
 
+# A dump and a value that hold a lone carriage return and one before a line
+# feed. pg_dump writes a CR in a function body, a view or a default as is.
+_CR_DUMP = (
+    b'CREATE FUNCTION public.cr_fn() RETURNS text\n'
+    b"    LANGUAGE sql\n    AS $$select 'a\rb'$$;\n"
+    b"COMMENT ON FUNCTION public.cr_fn() IS 'one\r\ntwo';\n"
+)
+_CR_VALUE = b'a\rb\r\nc'
+
+
+@skip_if_windows('The stand-in client starts through a #! line.')
+class TestClientOutputKeepsCarriageReturns(unittest.TestCase):
+    """A carriage return psql or pg_dump writes is data, so the cloud target
+    returns it as the client wrote it, run on this machine or in a
+    container."""
+
+    def _targets(self, program, output):
+        """``(where, target)`` for ``program`` on this machine and in a
+        container, each a stand-in that prints ``output``."""
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        host = fake_pg_client.write_fake_output_client(
+            d.name, output, name=program
+        )
+        runtime = fake_pg_client.write_fake_output_client(
+            d.name, output, name='docker'
+        )
+        container = _db.pg_container.ContainerClient(
+            runtime, 'example.com/local@sha256:0', program
+        )
+        return [
+            (where, _db.CloudDbTarget(dict(_CONN), **{program: client}))
+            for where, client in (('host', host), ('container', container))
+        ]
+
+    def _assert_kept(self, program, output, run, expected, what):
+        """``run(target)`` returns ``expected`` when ``program`` prints
+        ``output``, on this machine and in a container."""
+        for where, target in self._targets(program, output):
+            with self.subTest(where):
+                self.assertEqual(
+                    run(target),
+                    expected,
+                    f'{what}, {program} on the {where}: a carriage return '
+                    'came back as a line feed',
+                )
+
+    def test_dump_keeps_carriage_returns(self):
+        self._assert_kept(
+            'pg_dump',
+            _CR_DUMP,
+            lambda target: target.run_pg_dump([]),
+            _CR_DUMP.decode(),
+            'db dump',
+        )
+
+    def test_query_result_keeps_carriage_returns(self):
+        self._assert_kept(
+            'psql',
+            _CR_VALUE,
+            lambda target: target.run_sql_results('select 1')[0]['rows'],
+            [[_CR_VALUE.decode()]],
+            'db query',
+        )
+
+    def test_csv_value_keeps_carriage_returns(self):
+        self._assert_kept(
+            'psql',
+            _CR_VALUE,
+            lambda target: dbexec_core.parse_csv(
+                target.run_sql_csv('select 1')
+            ),
+            [{'value': _CR_VALUE.decode()}],
+            'a --csv run',
+        )
+
+    def test_text_keeps_carriage_returns(self):
+        self._assert_kept(
+            'psql',
+            _CR_VALUE,
+            lambda target: target.run_sql_text('select 1'),
+            _CR_VALUE.decode() + '\n',
+            'a -tAq run',
+        )
+
+    def test_on_windows_only_a_host_clients_line_ends_become_newlines(self):
+        # On Windows a client on this machine writes in text mode: its C
+        # runtime writes each newline as \r\n and a lone \r as is. A client
+        # in a container is Linux's, and the runtime passes its bytes on.
+        written = b'one\r\ntwo\rthree\r\n'
+        expected = {'host': 'one\ntwo\rthree\n', 'container': written.decode()}
+        with patch.object(_db.os, 'linesep', '\r\n'):
+            for where, target in self._targets('pg_dump', written):
+                with self.subTest(where):
+                    self.assertEqual(
+                        target.run_pg_dump([]),
+                        expected[where],
+                        f'pg_dump on the {where} of a Windows machine: a '
+                        'carriage return came back as a line feed',
+                    )
+
+
 class TestClientVersionsInHelp(unittest.TestCase):
     # No command asks for a PostgreSQL client on the host.
     def test_dump_runs_pg_dump_in_the_image_and_a_host_one_must_be_17(self):
@@ -777,10 +883,10 @@ class TestQuery(_LeafCase):
         refused = subprocess.CompletedProcess(
             [],
             1,
-            stdout='',
+            stdout=b'',
             stderr=(
-                'ERROR:  42P01: relation "no_such_table_repro" does not '
-                'exist\nLOCATION:  parserOpenTable, parse_relation.c:1449\n'
+                b'ERROR:  42P01: relation "no_such_table_repro" does not '
+                b'exist\nLOCATION:  parserOpenTable, parse_relation.c:1449\n'
             ),
         )
         with patch.object(_db.subprocess, 'run', return_value=refused):
@@ -803,8 +909,8 @@ class TestQuery(_LeafCase):
         refused = subprocess.CompletedProcess(
             [],
             1,
-            stdout='',
-            stderr='ERROR:  42501: permission denied for table user\n',
+            stdout=b'',
+            stderr=b'ERROR:  42501: permission denied for table user\n',
         )
         with patch.object(_db.subprocess, 'run', return_value=refused):
             rc, _, err = self._run(
@@ -826,9 +932,9 @@ class TestQuery(_LeafCase):
         refused = subprocess.CompletedProcess(
             [],
             1,
-            stdout='',
-            stderr='ERROR:  42501: permission denied to set role '
-            '"authenticated"\n',
+            stdout=b'',
+            stderr=b'ERROR:  42501: permission denied to set role '
+            b'"authenticated"\n',
         )
         with patch.object(_db.subprocess, 'run', return_value=refused):
             rc, _, err = self._run(
@@ -1380,8 +1486,8 @@ class TestQueryWithoutHostPsql(_ImageLeafCase):
                 return subprocess.CompletedProcess(
                     argv,
                     0,
-                    stdout=psql_output.from_csv(argv, 'ok\nyes\n'),
-                    stderr='',
+                    stdout=psql_output.from_csv(argv, 'ok\nyes\n').encode(),
+                    stderr=b'',
                 )
             if argv[1:2] == ['images']:  # the local store has it
                 return subprocess.CompletedProcess(
@@ -1463,7 +1569,7 @@ class TestColdImagePull(_ImageLeafCase):
                 else:
                     out = psql_output.from_csv(argv, 'ok\nyes\n')
                 return subprocess.CompletedProcess(
-                    argv, 0, stdout=out, stderr=''
+                    argv, 0, stdout=out.encode(), stderr=b''
                 )
             # info, login, and `images -q` (nothing in the local store).
             return subprocess.CompletedProcess(argv, 0, stdout='', stderr='')
@@ -1661,8 +1767,9 @@ class TestContainerClient(unittest.TestCase):
         )
 
     def _completed(self, stdout='', rc=0, stderr=''):
+        # The clients run without text mode, so their output is bytes.
         return subprocess.CompletedProcess(
-            [], rc, stdout=stdout, stderr=stderr
+            [], rc, stdout=stdout.encode(), stderr=stderr.encode()
         )
 
     def test_pg_dump_runs_in_the_image_with_english_messages(self):
@@ -2011,7 +2118,9 @@ class TestContainerClient(unittest.TestCase):
         psql = self.client._replace(program='psql')
         target = _db.CloudDbTarget(dict(_CONN), psql=psql, pg_dump=self.client)
         with patch.object(
-            _db.subprocess, 'run', return_value=self._completed('')
+            _db.subprocess,
+            'run',
+            side_effect=lambda *args, **kwargs: self._completed(''),
         ) as run:
             for name, call, inherits in (
                 (
@@ -2119,10 +2228,11 @@ class TestDeploySecurityLint(unittest.TestCase):
     def _warn(self, session='session', parsed_globals=None, **patches):
         """Run the deploy's lint. ``patches`` override the defaults: a
         branch with a relay connection (``relay``), a sign-in that mints
-        ``ASOA`` (``mint``), a host psql (``psql``) and findings (``sql``).
-        The deploy ran with ``--region ap-southeast-2`` unless
-        ``parsed_globals`` says otherwise.
-        Returns ``(stderr, resolve, run_sql, mint)``."""
+        ``ASOA`` (``mint``), a resolved psql (``psql``) and findings
+        (``sql``). The deploy ran with ``--region ap-southeast-2`` unless
+        ``parsed_globals`` says otherwise. Returns ``(stderr, resolve,
+        run_sql, mint)``; the ``resolve_psql`` mock is
+        ``self.resolve_psql``."""
         if parsed_globals is None:
             parsed_globals = MagicMock(region='ap-southeast-2')
         with (
@@ -2170,8 +2280,7 @@ class TestDeploySecurityLint(unittest.TestCase):
                 'preview',
                 'd-1',
             )
-        # A deploy never pulls the image for a warning.
-        resolve_psql.assert_called_once_with(pull=False)
+        self.resolve_psql = resolve_psql
         return err.getvalue(), resolve, run, mint
 
     def test_warns_findings_at_db_lints_default_level(self):
@@ -2251,22 +2360,102 @@ class TestDeploySecurityLint(unittest.TestCase):
             os.environ['PGCONNECT_TIMEOUT'] = '3'
             self.assertEqual(_db._pg_env('t')['PGCONNECT_TIMEOUT'], '3')
 
-    # A deploy never downloads the image for a warning.
-    # And the warning names the host psql that needs no
-    # container, for the deploy (the variable) and for db lint (--psql).
-    def test_no_recorded_image_skips_the_lint_with_a_warning(self):
-        err, _, run, _ = self._warn(psql={'return_value': None})
+    def test_a_named_psql_runs_the_lint(self):
+        _, _, run, _ = self._warn(psql={'return_value': '/env/psql'})
+        self.assertEqual(run.call_args[0][0], '/env/psql')
+        self.resolve_psql.assert_called_once_with(pull=False, has_flag=False)
+
+    def test_an_image_verified_here_runs_the_lint_without_a_pull(self):
+        err, _, run, _ = self._warn()
+        self.resolve_psql.assert_called_once_with(pull=False, has_flag=False)
+        self.assertEqual(run.call_args[0][0], 'psql')
+        self.assertNotIn('Pulling', err)
+
+    # The pull is opt-in: with no psql and no verified image, only
+    # AWS_AMPLIFY_LINT_PULL pulls the image rather than skip the lint.
+    def test_the_pull_variable_on_pulls_the_image(self):
+        for value in ('1', 'true', 'Yes', ' on '):
+            with patch.dict(os.environ, {'AWS_AMPLIFY_LINT_PULL': value}):
+                err, _, run, _ = self._warn(
+                    psql={'side_effect': [None, 'pulled']}
+                )
+            first, second = self.resolve_psql.call_args_list
+            self.assertEqual(first.kwargs, {'pull': False, 'has_flag': False})
+            self.assertEqual(second.kwargs['session'], 'session')
+            self.assertFalse(second.kwargs['has_flag'])
+            # The runtime's progress is captured, off the deploy's stdout.
+            self.assertTrue(second.kwargs['out'].json_mode)
+            self.assertEqual(run.call_args[0][0], 'pulled')
+            self.assertIn(
+                'Pulling the local backend image to run the security '
+                'lint...\n',
+                err,
+            )
+            self.assertIn('Warning: error rls_disabled_in_public', err)
+
+    def test_without_the_pull_variable_the_lint_is_skipped_unpulled(self):
+        for value in (None, '', '0', 'false', 'off', 'maybe'):
+            with patch.dict(os.environ):
+                os.environ.pop('AWS_AMPLIFY_LINT_PULL', None)
+                if value is not None:
+                    os.environ['AWS_AMPLIFY_LINT_PULL'] = value
+                err, _, run, _ = self._warn(psql={'return_value': None})
+            run.assert_not_called()
+            self.resolve_psql.assert_called_once_with(
+                pull=False, has_flag=False
+            )
+            self.assertNotIn('Pulling', err)
+            self.assertIn('Security lint NOT run', err)
+            self.assertIn('Set AWS_AMPLIFY_LINT_PULL=1', err)
+            self.assertIn('AWS_AMPLIFY_PSQL_BIN', err)
+
+    # A psql on PATH is never run: only one the variable names.
+    def test_a_psql_on_path_alone_is_not_a_host_psql(self):
+        with (
+            patch.dict(os.environ),
+            patch.object(_db.subprocess, 'check_output') as version,
+            patch.object(
+                _db.pg_container, 'container_client', return_value=None
+            ) as container,
+            patch('shutil.which', return_value='/usr/bin/psql'),
+        ):
+            os.environ.pop(_db.PSQL_ENV_VAR, None)
+            self.assertIsNone(_db.resolve_psql(pull=False, has_flag=False))
+        version.assert_not_called()
+        container.assert_called_once()
+
+    def test_has_flag_false_drops_the_flag_from_the_container_hint(self):
+        with (
+            patch.object(_db, '_host_client', return_value=None),
+            patch.object(
+                _db.pg_container, 'container_client', return_value='c'
+            ) as container,
+        ):
+            _db.resolve_psql(pull=False, has_flag=False)
+            self.assertIsNone(container.call_args[0][1])
+            _db.resolve_psql(pull=False)
+            self.assertEqual(container.call_args[0][1], '--psql')
+
+    def test_the_pull_variable_on_leaves_a_found_psql_alone(self):
+        with patch.dict(os.environ, {'AWS_AMPLIFY_LINT_PULL': '1'}):
+            err, _, run, _ = self._warn(psql={'return_value': '/env/psql'})
+        self.assertEqual(run.call_args[0][0], '/env/psql')
+        self.resolve_psql.assert_called_once_with(pull=False, has_flag=False)
+        self.assertNotIn('Pulling', err)
+
+    def test_a_pull_that_fails_skips_the_lint_with_its_reason(self):
+        failed = ConfigError(
+            'Could not pull and verify the local backend image.',
+            hint='Check the network, then retry.',
+        )
+        with patch.dict(os.environ, {'AWS_AMPLIFY_LINT_PULL': '1'}):
+            err, _, run, _ = self._warn(psql={'side_effect': [None, failed]})
         run.assert_not_called()
         self.assertIn(
             'Warning: Security lint NOT run: row level security on the migrated '
             'tables was not checked.\n'
-            '  Why: The lint runs psql in '
-            'the local backend image, and this machine has no verified one '
-            'for this app yet. The first db lint pulls the image once, '
-            'and every deploy after it lints without a pull. To lint without '
-            'a container, use a psql 16+ on this machine: set '
-            "AWS_AMPLIFY_PSQL_BIN to its path, which every deploy reads, or "
-            "pass --psql <path> to 'aws amplifygen3 db lint --env preview'.\n"
+            '  Why: Could not pull and verify the local backend image. '
+            'Check the network, then retry.\n'
             '  Run it: aws amplifygen3 db lint --env preview\n',
             err,
         )
@@ -2339,6 +2528,46 @@ class TestDump(_LeafCase):
         self.assertEqual(pg_dump, '/usr/bin/pg_dump')
         self.assertIn('--exclude-schema=auth', dump_args)
 
+    def _dump_as(self, login, pg_dump_stdout, **args):
+        """``db dump``'s output for a relay whose login is ``login``."""
+        self.api.get_branch.return_value = {
+            'BranchArn': _ARN,
+            'Backend': _relay_backend({**_CONN, 'username': login}),
+        }
+        with patch.object(_db, 'run_pg_dump', return_value=pg_dump_stdout):
+            rc, out, _ = self._run(BackendDbDumpCommand, _args(**args))
+        self.assertEqual(rc, 0)
+        return out
+
+    def test_a_dump_leaves_out_what_only_the_backend_can_restore(self):
+        # The backend's event triggers, its roles' default privileges and its
+        # extensions schema's owner: a restore as the relay's login, the app's
+        # own, would refuse each one.
+        out = self._dump_as(
+            pg_dump_output.LOGIN, pg_dump_output.WITH_EVENT_TRIGGERS
+        )
+        self.assertNotIn(
+            '\nCREATE EVENT TRIGGER amplify_',
+            out,
+            "the dump holds the backend's event triggers, which only a "
+            'superuser can restore',
+        )
+        self.assertEqual(out, pg_dump_output.RESTORABLE)
+
+    def test_a_dump_keeps_the_default_privileges_of_the_relays_login(self):
+        own = (
+            '--\n-- Name: DEFAULT PRIVILEGES FOR TABLES; Type: DEFAULT ACL; '
+            'Schema: public; Owner: u\n--\n\n'
+            'ALTER DEFAULT PRIVILEGES FOR ROLE u IN SCHEMA public GRANT '
+            'SELECT ON TABLES TO anon;\n\n\n'
+        )
+        other = own.replace('Owner: u', 'Owner: amplify').replace(
+            'ROLE u ', 'ROLE amplify '
+        )
+        for scope in ({}, {'schema': 'public'}):
+            with self.subTest(scope=scope):
+                self.assertEqual(self._dump_as('u', own + other, **scope), own)
+
     def test_compat_flags_are_accepted_and_change_nothing(self):
         table = BackendDbDumpCommand(MagicMock())._build_arg_table()
         self.assertIn('use-copy', table)
@@ -2367,9 +2596,9 @@ class TestDump(_LeafCase):
         failed = subprocess.CompletedProcess(
             [],
             1,
-            stdout='',
-            stderr='pg_dump: error: no matching tables were found for '
-            'pattern "public.teacher"\n',
+            stdout=b'',
+            stderr=b'pg_dump: error: no matching tables were found for '
+            b'pattern "public.teacher"\n',
         )
         with patch.object(_db.subprocess, 'run', return_value=failed):
             rc, _, err = self._run(
@@ -2395,7 +2624,9 @@ class TestDump(_LeafCase):
         run.assert_not_called()
 
     def _dump_error(self, stderr):
-        failed = subprocess.CompletedProcess([], 1, stdout='', stderr=stderr)
+        failed = subprocess.CompletedProcess(
+            [], 1, stdout=b'', stderr=stderr.encode()
+        )
         with patch.object(_db.subprocess, 'run', return_value=failed):
             rc, _, err = self._run(
                 BackendDbDumpCommand,

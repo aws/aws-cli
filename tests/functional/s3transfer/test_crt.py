@@ -20,7 +20,8 @@ from concurrent.futures import Future
 
 import pytest
 from botocore.context import with_current_context
-from botocore.exceptions import ClientError
+from botocore.credentials import ReadOnlyCredentials
+from botocore.exceptions import ClientError, NoCredentialsError
 from botocore.session import Session
 from botocore.useragent import register_feature_id
 from s3transfer.checksums import FullObjectChecksum
@@ -1390,6 +1391,138 @@ class TestCRTTransferManager(unittest.TestCase):
         error = awscrt.exceptions.from_code(0)
         self.s3_request.finished_future.set_exception(error)
         self._invoke_done_callbacks(error=error)
+
+    def _create_credentials_wrapper(self, side_effect=None):
+        credentials = mock.Mock()
+        credentials.get_frozen_credentials.return_value = ReadOnlyCredentials(
+            'access_key', 'secret_key', 'token'
+        )
+        if side_effect is not None:
+            credentials.get_frozen_credentials.side_effect = side_effect
+        return credentials, s3transfer.crt.BotocoreCRTCredentialsWrapper(
+            credentials
+        )
+
+    def _create_manager_with_wrapper(self, wrapper):
+        return s3transfer.crt.CRTTransferManager(
+            crt_client_factory=self.crt_client_factory,
+            crt_request_serializer=self.request_serializer,
+            crt_credentials_wrapper=wrapper,
+        )
+
+    def _fail_transfer(self, wrapper, crt_error):
+        # The CRT gets credentials from the wrapper, then fails the request.
+        def make_request(**kwargs):
+            try:
+                wrapper()
+            except Exception:
+                pass
+            self._invoke_done_callbacks(error=crt_error)
+            return self.s3_request
+
+        self.s3_crt_client.make_request.side_effect = make_request
+
+    def _expired_token_response_error(self, operation_name='GetObject'):
+        return awscrt.s3.S3ResponseError(
+            code=14343,
+            name='AWS_ERROR_S3_INVALID_RESPONSE_STATUS',
+            message='Invalid response status from request',
+            status_code=400,
+            headers=[('Content-Type', 'application/xml')],
+            body=(
+                b'<?xml version="1.0" encoding="UTF-8"?><Error>'
+                b'<Code>ExpiredToken</Code>'
+                b'<Message>The provided token has expired.</Message>'
+                b'</Error>'
+            ),
+            operation_name=operation_name,
+        )
+
+    def test_credentials_error_raised_instead_of_delegate_failure(self):
+        error = NoCredentialsError()
+        _, wrapper = self._create_credentials_wrapper(side_effect=error)
+        transfer_manager = self._create_manager_with_wrapper(wrapper)
+        crt_error = awscrt.exceptions.AwsCrtError(
+            code=6153,
+            name='AWS_AUTH_CREDENTIALS_PROVIDER_DELEGATE_FAILURE',
+            message='Valid credentials could not be sourced',
+        )
+        self._fail_transfer(wrapper, crt_error)
+
+        future = transfer_manager.download(
+            self.bucket, self.key, io.BytesIO(), {}, []
+        )
+
+        with self.assertRaises(NoCredentialsError) as context:
+            future.result()
+        self.assertEqual(str(context.exception), str(error))
+        self.assertIs(context.exception.__cause__, crt_error)
+
+    def test_credentials_rejected_by_s3_are_invalidated(self):
+        credentials, wrapper = self._create_credentials_wrapper()
+        transfer_manager = self._create_manager_with_wrapper(wrapper)
+        self._fail_transfer(wrapper, self._expired_token_response_error())
+
+        future = transfer_manager.download(
+            self.bucket, self.key, io.BytesIO(), {}, []
+        )
+
+        with mock.patch(
+            's3transfer.crt.invalidate_rejected_credentials'
+        ) as invalidate:
+            with self.assertRaises(ClientError):
+                future.result()
+        invalidate.assert_called_once_with(
+            credentials, 'ExpiredToken', mock.ANY, 'access_key'
+        )
+        operation_model = invalidate.call_args[0][2]
+        self.assertEqual(operation_model.name, 'GetObject')
+
+    def test_rejection_without_operation_name_is_invalidated(self):
+        credentials, wrapper = self._create_credentials_wrapper()
+        transfer_manager = self._create_manager_with_wrapper(wrapper)
+        self._fail_transfer(
+            wrapper, self._expired_token_response_error(operation_name=None)
+        )
+
+        future = transfer_manager.download(
+            self.bucket, self.key, io.BytesIO(), {}, []
+        )
+
+        with mock.patch(
+            's3transfer.crt.invalidate_rejected_credentials'
+        ) as invalidate:
+            with self.assertRaises(ClientError):
+                future.result()
+        # S3 doesn't model ExpiredToken for any operation, so checking the
+        # service model allows invalidation.
+        invalidate.assert_called_once_with(
+            credentials,
+            'ExpiredToken',
+            self.request_serializer.service_model,
+            'access_key',
+        )
+        self.assertIsNone(
+            self.request_serializer.service_model.shape_for_error_code(
+                'ExpiredToken'
+            )
+        )
+
+    def test_s3express_rejection_does_not_invalidate(self):
+        _, wrapper = self._create_credentials_wrapper()
+        transfer_manager = self._create_manager_with_wrapper(wrapper)
+        self._fail_transfer(wrapper, self._expired_token_response_error())
+
+        future = transfer_manager.download(
+            self.s3express_bucket, self.key, io.BytesIO(), {}, []
+        )
+
+        with mock.patch(
+            's3transfer.crt.invalidate_rejected_credentials'
+        ) as invalidate:
+            with self.assertRaises(ClientError):
+                future.result()
+        invalidate.assert_not_called()
 
     def test_cancel(self):
         self.s3_request.finished_future = Future()

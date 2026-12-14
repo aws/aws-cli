@@ -63,7 +63,6 @@ from awscli.customizations.amplifygen3.exceptions import (
     ValidationError,
 )
 
-
 __all__ = [
     'CLOUD_PRIVILEGE_NOTE',
     'CloudDbTarget',
@@ -323,14 +322,14 @@ def _host_client(name, flag, env_var, explicit, minimum):
     return candidate
 
 
-def _resolve_client(name, explicit, session, out, pull):
+def _resolve_client(name, explicit, session, out, pull, has_flag=True):
     flag, env_var, minimum = _HOST_CLIENT_ARGS[name]
     host = _host_client(name, flag, env_var, explicit, minimum)
     if host is not None:
         return host
     return pg_container.container_client(
         name,
-        flag,
+        flag if has_flag else None,
         minimum,
         session,
         out=out,
@@ -348,13 +347,17 @@ def named_psql(explicit=None):
     return _host_client('psql', flag, env_var, explicit, minimum)
 
 
-def resolve_psql(explicit=None, session=None, out=None, pull=True):
+def resolve_psql(
+    explicit=None, session=None, out=None, pull=True, has_flag=True
+):
     """The psql to run: the host psql ``--psql`` or $AWS_AMPLIFY_PSQL_BIN
     names (a path), else psql in the local backend image (a
     :class:`amplifygen3.pg_container.ContainerClient`; None without ``pull``
     when no image is recorded). ``out`` and ``session`` are for the image
-    pull (:func:`amplifygen3.pg_container.container_client`)."""
-    return _resolve_client('psql', explicit, session, out, pull)
+    pull (:func:`amplifygen3.pg_container.container_client`). ``has_flag``
+    False is a command with no ``--psql`` (``deploy``): its hints name the
+    variable alone."""
+    return _resolve_client('psql', explicit, session, out, pull, has_flag)
 
 
 def resolve_pg_dump(explicit=None, session=None, out=None, pull=True):
@@ -405,8 +408,25 @@ def _conn_args(conn):
     ]
 
 
+def _line_end(client):
+    """How ``client`` ends a line of output. A client in a container is a
+    Linux program, and the runtime passes its bytes through, so ``\\n``. A
+    program on this machine writes its standard output in text mode, so
+    :data:`os.linesep`: ``\\r\\n`` on Windows."""
+    if isinstance(client, pg_container.ContainerClient):
+        return '\n'
+    return os.linesep
+
+
 def _run_client(
-    argv, token, name, stdin=None, env=None, label=None, inherit_stdin=False
+    argv,
+    token,
+    name,
+    stdin=None,
+    env=None,
+    label=None,
+    inherit_stdin=False,
+    line_end='\n',
 ):
     """Run a psql/pg_dump subprocess; return stdout or raise AmplifyError.
 
@@ -415,17 +435,16 @@ def _run_client(
     this process's standard input only with ``inherit_stdin`` (user SQL that
     reads it, :func:`amplifygen3.dbexec_core.sql_reads_stdin`); otherwise
     none, so a container's ``-i`` does not drain an inherited pipe or
-    terminal. ``env`` defaults to :func:`_pg_env`. The error is
-    :func:`amplifygen3.dbexec_core.psql_run_error`'s.
+    terminal. ``env`` defaults to :func:`_pg_env`. stdout comes back as the
+    client wrote it, with only ``line_end`` (:func:`_line_end`) read as a
+    newline (:func:`amplifygen3.dbexec_core.decode_client_output`). The
+    error is :func:`amplifygen3.dbexec_core.psql_run_error`'s.
     """
     try:
-        # UTF-8, not the platform locale, matching the local edge.
         result = subprocess.run(
             argv,
-            input=stdin,
+            input=dbexec_core.encode_client_input(stdin),
             capture_output=True,
-            text=True,
-            encoding='utf-8',
             env=env or _pg_env(token),
             stdin=(
                 subprocess.DEVNULL
@@ -437,6 +456,8 @@ def _run_client(
         raise AmplifyError(
             f'Failed to run {label or f"{name} at {argv[0]}"}: {e}',
         ) from e
+    # UTF-8, not the platform locale, matching the local edge.
+    dbexec_core.decode_client_output(result, line_end)
     error = dbexec_core.psql_run_error(result, stdin, name)
     if error is None:
         return result.stdout
@@ -572,6 +593,7 @@ def run_sql(psql, conn, sql, psql_args=None, user_sql=False):
         inherit_stdin=(
             user_sql and stdin is None and dbexec_core.sql_reads_stdin(sql)
         ),
+        line_end=_line_end(psql),
     )
 
 
@@ -592,6 +614,7 @@ def run_pg_dump(pg_dump, conn, dump_args):
         'pg_dump',
         env=env,
         label=client_label(pg_dump, 'pg_dump'),
+        line_end=_line_end(pg_dump),
     )
 
 
@@ -646,7 +669,8 @@ class CloudDbTarget:
     Implements the target interface of
     :class:`amplifygen3.local.db._leaf.LocalDbTarget` (``run_sql_csv``,
     ``run_pg_dump``, ``interactive``, ``error``, ``status_hint``,
-    ``dump_error_hint``, ``db_command``, ``token_command``). ``psql`` /
+    ``dump_error_hint``, ``db_command``, ``token_command``, ``login``).
+    ``psql`` /
     ``pg_dump`` are the resolved clients (:func:`resolve_psql`: a host path
     or a container); a leaf resolves only the one it needs.
     """
@@ -675,6 +699,13 @@ class CloudDbTarget:
             self._caller = self._caller_arn()
             self._caller_arn = None
         return self._caller
+
+    @property
+    def login(self):
+        """The role the relay signs in as, the app's own login, whose default
+        privileges a dump keeps
+        (:func:`amplifygen3.dbexec_core.drop_backend_entries`)."""
+        return self.conn.get('username')
 
     @property
     def login_refused_hint(self):

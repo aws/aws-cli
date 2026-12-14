@@ -38,6 +38,7 @@ Options:
   * ``-n`` / ``--name`` -- name of the connector to show (required).
 """
 
+import sys
 from collections import OrderedDict
 
 from awscli.customizations.amplifygen3.api import AmplifyApiClient
@@ -54,6 +55,13 @@ from awscli.customizations.amplifygen3.network.utils import (
 )
 from awscli.customizations.amplifygen3.app.utils import (
     validate_aws_credentials,
+)
+from awscli.customizations.amplifygen3.resource_tags import (
+    TAGS_MEMBER,
+    build_include_tags_argument,
+    read_tags,
+    tag_block,
+    wants_tags,
 )
 
 
@@ -95,6 +103,10 @@ class NetworkGetCommand(AmplifyBaseCommand):
         # Not required at the argparse layer so _execute can prompt;
         # flagged for the docs so the help shows [required].
         arg_table['name']._DOCUMENT_AS_REQUIRED = True
+
+        arg_table['include-tags'] = build_include_tags_argument(
+            'network connector'
+        )
 
         return arg_table
 
@@ -168,11 +180,20 @@ class NetworkGetCommand(AmplifyBaseCommand):
         # renderers.
         attachments = api.get_environments_for_network_connector(name) or []
 
-        # (5) Render.
-        self._render(response, attachments, parsed_globals)
+        # (5) --include-tags only: the connector's tags.
+        tags = None
+        if wants_tags(parsed_args):
+            tags = read_tags(
+                api,
+                response.get('NetworkConnectorArn'),
+                f"network connector '{name}'",
+            )
+
+        # (6) Render.
+        self._render(response, attachments, parsed_globals, tags=tags)
         return 0
 
-    def _render(self, response, attachments, parsed_globals):
+    def _render(self, response, attachments, parsed_globals, tags=None):
         """Render the connector via the shared helpers.
 
         ``--output json`` emits the full ``GetNetworkConnector`` response
@@ -184,6 +205,8 @@ class NetworkGetCommand(AmplifyBaseCommand):
         the list is empty.
         """
         if wants_structured_output(parsed_globals):
+            if tags is not None:
+                response = {**response, TAGS_MEMBER: tags}
             render_connector_json(
                 response,
                 parsed_globals,
@@ -192,3 +215,7 @@ class NetworkGetCommand(AmplifyBaseCommand):
             )
         else:
             render_connector_detail(response, attachments=attachments)
+            # Here rather than in the shared renderer, which create and
+            # edit --watch use too, and which have no --include-tags.
+            if tags is not None:
+                sys.stdout.write('\n' + tag_block(tags, 'Tags:'))

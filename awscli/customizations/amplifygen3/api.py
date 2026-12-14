@@ -2626,6 +2626,23 @@ class AmplifyApiClient:
         )
 
     # ------------------------------------------------------------------
+    # Tagging operations
+    # ------------------------------------------------------------------
+
+    def list_tags_for_resource(self, resource_arn):
+        """GET /tags/{resourceArn} — the tags on one resource, as a dict.
+
+        Takes the ARN of any taggable resource: an app, environment,
+        branch, alias, deployment, domain association, network connector
+        or integration. A resource with no tags gives ``{}``. Errors are
+        left to the caller, which knows which resource it asked about.
+        """
+        response = self._client.list_tags_for_resource(
+            resourceArn=resource_arn
+        )
+        return response.get('Tags') or {}
+
+    # ------------------------------------------------------------------
     # ISR cache operations
     # ------------------------------------------------------------------
 

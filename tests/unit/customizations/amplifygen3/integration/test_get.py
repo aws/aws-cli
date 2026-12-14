@@ -102,6 +102,7 @@ class TestIntegrationGetCommand(unittest.TestCase):
         parsed_globals=None,
         local_app=None,
         package_json_name=_UNSET,
+        include_tags=False,
     ):
         """Patch AmplifyApiClient + AmplifyConfigWriter, run _run_main.
 
@@ -130,6 +131,7 @@ class TestIntegrationGetCommand(unittest.TestCase):
         cmd = IntegrationGetCommand(MagicMock())
         parsed_args = MagicMock()
         parsed_args.name = name
+        parsed_args.include_tags = include_tags
         parsed_globals = parsed_globals or self._make_parsed_globals()
 
         config_writer_data = {}
@@ -764,3 +766,46 @@ class TestIntegrationGetCommand(unittest.TestCase):
             mock_registry.get.assert_called_once_with(
                 'aws:s3:bucket',
             )
+
+
+class TestIncludeTags(unittest.TestCase):
+    """``--include-tags`` adds the integration's tags; without it they are
+    not read."""
+
+    _MODULE = 'awscli.customizations.amplifygen3.integration.get'
+
+    def _run(self, include_tags, output=None, tags=None):
+        owner = TestIntegrationGetCommand()
+        globals_ = owner._make_parsed_globals(output=output)
+        with patch(
+            f'{self._MODULE}.read_tags', return_value=tags or {}
+        ) as read_tags:
+            result = owner._run(
+                parsed_globals=globals_, include_tags=include_tags
+            )
+        rc, out = result[0], result[1]
+        return rc, out, read_tags
+
+    def test_no_tags_read_without_the_flag(self):
+        rc, out, read_tags = self._run(include_tags=False)
+        self.assertEqual(rc, 0)
+        read_tags.assert_not_called()
+        self.assertNotIn('Tags:', out)
+
+    def test_tags_are_read_for_the_integration_arn(self):
+        _, _, read_tags = self._run(include_tags=True)
+        _, arn, label = read_tags.call_args.args
+        self.assertEqual(
+            arn, TestIntegrationGetCommand._SAMPLE_CONFIG['IntegrationArn']
+        )
+        self.assertEqual(label, "integration 'uploads'")
+
+    def test_json_has_the_tags_beside_the_arn(self):
+        rc, out, _ = self._run(True, output='json', tags={'team': 'web'})
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out)['Tags'], {'team': 'web'})
+
+    def test_text_ends_with_the_tags(self):
+        rc, out, _ = self._run(True, tags={'team': 'web'})
+        self.assertEqual(rc, 0)
+        self.assertTrue(out.endswith('\n\nTags:\n  team:  web\n'), out)

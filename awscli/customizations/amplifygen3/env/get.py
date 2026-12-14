@@ -42,6 +42,13 @@ from awscli.customizations.amplifygen3.logs.logs import (
     _dig_any,
 )
 from awscli.customizations.amplifygen3.output import wants_structured_output
+from awscli.customizations.amplifygen3.resource_tags import (
+    TAGS_MEMBER,
+    build_include_tags_argument,
+    read_tags,
+    tag_lines,
+    wants_tags,
+)
 from awscli.customizations.amplifygen3.app.utils import (
     validate_aws_credentials,
 )
@@ -253,12 +260,14 @@ def _backend_log_status(response, member):
     return _BACKEND_LOG_STATUS_DISPLAY.get(status, status)
 
 
-def _print_environment_detail(response, app_name):
+def _print_environment_detail(response, app_name, tags=None):
     """Render the fixed-layout environment detail block to stdout.
 
     Missing optional fields render as ``'-'`` rather
     than raising. Pure (only ``sys.stdout.write``), so directly
-    testable against fixture dicts.
+    testable against fixture dicts. *tags* is ``None`` unless
+    ``--include-tags`` was passed, and then ends the block with a Tags
+    section.
     """
     env_name = response.get('EnvironmentName', '-')
     url = response.get('Url', '-') or '-'
@@ -334,6 +343,8 @@ def _print_environment_detail(response, app_name):
             backend_config_rows(response.get('Backend')),
         )
     )
+    if tags is not None:
+        lines += ['', *tag_lines(tags, 'Tags:')]
 
     sys.stdout.write('\n'.join(lines) + '\n')
 
@@ -363,6 +374,7 @@ class EnvGetCommand(AmplifyBaseCommand):
             ),
         )
         arg_table.update(_build_app_config_args())
+        arg_table['include-tags'] = build_include_tags_argument('environment')
         return arg_table
 
     def _execute(self, parsed_args, parsed_globals):
@@ -409,11 +421,20 @@ class EnvGetCommand(AmplifyBaseCommand):
             env_name,
             deployment_branch_name(deployment),
         )
+        tags = None
+        if wants_tags(parsed_args):
+            tags = read_tags(
+                api,
+                response.get('EnvironmentArn'),
+                f"environment '{env_name}' of app '{app_name}'",
+            )
 
         if wants_structured_output(parsed_globals):
             response.pop("ResponseMetadata", None)
+            if tags is not None:
+                response[TAGS_MEMBER] = tags
             self._display_structured(response, parsed_globals)
             return 0
 
-        _print_environment_detail(response, app_name)
+        _print_environment_detail(response, app_name, tags=tags)
         return 0

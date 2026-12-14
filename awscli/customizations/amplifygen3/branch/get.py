@@ -54,12 +54,22 @@ from awscli.customizations.amplifygen3.output import (
     wants_structured_output,
 )
 from awscli.customizations.amplifygen3.prompts import require_interactive
+from awscli.customizations.amplifygen3.resource_tags import (
+    TAGS_MEMBER,
+    build_include_tags_argument,
+    read_tags,
+    tag_lines,
+    wants_tags,
+)
 
 _NONE = '-'
 
 
-def _print_branch_detail(payload, app_name, env_name, stream=None):
+def _print_branch_detail(payload, app_name, env_name, stream=None, tags=None):
     """Write the fixed-label detail block for one branch.
+
+    *tags* is ``None`` unless ``--include-tags`` was passed, and then ends
+    the block with a Tags section.
 
     Every label is always printed, with a placeholder for an absent
     value, so the block's shape does not change between a git branch and
@@ -115,6 +125,8 @@ def _print_branch_detail(payload, app_name, env_name, stream=None):
             'Database usage:',
             branch_usage_rows(backend.get('DatabaseUsage')),
         )
+    if tags is not None:
+        lines += ['', *tag_lines(tags, 'Tags:')]
     out.write('\n'.join(lines) + '\n')
 
 
@@ -148,6 +160,7 @@ class BranchGetCommand(AmplifyBaseCommand):
                 'Name of the branch to show, as reported by ``branch list``.'
             )
         )
+        arg_table['include-tags'] = build_include_tags_argument('branch')
         return arg_table
 
     def _execute(self, parsed_args, parsed_globals):
@@ -173,10 +186,19 @@ class BranchGetCommand(AmplifyBaseCommand):
         response = strip_response_metadata(
             api.get_branch(app_name, env_name, branch_name)
         )
+        tags = None
+        if wants_tags(parsed_args):
+            tags = read_tags(
+                api,
+                response.get('BranchArn'),
+                f"branch '{branch_name}' of environment '{env_name}'",
+            )
 
         if wants_structured_output(parsed_globals):
+            if tags is not None:
+                response[TAGS_MEMBER] = tags
             self._display_structured(response, parsed_globals)
             return 0
 
-        _print_branch_detail(response, app_name, env_name)
+        _print_branch_detail(response, app_name, env_name, tags=tags)
         return 0

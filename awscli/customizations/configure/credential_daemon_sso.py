@@ -163,24 +163,24 @@ class CredentialDaemonConfigureSSO:
             )
         )
         # Named by no profile until the command writes; a run that stops
-        # before then removes it.
+        # before then signs it out.
         self._unclaimed = result.get('name')
         return self._signed_in_pair(result, answers)
 
     def unclaimed_credential_guard(self):
-        """A context that removes a credential this run created if the
+        """A context that signs out a credential this run created if the
         steps through the command's own writes don't finish."""
         return _UnclaimedCredentialGuard(self)
 
-    def _remove_unclaimed(self, named=False):
+    def _sign_out_unclaimed(self, named=False):
         # Returns whether there was one; ``named``: a write already names it.
+        # Only signs out: the credential daemon asks for approval before any
+        # remove.
         name, self._unclaimed = self._unclaimed, None
         if name is None:
             return False
-        client = self._flow.sign_in_backend.client()
         try:
-            client.logout(name)
-            client.remove(name)
+            self._flow.sign_in_backend.client().logout(name)
         except CredentialDaemonError as e:
             unused = '' if named else ', which no profile uses'
             uni_print(
@@ -243,9 +243,9 @@ class CredentialDaemonConfigureSSO:
         except WRITE_ERRORS as e:
             if not self.uses_daemon(choice):
                 raise
-            # The run didn't finish, so a credential it made is removed.
+            # The run didn't finish, so a credential it made is signed out.
             exit_code = self._flow.write_failed(writes, written, e)
-            removed = self._remove_unclaimed(named=bool(written))
+            removed = self._sign_out_unclaimed(named=bool(written))
             self._print_summary(choice, writes, storage_line=not removed)
             return exit_code
         # The command's writes name the credential now.
@@ -629,7 +629,7 @@ class _UnclaimedCredentialGuard:
 
     def __exit__(self, kind, value, traceback):
         if kind is not None:
-            self._part._remove_unclaimed()
+            self._part._sign_out_unclaimed()
         return False
 
 

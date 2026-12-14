@@ -1,6 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import os
 import socket
 import textwrap
 from argparse import Namespace
@@ -211,6 +212,14 @@ DEV_ROLE = {
     'account_name': 'sandbox',
     'role_name': 'Dev',
 }
+
+
+def removes(fake):
+    return [
+        params
+        for method, params in fake.calls
+        if method == 'credential/remove'
+    ]
 
 
 def listings(fake):
@@ -1092,15 +1101,33 @@ class TestRedirectPortNote:
 
 
 class TestStopsAndFailures:
-    def test_a_run_stopped_after_the_sign_in_removes_the_credential_it_made(
+    def test_a_run_stopped_after_the_sign_in_signs_out_the_credential_it_made(
         self, fake, aws_dir, browser
     ):
         with pytest.raises(KeyboardInterrupt):
             configure_sso(
                 fake, answers={'Default client Region': KeyboardInterrupt()}
             )
-        assert fake.credential('sso.acme') is None
+        # credsd asks for approval before any remove, so it only signs out.
+        assert fake.credential('sso.acme').status == NO_SESSION
+        assert removes(fake) == []
         assert read_config(aws_dir) == ''
+
+    @pytest.mark.skipif(
+        not hasattr(os, 'geteuid') or os.geteuid() == 0,
+        reason='Needs a file its owner cannot write',
+    )
+    def test_a_read_only_config_only_signs_the_new_credential_out(
+        self, fake, aws_dir, browser, capsys
+    ):
+        (aws_dir / 'config').chmod(0o444)
+        _, rc, _, _, _ = configure_sso(fake)
+        assert rc == 1
+        assert fake.credential('sso.acme').status == NO_SESSION
+        assert removes(fake) == []
+        err = capsys.readouterr().err
+        assert 'Nothing was written.' in err
+        assert 'approv' not in err
 
     def test_a_stopped_run_keeps_a_credential_that_was_there(
         self, fake, aws_dir, browser
@@ -1186,13 +1213,14 @@ class TestStopsAndFailures:
             ('sso-session acme', "Written so far: profile 'admin'."),
         ],
     )
-    def test_a_failed_own_write_removes_the_credential_it_made(
+    def test_a_failed_own_write_signs_out_the_credential_it_made(
         self, fake, aws_dir, browser, capsys, failing, done
     ):
         with fail_write(failing):
             _, rc, _, _, _ = configure_sso(fake)
         assert rc == 1
-        assert fake.credential('sso.acme') is None
+        assert fake.credential('sso.acme').status == NO_SESSION
+        assert removes(fake) == []
         captured = capsys.readouterr()
         assert (
             "Signed in, but the config file wasn't updated: [Errno 28] No "
@@ -1259,7 +1287,8 @@ class TestStopsAndFailures:
         assert rc == 1
         assert 'credential_daemon = login.admin' in read_config(aws_dir)
         assert fake.credential('login.admin').status == ACTIVE
-        assert fake.credential('sso.acme') is None
+        assert fake.credential('sso.acme').status == NO_SESSION
+        assert removes(fake) == []
         err = capsys.readouterr().err
         assert 'Nothing was written. Sign in again to finish.\n' in err
         assert 'no profile uses it' not in err
@@ -1279,7 +1308,8 @@ class TestStopsAndFailures:
         assert ('credential/logout', {'credential': 'login.admin'}) not in (
             fake.calls
         )
-        assert fake.credential('sso.acme') is None
+        assert fake.credential('sso.acme').status == NO_SESSION
+        assert removes(fake) == []
         err = capsys.readouterr().err
         assert (
             "Written so far: profile 'admin'. Sign in again to finish.\n"

@@ -15,8 +15,8 @@
 pnpm 11+ refuses to run a dependency's install script the project has not
 allowed, and fails the install rather than warning. ``esbuild`` and
 ``sharp`` need theirs, so a pnpm app cannot deploy until the project says
-so. ``create`` says this up front; a failed deploy says it again from the
-exact packages pnpm named.
+so. ``create`` and a first ``deploy`` say this up front; a failed deploy
+says it again from the exact packages pnpm named.
 """
 
 import os

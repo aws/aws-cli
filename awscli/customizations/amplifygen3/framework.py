@@ -60,12 +60,10 @@ NODE_SERVER_PACKAGES = {
 #   'dependencies_only': (optional) True to read detect_keys from
 #            ``dependencies`` alone, not ``devDependencies``.
 #   'select_adapter': (optional) callable(version_tuple) -> adapter package
-#            name to install via npm. No framework sets one: Next.js runs
-#            its adapter via the package manager's exec command (see
-#            EXEC_COMMANDS) at build time, and the Nuxt, Astro and
-#            SvelteKit adapters are installed by the user, following the
-#            steps ``create`` prints (see CONFIGURED_ADAPTERS). The build
-#            config written to amplify.jsonc is produced separately by
+#            name to install via npm. No framework sets one: ``create`` and
+#            ``deploy`` offer to install the adapters, and print the steps
+#            when they don't (see CONFIGURED_ADAPTERS). The build config
+#            written to amplify.jsonc is produced separately by
 #            get_build_config().
 # Insertion order is the detection priority, so specific frameworks come
 # before the generic ones they are built on: a SvelteKit app also depends on
@@ -153,12 +151,6 @@ FRAMEWORK_MAP = {
     },
 }
 
-# Adapter packages run via the package manager's exec command rather than
-# built with its run command.
-FRAMEWORK_ADAPTER_PACKAGES = {
-    'nextjs': '@aws-amplifygen3/adapter-nextjs',
-}
-
 # The adapter that packages a Node.js server, and the binary it installs.
 NODEJS_ADAPTER_PACKAGE = '@aws-amplifygen3/adapter-nodejs'
 NODEJS_ADAPTER_BIN = 'adapter-nodejs'
@@ -240,8 +232,7 @@ _REMIX_SERVER_LINES = (
 # names in its framework config file. The adapter is what makes the build
 # write '.amplify' (OUTPUT_DIRECTORIES). ``create`` does not install or wire
 # it, since that edits the user's package.json and config file; it prints
-# the steps from adapter_setup_steps() instead. Next.js is absent because
-# its adapter is the build command itself (FRAMEWORK_ADAPTER_PACKAGES).
+# the steps from adapter_setup_steps() instead.
 #
 #   'package':      the adapter package, as published.
 #   'dev':          install it as a devDependency, as its README does.
@@ -275,6 +266,13 @@ _VITE_CONFIG_NAMES = (
     'vite.config.cjs',
 )
 CONFIGURED_ADAPTERS = {
+    # The build command runs it, so there is nothing to set.
+    'nextjs': {
+        'label': 'Next.js',
+        'package': '@aws-amplifygen3/adapter-nextjs',
+        'dev': True,
+        'config_files': (),
+    },
     'nuxtjs': {
         'label': 'Nuxt',
         'package': '@aws-amplifygen3/adapter-nuxt',
@@ -590,8 +588,8 @@ LEGACY_OUTPUT_DIRECTORIES = {
 # The frameworks whose Amplify Gen 3 adapter is needed only for what runs on
 # a server. When the app's own config makes it a static site, the
 # framework's own build writes the whole site to one folder, which is
-# deployed as it is: there is no adapter to install (CONFIGURED_ADAPTERS)
-# or to run (FRAMEWORK_ADAPTER_PACKAGES). static_output_directory() reads
+# deployed as it is: there is no adapter to install or to run
+# (CONFIGURED_ADAPTERS). static_output_directory() reads
 # which apps those are. Each entry is the package.json script that builds
 # the static site and the folder it writes unless the config names another:
 #
@@ -655,8 +653,8 @@ INSTALL_COMMANDS = {
 # with no lockfile enforcement at all, which is worse for being invisible.
 # Neither spelling is safe everywhere, so it is chosen from the lock file.
 #
-# Yarn is the one manager whose commands differ across major versions; both
-# spellings it needs are resolved by _yarn_is_berry.
+# Yarn is the one manager whose commands differ across major versions; the
+# spelling it needs is resolved by _yarn_is_berry.
 _YARN_BERRY_INSTALL = 'yarn install --immutable'
 
 # Run the package.json ``build`` script. These put node_modules/.bin on
@@ -681,7 +679,7 @@ RUN_SCRIPT_COMMANDS = {
 # Run the package.json ``dev`` script to start a local development server.
 # Like BUILD_COMMANDS these put node_modules/.bin on PATH, so no exec prefix is
 # needed. ``yarn dev`` / ``pnpm dev`` run a named script on every Yarn/pnpm major
-# version, so -- unlike install/exec -- no berry-specific spelling is required.
+# version, so -- unlike install -- no berry-specific spelling is required.
 DEV_COMMANDS = {
     'npm': 'npm run dev',
     'yarn': 'yarn dev',
@@ -689,21 +687,6 @@ DEV_COMMANDS = {
     'bun': 'bun run dev',
     None: 'npm run dev',
 }
-
-# Run a package without installing it globally.
-#
-# ``yarn dlx`` is a Yarn 2+ command -- Yarn 1 rejects it with
-# ``error Command "dlx" not found`` and has no equivalent of its own, so it
-# borrows npx, which ships with npm and therefore with Node. The berry
-# spelling is applied by exec_command().
-EXEC_COMMANDS = {
-    'npm': 'npx',
-    'yarn': 'npx',
-    'pnpm': 'pnpm dlx',
-    'bun': 'bunx',
-    None: 'npx',
-}
-_YARN_BERRY_EXEC = 'yarn dlx'
 
 # Run the binary of a package the app has installed, so the build uses the
 # version its lock file pins. npx and bunx take the package name and use
@@ -807,17 +790,6 @@ def install_command(package_manager, project_root='.'):
     return INSTALL_COMMANDS[package_manager]
 
 
-def exec_command(package_manager, project_root='.'):
-    """Return the command that runs a package without installing it.
-
-    Yarn's spelling is version-dependent (``yarn dlx`` exists only on Yarn
-    2+), so it is read from the lock file in *project_root*.
-    """
-    if _is_berry_app(package_manager, project_root):
-        return _YARN_BERRY_EXEC
-    return EXEC_COMMANDS[package_manager]
-
-
 def resolve_install_command(project_root='.'):
     """Return the install command to use for *project_root*.
 
@@ -872,21 +844,21 @@ def _node_server_build_command(entrypoint, package_manager, root='.'):
     )
 
 
-def resolve_build_command(
-    framework, package_manager, project_root='.', version=None
-):
+def resolve_build_command(framework, package_manager, version=None):
     """Return the build command for *framework* under *package_manager*.
 
-    Frameworks in :data:`FRAMEWORK_ADAPTER_PACKAGES` build through their
-    adapter, run via the manager's exec command (resolved against the lock
-    file in *project_root*). Frameworks in :data:`NODE_SERVER_BUILDS`, at
-    *version*, build through :data:`NODEJS_ADAPTER_PACKAGE`, run from the
-    app's own install. Everything else runs the package.json ``build``
-    script.
+    Next.js builds through its adapter (``CONFIGURED_ADAPTERS['nextjs']``),
+    and frameworks in :data:`NODE_SERVER_BUILDS`, at *version*, through
+    :data:`NODEJS_ADAPTER_PACKAGE`, both run from the app's own install.
+    Everything else runs the package.json ``build`` script.
     """
-    adapter = FRAMEWORK_ADAPTER_PACKAGES.get(framework)
-    if adapter:
-        return f'{exec_command(package_manager, project_root)} {adapter}'
+    if framework == 'nextjs':
+        # adapter-nextjs is the binary the adapter package installs.
+        return installed_bin_command(
+            CONFIGURED_ADAPTERS['nextjs']['package'],
+            'adapter-nextjs',
+            package_manager,
+        )
     build = node_server_build(framework, version)
     if build is not None:
         return _node_server_build_command(
@@ -948,8 +920,8 @@ def resolve_output_directory(framework, version=None):
 def get_build_config(framework, version, lockfile_root='.', app_dir=None):
     """Return the build config dict for a detected framework.
 
-    Next.js builds through the OpenNext adapter, run via the detected
-    package manager's exec command (there is a single adapter regardless of
+    Next.js builds through its adapter (``CONFIGURED_ADAPTERS['nextjs']``),
+    run from the app's own install (there is a single adapter regardless of
     the Next.js version). The :data:`NODE_SERVER_BUILDS` frameworks build
     through :data:`NODEJS_ADAPTER_PACKAGE`. All other supported frameworks
     run the package.json ``build`` script.
@@ -994,9 +966,7 @@ def get_build_config(framework, version, lockfile_root='.', app_dir=None):
     package_manager = detect_package_manager(lockfile_root)
     return {
         'install': install_command(package_manager, lockfile_root),
-        'build': resolve_build_command(
-            framework, package_manager, lockfile_root, version
-        ),
+        'build': resolve_build_command(framework, package_manager, version),
         'output_directory': resolve_output_directory(framework, version),
     }
 
@@ -1074,7 +1044,7 @@ def get_default_build_config(lockfile_root='.'):
 def dev_command(package_manager, project_root='.'):
     """Return the command that starts *package_manager*'s dev server.
 
-    Runs the package.json ``dev`` script. Unlike install/exec there is no
+    Runs the package.json ``dev`` script. Unlike install there is no
     version-dependent spelling: ``yarn dev`` / ``pnpm dev`` run a named script on
     every major version, so the lock file in *project_root* is not consulted.
     """
@@ -3136,8 +3106,8 @@ def pnpm_allow_builds_step(framework, lockfile_root='.'):
     first deploy whatever framework it uses.
 
     Named separately from :func:`adapter_setup_steps` because it is not an
-    adapter concern: it applies to Next.js and to a framework with no
-    adapter at all, both of which get no adapter steps.
+    adapter concern: it applies to a framework with no adapter at all,
+    which gets no adapter steps, just the same.
 
     The file named is the one beside the lock file, never one under the
     ``--filter`` app subdirectory. pnpm-workspace.yaml *defines* the
@@ -3220,8 +3190,7 @@ def adapter_install_command(framework, lockfile_root='.'):
 
     Follows the package manager detected in *lockfile_root*, like the
     install and build commands, and the adapter's own ``dev`` flag. None
-    for every framework outside :data:`CONFIGURED_ADAPTERS`, including
-    Next.js, whose adapter is the build command.
+    for every framework outside :data:`CONFIGURED_ADAPTERS`.
     """
     adapter = CONFIGURED_ADAPTERS.get(framework)
     if adapter is None:
@@ -3275,6 +3244,26 @@ def adapter_install_commands(framework, lockfile_root='.', app_dir='.'):
 def install_commands_text(commands):
     """*commands* quoted for the install offer: ``"a"``, or ``"a" and "b"``."""
     return ' and '.join(f'"{command}"' for command in commands)
+
+
+def adapter_install_offer(framework, commands):
+    """What the install offer runs: *commands*, from
+    :func:`adapter_install_commands`, with where each one installs.
+
+    An adapter with the ``dev`` flag is named as going to devDependencies,
+    so its command is not read as an ordinary ``npm install``. What the
+    server needs besides the adapter, the second command, is a regular
+    dependency, named by its ``packages_label``.
+    """
+    adapter = CONFIGURED_ADAPTERS[framework]
+    where = ' to devDependencies' if adapter['dev'] else ''
+    offer = f'Install it{where} with {install_commands_text(commands[:1])}'
+    if commands[1:]:
+        offer += (
+            f", and {adapter['packages_label']} with "
+            f'{install_commands_text(commands[1:])}'
+        )
+    return offer
 
 
 def _adapter_needs(adapter):
@@ -3378,9 +3367,8 @@ def adapter_setup_steps(
 
     For the frameworks in :data:`CONFIGURED_ADAPTERS`, the build writes
     ``.amplify`` (their output directory) only once the adapter is installed
-    and set in the framework config, and ``create`` leaves both to the user.
-    Returns None for every other framework, including Next.js, whose adapter
-    is the build command.
+    and, where the framework has one, set in its config, and ``create``
+    leaves both to the user. Returns None for every other framework.
 
     *app_dir* is the app directory (the ``--filter`` subdirectory, or '.'):
     the package is installed there and the config file lives there, so it is
@@ -3397,10 +3385,13 @@ def adapter_setup_steps(
     install_where = ''
     if os.path.normpath(app_dir) != '.':
         install_where = f' in {app_dir}'
+    # Named as the prompt names it (adapter_install_offer), so the command
+    # is not read as an ordinary ``npm install``.
+    adapter_where = ' to devDependencies' if adapter['dev'] else ''
 
     steps = [
         (
-            f'Install it{install_where}:',
+            f'Install it{adapter_where}{install_where}:',
             [f'       {adapter_install_command(framework, lockfile_root)}'],
         )
     ]
@@ -3434,9 +3425,9 @@ def install_framework_adapter(project_root, framework, version):
     is the caller's responsibility via get_build_config().
 
     No framework sets a ``select_adapter``, so this is a no-op that returns
-    True: Next.js runs its adapter via the package manager's exec command
-    at build time, and the Nuxt, Astro and SvelteKit adapters are installed
-    by the user from the steps ``create`` prints (adapter_setup_steps).
+    True: ``create`` and ``deploy`` offer to install the adapters in
+    :data:`CONFIGURED_ADAPTERS` (install_adapter_package), and print the
+    steps when they don't (adapter_setup_steps).
 
     Returns True on success, False on any failure (non-fatal; warnings are
     printed to sys.stderr).

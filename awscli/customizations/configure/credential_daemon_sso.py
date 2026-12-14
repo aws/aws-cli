@@ -44,8 +44,8 @@ from awscli.customizations.sso.resolve import (
     resolve_start_url,
 )
 from awscli.customizations.sso.storage_flow import (
-    WRITE_ERRORS,
     SSOStorageFlow,
+    SSOWrites,
 )
 from awscli.customizations.utils import uni_print
 
@@ -66,7 +66,7 @@ class CredentialDaemonConfigureSSO:
         self._flow = flow or SSOStorageFlow(
             session, config_writer=config_writer
         )
-        # A credential this run created, until the command's writes work.
+        # A credential this run created, until finish has written or failed.
         self._unclaimed = None
 
     def choose(
@@ -169,27 +169,24 @@ class CredentialDaemonConfigureSSO:
 
     def unclaimed_credential_guard(self):
         """A context that signs out a credential this run created if the
-        steps through the command's own writes don't finish."""
+        run stops before finish returns."""
         return _UnclaimedCredentialGuard(self)
 
-    def _sign_out_unclaimed(self, named=False):
-        # Returns whether there was one; ``named``: a write already names it.
+    def _sign_out_unclaimed(self):
         # Only signs out: the credential daemon asks for approval before any
         # remove.
         name, self._unclaimed = self._unclaimed, None
         if name is None:
-            return False
+            return
         try:
             self._flow.sign_in_backend.client().logout(name)
         except CredentialDaemonError as e:
-            unused = '' if named else ', which no profile uses'
             uni_print(
                 f"The {CREDENTIAL_DAEMON} still holds credential '"
-                f"{strip_control_characters(name)}'{unused}: "
+                f"{strip_control_characters(name)}', which no profile uses: "
                 f'{end_sentence(strip_control_characters(str(e)))}\n',
                 sys.stderr,
             )
-        return True
 
     def _resolved(self, args, verify):
         # The credential daemon doesn't follow a vanity URL's redirect.
@@ -210,10 +207,10 @@ class CredentialDaemonConfigureSSO:
             LOG.debug("Failed to resolve vanity URL '%s': %s", start_url, e)
             return start_url, args['sso_region']
 
-    def writes_for(self, choice, name, values):
-        """``(choice, writes, session_values, profile_values)`` for the
-        command to add to its sso-session and profile writes."""
-        choice = self._flow.with_profile(choice, name, values)
+    def writes_for(self, choice, name, profile_values, session_values):
+        """``(choice, writes)`` for the profile ``name``: the command's own
+        profile and sso-session writes, then the plan's."""
+        choice = self._flow.with_profile(choice, name, profile_values)
         # A profile named only now is asked now; --profile's was asked in
         # choose.
         self._flow.confirm_pointer_removal(
@@ -222,46 +219,31 @@ class CredentialDaemonConfigureSSO:
             choice.target.session_profiles.signer_replaces,
             before_sign_in=False,
         )
-        writes = self._flow.plan(choice)
-        session_values = {}
+        # Added first, in the files order, unless a planner moves one last;
+        # the plan's values go over them.
+        own = SSOWrites()
+        own.add_own(Section(SectionKind.PROFILE, name), profile_values)
         session_name = choice.target.group.session_name
         if session_name is not None:
-            session_values = writes.pop_for(
-                Section(SectionKind.SSO_SESSION, session_name)
+            own.add_own(
+                Section(SectionKind.SSO_SESSION, session_name), session_values
             )
-        profile_values = writes.pop_for(Section(SectionKind.PROFILE, name))
-        return choice, writes, session_values, profile_values
+        return choice, self._flow.plan(choice, own)
 
-    def write(self, choice, writes, own_writes):
-        """Run ``own_writes`` (``(section, write)`` pairs), then the rest
-        of the writes and the summary. Returns the exit code."""
-        written = []
-        try:
-            for section, write in own_writes:
-                write()
-                written.append(section)
-        except WRITE_ERRORS as e:
-            if not self.uses_daemon(choice):
-                raise
-            # The run didn't finish, so a credential it made is signed out.
-            exit_code = self._flow.write_failed(writes, written, e)
-            removed = self._sign_out_unclaimed(named=bool(written))
-            self._print_summary(choice, writes, storage_line=not removed)
-            return exit_code
-        # The command's writes name the credential now.
+    def finish(self, choice, writes):
+        """Write ``writes``, print the summary, and return the exit code."""
+        # With files, a failed own write fails as upstream's does.
+        exit_code = self._flow.finish(
+            choice, writes, raise_own_errors=not self.uses_daemon(choice)
+        )
+        # finish's own cleanup has run, so the guard has nothing to do.
         self._unclaimed = None
-        exit_code = self._flow.finish(choice, writes, written)
-        self._print_summary(choice, writes)
-        return exit_code
-
-    def _print_summary(self, choice, writes, storage_line=True):
         out, err = self._flow.summary_lines(choice, writes)
-        if not storage_line:
-            out = []
         for line in out:
             uni_print(f'{line}\n')
         for line in err:
             uni_print(f'{line}\n', sys.stderr)
+        return exit_code
 
     def _sign_in_existing(
         self, name, sign_in, current, files_command, force_refresh

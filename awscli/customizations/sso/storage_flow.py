@@ -80,15 +80,18 @@ class SSOWrites:
     changed: list = field(default_factory=list)
     # Warnings about what the sign-in left as it was.
     warnings: list = field(default_factory=list)
+    # The command's own sections, written under upstream's headers.
+    own: set = field(default_factory=set)
 
     def add(self, section, values):
         """Add ``values`` to ``section``'s, over earlier ones."""
         if values:
             self.sections.setdefault(section, {}).update(values)
 
-    def pop_for(self, section):
-        """Take ``section``'s values out of the write, or {}."""
-        return self.sections.pop(section, {})
+    def add_own(self, section, values):
+        """``add`` for a section the command writes itself."""
+        self.own.add(section)
+        self.add(section, values)
 
     def pointed(self, credential_name):
         """The profiles this write points at ``credential_name``."""
@@ -306,9 +309,6 @@ def move_out(flow, choice, writes):
     )
 
 
-WRITE_ERRORS = (ConfigurationError, ConfigParseError, OSError)
-
-
 # In order: later planners can update the values earlier ones added.
 PLANNERS = (
     save_answer,
@@ -475,10 +475,11 @@ class SSOStorageFlow:
             choice, decision=replace(choice.decision, target=target)
         )
 
-    def plan(self, choice):
-        """The ``SSOWrites`` for ``choice``; a write the credentials file would
-        override is refused now."""
-        writes = SSOWrites()
+    def plan(self, choice, writes=None):
+        """The ``SSOWrites`` for ``choice``, added to ``writes``; a write the
+        credentials file would override is refused now."""
+        if writes is None:
+            writes = SSOWrites()
         for planner in PLANNERS:
             step = planner(self, choice, writes)
             if step is not None:
@@ -492,36 +493,39 @@ class SSOStorageFlow:
             choice, start_url, sso_region, existing=self._existing, **options
         )
 
-    def finish(self, choice, writes, written=()):
-        """Write the sections, run the steps, and return the exit code."""
-        written = list(written)
+    def finish(self, choice, writes, raise_own_errors=False):
+        """Write the sections, run the steps, and return the exit code.
+
+        ``raise_own_errors``: a failed write of one of ``writes.own`` raises,
+        as upstream's do.
+        """
+        written = []
+        section = None
         try:
             # The credentials file may have changed while the browser was open.
             refuse_shadowed_sections(self.session, writes.sections)
             for section, values in writes.sections.items():
-                self._write(section, values)
+                self._write(section, values, own=section in writes.own)
                 written.append(section)
-        except WRITE_ERRORS as e:
+        except (ConfigurationError, ConfigParseError, OSError) as e:
+            if raise_own_errors and section in writes.own:
+                raise
+            # No step runs: each is for a write that worked.
             signed_out = self._sign_out_unnamed(choice, writes, written)
-            return self.write_failed(writes, written, e, signed_out)
+            uni_print(f'{_write_failed(written, e)}{signed_out}\n', sys.stderr)
+            # Say how to finish when the written sections erased the trigger.
+            for step in writes.after:
+                note = getattr(step, 'write_failed_note', None)
+                note = note(written) if note is not None else None
+                if note is not None:
+                    uni_print(f'{note}\n', sys.stderr)
+            writes.failed = True
+            return 1
         exit_code = 0
         for step in writes.after:
             if step.release():
                 exit_code = 1
         return exit_code
-
-    def write_failed(self, writes, written, error, signed_out=''):
-        """After a failed write: say so and what's left, and return 1."""
-        # No step runs: each is for a write that worked.
-        uni_print(f'{_write_failed(written, error)}{signed_out}\n', sys.stderr)
-        # Say how to finish when the written sections erased the trigger.
-        for step in writes.after:
-            note = getattr(step, 'write_failed_note', None)
-            note = note(written) if note is not None else None
-            if note is not None:
-                uni_print(f'{note}\n', sys.stderr)
-        writes.failed = True
-        return 1
 
     def _sign_out_unnamed(self, choice, writes, written):
         """Sign out a new credential no profile names; return a sentence."""
@@ -535,17 +539,11 @@ class SSOStorageFlow:
             return ''
         name = choice.target.group.credential_name()
         profiles = choice.target.session_profiles
-        # A profile the command wrote itself names it when it's eligible.
         named = set(profiles.in_daemon + profiles.refused_pointed) | {
             section.name
             for section in written
             if section.kind is SectionKind.PROFILE
-            and (
-                section.name in profiles.eligible
-                if section not in writes.sections
-                else writes.sections[section].get(CREDENTIAL_DAEMON_KEY)
-                == name
-            )
+            and writes.sections[section].get(CREDENTIAL_DAEMON_KEY) == name
         }
         if named:
             return ''
@@ -601,13 +599,13 @@ class SSOStorageFlow:
             err.extend(getattr(step, 'notes', ()))
         return out, err
 
-    def _write(self, section, values):
+    def _write(self, section, values, own=False):
         path = os.path.expanduser(
             self.session.get_config_variable('config_file')
         )
+        header = _new_header(section) if own else _section_name(path, section)
         self._config_writer.update_config(
-            dict(values, __section__=_section_name(path, section)),
-            path,
+            dict(values, __section__=header), path
         )
 
 
@@ -621,6 +619,11 @@ def _section_name(path, section):
     found = config_sections(config, section.kind, section.name)
     if found:
         return found[-1]
+    return _new_header(section)
+
+
+def _new_header(section):
+    # The header upstream writes, whatever the file has.
     if section.kind is SectionKind.SSO_SESSION:
         return get_section_header('sso-session', section.name)
     return profile_to_section(section.name)

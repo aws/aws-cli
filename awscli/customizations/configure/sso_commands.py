@@ -400,7 +400,7 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
             self._sso_session_prompter.sso_session_config,
             self._original_profile_name,
         )
-        # Removes a credential this run created if the writes don't finish.
+        # Signs out a credential this run made if it stops before finish.
         with credential_daemon.unclaimed_credential_guard():
             if credential_daemon.uses_daemon(choice):
                 # Pick from the daemon's lists or steps; type only when IAM
@@ -445,27 +445,19 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
                 sso_account_id, sso_role_name
             )
 
-            session_values = None
-            if choice is not None:
-                # The storage keys go in the command's own two writes.
-                choice, writes, session_values, profile_values = (
-                    credential_daemon.writes_for(
-                        choice, profile_name, self._new_profile_config_values
-                    )
-                )
-                self._new_profile_config_values.update(profile_values)
             exit_code = 0
             write_failed = False
             if choice is None:
                 self._write_new_config(profile_name)
             else:
-                # Inside the guard, so the credential is claimed only after
-                # both writes work.
-                exit_code = credential_daemon.write(
+                # The command's two writes join the plan, which finish writes.
+                choice, writes = credential_daemon.writes_for(
                     choice,
-                    writes,
-                    self._own_writes(profile_name, session_values),
+                    profile_name,
+                    self._new_profile_config_values,
+                    self._sso_session_prompter.sso_session_config,
                 )
+                exit_code = credential_daemon.finish(choice, writes)
                 write_failed = writes.failed
         return _Configured(
             has_role=configured_for_aws_credentials,
@@ -474,36 +466,6 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
             exit_code=exit_code,
             write_failed=write_failed,
         )
-
-    def _own_writes(self, profile_name, session_values):
-        # _write_new_config's two writes as (section, write) pairs.
-        from awscli.customizations.credential_daemon.storage.values import (
-            Section,
-            SectionKind,
-        )
-
-        writes = []
-        if self._new_profile_config_values:
-            writes.append(
-                (
-                    Section(SectionKind.PROFILE, profile_name),
-                    lambda: self._update_section(
-                        profile_to_section(profile_name),
-                        self._new_profile_config_values,
-                    ),
-                )
-            )
-        if self._sso_session_prompter.sso_session:
-            writes.append(
-                (
-                    Section(
-                        SectionKind.SSO_SESSION,
-                        self._sso_session_prompter.sso_session,
-                    ),
-                    lambda: self._write_sso_configuration(session_values),
-                )
-            )
-        return writes
 
     def _credential_daemon_part(self):
         if self._credential_daemon is None:
@@ -689,7 +651,6 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
         return sso_account_id, sso_role_name
 
     def _write_new_config(self, profile):
-        # Same writes as _own_writes: change both together.
         if self._new_profile_config_values:
             profile_section = profile_to_section(profile)
             self._update_section(

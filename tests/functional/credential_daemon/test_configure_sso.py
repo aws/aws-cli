@@ -40,6 +40,7 @@ from tests.functional.credential_daemon.sso_helpers import (
 from tests.functional.credential_daemon.test_sso_login import (
     ACME,
     DEV,
+    DEV_IN_DAEMON,
     bootstraps,
     read_config,
     sso_login,
@@ -1129,6 +1130,31 @@ class TestStopsAndFailures:
         assert 'Nothing was written.' in err
         assert 'approv' not in err
 
+    def test_a_failed_sign_out_of_a_stopped_run_says_so(
+        self, fake, aws_dir, browser, capsys
+    ):
+        fake.fail_next('credential/logout', 'INTERNAL', 'Storage is locked')
+        with pytest.raises(KeyboardInterrupt):
+            configure_sso(
+                fake, answers={'Default client Region': KeyboardInterrupt()}
+            )
+        assert fake.credential('sso.acme').status == ACTIVE
+        assert (
+            "The credential daemon still holds credential 'sso.acme', which "
+            'no profile uses: Storage is locked (INTERNAL).\n'
+        ) in capsys.readouterr().err
+
+    def test_a_run_stopped_during_the_writes_signs_out_the_credential(
+        self, fake, aws_dir, browser
+    ):
+        def update_config(self, new_values, config_filename):
+            raise KeyboardInterrupt()
+
+        with mock.patch.object(SpyWriter, 'update_config', update_config):
+            with pytest.raises(KeyboardInterrupt):
+                configure_sso(fake)
+        assert fake.credential('sso.acme').status == NO_SESSION
+
     def test_a_stopped_run_keeps_a_credential_that_was_there(
         self, fake, aws_dir, browser
     ):
@@ -1206,17 +1232,10 @@ class TestStopsAndFailures:
         assert fake.credential('sso.acme').status == 'no_session'
         assert 'The new session was signed out' in capsys.readouterr().err
 
-    @pytest.mark.parametrize(
-        'failing, done',
-        [
-            ('profile admin', 'Nothing was written.'),
-            ('sso-session acme', "Written so far: profile 'admin'."),
-        ],
-    )
-    def test_a_failed_own_write_signs_out_the_credential_it_made(
-        self, fake, aws_dir, browser, capsys, failing, done
+    def test_a_failed_profile_write_signs_out_the_credential_it_made(
+        self, fake, aws_dir, browser, capsys
     ):
-        with fail_write(failing):
+        with fail_write('profile admin'):
             _, rc, _, _, _ = configure_sso(fake)
         assert rc == 1
         assert fake.credential('sso.acme').status == NO_SESSION
@@ -1224,10 +1243,29 @@ class TestStopsAndFailures:
         captured = capsys.readouterr()
         assert (
             "Signed in, but the config file wasn't updated: [Errno 28] No "
-            f'space left on device. {done} Sign in again to finish.\n'
+            'space left on device. Nothing was written. Sign in again to '
+            'finish. The new session was signed out of the credential '
+            'daemon.\n'
         ) in captured.err
-        assert 'which no profile uses' not in captured.err
         assert DAEMON_LINE not in captured.out
+        assert '--profile admin' not in captured.out
+
+    def test_a_failed_session_write_keeps_the_credential_the_profile_names(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # As aws sso login: a written profile names it, so it stays.
+        with fail_write('sso-session acme'):
+            _, rc, _, _, _ = configure_sso(fake)
+        assert rc == 1
+        assert 'credential_daemon = sso.acme' in read_config(aws_dir)
+        assert fake.credential('sso.acme').status == ACTIVE
+        assert ('credential/logout', {'credential': 'sso.acme'}) not in (
+            fake.calls
+        )
+        captured = capsys.readouterr()
+        assert (
+            "Written so far: profile 'admin'. Sign in again to finish.\n"
+        ) in captured.err
         assert '--profile admin' not in captured.out
 
     def test_a_failed_own_write_keeps_a_credential_that_was_there(
@@ -1250,19 +1288,20 @@ class TestStopsAndFailures:
         assert DAEMON_LINE in captured.out
         assert '--profile admin' not in captured.out
 
-    def test_a_failed_removal_after_the_profile_write_doesnt_say_unused(
+    def test_a_failed_sign_out_after_a_failed_write_says_so(
         self, fake, aws_dir, browser, capsys
     ):
         fake.fail_next('credential/logout', 'INTERNAL', 'Storage is locked')
-        with fail_write('sso-session acme'):
+        with fail_write('profile admin'):
             _, rc, _, _, _ = configure_sso(fake)
         assert rc == 1
-        assert fake.credential('sso.acme') is not None
-        err = capsys.readouterr().err
+        assert fake.credential('sso.acme').status == ACTIVE
+        assert removes(fake) == []
         assert (
-            "The credential daemon still holds credential 'sso.acme': "
-            'Storage is locked (INTERNAL).\n'
-        ) in err
+            " The new session is still in the credential daemon as "
+            "'sso.acme', because it couldn't be signed out: Storage is "
+            'locked (INTERNAL).\n'
+        ) in capsys.readouterr().err
 
     def test_a_failed_write_with_files_fails_as_upstream(
         self, fake, aws_dir, browser, sock_dir
@@ -1274,6 +1313,38 @@ class TestStopsAndFailures:
         with fail_write('profile admin'):
             with pytest.raises(OSError):
                 configure_sso(fake, client=client, tty=False)
+
+    def test_files_write_the_profile_under_upstreams_header(
+        self, fake, aws_dir, browser, sock_dir
+    ):
+        write_config(aws_dir, '[profile default]\nregion = us-east-1\n')
+        client = CredentialDaemonClient(
+            socket_path=str(sock_dir / 'none.sock'),
+            timeout=SCRIPTED_CALL_TIMEOUT,
+        )
+        _, rc, writer, _, _ = configure_sso(
+            fake, profile='default', client=client, tty=False
+        )
+        assert rc == 0
+        assert [w['__section__'] for w in writer.writes] == [
+            'default',
+            'sso-session acme',
+        ]
+
+    def test_files_report_a_failed_write_after_their_own(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # Only the command's own writes fail as upstream's do.
+        write_config(aws_dir, DEV_IN_DAEMON, ACME)
+        with fail_write('profile dev'):
+            _, rc, _, _, _ = configure_sso(
+                fake, environ={'AWS_CREDENTIAL_STORAGE': 'file'}
+            )
+        assert rc == 1
+        assert (
+            "Written so far: profile 'admin', sso-session 'acme'. Sign in "
+            'again to finish.'
+        ) in capsys.readouterr().err
 
     def test_a_failed_profile_write_keeps_the_replaced_credential(
         self, fake, aws_dir, browser, capsys
@@ -1290,10 +1361,13 @@ class TestStopsAndFailures:
         assert fake.credential('sso.acme').status == NO_SESSION
         assert removes(fake) == []
         err = capsys.readouterr().err
-        assert 'Nothing was written. Sign in again to finish.\n' in err
+        # The profile's own write goes last, as in aws sso login.
+        assert (
+            "Written so far: sso-session 'acme'. Sign in again to finish."
+        ) in err
         assert 'no profile uses it' not in err
 
-    def test_a_failed_session_write_names_the_replaced_credential(
+    def test_a_failed_session_write_keeps_the_replaced_credential(
         self, fake, aws_dir, browser, capsys
     ):
         fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
@@ -1303,7 +1377,7 @@ class TestStopsAndFailures:
         with fail_write('sso-session acme'):
             _, rc, _, _, _ = configure_sso(fake, profile='admin')
         assert rc == 1
-        assert 'credential_daemon = sso.acme' in read_config(aws_dir)
+        assert 'credential_daemon = login.admin' in read_config(aws_dir)
         assert fake.credential('login.admin').status == ACTIVE
         assert ('credential/logout', {'credential': 'login.admin'}) not in (
             fake.calls
@@ -1311,14 +1385,8 @@ class TestStopsAndFailures:
         assert fake.credential('sso.acme').status == NO_SESSION
         assert removes(fake) == []
         err = capsys.readouterr().err
-        assert (
-            "Written so far: profile 'admin'. Sign in again to finish.\n"
-            in err
-        )
-        assert (
-            "Credential 'login.admin' is still in the credential daemon and "
-            "no profile uses it. To sign it out, run 'aws logout --all'.\n"
-        ) in err
+        assert 'Nothing was written. Sign in again to finish.' in err
+        assert 'no profile uses it' not in err
 
     @pytest.mark.parametrize('reason, message', FLOW_FAILURES)
     def test_flow_failures_name_the_device_code_flag(

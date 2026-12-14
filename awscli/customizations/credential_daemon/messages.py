@@ -417,6 +417,13 @@ def copy_left_uninstalled(socket_path, name, what="this profile's credential"):
     )
 
 
+def warn_if_sso_session_live(name, result):
+    """Warn when SSO didn't end the session signed out of ``name``."""
+    warning = sso_session_live_warning(name, result)
+    if warning is not None:
+        uni_print(f'{warning}\n', sys.stderr)
+
+
 def sso_session_live_warning(name, result):
     """The warning when SSO didn't end the signed-out session, or None."""
     if not result.provider_failed:

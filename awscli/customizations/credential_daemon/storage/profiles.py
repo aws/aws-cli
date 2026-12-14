@@ -122,6 +122,17 @@ def credential_daemon_name(profile_name, loaded_config):
     return Pointer(present=True, name=name)
 
 
+def profiles_naming_in_use(loaded_config, name, exclude=()):
+    """The sorted profiles not in ``exclude`` whose ``credential_daemon``,
+    as tools read it, names ``name``."""
+    return sorted(
+        other
+        for other in loaded_config.get('profiles', {})
+        if other not in exclude
+        and credential_daemon_name(other, loaded_config).name == name
+    )
+
+
 def _sso_profile_config(profile_name, config, loaded_config):
     try:
         return load_sso_profile_config(loaded_config, profile_name)
@@ -140,15 +151,16 @@ def _sso_profile_config(profile_name, config, loaded_config):
         )
 
 
-def sso_session_profiles(loaded_config, group):
-    """The ``SSOSessionProfiles`` of ``group`` in ``loaded_config``."""
-    # A profile that points at the group stores the group's credential
-    # name; any other name is another credential.
+def sso_session_profiles(loaded_config, group, signer=None):
+    """The ``SSOSessionProfiles`` of ``group``, for a sign-in through ``signer``."""
+    # A profile pointing at any name but the group's own has another credential.
     credential_name = group.credential_name()
     eligible = []
     in_daemon = []
     refused_pointed = []
+    signer_replaces = None
     token_readers = []
+    kept_on_files = []
     profiles = loaded_config.get('profiles', {})
     for name, config in profiles.items():
         if sso_group(config) != group:
@@ -159,7 +171,12 @@ def sso_session_profiles(loaded_config, group):
             token_readers.append(name)
             continue
         if ']' in name:
-            # The config writer can't find a section whose name has "]".
+            # The config writer can't find a section whose name has "]",
+            # so the profile is left out of the sign-in.
+            if _can_use_group_credential(config) and (
+                CREDENTIAL_DAEMON_KEY not in config
+            ):
+                kept_on_files.append(name)
             continue
         pointer = credential_daemon_name(name, loaded_config)
         if pointer.error is not None:
@@ -177,12 +194,19 @@ def sso_session_profiles(loaded_config, group):
         elif pointer.name == credential_name:
             eligible.append(name)
             in_daemon.append(name)
-        # Else it names another credential and keeps it.
+        elif name == signer:
+            # The signing profile's own pointer is replaced by the group's
+            # sign-in.
+            eligible.append(name)
+            signer_replaces = pointer.name
+        # Else it keeps its own credential.
     return SSOSessionProfiles(
         eligible=tuple(eligible),
         in_daemon=tuple(in_daemon),
         refused_pointed=tuple(refused_pointed),
+        signer_replaces=signer_replaces,
         token_readers=tuple(token_readers),
+        kept_on_files=tuple(kept_on_files),
     )
 
 
@@ -255,19 +279,22 @@ def read_target(
     if is_sso_profile_without_role(config) and not (
         group is not None and 'role_arn' in config
     ):
-        # It uses the session's access token from the files itself, unless
-        # it has role_arn, which signs in for other profiles.
+        # A profile with no role keeps its own credentials in files. One
+        # with role_arn follows its session's answer instead.
         sso_key = _sso_without_role_key(config)
     session_profiles = None
     broken_signer = None
     ignored = None
     if group is not None:
-        session_profiles = sso_session_profiles(session.full_config, group)
+        session_profiles = sso_session_profiles(
+            session.full_config, group, profile_name
+        )
         broken_signer = _broken_signer(profile_name, session.full_config)
     if section.kind is SectionKind.SSO_SESSION:
         # The session's answer wins, so the profile's own is ignored, with
         # a warning.
         ignored = config.get(CREDENTIAL_STORAGE)
+    group_config = _session_config(session, group)
     return StorageTarget(
         profile=profile_name,
         answer_section=section,
@@ -280,7 +307,8 @@ def read_target(
         session_profiles=session_profiles,
         broken_signer=broken_signer,
         ignored_profile_raw=ignored,
-        extra_scopes=_extra_scopes(session, group),
+        extra_scopes=_extra_scopes(group_config),
+        **_session_settings(group_config),
     )
 
 
@@ -290,6 +318,7 @@ def _session_target(session, sso_session, environ):
     group = SessionGroup(sso_session)
     section = group.answer_section(None)
     env_raw, saved_raw, where = raw_setting(session, section, environ)
+    group_config = _session_config(session, group)
     return StorageTarget(
         profile=None,
         answer_section=section,
@@ -299,18 +328,42 @@ def _session_target(session, sso_session, environ):
         own_key=False,
         group=group,
         session_profiles=sso_session_profiles(session.full_config, group),
-        extra_scopes=_extra_scopes(session, group),
+        extra_scopes=_extra_scopes(group_config),
+        **_session_settings(group_config),
     )
 
 
-def _extra_scopes(session, group):
+def _session_config(session, group):
+    # The group's sso-session section; {} outside a group.
     if group is None:
-        return ()
-    raw = (
-        session.full_config.get('sso_sessions', {})
-        .get(group.name, {})
-        .get('sso_registration_scopes')
-    )
+        return {}
+    return session.full_config.get('sso_sessions', {}).get(group.name, {})
+
+
+def _session_settings(config):
+    # What names the client registration a file sign-in cached, as upstream
+    # reads it.
+    if not config:
+        return {}
+    scopes = config.get('sso_registration_scopes')
+    if isinstance(scopes, str):
+        scopes = tuple(parse_sso_registration_scopes(scopes))
+    elif scopes is not None:
+        scopes = None
+    return {
+        'sso_start_url': _str_or_none(config.get('sso_start_url')),
+        'sso_region': _str_or_none(config.get('sso_region')),
+        'registration_scopes': scopes,
+    }
+
+
+def _str_or_none(value):
+    return value if isinstance(value, str) else None
+
+
+def _extra_scopes(config):
+    # The session's sso_registration_scopes beyond sso:account:access.
+    raw = config.get('sso_registration_scopes')
     if not isinstance(raw, str):
         return ()
     return tuple(

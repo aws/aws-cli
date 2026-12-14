@@ -42,6 +42,7 @@ from awscli.customizations.sso.credential_daemon import (
     flow_fields,
     sign_in_failed_message,
 )
+from awscli.customizations.sso.file_move import MoveToDaemon, MoveToFiles
 from awscli.customizations.sso.storage_flow import (
     SSOStorageFlow,
     SSOWrites,
@@ -419,6 +420,19 @@ class TestScopesLines:
         assert lines.storage_line(c, True, lambda: True) is None
 
 
+class TestFilesNoteBeforeTheSignIn:
+    @pytest.mark.parametrize('source', [Source.SCOPES, Source.TOKEN_READER])
+    def test_before_the_sign_in_only_the_tense_changes(self, source):
+        t = target(token_readers=('ci',))
+        c = Choice(Decision(t, Mode(Kind.SSO)), Storage.FILE, source)
+        after = lines.storage_line(c, True, lambda: True)
+        before = lines.storage_line(c, True, lambda: True, before_sign_in=True)
+        assert after.startswith('Signed in with files: ')
+        assert before == (
+            'Signs in with files: ' + after[len('Signed in with files: ') :]
+        )
+
+
 class TestTokenReaderLines:
     def test_the_note_and_the_changed_line(self):
         t = target(token_readers=('c\x1bi', 'ci2'))
@@ -505,6 +519,8 @@ def flow(writer=None):
         storage=FakeStorage(),
         sign_in=mock.Mock(),
         config_writer=writer or mock.Mock(),
+        token_dir='/nonexistent/sso-cache',
+        credentials_dir='/nonexistent/cli-cache',
     )
 
 
@@ -584,6 +600,48 @@ class TestPlan:
             assert writes.sections == {}
             assert writes.changed == []
 
+    def test_a_move_out_removes_the_pointers(self):
+        writes = flow().plan(
+            choice(storage=Storage.FILE, new_answer=False, in_daemon=('dev',))
+        )
+        assert writes.sections == {
+            Section(SectionKind.PROFILE, 'dev'): {'credential_daemon': None}
+        }
+        assert [type(step) for step in writes.after] == [MoveToFiles]
+
+    def test_a_move_out_needs_a_pointed_profile(self):
+        writes = flow().plan(choice(storage=Storage.FILE, new_answer=False))
+        assert writes.after == []
+
+    def test_the_token_reader_signing_in_moves_out(self):
+        from dataclasses import replace
+
+        t = replace(
+            target(profile='ci', in_daemon=('dev',)),
+            sso_without_role_key='sso_session',
+        )
+        c = Choice(
+            Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.TOKEN_READER
+        )
+        writes = flow().plan(c)
+        assert writes.sections == {
+            Section(SectionKind.PROFILE, 'dev'): {'credential_daemon': None}
+        }
+        assert [type(step) for step in writes.after] == [MoveToFiles]
+
+    def test_a_move_in_needs_the_token_file(self, tmp_path):
+        f = flow()
+        f._token_dir = str(tmp_path)
+        assert not any(
+            isinstance(step, MoveToDaemon) for step in f.plan(choice()).after
+        )
+        (tmp_path / f'{ACME.cache_key()}.json').write_text('{}')
+        assert any(
+            isinstance(step, MoveToDaemon) for step in f.plan(choice()).after
+        )
+        writes = f.plan(choice(storage=Storage.FILE))
+        assert not any(isinstance(step, MoveToDaemon) for step in writes.after)
+
     def test_a_refused_write_stops_the_plan(self):
         self.refuse.side_effect = ShadowedWriteError('shadowed')
         with pytest.raises(ShadowedWriteError):
@@ -626,7 +684,7 @@ class TestFinish:
     ):
         writer = mock.Mock()
         writer.update_config.side_effect = [None, OSError('disk full')]
-        step = mock.Mock()
+        step = mock.Mock(spec=['release'])
         writes = SSOWrites(
             sections={
                 ACME_SECTION: {'credential_storage': 'daemon'},
@@ -665,3 +723,18 @@ class TestFinish:
         step = mock.Mock()
         step.release.return_value = 1
         assert flow().finish(choice(), SSOWrites(after=[step])) == 1
+
+
+class TestMovedInLine:
+    def test_names_what_was_deleted(self):
+        from awscli.customizations.sso.file_move import moved_in_line
+
+        assert moved_in_line("sso-session 'acme'", []) == (
+            "Moved sso-session 'acme' into the credential daemon."
+        )
+        assert moved_in_line(
+            "sso-session 'a\x1bcme'", ['files in ~/.aws/sso/cache']
+        ) == (
+            "Moved sso-session 'acme' into the credential daemon and deleted "
+            'its files in ~/.aws/sso/cache.'
+        )

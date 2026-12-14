@@ -232,7 +232,11 @@ class CredentialDaemonConfigureSSO:
         """Write ``writes``, print the summary, and return the exit code."""
         # With files, a failed own write fails as upstream's does.
         exit_code = self._flow.finish(
-            choice, writes, raise_own_errors=not self.uses_daemon(choice)
+            choice,
+            writes,
+            raise_own_errors=not self.uses_daemon(choice),
+            # Signing in doesn't write the command's own sections.
+            retry='Fix the problem and run aws configure sso again.',
         )
         # finish's own cleanup has run, so the guard has nothing to do.
         self._unclaimed = None

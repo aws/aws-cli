@@ -493,11 +493,17 @@ class SSOStorageFlow:
             choice, start_url, sso_region, existing=self._existing, **options
         )
 
-    def finish(self, choice, writes, raise_own_errors=False):
+    def finish(
+        self,
+        choice,
+        writes,
+        raise_own_errors=False,
+        retry='Sign in again to finish.',
+    ):
         """Write the sections, run the steps, and return the exit code.
 
         ``raise_own_errors``: a failed write of one of ``writes.own`` raises,
-        as upstream's do.
+        as upstream's do. ``retry`` ends a failed write's message.
         """
         written = []
         section = None
@@ -512,7 +518,9 @@ class SSOStorageFlow:
                 raise
             # No step runs: each is for a write that worked.
             signed_out = self._sign_out_unnamed(choice, writes, written)
-            uni_print(f'{_write_failed(written, e)}{signed_out}\n', sys.stderr)
+            uni_print(
+                f'{_write_failed(written, e, retry)}{signed_out}\n', sys.stderr
+            )
             # Say how to finish when the written sections erased the trigger.
             for step in writes.after:
                 note = getattr(step, 'write_failed_note', None)
@@ -636,7 +644,7 @@ def _group_for(session, profile_name, named):
     return sso_group(profile_config(session, profile_or_default(profile_name)))
 
 
-def _write_failed(written, error):
+def _write_failed(written, error, retry):
     if written:
         shown = ', '.join(_section_label(section) for section in written)
         done = f'Written so far: {shown}.'
@@ -645,7 +653,7 @@ def _write_failed(written, error):
     reason = end_sentence(strip_control_characters(str(error)))
     return (
         f"Signed in, but the config file wasn't updated: {reason} {done} "
-        'Sign in again to finish.'
+        f'{retry}'
     )
 
 

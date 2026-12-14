@@ -1328,8 +1328,8 @@ class TestStopsAndFailures:
         assert rc == 1
         captured = capsys.readouterr()
         assert (
-            "Written so far: profile 'admin', sso-session 'acme'. Sign in "
-            'again to finish.'
+            "Written so far: profile 'admin', sso-session 'acme'. Fix the "
+            'problem and run aws configure sso again.'
         ) in captured.err
         assert '--profile' not in captured.out
 
@@ -1361,9 +1361,9 @@ class TestStopsAndFailures:
         captured = capsys.readouterr()
         assert (
             "Signed in, but the config file wasn't updated: [Errno 28] No "
-            'space left on device. Nothing was written. Sign in again to '
-            'finish. The new session was signed out of the credential '
-            'daemon.\n'
+            'space left on device. Nothing was written. Fix the problem and '
+            'run aws configure sso again. The new session was signed out of '
+            'the credential daemon.\n'
         ) in captured.err
         assert DAEMON_LINE not in captured.out
         assert '--profile admin' not in captured.out
@@ -1382,7 +1382,8 @@ class TestStopsAndFailures:
         )
         captured = capsys.readouterr()
         assert (
-            "Written so far: profile 'admin'. Sign in again to finish.\n"
+            "Written so far: profile 'admin'. Fix the problem and run aws "
+            'configure sso again.\n'
         ) in captured.err
         assert '--profile admin' not in captured.out
 
@@ -1400,9 +1401,10 @@ class TestStopsAndFailures:
         assert rc == 1
         assert fake.credential('sso.acme') is not None
         captured = capsys.readouterr()
-        assert 'Nothing was written. Sign in again to finish.\n' in (
-            captured.err
-        )
+        assert (
+            'Nothing was written. Fix the problem and run aws configure sso '
+            'again.\n'
+        ) in captured.err
         assert DAEMON_LINE in captured.out
         assert '--profile admin' not in captured.out
 
@@ -1460,8 +1462,8 @@ class TestStopsAndFailures:
             )
         assert rc == 1
         assert (
-            "Written so far: profile 'admin', sso-session 'acme'. Sign in "
-            'again to finish.'
+            "Written so far: profile 'admin', sso-session 'acme'. Fix the "
+            'problem and run aws configure sso again.'
         ) in capsys.readouterr().err
 
     def test_a_failed_profile_write_keeps_the_replaced_credential(
@@ -1481,7 +1483,8 @@ class TestStopsAndFailures:
         err = capsys.readouterr().err
         # The profile's own write goes last, as in aws sso login.
         assert (
-            "Written so far: sso-session 'acme'. Sign in again to finish."
+            "Written so far: sso-session 'acme'. Fix the problem and run "
+            'aws configure sso again.'
         ) in err
         assert 'no profile uses it' not in err
 
@@ -1503,7 +1506,10 @@ class TestStopsAndFailures:
         assert fake.credential('sso.acme').status == NO_SESSION
         assert removes(fake) == []
         err = capsys.readouterr().err
-        assert 'Nothing was written. Sign in again to finish.' in err
+        assert (
+            'Nothing was written. Fix the problem and run aws configure sso '
+            'again.'
+        ) in err
         assert 'no profile uses it' not in err
 
     @pytest.mark.parametrize('reason, message', FLOW_FAILURES)

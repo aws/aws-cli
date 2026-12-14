@@ -11,6 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import contextlib
+import copy
 import logging
 import re
 import threading
@@ -46,7 +47,9 @@ from botocore import UNSIGNED
 from botocore.compat import urlsplit
 from botocore.config import Config
 from botocore.context import get_context, start_as_current_context
+from botocore.credentials import invalidate_rejected_credentials
 from botocore.exceptions import InvalidConfigError, NoCredentialsError
+from botocore.model import OperationNotFoundError
 from botocore.useragent import register_feature_id
 from botocore.utils import (
     ArnParser,
@@ -63,6 +66,20 @@ from s3transfer.utils import CallArgs, OSUtils, get_callbacks
 logger = logging.getLogger(__name__)
 
 CRT_S3_PROCESS_LOCK = None
+
+# The error CRT uses to fail a request when credential resolution
+# raises an exception.
+_CRT_CREDENTIALS_DELEGATE_FAILURE = (
+    'AWS_AUTH_CREDENTIALS_PROVIDER_DELEGATE_FAILURE'
+)
+
+
+def _copy_exception(error):
+    # Fall back to the original exception if it can't be copied.
+    try:
+        return copy.copy(error)
+    except Exception:
+        return error
 
 
 WHEN_REQUIRED = 'when_required'
@@ -452,6 +469,7 @@ class CRTTransferManager:
         crt_request_serializer,
         osutil=None,
         transfer_config=None,
+        crt_credentials_wrapper=None,
     ):
         """A transfer manager interface for Amazon S3 on CRT s3 client.
 
@@ -472,6 +490,11 @@ class CRTTransferManager:
         :param transfer_config: The transfer configuration to apply. If not
             provided, the CRT s3 client's own configuration applies to every
             transfer.
+
+        :type crt_credentials_wrapper:
+            s3transfer.crt.BotocoreCRTCredentialsWrapper
+        :param crt_credentials_wrapper: The wrapper the CRT clients get
+            credentials from, so transfers can handle credential failures.
         """
         if osutil is None:
             self._osutil = OSUtils()
@@ -483,6 +506,10 @@ class CRTTransferManager:
         self._crt_request_serializer = crt_request_serializer
         self._crt_exception_translator = (
             crt_request_serializer.translate_crt_exception
+        )
+        self._crt_credentials_wrapper = crt_credentials_wrapper
+        self._service_model = getattr(
+            crt_request_serializer, 'service_model', None
         )
         self._crt_client_factory = crt_client_factory
         self._crt_clients = {}
@@ -624,6 +651,11 @@ class CRTTransferManager:
             transfer_id=self._id_counter,
             exception_translator=self._crt_exception_translator,
             completion_future=Future(),
+            credentials_wrapper=self._crt_credentials_wrapper,
+            service_model=self._service_model,
+            # S3 Express uses its own session credentials, which are out of
+            # scope for invalidation.
+            allow_invalidation=not is_s3express_bucket(call_args.bucket),
         )
         components = {
             'meta': CRTTransferMeta(self._id_counter, call_args),
@@ -1189,12 +1221,67 @@ class FakeRawResponse(BytesIO):
 class BotocoreCRTCredentialsWrapper:
     def __init__(self, resolved_botocore_credentials):
         self._resolved_credentials = resolved_botocore_credentials
+        self._lock = threading.Lock()
+        # Calls are numbered in the order they finish, so a transfer can tell
+        # which results came after it started.
+        self._sequence = 0
+        # The last access key returned, and the number of the call that
+        # first returned it.
+        self._access_key = None
+        self._access_key_sequence = None
+        # (sequence, exception) for the last call that raised.
+        self._last_error = None
 
     def __call__(self):
-        credentials = self._get_credentials().get_frozen_credentials()
+        try:
+            credentials = self._get_credentials().get_frozen_credentials()
+        except Exception as e:
+            # The CRT fails the request with
+            # AWS_AUTH_CREDENTIALS_PROVIDER_DELEGATE_FAILURE instead of
+            # propagating the original exception. Save a copy so the transfer
+            # can raise it without retaining the original traceback.
+            error = _copy_exception(e)
+            with self._lock:
+                self._sequence += 1
+                self._last_error = (self._sequence, error)
+            raise
+        with self._lock:
+            self._sequence += 1
+            if credentials.access_key != self._access_key:
+                # The first key is the only one ever used, so it counts from
+                # the start.
+                self._access_key_sequence = (
+                    0 if self._access_key is None else self._sequence
+                )
+                self._access_key = credentials.access_key
         return AwsCredentials(
             credentials.access_key, credentials.secret_key, credentials.token
         )
+
+    @property
+    def credentials(self):
+        return self._resolved_credentials
+
+    def current_sequence(self):
+        with self._lock:
+            return self._sequence
+
+    def error_since(self, sequence):
+        with self._lock:
+            if self._last_error is not None and self._last_error[0] > sequence:
+                return self._last_error[1]
+        return None
+
+    def access_key_since(self, sequence):
+        # The CRT doesn't report which credentials signed a request, so the
+        # key is only known if it didn't change after the given sequence.
+        with self._lock:
+            if (
+                self._access_key is not None
+                and self._access_key_sequence <= sequence
+            ):
+                return self._access_key
+        return None
 
     def to_crt_credentials_provider(self):
         return AwsCredentialsProvider.new_delegate(self)
@@ -1217,9 +1304,18 @@ class CRTTransferCoordinator:
         s3_request=None,
         exception_translator=None,
         completion_future=None,
+        credentials_wrapper=None,
+        service_model=None,
+        allow_invalidation=True,
     ):
         self.transfer_id = transfer_id
         self._exception_translator = exception_translator
+        self._credentials_wrapper = credentials_wrapper
+        self._service_model = service_model
+        self._allow_invalidation = allow_invalidation
+        self._credentials_sequence = None
+        if credentials_wrapper is not None:
+            self._credentials_sequence = credentials_wrapper.current_sequence()
         self._s3_request = s3_request
         self._lock = threading.Lock()
         self._exception = None
@@ -1280,6 +1376,11 @@ class CRTTransferCoordinator:
                 self._s3_request = None
 
     def handle_exception(self, exc):
+        credentials_error = self._get_credentials_error(exc)
+        if credentials_error is not None:
+            # Concurrent transfers can share the saved exception. Copy it
+            # before raising to avoid modifying its traceback and cause.
+            raise _copy_exception(credentials_error) from exc
         translated_exc = None
         if self._exception_translator:
             try:
@@ -1290,9 +1391,57 @@ class CRTTransferCoordinator:
                 logger.debug("Unable to translate exception.", exc_info=e)
                 pass
         if translated_exc is not None:
+            self._invalidate_on_auth_error(translated_exc)
             raise translated_exc from exc
         else:
             raise exc
+
+    def _get_credentials_error(self, exc):
+        # Raise the error botocore raised instead of the CRT's generic error.
+        if self._credentials_wrapper is None:
+            return None
+        if getattr(exc, 'name', None) != _CRT_CREDENTIALS_DELEGATE_FAILURE:
+            return None
+        return self._credentials_wrapper.error_since(
+            self._credentials_sequence
+        )
+
+    def _invalidate_on_auth_error(self, translated_exc):
+        if self._credentials_wrapper is None or not self._allow_invalidation:
+            return
+        # Invalidation is best effort and must not change the error the
+        # caller sees.
+        try:
+            credentials = self._credentials_wrapper.credentials
+            error_code = translated_exc.response.get('Error', {}).get('Code')
+            invalidate_rejected_credentials(
+                credentials,
+                error_code,
+                self._get_error_model(translated_exc.operation_name),
+                self._credentials_wrapper.access_key_since(
+                    self._credentials_sequence
+                ),
+            )
+        except Exception:
+            logger.debug(
+                "Failed to invalidate credentials rejected by S3.",
+                exc_info=True,
+            )
+
+    def _get_error_model(self, operation_name):
+        # Returns the model that says whether the error is modeled. The CRT
+        # doesn't always know which operation a response was for. In that
+        # case, the Credential Refresh SEP treats the error as modeled if the
+        # service models it for any operation, which the service model's
+        # shape_for_error_code() checks.
+        if self._service_model is None:
+            return None
+        if operation_name:
+            try:
+                return self._service_model.operation_model(operation_name)
+            except OperationNotFoundError:
+                pass
+        return self._service_model
 
     def done(self):
         return self._completion_future.done()

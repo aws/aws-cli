@@ -11,12 +11,32 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import logging
+import shlex
 
 from awscli.autocomplete import LazyClientCreator
 from awscli.autocomplete.completer import BaseCompleter, CompletionResult
 from awscli.autocomplete.filters import startswith_filter
 
 LOG = logging.getLogger(__name__)
+
+
+def quote_completion_results(completion_results):
+    """Shell-quote the names of completion results.
+
+    Server-side completion values come from resource names returned by
+    AWS APIs and may contain whitespace or other shell metacharacters.
+    Both the shell completer and auto-prompt insert the completion name
+    into a command line that is later split into arguments, so an unquoted
+    value could be split into multiple arguments. Quoting ensures each
+    value is always treated as a single argument. Values without special
+    characters are left unchanged.
+
+    Filtering must happen before quoting so that prefix matching is done
+    against the raw value.
+    """
+    for result in completion_results:
+        result.name = shlex.quote(str(result.name))
+    return completion_results
 
 
 class ServerSideCompleter(BaseCompleter):
@@ -68,10 +88,11 @@ class ServerSideCompleter(BaseCompleter):
         raw_results = self._retrieve_remote_completion_data(
             parsed, completion_data['completions'][0]
         )
-        return self._filter(
+        filtered = self._filter(
             parsed.current_fragment,
             self._convert_to_completion_data(raw_results, parsed),
         )
+        return quote_completion_results(filtered)
 
     def _convert_to_completion_data(self, raw_results, parsed):
         index = -len(parsed.current_fragment)
@@ -146,7 +167,7 @@ class BaseCustomServerSideCompleter(ServerSideCompleter):
                         remote_result, -len(parsed.current_fragment)
                     )
                 )
-        return completion_results
+        return quote_completion_results(completion_results)
 
     def _is_value_for_param(self, parsed):
         return (

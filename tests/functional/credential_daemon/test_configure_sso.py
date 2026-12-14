@@ -286,6 +286,27 @@ class TestNewSession:
         assert DAEMON_LINE in out
         assert ' now get' not in out
 
+    def test_the_only_account_with_several_roles(
+        self, fake, aws_dir, browser, capsys
+    ):
+        fake.roles = [
+            {'account_id': '555555555555', 'role_name': 'Admin'},
+            {'account_id': '555555555555', 'role_name': 'ReadOnly'},
+        ]
+        _, rc, _, _, _ = configure_sso(fake, selector=pick())
+        assert rc == 0
+        # The daemon names the account it picked only in the result, so
+        # the account lines follow the role's.
+        assert (
+            'There are 2 roles available to you.\n'
+            'Using the role name "ReadOnly"\n'
+            'The only AWS account available to you is: 555555555555\n'
+            'Using the account ID 555555555555\n'
+        ) in capsys.readouterr().out
+        config = read_config(aws_dir)
+        assert 'sso_account_id = 555555555555' in config
+        assert 'sso_role_name = ReadOnly' in config
+
     def test_a_pair_the_daemon_picked_itself_isnt_typed(
         self, fake, aws_dir, browser, capsys
     ):

@@ -76,11 +76,25 @@ class TestPickers:
             {'type': 'select_account', 'accounts': ['555555555555']},
             {'type': 'select_account', 'accounts': 'all'},
             {'type': 'select_role', 'roles': ['Read Only\n']},
+            {'type': 'select_role', 'roles': []},
         ],
     )
     def test_values_aws_never_gives_are_refused(self, progress):
         with pytest.raises(CredentialDaemonProtocolError):
             part()._answer_step(progress, {}, {})
+
+    def test_no_roles_for_a_picked_account_name_it(self):
+        configure = part()
+        configure._prompts.choose_role.side_effect = RuntimeError('No roles')
+        with pytest.raises(RuntimeError):
+            configure._answer_step(
+                {'type': 'select_role', 'roles': []},
+                {'account_id': '555555555555'},
+                {},
+            )
+        configure._prompts.choose_role.assert_called_once_with(
+            [], '555555555555'
+        )
 
 
 # Per key: step, prompt, label, listing text, (bad value, problem).

@@ -364,6 +364,12 @@ class CredentialDaemonConfigureSSO:
             {'roleName': _checked_from_daemon(role, 'role_name')}
             for role in _picker_list(progress, 'roles')
         ]
+        if not roles and not answers.get('account_id'):
+            # The picker's error names the account, which the daemon sends
+            # only when it didn't pick it.
+            raise CredentialDaemonProtocolError(
+                error_msg='The credential daemon sent no roles to choose from.'
+            )
         role_name = self._prompts.choose_role(roles, answers.get('account_id'))
         answers['role_name'] = role_name
         return {'selection': role_name}

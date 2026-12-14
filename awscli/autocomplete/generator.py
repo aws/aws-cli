@@ -49,6 +49,7 @@ def _do_generate_index(filename):
         APICallIndexer(db_connection),
     ]
     driver = clidriver.create_clidriver()
+    _disable_aliases(driver)
     index_gen = IndexGenerator(indexers=indexers)
     try:
         db_connection.execute('BEGIN')
@@ -56,6 +57,22 @@ def _do_generate_index(filename):
         db_connection.execute('COMMIT')
     finally:
         db_connection.close()
+
+
+def _disable_aliases(driver):
+    # The index ships with the CLI, so it must not pick up the aliases
+    # in the ~/.aws/cli/alias file of whoever builds it. Alias commands
+    # also lack the arg and subcommand tables that the indexers walk.
+    #
+    # The alias injector is registered lazily, on the first
+    # building-command-table event, so it can't be unregistered here.
+    # Instead, take its unique_id first so that its registration is
+    # skipped.
+    driver.session.register(
+        'building-command-table',
+        lambda **kwargs: None,
+        unique_id='cli-alias-injector',
+    )
 
 
 class IndexGenerator:

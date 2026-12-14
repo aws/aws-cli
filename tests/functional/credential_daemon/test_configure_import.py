@@ -902,7 +902,7 @@ class TestMoveBackChecks:
         )
         run = import_csv(fake, capsys, 'dev', 'ci')
         assert run.rc == 1
-        # dev moves first, while ci still names it; ci's move removes it.
+        # dev moves first, while ci still names it.
         assert run.err == (
             "Note: keys.dev stays in the credential daemon: profile 'ci' "
             'still uses it.\n' + removal_waits(fake)
@@ -928,6 +928,7 @@ class TestMoveBackChecks:
         run = import_csv(fake, capsys, 'dev', 'ci')
         assert run.rc == 1
         assert fake.credential('keys.dev') is not None
+        assert 'credential/remove' not in [m for m, _ in fake.calls]
         assert "profile 'dev' still uses it" in run.err
 
     def test_the_default_profiles_own_section_loses_the_pointer(
@@ -950,3 +951,4 @@ class TestMoveBackChecks:
             '[profile default]\nregion = us-west-2\n'
             'credential_storage = file\n'
         )
+        assert fake.credential('keys.default') is not None

@@ -175,6 +175,7 @@ class TestPointerInASectionAwsConfigureDoesNotWrite:
         assert run.err == removal_waits(fake, 'keys.ci')
         assert 'credential_daemon' not in read(home, 'config')
         assert NEW_SECRET in read(home, 'credentials')
+        assert fake.credential('keys.ci') is not None
 
 
 class TestReplace:
@@ -510,6 +511,7 @@ class TestMoveBackToFiles:
         assert run.rc == 1
         assert run.out == MOVED
         assert run.err == removal_waits(fake)
+        assert fake.credential('keys.dev') is not None
         fake.approve()
         assert fake.credential('keys.dev') is None
         assert bootstraps(fake) == []
@@ -530,23 +532,6 @@ class TestMoveBackToFiles:
         assert run.out == MOVED
         assert run.err == removal_waits(fake)
         assert 'aws_session_token = token' in read(home, 'credentials')
-        assert POINTER not in read(home, 'config')
-
-    def test_the_removal_waits_for_approval_and_exits_1(
-        self, fake, home, capsys
-    ):
-        run = configure(fake, capsys, **new_pair())
-        assert run.rc == 1
-        assert run.out == MOVED
-        (request_id,) = fake.approval_requests()
-        assert run.err == (
-            'To remove keys.dev from the credential daemon, approve it:\n'
-            f'  sudo creds request approve {request_id}\n'
-            'keys.dev stays in the credential daemon until you approve. No '
-            'profile uses it.\n'
-        )
-        assert fake.credential('keys.dev') is not None
-        assert read(home, 'credentials') == NEW_KEYS_IN_FILES
         assert POINTER not in read(home, 'config')
 
     def test_a_failed_removal_exits_1(self, fake, home, capsys):
@@ -659,6 +644,7 @@ class TestMoveBackToFiles:
         ) in run.err
         assert POINTER in read(home, 'config')
         assert fake.credential('keys.dev') is not None
+        assert calls(fake, 'credential/remove') == []
 
     def test_an_old_token_ahead_of_a_new_one_keeps_the_copy(
         self, fake, home, capsys
@@ -680,6 +666,7 @@ class TestMoveBackToFiles:
         ) in run.err
         assert POINTER in read(home, 'config')
         assert fake.credential('keys.dev') is not None
+        assert calls(fake, 'credential/remove') == []
 
     def test_an_old_token_ahead_of_the_kept_one_keeps_the_copy(
         self, fake, home, capsys
@@ -701,6 +688,7 @@ class TestMoveBackToFiles:
         assert 'also has an old session token' in run.err
         assert POINTER in read(home, 'config')
         assert fake.credential('keys.dev') is not None
+        assert calls(fake, 'credential/remove') == []
 
     def test_files_that_cant_be_read_again_keep_the_copy(
         self, fake, home, capsys
@@ -794,6 +782,7 @@ class TestMoveBackToFiles:
         assert 'Permission denied' not in run.err
         assert POINTER in read(home, 'config')
         assert fake.credential('keys.dev') is not None
+        assert calls(fake, 'credential/remove') == []
 
     def test_the_default_profile_in_profile_default_moves(
         self, fake, home, capsys
@@ -809,6 +798,7 @@ class TestMoveBackToFiles:
         assert run.rc == 1
         assert run.err == removal_waits(fake, 'keys.default')
         assert 'credential_daemon' not in read(home, 'config')
+        assert fake.credential('keys.default') is not None
 
     def test_a_credentials_file_pointer_is_refused_first(
         self, fake, home, capsys

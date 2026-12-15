@@ -43,11 +43,11 @@ from tests.utils.credential_daemon._protocol import (
     _redirect_listener,
     _requested_sso_settings,
     _require_name,
+    _require_region,
     _require_str,
     _same_iam_user,
     _same_login_source,
     _sso_flow,
-    _sso_port_in_use,
     approval_data,
     identity_credential_name,
     identity_record,
@@ -113,9 +113,9 @@ class SignInMixin:
         return f'https://{region}.signin.{MOCK_DOMAIN}/'
 
     def waiting_signins(self):
-        """Names of sign-ins waiting on the browser ('' for multi-role)."""
+        """Names of sign-ins waiting on the browser."""
         with self._lock:
-            return sorted('' if key is None else key for key in self._signins)
+            return sorted(self._signins)
 
     def complete_signin(self, name=None):
         """Finish waiting browser sign-ins: one name, or all of them."""
@@ -201,13 +201,8 @@ class SignInMixin:
         return self._bootstrap_sso(params, provider, interaction)
 
     def _bootstrap_login_kind(self, params, provider, interaction):
-        _refuse_login_region(provider.get('region') or 'us-east-1')
-        if provider.get('multi_role'):
-            if 'name_prefix' in params:
-                raise InvalidParams(
-                    'Only an aws-login sign-in takes name_prefix'
-                )
-            return self._bootstrap_roles(params, provider, interaction)
+        _require_region(provider)
+        _refuse_login_region(provider['region'])
         if 'name_prefix' in params:
             return self._bootstrap_login_by_identity(
                 params, provider, interaction
@@ -223,11 +218,7 @@ class SignInMixin:
             'access_key_id': _require_str(provider, 'access_key_id'),
             'secret_access_key': _require_str(provider, 'secret_access_key'),
         }
-        # credsd's words for a provider without a region.
-        if 'region' not in provider:
-            raise InvalidParams('missing field `region`')
-        if not isinstance(provider['region'], str):
-            raise InvalidParams('region must be a string')
+        _require_region(provider)
         mfa_serial = None
         if provider.get('mfa_serial') is not None:
             mfa_serial = _require_str(provider, 'mfa_serial')
@@ -389,7 +380,7 @@ class SignInMixin:
 
     def _bootstrap_login(self, params, provider, interaction):
         name = _require_name(params, 'credential')
-        region = provider.get('region') or 'us-east-1'
+        region = provider['region']
         with self._lock:
             # Before the sign-in, as credsd's admit: anything of that name
             # but an aws login session in this region needs approval.
@@ -418,7 +409,7 @@ class SignInMixin:
                 f'Invalid name_prefix {prefix!r}: use up to 32 of '
                 f'A-Z a-z 0-9 . _ - and don\'t start with "."'
             )
-        region = provider.get('region') or 'us-east-1'
+        region = provider['region']
         # The name isn't known until the sign-in, so mock/complete_signin
         # takes the prefix.
         self._sign_in(prefix, region, provider, interaction)
@@ -512,7 +503,7 @@ class SignInMixin:
             ):
                 # A pair chosen at sign-in that differs is a change.
                 self._spend_approval(name, _params_digest(params))
-            stored = dict(settings, scopes=provider.get('scopes') or [])
+            stored = dict(settings)
             # A pair the sign-in resolved itself leaves the list too.
             stored['allowed_roles'] = _kept_allowed_roles(
                 settings['allowed_roles'],
@@ -549,7 +540,7 @@ class SignInMixin:
         with self._lock:
             failure, self._auth_code_failure = self._auth_code_failure, None
         # Bind first, so a port in use fails before a registration refusal.
-        with _redirect_listener(port, in_use=_sso_port_in_use) as port:
+        with _redirect_listener(port) as port:
             if failure == AUTH_CODE_REFUSED:
                 raise DomainError(
                     'PROVIDER_UNAVAILABLE',

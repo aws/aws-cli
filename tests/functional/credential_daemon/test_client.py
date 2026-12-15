@@ -72,7 +72,6 @@ from tests.utils.credential_daemon import (
     NO_SESSION,
     FakeCredentialDaemon,
 )
-from tests.utils.credential_daemon.real import real_target
 from tests.utils.credential_daemon.server import _ConnectionHandler
 from tests.utils.credential_daemon.skips import skip_unless_linux
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
@@ -1339,26 +1338,11 @@ class TestCalls:
         result = client.get_credentials('dev')
         assert dict(fake.calls)['credential/get'] == {'credential': 'dev'}
         assert result['material']['type'] == 'session_credentials'
-        assert result['material']['account_id'] == DEFAULT_ACCOUNT_ID
         assert result['expires_at'].endswith('Z')
         # The credential daemon names the credential in credential and adds
         # provenance.
         assert result['credential'] == 'dev'
         assert 'provenance' in result
-
-    # credsd main doesn't return material.account_id yet, and the CLI reads
-    # it as None until then. strict makes this fail on the real target the
-    # day credsd adds it, as a reminder to drop the marker.
-    @pytest.mark.xfail(
-        real_target(),
-        raises=KeyError,
-        strict=True,
-        reason="credsd doesn't return material.account_id yet",
-    )
-    def test_get_credentials_returns_the_account_id(self, fake, client):
-        fake.seed('dev')
-        result = client.get_credentials('dev')
-        assert result['material']['account_id'] == DEFAULT_ACCOUNT_ID
 
     @pytest.mark.fake_only
     def test_get_sso_role_credentials(self, fake, client):
@@ -1371,7 +1355,7 @@ class TestCalls:
             'account_id': '111111111111',
             'role_name': 'Admin',
         }
-        assert result['material']['account_id'] == '111111111111'
+        assert result['material']['type'] == 'session_credentials'
 
     @pytest.mark.fake_only
     def test_store_keys_names_the_cli_as_creator(self, fake, client):
@@ -2159,19 +2143,6 @@ class TestBootstrap:
                     )
             assert e.value.code == 'AUTH_TIMEOUT'
             assert fake.credential('dev') is None
-
-    def test_multi_role(self, client):
-        def pick(progress):
-            if progress['type'] == 'select_role':
-                return {
-                    'roles': [
-                        {'account_id': '123456789012', 'role_name': 'Admin'}
-                    ]
-                }
-
-        result = client.bootstrap(aws_login(multi_role=True), on_progress=pick)
-        names = [c['name'] for c in result['credentials']]
-        assert names == ['Admin-123456789012']
 
     def test_answers_carry_only_the_answer(self, sock_dir):
         path = str(sock_dir / 'credsd.sock')

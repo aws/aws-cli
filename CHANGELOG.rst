@@ -2,6 +2,30 @@
 CHANGELOG
 =========
 
+2.44.1
+======
+
+* api-change:``rds``: Adds the KmsKeyId parameter to RestoreDbInstanceFromDbSnapshot and RestoreDbInstanceToPointInTime RDS APIs. This will allow for applicable source snapshot resources to specify a different encryption context onto the restoring target instance, independent of the original encryption context and key.
+* api-change:``sagemaker``: Adds EventBridgeConfiguration to the ApplicationConfig of SageMaker Partner AI Apps, so customers can choose the Amazon EventBridge event bus that a Comet app publishes alert events to.
+* api-change:``coda-access``: Introducing AWS IAM CODA Access, which gives service providers scoped, short-term access to the customer accounts delegated to them, with CloudTrail audit visibility.
+* api-change:``bedrock-agentcore``: Adds enableScopeDiscovery to the shared OAuth credential provider configuration. Scope discovery isn't supported for outbound authentication from a harness to a gateway.
+* api-change:``devops-agent``: Adds notification policies. Set notificationPolicy on AssociateService or UpdateAssociation to turn off an integration's notifications or filter them by priority, triage outcome and source.
+* api-change:``marketplace-discovery``: Added GetPrincipalOffer and GetPrincipalOfferTerms APIs to retrieve principal offers and their terms, and BatchGetProduct and BatchGetOffer APIs for batch retrieval.ListPurchaseOptions now returns principal offers, GetOfferTerms added commitment terms, and ListFulfillmentOptions added access models.
+* api-change:``securityhub``: This release adds the UpdateSecurityHubV2 operation to change a  Security Hub plan, and adds the SecurityHubPlan parameter to the EnableSecurityHubV2 and DescribeSecurityHubV2 operations.
+* api-change:``observabilityadmin``: Enablement for AWS Config Configuration Recorder via Observability Admin Telemetry Rule for account and organization level.
+* api-change:``pinpoint-sms-voice-v2``: Added the PartiallyApproved value to RegistrationVersionStatus, which indicates that some, but not all, carriers approved the registration. Added the Archived value to RegistrationStatus, which is used to mark a registration which has not had any activity for a long period of time.
+* api-change:``marketplace-catalog``: This release enhances the ListEntities API to support  EntityId, Name, ReleaseDate, AvailabilityEndDate, BuyerAccounts, State, LastModifiedDate, TargetAgreementId, TargetAgreementIntent, AcceptanceStrategy  filters for the Principal Offer entity type.
+* enhancement:amplifygen3: Add ``--include-tags`` to ``app get``, ``env get``, ``deployment get``, ``domain get``, ``network get``, ``integration get`` and ``branch get`` to show the tags on the resource
+* api-change:``bedrock-agentcore-control``: Adds listingFailureMode to gateway MCP configurations to skip targets that fail during list operations. Adds enableScopeDiscovery to discover the OAuth scopes that an MCP server target requires.
+* api-change:``coda``: Introducing AWS IAM CODA, a multi-account access service that lets service providers operate across customer accounts and AWS Organizations through customer-approved delegations.
+* api-change:``ssm-sap``: Deprecated the AppRegistryArn field in the GetApplication request and in the Application object. Use ApplicationId or ApplicationArn in requests, and Id or Arn in responses.
+* api-change:``glue``: Adds NullCount and TailCount to DistributionData in AWS Glue Data Quality results. NullCount reports the number of null values in the column, and TailCount reports the number of values outside the listed categories of a categorical distribution.
+* bugfix:amplifygen3: Fix Next.js builds downloading the latest ``@aws-amplifygen3/adapter-nextjs`` on every build. ``app create`` and a first ``deploy`` now offer to install it as a devDependency, like the other framework adapters, so the app's lock file pins its version and the build runs that installed copy. pnpm and Yarn builds need the adapter installed; existing apps keep their build command. A pnpm app's first ``deploy`` now also prints the ``allowBuilds`` step that ``app create`` prints, for every framework, and both print it before the adapter steps.
+* api-change:``appstream``: Adds WNO (Workspace Network Optimizer) Stack Level Setting to Workspaces Applications
+* api-change:``connect``: This release adds ChannelsConfig to UpdateTrafficDistribution and GetTrafficDistribution, and CaseReferenceId, a unique identifier for a case, to the CaseEntry object in the Cases field of the Contact object returned by DescribeContact.
+* api-change:``marketplace-agreement``: Support for PrincipalPurchaseAgreement type and Commitment term
+
+
 2.44.0
 ======
 

@@ -169,12 +169,14 @@ def configure_sso(
     prompter.get_value.side_effect = get_value
     if ask is None:
         ask = mock.Mock(return_value=answer)
+    # tty=None: the CLI's own terminal check.
+    terminal = {} if tty is None else {'is_tty': lambda: tty}
     storage = CredentialStorage(
         session,
         credential_daemon_client=client,
         environ=environ if environ is not None else {},
-        is_tty=lambda: tty,
         ask=ask,
+        **terminal,
     )
     writer = SpyWriter()
     flow = SSOStorageFlow(
@@ -1772,6 +1774,30 @@ class TestListingFailures:
         assert 'credential/bootstrap/respond' not in [m for m, _ in fake.calls]
         assert fake.credential('sso.acme') is None
         assert read_config(aws_dir) == before
+
+    @pytest.mark.parametrize('stdin_tty', [True, False])
+    def test_only_stdin_decides_if_the_pair_can_be_typed(
+        self, fake, aws_dir, browser, stdin_tty
+    ):
+        # As upstream aws configure sso > out.txt prompts: stdout
+        # redirected still prompts when stdin is a terminal.
+        write_config(aws_dir, ACME, 'credential_storage = daemon\n')
+        fake.fail_listing('accounts', 'listing_refused')
+        answers = {'SSO account ID': '111111111111', 'SSO role name': 'Dev'}
+        with (
+            mock.patch(f'{ASK_MODULE}.is_stdin_a_tty', return_value=stdin_tty),
+            mock.patch(f'{ASK_MODULE}.is_a_tty', return_value=False),
+        ):
+            if not stdin_tty:
+                with pytest.raises(ConfigurationError, match='no terminal'):
+                    configure_sso(fake, tty=None, answers=answers)
+                return
+            _, rc, _, prompter, _ = configure_sso(
+                fake, tty=None, answers=answers
+            )
+        assert rc == 0
+        asked = [c.args[1] for c in prompter.get_value.call_args_list]
+        assert 'SSO account ID' in asked
 
 
 class TestExistingSessionListings:

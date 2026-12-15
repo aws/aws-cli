@@ -1732,6 +1732,7 @@ class TestSso:
         assert client.notifications == []
         assert client.call('credential/list')['credentials'] == []
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'reason', ['auth_code_refused', 'redirect_timeout']
     )
@@ -1749,6 +1750,7 @@ class TestSso:
         assert client.call('credential/list')['credentials'] == []
         sso_login(client)
 
+    @pytest.mark.fake_only
     def test_a_device_code_sign_in_has_no_flow_failure(self, fake, client):
         fake.fail_auth_code_sign_in('redirect_timeout')
         sso_login(client, remote=True)
@@ -1839,6 +1841,7 @@ class TestSso:
         assert fake.approval_requests() == []
         assert fake.credential('acme').provider['allowed_roles'] == []
 
+    @pytest.mark.fake_only
     def test_a_resolved_pair_leaves_the_allowed_list(self, fake, client):
         fake.roles = [{'account_id': '555555555555', 'role_name': 'Admin'}]
         sso_login(
@@ -1885,6 +1888,7 @@ class TestSso:
             'role_name': 'ReadOnly',
         }
 
+    @pytest.mark.fake_only
     def test_the_only_account_and_role_are_picked_and_reported(
         self, fake, client
     ):
@@ -1932,6 +1936,7 @@ class TestSso:
         [notification] = client.notifications
         assert 'redirect_uri=http%3A%2F%2F127.0.0.1%3A' in notification['url']
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('refused', [False, True])
     def test_callback_port_in_use(self, fake, client, refused):
         # The bind fails first, as PROVIDER_UNAVAILABLE with no reason.
@@ -2216,6 +2221,7 @@ def answer_steps(answers):
 
 
 class TestSsoListingFailuresAtSignIn:
+    @pytest.mark.fake_only
     def test_a_failed_account_listing_asks_for_both(self, fake, client):
         fake.fail_listing('accounts', 'listing_refused')
         result = sso_login(
@@ -2244,6 +2250,7 @@ class TestSsoListingFailuresAtSignIn:
         # The role's step names the account just entered.
         assert steps[1]['account_id'] == '999999999999'
 
+    @pytest.mark.fake_only
     def test_a_failed_role_listing_asks_for_the_role(self, fake, client):
         fake.roles = [{'account_id': '555555555555', 'role_name': 'Admin'}]
         fake.fail_listing('roles', 'listing_unavailable')
@@ -2264,6 +2271,7 @@ class TestSsoListingFailuresAtSignIn:
         # The account it picked itself, named in the step.
         assert steps[0]['account_id'] == '555555555555'
 
+    @pytest.mark.fake_only
     def test_a_malformed_answer_ends_the_sign_in(self, fake, client):
         fake.fail_listing('accounts', 'listing_refused')
         error = domain_error(
@@ -2277,6 +2285,7 @@ class TestSsoListingFailuresAtSignIn:
         assert error.data['reason'] == 'malformed_step_answer'
         assert client.call('credential/list')['credentials'] == []
 
+    @pytest.mark.fake_only
     def test_a_refused_token_stores_nothing(self, fake, client):
         fake.fail_listing('accounts', 'token_refused')
         error = domain_error(
@@ -2288,6 +2297,7 @@ class TestSsoListingFailuresAtSignIn:
         )
         assert client.call('credential/list')['credentials'] == []
 
+    @pytest.mark.fake_only
     def test_a_named_pair_never_lists(self, fake, client):
         fake.fail_listing('accounts', 'listing_refused')
         sso_login(client)

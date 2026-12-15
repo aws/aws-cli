@@ -248,6 +248,7 @@ def profile_write(writer, name='admin'):
 
 
 class TestNewSession:
+    @pytest.mark.fake_only
     def test_yes_signs_in_with_the_pickers_and_sets_the_daemon_setting(
         self, fake, aws_dir, browser, capsys
     ):
@@ -288,6 +289,7 @@ class TestNewSession:
         assert DAEMON_LINE in out
         assert ' now get' not in out
 
+    @pytest.mark.fake_only
     def test_the_only_account_with_several_roles(
         self, fake, aws_dir, browser, capsys
     ):
@@ -309,6 +311,7 @@ class TestNewSession:
         assert 'sso_account_id = 555555555555' in config
         assert 'sso_role_name = ReadOnly' in config
 
+    @pytest.mark.fake_only
     def test_a_pair_the_daemon_picked_itself_isnt_typed(
         self, fake, aws_dir, browser, capsys
     ):
@@ -329,6 +332,7 @@ class TestNewSession:
         assert 'sso_account_id = 555555555555' in config
         assert 'sso_role_name = ReadOnly' in config
 
+    @pytest.mark.fake_only
     def test_no_signs_in_with_files_and_saves_file(
         self, fake, aws_dir, browser, capsys
     ):
@@ -385,6 +389,7 @@ class TestNewSession:
         assert 'credential_daemon = sso.acme' in config
         assert 'credential_storage' not in config
 
+    @pytest.mark.fake_only
     def test_the_next_sign_in_needs_no_approval(
         self, fake, aws_dir, browser, capsys
     ):
@@ -402,6 +407,7 @@ class TestNewSession:
 
 
 class TestExistingSession:
+    @pytest.mark.fake_only
     def test_an_unanswered_session_lists_its_profiles_and_the_new_one(
         self, fake, aws_dir, browser, capsys
     ):
@@ -447,6 +453,7 @@ class TestExistingSession:
         assert ask.call_args[0][0] == NEW_SESSION_QUESTION
         assert 'credential_daemon = sso.acme' in read_config(aws_dir)
 
+    @pytest.mark.fake_only
     def test_a_session_in_the_daemon_picks_from_its_lists(
         self, fake, aws_dir, browser, capsys
     ):
@@ -480,6 +487,7 @@ class TestExistingSession:
         assert config.count('credential_daemon = sso.acme') == 2
         assert 'sso_role_name = Dev' in config
 
+    @pytest.mark.fake_only
     def test_configure_sso_twice_signs_in_once(
         self, fake, aws_dir, browser, capsys
     ):
@@ -501,6 +509,7 @@ class TestExistingSession:
         assert config.count('credential_daemon = sso.acme') == 2
         assert '[profile again]' in config
 
+    @pytest.mark.fake_only
     def test_a_new_session_named_like_a_stored_one_signs_in(
         self, fake, aws_dir, browser
     ):
@@ -514,6 +523,7 @@ class TestExistingSession:
         assert rc == 0
         assert len(bootstraps(fake)) == 2
 
+    @pytest.mark.fake_only
     def test_a_pick_the_session_doesnt_serve_needs_approval(
         self, fake, aws_dir, browser, capsys
     ):
@@ -551,6 +561,7 @@ class TestExistingSession:
         assert rc == 0
         assert 'sso_role_name = ReadOnly' in read_config(aws_dir)
 
+    @pytest.mark.fake_only
     def test_a_stopped_daemon_fails_before_the_browser(
         self, fake, aws_dir, browser
     ):
@@ -621,6 +632,7 @@ class TestExistingSession:
             'for a workaround). [Y/n] '
         )
 
+    @pytest.mark.fake_only
     def test_a_new_sign_in_leaves_out_the_old_pair_of_the_profile(
         self, fake, aws_dir, browser
     ):
@@ -631,6 +643,7 @@ class TestExistingSession:
             {'account_id': '333333333333', 'role_name': 'Ops'}
         ]
 
+    @pytest.mark.fake_only
     def test_a_new_pick_leaves_out_the_old_pair_of_the_profile(
         self, fake, aws_dir, browser
     ):
@@ -653,6 +666,7 @@ class TestExistingSession:
             {'account_id': '555555555555', 'role_name': 'ReadOnly'},
         ]
 
+    @pytest.mark.fake_only
     def test_a_profile_reading_the_credential_loses_its_old_pair(
         self, fake, aws_dir, browser
     ):
@@ -702,6 +716,7 @@ class TestQuotedProfileHeader:
 
 class TestNamesWithABracket:
 
+    @pytest.mark.fake_only
     @skip_if_header_ends_at_first_bracket
     def test_a_session_named_with_a_bracket_signs_in_with_files(
         self, fake, aws_dir, browser
@@ -754,6 +769,7 @@ class TestReplace:
             'as shown:\n\naws sts get-caller-identity --profile admin\n'
         )
 
+    @pytest.mark.fake_only
     def test_a_no_removes_the_daemon_setting_and_keeps_the_old_credential(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1024,6 +1040,7 @@ class TestForcedFilesReplace:
         assert captured.out.count(REMOVED_ADMIN_DAEMON_SETTING) == 1
         assert 'warning:' not in captured.err
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('case', list(FORCED_FILES_NOTES))
     @pytest.mark.parametrize('profile', ['admin', None])
     def test_a_no_keeps_it(
@@ -1237,6 +1254,7 @@ class TestRedirectPortNote:
 
 
 class TestStopsAndFailures:
+    @pytest.mark.fake_only
     def test_a_run_stopped_after_the_sign_in_signs_out_the_credential_it_made(
         self, fake, aws_dir, browser
     ):
@@ -1249,6 +1267,7 @@ class TestStopsAndFailures:
         assert removes(fake) == []
         assert read_config(aws_dir) == ''
 
+    @pytest.mark.fake_only
     @pytest.mark.skipif(
         not hasattr(os, 'geteuid') or os.geteuid() == 0,
         reason='Needs a file its owner cannot write',
@@ -1265,6 +1284,7 @@ class TestStopsAndFailures:
         assert 'Nothing was written.' in err
         assert 'approv' not in err
 
+    @pytest.mark.fake_only
     def test_a_failed_sign_out_of_a_stopped_run_says_so(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1290,6 +1310,7 @@ class TestStopsAndFailures:
                 configure_sso(fake)
         assert fake.credential('sso.acme').status == NO_SESSION
 
+    @pytest.mark.fake_only
     def test_an_error_after_the_writes_signs_out_the_credential(
         self, fake, aws_dir, browser
     ):
@@ -1319,6 +1340,7 @@ class TestStopsAndFailures:
         assert '[profile admin]' in read_config(aws_dir)
         assert fake.credential('sso.acme').status == ACTIVE
 
+    @pytest.mark.fake_only
     def test_a_stopped_run_keeps_a_credential_that_was_there(
         self, fake, aws_dir, browser
     ):
@@ -1333,6 +1355,7 @@ class TestStopsAndFailures:
             )
         assert fake.credential('sso.acme') is not None
 
+    @pytest.mark.fake_only
     def test_a_shadowed_profile_is_refused_before_the_browser(
         self, fake, aws_dir, browser
     ):
@@ -1349,6 +1372,7 @@ class TestStopsAndFailures:
         assert bootstraps(fake) == []
         browser.assert_not_called()
 
+    @pytest.mark.fake_only
     def test_a_failed_sign_out_exits_1(self, fake, aws_dir, browser, capsys):
         fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
         write_config(
@@ -1396,6 +1420,7 @@ class TestStopsAndFailures:
         assert fake.credential('sso.acme').status == 'no_session'
         assert 'The new session was signed out' in capsys.readouterr().err
 
+    @pytest.mark.fake_only
     def test_a_failed_profile_write_signs_out_the_credential_it_made(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1414,6 +1439,7 @@ class TestStopsAndFailures:
         assert DAEMON_LINE not in captured.out
         assert '--profile admin' not in captured.out
 
+    @pytest.mark.fake_only
     def test_a_failed_session_write_keeps_the_credential_the_profile_names(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1433,6 +1459,7 @@ class TestStopsAndFailures:
         ) in captured.err
         assert '--profile admin' not in captured.out
 
+    @pytest.mark.fake_only
     def test_a_failed_own_write_keeps_a_credential_that_was_there(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1454,6 +1481,7 @@ class TestStopsAndFailures:
         assert DAEMON_LINE in captured.out
         assert '--profile admin' not in captured.out
 
+    @pytest.mark.fake_only
     def test_a_failed_sign_out_after_a_failed_write_says_so(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1512,6 +1540,7 @@ class TestStopsAndFailures:
             'problem and run aws configure sso again.'
         ) in capsys.readouterr().err
 
+    @pytest.mark.fake_only
     def test_a_failed_profile_write_keeps_the_replaced_credential(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1534,6 +1563,7 @@ class TestStopsAndFailures:
         ) in err
         assert 'no profile uses it' not in err
 
+    @pytest.mark.fake_only
     def test_a_failed_session_write_keeps_the_replaced_credential(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1558,6 +1588,7 @@ class TestStopsAndFailures:
         ) in err
         assert 'no profile uses it' not in err
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('reason, message', FLOW_FAILURES)
     def test_flow_failures_name_the_device_code_flag(
         self, fake, aws_dir, browser, reason, message
@@ -1570,6 +1601,7 @@ class TestStopsAndFailures:
         assert len(bootstraps(fake)) == 1
         assert read_config(aws_dir) == ''
 
+    @pytest.mark.fake_only
     def test_another_sign_in_failure_is_shown_as_it_came(
         self, fake, aws_dir, browser
     ):
@@ -1582,6 +1614,7 @@ class TestStopsAndFailures:
             255,
         )
 
+    @pytest.mark.fake_only
     def test_typed_values_dont_default_to_another_profiles(
         self, fake, aws_dir, browser
     ):
@@ -1610,6 +1643,7 @@ class TestStopsAndFailures:
         assert currents['SSO account ID'] is None
         assert currents['SSO role name'] is None
 
+    @pytest.mark.fake_only
     def test_an_existing_vanity_session_sends_the_portal_url(
         self, fake, aws_dir, browser
     ):
@@ -1624,6 +1658,7 @@ class TestStopsAndFailures:
         assert provider['sso_region'] == 'us-west-2'
         assert bootstraps(fake)[0]['credential'] == 'sso.acme'
 
+    @pytest.mark.fake_only
     def test_a_failed_vanity_resolution_fails_before_the_sign_in(
         self, fake, aws_dir, browser
     ):
@@ -1641,6 +1676,7 @@ class TestStopsAndFailures:
         assert bootstraps(fake) == []
         assert read_config(aws_dir) == textwrap.dedent(VANITY_SESSION)
 
+    @pytest.mark.fake_only
     def test_a_served_pick_doesnt_resolve_the_vanity_url(
         self, fake, aws_dir, browser
     ):
@@ -1676,6 +1712,7 @@ class TestStopsAndFailures:
 
 
 class TestListingFailures:
+    @pytest.mark.fake_only
     def test_a_refused_account_listing_asks_for_both(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1701,6 +1738,7 @@ class TestListingFailures:
         assert 'sso_account_id = 222222222222' in config
         assert 'credential_daemon = sso.acme' in config
 
+    @pytest.mark.fake_only
     def test_a_failed_role_listing_asks_for_the_role_only(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1718,6 +1756,7 @@ class TestListingFailures:
         ) in capsys.readouterr().out
         assert 'sso_role_name = Ops' in read_config(aws_dir)
 
+    @pytest.mark.fake_only
     def test_the_only_account_then_a_failed_role_listing(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1740,6 +1779,7 @@ class TestListingFailures:
         assert 'sso_account_id = 555555555555' in config
         assert 'sso_role_name = Ops' in config
 
+    @pytest.mark.fake_only
     def test_a_malformed_answer_isnt_sent(self, fake, aws_dir, browser):
         fake.fail_listing('accounts', 'listing_refused')
         with pytest.raises(ParamValidationError) as e:
@@ -1752,6 +1792,7 @@ class TestListingFailures:
         assert fake.credential('sso.acme') is None
         assert read_config(aws_dir) == ''
 
+    @pytest.mark.fake_only
     def test_a_refused_token_saves_nothing(self, fake, aws_dir, browser):
         fake.fail_listing('accounts', 'token_refused')
         with pytest.raises(CredentialDaemonError) as e:
@@ -1760,6 +1801,7 @@ class TestListingFailures:
         assert fake.credential('sso.acme') is None
         assert read_config(aws_dir) == ''
 
+    @pytest.mark.fake_only
     def test_no_terminal_says_why_and_saves_nothing(
         self, fake, aws_dir, browser
     ):
@@ -1815,6 +1857,7 @@ class TestListingFailures:
 
 
 class TestExistingSessionListings:
+    @pytest.mark.fake_only
     def test_an_ended_session_signs_in_first(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1834,6 +1877,7 @@ class TestExistingSessionListings:
         ) in capsys.readouterr().out
         assert read_config(aws_dir).count('credential_daemon = sso.acme') == 2
 
+    @pytest.mark.fake_only
     def test_an_ended_session_keeps_the_profiles_pair_until_the_pick(
         self, fake, aws_dir, browser
     ):
@@ -1861,6 +1905,7 @@ class TestExistingSessionListings:
         ]
         assert len(bootstraps(fake)) == 2
 
+    @pytest.mark.fake_only
     def test_an_ended_session_and_a_new_pick_sign_in_again(
         self, fake, aws_dir, browser
     ):
@@ -1881,6 +1926,7 @@ class TestExistingSessionListings:
         }
         assert read_config(aws_dir) == before
 
+    @pytest.mark.fake_only
     def test_a_daemon_stopped_before_the_listing_says_how_to_use_files(
         self, fake, aws_dir, browser
     ):
@@ -1902,6 +1948,7 @@ class TestExistingSessionListings:
             '--sso-session acme'
         )
 
+    @pytest.mark.fake_only
     def test_a_failed_account_listing_types_both(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1922,6 +1969,7 @@ class TestExistingSessionListings:
             {'account_id': '111111111111', 'role_name': 'Dev'}
         ]
 
+    @pytest.mark.fake_only
     def test_a_failed_role_listing_types_the_role(
         self, fake, aws_dir, browser, capsys
     ):
@@ -1954,6 +2002,7 @@ LEGACY_NAME = 'sso.acme.awsapps.com-start-66ae158b'
 
 class TestLegacyFormat:
 
+    @pytest.mark.fake_only
     def test_the_question_names_the_group_and_the_answer_goes_on_the_profile(
         self, fake, aws_dir, browser, capsys
     ):
@@ -2049,6 +2098,7 @@ class TestLegacyFormat:
             in (capsys.readouterr().out)
         )
 
+    @pytest.mark.fake_only
     def test_a_stopped_daemon_names_no_profile_before_it_has_a_name(
         self, fake, aws_dir, browser
     ):

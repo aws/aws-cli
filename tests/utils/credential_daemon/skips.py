@@ -28,7 +28,10 @@ def skip_if_root(reason):
 # Before Python 3.10, configparser ends a section header at its first
 # "]", as ConfigFileWriter does, so both read [dev]] as section 'dev'.
 # Tests of headers the two read differently on 3.10+ are skipped there.
+HEADER_ENDS_AT_FIRST_BRACKET = (
+    configparser.RawConfigParser.SECTCRE.match('[a]]').group('header') == 'a'
+)
 skip_if_header_ends_at_first_bracket = pytest.mark.skipif(
-    configparser.RawConfigParser.SECTCRE.match('[a]]').group('header') == 'a',
+    HEADER_ENDS_AT_FIRST_BRACKET,
     reason="configparser ends a section header at its first ']'",
 )

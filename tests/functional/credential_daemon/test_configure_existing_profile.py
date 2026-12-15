@@ -33,6 +33,7 @@ from awscli.customizations.credential_daemon.storage.ask import (
 )
 from awscli.errorhandler import construct_cli_error_handlers_chain
 from tests import StubbedSession, mock
+from tests.functional.credential_daemon.keys_helpers import assert_keys_stored
 from tests.utils.credential_daemon import (
     DEFAULT_IAM_USER_PRINCIPAL,
     KIND_IAM_USER,
@@ -436,11 +437,7 @@ class TestSavedDaemon:
         assert run.rc == 0
         assert run.out == STORED + REMOVED
         assert run.err == ''
-        credential = fake.credential('keys.dev')
-        assert credential.secrets == {
-            'access_key_id': 'AKIAOLD',
-            'secret_access_key': NEW_SECRET,
-        }
+        assert_keys_stored(fake, ('AKIAOLD', NEW_SECRET))
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )
@@ -460,9 +457,7 @@ class TestSavedDaemon:
             "Removed the old keys for profile 'dev' from ~/.aws/config "
             '[profile dev].\n'
         )
-        assert fake.credential('keys.dev').secrets['access_key_id'] == (
-            'AKIAOLD'
-        )
+        assert_keys_stored(fake, ('AKIAOLD', NEW_SECRET))
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )
@@ -481,10 +476,7 @@ class TestSavedDaemon:
         assert run.rc == 0
         assert run.out == STORED + REMOVED
         assert read(home, 'credentials') == ''
-        assert fake.credential('keys.dev').secrets == {
-            'access_key_id': 'AKIAOLD',
-            'secret_access_key': NEW_SECRET,
-        }
+        assert_keys_stored(fake, ('AKIAOLD', NEW_SECRET))
 
     @pytest.mark.fake_only
     def test_a_new_secret_is_stored_with_the_device(self, fake, home, capsys):
@@ -583,10 +575,7 @@ class TestSavedDaemon:
             f'Note: ~/.aws/config [profile dev] still has {token_name}, '
             "which the CLI doesn't use. Remove it if nothing else uses it.\n"
         )
-        assert fake.credential('keys.dev').secrets == {
-            'access_key_id': 'AKIAOLD',
-            'secret_access_key': NEW_SECRET,
-        }
+        assert_keys_stored(fake, ('AKIAOLD', NEW_SECRET))
         assert read(home, 'credentials') == ''
 
     @pytest.mark.parametrize(
@@ -613,10 +602,7 @@ class TestSavedDaemon:
             f'Note: ~/.aws/credentials [dev] still has {token_name}, '
             "which the CLI doesn't use. Remove it if nothing else uses it.\n"
         )
-        assert fake.credential('keys.dev').secrets == {
-            'access_key_id': 'AKIAOLD',
-            'secret_access_key': NEW_SECRET,
-        }
+        assert_keys_stored(fake, ('AKIAOLD', NEW_SECRET))
         assert read(home, 'credentials') == f'[dev]\n{token_name} = stale\n'
 
     @pytest.mark.fake_only

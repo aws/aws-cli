@@ -21,6 +21,7 @@ if not hasattr(socket, 'AF_UNIX'):
         'The credential daemon uses Unix sockets', allow_module_level=True
     )
 
+from tests.functional.credential_daemon.keys_helpers import assert_keys_stored
 from tests.utils.credential_daemon import (
     ACTIVE,
     DEFAULT_ACCOUNT_ID,
@@ -680,7 +681,7 @@ class TestStaticKeys:
     def test_same_user_replace_needs_no_approval(self, fake, client):
         import_keys(client)
         assert bootstrap_keys(client) == {}
-        assert fake.credential('ci').secrets['secret_access_key'] == NEW_SECRET
+        assert_keys_stored(fake, ('AKIANEWEXAMPLE123456', NEW_SECRET), 'ci')
         assert not fake.approval_requests()
 
     @pytest.mark.parametrize(

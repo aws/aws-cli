@@ -28,6 +28,10 @@ from awscli.customizations.credential_daemon.client import (
 from awscli.customizations.credential_daemon.keys import profile_keys
 from awscli.customizations.credential_daemon.names import CLI_TAGS
 from tests import mock
+from tests.functional.credential_daemon.keys_helpers import (
+    assert_keys_not_stored,
+    assert_keys_stored,
+)
 from tests.functional.credential_daemon.test_configure_existing_profile import (  # noqa: E501
     DAEMON_SETTING,
     DEVICE,
@@ -211,7 +215,7 @@ class TestReplace:
             )[:-1]
         )
         assert run.err.endswith(f'\n{AGAIN.format("us-west-2")}\n')
-        assert stored_keys(fake) != (NEW_ID, NEW_SECRET)
+        assert_keys_not_stored(fake, (NEW_ID, NEW_SECRET))
         assert read(home, 'config') == self.CONFIG
         assert read(home, 'credentials') == ''
 
@@ -229,10 +233,10 @@ class TestReplace:
         run = configure(fake, capsys, **new_pair())
         assert run.rc == 253
         assert run.err.endswith(f'\n{AGAIN.format("us-west-2")}\n')
-        assert stored_keys(fake) != (NEW_ID, NEW_SECRET)
+        assert_keys_not_stored(fake, (NEW_ID, NEW_SECRET))
         run = configure(fake, capsys, **new_pair(region='eu-west-1'))
         assert run.rc == 0
-        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert_keys_stored(fake, (NEW_ID, NEW_SECRET))
 
     def test_the_same_keys_after_approval_replace_them(
         self, fake, home, capsys
@@ -241,7 +245,7 @@ class TestReplace:
         fake.approve()
         run = configure(fake, capsys, **new_pair())
         assert (run.rc, run.out) == (0, REPLACED)
-        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert_keys_stored(fake, (NEW_ID, NEW_SECRET))
         assert fake.credential('keys.dev').tags == CLI_TAGS
         assert read(home, 'config') == self.CONFIG
         assert read(home, 'credentials') == ''
@@ -259,7 +263,7 @@ class TestReplace:
         run = configure(fake, capsys, **new_pair())
         assert (run.rc, run.out) == (0, REPLACED)
         assert not fake.approval_requests()
-        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert_keys_stored(fake, (NEW_ID, NEW_SECRET))
         assert fake.credential('keys.dev').tags == CLI_TAGS
         assert read(home, 'config') == self.CONFIG
         assert read(home, 'credentials') == ''
@@ -456,7 +460,7 @@ class TestDaemonSettingToAMissingName:
         write(home, 'config', '[profile dev]\n' + DAEMON_SETTING)
         run = configure(fake, capsys, **new_pair())
         assert (run.rc, run.out) == (0, STORED)
-        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert_keys_stored(fake, (NEW_ID, NEW_SECRET))
         assert fake.credential('keys.dev').tags == CLI_TAGS
         assert read(home, 'config') == '[profile dev]\n' + DAEMON_SETTING
         assert read(home, 'credentials') == ''
@@ -965,7 +969,7 @@ class TestTakenName:
         fake.approve()
         run = configure(fake, capsys, **new_pair())
         assert (run.rc, run.out) == (0, REPLACED)
-        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert_keys_stored(fake, (NEW_ID, NEW_SECRET))
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )

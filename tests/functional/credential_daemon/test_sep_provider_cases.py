@@ -65,6 +65,7 @@ from botocore.credentials import (
 from botocore.exceptions import (
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
+    CredentialDaemonInvalidConfigError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
     CredentialDaemonReauthRequiredError,
@@ -99,11 +100,16 @@ ERRORS = {
     'REAUTH_REQUIRED': CredentialDaemonReauthRequiredError,
     'CREDENTIAL_NOT_FOUND': CredentialDaemonCredentialNotFoundError,
     'REQUEST_REJECTED': CredentialDaemonRequestRejectedError,
-    'INVALID_CONFIG': InvalidConfigError,
+    'INVALID_CONFIG': CredentialDaemonInvalidConfigError,
 }
-# Errors that carry the credential daemon's code, as in the SEP's Errors
-# table. A request-rejected error keeps the daemon's own code.
-CODES = {'REAUTH_REQUIRED', 'CREDENTIAL_NOT_FOUND', 'UNSUPPORTED_MATERIAL'}
+# Errors that carry the SEP's code, as in its Errors table. A
+# request-rejected error keeps the daemon's own code.
+CODES = {
+    'REAUTH_REQUIRED',
+    'CREDENTIAL_NOT_FOUND',
+    'UNSUPPORTED_MATERIAL',
+    'INVALID_CONFIG',
+}
 PLATFORMS = {'linux': 'linux', 'macos': 'darwin'}
 # What the CLI may send after a failed credential/get, for its advice.
 ADVICE_METHODS = {'credential/list'}
@@ -598,7 +604,17 @@ def _check_requests(case, setup):
     ]
     sent = [(r['method'], r.get('params')) for r in requests]
     assert sent[: len(expected)] == expected
-    assert {method for method, _ in sent[len(expected) :]} <= ADVICE_METHODS
+    _check_advice_requests(case, expected, sent[len(expected) :])
+
+
+def _check_advice_requests(case, expected, extra):
+    # At most one credential/list, and only after a credential/get the
+    # case answers with an error.
+    assert {method for method, _ in extra} <= ADVICE_METHODS
+    assert len(extra) <= 1
+    if extra:
+        assert case['outcome']['result'] == 'error'
+        assert expected and expected[-1][0] == 'credential/get'
 
 
 def _check_dialed(outcome, setup):
@@ -611,6 +627,33 @@ def _check_dialed(outcome, setup):
     else:
         # A stale or missing target: nothing else was dialed.
         assert dialed == []
+
+
+GET = ('credential/get', {'credential': 'dev'})
+LIST = ('credential/list', None)
+
+
+@pytest.mark.parametrize(
+    'result, expected, extra, accepted',
+    [
+        ('error', [GET], [], True),
+        ('error', [GET], [LIST], True),
+        ('error', [GET], [LIST, LIST], False),
+        ('credentials', [GET], [LIST], False),
+        ('error', [GET], [GET], False),
+        ('error', [], [LIST], False),
+        ('error', [LIST], [LIST], False),
+    ],
+)
+def test_the_runner_accepts_at_most_one_credential_list(
+    result, expected, extra, accepted
+):
+    case = {'outcome': {'result': result}}
+    if accepted:
+        _check_advice_requests(case, expected, extra)
+    else:
+        with pytest.raises(AssertionError):
+            _check_advice_requests(case, expected, extra)
 
 
 def test_the_copy_has_the_seps_60_cases():

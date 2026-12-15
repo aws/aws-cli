@@ -3477,8 +3477,8 @@ class CredentialDaemonProvider(CredentialProvider):
     """
 
     METHOD = 'credential-daemon'
-    # As in LoginProvider: no credentials object holds the error cache until
-    # the first fetch succeeds, so a non-recoverable error is cached here.
+    # No credentials object holds the error cache until the first fetch
+    # succeeds, so a non-recoverable error is cached here, config errors too.
     _cached_load_error = None
     _cached_load_error_expires_at = None
 
@@ -3500,9 +3500,19 @@ class CredentialDaemonProvider(CredentialProvider):
         self._credentials_file_that_sets_name = credentials_file_that_sets_name
 
     def load(self):
+        if (
+            self._cached_load_error is not None
+            and _local_now() < self._cached_load_error_expires_at
+        ):
+            raise self._cached_load_error
         profiles = self._load_config().get('profiles', {})
         profile = profiles.get(self._profile_name, {})
-        name = get_credential_daemon_name(self._profile_name, profile)
+        try:
+            name = get_credential_daemon_name(self._profile_name, profile)
+        except InvalidConfigError as e:
+            if isinstance(e, RefreshNonRecoverableError):
+                self._cache_load_error(e)
+            raise
         if name is None:
             return None
         account_id = None
@@ -3552,11 +3562,6 @@ class CredentialDaemonProvider(CredentialProvider):
                 self._credentials_file_that_sets_name
             ),
         )
-        if (
-            self._cached_load_error is not None
-            and _local_now() < self._cached_load_error_expires_at
-        ):
-            raise self._cached_load_error
         try:
             metadata = fetcher.fetch_credentials()
         except CredentialDaemonError as e:

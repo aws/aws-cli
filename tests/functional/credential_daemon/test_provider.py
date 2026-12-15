@@ -23,6 +23,7 @@ if not hasattr(socket, 'AF_UNIX'):
     )
 
 import botocore.credentials
+import botocore.endpoint
 import botocore.session
 from botocore.context import get_context, start_as_current_context
 from botocore.credential_daemon import trust
@@ -48,6 +49,7 @@ from botocore.exceptions import (
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonCredentialUnusableError,
     CredentialDaemonError,
+    CredentialDaemonInvalidConfigError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
     CredentialDaemonProviderUnavailableError,
@@ -58,6 +60,7 @@ from botocore.exceptions import (
     CredentialDaemonUnsupportedPlatformError,
     CredentialDaemonUntrustedSocketError,
     InvalidConfigError,
+    RefreshNonRecoverableError,
 )
 from botocore.stub import ANY
 
@@ -277,6 +280,25 @@ class TestPrecedence:
         assert cli_session(profile='dev').get_credentials().method == (
             'credential-daemon'
         )
+
+    @pytest.mark.parametrize('in_file', ['config', 'credentials'])
+    def test_the_old_daemon_credential_key_is_ignored(
+        self, fake, aws_dir, in_file
+    ):
+        # Renamed to credential_daemon with no alias.
+        fake.seed('dev')
+        profile = (
+            'daemon_credential = dev\n'
+            'aws_access_key_id = AKIDFILE\n'
+            'aws_secret_access_key = secret\n'
+        )
+        if in_file == 'config':
+            write_config(aws_dir, '[profile dev]\n' + profile)
+        else:
+            write_config(aws_dir, '', credentials='[dev]\n' + profile)
+        credentials = cli_session(profile='dev').get_credentials()
+        assert credentials.access_key == 'AKIDFILE'
+        assert fake.calls == []
 
     def test_credential_daemon_in_the_credentials_file_is_used(
         self, fake, aws_dir
@@ -2788,6 +2810,35 @@ class TestRefresh:
         assert provider.load().access_key == 'AKID'
         assert client.get_credentials.call_count == 2
 
+    @pytest.mark.parametrize(
+        'profile',
+        [
+            {'credential_daemon': 'me@corp'},
+            {'credential_daemon': 'dev', 'role_arn': 'arn:aws:iam::1:role/A'},
+        ],
+    )
+    def test_an_invalid_config_error_is_non_recoverable_and_cached(
+        self, profile
+    ):
+        load_config = mock.Mock(return_value={'profiles': {'dev': profile}})
+        client = self.client(self.START + timedelta(hours=1))
+        provider = CredentialDaemonProvider(
+            load_config=load_config,
+            profile_name='dev',
+            credential_daemon_client=client,
+        )
+        for _ in range(2):
+            with pytest.raises(CredentialDaemonInvalidConfigError) as e:
+                provider.load()
+        assert e.value.code == 'INVALID_CONFIG'
+        assert isinstance(e.value, RefreshNonRecoverableError)
+        assert load_config.call_count == 1
+        # Once the cache ends, the fixed profile is read again.
+        self.now += timedelta(seconds=5)
+        load_config.return_value = self.PROFILE
+        assert provider.load().access_key == 'AKID'
+        assert client.get_credentials.call_count == 1
+
     def test_a_recoverable_first_fetch_error_isnt_cached(self):
         client = mock.Mock()
         client.get_credentials.side_effect = CredentialDaemonNotRunningError(
@@ -2960,6 +3011,20 @@ class TestCommands(BaseAWSCommandParamsTest):
         self.fake.fail_next('credential/get', 'PROVIDER_UNAVAILABLE')
         self.run_cmd('sts get-caller-identity --profile dev', expected_rc=255)
         self.assertEqual(credential_gets(self.fake), [{'credential': 'dev'}])
+
+    def test_not_running_fails_the_command_and_sends_no_request(self):
+        # The SEP: with no other credentials, a command fails with the
+        # provider's error and sends nothing, signed or unsigned.
+        del self.environ['AWS_ACCESS_KEY_ID']
+        del self.environ['AWS_SECRET_ACCESS_KEY']
+        socket_path = self.fake.socket_path
+        self.fake.stop()
+        _, stderr, _ = self.run_cmd(
+            'sts get-caller-identity --profile dev', expected_rc=255
+        )
+        self.assertIn(f"isn't running: can't connect to {socket_path}", stderr)
+        self.assertIn(START_HINT, stderr)
+        self.assertFalse(botocore.endpoint.Endpoint.make_request.called)
 
     def test_debug_output_of_a_reply_that_isnt_json_has_no_secret(self):
         # The decode error holds the whole reply line, with its secrets.

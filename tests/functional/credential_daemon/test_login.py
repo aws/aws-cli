@@ -1400,6 +1400,23 @@ class TestIdentityChange:
         assert fake.credential(BOB_NAME).status == 'active'
         assert 'credential/logout' not in [m for m, _ in fake.calls]
 
+    def test_failed_sign_out_doesnt_name_a_setting_tools_skip(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # Tools never read ops's credential_daemon, so ops isn't named.
+        with open(aws_dir / 'config', 'a') as f:
+            f.write(
+                f'[profile ops]\nsso_session = acme\n'
+                f'credential_daemon = {BOB_NAME}\n'
+                '[sso-session acme]\nsso_start_url = https://acme\n'
+                'sso_region = us-east-1\n'
+            )
+        fake.fail_next('credential/logout', 'INTERNAL')
+        _, _, rc = login(fake, replace=False, return_rc=True)
+        assert rc == 1
+        err = capsys.readouterr().err
+        assert f"still in the credential daemon as '{BOB_NAME}': " in err
+
     def test_failed_sign_out_after_no_exits_1(
         self, fake, aws_dir, browser, capsys
     ):
@@ -3442,6 +3459,29 @@ class TestMovingBack:
             'in the credential daemon, because \'ci2\' still uses it.'
         ) in out
         assert 'session out' not in out
+
+    @pytest.mark.parametrize(
+        'skipped',
+        ['sso_session = acme\n', 'role_arn = arn:aws:iam::1:role/x\n'],
+        ids=['sso-without-role', 'role-arn'],
+    )
+    def test_a_setting_tools_skip_doesnt_keep_it(
+        self, fake, aws_dir, capsys, skipped
+    ):
+        # Tools never read ci2's credential_daemon: it doesn't use ci,
+        # which is signed out.
+        self.write_keys_profile(fake, aws_dir)
+        fake.credential('ci').kind = KIND_LOGIN
+        with open(aws_dir / 'config', 'a') as f:
+            f.write(
+                f'[profile ci2]\n{skipped}credential_daemon = ci\n'
+                '[sso-session acme]\nsso_start_url = https://acme\n'
+                'sso_region = us-east-1\n'
+            )
+        self.login_ci_as_old_session(fake, replace=True)
+        assert fake.credential('ci').status == NO_SESSION
+        assert 'credential/logout' in [m for m, _ in fake.calls]
+        assert 'still uses it' not in capsys.readouterr().out
 
     def test_leftover_keys_are_refused_when_moving_back(self, fake, aws_dir):
         # On files the keys would win over login_session.

@@ -92,7 +92,6 @@ from awscli.customizations.credential_daemon.notices import (
     warn_copy_left_on_unsupported_platform,
 )
 from awscli.customizations.credential_daemon.results import ClearOutcome
-from awscli.customizations.credential_daemon.sessions import profiles_naming
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
     raise_if_refused,
@@ -108,6 +107,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     ShadowedWriteError,
     credential_daemon_name,
     profile_or_default,
+    profiles_naming_in_use,
     read_target,
     refuse_shadowed_write,
 )
@@ -200,7 +200,9 @@ class TypedKeys(CredentialDaemonCommandSupport):
         ``may_ask`` is whether the storage question may be asked."""
         names = profile_keys.CredentialNames(
             store.rows,
-            lambda name: profiles_naming(self._session, name, profile_name),
+            lambda name: profiles_naming_in_use(
+                self._session.full_config, name, exclude={profile_name}
+            ),
         )
         facts = profile_keys.read(self._session, profile_name, names)
         choice = None
@@ -370,7 +372,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
     def _move_to_files(self, facts, name, moved=None):
         # The keys are in the files and credential_daemon is gone, so the
         # move stands whatever happens to the old copy. It's removed only
-        # if it's the CLI's keys and no other profile names it; anything
+        # if it's the CLI's keys and no other profile uses it; anything
         # left says so, and a copy that should have gone but didn't exits
         # 1.
         credentials_file = facts.files[profile_keys.CREDENTIALS_FILE]

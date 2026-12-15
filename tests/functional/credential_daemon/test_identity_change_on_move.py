@@ -907,6 +907,36 @@ class TestDifferentIdentityOnSignIn:
             )
         ]
 
+    @pytest.mark.parametrize(
+        'skipped',
+        ['sso_session = acme', 'role_arn = arn:aws:iam::1:role/x'],
+        ids=['sso-without-role', 'role-arn'],
+    )
+    def test_shared_with_no_row_skips_a_setting_tools_dont_read(
+        self, fake, aws_dir, browser, skipped
+    ):
+        # Tools never read ci's credential_daemon, so ci isn't named.
+        self.setup_no_row(
+            fake,
+            aws_dir,
+            extra=f"""
+            [profile ci]
+            {skipped}
+            credential_daemon = work
+            [sso-session acme]
+            sso_start_url = https://acme
+            sso_region = us-east-1
+            """,
+        )
+        ask = login(fake, replace=False)
+        assert ask.call_args_list == [
+            mock.call(
+                f'\nCredential \'work\' is also used by \'alias\'. Sign in '
+                f'as {OTHER_DEV} for both? [y/N] ',
+                default=False,
+            )
+        ]
+
     def test_shared_with_no_row_interrupted_question_signs_it_out(
         self, fake, aws_dir, browser
     ):

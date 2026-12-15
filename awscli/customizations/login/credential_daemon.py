@@ -79,7 +79,6 @@ from awscli.customizations.credential_daemon.results import ClearOutcome
 from awscli.customizations.credential_daemon.sessions import (
     is_credential_daemon_workaround,
     leftover_credential_process,
-    profiles_naming,
     profiles_using_session_file,
     warn_leftover_credential_process,
 )
@@ -88,6 +87,7 @@ from awscli.customizations.credential_daemon.storage.presence import (
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     expanded_path,
+    profiles_naming_in_use,
 )
 from awscli.customizations.credential_daemon.storage.values import Storage
 from awscli.customizations.exceptions import ConfigurationError
@@ -610,7 +610,9 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         # Only a credential signed in as this identity before the sign-in
         # is in use. A profile that names a signed-out one isn't using it,
         # so a no signs the new session out again.
-        others = profiles_naming(self._session, name, profile_name)
+        others = profiles_naming_in_use(
+            self._session.full_config, name, exclude={profile_name}
+        )
         before = find_credential_row(rows, name)
         # The credential daemon names it after the account and role that
         # sign in, and saves another one over it only with approval, so a
@@ -666,7 +668,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         """Sign in to a credential named in the profile that aws login
         didn't name, such as one made with creds (stored names win).
 
-        Profiles that name it share it, and a sign-in replaces it in place
+        Profiles that use it share it, and a sign-in replaces it in place
         for all of them. Returns a ``_Bootstrapped``.
         """
         # Access keys were refused in sign_in. Whatever else the credential
@@ -683,7 +685,9 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             row.signed_in
             or row.status in (Status.EXPIRED, Status.SIGN_IN_REQUIRED)
         )
-        others = profiles_naming(self._session, name, profile_name)
+        others = profiles_naming_in_use(
+            self._session.full_config, name, exclude={profile_name}
+        )
         result = self._bootstrap(profile_name, provider, name=name)
         # The bootstrap kept the credential's tags; add the CLI's.
         mark_created_by_cli(client, name)
@@ -757,7 +761,7 @@ _Bootstrapped = namedtuple(
 )
 _Bootstrapped.__doc__ = """A credential daemon sign-in the profile doesn't
 point at yet: the credential's ``name``, the bootstrap ``result``, the
-``others`` profiles that name it, and what's ``pending`` (``_ByIdentity``
+``others`` profiles that use it, and what's ``pending`` (``_ByIdentity``
 or ``_ToStoredName``)."""
 
 
@@ -937,9 +941,11 @@ class DaemonLeave(Leaving, CredentialDaemonCommandSupport):
 
     def _clear_from_credential_daemon(self, profile_name, name):
         cache_dir = display_path(get_login_token_cache_directory())
-        # Clearing a credential another profile names would sign that
+        # Clearing a credential another profile uses would sign that
         # profile out.
-        users = profiles_naming(self._session, name, profile_name)
+        users = profiles_naming_in_use(
+            self._session.full_config, name, exclude={profile_name}
+        )
         if users:
             uni_print(
                 f'Signed in to profile \'{profile_name}\' with a session '

@@ -810,7 +810,10 @@ class TestConnecting:
                 aws_login(), name='dev'
             )
         open_.assert_called_once_with(
-            '/x', CONNECT_TIMEOUT, checks=SocketChecks.FULL
+            '/x',
+            CONNECT_TIMEOUT,
+            checks=SocketChecks.FULL,
+            accept_unsigned_build=None,
         )
         assert connection.call.call_args.args[4] == SIGN_IN_TIMEOUT == 330
 
@@ -828,7 +831,10 @@ class TestConnecting:
         ) as open_:
             CredentialDaemonClient(socket_path='/x').logout('dev')
         open_.assert_called_once_with(
-            '/x', CONNECT_TIMEOUT, checks=SocketChecks.FULL
+            '/x',
+            CONNECT_TIMEOUT,
+            checks=SocketChecks.FULL,
+            accept_unsigned_build=None,
         )
         assert connection.call.call_args.args[4] == LOGOUT_TIMEOUT == 75
 

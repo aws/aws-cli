@@ -55,7 +55,9 @@ class CredentialDaemonClient:
     ``checks`` picks the level (``SocketChecks``): ``FULL``, the default,
     for commands that send secrets or start sign-ins, runs every check;
     ``PEER``, for the credential provider's credential/get, runs all but
-    the code signature check.
+    the code signature check. With ``accept_unsigned_build``, a function,
+    ``FULL`` on macOS accepts an unsigned build at the system socket and
+    calls it, and refuses every other socket.
     """
 
     def __init__(
@@ -65,8 +67,10 @@ class CredentialDaemonClient:
         timeout=DEFAULT_TIMEOUT,
         connect_timeout=CONNECT_TIMEOUT,
         checks=SocketChecks.FULL,
+        accept_unsigned_build=None,
     ):
         self._socket_path = socket_path
+        self._accept_unsigned_build = accept_unsigned_build
         self._pin_socket = pin_socket
         self._checks = SocketChecks(checks)
         # The path this thread's last call dialed, for error messages.
@@ -127,6 +131,7 @@ class CredentialDaemonClient:
             path,
             min(self._connect_timeout, call_timeout),
             checks=self._checks,
+            accept_unsigned_build=self._accept_unsigned_build,
         ) as connection:
             return connection.call(
                 method,
@@ -149,6 +154,7 @@ class CredentialDaemonClient:
             path,
             min(self._connect_timeout, self._timeout),
             checks=self._checks,
+            accept_unsigned_build=self._accept_unsigned_build,
         ).close()
 
     def _resolve_socket_path(self):

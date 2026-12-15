@@ -30,9 +30,10 @@ def test_client_is_made_once_and_shared():
     with mock.patch(
         'awscli.customizations.credential_daemon.command.command_client'
     ) as make:
-        support = CredentialDaemonCommandSupport(mock.Mock())
+        session = mock.Mock()
+        support = CredentialDaemonCommandSupport(session)
         assert support.client() is support.client()
-    make.assert_called_once_with()
+    make.assert_called_once_with(session)
 
 
 def test_client_passed_in_is_used():

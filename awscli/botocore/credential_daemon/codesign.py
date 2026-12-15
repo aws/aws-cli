@@ -4,6 +4,7 @@
 credential daemon."""
 
 import logging
+import struct
 import sys
 
 from botocore.credential_daemon.discovery import (
@@ -64,7 +65,9 @@ def checks_code_signature():
     return sys.platform == 'darwin'
 
 
-def check_code_signature(sock, path, given=None):
+def check_code_signature(
+    sock, path, given=None, system_socket=False, accept_unsigned=False
+):
     """Check that the process serving ``sock`` is the signed credential
     daemon, on macOS.
 
@@ -79,6 +82,10 @@ def check_code_signature(sock, path, given=None):
     ``CredentialDaemonUntrustedSocketError``. ``path`` is the resolved
     path and ``given`` the one before links were resolved, for the message
     (see ``shown_socket``).
+
+    At the macOS ``system_socket``, a peer that isn't the signed release
+    must be the system service (``_check_system_service``); with
+    ``accept_unsigned`` it's then accepted, and this returns True.
     """
     shown = shown_socket(path if given is None else given, path)
     try:
@@ -101,18 +108,64 @@ def check_code_signature(sock, path, given=None):
             'the signature of the process serving it couldn\'t be checked: '
             f'{strip_control_characters(str(e)) or type(e).__name__}',
         ) from e
+    if status in _NOT_THE_SIGNED_DAEMON and system_socket:
+        # The same token, so both checks are about one process.
+        _check_system_service(token, shown)
+        if accept_unsigned:
+            return True
     if status in _NOT_THE_SIGNED_DAEMON:
         raise _untrusted(
             shown,
             'the process serving it isn\'t the signed credential daemon '
             f'(OSStatus {status})',
-            situation=SocketSituation.UNSIGNED_DAEMON,
+            situation=(
+                SocketSituation.UNSIGNED_SYSTEM_DAEMON
+                if system_socket
+                else SocketSituation.UNSIGNED_DAEMON
+            ),
         )
     if status != 0:
         raise _untrusted(
             shown,
             'the signature of the process serving it couldn\'t be checked '
             f'(OSStatus {status})',
+        )
+    return False
+
+
+# The account credsd's system LaunchDaemon runs as.
+_CREDSD_ACCOUNT = 'credsd'
+
+
+def _system_service_uids():
+    import pwd  # macOS only; there's no pwd on Windows.
+
+    uids = {0}
+    try:
+        uids.add(pwd.getpwnam(_CREDSD_ACCOUNT).pw_uid)
+    except KeyError:
+        pass
+    return uids
+
+
+def _check_system_service(token, shown):
+    # launchd binds sockets for user LaunchAgents too, so the peer must run
+    # as root or credsd, really (ruid) and effectively, and not be launchd.
+    words = struct.unpack('=8I', token)
+    euid, ruid, pid = words[1], words[3], words[5]
+    if pid == 1:
+        raise _untrusted(
+            shown,
+            'launchd still holds it, so the process serving it can\'t be '
+            'checked yet. Run the command again',
+        )
+    allowed = _system_service_uids()
+    if euid not in allowed or ruid not in allowed:
+        uid = ruid if euid in allowed else euid
+        raise _untrusted(
+            shown,
+            f'the process serving it runs as uid {uid}, not as root or the '
+            f'{_CREDSD_ACCOUNT} account',
         )
 
 

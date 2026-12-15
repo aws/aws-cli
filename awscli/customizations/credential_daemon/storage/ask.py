@@ -102,7 +102,9 @@ class CredentialStorage:
         self._environ = environ
         self._is_tty = is_tty
         self._ask = ask
-        self._availability = DaemonAvailability(credential_daemon_client)
+        self._availability = DaemonAvailability(
+            session, credential_daemon_client
+        )
         self._sso_without_role_printed = False
 
     def decision_for(

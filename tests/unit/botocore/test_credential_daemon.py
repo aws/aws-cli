@@ -71,6 +71,7 @@ from awscli.customizations.credential_daemon.messages import (
     START_HINT,
     cli_advice_added,
     start_hint,
+    unsigned_system_daemon_message,
 )
 from awscli.customizations.credential_daemon.model import (
     CredentialRow,
@@ -2534,7 +2535,8 @@ SIGNED_RELEASE_REQUIREMENT = (
     'certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and '
     'certificate leaf[subject.OU] = "94KV3E626L"'
 )
-TOKEN = bytes(range(32))
+# root's process (euid word 1, ruid word 3), pid 4242 (word 5).
+TOKEN = struct.pack('=8I', 7, 0, 8, 0, 9, 4242, 10, 11)
 
 
 def test_code_requirement_is_the_signed_releases():
@@ -2891,6 +2893,9 @@ class TestCodeSignatureCheck:
         system = {fake.socket_path}
         with (
             mock.patch(f'{CD}.trust.system_socket_paths', return_value=system),
+            mock.patch(
+                f'{CD}.transport.system_socket_paths', return_value=system
+            ),
             macos_system_rule(),
             _owned_by(
                 {fake.socket_path: 0, os.path.dirname(fake.socket_path): 0}
@@ -2920,20 +2925,13 @@ class TestCodeSignatureCheck:
         self, fake, as_macos, at_system_socket
     ):
         # A daemon built from source and installed as a system service
-        # isn't signed: it's refused like an unsigned per-user daemon,
-        # with the same message and hint.
+        # isn't signed: it's refused, and told how to accept it anyway.
         with self.frameworks(FakeFrameworks(validity=-67062)):
             with pytest.raises(CredentialDaemonUntrustedSocketError) as e:
                 self.store(fake)
         assert fake.calls == []
         assert e.value.code == 'UNTRUSTED_SOCKET'
-        assert str(e.value) == (
-            'The credential daemon socket '
-            f'{fake.socket_path} isn\'t trusted, so nothing was sent to it: '
-            'the process serving it isn\'t the signed credential daemon '
-            '(OSStatus -67062). Install the signed release with "aws '
-            'configure credential-daemon install".'
-        )
+        assert str(e.value) == unsigned_system_daemon_message()
 
     def test_signed_daemon_at_the_system_socket_gets_the_request(
         self, fake, as_macos, at_system_socket

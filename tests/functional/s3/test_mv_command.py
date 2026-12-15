@@ -34,6 +34,35 @@ class TestMvCommand(BaseS3TransferCommandTest):
         stderr = self.run_cmd(cmdline, expected_rc=255)[1]
         self.assertIn('Cannot mv a file onto itself', stderr)
 
+    def test_cant_mv_prefix_onto_itself_with_trailing_slash(self):
+        cmdline = '%s s3://bucket/prefix s3://bucket/prefix/ --recursive' % (
+            self.prefix
+        )
+        stderr = self.run_cmd(cmdline, expected_rc=255)[1]
+        self.assertIn('Cannot mv a file onto itself', stderr)
+
+    def test_cant_mv_prefix_with_trailing_slash_onto_itself(self):
+        cmdline = '%s s3://bucket/prefix/ s3://bucket/prefix --recursive' % (
+            self.prefix
+        )
+        stderr = self.run_cmd(cmdline, expected_rc=255)[1]
+        self.assertIn('Cannot mv a file onto itself', stderr)
+
+    def test_can_mv_prefix_with_trailing_slash_without_recursive(self):
+        # Without --recursive, a dest ending in '/' is a directory, so
+        # s3://bucket/prefix moves to s3://bucket/prefix/prefix.
+        self.parsed_responses = [
+            self.head_object_response(),
+            self.copy_object_response(),
+            self.delete_object_response(),
+        ]
+        cmdline = '%s s3://bucket/prefix s3://bucket/prefix/' % self.prefix
+        self.run_cmd(cmdline, expected_rc=0)
+        self.assertEqual(self.operations_called[1][0].name, 'CopyObject')
+        self.assertEqual(
+            self.operations_called[1][1]['Key'], 'prefix/prefix'
+        )
+
     def test_website_redirect_ignore_paramfile(self):
         full_path = self.files.create_file('foo.txt', 'mycontent')
         cmdline = '%s %s s3://bucket/key.txt --website-redirect %s' % \

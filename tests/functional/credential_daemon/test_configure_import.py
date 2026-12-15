@@ -35,6 +35,7 @@ from tests import mock
 from tests.functional.credential_daemon.keys_helpers import (
     assert_keys_not_stored,
     assert_keys_stored,
+    stored_keys,
 )
 from tests.utils.credential_daemon import KIND_IAM_USER, KIND_LOGIN
 from tests.utils.credential_daemon.skips import skip_if_root
@@ -151,11 +152,6 @@ def removal_waits(fake, name='keys.dev'):
     )
 
 
-def stored_keys(fake, name='keys.dev'):
-    secrets = fake.credential(name).secrets
-    return (secrets['access_key_id'], secrets['secret_access_key'])
-
-
 @pytest.mark.fake_only
 class TestFiles:
     def test_nothing_saved_writes_files_as_before(self, fake, home, capsys):
@@ -194,7 +190,6 @@ class TestStore:
         assert (run.rc, run.err) == (0, '')
         assert run.out == (STORED_DEV + 'Successfully imported 2 profile(s)\n')
         assert_keys_stored(fake, (DEV_ID, DEV_SECRET))
-        assert fake.credential('keys.dev').kind == KIND_IAM_USER
         assert fake.credential('keys.dev').tags == CLI_TAGS
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING

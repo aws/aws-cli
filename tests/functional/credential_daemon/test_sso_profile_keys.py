@@ -234,9 +234,10 @@ class TestKeysForAnSsoProfile:
         capsys.readouterr()
         rc = configure(fake, mock.Mock(side_effect=AssertionError('asked')))
         assert rc == 253
+        # credsd names an overwrite or an identity change here, depending
+        # on how the target seeded the old keys.
         assert (
-            "approval required: replace existing credential 'keys.dev' with a "
-            'new iam-user'
+            "approval required: replace existing credential 'keys.dev'"
         ) in capsys.readouterr().err
         assert read(home, 'credentials') == ''
         assert read(home, 'config') == profile + ACME

@@ -10,7 +10,7 @@ import tempfile
 
 from awscli.botocore.awsrequest import AWSRequest
 from awscli.botocore.httpsession import URLLib3Session
-from awscli.botocore.utils import ensure_boolean
+from awscli.botocore.utils import ensure_boolean, get_environ_proxies
 from awscli.clidriver import (
     INSTALL_FILENAME,
     get_distribution_source,
@@ -127,6 +127,7 @@ class BaseUpdateCommand(BasicCommand):
 
     _no_color = False
     _skip_verification = False
+    _http_session = None
 
     def __init__(
         self, session, source=None, install_metadata=None, downloader=None
@@ -171,10 +172,26 @@ class BaseUpdateCommand(BasicCommand):
                 )
             )
         )
+        self._http_session = self._create_http_session(parsed_globals)
         self._do_update()
         if not hint_disabled():
             uni_print(HINT_TEXT)
         return 0
+
+    def _create_http_session(self, parsed_globals):
+        # Verify TLS the way AWS service calls do: --no-verify-ssl or
+        # --ca-bundle first, then the ca_bundle setting (config file or
+        # AWS_CA_BUNDLE), else the bundled CA certificates. Proxies come from
+        # the environment, as they do for service calls.
+        verify = getattr(parsed_globals, 'verify_ssl', None)
+        if verify is None:
+            verify = self._session.get_config_variable('ca_bundle')
+        if verify is None:
+            verify = True
+        return URLLib3Session(
+            verify=verify,
+            proxies=get_environ_proxies(_DOWNLOAD_BASE_URL),
+        )
 
     def _warn_skipping_verification(self):
         uni_print(
@@ -212,7 +229,9 @@ class UnixUpdateCommand(BaseUpdateCommand):
             self._assert_elevated()
         with tempfile.TemporaryDirectory() as tmp:
             script_path = os.path.join(tmp, 'install.sh')
-            self._download(self.SCRIPT_URL, script_path)
+            self._download(
+                self.SCRIPT_URL, script_path, session=self._http_session
+            )
             self._verify_script(script_path, tmp)
             env = os.environ.copy()
             env['AWS_CLI_DISTRIBUTION_SOURCE_OVERRIDE'] = 'update-exe'
@@ -265,7 +284,9 @@ class UnixUpdateCommand(BaseUpdateCommand):
                 'without verification (not recommended).'
             )
         sig_path = script_path + '.sig'
-        self._download(self.SCRIPT_URL + '.sig', sig_path)
+        self._download(
+            self.SCRIPT_URL + '.sig', sig_path, session=self._http_session
+        )
         gpghome = os.path.join(tmp, 'gpghome')
         os.makedirs(gpghome, mode=0o700, exist_ok=True)
         keyfile = os.path.join(tmp, 'aws-cli.key')
@@ -341,7 +362,9 @@ class WindowsUpdateCommand(BaseUpdateCommand):
         system_dir = self._get_system_directory()
         tmp = tempfile.mkdtemp()
         script_path = os.path.join(tmp, 'install.ps1')
-        self._download(self.SCRIPT_URL, script_path)
+        self._download(
+            self.SCRIPT_URL, script_path, session=self._http_session
+        )
 
         wrapper_path = os.path.join(tmp, 'aws-update.cmd')
         ps_exe = self._powershell_path or self._find_powershell(system_dir)

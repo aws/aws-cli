@@ -178,6 +178,7 @@ def configure_import(fake, ask):
 class TestKeysForAnSsoProfile:
     """Keys typed for an SSO profile go to the files."""
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('profile,listed', STATES)
     @pytest.mark.parametrize(
         'command', [configure, configure_set, configure_import]
@@ -253,6 +254,7 @@ class TestMfaLoginOnAnSsoProfile:
         )
         return rc, typed, message
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('profile', [DEV, DEV_ON_FILES])
     def test_a_listed_sign_in_is_refused(
         self, fake, home, capsys, daemon_env, profile

@@ -489,6 +489,7 @@ class TestSsoProfileWithoutRole:
 
 
 class TestSsoProfileWithRole:
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'sso_config, name',
         [
@@ -520,6 +521,7 @@ class TestSsoProfileWithRole:
             "warning: no login session found for profile 'dev'\n"
         )
 
+    @pytest.mark.fake_only
     def test_its_login_session_file_is_signed_out_as_on_files(
         self, fake, tmp_path, capsys
     ):
@@ -544,6 +546,7 @@ class TestSsoProfileWithRole:
             in capsys.readouterr().out
         )
 
+    @pytest.mark.fake_only
     def test_a_failed_list_signs_nothing_out(self, fake, capsys):
         fake.seed('sso.acme', kind=KIND_SSO)
         fake.fail_next('credential/list', 'INTERNAL', 'Busy')

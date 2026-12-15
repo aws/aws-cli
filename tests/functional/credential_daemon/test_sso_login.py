@@ -221,6 +221,7 @@ def seed_acme(fake, tags=None, status=None):
 
 
 class TestFirstSignIn:
+    @pytest.mark.fake_only
     def test_yes_stores_the_session_and_sets_every_daemon_setting(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -276,6 +277,7 @@ class TestFirstSignIn:
         )
         assert url in out
 
+    @pytest.mark.fake_only
     def test_no_signs_in_with_files_and_saves_file(
         self, fake, aws_dir, file_login, capsys
     ):
@@ -343,6 +345,7 @@ class TestLaterSignIns:
         assert read_config(aws_dir).count('credential_daemon = sso.acme') == 2
         assert 'Saved' not in capsys.readouterr().out
 
+    @pytest.mark.fake_only
     def test_signing_in_again_needs_no_approval_and_keeps_the_pair(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -500,6 +503,7 @@ class TestDaemonDown:
             )
         assert str(e.value).endswith('Then try again.')
 
+    @pytest.mark.fake_only
     def test_where_it_doesnt_run_the_session_is_named(
         self, fake, aws_dir, file_login
     ):
@@ -535,6 +539,7 @@ class TestFlows:
             if key in provider
         }
 
+    @pytest.mark.fake_only
     def test_authorization_code_by_default(
         self, fake, config, browser, file_login, capsys
     ):
@@ -545,6 +550,7 @@ class TestFlows:
             capsys.readouterr().out
         )
 
+    @pytest.mark.fake_only
     def test_no_browser_prints_the_url_only(
         self, fake, config, browser, file_login, capsys
     ):
@@ -579,6 +585,7 @@ class TestFlows:
         browser.assert_not_called()
         assert 'credential_daemon' not in read_config(config)
 
+    @pytest.mark.fake_only
     def test_use_device_code_sends_remote(
         self, fake, config, browser, file_login, capsys
     ):
@@ -590,6 +597,7 @@ class TestFlows:
             'https://device.sso.us-east-1.credential-daemon.invalid/'
         )
 
+    @pytest.mark.fake_only
     def test_redirect_port_sends_callback_port(
         self, fake, config, browser, file_login
     ):
@@ -597,6 +605,7 @@ class TestFlows:
         sso_login(fake, args=('--profile', 'dev', '--redirect-port', port))
         assert self.flow(fake) == {'callback_port': int(port)}
 
+    @pytest.mark.fake_only
     def test_device_code_with_a_redirect_port_sends_no_port(
         self, fake, config, browser, file_login
     ):
@@ -612,6 +621,7 @@ class TestFlows:
         )
         assert self.flow(fake) == {'remote': True}
 
+    @pytest.mark.fake_only
     def test_a_port_below_1024_is_refused_before_anything(
         self, fake, config, browser, file_login
     ):
@@ -623,6 +633,7 @@ class TestFlows:
         file_login.assert_not_called()
         assert read_config(config) == before
 
+    @pytest.mark.fake_only
     def test_a_port_below_1024_isnt_asked_about(
         self, fake, aws_dir, file_login
     ):
@@ -724,6 +735,7 @@ class TestFlows:
         # Well under the call timeout; a hung daemon would wait it out.
         assert elapsed < SCRIPTED_CALL_TIMEOUT / 2
 
+    @pytest.mark.fake_only
     def test_no_note_without_a_terminal(
         self, fake, aws_dir, file_login, capsys
     ):
@@ -754,6 +766,7 @@ class TestFlows:
         ask.assert_called_once()
         assert PORT_80_NOTE not in capsys.readouterr().err
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('reason, message', FLOW_FAILURES)
     def test_flow_failures_name_the_device_code_flag(
         self, fake, config, browser, file_login, reason, message
@@ -768,6 +781,7 @@ class TestFlows:
         assert read_config(config) == before
         file_login.assert_not_called()
 
+    @pytest.mark.fake_only
     def test_another_sign_in_failure_is_shown_as_it_came(
         self, fake, config, browser, file_login
     ):
@@ -782,6 +796,7 @@ class TestFlows:
 
 
 class TestVanityStartUrl:
+    @pytest.mark.fake_only
     def test_the_daemon_gets_the_resolved_url_and_region(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -831,6 +846,7 @@ class TestSessionTarget:
 
 
 class TestSessionProfiles:
+    @pytest.mark.fake_only
     def test_a_role_arn_profile_follows_the_session_and_gets_no_daemon_setting(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -852,6 +868,7 @@ class TestSessionProfiles:
             capsys.readouterr().out
         )
 
+    @pytest.mark.fake_only
     def test_a_malformed_pair_gets_no_question_and_no_daemon_setting(
         self, fake, aws_dir, browser, file_login
     ):
@@ -866,6 +883,7 @@ class TestSessionProfiles:
             ACME_PAIRS[0]
         ]
 
+    @pytest.mark.fake_only
     @skip_if_header_ends_at_first_bracket
     def test_a_profile_whose_section_cant_be_written_is_left_out(
         self, fake, aws_dir, browser, file_login
@@ -890,6 +908,7 @@ class TestSessionProfiles:
             ACME_PAIRS[1]
         ]
 
+    @pytest.mark.fake_only
     def test_a_profile_naming_another_credential_keeps_it(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -1005,6 +1024,7 @@ class TestSectionsAsWritten:
             tagged_credential_name(SSO_TAG, 'my s')
         )
 
+    @pytest.mark.fake_only
     @skip_if_header_ends_at_first_bracket
     @pytest.mark.parametrize(
         'args',
@@ -1067,6 +1087,7 @@ class TestEmptyAllowedRoles:
         assert 'account_id' not in provider
         assert read_config(config) == before
 
+    @pytest.mark.fake_only
     def test_a_new_credential_with_one_role(
         self, fake, config, browser, file_login
     ):
@@ -1098,6 +1119,7 @@ class TestEmptyAllowedRoles:
 
 
 class TestAnotherKind:
+    @pytest.mark.fake_only
     def test_a_credential_of_another_kind_is_refused_before_the_browser(
         self, fake, aws_dir, browser, file_login
     ):
@@ -1152,6 +1174,7 @@ class TestLeftoverCredentialProcess:
 
 
 class TestCredentialsFile:
+    @pytest.mark.fake_only
     def test_a_daemon_setting_in_the_credentials_file_is_kept(
         self, fake, aws_dir, browser, file_login
     ):
@@ -1168,6 +1191,7 @@ class TestCredentialsFile:
 
 
 class TestAnotherKindAfterTheQuestion:
+    @pytest.mark.fake_only
     def test_a_yes_over_another_kind_is_refused_and_saves_nothing(
         self, fake, aws_dir, browser, file_login
     ):
@@ -1183,6 +1207,7 @@ class TestAnotherKindAfterTheQuestion:
 
 
 class TestFailedWrite:
+    @pytest.mark.fake_only
     def test_no_write_lines_after_a_failed_write(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -1205,6 +1230,7 @@ class TestFailedWrite:
         assert ' now get' not in captured.out
         assert 'Saved' not in captured.out
 
+    @pytest.mark.fake_only
     def test_a_written_daemon_setting_keeps_the_new_credential(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -1272,6 +1298,7 @@ class TestFailedWrite:
         logout = ('credential/logout', {'credential': 'sso.acme'})
         assert (logout in fake.calls) is signed_out
 
+    @pytest.mark.fake_only
     def test_a_session_already_gone_isnt_said_to_be_left(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -1297,6 +1324,7 @@ class TestAfterTheSessionEnds:
             cli_session(profile=profile).get_credentials()
         return str(e.value)
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('profile', ['dev', 'prod'])
     def test_names_aws_sso_login_for_a_session_it_stored(
         self, fake, aws_dir, browser, file_login, monkeypatch, profile
@@ -1363,6 +1391,7 @@ class TestLegacyGroups:
     def old_login(self, fake, **kwargs):
         return sso_login(fake, args=('--profile', 'old'), **kwargs)
 
+    @pytest.mark.fake_only
     def test_yes_stores_the_group_and_changes_the_other_profile(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -1480,6 +1509,7 @@ class TestLegacyGroups:
         assert rc == 0
         assert 'deamon' not in read_config(aws_dir)
 
+    @pytest.mark.fake_only
     def test_an_invalid_value_on_the_profile_signing_in_is_refused(
         self, fake, aws_dir, browser, file_login
     ):
@@ -1503,6 +1533,7 @@ class TestLegacyGroups:
         assert 'credential_storage' not in config
         assert config.count(f'credential_daemon = {LEGACY_NAME}') == 2
 
+    @pytest.mark.fake_only
     def test_a_profile_that_reads_the_token_keeps_the_group_on_files(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -1551,6 +1582,7 @@ class TestLegacyGroups:
         assert out.count('Changed credential_storage') == 3
         assert "Changed credential_storage for profile 'tok' to file.\n" in out
 
+    @pytest.mark.fake_only
     def test_a_members_answer_in_the_credentials_file_is_refused_first(
         self, fake, aws_dir, browser, file_login
     ):
@@ -1688,6 +1720,7 @@ class TestLegacyGroups:
             fake.calls
         )
 
+    @pytest.mark.fake_only
     def test_a_session_on_the_same_url_is_another_credential(
         self, fake, aws_dir, browser, file_login
     ):
@@ -1753,6 +1786,7 @@ class TestLegacyGroups:
             'credential daemon and deleted its files in '
         ) in capsys.readouterr().out
 
+    @pytest.mark.fake_only
     def test_a_redirect_port_is_ignored_with_the_device_code(
         self, fake, aws_dir, browser, file_login
     ):
@@ -1765,6 +1799,7 @@ class TestLegacyGroups:
         assert provider['remote'] is True
         assert 'callback_port' not in provider
 
+    @pytest.mark.fake_only
     @skip_if_header_ends_at_first_bracket
     def test_a_signer_whose_name_has_a_bracket_uses_files(
         self, fake, aws_dir, browser, file_login
@@ -1801,6 +1836,7 @@ class TestLegacyGroups:
         assert config['old']['credential_daemon'] == LEGACY_NAME
         assert config['old2']['credential_daemon'] == LEGACY_NAME
 
+    @pytest.mark.fake_only
     def test_another_region_needs_the_daemons_approval(
         self, fake, aws_dir, browser, file_login
     ):
@@ -1888,6 +1924,7 @@ def assert_moved_out_for_good(fake, aws_dir, file_login, capsys, reason):
 
 
 class TestScopes:
+    @pytest.mark.fake_only
     def test_a_saved_daemon_signs_in_with_files_and_is_changed(
         self, fake, aws_dir, file_login, capsys
     ):
@@ -1904,6 +1941,7 @@ class TestScopes:
         assert 'credential_daemon' not in config
         assert (SCOPES_NOTE + SCOPES_CHANGED) in capsys.readouterr().out
 
+    @pytest.mark.fake_only
     def test_a_saved_daemon_is_changed_under_the_variable_too(
         self, fake, aws_dir, file_login, capsys
     ):
@@ -1990,6 +2028,7 @@ SCOPES_READER_CHANGED = (
 
 
 class TestTokenReader:
+    @pytest.mark.fake_only
     def test_a_saved_daemon_signs_in_with_files_and_is_changed(
         self, fake, aws_dir, file_login, capsys
     ):
@@ -2005,6 +2044,7 @@ class TestTokenReader:
         out = capsys.readouterr().out
         assert (TOKEN_READER_NOTE + TOKEN_READER_CHANGED) in out
 
+    @pytest.mark.fake_only
     def test_the_variable_saves_nothing(
         self, fake, aws_dir, file_login, capsys
     ):
@@ -2021,6 +2061,7 @@ class TestTokenReader:
         assert TOKEN_READER_NOTE in out
         assert 'Changed' not in out
 
+    @pytest.mark.fake_only
     def test_the_variable_and_a_saved_daemon(
         self, fake, aws_dir, file_login, capsys
     ):
@@ -2034,6 +2075,7 @@ class TestTokenReader:
         out = capsys.readouterr().out
         assert (TOKEN_READER_NOTE + TOKEN_READER_CHANGED) in out
 
+    @pytest.mark.fake_only
     def test_no_answer_isnt_asked(self, fake, aws_dir, file_login, capsys):
         write_config(aws_dir, DEV, CI, ACME)
         before = read_config(aws_dir)
@@ -2068,6 +2110,7 @@ class TestTokenReader:
     ):
         assert_moved_out_for_good(fake, aws_dir, file_login, capsys, None)
 
+    @pytest.mark.fake_only
     def test_signing_in_through_the_reader_with_no_answer_isnt_asked(
         self, fake, aws_dir, file_login, capsys
     ):
@@ -2081,6 +2124,7 @@ class TestTokenReader:
         assert read_config(aws_dir) == before
         assert 'without an account or role' not in capsys.readouterr().err
 
+    @pytest.mark.fake_only
     def test_signing_in_through_the_reader_under_the_variable(
         self, fake, aws_dir, file_login, capsys
     ):
@@ -2316,6 +2360,7 @@ class TestMoveToFiles:
         assert 'credential_daemon' not in read_config(aws_dir)
         assert MOVED_OUT in capsys.readouterr().out
 
+    @pytest.mark.fake_only
     def test_another_kind_of_credential_isnt_signed_out(
         self, fake, aws_dir, file_login, capsys
     ):
@@ -2439,6 +2484,7 @@ class TestMoveToFiles:
 
 
 class TestNoSessionProfiles:
+    @pytest.mark.fake_only
     def test_a_session_no_profile_could_use_isnt_asked(
         self, fake, aws_dir, file_login, capsys
     ):
@@ -2452,6 +2498,7 @@ class TestNoSessionProfiles:
         assert read_config(aws_dir) == before
         assert 'credential daemon' not in capsys.readouterr().out
 
+    @pytest.mark.fake_only
     def test_a_saved_daemon_still_wins(
         self, fake, aws_dir, browser, file_login
     ):
@@ -2875,6 +2922,7 @@ class TestReplaceAnotherCredential:
             tags=CLI_TAGS if tags is None else tags,
         )
 
+    @pytest.mark.fake_only
     def test_the_old_credential_is_signed_out(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -2907,6 +2955,7 @@ class TestReplaceAnotherCredential:
         assert 'credential_daemon = login.dev' not in read_config(aws_dir)
         assert fake.credential('login.dev').status == NO_SESSION
 
+    @pytest.mark.fake_only
     def test_a_no_removes_the_daemon_setting_and_keeps_the_old_credential(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -3003,6 +3052,7 @@ class TestReplaceAnotherCredential:
         assert captured.out.count(REMOVED_DAEMON_SETTING) == 1
         assert 'warning:' not in captured.err
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('how', ['stopped', 'port'])
     def test_not_asked_a_no_keeps_the_daemon_setting(
         self, fake, aws_dir, capsys, how
@@ -3228,6 +3278,7 @@ class TestReplaceAnotherCredential:
         assert 'Signed out' not in captured.out
         assert 'login.dev' not in captured.err
 
+    @pytest.mark.fake_only
     def test_a_failed_sign_out_exits_1_and_names_it(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -3266,6 +3317,7 @@ class TestReplaceAnotherCredential:
         assert rc == 0
         assert fake.credential('login.dev').status == NO_SESSION
 
+    @pytest.mark.fake_only
     def test_a_daemon_setting_in_the_credentials_file_is_refused_first(
         self, fake, aws_dir, browser, file_login
     ):
@@ -3286,6 +3338,7 @@ class TestReplaceAnotherCredential:
         assert read_config(aws_dir) == before
         assert fake.credential('login.dev').status == ACTIVE
 
+    @pytest.mark.fake_only
     def test_an_untagged_credential_left_signed_in_names_no_command(
         self, fake, aws_dir, browser, file_login, capsys
     ):
@@ -3470,6 +3523,7 @@ class TestForcedFilesReplaceAnotherCredential:
         file_login.assert_called_once()
         return ask, rc, seen
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('case', list(FORCED_FILES))
     def test_a_yes_removes_the_daemon_setting(
         self, fake, aws_dir, capsys, case
@@ -3489,6 +3543,7 @@ class TestForcedFilesReplaceAnotherCredential:
         assert captured.out.count(removed) == 1
         assert 'warning:' not in captured.err
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('case', list(FORCED_FILES))
     def test_a_no_keeps_the_daemon_setting(self, fake, aws_dir, capsys, case):
         signer, old = self.seed_case(fake, aws_dir, case)

@@ -10,7 +10,11 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+
+import pytest
+
 from awscli.compat import StringIO
+from awscli.customizations.configure import SubsectionNotFoundError
 from awscli.customizations.configure.get import ConfigureGetCommand
 from awscli.testutils import unittest
 
@@ -204,3 +208,80 @@ class TestConfigureGetCommandSubSections(unittest.TestCase):
 
         self.assertEqual(rc, 1)
         self.assertEqual(stream.getvalue(), '')
+
+
+def _get_command(session):
+    stdout = StringIO()
+    stderr = StringIO()
+    return stdout, stderr, ConfigureGetCommand(session, stdout, stderr)
+
+
+def test_predefined_section_falls_back_to_profile_named_like_the_section():
+    session = FakeSession({})
+    session.full_config = {'profiles': {'plugins': {'foo': 'bar'}}}
+    stdout, _, command = _get_command(session)
+    rc = command(args=['plugins.foo'], parsed_globals=None)
+    assert rc == 0
+    assert stdout.getvalue() == 'bar\n'
+
+
+def test_predefined_section_value_missing_everywhere_returns_1():
+    session = FakeSession({})
+    session.full_config = {'profiles': {}}
+    stdout, _, command = _get_command(session)
+    rc = command(args=['plugins.foo'], parsed_globals=None)
+    assert rc == 1
+    assert stdout.getvalue() == ''
+
+
+def test_dotted_name_uses_the_session_profile_when_not_a_known_profile():
+    session = FakeSession({'profile': 'dev'})
+    session.full_config = {
+        'profiles': {'dev': {'emr': {'instance_profile': 'my_ip'}}}
+    }
+    stdout, _, command = _get_command(session)
+    rc = command(args=['emr.instance_profile'], parsed_globals=None)
+    assert rc == 0
+    assert stdout.getvalue() == 'my_ip\n'
+
+
+def test_missing_subsection_type_raises():
+    session = FakeSession({})
+    session.full_config = {'profiles': {}}
+    _, _, command = _get_command(session)
+    with pytest.raises(SubsectionNotFoundError, match='my-session'):
+        command(
+            args=['--sso-session', 'my-session', 'sso_region'],
+            parsed_globals=None,
+        )
+
+
+def test_missing_subsection_name_raises():
+    session = FakeSession({})
+    session.full_config = {'sso_sessions': {'other': {'sso_region': 'x'}}}
+    _, _, command = _get_command(session)
+    with pytest.raises(SubsectionNotFoundError, match='my-session'):
+        command(
+            args=['--sso-session', 'my-session', 'sso_region'],
+            parsed_globals=None,
+        )
+
+
+@pytest.mark.parametrize(
+    'varname, section',
+    [
+        ('s3.endpoint_url', {'s3': 'not-a-dict'}),
+        ('s3.max.depth', {'s3': {'max': {'depth': '1'}}}),
+    ],
+)
+def test_subsection_nested_lookup_without_a_two_part_dict_returns_1(
+    varname, section
+):
+    session = FakeSession({})
+    session.full_config = {'services': {'my-services': section}}
+    stdout, _, command = _get_command(session)
+    rc = command(
+        args=['--services', 'my-services', varname], parsed_globals=None
+    )
+    assert rc == 1
+    assert stdout.getvalue() == ''

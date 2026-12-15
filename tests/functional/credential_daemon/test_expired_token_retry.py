@@ -22,6 +22,7 @@ def no_aws_endpoints(monkeypatch):
     monkeypatch.setenv('AWS_ENDPOINT_URL_SSO_OIDC', 'https://oidc.invalid')
 
 
+@pytest.mark.fake_only
 @pytest.mark.parametrize(
     'fake', [{'credential_lifetime': 3600}], indirect=True
 )

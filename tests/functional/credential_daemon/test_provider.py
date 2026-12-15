@@ -3040,6 +3040,7 @@ class TestRefresh:
         ):
             credentials.get_frozen_credentials()
 
+    @pytest.mark.fake_only
     @ONE_HOUR
     @pytest.mark.parametrize('window', sorted(WINDOWS))
     def test_a_refresh_from_an_untrusted_socket_keeps_the_credentials(

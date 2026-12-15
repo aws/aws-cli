@@ -91,29 +91,13 @@ def profiles_using_session_file(session, session_id, profile_name):
     they share its aws login session file.
 
     A profile in the credential daemon counts too: an older CLI ignores
-    its credential_daemon and still reads the file. Like
-    ``profiles_naming``, this sees only the config file the CLI loaded.
+    its credential_daemon and still reads the file. Accepted limit: this
+    sees only the config file the CLI loaded.
     """
     return sorted(
         other
         for other, config in session.full_config.get('profiles', {}).items()
         if other != profile_name and config.get('login_session') == session_id
-    )
-
-
-def profiles_naming(session, name, profile_name):
-    """The other profiles whose ``credential_daemon`` is ``name``, sorted.
-
-    Accepted limit: this sees only the config file the CLI loaded. A
-    profile in another config file (``AWS_CONFIG_FILE``) that names the
-    same credential isn't seen or named in the question, and switches
-    identity with the profiles that are; nor does it keep the credential
-    on a move of keys back to files.
-    """
-    return sorted(
-        other
-        for other, config in session.full_config.get('profiles', {}).items()
-        if other != profile_name and config.get(CREDENTIAL_DAEMON_KEY) == name
     )
 
 

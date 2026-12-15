@@ -186,7 +186,7 @@ class RemovedFromDaemon(KeysNote):
 
 @dataclass(frozen=True)
 class StaysForUsers(KeysNote):
-    # The profiles that still name it.
+    # The profiles that still use it.
     name: str
     users: tuple
 
@@ -198,6 +198,6 @@ class StaysNotCliKeys(KeysNote):
 
 @dataclass(frozen=True)
 class SharedWith(KeysNote):
-    # The other profiles that name it.
+    # The other profiles that use it.
     name: str
     users: tuple

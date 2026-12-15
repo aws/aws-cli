@@ -3,8 +3,6 @@
 """The credential daemon calls that store, replace and remove a profile's
 access keys."""
 
-import enum
-
 from botocore.exceptions import (
     CredentialDaemonApprovalRequiredError,
     CredentialDaemonError,
@@ -24,7 +22,6 @@ from awscli.customizations.credential_daemon.keys.outcomes import (
 from awscli.customizations.credential_daemon.model import (
     find_credential_row,
 )
-from awscli.customizations.credential_daemon.names import is_cli_keys_row
 
 # Where the credential daemon makes its STS calls with the keys when no
 # region is typed or configured: GetSessionToken's global endpoint.
@@ -127,29 +124,3 @@ class KeysStore:
         mark_created_by_cli(
             self._client, name, done='Replaced the keys', clears=None
         )
-
-
-class Removal(enum.Enum):
-    """What ``remove_cli_keys`` did."""
-
-    REMOVED = 'removed'
-    # The credential daemon has no credential of that name.
-    MISSING = 'missing'
-    # It isn't the CLI's keys, so it stays.
-    KEPT = 'kept'
-
-
-def remove_cli_keys(client, name):
-    """Remove credential ``name`` with ``client`` if it holds access keys
-    the CLI stored (``names.is_cli_keys_row``), and return the
-    ``Removal``. Raises the client's errors."""
-    row = find_credential_row(client.list_credentials(), name)
-    if row is None:
-        return Removal.MISSING
-    if not is_cli_keys_row(row):
-        # For example, login.dev, another tool's keys.dev, or keys.dev
-        # left untagged by a store interrupted before credential/tag: the
-        # CLI doesn't own them, so it doesn't delete them.
-        return Removal.KEPT
-    client.remove(name)
-    return Removal.REMOVED

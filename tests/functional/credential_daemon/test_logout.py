@@ -154,6 +154,21 @@ class TestOneProfile:
             "signed out: 'dev', 'qa'). Note"
         ) in capsys.readouterr().out
 
+    def test_doesnt_name_a_profile_tools_skip(self, fake, capsys):
+        # [profile ci] has only sso_session, so tools skip its
+        # credential_daemon: it isn't signed out with rem.
+        fake.seed('login.shared')
+        profiles = {
+            'rem': {'credential_daemon': 'login.shared'},
+            'dev': {'credential_daemon': 'login.shared'},
+            'ci': {'sso_session': 'acme', 'credential_daemon': 'login.shared'},
+        }
+        assert logout(fake, profiles, profile='rem') == 0
+        assert (
+            "Signed out of profile 'rem' in the credential daemon (also "
+            "signed out: 'dev'). Note"
+        ) in capsys.readouterr().out
+
     def test_names_the_other_profiles_in_order(self, fake, capsys):
         fake.seed('login.shared')
         profiles = {

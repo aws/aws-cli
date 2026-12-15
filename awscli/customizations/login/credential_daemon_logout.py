@@ -35,12 +35,12 @@ from awscli.customizations.credential_daemon.notices import (
     warn_unsupported_platform,
 )
 from awscli.customizations.credential_daemon.sessions import (
-    profiles_naming,
     profiles_using_credential_daemon,
     profiles_using_session_file,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     credentials_file_origin,
+    profiles_naming_in_use,
 )
 from awscli.customizations.login.backends import (
     ALL_SESSIONS,
@@ -215,8 +215,10 @@ class DaemonSignOut(CredentialDaemonCommandSupport, SignOutBackend):
                 sys.stderr,
             )
             return True
-        # Profiles that name the same credential share its session.
-        others = profiles_naming(self._session, name, profile)
+        # Profiles that use the same credential share its session.
+        others = profiles_naming_in_use(
+            self._session.full_config, name, exclude={profile}
+        )
         also = ''
         if others:
             also = f' (also signed out: {quoted_names(others)})'

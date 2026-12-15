@@ -58,6 +58,16 @@ class ConfigSnapshot:
         ``profiles`` and ``sso_sessions`` by name."""
         return build_profile_map(self.config)
 
+    @cached_property
+    def loaded(self):
+        """Both files merged as ``Session.full_config`` merges them: the
+        credentials file's keys over the config file's profile."""
+        loaded = build_profile_map(self.config)
+        profiles = loaded['profiles']
+        for name, values in self.credentials.items():
+            profiles.setdefault(name, {}).update(values)
+        return loaded
+
     def locate(self, kind, name):
         """The config file's section headers that botocore reads as
         ``name``'s section of ``kind`` (``SectionKind``), as written and

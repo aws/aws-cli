@@ -1818,6 +1818,77 @@ class TestErrors:
         assert str(copy) == str(e.value)
 
 
+class TestSepErrorCodes:
+    @pytest.mark.parametrize(
+        'code',
+        [
+            'PROVIDER_UNAVAILABLE',
+            'APPROVAL_REQUIRED',
+            'CONFIG_DRIFTED',
+            'CONFIG_INVALID',
+            'INTEGRITY_UNVERIFIABLE',
+            'CUSTODY_BROKEN',
+            'IDENTITY_MISMATCH',
+            'PROVIDER_REFUSED',
+        ],
+    )
+    def test_named_codes_are_request_rejected(self, sock_dir, code):
+        # The SEP: any error reply other than REAUTH_REQUIRED and
+        # CREDENTIAL_NOT_FOUND is REQUEST_REJECTED, with the daemon's code.
+        path = str(sock_dir / 's')
+        reply = {
+            'jsonrpc': '2.0',
+            'id': 1,
+            'error': {'code': -32000, 'message': 'm', 'data': {'code': code}},
+        }
+        scripted_daemon(path, json.dumps(reply).encode() + b'\n')
+        with pytest.raises(CredentialDaemonRequestRejectedError) as e:
+            CredentialDaemonClient(
+                socket_path=path, timeout=SCRIPTED_CALL_TIMEOUT
+            ).get_credentials('dev')
+        assert e.value.code == code
+
+    @pytest.mark.parametrize(
+        'code', ['REAUTH_REQUIRED', 'CREDENTIAL_NOT_FOUND']
+    )
+    def test_sign_in_codes_arent_request_rejected(self, sock_dir, code):
+        path = str(sock_dir / 's')
+        reply = {
+            'jsonrpc': '2.0',
+            'id': 1,
+            'error': {'code': -32000, 'message': 'm', 'data': {'code': code}},
+        }
+        scripted_daemon(path, json.dumps(reply).encode() + b'\n')
+        with pytest.raises(CredentialDaemonError) as e:
+            CredentialDaemonClient(
+                socket_path=path, timeout=SCRIPTED_CALL_TIMEOUT
+            ).get_credentials('dev')
+        assert e.value.code == code
+        assert not isinstance(e.value, CredentialDaemonRequestRejectedError)
+
+    @pytest.mark.parametrize(
+        'method, error',
+        [
+            ('recv', ConnectionResetError(errno.ECONNRESET, 'reset')),
+            ('sendall', BrokenPipeError(errno.EPIPE, 'broken pipe')),
+        ],
+        ids=['receive', 'send'],
+    )
+    def test_a_lost_connection_is_a_protocol_error(
+        self, sock_dir, method, error
+    ):
+        # The SEP's PROTOCOL_ERROR; still a connection error, as before.
+        path = str(sock_dir / 's')
+        scripted_daemon(path)
+        with mock.patch.object(socket.socket, method, side_effect=error):
+            with pytest.raises(CredentialDaemonProtocolError) as e:
+                CredentialDaemonClient(
+                    socket_path=path, timeout=SCRIPTED_CALL_TIMEOUT
+                ).get_credentials('dev')
+        assert isinstance(e.value, CredentialDaemonConnectionError)
+        assert 'Lost the connection to the credential daemon' in str(e.value)
+
+
 class TestTag:
     def test_set_and_unset_keep_the_other_tags(self, fake, client):
         fake.seed('dev', tags={'team': 'pay', 'stage': 'dev'})

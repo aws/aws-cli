@@ -203,7 +203,12 @@ class TestReplace:
         assert run.rc == 253
         assert run.question is None
         assert run.err.startswith(
-            error('Replacing keys.dev needs approval.\n  ')[:-1]
+            error(
+                "approval required: replace existing credential 'keys.dev' "
+                f'with a new iam-user (access key {NEW_ID}) for user alice in '
+                'account 123456789012 (aws); it was for role Admin in account '
+                '123456789012 (aws).\n  '
+            )[:-1]
         )
         assert run.err.endswith(f'\n{AGAIN.format("us-west-2")}\n')
         assert stored_keys(fake) != (NEW_ID, NEW_SECRET)

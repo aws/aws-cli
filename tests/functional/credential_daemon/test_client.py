@@ -2088,7 +2088,7 @@ class TestBootstrap:
         request_id = e.value.data['challenge']['id']
         assert str(e.value).endswith(
             f'sudo creds request approve {request_id}, then re-run the same '
-            'bootstrap and sign in as the same account and role again'
+            'bootstrap with a credential for the same account, user or role'
         )
         assert fake.credential('dev').principal == DEFAULT_PRINCIPAL
 

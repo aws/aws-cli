@@ -119,6 +119,16 @@ class TestValidateMututuallyExclusiveGroups(unittest.TestCase):
         with self.assertRaises(ParamValidationError):
             utils.validate_mutually_exclusive(parsed, *groups)
 
+    def test_args_outside_of_groups_are_ignored(self):
+        parsed = FakeParsedArgs(foo='one', bar=None, other='value')
+        utils.validate_mutually_exclusive(parsed, ['foo'], ['bar'])
+
+    def test_handler_validates_parsed_args(self):
+        handler = utils.validate_mutually_exclusive_handler(['foo'], ['bar'])
+        handler(FakeParsedArgs(foo='one', bar=None))
+        with self.assertRaises(ParamValidationError):
+            handler(FakeParsedArgs(foo='one', bar='two'), parsed_globals=None)
+
 
 class TestS3BucketExists(unittest.TestCase):
     def setUp(self):

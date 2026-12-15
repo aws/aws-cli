@@ -10207,6 +10207,10 @@
         "CaseReferenceNumber":{
           "shape":"CaseReferenceNumber",
           "documentation":"<p>A friendly number for the case. Reference numbers are not guaranteed to be unique.</p>"
+        },
+        "CaseReferenceId":{
+          "shape":"CaseReferenceId",
+          "documentation":"<p>The unique identifier of the case. Use this field to reference the case; it is stable and unique.</p>"
         }
       },
       "documentation":"<p>Information about a case associated with a contact.</p>"
@@ -10214,6 +10218,11 @@
     "CaseId":{
       "type":"string",
       "max":36,
+      "min":1
+    },
+    "CaseReferenceId":{
+      "type":"string",
+      "max":50,
       "min":1
     },
     "CaseReferenceNumber":{
@@ -10314,6 +10323,39 @@
       "type":"list",
       "member":{"shape":"Channel"},
       "max":4
+    },
+    "ChannelsConfig":{
+      "type":"structure",
+      "required":["Distributions"],
+      "members":{
+        "Distributions":{
+          "shape":"ChannelsDistributionList",
+          "documentation":"<p>The two Amazon Web Services Regions of the traffic distribution group and whether each one is enabled. The list must include each Region exactly once, and at least one Region must be enabled.</p>"
+        }
+      },
+      "documentation":"<p>The distribution of all channels, including queued callbacks, across the Amazon Web Services Regions of the default traffic distribution group. Each Region is marked enabled or disabled.</p> <note> <p>The <code>ChannelsConfig</code> distribution is available only on a default <code>TrafficDistributionGroup</code>.</p> </note>"
+    },
+    "ChannelsDistribution":{
+      "type":"structure",
+      "required":[
+        "Region",
+        "Enabled"
+      ],
+      "members":{
+        "Region":{
+          "shape":"AwsRegion",
+          "documentation":"<p>The Amazon Web Services Region that this channels distribution applies to.</p>"
+        },
+        "Enabled":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether the Region is enabled. At least one Region must be enabled. The result depends on how many Regions you enable:</p> <ul> <li> <p>If you enable only one Region, that Region receives all telephony and agent traffic, and agent sign-in uses only that Region. That Region also handles customer first callbacks that haven't been dialed yet, and new ones.</p> </li> <li> <p>If you enable both Regions, telephony and agent traffic are split evenly, and agent sign-in uses both Regions. Queued callbacks don't shift. Each one stays in the Region that's handling it.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>Specifies whether an Amazon Web Services Region receives traffic for all channels, including queued callbacks.</p>"
+    },
+    "ChannelsDistributionList":{
+      "type":"list",
+      "member":{"shape":"ChannelsDistribution"}
     },
     "ChatContactMetrics":{
       "type":"structure",
@@ -23165,6 +23207,10 @@
         "AgentConfig":{
           "shape":"AgentConfig",
           "documentation":"<p>The distribution of agents between the instance and its replica(s).</p>"
+        },
+        "ChannelsConfig":{
+          "shape":"ChannelsConfig",
+          "documentation":"<p>The Amazon Web Services Regions that are enabled for all channels, including queued callbacks.</p>"
         },
         "LastFailoverTime":{
           "shape":"Timestamp",
@@ -41167,6 +41213,10 @@
         "AgentConfig":{
           "shape":"AgentConfig",
           "documentation":"<p>The distribution of agents between the instance and its replica(s).</p>"
+        },
+        "ChannelsConfig":{
+          "shape":"ChannelsConfig",
+          "documentation":"<p>Specifies the distribution of every channel, including queued callbacks, in one request. If you also include <code>TelephonyConfig</code>, <code>AgentConfig</code>, or <code>SignInConfig</code>, Amazon Connect uses that distribution for its channel and applies <code>ChannelsConfig</code> to the remaining channels.</p> <p>Use <code>ChannelsConfig</code> to shift customer first callbacks between Regions. It doesn't affect agent first callbacks. You can use it only on a default <code>TrafficDistributionGroup</code>. If you call <code>UpdateTrafficDistribution</code> with <code>ChannelsConfig</code> on a non-default <code>TrafficDistributionGroup</code>, you get an <code>InvalidRequestException</code>.</p>"
         }
       }
     },

@@ -4101,19 +4101,19 @@
       "members":{
         "merchantId":{
           "shape":"AmazonPayMerchantIdType",
-          "documentation":"<p>Amazon Pay merchant ID (Seller ID) of the merchant account.</p>"
+          "documentation":"<p>The Amazon Pay merchant ID (Seller ID) of the merchant account.</p>"
         },
         "storeId":{
           "shape":"AmazonPayStoreIdType",
-          "documentation":"<p>Amazon Pay client store ID of the merchant's store.</p>"
+          "documentation":"<p>The Amazon Pay client store ID of the merchant's store.</p>"
         },
         "authorizationToken":{
           "shape":"DefaultAmazonPayAuthorizationTokenType",
-          "documentation":"<p>Inline MWSAuthToken or delegated authorization token (MANAGED). Mutually exclusive with authorizationTokenConfig. AgentCore stores it as given and exchanges an MWSAuthToken at vend.</p>"
+          "documentation":"<p>The authorization token, provided inline: either the MWS authorization token from the Seller Central grant or a delegated authorization token. AgentCore stores it for you. Mutually exclusive with <code>authorizationTokenConfig</code>.</p>"
         },
         "authorizationTokenSource":{
           "shape":"SecretSourceType",
-          "documentation":"<p>Where the authorization token is stored: MANAGED by AgentCore or EXTERNAL in your Secrets Manager secret.</p>"
+          "documentation":"<p>Where the authorization token is stored. If you provide <code>authorizationToken</code> and omit this field, <code>MANAGED</code> is used.</p> <ul> <li> <p> <code>MANAGED</code> - AgentCore stores the authorization token that you provide in <code>authorizationToken</code>.</p> </li> <li> <p> <code>EXTERNAL</code> - The authorization token is in your own Amazon Web Services Secrets Manager secret, referenced by <code>authorizationTokenConfig</code>.</p> </li> </ul>"
         },
         "authorizationTokenConfig":{
           "shape":"SecretReference",
@@ -4121,14 +4121,14 @@
         },
         "environment":{
           "shape":"AmazonPayEnvironmentType",
-          "documentation":"<p>Amazon Pay environment: LIVE or SANDBOX.</p>"
+          "documentation":"<p>The Amazon Pay environment of the merchant account.</p> <ul> <li> <p> <code>LIVE</code> - The Amazon Pay production environment.</p> </li> <li> <p> <code>SANDBOX</code> - The Amazon Pay sandbox environment, for testing.</p> </li> </ul>"
         },
         "amazonPayRegion":{
           "shape":"AmazonPayRegionType",
-          "documentation":"<p>The Amazon Pay region the merchant's authorization token belongs to (NA or EU). AgentCore uses it to pick the Amazon Pay API host and the x-amz-pay-region value.</p>"
+          "documentation":"<p>The Amazon Pay region that the merchant's authorization token belongs to. AgentCore uses it to select the Amazon Pay API endpoint.</p> <ul> <li> <p> <code>NA</code> - North America.</p> </li> <li> <p> <code>EU</code> - Europe.</p> </li> </ul>"
         }
       },
-      "documentation":"<p>Amazon Pay configuration - AgentCore is a hosted Solution Provider (SP). The merchant grants SP access in Seller Central out of band, then shares merchantId, storeId, and authorizationToken: either the MWSAuthToken (amzn.mws.) from the grant, or the delegated token from the V2 authorization-token exchange. The vend exchanges an MWSAuthToken with the AgentCore Payments live SP key, signs each call (AMZN-PAY-RSASSA-PSS-V2) with the SP KMS key named on the vend request, and sends the delegated token in the X-Amz-Pay-AuthToken header. https://developer.amazon.com/docs/amazon-pay-registration/token-exchange.html</p>"
+      "documentation":"<p>Amazon Pay configuration. The merchant grants AgentCore access to its Amazon Pay account in Seller Central, and then provides its merchant ID, store ID, and authorization token.</p>"
     },
     "AmazonPayConfigurationOutput":{
       "type":"structure",
@@ -4141,11 +4141,11 @@
       "members":{
         "merchantId":{
           "shape":"AmazonPayMerchantIdType",
-          "documentation":"<p>Amazon Pay merchant ID (Seller ID) of the merchant account.</p>"
+          "documentation":"<p>The Amazon Pay merchant ID (Seller ID) of the merchant account.</p>"
         },
         "storeId":{
           "shape":"AmazonPayStoreIdType",
-          "documentation":"<p>Amazon Pay client store ID of the merchant's store.</p>"
+          "documentation":"<p>The Amazon Pay client store ID of the merchant's store.</p>"
         },
         "authorizationTokenArn":{
           "shape":"Secret",
@@ -4153,22 +4153,22 @@
         },
         "authorizationTokenJsonKey":{
           "shape":"SecretJsonKeyType",
-          "documentation":"<p>JSON key of the authorization token inside the secret value, for an EXTERNAL secret.</p>"
+          "documentation":"<p>The key in the secret's JSON value that holds the authorization token. Present only when the secret stores the authorization token under a named key.</p>"
         },
         "authorizationTokenSource":{
           "shape":"SecretSourceType",
-          "documentation":"<p>Where the authorization token is stored: MANAGED by AgentCore or EXTERNAL in your Secrets Manager secret.</p>"
+          "documentation":"<p>Where the authorization token is stored.</p> <ul> <li> <p> <code>MANAGED</code> - AgentCore stores the authorization token.</p> </li> <li> <p> <code>EXTERNAL</code> - The authorization token is in your own Amazon Web Services Secrets Manager secret.</p> </li> </ul>"
         },
         "environment":{
           "shape":"AmazonPayEnvironmentType",
-          "documentation":"<p>Amazon Pay environment: LIVE or SANDBOX.</p>"
+          "documentation":"<p>The Amazon Pay environment of the merchant account.</p> <ul> <li> <p> <code>LIVE</code> - The Amazon Pay production environment.</p> </li> <li> <p> <code>SANDBOX</code> - The Amazon Pay sandbox environment, for testing.</p> </li> </ul>"
         },
         "amazonPayRegion":{
           "shape":"AmazonPayRegionType",
-          "documentation":"<p>The Amazon Pay region the merchant's authorization token belongs to (NA or EU).</p>"
+          "documentation":"<p>The Amazon Pay region that the merchant's authorization token belongs to.</p> <ul> <li> <p> <code>NA</code> - North America.</p> </li> <li> <p> <code>EU</code> - Europe.</p> </li> </ul>"
         }
       },
-      "documentation":"<p>Amazon Pay configuration output with secret ARNs. No SP key pair (service-owned) and no raw token value.</p>"
+      "documentation":"<p>Amazon Pay configuration output, with the ARN of the secret that holds the authorization token.</p>"
     },
     "AmazonPayEnvironmentType":{
       "type":"string",
@@ -8520,9 +8520,18 @@
           "shape":"PaymentCredentialProviderConfiguration",
           "documentation":"<p>The credential provider configuration for a Stripe Privy payment connector.</p>"
         },
-        "stripe":{"shape":"PaymentCredentialProviderConfiguration"},
-        "payPal":{"shape":"PaymentCredentialProviderConfiguration"},
-        "amazonPay":{"shape":"PaymentCredentialProviderConfiguration"},
+        "stripe":{
+          "shape":"PaymentCredentialProviderConfiguration",
+          "documentation":"<p>The credential provider configuration for a Stripe payment connector.</p>"
+        },
+        "payPal":{
+          "shape":"PaymentCredentialProviderConfiguration",
+          "documentation":"<p>The credential provider configuration for a PayPal payment connector.</p>"
+        },
+        "amazonPay":{
+          "shape":"PaymentCredentialProviderConfiguration",
+          "documentation":"<p>The credential provider configuration for an Amazon Pay payment connector.</p>"
+        },
         "awsBilling":{
           "shape":"AwsBillingConnectorConfiguration",
           "documentation":"<p>The configuration for an Amazon Web Services Billing payment connector. The service sets this configuration when it creates the connector and returns it in responses. Don't specify it when you create an Amazon Web Services Billing payment connector.</p>"
@@ -9129,6 +9138,7 @@
     },
     "DefaultPayPalClientSecretType":{
       "type":"string",
+      "documentation":"<p>The client secret of a PayPal REST app.</p>",
       "max":512,
       "min":0,
       "pattern":"[A-Za-z0-9+/=\\-_]*",
@@ -9150,6 +9160,7 @@
     },
     "DefaultStripeRestrictedKeyType":{
       "type":"string",
+      "documentation":"<p>A Stripe restricted API key, which begins with <code>rk_live_</code> or <code>rk_test_</code>. You create it in the Stripe Dashboard.</p>",
       "max":512,
       "min":0,
       "pattern":"[a-zA-Z0-9_]*",
@@ -15147,7 +15158,7 @@
         },
         "oauth":{
           "shape":"OAuthCredentialProvider",
-          "documentation":"<p>Use OAuth credentials for outbound authentication to the gateway.</p> <p>The <code>AUTHORIZATION_CODE</code> grant type is not supported for outbound authentication from a harness to an AgentCore Gateway, even when <code>defaultReturnUrl</code> is specified.</p>"
+          "documentation":"<p>Use OAuth credentials for outbound authentication to the gateway.</p> <p>The <code>AUTHORIZATION_CODE</code> grant type is not supported for outbound authentication from a harness to an AgentCore Gateway, even when <code>defaultReturnUrl</code> is specified.</p> <p>Scope discovery (<code>enableScopeDiscovery</code>) is not supported for outbound authentication from a harness to an AgentCore Gateway.</p>"
         }
       },
       "documentation":"<p>Authentication method for calling a Gateway.</p>",
@@ -18516,6 +18527,14 @@
         }
       }
     },
+    "ListingFailureMode":{
+      "type":"string",
+      "documentation":"<p>Specifies how the gateway handles an MCP server target that fails during a Model Context Protocol (MCP) list operation. Valid values include:</p> <ul> <li> <p> <code>FAIL_FAST</code> - The gateway stops listing at the failed target and returns an error without a pagination cursor. Targets after the failed target aren't listed.</p> </li> <li> <p> <code>SKIP_FAILED</code> - The gateway skips the failed target and continues listing the remaining targets. The response that skips a target returns no items for that target, includes a pagination cursor, and identifies the skipped target in <code>_meta.skippedTargets</code>.</p> </li> </ul>",
+      "enum":[
+        "FAIL_FAST",
+        "SKIP_FAILED"
+      ]
+    },
     "ListingMode":{
       "type":"string",
       "enum":[
@@ -18612,6 +18631,10 @@
         "disableMcpListToolsPagination":{
           "shape":"Boolean",
           "documentation":"<p>Specifies whether the gateway disables pagination for the Model Context Protocol (MCP) <code>tools/list</code> operation. When set to <code>true</code>, the gateway returns the complete list of tools in a single response without a pagination cursor. When set to <code>false</code> or omitted, the gateway returns tools in paginated responses. For information about changing this value on an existing gateway, see <a href=\"https://docs.aws.amazon.com/bedrock-agentcore-control/latest/APIReference/API_UpdateGateway.html\">UpdateGateway</a>.</p>"
+        },
+        "listingFailureMode":{
+          "shape":"ListingFailureMode",
+          "documentation":"<p>Specifies what the gateway does when an MCP server target that lists its capabilities dynamically fails during a Model Context Protocol (MCP) list operation (<code>tools/list</code>, <code>prompts/list</code>, <code>resources/list</code>, or <code>resources/templates/list</code>). The setting applies to all such targets on the gateway. If you don't specify a value, the gateway uses <code>FAIL_FAST</code>.</p>"
         }
       },
       "documentation":"<p>The configuration for a Model Context Protocol (MCP) gateway. This structure defines how the gateway implements the MCP protocol.</p>"
@@ -19762,6 +19785,10 @@
         "defaultReturnUrl":{
           "shape":"OAuthDefaultReturnUrl",
           "documentation":"<p>The URL where the end user's browser is redirected after obtaining the authorization code. Generally points to the customer's application.</p>"
+        },
+        "enableScopeDiscovery":{
+          "shape":"OAuthEnableScopeDiscovery",
+          "documentation":"<p>Specifies whether the gateway discovers the OAuth scopes that an MCP server target requires. When set to <code>true</code>, the gateway sends unauthenticated requests to the MCP server before it requests an access token. It adds the scopes from the <code>WWW-Authenticate</code> header of each <code>401</code> response to the scopes in <code>scopes</code>. When set to <code>false</code> or omitted, the gateway uses only the scopes in <code>scopes</code>. This setting has no effect on other target types.</p>"
         }
       },
       "documentation":"<p>An OAuth credential provider for gateway authentication. This structure contains the configuration for authenticating with the target endpoint using OAuth.</p>"
@@ -19793,6 +19820,10 @@
       "max":2048,
       "min":1,
       "pattern":"\\w+:(\\/?\\/?)[^\\s]+"
+    },
+    "OAuthEnableScopeDiscovery":{
+      "type":"boolean",
+      "box":true
     },
     "OAuthGrantType":{
       "type":"string",
@@ -20253,6 +20284,7 @@
     },
     "PayPalClientIdType":{
       "type":"string",
+      "documentation":"<p>The client ID of a PayPal REST app. You create the app in the PayPal Developer Dashboard.</p>",
       "max":128,
       "min":1,
       "pattern":"[A-Za-z0-9_-]+"
@@ -20274,7 +20306,7 @@
         },
         "clientSecretSource":{
           "shape":"SecretSourceType",
-          "documentation":"<p>Where the client secret is stored: MANAGED (inline) or EXTERNAL (Secrets Manager reference).</p>"
+          "documentation":"<p>Where the client secret is stored. If you provide <code>clientSecret</code> and omit this field, <code>MANAGED</code> is used.</p> <ul> <li> <p> <code>MANAGED</code> - AgentCore stores the client secret that you provide in <code>clientSecret</code>.</p> </li> <li> <p> <code>EXTERNAL</code> - The client secret is in your own Amazon Web Services Secrets Manager secret, referenced by <code>clientSecretConfig</code>.</p> </li> </ul>"
         },
         "clientSecretConfig":{
           "shape":"SecretReference",
@@ -20282,10 +20314,10 @@
         },
         "environment":{
           "shape":"PayPalEnvironmentType",
-          "documentation":"<p>PayPal environment: LIVE or SANDBOX.</p>"
+          "documentation":"<p>The PayPal environment that the REST app belongs to.</p> <ul> <li> <p> <code>LIVE</code> - The PayPal production environment.</p> </li> <li> <p> <code>SANDBOX</code> - The PayPal sandbox environment, for testing.</p> </li> </ul>"
         }
       },
-      "documentation":"<p>PayPal configuration - the merchant's own PayPal REST app (clientId/clientSecret created in the PayPal Developer Dashboard). AgentCore mints a short-lived OAuth2 access token from these credentials when you request a token. https://developer.paypal.com/api/rest/</p>"
+      "documentation":"<p>PayPal configuration: the client ID and client secret of the merchant's own PayPal REST app, which you create in the PayPal Developer Dashboard. AgentCore uses them to get a short-lived OAuth 2.0 access token when you request a payment token.</p>"
     },
     "PayPalConfigurationOutput":{
       "type":"structure",
@@ -20305,18 +20337,18 @@
         },
         "clientSecretJsonKey":{
           "shape":"SecretJsonKeyType",
-          "documentation":"<p>The key within the Secrets Manager secret's JSON payload that holds the client secret. Present only when the secret stores the value under a named key rather than as the whole payload.</p>"
+          "documentation":"<p>The key in the secret's JSON value that holds the client secret. Present only when the secret stores the client secret under a named key.</p>"
         },
         "clientSecretSource":{
           "shape":"SecretSourceType",
-          "documentation":"<p>Where the client secret is stored: MANAGED (inline) or EXTERNAL (Secrets Manager reference).</p>"
+          "documentation":"<p>Where the client secret is stored.</p> <ul> <li> <p> <code>MANAGED</code> - AgentCore stores the client secret.</p> </li> <li> <p> <code>EXTERNAL</code> - The client secret is in your own Amazon Web Services Secrets Manager secret.</p> </li> </ul>"
         },
         "environment":{
           "shape":"PayPalEnvironmentType",
-          "documentation":"<p>PayPal environment: LIVE or SANDBOX.</p>"
+          "documentation":"<p>The PayPal environment that the REST app belongs to.</p> <ul> <li> <p> <code>LIVE</code> - The PayPal production environment.</p> </li> <li> <p> <code>SANDBOX</code> - The PayPal sandbox environment, for testing.</p> </li> </ul>"
         }
       },
-      "documentation":"<p>PayPal configuration output with secret ARNs</p>"
+      "documentation":"<p>PayPal configuration output, with the ARN of the secret that holds the client secret.</p>"
     },
     "PayPalEnvironmentType":{
       "type":"string",
@@ -20591,15 +20623,15 @@
         },
         "stripeConfiguration":{
           "shape":"StripeConfigurationInput",
-          "documentation":"<p>Configuration for a Stripe payment credential provider.</p>"
+          "documentation":"<p>The Stripe configuration.</p>"
         },
         "payPalConfiguration":{
           "shape":"PayPalConfigurationInput",
-          "documentation":"<p>Configuration for a PayPal payment credential provider.</p>"
+          "documentation":"<p>The PayPal configuration.</p>"
         },
         "amazonPayConfiguration":{
           "shape":"AmazonPayConfigurationInput",
-          "documentation":"<p>Configuration for an Amazon Pay payment credential provider.</p>"
+          "documentation":"<p>The Amazon Pay configuration.</p>"
         }
       },
       "documentation":"<p>Provider configuration input — contains secrets for creation and update. Varies by vendor type.</p>",
@@ -20618,15 +20650,15 @@
         },
         "stripeConfiguration":{
           "shape":"StripeConfigurationOutput",
-          "documentation":"<p>Configuration of a Stripe payment credential provider.</p>"
+          "documentation":"<p>The Stripe configuration.</p>"
         },
         "payPalConfiguration":{
           "shape":"PayPalConfigurationOutput",
-          "documentation":"<p>Configuration of a PayPal payment credential provider.</p>"
+          "documentation":"<p>The PayPal configuration.</p>"
         },
         "amazonPayConfiguration":{
           "shape":"AmazonPayConfigurationOutput",
-          "documentation":"<p>Configuration of an Amazon Pay payment credential provider.</p>"
+          "documentation":"<p>The Amazon Pay configuration.</p>"
         }
       },
       "documentation":"<p>Provider configuration output — no raw secrets, only ARNs. Varies by vendor type.</p>",
@@ -23582,7 +23614,7 @@
         },
         "restrictedKeySource":{
           "shape":"SecretSourceType",
-          "documentation":"<p>Who owns the Secrets Manager secret: MANAGED for AgentCore, EXTERNAL for the merchant. Optional — supply restrictedKey inline and MANAGED is implied, matching CoinbaseCDP and StripePrivy.</p>"
+          "documentation":"<p>Where the restricted key is stored. If you provide <code>restrictedKey</code> and omit this field, <code>MANAGED</code> is used.</p> <ul> <li> <p> <code>MANAGED</code> - AgentCore stores the restricted key that you provide in <code>restrictedKey</code>.</p> </li> <li> <p> <code>EXTERNAL</code> - The restricted key is in your own Amazon Web Services Secrets Manager secret, referenced by <code>restrictedKeyConfig</code>.</p> </li> </ul>"
         },
         "restrictedKeyConfig":{
           "shape":"SecretReference",
@@ -23590,10 +23622,10 @@
         },
         "publishableKey":{
           "shape":"StripePublishableKeyType",
-          "documentation":"<p>Stripe publishable key (pk_live_* or pk_test_*). Optional. Public by Stripe's design, so it is stored as a plain attribute on the provider record, never in Secrets Manager. Its mode must match the restricted key's (pk_test_ with rk_test_, pk_live_ with rk_live_).</p>"
+          "documentation":"<p>The Stripe publishable key, which begins with <code>pk_live_</code> or <code>pk_test_</code>. Optional. Its mode must match the restricted key's: use <code>pk_test_</code> with <code>rk_test_</code> and <code>pk_live_</code> with <code>rk_live_</code>.</p>"
         }
       },
-      "documentation":"<p>Stripe configuration - a restricted key the merchant creates in the Stripe Dashboard. Stripe documents these as restricted API keys: https://docs.stripe.com/keys/restricted-api-keys</p> <p>The key is supplied only as a Secrets Manager reference. AgentCore accepts a restricted key (<code>rk_live_*</code> or <code>rk_test_*</code>) and rejects a secret key (<code>sk_*</code>) or a publishable key (<code>pk_*</code>). Rotate by pointing restrictedKeyConfig at a new secret version.</p>"
+      "documentation":"<p>Stripe configuration: a restricted API key for the merchant's own Stripe account. You create the restricted key in the Stripe Dashboard. The key must be a restricted key (<code>rk_live_</code> or <code>rk_test_</code>); a secret key (<code>sk_</code>) or a publishable key (<code>pk_</code>) is rejected.</p>"
     },
     "StripeConfigurationOutput":{
       "type":"structure",
@@ -23605,11 +23637,11 @@
         },
         "restrictedKeyJsonKey":{
           "shape":"SecretJsonKeyType",
-          "documentation":"<p>The key within the Secrets Manager secret's JSON payload that holds the restricted key. Present only when the secret stores the value under a named key rather than as the whole payload.</p>"
+          "documentation":"<p>The key in the secret's JSON value that holds the restricted key. Present only when the secret stores the restricted key under a named key.</p>"
         },
         "restrictedKeySource":{
           "shape":"SecretSourceType",
-          "documentation":"<p>Where the restricted key is stored: MANAGED (inline) or EXTERNAL (Secrets Manager reference).</p>"
+          "documentation":"<p>Where the restricted key is stored.</p> <ul> <li> <p> <code>MANAGED</code> - AgentCore stores the restricted key.</p> </li> <li> <p> <code>EXTERNAL</code> - The restricted key is in your own Amazon Web Services Secrets Manager secret.</p> </li> </ul>"
         },
         "connectedAccountId":{
           "shape":"StripeConnectedAccountIdType",
@@ -23617,13 +23649,14 @@
         },
         "publishableKey":{
           "shape":"StripePublishableKeyType",
-          "documentation":"<p>Stripe publishable key stored on the provider record. Present only when the merchant supplied one at create/update. Public by design, so it is echoed in plaintext, not as a secret ARN.</p>"
+          "documentation":"<p>The Stripe publishable key. Present only if you provided one.</p>"
         }
       },
-      "documentation":"<p>Stripe configuration output with secret ARNs Stripe configuration output for a MANUAL provider.</p> <p>Scoped to MANUAL on purpose. A QUICK_CREATE provider holds an OAuth access and refresh token and no restricted key, so it needs its own output shape rather than reusing this one — sharing it would leave a caller unable to tell which credential members to expect, since neither shape carries a mode discriminator.</p>"
+      "documentation":"<p>Stripe configuration output, with the ARN of the secret that holds the restricted key.</p>"
     },
     "StripeConnectedAccountIdType":{
       "type":"string",
+      "documentation":"<p>The ID of a Stripe account, which begins with <code>acct_</code>.</p>",
       "max":128,
       "min":1,
       "pattern":"acct_[a-zA-Z0-9]+"

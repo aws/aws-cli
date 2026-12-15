@@ -3863,6 +3863,10 @@
         "capabilities": {
           "shape": "AssociationCapabilities",
           "documentation": "<p>Enabled capabilities for this association.</p>"
+        },
+        "notificationPolicy": {
+          "shape": "NotificationPolicy",
+          "documentation": "<p>The notification policy to set on the new association. If you omit it, the association receives every notification.</p>"
         }
       },
       "documentation": "<p>Input for creating a new service association within an AgentSpace.</p>"
@@ -3925,6 +3929,10 @@
         "capabilities": {
           "shape": "AssociationCapabilities",
           "documentation": "<p>Enabled capabilities for this association.</p>"
+        },
+        "notificationPolicy": {
+          "shape": "NotificationPolicy",
+          "documentation": "<p>The notification policy stored on the association, if it has one.</p>"
         }
       },
       "documentation": "<p>Represents a service association within an AgentSpace, defining how the agent interacts with external services.</p>"
@@ -8147,6 +8155,86 @@
       "max": 2048,
       "min": 1
     },
+    "NotificationDeliveryStatus": {
+      "type": "string",
+      "enum": [
+        "ENABLED",
+        "DISABLED"
+      ]
+    },
+    "NotificationFilter": {
+      "type": "structure",
+      "members": {
+        "priorities": {
+          "shape": "NotificationFilterPriorityList",
+          "documentation": "<p>The investigation priorities that post to the integration. AWS DevOps Agent doesn't post updates about an investigation whose priority isn't in this list.</p>"
+        },
+        "sourceAssociationIds": {
+          "shape": "NotificationFilterAssociationIdList",
+          "documentation": "<p>The IDs of the associations, in the same agent space, whose investigations post to the integration. An investigation's source is the integration that started it. An investigation without a source always matches. Valid only on Slack and Microsoft Teams associations.</p>"
+        },
+        "excludedTriageOutcomes": {
+          "shape": "NotificationFilterTriageOutcomeList",
+          "documentation": "<p>The triage outcomes whose notices AWS DevOps Agent leaves out. <code>LINKED</code> leaves out notices that triage linked an incident to another investigation, and <code>SKIPPED</code> leaves out notices that triage skipped one. A left-out outcome also leaves out the later notice when the incident is unlinked, unskipped or canceled.</p>"
+        }
+      },
+      "documentation": "<p>Criteria that choose which investigations post to an integration, by priority, source integration and triage outcome. A field that you omit doesn't filter.</p>"
+    },
+    "NotificationFilterAssociationIdList": {
+      "type": "list",
+      "member": {
+        "shape": "AssociationId"
+      },
+      "max": 25,
+      "min": 1
+    },
+    "NotificationFilterPriority": {
+      "type": "string",
+      "enum": [
+        "CRITICAL",
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "MINIMAL"
+      ]
+    },
+    "NotificationFilterPriorityList": {
+      "type": "list",
+      "member": {
+        "shape": "NotificationFilterPriority"
+      },
+      "max": 5,
+      "min": 1
+    },
+    "NotificationFilterTriageOutcome": {
+      "type": "string",
+      "enum": [
+        "LINKED",
+        "SKIPPED"
+      ]
+    },
+    "NotificationFilterTriageOutcomeList": {
+      "type": "list",
+      "member": {
+        "shape": "NotificationFilterTriageOutcome"
+      },
+      "max": 2,
+      "min": 1
+    },
+    "NotificationPolicy": {
+      "type": "structure",
+      "members": {
+        "delivery": {
+          "shape": "NotificationDeliveryStatus",
+          "documentation": "<p>Whether AWS DevOps Agent posts notifications to the integration. <code>DISABLED</code> stops investigation updates, mitigation updates, custom agent notifications and triage notices. If you omit this field, notifications are on.</p>"
+        },
+        "filter": {
+          "shape": "NotificationFilter",
+          "documentation": "<p>Chooses which investigations post to the integration. A post goes to the integration only when it matches every field that you set. If you omit this field, every investigation posts. The filter doesn't apply to custom agent notifications.</p>"
+        }
+      },
+      "documentation": "<p>Controls the notifications that AWS DevOps Agent posts to an integration: whether it posts, and which investigations it posts. An association without a notification policy receives every notification.</p>"
+    },
     "OAuthAdditionalStepDetails": {
       "type": "structure",
       "required": [
@@ -11335,6 +11423,10 @@
         "capabilities": {
           "shape": "AssociationCapabilities",
           "documentation": "<p>Enabled capabilities for this association.</p>"
+        },
+        "notificationPolicy": {
+          "shape": "NotificationPolicy",
+          "documentation": "<p>The notification policy to set on the association. It replaces the stored policy: a policy without <code>delivery</code> turns notifications on, and one without <code>filter</code> removes the filter. If you omit this field, the stored policy doesn't change.</p>"
         }
       },
       "documentation": "<p>Input for updating an existing service association. Present fields are fully replaced; absent fields are left unchanged.</p>"

@@ -1,0 +1,3390 @@
+{
+  "version":"2.0",
+  "metadata":{
+    "apiVersion":"2026-10-07",
+    "auth":["aws.auth#sigv4"],
+    "endpointPrefix":"coda",
+    "jsonVersion":"1.0",
+    "protocol":"json",
+    "protocols":["json"],
+    "serviceFullName":"AWS IAM CODA",
+    "serviceId":"CODA",
+    "signatureVersion":"v4",
+    "signingName":"coda",
+    "targetPrefix":"CODA_20261007",
+    "uid":"coda-2026-10-07"
+  },
+  "operations":{
+    "AcceptDelegation":{
+      "name":"AcceptDelegation",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"AcceptDelegationInput"},
+      "output":{"shape":"AcceptDelegationOutput"},
+      "errors":[
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Accepts a delegation that was offered to your account or organization. Only the customer that the delegation targets can call this operation, and only while the delegation is <code>REQUESTED</code>. If the delegation is already <code>ACCEPTED</code>, the operation returns it unchanged. For any other status, the operation fails with <code>ConflictException</code>.</p> <p>You must have permission to create and view CloudFormation stacks and stack sets and to create the IAM CODA service-linked role in the target account. For an organization or OU target, you must call from the organization's management account and have permission to view the organization, list the accounts in each OU, and activate trusted access for CloudFormation StackSets, which this operation activates if it is not active. If provisioning cannot start, the operation fails with <code>ValidationException</code> or <code>ConflictException</code>. If acceptance would exceed the service provider's quota for active delegations, the operation fails with <code>ServiceQuotaExceededException</code>. In all cases, the delegation remains <code>REQUESTED</code>.</p> <p>After acceptance, IAM CODA creates a capability grant for each capability in the delegated package in each account that the delegation covers, and associates the grants with the delegation's default access group.</p>",
+      "idempotent":true
+    },
+    "AcceptDelegationRenewal":{
+      "name":"AcceptDelegationRenewal",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"AcceptDelegationRenewalInput"},
+      "output":{"shape":"AcceptDelegationRenewalOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Accepts a pending renewal and changes the delegation's expiration to its <code>ProposedExpiresAt</code> value. Only the customer that the delegation targets can call this operation, and only while the delegation is <code>ACCEPTED</code>, has not expired, and has a pending renewal. Otherwise, the operation fails with <code>ConflictException</code>.</p>",
+      "idempotent":true
+    },
+    "AssociateCapabilityGrant":{
+      "name":"AssociateCapabilityGrant",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"AssociateCapabilityGrantInput"},
+      "output":{"shape":"AssociateCapabilityGrantOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Associates a capability grant with an access group. The capability grant must be <code>ACTIVE</code>.</p>",
+      "idempotent":true
+    },
+    "CancelDelegation":{
+      "name":"CancelDelegation",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CancelDelegationInput"},
+      "output":{"shape":"CancelDelegationOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Cancels a delegation that you offered. Only the service provider that created the delegation can call this operation, and only while the delegation is <code>REQUESTED</code>. If the delegation is already <code>CANCELLED</code>, the operation returns it unchanged. For any other status, the operation fails with <code>ConflictException</code>.</p>",
+      "idempotent":true
+    },
+    "CreateAccessGroup":{
+      "name":"CreateAccessGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateAccessGroupInput"},
+      "output":{"shape":"CreateAccessGroupOutput"},
+      "errors":[
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Creates an access group. The default resource policy of the access group allows principals in your account to call the IssueGrantContext operation of IAM CODA Access if their identity-based policies also allow it.</p>"
+    },
+    "CreateCapability":{
+      "name":"CreateCapability",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateCapabilityInput"},
+      "output":{"shape":"CreateCapabilityOutput"},
+      "errors":[
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Creates a capability: a permission template that you can bundle in a package and delegate. If the request would exceed your quota for capabilities, the operation fails with <code>ServiceQuotaExceededException</code>.</p>"
+    },
+    "CreateDelegation":{
+      "name":"CreateDelegation",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateDelegationInput"},
+      "output":{"shape":"CreateDelegationOutput"},
+      "errors":[
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Offers a package of capabilities to a customer account, or to an organization or organizational units (OUs) in Organizations. Your account must have an eligible Amazon Web Services Support plan; otherwise, the operation fails with <code>AccessDeniedException</code>. The delegation starts in <code>REQUESTED</code> status. If the customer does not accept or reject it within 7 days, it moves to <code>REQUEST_EXPIRED</code>. If the request would exceed your quota for pending delegations, or for the rate of delegations offered to the same target account, the operation fails with <code>ServiceQuotaExceededException</code>.</p>"
+    },
+    "CreateDelegationRenewal":{
+      "name":"CreateDelegationRenewal",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreateDelegationRenewalInput"},
+      "output":{"shape":"CreateDelegationRenewalOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Proposes a new expiration date for a delegation. Only the service provider that created the delegation can call this operation, and only while the delegation is <code>ACCEPTED</code>, has not expired, and has no pending renewal. Otherwise, the operation fails with <code>ConflictException</code>. Your account must have an eligible Amazon Web Services Support plan; otherwise, the operation fails with <code>AccessDeniedException</code>.</p> <p>The customer responds with AcceptDelegationRenewal or RejectDelegationRenewal. While the renewal is pending, the delegation's <code>RenewalStatus</code> is <code>PENDING_RENEWAL</code> and its <code>Status</code> does not change. You cannot replace a pending renewal; propose a new one after the customer accepts or rejects it.</p>",
+      "idempotent":true
+    },
+    "CreatePackage":{
+      "name":"CreatePackage",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"CreatePackageInput"},
+      "output":{"shape":"CreatePackageOutput"},
+      "errors":[
+        {"shape":"ServiceQuotaExceededException"},
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Creates a package bundling one or more capabilities.</p>"
+    },
+    "DeleteAccessGroup":{
+      "name":"DeleteAccessGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteAccessGroupInput"},
+      "output":{"shape":"DeleteAccessGroupOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Deletes the specified access group. If capability grants are associated with the access group, or a delegation in <code>REQUESTED</code>, <code>ACCEPTED</code>, or <code>SUSPENDED</code> status references it, the operation fails with <code>ConflictException</code>.</p>",
+      "idempotent":true
+    },
+    "DeleteCapability":{
+      "name":"DeleteCapability",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeleteCapabilityInput"},
+      "output":{"shape":"DeleteCapabilityOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Deletes the specified capability. If a package includes the capability, or a delegation in <code>REQUESTED</code>, <code>ACCEPTED</code>, or <code>SUSPENDED</code> status references it, the operation fails with <code>ConflictException</code>. You cannot delete an Amazon Web Services managed capability.</p>",
+      "idempotent":true
+    },
+    "DeletePackage":{
+      "name":"DeletePackage",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DeletePackageInput"},
+      "output":{"shape":"DeletePackageOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Deletes the specified package. If a delegation in <code>REQUESTED</code>, <code>ACCEPTED</code>, or <code>SUSPENDED</code> status references it, the operation fails with <code>ConflictException</code>.</p>",
+      "idempotent":true
+    },
+    "DisassociateCapabilityGrant":{
+      "name":"DisassociateCapabilityGrant",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"DisassociateCapabilityGrantInput"},
+      "output":{"shape":"DisassociateCapabilityGrantOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Disassociates a capability grant from an access group. If the capability grant is not associated with the access group, the operation fails with <code>ResourceNotFoundException</code>.</p>",
+      "idempotent":true
+    },
+    "GetAccessGroup":{
+      "name":"GetAccessGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetAccessGroupInput"},
+      "output":{"shape":"GetAccessGroupOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns the specified access group.</p>",
+      "readonly":true
+    },
+    "GetAccessGroupPolicy":{
+      "name":"GetAccessGroupPolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetAccessGroupPolicyInput"},
+      "output":{"shape":"GetAccessGroupPolicyOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns the resource policy of the specified access group.</p>",
+      "readonly":true
+    },
+    "GetCapability":{
+      "name":"GetCapability",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetCapabilityInput"},
+      "output":{"shape":"GetCapabilityOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns the specified capability.</p>",
+      "readonly":true
+    },
+    "GetCapabilityGrant":{
+      "name":"GetCapabilityGrant",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetCapabilityGrantInput"},
+      "output":{"shape":"GetCapabilityGrantOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns the specified capability grant.</p>",
+      "readonly":true
+    },
+    "GetDelegation":{
+      "name":"GetDelegation",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetDelegationInput"},
+      "output":{"shape":"GetDelegationOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns the specified delegation, including the permissions that each capability provisions.</p>",
+      "readonly":true
+    },
+    "GetLinkedAccount":{
+      "name":"GetLinkedAccount",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetLinkedAccountInput"},
+      "output":{"shape":"GetLinkedAccountOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns the specified linked account.</p>",
+      "readonly":true
+    },
+    "GetPackage":{
+      "name":"GetPackage",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetPackageInput"},
+      "output":{"shape":"GetPackageOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns the specified package.</p>",
+      "readonly":true
+    },
+    "GetSettings":{
+      "name":"GetSettings",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"GetSettingsInput"},
+      "output":{"shape":"GetSettingsOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Returns the settings of your service provider account, including the session context mapping.</p>",
+      "readonly":true
+    },
+    "ListAccessGroups":{
+      "name":"ListAccessGroups",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListAccessGroupsInput"},
+      "output":{"shape":"ListAccessGroupsOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Lists your access groups.</p>",
+      "readonly":true
+    },
+    "ListCapabilities":{
+      "name":"ListCapabilities",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListCapabilitiesInput"},
+      "output":{"shape":"ListCapabilitiesOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Lists your capabilities or Amazon Web Services managed capabilities.</p>",
+      "readonly":true
+    },
+    "ListCapabilityGrants":{
+      "name":"ListCapabilityGrants",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListCapabilityGrantsInput"},
+      "output":{"shape":"ListCapabilityGrantsOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Lists your capability grants. The target account of a delegation can list that delegation's grants; see <code>CapabilityArn</code>.</p>",
+      "readonly":true
+    },
+    "ListDelegations":{
+      "name":"ListDelegations",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListDelegationsInput"},
+      "output":{"shape":"ListDelegationsOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Lists the delegations that you offered (<code>OUTGOING</code>) or that target your account (<code>INCOMING</code>).</p>",
+      "readonly":true
+    },
+    "ListLinkedAccounts":{
+      "name":"ListLinkedAccounts",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListLinkedAccountsInput"},
+      "output":{"shape":"ListLinkedAccountsOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Lists your linked accounts, which are the accounts that you have capability grants for.</p>",
+      "readonly":true
+    },
+    "ListPackages":{
+      "name":"ListPackages",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListPackagesInput"},
+      "output":{"shape":"ListPackagesOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Lists your packages.</p>",
+      "readonly":true
+    },
+    "ListTagsForResource":{
+      "name":"ListTagsForResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ListTagsForResourceInput"},
+      "output":{"shape":"ListTagsForResourceOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"}
+      ],
+      "documentation":"<p>Lists the tags attached to the specified resource.</p>",
+      "readonly":true
+    },
+    "PutAccessGroupPolicy":{
+      "name":"PutAccessGroupPolicy",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"PutAccessGroupPolicyInput"},
+      "output":{"shape":"PutAccessGroupPolicyOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Sets the resource policy of the specified access group. The change can take a short time to apply to calls to the IssueGrantContext operation of IAM CODA Access.</p> <p>An empty policy document resets the access group to its default policy, which allows principals in the owning account to call that operation if their identity-based policies also allow it.</p>",
+      "idempotent":true
+    },
+    "RejectDelegation":{
+      "name":"RejectDelegation",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RejectDelegationInput"},
+      "output":{"shape":"RejectDelegationOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Rejects a delegation that was offered to your account or organization. Only the customer that the delegation targets can call this operation, and only while the delegation is <code>REQUESTED</code>. If the delegation is already <code>REJECTED</code>, the operation returns it unchanged. For any other status, the operation fails with <code>ConflictException</code>.</p>",
+      "idempotent":true
+    },
+    "RejectDelegationRenewal":{
+      "name":"RejectDelegationRenewal",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RejectDelegationRenewalInput"},
+      "output":{"shape":"RejectDelegationRenewalOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Rejects a pending renewal. The delegation keeps its current <code>ExpiresAt</code> value. Only the customer that the delegation targets can call this operation, and only while the delegation is <code>ACCEPTED</code> and has a pending renewal. Otherwise, the operation fails with <code>ConflictException</code>.</p>",
+      "idempotent":true
+    },
+    "RevokeDelegation":{
+      "name":"RevokeDelegation",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"RevokeDelegationInput"},
+      "output":{"shape":"RevokeDelegationOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Revokes a delegation. Only the service provider that created the delegation or the customer that it targets can call this operation, and only while the delegation is <code>ACCEPTED</code>. If the delegation is already <code>REVOKED</code>, the operation returns it unchanged. For any other status, the operation fails with <code>ConflictException</code>.</p>",
+      "idempotent":true
+    },
+    "TagResource":{
+      "name":"TagResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"TagResourceInput"},
+      "output":{"shape":"TagResourceOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Adds or overwrites tags on the specified resource.</p>",
+      "idempotent":true
+    },
+    "UntagResource":{
+      "name":"UntagResource",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UntagResourceInput"},
+      "output":{"shape":"UntagResourceOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Removes the specified tags from the specified resource.</p>",
+      "idempotent":true
+    },
+    "UpdateAccessGroup":{
+      "name":"UpdateAccessGroup",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateAccessGroupInput"},
+      "output":{"shape":"UpdateAccessGroupOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Updates the name or description of the specified access group.</p>",
+      "idempotent":true
+    },
+    "UpdateLinkedAccount":{
+      "name":"UpdateLinkedAccount",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateLinkedAccountInput"},
+      "output":{"shape":"UpdateLinkedAccountOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"ResourceNotFoundException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Updates the display name of the specified linked account.</p>",
+      "idempotent":true
+    },
+    "UpdateSettings":{
+      "name":"UpdateSettings",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"UpdateSettingsInput"},
+      "output":{"shape":"UpdateSettingsOutput"},
+      "errors":[
+        {"shape":"InternalServerException"},
+        {"shape":"AccessDeniedException"},
+        {"shape":"ThrottlingException"},
+        {"shape":"ValidationException"},
+        {"shape":"ConflictException"}
+      ],
+      "documentation":"<p>Replaces the session context mapping of your service provider account. The operation replaces the entire mapping.</p>",
+      "idempotent":true
+    }
+  },
+  "shapes":{
+    "AcceptDelegationInput":{
+      "type":"structure",
+      "required":[
+        "DelegationArn",
+        "Acknowledgments"
+      ],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation to accept.</p>"
+        },
+        "Acknowledgments":{
+          "shape":"DelegationAcknowledgmentList",
+          "documentation":"<p>The acknowledgments that you make when accepting the delegation. The list must contain <code>POLICY_AND_SCOPE_REVIEWED</code>; otherwise, the request fails. By providing this value, you confirm that you have reviewed the request description and the underlying policies, and that you understand the scope of access being granted. You understand that you are responsible for all actions taken by the delegated party using credentials issued under this delegation.</p>"
+        },
+        "CapabilityParameters":{
+          "shape":"DelegationCapabilityParameterList",
+          "documentation":"<p>Per-capability inputs, keyed by capability ARN. You can set only <code>RoleName</code>, which replaces the role name set on CreateDelegation. <code>RoleName</code> is required for a capability that provisions an IAM role and has no role name set, and is not allowed for a capability that provisions no IAM role. If an entry sets <code>Parameters</code> or sets neither member, the request fails.</p>"
+        }
+      }
+    },
+    "AcceptDelegationOutput":{
+      "type":"structure",
+      "required":["Delegation"],
+      "members":{
+        "Delegation":{
+          "shape":"DelegationTransition",
+          "documentation":"<p>The updated delegation.</p>"
+        }
+      }
+    },
+    "AcceptDelegationRenewalInput":{
+      "type":"structure",
+      "required":["DelegationArn"],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation whose pending renewal to accept.</p>"
+        }
+      }
+    },
+    "AcceptDelegationRenewalOutput":{
+      "type":"structure",
+      "required":["Delegation"],
+      "members":{
+        "Delegation":{
+          "shape":"DelegationTransition",
+          "documentation":"<p>The updated delegation.</p>"
+        }
+      }
+    },
+    "AccessDeniedException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"errorMessage",
+          "documentation":"<p>The error description.</p>"
+        }
+      },
+      "documentation":"<p>You don't have permission to perform this action.</p>",
+      "exception":true
+    },
+    "AccessGroupArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of an access group. The account segment of the ARN identifies the owner. Example: <code>arn:aws:coda::111122223333:access-group/exampleaccessgroup1</code> </p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z0-9-]*:coda::[0-9]{12}:access-group/[a-z0-9]{1,64}"
+    },
+    "AccessGroupDetail":{
+      "type":"structure",
+      "required":[
+        "AccessGroupArn",
+        "Name",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "AccessGroupArn":{
+          "shape":"AccessGroupArn",
+          "documentation":"<p>The ARN of the access group.</p>"
+        },
+        "Name":{
+          "shape":"AccessGroupName",
+          "documentation":"<p>The name of the access group.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the access group was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the access group was last updated.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the access group.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags attached to the access group.</p>"
+        }
+      },
+      "documentation":"<p>An access group. The resource policy of an access group controls which principals can call the IssueGrantContext operation of IAM CODA Access for the capability grants associated with it. To get the resource policy, call GetAccessGroupPolicy.</p>"
+    },
+    "AccessGroupName":{
+      "type":"string",
+      "documentation":"<p>The name of an access group, with no control characters.</p>",
+      "max":256,
+      "min":1,
+      "pattern":"[^\\u0000-\\u001F\\u007F-\\u009F]*"
+    },
+    "AccessGroupSummary":{
+      "type":"structure",
+      "required":[
+        "AccessGroupArn",
+        "Name",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "AccessGroupArn":{
+          "shape":"AccessGroupArn",
+          "documentation":"<p>The ARN of the access group.</p>"
+        },
+        "Name":{
+          "shape":"AccessGroupName",
+          "documentation":"<p>The name of the access group.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the access group was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the access group was last updated.</p>"
+        }
+      },
+      "documentation":"<p>An access group as returned by ListAccessGroups. For full detail, call GetAccessGroup.</p>"
+    },
+    "AccessGroupSummaryList":{
+      "type":"list",
+      "member":{"shape":"AccessGroupSummary"},
+      "max":100,
+      "min":0
+    },
+    "AccountId":{
+      "type":"string",
+      "documentation":"<p>A 12-digit Amazon Web Services account ID.</p>",
+      "max":12,
+      "min":12,
+      "pattern":"[0-9]{12}"
+    },
+    "Arn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an IAM CODA resource. The account segment of the ARN identifies the owner: <code>aws</code> for an Amazon Web Services managed resource, or a 12-digit account ID for a resource that a service provider owns. Tagging operations fail for an ARN whose account segment is not an account ID.</p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z0-9-]*:coda::(aws|[0-9]{12}):[a-z-]+/[a-z0-9]{1,64}"
+    },
+    "AssociateCapabilityGrantInput":{
+      "type":"structure",
+      "required":[
+        "AccessGroupArn",
+        "CapabilityGrantArn"
+      ],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "AccessGroupArn":{
+          "shape":"AccessGroupArn",
+          "documentation":"<p>The ARN of the access group to associate the capability grant with.</p>"
+        },
+        "CapabilityGrantArn":{
+          "shape":"CapabilityGrantArn",
+          "documentation":"<p>The ARN of the capability grant to associate.</p>"
+        }
+      }
+    },
+    "AssociateCapabilityGrantOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "Boolean":{
+      "type":"boolean",
+      "box":true
+    },
+    "CancelDelegationInput":{
+      "type":"structure",
+      "required":["DelegationArn"],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation to cancel.</p>"
+        }
+      }
+    },
+    "CancelDelegationOutput":{
+      "type":"structure",
+      "required":["Delegation"],
+      "members":{
+        "Delegation":{
+          "shape":"DelegationDetail",
+          "documentation":"<p>The updated delegation.</p>"
+        }
+      }
+    },
+    "CapabilityArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a capability. The account segment of the ARN identifies the owner: <code>aws</code> for an Amazon Web Services managed capability, or a 12-digit account ID for a capability that a service provider owns. Examples: <code>arn:aws:coda::aws:capability/awsexamplecapability1</code> and <code>arn:aws:coda::111122223333:capability/examplecapability1</code> </p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z0-9-]*:coda::(aws|[0-9]{12}):capability/[a-z0-9]{1,64}"
+    },
+    "CapabilityArnList":{
+      "type":"list",
+      "member":{"shape":"CapabilityArn"},
+      "documentation":"<p>The ARNs of the capabilities bundled in a package.</p>",
+      "max":50,
+      "min":1
+    },
+    "CapabilityDetail":{
+      "type":"structure",
+      "required":[
+        "CapabilityArn",
+        "OwnerType",
+        "Name",
+        "Type",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "CapabilityArn":{
+          "shape":"CapabilityArn",
+          "documentation":"<p>The ARN of the capability.</p>"
+        },
+        "OwnerType":{
+          "shape":"OwnerType",
+          "documentation":"<p>The type of owner of the capability.</p>"
+        },
+        "Name":{
+          "shape":"CapabilityName",
+          "documentation":"<p>The name of the capability.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the capability.</p>"
+        },
+        "Type":{
+          "shape":"CapabilityType",
+          "documentation":"<p>The type of the capability.</p>"
+        },
+        "DefaultRoleName":{
+          "shape":"RoleName",
+          "documentation":"<p>The default name for the IAM role provisioned in linked accounts.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the capability was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the capability was last updated.</p>"
+        },
+        "ManagedPolicyArns":{
+          "shape":"ManagedPolicyArnList",
+          "documentation":"<p>The ARNs of the Amazon Web Services managed policies attached to the role.</p>"
+        },
+        "PolicyDocument":{
+          "shape":"PolicyDocument",
+          "documentation":"<p>The inline IAM policy template of a <code>DELEGATION_AND_ACCESS</code> capability. String values can use <code>{{AccountId}}</code>, which resolves to the account that each role is created in, and <code>{{params.&lt;name&gt;}}</code>, where <code>&lt;name&gt;</code> is a parameter declared in <code>ParameterDefinitions</code>.</p>"
+        },
+        "ParameterDefinitions":{
+          "shape":"CapabilityParameterDefinitionList",
+          "documentation":"<p>The parameters that the capability accepts.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags attached to the capability.</p>"
+        }
+      },
+      "documentation":"<p>A permission template that a service provider can delegate to a customer's accounts. A <code>DELEGATION_AND_ACCESS</code> capability provisions an IAM role; a <code>DELEGATION_ONLY</code> capability does not. A capability cannot be changed after creation.</p>"
+    },
+    "CapabilityGrantArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a capability grant. The account segment of the ARN identifies the owner. Example: <code>arn:aws:coda::111122223333:capability-grant/examplecapabilitygrant1</code> </p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z0-9-]*:coda::[0-9]{12}:capability-grant/[a-z0-9]{1,64}"
+    },
+    "CapabilityGrantDetail":{
+      "type":"structure",
+      "required":[
+        "CapabilityGrantArn",
+        "DelegationArn",
+        "CapabilityArn",
+        "LinkedAccountArn",
+        "Type",
+        "Status",
+        "ExpiresAt",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "CapabilityGrantArn":{
+          "shape":"CapabilityGrantArn",
+          "documentation":"<p>The ARN of the grant.</p>"
+        },
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation that the grant belongs to.</p>"
+        },
+        "CapabilityArn":{
+          "shape":"CapabilityArn",
+          "documentation":"<p>The ARN of the capability that the grant was issued against.</p>"
+        },
+        "LinkedAccountArn":{
+          "shape":"LinkedAccountArn",
+          "documentation":"<p>The ARN of the linked account that the grant is for. For a <code>DELEGATION_AND_ACCESS</code> grant, the grant's IAM role is in this account.</p>"
+        },
+        "Type":{
+          "shape":"GrantType",
+          "documentation":"<p>The type of the grant.</p>"
+        },
+        "Status":{
+          "shape":"GrantStatus",
+          "documentation":"<p>The status of the grant.</p>"
+        },
+        "ExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The delegation's expiration date and time when the grant was created. A renewal does not update this value; for the current expiration, see the delegation's <code>ExpiresAt</code>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the grant was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the grant was last updated.</p>"
+        },
+        "RoleArn":{
+          "shape":"RoleArn",
+          "documentation":"<p>The ARN of the IAM role provisioned for the grant. This member is present only for <code>DELEGATION_AND_ACCESS</code> grants.</p>"
+        },
+        "Parameters":{
+          "shape":"ParameterValueList",
+          "documentation":"<p>The parameter values of the grant, as supplied on its delegation.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags attached to the grant.</p>"
+        }
+      },
+      "documentation":"<p>A capability grant for one capability of an accepted delegation in one linked account. A <code>DELEGATION_AND_ACCESS</code> grant has an IAM role in the linked account; a <code>DELEGATION_ONLY</code> grant is an entitlement with no role.</p>"
+    },
+    "CapabilityGrantSummary":{
+      "type":"structure",
+      "required":[
+        "CapabilityGrantArn",
+        "DelegationArn",
+        "CapabilityArn",
+        "LinkedAccountArn",
+        "Type",
+        "Status",
+        "ExpiresAt",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "CapabilityGrantArn":{
+          "shape":"CapabilityGrantArn",
+          "documentation":"<p>The ARN of the grant.</p>"
+        },
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation that the grant belongs to.</p>"
+        },
+        "CapabilityArn":{
+          "shape":"CapabilityArn",
+          "documentation":"<p>The ARN of the capability that the grant was issued against.</p>"
+        },
+        "LinkedAccountArn":{
+          "shape":"LinkedAccountArn",
+          "documentation":"<p>The ARN of the linked account that the grant is for. For a <code>DELEGATION_AND_ACCESS</code> grant, the grant's IAM role is in this account.</p>"
+        },
+        "Type":{
+          "shape":"GrantType",
+          "documentation":"<p>The type of the grant.</p>"
+        },
+        "Status":{
+          "shape":"GrantStatus",
+          "documentation":"<p>The status of the grant.</p>"
+        },
+        "ExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The delegation's expiration date and time when the grant was created. A renewal does not update this value; for the current expiration, see the delegation's <code>ExpiresAt</code>.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the grant was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the grant was last updated.</p>"
+        }
+      },
+      "documentation":"<p>A capability grant as returned by ListCapabilityGrants. For full detail, call GetCapabilityGrant.</p>"
+    },
+    "CapabilityGrantSummaryList":{
+      "type":"list",
+      "member":{"shape":"CapabilityGrantSummary"},
+      "max":100,
+      "min":0
+    },
+    "CapabilityName":{
+      "type":"string",
+      "documentation":"<p>The name of a capability, with no control characters.</p>",
+      "max":128,
+      "min":1,
+      "pattern":"[^\\u0000-\\u001F\\u007F-\\u009F]*"
+    },
+    "CapabilityParameterDefinition":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "Type",
+        "Description",
+        "IsRequired",
+        "Source"
+      ],
+      "members":{
+        "Name":{
+          "shape":"ParameterName",
+          "documentation":"<p>The name of the parameter.</p>"
+        },
+        "Type":{
+          "shape":"ParameterType",
+          "documentation":"<p>The data type of the parameter's value.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the parameter.</p>"
+        },
+        "IsRequired":{
+          "shape":"Boolean",
+          "documentation":"<p>Specifies whether a value for the parameter is required.</p>"
+        },
+        "Source":{
+          "shape":"ParameterSource",
+          "documentation":"<p>The source of the parameter's value.</p>"
+        }
+      },
+      "documentation":"<p>A parameter that a capability accepts when it is delegated.</p>"
+    },
+    "CapabilityParameterDefinitionList":{
+      "type":"list",
+      "member":{"shape":"CapabilityParameterDefinition"},
+      "max":5,
+      "min":0
+    },
+    "CapabilityParameterValue":{
+      "type":"string",
+      "documentation":"<p>A value supplied for a capability parameter. Letters, digits, spaces, and <code>_ . , @ / = + -</code> are allowed.</p>",
+      "max":1024,
+      "min":1,
+      "pattern":"[A-Za-z0-9 _.,@/=+-]+",
+      "sensitive":true
+    },
+    "CapabilitySummary":{
+      "type":"structure",
+      "required":[
+        "CapabilityArn",
+        "OwnerType",
+        "Name",
+        "Type",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "CapabilityArn":{
+          "shape":"CapabilityArn",
+          "documentation":"<p>The ARN of the capability.</p>"
+        },
+        "OwnerType":{
+          "shape":"OwnerType",
+          "documentation":"<p>The type of owner of the capability.</p>"
+        },
+        "Name":{
+          "shape":"CapabilityName",
+          "documentation":"<p>The name of the capability.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the capability.</p>"
+        },
+        "Type":{
+          "shape":"CapabilityType",
+          "documentation":"<p>The type of the capability.</p>"
+        },
+        "DefaultRoleName":{
+          "shape":"RoleName",
+          "documentation":"<p>The default name for the IAM role provisioned in linked accounts.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the capability was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the capability was last updated.</p>"
+        }
+      },
+      "documentation":"<p>A capability as returned by ListCapabilities. For full detail, call GetCapability.</p>"
+    },
+    "CapabilitySummaryList":{
+      "type":"list",
+      "member":{"shape":"CapabilitySummary"},
+      "max":100,
+      "min":0
+    },
+    "CapabilityType":{
+      "type":"string",
+      "documentation":"<p>The type of a capability: <code>DELEGATION_AND_ACCESS</code>, which provisions an IAM role, or <code>DELEGATION_ONLY</code>, which does not.</p>",
+      "enum":[
+        "DELEGATION_AND_ACCESS",
+        "DELEGATION_ONLY"
+      ]
+    },
+    "CapabilityTypeFilter":{
+      "type":"structure",
+      "required":["Comparison"],
+      "members":{
+        "Comparison":{
+          "shape":"FilterComparison",
+          "documentation":"<p>The comparison applied to <code>Value</code>.</p>"
+        },
+        "Value":{
+          "shape":"CapabilityType",
+          "documentation":"<p>The type to compare with. If the condition has no value, the request fails.</p>"
+        }
+      },
+      "documentation":"<p>A list filter condition on the type of a capability.</p>"
+    },
+    "CapabilityTypeFilterList":{
+      "type":"list",
+      "member":{"shape":"CapabilityTypeFilter"},
+      "documentation":"<p>The conditions of a list filter on the type of a capability.</p>",
+      "max":1,
+      "min":1
+    },
+    "ClientToken":{
+      "type":"string",
+      "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request. If you retry a request with the same client token and parameters, IAM CODA returns the original result. If you retry it with different parameters, the request fails with <code>ValidationException</code>. If the original request is still in progress, the request fails with <code>ConflictException</code>.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[\\x21-\\x7E]+"
+    },
+    "ConflictException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"errorMessage",
+          "documentation":"<p>The error description.</p>"
+        },
+        "ResourceId":{
+          "shape":"String",
+          "documentation":"<p>The ARN of the resource that is in conflict. This member is present only when the error identifies a resource.</p>"
+        },
+        "ResourceType":{
+          "shape":"ResourceType",
+          "documentation":"<p>The type of the resource that is in conflict. This member is present only when the error identifies a resource.</p>"
+        }
+      },
+      "documentation":"<p>The request was rejected because it conflicts with the current state of the resource.</p>",
+      "exception":true
+    },
+    "CreateAccessGroupInput":{
+      "type":"structure",
+      "required":["Name"],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "Name":{
+          "shape":"AccessGroupName",
+          "documentation":"<p>The name of the access group. Names do not have to be unique.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the access group.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags to attach to the access group.</p>"
+        }
+      }
+    },
+    "CreateAccessGroupOutput":{
+      "type":"structure",
+      "required":["AccessGroup"],
+      "members":{
+        "AccessGroup":{
+          "shape":"AccessGroupDetail",
+          "documentation":"<p>The created access group.</p>"
+        }
+      }
+    },
+    "CreateCapabilityInput":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "Type"
+      ],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "Name":{
+          "shape":"CapabilityName",
+          "documentation":"<p>The name of the capability. Names do not have to be unique.</p>"
+        },
+        "Type":{
+          "shape":"CapabilityType",
+          "documentation":"<p>The type of the capability. A <code>DELEGATION_AND_ACCESS</code> capability must specify <code>ManagedPolicyArns</code>, <code>PolicyDocument</code>, or both. A <code>DELEGATION_ONLY</code> capability cannot specify <code>DefaultRoleName</code>, <code>ManagedPolicyArns</code>, or <code>PolicyDocument</code>.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the capability, shown to the customer in each delegation that includes the capability.</p>"
+        },
+        "DefaultRoleName":{
+          "shape":"RoleName",
+          "documentation":"<p>The default name for the IAM role provisioned in linked accounts.</p>"
+        },
+        "ManagedPolicyArns":{
+          "shape":"ManagedPolicyArnList",
+          "documentation":"<p>The ARNs of the Amazon Web Services managed policies to attach to the role. Each ARN must identify an existing Amazon Web Services managed policy.</p>"
+        },
+        "PolicyDocument":{
+          "shape":"PolicyDocument",
+          "documentation":"<p>The inline IAM policy template of the capability. String values can use <code>{{AccountId}}</code>, which resolves to the account that each role is created in, and <code>{{params.&lt;name&gt;}}</code>, where <code>&lt;name&gt;</code> is a parameter declared in <code>ParameterDefinitions</code>. If the template contains any other <code>{{...}}</code> text, the request fails. With its variables resolved, the document must be a valid IAM identity-based policy of at most 10,240 characters, not counting white space.</p>"
+        },
+        "ParameterDefinitions":{
+          "shape":"CapabilityParameterDefinitionList",
+          "documentation":"<p>The parameters that the capability accepts.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags to attach to the capability.</p>"
+        }
+      }
+    },
+    "CreateCapabilityOutput":{
+      "type":"structure",
+      "required":["Capability"],
+      "members":{
+        "Capability":{
+          "shape":"CapabilityDetail",
+          "documentation":"<p>The created capability.</p>"
+        }
+      }
+    },
+    "CreateDelegationInput":{
+      "type":"structure",
+      "required":[
+        "PackageArn",
+        "DefaultAccessGroupArn",
+        "Target",
+        "ExpiresAt"
+      ],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "PackageArn":{
+          "shape":"PackageArn",
+          "documentation":"<p>The ARN of the package to delegate. You must own the package.</p>"
+        },
+        "DefaultAccessGroupArn":{
+          "shape":"AccessGroupArn",
+          "documentation":"<p>The ARN of the access group that capability grants are associated with when the delegation is accepted. You must own the access group.</p>"
+        },
+        "Target":{
+          "shape":"DelegationTarget",
+          "documentation":"<p>The customer target: a single account, an entire organization, or specific organizational units (OUs). The target account, or the management account of the target organization, cannot be your account.</p>"
+        },
+        "TargetName":{
+          "shape":"TargetName",
+          "documentation":"<p>A label that you assign to the delegation's target, such as the customer's name. It cannot be changed after creation.</p>"
+        },
+        "ExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation and its grants expire. The value must be at least 8 days after the request and no later than 23:59:59 UTC on the date 3 calendar years after the UTC date of the request (February 28 for a request on February 29). Both bounds are inclusive.</p>"
+        },
+        "Message":{
+          "shape":"DelegationMessage",
+          "documentation":"<p>A message delivered to the customer with the offer.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the delegation, shown to the customer.</p>"
+        },
+        "CapabilityParameters":{
+          "shape":"DelegationCapabilityParameterList",
+          "documentation":"<p>Per-capability inputs for the package's capabilities, one entry per capability, keyed by capability ARN. An entry can set parameter values and a <code>RoleName</code> to use for the capability in place of its <code>DefaultRoleName</code>. An entry that sets neither has no effect.</p>"
+        },
+        "RoleTags":{
+          "shape":"RoleTagMap",
+          "documentation":"<p>The tags to apply to the IAM roles provisioned in linked accounts. Tag keys cannot begin with <code>aws:</code> or <code>coda:</code>.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags to attach to the delegation.</p>"
+        }
+      }
+    },
+    "CreateDelegationOutput":{
+      "type":"structure",
+      "required":["Delegation"],
+      "members":{
+        "Delegation":{
+          "shape":"DelegationDetail",
+          "documentation":"<p>The created delegation.</p>"
+        }
+      }
+    },
+    "CreateDelegationRenewalInput":{
+      "type":"structure",
+      "required":[
+        "DelegationArn",
+        "ProposedExpiresAt"
+      ],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation to renew.</p>"
+        },
+        "ProposedExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The proposed expiration date and time. The value must be in the future, after the delegation's current <code>ExpiresAt</code>, and no later than 23:59:59 UTC (inclusive) on the date 3 calendar years after the UTC date of the request (February 28 for a request on February 29).</p>"
+        },
+        "Message":{
+          "shape":"DelegationMessage",
+          "documentation":"<p>A message delivered to the customer with the renewal proposal.</p>"
+        }
+      }
+    },
+    "CreateDelegationRenewalOutput":{
+      "type":"structure",
+      "required":["Delegation"],
+      "members":{
+        "Delegation":{
+          "shape":"DelegationDetail",
+          "documentation":"<p>The updated delegation.</p>"
+        }
+      }
+    },
+    "CreatePackageInput":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "CapabilityArns"
+      ],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "Name":{
+          "shape":"PackageName",
+          "documentation":"<p>The name of the package. Names do not have to be unique.</p>"
+        },
+        "CapabilityArns":{
+          "shape":"CapabilityArnList",
+          "documentation":"<p>The ARNs of the capabilities to bundle.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the package.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags to attach to the package.</p>"
+        }
+      }
+    },
+    "CreatePackageOutput":{
+      "type":"structure",
+      "required":["Package"],
+      "members":{
+        "Package":{
+          "shape":"PackageDetail",
+          "documentation":"<p>The created package.</p>"
+        }
+      }
+    },
+    "DelegationAcknowledgment":{
+      "type":"string",
+      "documentation":"<p>An acknowledgment that the customer makes when accepting a delegation.</p>",
+      "enum":["POLICY_AND_SCOPE_REVIEWED"]
+    },
+    "DelegationAcknowledgmentList":{
+      "type":"list",
+      "member":{"shape":"DelegationAcknowledgment"},
+      "documentation":"<p>The acknowledgments made when accepting a delegation.</p>",
+      "max":10,
+      "min":1
+    },
+    "DelegationArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a delegation. The account segment of the ARN identifies the owner. Example: <code>arn:aws:coda::111122223333:delegation/exampledelegation1</code> </p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z0-9-]*:coda::[0-9]{12}:delegation/[a-z0-9]{1,64}"
+    },
+    "DelegationCapability":{
+      "type":"structure",
+      "required":["CapabilityArn"],
+      "members":{
+        "CapabilityArn":{
+          "shape":"CapabilityArn",
+          "documentation":"<p>The ARN of the capability.</p>"
+        },
+        "CapabilityName":{
+          "shape":"CapabilityName",
+          "documentation":"<p>The name of the capability as it was when the delegation was created.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the capability, shown to the customer before acceptance.</p>"
+        },
+        "GrantType":{
+          "shape":"GrantType",
+          "documentation":"<p>The type of capability grant that the capability provisions.</p>"
+        },
+        "RoleName":{
+          "shape":"RoleName",
+          "documentation":"<p>The name of the IAM role provisioned in each linked account for the capability. This member is present only when the capability provisions an IAM role and a role name is set.</p>"
+        },
+        "Parameters":{
+          "shape":"ParameterValueList",
+          "documentation":"<p>The parameter values supplied for the capability on the delegation.</p>"
+        },
+        "ManagedPolicyArns":{
+          "shape":"ManagedPolicyArnList",
+          "documentation":"<p>The ARNs of the Amazon Web Services managed policies attached to the role.</p>"
+        },
+        "PolicyDocument":{
+          "shape":"PolicyDocument",
+          "documentation":"<p>The inline IAM policy template of the capability as it was when the delegation was created. Variables are not substituted.</p>"
+        }
+      },
+      "documentation":"<p>The permissions that a delegation provisions for one capability, shown to the customer before acceptance.</p>"
+    },
+    "DelegationCapabilityList":{
+      "type":"list",
+      "member":{"shape":"DelegationCapability"},
+      "documentation":"<p>The permissions that a delegation provisions, one entry per capability in the delegation's package.</p>",
+      "max":50,
+      "min":0
+    },
+    "DelegationCapabilityParameter":{
+      "type":"structure",
+      "required":["CapabilityArn"],
+      "members":{
+        "CapabilityArn":{
+          "shape":"CapabilityArn",
+          "documentation":"<p>The ARN of the capability that the entry applies to.</p>"
+        },
+        "Parameters":{
+          "shape":"ParameterValueList",
+          "documentation":"<p>Values for the capability's parameters, each naming one of its parameter definitions. You can set this member only on CreateDelegation, and the values cannot be changed after creation.</p>"
+        },
+        "RoleName":{
+          "shape":"RoleName",
+          "documentation":"<p>The name of the IAM role to provision in linked accounts for the capability. On CreateDelegation, the name replaces the capability's <code>DefaultRoleName</code>. On AcceptDelegation, it replaces the name set on CreateDelegation.</p>"
+        }
+      },
+      "documentation":"<p>Per-capability inputs for one capability in a delegation: parameter values and an IAM role name. On AcceptDelegation, an entry must set a member other than <code>CapabilityArn</code>. On CreateDelegation, an entry that sets no other member has no effect.</p>"
+    },
+    "DelegationCapabilityParameterList":{
+      "type":"list",
+      "member":{"shape":"DelegationCapabilityParameter"},
+      "documentation":"<p>The per-capability inputs of a delegation, one entry per capability of the delegated package.</p>",
+      "max":50,
+      "min":0
+    },
+    "DelegationDetail":{
+      "type":"structure",
+      "required":[
+        "DelegationArn",
+        "PackageArn",
+        "TargetAccountId",
+        "Status",
+        "ExpiresAt",
+        "CreatedAt",
+        "UpdatedAt",
+        "Target"
+      ],
+      "members":{
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation.</p>"
+        },
+        "PackageArn":{
+          "shape":"PackageArn",
+          "documentation":"<p>The ARN of the delegated package.</p>"
+        },
+        "TargetAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The account that the delegation is offered to and that accepts it: the target account, or the organization's management account for an organization or organizational unit (OU) target. An OU target does not cover this account. For the full scope, see the delegation's <code>Target</code>.</p>"
+        },
+        "Status":{
+          "shape":"DelegationStatus",
+          "documentation":"<p>The status of the delegation.</p>"
+        },
+        "StatusReason":{
+          "shape":"DelegationStatusReason",
+          "documentation":"<p>The reason most recently given when the delegation was rejected or revoked, or when a renewal was rejected.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the delegation, set by the service provider and shown to the customer. It cannot be changed after creation.</p>"
+        },
+        "ExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation and its grants expire.</p>"
+        },
+        "AcceptedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation was accepted.</p>"
+        },
+        "RevokedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation was revoked.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation was last updated.</p>"
+        },
+        "RenewalStatus":{
+          "shape":"RenewalStatus",
+          "documentation":"<p>The status of the delegation's most recent renewal. <code>Status</code> remains <code>ACCEPTED</code> throughout a renewal.</p>"
+        },
+        "ProposedExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The expiration date and time that the service provider most recently proposed in a renewal. The proposal is pending only while <code>RenewalStatus</code> is <code>PENDING_RENEWAL</code>. After a rejection, this member keeps the rejected value. After an acceptance, this member is removed and <code>ExpiresAt</code> has the accepted value.</p>"
+        },
+        "DefaultAccessGroupArn":{
+          "shape":"AccessGroupArn",
+          "documentation":"<p>The ARN of the access group that capability grants are associated with when the delegation is accepted. This member is returned only to the service provider that created the delegation.</p>"
+        },
+        "Target":{
+          "shape":"DelegationTarget",
+          "documentation":"<p>The target as the delegation was created: a single account, an entire organization, or specific organizational units (OUs).</p>"
+        },
+        "TargetName":{
+          "shape":"TargetName",
+          "documentation":"<p>A label that the service provider assigns to the delegation's target, such as the customer's name. It is returned only to the service provider that created the delegation and cannot be changed after creation.</p>"
+        },
+        "Message":{
+          "shape":"DelegationMessage",
+          "documentation":"<p>The message most recently delivered to the customer: from the original offer, or the latest renewal proposal.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags attached to the delegation. This member is returned only to the service provider that created the delegation.</p>"
+        },
+        "RoleTags":{
+          "shape":"RoleTagMap",
+          "documentation":"<p>The tags applied to the IAM roles provisioned in linked accounts.</p>"
+        },
+        "AcceptanceAcknowledgments":{
+          "shape":"DelegationAcknowledgmentList",
+          "documentation":"<p>The acknowledgments that the customer made when accepting the delegation.</p>"
+        }
+      },
+      "documentation":"<p>A service provider's offer to provision one or more capabilities in a customer account, or in an organization or organizational units (OUs) in Organizations.</p> <p>A delegation in <code>REJECTED</code>, <code>CANCELLED</code>, <code>REQUEST_EXPIRED</code>, <code>EXPIRED</code>, or <code>REVOKED</code> status continues to appear in ListDelegations results.</p>"
+    },
+    "DelegationDirection":{
+      "type":"string",
+      "documentation":"<p>The direction of a delegation listing: delegations that you offered, or delegations that target your account.</p>",
+      "enum":[
+        "INCOMING",
+        "OUTGOING"
+      ]
+    },
+    "DelegationMessage":{
+      "type":"string",
+      "documentation":"<p>A message that the service provider delivers to the customer with a delegation. Tabs and line breaks are allowed; other control characters are not.</p>",
+      "max":4096,
+      "min":0,
+      "pattern":"[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F]*",
+      "sensitive":true
+    },
+    "DelegationStatus":{
+      "type":"string",
+      "documentation":"<p>The lifecycle status of a delegation.</p>",
+      "enum":[
+        "REQUESTED",
+        "REJECTED",
+        "CANCELLED",
+        "ACCEPTED",
+        "REQUEST_EXPIRED",
+        "EXPIRED",
+        "REVOKED",
+        "SUSPENDED"
+      ]
+    },
+    "DelegationStatusFilter":{
+      "type":"structure",
+      "required":["Comparison"],
+      "members":{
+        "Comparison":{
+          "shape":"FilterComparison",
+          "documentation":"<p>The comparison applied to <code>Value</code>.</p>"
+        },
+        "Value":{
+          "shape":"DelegationStatus",
+          "documentation":"<p>The status to compare with. If the condition has no value, the request fails.</p>"
+        }
+      },
+      "documentation":"<p>A list filter condition on the status of a delegation.</p>"
+    },
+    "DelegationStatusFilterList":{
+      "type":"list",
+      "member":{"shape":"DelegationStatusFilter"},
+      "documentation":"<p>The conditions of a list filter on the status of a delegation.</p>",
+      "max":1,
+      "min":1
+    },
+    "DelegationStatusReason":{
+      "type":"string",
+      "documentation":"<p>The reason that a party gives when it rejects or revokes a delegation or rejects a renewal. Tabs and line breaks are allowed; other control characters are not.</p>",
+      "max":1024,
+      "min":0,
+      "pattern":"[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F]*",
+      "sensitive":true
+    },
+    "DelegationSummary":{
+      "type":"structure",
+      "required":[
+        "DelegationArn",
+        "PackageArn",
+        "TargetAccountId",
+        "Status",
+        "ExpiresAt",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation.</p>"
+        },
+        "PackageArn":{
+          "shape":"PackageArn",
+          "documentation":"<p>The ARN of the delegated package.</p>"
+        },
+        "TargetAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The account that the delegation is offered to and that accepts it: the target account, or the organization's management account for an organization or organizational unit (OU) target. An OU target does not cover this account. For the full scope, see the delegation's <code>Target</code>.</p>"
+        },
+        "Status":{
+          "shape":"DelegationStatus",
+          "documentation":"<p>The status of the delegation.</p>"
+        },
+        "StatusReason":{
+          "shape":"DelegationStatusReason",
+          "documentation":"<p>The reason most recently given when the delegation was rejected or revoked, or when a renewal was rejected.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the delegation, set by the service provider and shown to the customer. It cannot be changed after creation.</p>"
+        },
+        "ExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation and its grants expire.</p>"
+        },
+        "AcceptedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation was accepted.</p>"
+        },
+        "RevokedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation was revoked.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation was last updated.</p>"
+        },
+        "RenewalStatus":{
+          "shape":"RenewalStatus",
+          "documentation":"<p>The status of the delegation's most recent renewal. <code>Status</code> remains <code>ACCEPTED</code> throughout a renewal.</p>"
+        },
+        "TargetName":{
+          "shape":"TargetName",
+          "documentation":"<p>A label that the service provider assigns to the delegation's target, such as the customer's name. It is returned only to the service provider that created the delegation and cannot be changed after creation.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags attached to the delegation. This member is returned only to the service provider that created the delegation.</p>"
+        }
+      },
+      "documentation":"<p>A delegation as returned by ListDelegations. For full detail, call GetDelegation.</p>"
+    },
+    "DelegationSummaryList":{
+      "type":"list",
+      "member":{"shape":"DelegationSummary"},
+      "max":100,
+      "min":0
+    },
+    "DelegationTarget":{
+      "type":"structure",
+      "members":{
+        "Account":{
+          "shape":"AccountId",
+          "documentation":"<p>A single customer account.</p>"
+        },
+        "Organization":{
+          "shape":"OrganizationTarget",
+          "documentation":"<p>An entire customer organization.</p>"
+        },
+        "OrganizationalUnits":{
+          "shape":"OrganizationalUnitsTarget",
+          "documentation":"<p>Specific organizational units (OUs) within a customer organization.</p>"
+        }
+      },
+      "documentation":"<p>The customer target of a delegation: a single account, an entire organization in Organizations, or specific organizational units (OUs) within an organization.</p>",
+      "union":true
+    },
+    "DelegationTransition":{
+      "type":"structure",
+      "required":[
+        "DelegationArn",
+        "PackageArn",
+        "TargetAccountId",
+        "Status",
+        "ExpiresAt",
+        "CreatedAt",
+        "UpdatedAt",
+        "Target"
+      ],
+      "members":{
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation.</p>"
+        },
+        "PackageArn":{
+          "shape":"PackageArn",
+          "documentation":"<p>The ARN of the delegated package.</p>"
+        },
+        "TargetAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The account that the delegation is offered to and that accepts it: the target account, or the organization's management account for an organization or organizational unit (OU) target. An OU target does not cover this account. For the full scope, see the delegation's <code>Target</code>.</p>"
+        },
+        "Status":{
+          "shape":"DelegationStatus",
+          "documentation":"<p>The status of the delegation.</p>"
+        },
+        "StatusReason":{
+          "shape":"DelegationStatusReason",
+          "documentation":"<p>The reason most recently given when the delegation was rejected or revoked, or when a renewal was rejected.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the delegation, set by the service provider and shown to the customer. It cannot be changed after creation.</p>"
+        },
+        "ExpiresAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation and its grants expire.</p>"
+        },
+        "AcceptedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation was accepted.</p>"
+        },
+        "RevokedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation was revoked.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the delegation was last updated.</p>"
+        },
+        "RenewalStatus":{
+          "shape":"RenewalStatus",
+          "documentation":"<p>The status of the delegation's most recent renewal. <code>Status</code> remains <code>ACCEPTED</code> throughout a renewal.</p>"
+        },
+        "Target":{
+          "shape":"DelegationTarget",
+          "documentation":"<p>The target as the delegation was created: a single account, an entire organization, or specific organizational units (OUs).</p>"
+        },
+        "AcceptanceAcknowledgments":{
+          "shape":"DelegationAcknowledgmentList",
+          "documentation":"<p>The acknowledgments that the customer made when accepting the delegation.</p>"
+        }
+      },
+      "documentation":"<p>A delegation as returned by the operations that accept, reject, or revoke it, and by the operations that accept or reject its renewal. For full detail, call GetDelegation.</p>"
+    },
+    "DeleteAccessGroupInput":{
+      "type":"structure",
+      "required":["AccessGroupArn"],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "AccessGroupArn":{
+          "shape":"AccessGroupArn",
+          "documentation":"<p>The ARN of the access group to delete.</p>"
+        }
+      }
+    },
+    "DeleteAccessGroupOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "DeleteCapabilityInput":{
+      "type":"structure",
+      "required":["CapabilityArn"],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "CapabilityArn":{
+          "shape":"CapabilityArn",
+          "documentation":"<p>The ARN of the capability to delete.</p>"
+        }
+      }
+    },
+    "DeleteCapabilityOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "DeletePackageInput":{
+      "type":"structure",
+      "required":["PackageArn"],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "PackageArn":{
+          "shape":"PackageArn",
+          "documentation":"<p>The ARN of the package to delete.</p>"
+        }
+      }
+    },
+    "DeletePackageOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "Description":{
+      "type":"string",
+      "documentation":"<p>A description of a resource. Tabs and line breaks are allowed; other control characters are not.</p>",
+      "max":1024,
+      "min":0,
+      "pattern":"[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F]*"
+    },
+    "DisassociateCapabilityGrantInput":{
+      "type":"structure",
+      "required":[
+        "AccessGroupArn",
+        "CapabilityGrantArn"
+      ],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "AccessGroupArn":{
+          "shape":"AccessGroupArn",
+          "documentation":"<p>The ARN of the access group to disassociate the capability grant from.</p>"
+        },
+        "CapabilityGrantArn":{
+          "shape":"CapabilityGrantArn",
+          "documentation":"<p>The ARN of the capability grant to disassociate.</p>"
+        }
+      }
+    },
+    "DisassociateCapabilityGrantOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "DisplayName":{
+      "type":"string",
+      "documentation":"<p>A display name, with no control characters.</p>",
+      "max":256,
+      "min":0,
+      "pattern":"[^\\u0000-\\u001F\\u007F-\\u009F]*"
+    },
+    "FilterComparison":{
+      "type":"string",
+      "documentation":"<p>The comparison that a list filter applies between its value and the attribute that it filters on. Each filter states the comparisons that it accepts. If a condition uses any other comparison, the request fails.</p>",
+      "enum":[
+        "EQUALS",
+        "CONTAINS"
+      ]
+    },
+    "FilterValue":{
+      "type":"string",
+      "documentation":"<p>The value of a list filter condition on a text attribute, with no control characters.</p>",
+      "max":1011,
+      "min":1,
+      "pattern":"[^\\u0000-\\u001F\\u007F-\\u009F]*"
+    },
+    "GetAccessGroupInput":{
+      "type":"structure",
+      "required":["AccessGroupArn"],
+      "members":{
+        "AccessGroupArn":{
+          "shape":"AccessGroupArn",
+          "documentation":"<p>The ARN of the access group to return.</p>"
+        }
+      }
+    },
+    "GetAccessGroupOutput":{
+      "type":"structure",
+      "required":["AccessGroup"],
+      "members":{
+        "AccessGroup":{
+          "shape":"AccessGroupDetail",
+          "documentation":"<p>The access group.</p>"
+        }
+      }
+    },
+    "GetAccessGroupPolicyInput":{
+      "type":"structure",
+      "required":["AccessGroupArn"],
+      "members":{
+        "AccessGroupArn":{
+          "shape":"AccessGroupArn",
+          "documentation":"<p>The ARN of the access group whose resource policy to return.</p>"
+        }
+      }
+    },
+    "GetAccessGroupPolicyOutput":{
+      "type":"structure",
+      "required":["PolicyDocument"],
+      "members":{
+        "PolicyDocument":{
+          "shape":"PolicyDocument",
+          "documentation":"<p>The resource policy of the access group.</p>"
+        }
+      }
+    },
+    "GetCapabilityGrantInput":{
+      "type":"structure",
+      "required":["CapabilityGrantArn"],
+      "members":{
+        "CapabilityGrantArn":{
+          "shape":"CapabilityGrantArn",
+          "documentation":"<p>The ARN of the capability grant to return.</p>"
+        }
+      }
+    },
+    "GetCapabilityGrantOutput":{
+      "type":"structure",
+      "required":["CapabilityGrant"],
+      "members":{
+        "CapabilityGrant":{
+          "shape":"CapabilityGrantDetail",
+          "documentation":"<p>The capability grant.</p>"
+        }
+      }
+    },
+    "GetCapabilityInput":{
+      "type":"structure",
+      "required":["CapabilityArn"],
+      "members":{
+        "CapabilityArn":{
+          "shape":"CapabilityArn",
+          "documentation":"<p>The ARN of the capability to return.</p>"
+        }
+      }
+    },
+    "GetCapabilityOutput":{
+      "type":"structure",
+      "required":["Capability"],
+      "members":{
+        "Capability":{
+          "shape":"CapabilityDetail",
+          "documentation":"<p>The capability.</p>"
+        }
+      }
+    },
+    "GetDelegationInput":{
+      "type":"structure",
+      "required":["DelegationArn"],
+      "members":{
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation to return.</p>"
+        }
+      }
+    },
+    "GetDelegationOutput":{
+      "type":"structure",
+      "required":["Delegation"],
+      "members":{
+        "Delegation":{
+          "shape":"DelegationDetail",
+          "documentation":"<p>The delegation.</p>"
+        },
+        "Capabilities":{
+          "shape":"DelegationCapabilityList",
+          "documentation":"<p>The permissions that each capability of the delegation provisions, shown to the customer before acceptance.</p>"
+        }
+      }
+    },
+    "GetLinkedAccountInput":{
+      "type":"structure",
+      "required":["LinkedAccountArn"],
+      "members":{
+        "LinkedAccountArn":{
+          "shape":"LinkedAccountArn",
+          "documentation":"<p>The ARN of the linked account to return.</p>"
+        }
+      }
+    },
+    "GetLinkedAccountOutput":{
+      "type":"structure",
+      "required":["LinkedAccount"],
+      "members":{
+        "LinkedAccount":{
+          "shape":"LinkedAccountDetail",
+          "documentation":"<p>The linked account.</p>"
+        }
+      }
+    },
+    "GetPackageInput":{
+      "type":"structure",
+      "required":["PackageArn"],
+      "members":{
+        "PackageArn":{
+          "shape":"PackageArn",
+          "documentation":"<p>The ARN of the package to return.</p>"
+        }
+      }
+    },
+    "GetPackageOutput":{
+      "type":"structure",
+      "required":["Package"],
+      "members":{
+        "Package":{
+          "shape":"PackageDetail",
+          "documentation":"<p>The package.</p>"
+        }
+      }
+    },
+    "GetSettingsInput":{
+      "type":"structure",
+      "members":{}
+    },
+    "GetSettingsOutput":{
+      "type":"structure",
+      "members":{
+        "Settings":{
+          "shape":"SettingsDetail",
+          "documentation":"<p>The settings of the account. This member is present only when the account has settings.</p>"
+        }
+      }
+    },
+    "GrantStatus":{
+      "type":"string",
+      "documentation":"<p>The lifecycle status of a capability grant. A capability grant is created in <code>ACTIVE</code> or <code>FAILED</code> status after provisioning for its linked account completes. Until then, the grant is not returned.</p>",
+      "enum":[
+        "ACTIVE",
+        "FAILED",
+        "INACTIVE",
+        "REVOKED",
+        "SUSPENDED"
+      ]
+    },
+    "GrantStatusFilter":{
+      "type":"structure",
+      "required":["Comparison"],
+      "members":{
+        "Comparison":{
+          "shape":"FilterComparison",
+          "documentation":"<p>The comparison applied to <code>Value</code>.</p>"
+        },
+        "Value":{
+          "shape":"GrantStatus",
+          "documentation":"<p>The status to compare with. If the condition has no value, the request fails.</p>"
+        }
+      },
+      "documentation":"<p>A list filter condition on the status of a capability grant.</p>"
+    },
+    "GrantStatusFilterList":{
+      "type":"list",
+      "member":{"shape":"GrantStatusFilter"},
+      "documentation":"<p>The conditions of a list filter on the status of a capability grant.</p>",
+      "max":1,
+      "min":1
+    },
+    "GrantType":{
+      "type":"string",
+      "documentation":"<p>The type of a capability grant.</p>",
+      "enum":[
+        "DELEGATION_AND_ACCESS",
+        "DELEGATION_ONLY"
+      ]
+    },
+    "GrantTypeFilter":{
+      "type":"structure",
+      "required":["Comparison"],
+      "members":{
+        "Comparison":{
+          "shape":"FilterComparison",
+          "documentation":"<p>The comparison applied to <code>Value</code>.</p>"
+        },
+        "Value":{
+          "shape":"GrantType",
+          "documentation":"<p>The type to compare with. If the condition has no value, the request fails.</p>"
+        }
+      },
+      "documentation":"<p>A list filter condition on the type of a capability grant.</p>"
+    },
+    "GrantTypeFilterList":{
+      "type":"list",
+      "member":{"shape":"GrantTypeFilter"},
+      "documentation":"<p>The conditions of a list filter on the type of a capability grant.</p>",
+      "max":1,
+      "min":1
+    },
+    "InternalServerException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"errorMessage",
+          "documentation":"<p>The error description.</p>"
+        }
+      },
+      "documentation":"<p>The request failed because of an unexpected server-side error.</p>",
+      "exception":true,
+      "fault":true,
+      "retryable":{"throttling":false}
+    },
+    "LinkedAccountArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a linked account. The account segment of the ARN identifies the service provider that the linked account belongs to, and the final segment is the ID of the customer account. Example: <code>arn:aws:coda::111122223333:linked-account/444455556666</code> </p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z0-9-]*:coda::[0-9]{12}:linked-account/[0-9]{12}"
+    },
+    "LinkedAccountDetail":{
+      "type":"structure",
+      "required":[
+        "LinkedAccountArn",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "LinkedAccountArn":{
+          "shape":"LinkedAccountArn",
+          "documentation":"<p>The ARN of the linked account.</p>"
+        },
+        "DisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>The display name that the service provider set for the linked account.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the linked account was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the linked account was last updated.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags attached to the linked account.</p>"
+        }
+      },
+      "documentation":"<p>A customer Amazon Web Services account for which the service provider has at least one capability grant. IAM CODA creates the linked account when it first creates a grant for the account and deletes it when the service provider's last grant for the account ends. The display name and tags are set by the service provider; a linked account that is created again later starts without them.</p>"
+    },
+    "LinkedAccountSummary":{
+      "type":"structure",
+      "required":[
+        "LinkedAccountArn",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "LinkedAccountArn":{
+          "shape":"LinkedAccountArn",
+          "documentation":"<p>The ARN of the linked account.</p>"
+        },
+        "DisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>The display name that the service provider set for the linked account.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the linked account was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the linked account was last updated.</p>"
+        }
+      },
+      "documentation":"<p>A linked account as returned by ListLinkedAccounts. For full detail, call GetLinkedAccount.</p>"
+    },
+    "LinkedAccountSummaryList":{
+      "type":"list",
+      "member":{"shape":"LinkedAccountSummary"},
+      "max":100,
+      "min":0
+    },
+    "ListAccessGroupsInput":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"ListAccessGroupsInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return per page. If you do not specify this parameter, the default is 50. A page can contain fewer results, or none, when more are available.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token returned by a previous request. Use it with the same request parameters. If the token is expired or not valid, the request fails.</p>"
+        },
+        "Name":{
+          "shape":"StringFilterList",
+          "documentation":"<p>A filter that returns only access groups whose name contains the specified value (case-sensitive). The value can have up to 256 characters. This filter accepts the <code>CONTAINS</code> comparison.</p>"
+        },
+        "CapabilityGrantArn":{
+          "shape":"StringFilterList",
+          "documentation":"<p>A filter that returns only access groups that the specified capability grant is associated with. This filter accepts the <code>EQUALS</code> comparison. To list the grants associated with an access group, call ListCapabilityGrants with <code>AccessGroupArn</code>.</p>"
+        },
+        "LinkedAccountArn":{
+          "shape":"StringFilterList",
+          "documentation":"<p>A filter that returns only access groups that have associated grants for the specified linked account. This filter accepts the <code>EQUALS</code> comparison. To list the grants associated with an access group, call ListCapabilityGrants with <code>AccessGroupArn</code>.</p>"
+        }
+      }
+    },
+    "ListAccessGroupsInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListAccessGroupsOutput":{
+      "type":"structure",
+      "required":["AccessGroups"],
+      "members":{
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token to pass to the next request. This member is present only when more results are available.</p>"
+        },
+        "AccessGroups":{
+          "shape":"AccessGroupSummaryList",
+          "documentation":"<p>A list of access groups.</p>"
+        }
+      }
+    },
+    "ListCapabilitiesInput":{
+      "type":"structure",
+      "required":["OwnerType"],
+      "members":{
+        "MaxResults":{
+          "shape":"ListCapabilitiesInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return per page. If you do not specify this parameter, the default is 50. A page can contain fewer results, or none, when more are available.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token returned by a previous request. Use it with the same request parameters. If the token is expired or not valid, the request fails.</p>"
+        },
+        "OwnerType":{
+          "shape":"OwnerType",
+          "documentation":"<p>The ownership scope to list. <code>SERVICE_PROVIDER</code> lists your capabilities, and <code>AWS_MANAGED</code> lists Amazon Web Services managed capabilities.</p>"
+        },
+        "Name":{
+          "shape":"StringFilterList",
+          "documentation":"<p>A filter that returns only capabilities whose name contains the specified value (case-sensitive). The value can have up to 128 characters. This filter accepts the <code>CONTAINS</code> comparison.</p>"
+        },
+        "Type":{
+          "shape":"CapabilityTypeFilterList",
+          "documentation":"<p>A filter that returns only capabilities of the specified type. This filter accepts the <code>EQUALS</code> comparison.</p>"
+        }
+      }
+    },
+    "ListCapabilitiesInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListCapabilitiesOutput":{
+      "type":"structure",
+      "required":["Capabilities"],
+      "members":{
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token to pass to the next request. This member is present only when more results are available.</p>"
+        },
+        "Capabilities":{
+          "shape":"CapabilitySummaryList",
+          "documentation":"<p>A list of capabilities.</p>"
+        }
+      }
+    },
+    "ListCapabilityGrantsInput":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"ListCapabilityGrantsInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return per page. If you do not specify this parameter, the default is 50. A page can contain fewer results, or none, when more are available.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token returned by a previous request. Use it with the same request parameters. If the token is expired or not valid, the request fails.</p>"
+        },
+        "AccessGroupArn":{
+          "shape":"StringFilterList",
+          "documentation":"<p>A filter that returns only grants associated with the specified access group. This filter accepts the <code>EQUALS</code> comparison.</p>"
+        },
+        "CapabilityArn":{
+          "shape":"StringFilterList",
+          "documentation":"<p>A filter on the capability of the grants. If you own the grants, only grants for the specified capability are returned. If you are the delegation's target account, you must specify this filter with <code>DelegationArn</code>, the capability must be in the delegation, and the grants of all of the delegation's capabilities are returned. This filter accepts the <code>EQUALS</code> comparison.</p>"
+        },
+        "DelegationArn":{
+          "shape":"StringFilterList",
+          "documentation":"<p>A filter that returns only grants produced by the specified delegation. This filter accepts the <code>EQUALS</code> comparison.</p>"
+        },
+        "LinkedAccountArn":{
+          "shape":"StringFilterList",
+          "documentation":"<p>A filter that returns only grants for the specified linked account. This filter accepts the <code>EQUALS</code> comparison.</p>"
+        },
+        "Status":{
+          "shape":"GrantStatusFilterList",
+          "documentation":"<p>A filter that returns only grants with the specified status. This filter accepts the <code>EQUALS</code> comparison.</p>"
+        },
+        "Type":{
+          "shape":"GrantTypeFilterList",
+          "documentation":"<p>A filter that returns only grants of the specified type. This filter accepts the <code>EQUALS</code> comparison.</p>"
+        }
+      }
+    },
+    "ListCapabilityGrantsInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListCapabilityGrantsOutput":{
+      "type":"structure",
+      "required":["CapabilityGrants"],
+      "members":{
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token to pass to the next request. This member is present only when more results are available.</p>"
+        },
+        "CapabilityGrants":{
+          "shape":"CapabilityGrantSummaryList",
+          "documentation":"<p>A list of capability grants.</p>"
+        }
+      }
+    },
+    "ListDelegationsInput":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"ListDelegationsInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return per page. If you do not specify this parameter, the default is 50. A page can contain fewer results, or none, when more are available.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token returned by a previous request. Use it with the same request parameters. If the token is expired or not valid, the request fails.</p>"
+        },
+        "Direction":{
+          "shape":"DelegationDirection",
+          "documentation":"<p>The direction of the listing. <code>OUTGOING</code> lists delegations that you offered. <code>INCOMING</code> lists delegations whose <code>TargetAccountId</code> is your account; member accounts of a targeted organization do not see the delegation. If you do not specify this parameter, the default is <code>OUTGOING</code>.</p>"
+        },
+        "Status":{
+          "shape":"DelegationStatusFilterList",
+          "documentation":"<p>A filter that returns only delegations with the specified status. This filter accepts the <code>EQUALS</code> comparison.</p>"
+        },
+        "RenewalStatus":{
+          "shape":"RenewalStatusFilterList",
+          "documentation":"<p>A filter that returns only delegations with the specified renewal status. You can combine this filter with <code>Status</code>, which remains <code>ACCEPTED</code> throughout a renewal. This filter accepts the <code>EQUALS</code> comparison.</p>"
+        },
+        "TargetAccountId":{
+          "shape":"StringFilterList",
+          "documentation":"<p>A filter that returns only delegations that target the specified Amazon Web Services account. For a delegation that targets an organization or organizational units (OUs), this is the organization's management account, not a member account. If <code>Direction</code> is <code>INCOMING</code>, the request fails. This filter accepts the <code>EQUALS</code> comparison.</p>"
+        }
+      }
+    },
+    "ListDelegationsInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListDelegationsOutput":{
+      "type":"structure",
+      "required":["Delegations"],
+      "members":{
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token to pass to the next request. This member is present only when more results are available.</p>"
+        },
+        "Delegations":{
+          "shape":"DelegationSummaryList",
+          "documentation":"<p>A list of delegations.</p>"
+        }
+      }
+    },
+    "ListLinkedAccountsInput":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"ListLinkedAccountsInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return per page. If you do not specify this parameter, the default is 50. A page can contain fewer results, or none, when more are available.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token returned by a previous request. Use it with the same request parameters. If the token is expired or not valid, the request fails.</p>"
+        },
+        "DisplayName":{
+          "shape":"StringFilterList",
+          "documentation":"<p>A filter that returns only linked accounts whose display name contains the specified value (case-sensitive). The value can have up to 256 characters. This filter accepts the <code>CONTAINS</code> comparison.</p>"
+        }
+      }
+    },
+    "ListLinkedAccountsInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListLinkedAccountsOutput":{
+      "type":"structure",
+      "required":["LinkedAccounts"],
+      "members":{
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token to pass to the next request. This member is present only when more results are available.</p>"
+        },
+        "LinkedAccounts":{
+          "shape":"LinkedAccountSummaryList",
+          "documentation":"<p>A list of linked accounts.</p>"
+        }
+      }
+    },
+    "ListPackagesInput":{
+      "type":"structure",
+      "members":{
+        "MaxResults":{
+          "shape":"ListPackagesInputMaxResultsInteger",
+          "documentation":"<p>The maximum number of results to return per page. If you do not specify this parameter, the default is 50. A page can contain fewer results, or none, when more are available.</p>"
+        },
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token returned by a previous request. Use it with the same request parameters. If the token is expired or not valid, the request fails.</p>"
+        },
+        "Name":{
+          "shape":"StringFilterList",
+          "documentation":"<p>A filter that returns only packages whose name contains the specified value (case-sensitive). The value can have up to 256 characters. This filter accepts the <code>CONTAINS</code> comparison.</p>"
+        }
+      }
+    },
+    "ListPackagesInputMaxResultsInteger":{
+      "type":"integer",
+      "box":true,
+      "max":100,
+      "min":1
+    },
+    "ListPackagesOutput":{
+      "type":"structure",
+      "required":["Packages"],
+      "members":{
+        "NextToken":{
+          "shape":"NextToken",
+          "documentation":"<p>The pagination token to pass to the next request. This member is present only when more results are available.</p>"
+        },
+        "Packages":{
+          "shape":"PackageSummaryList",
+          "documentation":"<p>A list of packages.</p>"
+        }
+      }
+    },
+    "ListTagsForResourceInput":{
+      "type":"structure",
+      "required":["ResourceArn"],
+      "members":{
+        "ResourceArn":{
+          "shape":"Arn",
+          "documentation":"<p>The ARN of the resource whose tags to return.</p>"
+        }
+      }
+    },
+    "ListTagsForResourceOutput":{
+      "type":"structure",
+      "members":{
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags attached to the resource.</p>"
+        }
+      }
+    },
+    "ManagedPolicyArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an Amazon Web Services managed policy.</p>",
+      "max":1011,
+      "min":20,
+      "pattern":"arn:aws[a-z0-9-]*:iam::aws:policy/([A-Za-z0-9.,+@=_-]+/)*[A-Za-z0-9.,+@=_-]+"
+    },
+    "ManagedPolicyArnList":{
+      "type":"list",
+      "member":{"shape":"ManagedPolicyArn"},
+      "documentation":"<p>The ARNs of the Amazon Web Services managed policies attached to a role.</p>",
+      "max":20,
+      "min":0
+    },
+    "NextToken":{
+      "type":"string",
+      "documentation":"<p>An opaque pagination token.</p>",
+      "max":2048,
+      "min":1
+    },
+    "OrganizationTarget":{
+      "type":"structure",
+      "required":["ManagementAccountId"],
+      "members":{
+        "ManagementAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The account ID of the organization's management account. The delegation can be accepted only from this account.</p>"
+        }
+      },
+      "documentation":"<p>An entire customer organization in Organizations, identified by its management account. The delegation covers every account in the organization, including the organization's management account. Accounts that join the organization later are covered, and accounts that leave it are no longer covered. IAM CODA does not create capability grants for accounts that are suspended or closed.</p>"
+    },
+    "OrganizationalUnitId":{
+      "type":"string",
+      "documentation":"<p>The ID of an Organizations organizational unit (OU): <code>ou-</code>, the ID of the root that contains the OU, a hyphen, then lowercase letters and digits.</p>",
+      "max":68,
+      "min":1,
+      "pattern":"ou-[0-9a-z]{4,32}-[a-z0-9]{8,32}"
+    },
+    "OrganizationalUnitIdList":{
+      "type":"list",
+      "member":{"shape":"OrganizationalUnitId"},
+      "documentation":"<p>The IDs of Organizations organizational units (OUs).</p>",
+      "max":100,
+      "min":0
+    },
+    "OrganizationalUnitsTarget":{
+      "type":"structure",
+      "required":[
+        "ManagementAccountId",
+        "OrganizationalUnitIds"
+      ],
+      "members":{
+        "ManagementAccountId":{
+          "shape":"AccountId",
+          "documentation":"<p>The account ID of the organization's management account. The delegation can be accepted only from this account.</p>"
+        },
+        "OrganizationalUnitIds":{
+          "shape":"OrganizationalUnitIdList",
+          "documentation":"<p>The IDs of the organizational units (OUs) that the delegation targets. Specify at least one, each only once. Every OU must belong to the organization whose management account is <code>ManagementAccountId</code>; otherwise, the delegation cannot be accepted.</p>"
+        }
+      },
+      "documentation":"<p>Specific organizational units (OUs) within a customer organization in Organizations. The delegation covers every account in the specified OUs and in any OUs nested beneath them. The organization's management account is not covered, even if it belongs to one of those OUs. Accounts that later move into or out of those OUs gain or lose coverage. IAM CODA does not create capability grants for accounts that are suspended or closed.</p>"
+    },
+    "OwnerType":{
+      "type":"string",
+      "documentation":"<p>The type of owner of a capability or package. A package is always owned by a service provider.</p>",
+      "enum":[
+        "SERVICE_PROVIDER",
+        "AWS_MANAGED"
+      ]
+    },
+    "PackageArn":{
+      "type":"string",
+      "documentation":"<p>The Amazon Resource Name (ARN) of a package. The account segment of the ARN identifies the owner. Example: <code>arn:aws:coda::111122223333:package/examplepackage1</code> </p>",
+      "max":1011,
+      "min":1,
+      "pattern":"arn:aws[a-z0-9-]*:coda::(aws|[0-9]{12}):package/[a-z0-9]{1,64}"
+    },
+    "PackageDetail":{
+      "type":"structure",
+      "required":[
+        "PackageArn",
+        "OwnerType",
+        "Name",
+        "CapabilityArns",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "PackageArn":{
+          "shape":"PackageArn",
+          "documentation":"<p>The ARN of the package.</p>"
+        },
+        "OwnerType":{
+          "shape":"OwnerType",
+          "documentation":"<p>The type of owner of the package.</p>"
+        },
+        "Name":{
+          "shape":"PackageName",
+          "documentation":"<p>The name of the package.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the package.</p>"
+        },
+        "CapabilityArns":{
+          "shape":"CapabilityArnList",
+          "documentation":"<p>The ARNs of the capabilities bundled in the package.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the package was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the package was last updated.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags attached to the package.</p>"
+        }
+      },
+      "documentation":"<p>A reusable bundle of capabilities that can be delegated together. A package cannot be changed after creation.</p>"
+    },
+    "PackageName":{
+      "type":"string",
+      "documentation":"<p>The name of a package, with no control characters.</p>",
+      "max":256,
+      "min":1,
+      "pattern":"[^\\u0000-\\u001F\\u007F-\\u009F]*"
+    },
+    "PackageSummary":{
+      "type":"structure",
+      "required":[
+        "PackageArn",
+        "OwnerType",
+        "Name",
+        "CapabilityArns",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "PackageArn":{
+          "shape":"PackageArn",
+          "documentation":"<p>The ARN of the package.</p>"
+        },
+        "OwnerType":{
+          "shape":"OwnerType",
+          "documentation":"<p>The type of owner of the package.</p>"
+        },
+        "Name":{
+          "shape":"PackageName",
+          "documentation":"<p>The name of the package.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the package.</p>"
+        },
+        "CapabilityArns":{
+          "shape":"CapabilityArnList",
+          "documentation":"<p>The ARNs of the capabilities bundled in the package.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the package was created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the package was last updated.</p>"
+        }
+      },
+      "documentation":"<p>A package as returned by ListPackages. For full detail, call GetPackage.</p>"
+    },
+    "PackageSummaryList":{
+      "type":"list",
+      "member":{"shape":"PackageSummary"},
+      "max":100,
+      "min":0
+    },
+    "ParameterName":{
+      "type":"string",
+      "documentation":"<p>The name of a capability parameter, with no control characters.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[^\\u0000-\\u001F\\u007F-\\u009F]*"
+    },
+    "ParameterSource":{
+      "type":"string",
+      "documentation":"<p>The source of a parameter's value.</p>",
+      "enum":["SERVICE_PROVIDER"]
+    },
+    "ParameterType":{
+      "type":"string",
+      "documentation":"<p>The data type of a capability parameter value.</p>",
+      "enum":[
+        "STRING",
+        "NUMBER",
+        "BOOLEAN"
+      ]
+    },
+    "ParameterValue":{
+      "type":"structure",
+      "required":[
+        "Name",
+        "Value"
+      ],
+      "members":{
+        "Name":{
+          "shape":"ParameterName",
+          "documentation":"<p>The name of the parameter, which must match one of the capability's parameter definitions.</p>"
+        },
+        "Value":{
+          "shape":"CapabilityParameterValue",
+          "documentation":"<p>The value of the parameter, which must match the parameter's declared type.</p>"
+        }
+      },
+      "documentation":"<p>A value supplied for a capability parameter.</p>"
+    },
+    "ParameterValueList":{
+      "type":"list",
+      "member":{"shape":"ParameterValue"},
+      "max":5,
+      "min":0
+    },
+    "PolicyDocument":{
+      "type":"string",
+      "documentation":"<p>A policy document in IAM policy format.</p>",
+      "max":20480,
+      "min":0,
+      "pattern":"[\\u0009\\u000A\\u000D\\u0020-\\u00FF]*"
+    },
+    "PutAccessGroupPolicyInput":{
+      "type":"structure",
+      "required":[
+        "AccessGroupArn",
+        "PolicyDocument"
+      ],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "AccessGroupArn":{
+          "shape":"AccessGroupArn",
+          "documentation":"<p>The ARN of the access group whose resource policy to set.</p>"
+        },
+        "PolicyDocument":{
+          "shape":"PolicyDocument",
+          "documentation":"<p>The resource policy to set, in JSON format. Every principal that the policy names must exist. Specify an empty string to reset the access group to its default policy.</p>"
+        }
+      }
+    },
+    "PutAccessGroupPolicyOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "RejectDelegationInput":{
+      "type":"structure",
+      "required":["DelegationArn"],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation to reject.</p>"
+        },
+        "StatusReason":{
+          "shape":"DelegationStatusReason",
+          "documentation":"<p>The reason for rejecting the delegation.</p>"
+        }
+      }
+    },
+    "RejectDelegationOutput":{
+      "type":"structure",
+      "required":["Delegation"],
+      "members":{
+        "Delegation":{
+          "shape":"DelegationTransition",
+          "documentation":"<p>The updated delegation.</p>"
+        }
+      }
+    },
+    "RejectDelegationRenewalInput":{
+      "type":"structure",
+      "required":["DelegationArn"],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation whose pending renewal to reject.</p>"
+        },
+        "StatusReason":{
+          "shape":"DelegationStatusReason",
+          "documentation":"<p>The reason for rejecting the renewal.</p>"
+        }
+      }
+    },
+    "RejectDelegationRenewalOutput":{
+      "type":"structure",
+      "required":["Delegation"],
+      "members":{
+        "Delegation":{
+          "shape":"DelegationTransition",
+          "documentation":"<p>The updated delegation.</p>"
+        }
+      }
+    },
+    "RenewalStatus":{
+      "type":"string",
+      "documentation":"<p>The renewal status of a delegation, which is independent of its lifecycle status.</p>",
+      "enum":[
+        "PENDING_RENEWAL",
+        "RENEWED",
+        "RENEWAL_REJECTED",
+        "RENEWAL_REQUEST_EXPIRED"
+      ]
+    },
+    "RenewalStatusFilter":{
+      "type":"structure",
+      "required":["Comparison"],
+      "members":{
+        "Comparison":{
+          "shape":"FilterComparison",
+          "documentation":"<p>The comparison applied to <code>Value</code>.</p>"
+        },
+        "Value":{
+          "shape":"RenewalStatus",
+          "documentation":"<p>The renewal status to compare with. If the condition has no value, the request fails.</p>"
+        }
+      },
+      "documentation":"<p>A list filter condition on the renewal status of a delegation.</p>"
+    },
+    "RenewalStatusFilterList":{
+      "type":"list",
+      "member":{"shape":"RenewalStatusFilter"},
+      "documentation":"<p>The conditions of a list filter on the renewal status of a delegation.</p>",
+      "max":1,
+      "min":1
+    },
+    "ResourceNotFoundException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"errorMessage",
+          "documentation":"<p>The error description.</p>"
+        },
+        "ResourceId":{
+          "shape":"String",
+          "documentation":"<p>The ARN of the resource that was not found. This member is present only when the error identifies a resource.</p>"
+        },
+        "ResourceType":{
+          "shape":"ResourceType",
+          "documentation":"<p>The type of the resource that was not found.</p>"
+        }
+      },
+      "documentation":"<p>The request was rejected because it referenced a resource that does not exist.</p>",
+      "exception":true
+    },
+    "ResourceType":{
+      "type":"string",
+      "documentation":"<p>The type of a resource that an error refers to.</p>",
+      "enum":[
+        "ACCESS_GROUP",
+        "CAPABILITY",
+        "CAPABILITY_GRANT",
+        "CAPABILITY_GRANT_ASSOCIATION",
+        "DELEGATION",
+        "LINKED_ACCOUNT",
+        "PACKAGE"
+      ]
+    },
+    "RevokeDelegationInput":{
+      "type":"structure",
+      "required":["DelegationArn"],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "DelegationArn":{
+          "shape":"DelegationArn",
+          "documentation":"<p>The ARN of the delegation to revoke.</p>"
+        },
+        "StatusReason":{
+          "shape":"DelegationStatusReason",
+          "documentation":"<p>The reason for revoking the delegation.</p>"
+        }
+      }
+    },
+    "RevokeDelegationOutput":{
+      "type":"structure",
+      "required":["Delegation"],
+      "members":{
+        "Delegation":{
+          "shape":"DelegationTransition",
+          "documentation":"<p>The updated delegation.</p>"
+        }
+      }
+    },
+    "RoleArn":{
+      "type":"string",
+      "documentation":"<p>The ARN of an IAM role.</p>",
+      "max":1011,
+      "min":20,
+      "pattern":"arn:aws[a-z0-9-]*:iam::[0-9]{12}:role/.+"
+    },
+    "RoleName":{
+      "type":"string",
+      "documentation":"<p>The name of an IAM role.</p>",
+      "max":64,
+      "min":1,
+      "pattern":"[\\w+=,.@-]+"
+    },
+    "RoleTagMap":{
+      "type":"map",
+      "key":{"shape":"TagKey"},
+      "value":{"shape":"TagValue"},
+      "documentation":"<p>The tags applied to the IAM roles of a delegation.</p>",
+      "max":25,
+      "min":0
+    },
+    "ServiceQuotaExceededException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"errorMessage",
+          "documentation":"<p>The error description.</p>"
+        },
+        "QuotaCode":{
+          "shape":"String",
+          "documentation":"<p>The Service Quotas quota code of the quota that was exceeded.</p>"
+        },
+        "ServiceCode":{
+          "shape":"String",
+          "documentation":"<p>The service code of the quota.</p>"
+        },
+        "ResourceType":{
+          "shape":"ResourceType",
+          "documentation":"<p>The type of the resource that the quota limits.</p>"
+        }
+      },
+      "documentation":"<p>The request was rejected because it would exceed a service quota.</p>",
+      "exception":true
+    },
+    "SessionContextMapping":{
+      "type":"structure",
+      "required":[
+        "OperatorEntity",
+        "Operator"
+      ],
+      "members":{
+        "OperatorEntity":{
+          "shape":"SessionContextValueExpression",
+          "documentation":"<p>The value expression for the operator entity, which sets <code>aws:CodaOperatorEntity</code>.</p>"
+        },
+        "OperatorDepartment":{
+          "shape":"SessionContextValueExpression",
+          "documentation":"<p>The value expression for the operator department, which sets <code>aws:CodaOperatorDepartment</code>.</p>"
+        },
+        "OperatorTeam":{
+          "shape":"SessionContextValueExpression",
+          "documentation":"<p>The value expression for the operator team, which sets <code>aws:CodaOperatorTeam</code>.</p>"
+        },
+        "Operator":{
+          "shape":"SessionContextValueExpression",
+          "documentation":"<p>The value expression for the operator, which sets <code>aws:CodaOperator</code>.</p>"
+        }
+      },
+      "documentation":"<p>Maps operator attributes to value expressions. IAM CODA uses the mapping to set the operator context keys of each grant context that the IssueGrantContext operation of IAM CODA Access returns: <code>aws:CodaOperator</code>, <code>aws:CodaOperatorEntity</code>, <code>aws:CodaOperatorDepartment</code>, and <code>aws:CodaOperatorTeam</code>. You can use these keys in IAM policy conditions. They are not session tags, and they are not present in sessions that a capability provider obtains through IAM CODA Capability. If <code>Operator</code> or <code>OperatorEntity</code> cannot be resolved, that operation fails with <code>ValidationException</code>. If a resolved value is longer than 256 characters or contains characters that are not allowed, it fails with <code>AccessDeniedException</code>.</p>"
+    },
+    "SessionContextValueExpression":{
+      "type":"string",
+      "documentation":"<p>An IAM policy variable expression that combines literal text and references. IAM CODA resolves the references from the calling principal on each request. A reference is <code>${&lt;variable&gt;}</code> or <code>${&lt;variable&gt;, '&lt;default&gt;'}</code>; the default is used when the variable has no value. The variables are <code>aws:PrincipalTag/&lt;tag-key&gt;</code>, <code>aws:PrincipalArn</code>, <code>aws:userid</code>, <code>aws:PrincipalAccount</code>, and <code>aws:PrincipalOrgID</code>. Variable names are not case sensitive. Literal text and defaults use the STS tag-value character set.</p> <p>Examples: <code>${aws:PrincipalTag/team}</code>, <code>${aws:PrincipalTag/team, 'none'}</code>, <code>${aws:PrincipalAccount}/${aws:userid}</code>, and the literal <code>engineering</code> </p>",
+      "max":256,
+      "min":1,
+      "pattern":"[\\p{L}\\p{Z}\\p{N}_.:/=+\\-@${},']+"
+    },
+    "SettingsDetail":{
+      "type":"structure",
+      "required":[
+        "SessionContextMapping",
+        "CreatedAt",
+        "UpdatedAt"
+      ],
+      "members":{
+        "SessionContextMapping":{
+          "shape":"SessionContextMapping",
+          "documentation":"<p>The session context mapping of the account.</p>"
+        },
+        "CreatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the settings were created.</p>"
+        },
+        "UpdatedAt":{
+          "shape":"Timestamp",
+          "documentation":"<p>The date and time when the settings were last updated.</p>"
+        }
+      },
+      "documentation":"<p>The settings of a service provider account.</p>"
+    },
+    "String":{"type":"string"},
+    "StringFilter":{
+      "type":"structure",
+      "required":["Comparison"],
+      "members":{
+        "Comparison":{
+          "shape":"FilterComparison",
+          "documentation":"<p>The comparison applied to <code>Value</code>.</p>"
+        },
+        "Value":{
+          "shape":"FilterValue",
+          "documentation":"<p>The value to compare with the attribute. If the condition has no value, the request fails.</p>"
+        }
+      },
+      "documentation":"<p>A list filter condition on a text attribute, such as a name, an ARN, or an account ID.</p>"
+    },
+    "StringFilterList":{
+      "type":"list",
+      "member":{"shape":"StringFilter"},
+      "documentation":"<p>The conditions of a list filter on a text attribute.</p>",
+      "max":1,
+      "min":1
+    },
+    "TagKey":{
+      "type":"string",
+      "documentation":"<p>A tag key, in the Amazon Web Services tag character set: Unicode letters, digits, and white space, plus <code>_ . : / = + - @</code>. Keys that begin with <code>aws:</code> are reserved for Amazon Web Services use.</p>",
+      "max":128,
+      "min":1,
+      "pattern":"([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)"
+    },
+    "TagKeyList":{
+      "type":"list",
+      "member":{"shape":"TagKey"},
+      "documentation":"<p>The keys of the tags to remove from a resource.</p>",
+      "max":50,
+      "min":0
+    },
+    "TagMap":{
+      "type":"map",
+      "key":{"shape":"TagKey"},
+      "value":{"shape":"TagValue"},
+      "documentation":"<p>A map of tag keys to tag values.</p>",
+      "max":50,
+      "min":0
+    },
+    "TagResourceInput":{
+      "type":"structure",
+      "required":[
+        "ResourceArn",
+        "Tags"
+      ],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "ResourceArn":{
+          "shape":"Arn",
+          "documentation":"<p>The ARN of the resource to tag.</p>"
+        },
+        "Tags":{
+          "shape":"TagMap",
+          "documentation":"<p>The tags to add. A resource can have up to 50 tags.</p>"
+        }
+      }
+    },
+    "TagResourceOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "TagValue":{
+      "type":"string",
+      "documentation":"<p>A tag value, in the Amazon Web Services tag character set: Unicode letters, digits, and white space, plus <code>_ . : / = + - @</code>.</p>",
+      "max":256,
+      "min":0,
+      "pattern":"([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)"
+    },
+    "TargetName":{
+      "type":"string",
+      "documentation":"<p>A label that the service provider assigns to the target of a delegation, with no control characters.</p>",
+      "max":256,
+      "min":0,
+      "pattern":"[^\\u0000-\\u001F\\u007F-\\u009F]*",
+      "sensitive":true
+    },
+    "ThrottlingException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"errorMessage",
+          "documentation":"<p>The error description.</p>"
+        }
+      },
+      "documentation":"<p>The request was rejected because of throttling.</p>",
+      "exception":true,
+      "retryable":{"throttling":true}
+    },
+    "Timestamp":{
+      "type":"timestamp",
+      "documentation":"<p>A date and time.</p>"
+    },
+    "UntagResourceInput":{
+      "type":"structure",
+      "required":[
+        "ResourceArn",
+        "TagKeys"
+      ],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "ResourceArn":{
+          "shape":"Arn",
+          "documentation":"<p>The ARN of the resource to untag.</p>"
+        },
+        "TagKeys":{
+          "shape":"TagKeyList",
+          "documentation":"<p>The keys of the tags to remove from the resource.</p>"
+        }
+      }
+    },
+    "UntagResourceOutput":{
+      "type":"structure",
+      "members":{}
+    },
+    "UpdateAccessGroupInput":{
+      "type":"structure",
+      "required":["AccessGroupArn"],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "AccessGroupArn":{
+          "shape":"AccessGroupArn",
+          "documentation":"<p>The ARN of the access group to update.</p>"
+        },
+        "Name":{
+          "shape":"AccessGroupName",
+          "documentation":"<p>The new name of the access group. If you do not specify this parameter, the name does not change.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>The new description of the access group. If you do not specify this parameter, the description does not change. Specify an empty string to remove the description.</p>"
+        }
+      }
+    },
+    "UpdateAccessGroupOutput":{
+      "type":"structure",
+      "required":["AccessGroup"],
+      "members":{
+        "AccessGroup":{
+          "shape":"AccessGroupDetail",
+          "documentation":"<p>The updated access group.</p>"
+        }
+      }
+    },
+    "UpdateLinkedAccountInput":{
+      "type":"structure",
+      "required":["LinkedAccountArn"],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "LinkedAccountArn":{
+          "shape":"LinkedAccountArn",
+          "documentation":"<p>The ARN of the linked account to update.</p>"
+        },
+        "DisplayName":{
+          "shape":"DisplayName",
+          "documentation":"<p>The new display name of the linked account. If you do not specify this parameter, the display name does not change. Specify an empty string to remove the display name.</p>"
+        }
+      }
+    },
+    "UpdateLinkedAccountOutput":{
+      "type":"structure",
+      "required":["LinkedAccount"],
+      "members":{
+        "LinkedAccount":{
+          "shape":"LinkedAccountDetail",
+          "documentation":"<p>The updated linked account.</p>"
+        }
+      }
+    },
+    "UpdateSettingsInput":{
+      "type":"structure",
+      "required":["SessionContextMapping"],
+      "members":{
+        "ClientToken":{
+          "shape":"ClientToken",
+          "documentation":"<p>A unique, case-sensitive identifier that you provide to ensure the idempotency of the request.</p>",
+          "idempotencyToken":true
+        },
+        "SessionContextMapping":{
+          "shape":"SessionContextMapping",
+          "documentation":"<p>The new session context mapping.</p>"
+        }
+      }
+    },
+    "UpdateSettingsOutput":{
+      "type":"structure",
+      "required":["Settings"],
+      "members":{
+        "Settings":{
+          "shape":"SettingsDetail",
+          "documentation":"<p>The updated settings.</p>"
+        }
+      }
+    },
+    "ValidationException":{
+      "type":"structure",
+      "required":["Message"],
+      "members":{
+        "Message":{
+          "shape":"errorMessage",
+          "documentation":"<p>The error description.</p>"
+        }
+      },
+      "documentation":"<p>The request was rejected because the input is not valid.</p>",
+      "exception":true
+    },
+    "errorMessage":{"type":"string"}
+  },
+  "documentation":"<p>Amazon Web Services IAM CODA lets a service provider obtain scoped access to a customer's Amazon Web Services accounts with the customer's approval. A service provider uses this API to define capabilities (permission templates, or entitlements that provision no IAM role), bundle them into packages, and offer a package as a delegation to a customer account, or to an organization or organizational units (OUs) in Organizations. The customer uses the same API to accept or reject the delegation. After acceptance, IAM CODA creates a capability grant for each capability in the package in each account that the delegation covers (a linked account), and associates the grants with an access group. An operator is a principal that the access group's resource policy allows to use the grants. To use a grant, an operator calls the IssueGrantContext operation of IAM CODA Access and presents the returned grant context to the STS AssumeRole operation. IAM CODA does not issue credentials.</p>"
+}

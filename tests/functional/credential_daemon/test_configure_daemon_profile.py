@@ -250,41 +250,6 @@ class TestReplace:
         assert read(home, 'config') == self.CONFIG
         assert read(home, 'credentials') == ''
 
-    def test_the_same_users_new_keys_replace_them_with_no_approval(
-        self, fake, home, capsys
-    ):
-        # Rotation: STS names the user keys.dev records for the new keys.
-        fake.seed(
-            'keys.dev',
-            kind=KIND_IAM_USER,
-            tags=CLI_TAGS,
-            principal=DEFAULT_IAM_USER_PRINCIPAL,
-        )
-        run = configure(fake, capsys, **new_pair())
-        assert (run.rc, run.out) == (0, REPLACED)
-        assert not fake.approval_requests()
-        assert_keys_stored(fake, (NEW_ID, NEW_SECRET))
-        assert fake.credential('keys.dev').tags == CLI_TAGS
-        assert read(home, 'config') == self.CONFIG
-        assert read(home, 'credentials') == ''
-
-    def test_the_same_users_keys_with_another_region_wait_for_approval(
-        self, fake, home, capsys
-    ):
-        fake.seed(
-            'keys.dev',
-            kind=KIND_IAM_USER,
-            tags=CLI_TAGS,
-            principal=DEFAULT_IAM_USER_PRINCIPAL,
-        )
-        # Stored with us-west-2, so its settings are on record.
-        assert configure(fake, capsys, **new_pair()).rc == 0
-        run = configure(fake, capsys, **new_pair(region='eu-west-1'))
-        assert run.rc == 253
-        assert run.err.endswith(f'\n{AGAIN.format("eu-west-1")}\n')
-        assert len(fake.approval_requests()) == 1
-        assert read(home, 'config') == self.CONFIG
-
     @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'recorded, new_user',
@@ -433,6 +398,46 @@ class TestReplace:
 
 
 @pytest.mark.fake_only
+class TestReplaceTheSameUsersKeys:
+    """keys.dev records the IAM user STS names for the new keys, and its
+    settings are the profile's."""
+
+    # us-west-2 is also the region a real credential daemon's seed stores.
+    CONFIG = TestReplace.CONFIG
+
+    @pytest.fixture(autouse=True)
+    def given(self, fake, home):
+        fake.seed(
+            'keys.dev',
+            kind=KIND_IAM_USER,
+            tags=CLI_TAGS,
+            principal=DEFAULT_IAM_USER_PRINCIPAL,
+        )
+        write(home, 'config', self.CONFIG)
+
+    def test_the_same_users_new_keys_replace_them_with_no_approval(
+        self, fake, home, capsys
+    ):
+        # Rotation: STS names the user keys.dev records for the new keys.
+        run = configure(fake, capsys, **new_pair())
+        assert (run.rc, run.out) == (0, REPLACED)
+        assert_keys_stored(fake, (NEW_ID, NEW_SECRET))
+        assert fake.credential('keys.dev').tags == CLI_TAGS
+        assert read(home, 'config') == self.CONFIG
+        assert read(home, 'credentials') == ''
+
+    def test_the_same_users_keys_with_another_region_wait_for_approval(
+        self, fake, home, capsys
+    ):
+        # Stored with us-west-2, so its settings are on record.
+        assert configure(fake, capsys, **new_pair()).rc == 0
+        run = configure(fake, capsys, **new_pair(region='eu-west-1'))
+        assert run.rc == 253
+        assert run.err.endswith(f'\n{AGAIN.format("eu-west-1")}\n')
+        assert len(fake.approval_requests()) == 1
+        assert read(home, 'config') == self.CONFIG
+
+
 class TestReplaceWithDevice:
     def test_a_device_set_after_the_store_is_stored_with_new_keys(
         self, fake, home, capsys

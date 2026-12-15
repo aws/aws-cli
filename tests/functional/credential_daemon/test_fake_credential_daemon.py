@@ -1449,6 +1449,35 @@ class TestLogin:
                 assert client.wait_for(request_id)['credential'] == 'dev'
 
     @pytest.mark.fake_only
+    def test_a_name_taken_during_the_sign_in_needs_approval(self):
+        with FakeCredentialDaemon(signin='manual') as fake:
+            with RawClient(fake.socket_path) as client:
+                request_id = client.request(
+                    'credential/bootstrap',
+                    {
+                        'credential': 'dev',
+                        'provider': {
+                            'type': 'aws_login',
+                            'region': 'us-west-2',
+                        },
+                        'creator': CLI,
+                    },
+                )
+                client.read()
+                fake.seed('dev', kind=KIND_IAM_USER)
+                fake.complete_signin('dev')
+                with pytest.raises(RawRpcError) as e:
+                    client.wait_for(request_id)
+        assert e.value.data_code == 'APPROVAL_REQUIRED'
+        challenge_id = e.value.data['challenge']['id']
+        assert e.value.data['remediation'] == (
+            'the credential changed while you were signing in, so that '
+            f'sign-in was discarded. sudo creds request approve {challenge_id}'
+            ', then re-run the same bootstrap'
+        )
+        assert fake.credential('dev').kind == KIND_IAM_USER
+
+    @pytest.mark.fake_only
     def test_sign_in_times_out(self):
         with FakeCredentialDaemon(signin='manual', auth_timeout=0.2) as fake:
             with RawClient(fake.socket_path) as client:

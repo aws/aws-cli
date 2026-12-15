@@ -118,10 +118,9 @@ class _Interaction:
         prompt waiting, or a second answer, is dropped."""
         with self._lock:
             if not self._waiting:
-                return False
+                return
             self._waiting = False
         self._answers.put(answer)
-        return True
 
     def wait_for(self, event):
         while not event.wait(0.05):
@@ -146,8 +145,8 @@ class _ConnectionHandler(socketserver.StreamRequestHandler):
         super().setup()
         self._write_lock = threading.Lock()
         self._closed = threading.Event()
-        self._answers = {}
-        self._answers_lock = threading.Lock()
+        self._signins = {}
+        self._signins_lock = threading.Lock()
         self.server.connections.add(self)
 
     def finish(self):
@@ -244,8 +243,8 @@ class _ConnectionHandler(socketserver.StreamRequestHandler):
             self._closed,
             time.monotonic() + self.server.fake.auth_timeout,
         )
-        with self._answers_lock:
-            if self._answers:
+        with self._signins_lock:
+            if self._signins:
                 # As credsd: one sign-in at a time on a connection.
                 raise DomainError(
                     'PROVIDER_UNAVAILABLE',
@@ -259,7 +258,7 @@ class _ConnectionHandler(socketserver.StreamRequestHandler):
                     'PROVIDER_UNAVAILABLE',
                     'a login is already in progress for this identity',
                 )
-            self._answers[request_id] = interaction
+            self._signins[request_id] = interaction
         threading.Thread(
             target=self._run_signin,
             args=(request_id, method, params, interaction),
@@ -285,9 +284,9 @@ class _ConnectionHandler(socketserver.StreamRequestHandler):
         finally:
             # Ended before the reply goes out, so the client's next sign-in
             # isn't refused.
-            with self._answers_lock:
-                self._answers.pop(request_id, None)
             self.server.release_signin()
+            with self._signins_lock:
+                self._signins.pop(request_id, None)
         if error is not None:
             self._send_error(request_id, error)
         else:
@@ -297,8 +296,8 @@ class _ConnectionHandler(socketserver.StreamRequestHandler):
         _check_params('credential/bootstrap/respond', params)
         # The answer names no request: it goes to the connection's one
         # running sign-in.
-        with self._answers_lock:
-            running = list(self._answers.values())
+        with self._signins_lock:
+            running = list(self._signins.values())
         if len(running) != 1:
             raise InvalidParams('No sign-in is waiting for an answer')
         self.server.fake.record('credential/bootstrap/respond', params)

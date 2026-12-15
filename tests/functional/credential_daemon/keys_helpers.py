@@ -1,7 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Checks of the access keys stored in a credential daemon."""
-
 from tests.utils.credential_daemon import (
     DEFAULT_IAM_USER_PRINCIPAL,
     KIND_IAM_USER,

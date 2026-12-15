@@ -223,9 +223,8 @@ class SignInMixin:
         return {}
 
     def _check_iam_user_replace(self, existing, principal, settings, params):
-        """As credsd: other settings need approval before the keys are
-        checked, and the same settings need it after, unless STS names
-        the user the credential records."""
+        """As credsd: other settings need approval, and so do the same
+        settings unless STS names the user on record."""
         kind = _provider_kind(KIND_IAM_USER, params['provider'])
         if not _same_iam_user_settings(existing, settings):
             self._spend_approval(
@@ -250,9 +249,7 @@ class SignInMixin:
         self, digest, description, remediation=RERUN_AFTER_APPROVAL
     ):
         """Use an approval of exactly ``digest``, or ask for one with
-        credsd's ``description`` and ``remediation`` (``{id}`` is the
-        request), as credsd's gate does for a bootstrap that replaces a
-        credential."""
+        credsd's text (``{id}`` in ``remediation`` is the request)."""
         if self._use_approval(digest):
             return
         data = approval_data(description)

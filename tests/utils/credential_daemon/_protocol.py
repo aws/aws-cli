@@ -679,9 +679,8 @@ def _iam_user_settings(fields):
 
 
 def _same_iam_user_settings(credential, settings):
-    """Whether ``credential`` is an aws_iam_user one with these settings,
-    as credsd's ``same_provider_source``. A seeded one has no settings, and
-    counts as any."""
+    """credsd's ``same_provider_source`` for aws_iam_user. A seeded
+    credential has no settings, so it matches any."""
     if credential.kind != KIND_IAM_USER:
         return False
     return not credential.provider or credential.provider == settings

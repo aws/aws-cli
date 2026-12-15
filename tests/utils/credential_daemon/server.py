@@ -114,9 +114,8 @@ class _Interaction:
                 self._waiting = False
 
     def offer(self, answer):
-        """Give an answer to the prompt waiting for one. As in credsd, an
-        answer with no prompt waiting is dropped, and so is a second answer
-        to one prompt."""
+        """Answer the waiting prompt. As in credsd, an answer with no
+        prompt waiting, or a second answer, is dropped."""
         with self._lock:
             if not self._waiting:
                 return False

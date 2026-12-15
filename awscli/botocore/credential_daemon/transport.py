@@ -31,7 +31,7 @@ from botocore.credential_daemon.text import (
 )
 from botocore.credential_daemon.trust import check_peer, check_socket
 from botocore.exceptions import (
-    CredentialDaemonConnectionError,
+    CredentialDaemonConnectionLostError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
     CredentialDaemonTimeoutError,
@@ -285,7 +285,7 @@ class _Connection:
         except socket.timeout as e:
             raise self._call_timed_out() from e
         except OSError as e:
-            raise CredentialDaemonConnectionError(
+            raise CredentialDaemonConnectionLostError(
                 error_msg=(
                     'Lost the connection to the credential daemon: '
                     f'{_os_error(e)}'
@@ -365,7 +365,7 @@ class _Connection:
             except socket.timeout as e:
                 raise self._call_timed_out() from e
             except OSError as e:
-                raise CredentialDaemonConnectionError(
+                raise CredentialDaemonConnectionLostError(
                     error_msg=(
                         'Lost the connection to the credential daemon: '
                         f'{_os_error(e)}'

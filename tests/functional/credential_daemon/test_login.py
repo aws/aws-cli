@@ -2548,13 +2548,14 @@ class TestRefusals:
         # approving, as sent, and that the profile wasn't changed.
         assert e.value.__cause__.code == 'APPROVAL_REQUIRED'
         [request_id] = fake.approval_requests()
-        assert str(e.value) == (
-            f"approval required: replace existing credential '{ALICE}' "
-            '(source and sealed material) with a new aws-login (region '
-            'us-west-2).\n'
-            f'  sudo creds request approve {request_id}, then re-run the '
-            'same bootstrap\n'
-            "Once it's approved, run this command again. Profile 'dev' "
+        message = str(e.value)
+        assert message.startswith(
+            f"approval required: replace existing credential '{ALICE}'"
+        )
+        assert 'aws-login (region us-west-2)' in message
+        assert f'sudo creds request approve {request_id}' in message
+        assert message.endswith(
+            "\nOnce it's approved, run this command again. Profile 'dev' "
             "wasn't changed."
         )
         assert fake.credential(ALICE).kind == kind

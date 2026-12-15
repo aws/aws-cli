@@ -32,6 +32,10 @@ from awscli.customizations.credential_daemon.storage.ask import (
 )
 from awscli.errorhandler import construct_cli_error_handlers_chain
 from tests import mock
+from tests.functional.credential_daemon.keys_helpers import (
+    assert_keys_not_stored,
+    assert_keys_stored,
+)
 from tests.utils.credential_daemon import KIND_IAM_USER, KIND_LOGIN
 from tests.utils.credential_daemon.skips import skip_if_root
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
@@ -189,7 +193,7 @@ class TestStore:
         run = import_csv(fake, capsys, 'dev', 'ci')
         assert (run.rc, run.err) == (0, '')
         assert run.out == (STORED_DEV + 'Successfully imported 2 profile(s)\n')
-        assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
+        assert_keys_stored(fake, (DEV_ID, DEV_SECRET))
         assert fake.credential('keys.dev').kind == KIND_IAM_USER
         assert fake.credential('keys.dev').tags == CLI_TAGS
         assert read(home, 'config') == (
@@ -211,7 +215,7 @@ class TestStore:
             + "Stored the keys for profile 'ci' in the credential daemon.\n"
             + 'Successfully imported 2 profile(s)\n'
         )
-        assert stored_keys(fake, 'keys.ci') == (CI_ID, CI_SECRET)
+        assert_keys_stored(fake, (CI_ID, CI_SECRET), 'keys.ci')
         assert read(home, 'config') == (
             '[profile dev]\n' + DAEMON_SETTING + '[profile ci]\n'
             'credential_daemon = keys.ci\n'
@@ -229,7 +233,7 @@ class TestStore:
         assert run.out.startswith(
             "Stored the keys for profile 'test-dev' in the credential daemon."
         )
-        assert stored_keys(fake, 'keys.test-dev') == (DEV_ID, DEV_SECRET)
+        assert_keys_stored(fake, (DEV_ID, DEV_SECRET), 'keys.test-dev')
 
     @pytest.mark.fake_only
     def test_the_profiles_region_goes_with_the_keys(self, fake, home, capsys):
@@ -328,7 +332,7 @@ class TestStore:
         )
         run = import_csv(fake, capsys, 'dev')
         assert run.rc == 0
-        assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
+        assert_keys_stored(fake, (DEV_ID, DEV_SECRET))
         assert read(home, 'credentials') == ''
 
     @pytest.mark.fake_only
@@ -536,14 +540,14 @@ class TestReplace:
             "Not imported: 'dev'. After you approve, run this command again "
             'with a CSV of only the rows not imported.\n'
         )
-        assert stored_keys(fake) != (DEV_ID, DEV_SECRET)
+        assert_keys_not_stored(fake, (DEV_ID, DEV_SECRET))
         fake.approve()
         run = import_csv(fake, capsys, 'dev')
         assert (run.rc, run.err) == (0, '')
         assert run.out == (
             REPLACED_DEV + 'Successfully imported 1 profile(s)\n'
         )
-        assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
+        assert_keys_stored(fake, (DEV_ID, DEV_SECRET))
         assert read(home, 'config') == self.CONFIG
         assert read(home, 'credentials') == ''
 
@@ -616,7 +620,7 @@ class TestStopped:
             'Fix that, then run this command again with a CSV of only the '
             'rows not imported.'
         )
-        assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
+        assert_keys_stored(fake, (DEV_ID, DEV_SECRET))
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = daemon\n'
             + DAEMON_SETTING
@@ -655,7 +659,7 @@ class TestStopped:
             )[:-1]
         )
         assert "Not imported: 'dev' and 'ci'." in run.err
-        assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
+        assert_keys_stored(fake, (DEV_ID, DEV_SECRET))
         assert read(home, 'credentials') == ''
 
 
@@ -719,7 +723,7 @@ class TestStoredRowsExitCode:
         assert "The old keys in ~/.aws/credentials [dev] couldn't be " in (
             run.err
         )
-        assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
+        assert_keys_stored(fake, (DEV_ID, DEV_SECRET))
         assert read(home, 'credentials') == old + CI_IN_FILES
 
     @pytest.mark.fake_only
@@ -776,7 +780,7 @@ class TestFilesFailAfterStores:
             "Imported: 'dev'. Not imported: 'ci'. Fix that, then run this "
             'command again with a CSV of only the rows not imported.\n'
         )
-        assert stored_keys(fake) == (DEV_ID, DEV_SECRET)
+        assert_keys_stored(fake, (DEV_ID, DEV_SECRET))
 
     @skip_if_root('root writes read-only files')
     def test_a_csv_that_only_writes_files_fails_as_before(

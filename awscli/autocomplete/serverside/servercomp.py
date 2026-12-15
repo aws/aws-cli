@@ -20,23 +20,45 @@ from awscli.autocomplete.filters import startswith_filter
 LOG = logging.getLogger(__name__)
 
 
-def quote_completion_results(completion_results):
-    """Shell-quote the names of completion results.
+# Values the CLI would not treat as a literal parameter value, even when
+# quoted: a leading "-" is parsed as an option, and these prefixes make the
+# CLI load the value from a local file. The prefixes must stay in sync with
+# awscli.paramfile.LOCAL_PREFIX_MAP, which is not imported here to keep
+# tab completion start-up fast.
+_UNSAFE_VALUE_PREFIXES = ('-', 'file://', 'fileb://')
+
+
+def _is_safe_completion_value(value):
+    return not value.startswith(_UNSAFE_VALUE_PREFIXES)
+
+
+def sanitize_completion_results(completion_results):
+    """Make server-side completion results safe to insert.
 
     Server-side completion values come from resource names returned by
-    AWS APIs and may contain whitespace or other shell metacharacters.
-    Both the shell completer and auto-prompt insert the completion name
-    into a command line that is later split into arguments, so an unquoted
-    value could be split into multiple arguments. Quoting ensures each
-    value is always treated as a single argument. Values without special
-    characters are left unchanged.
+    AWS APIs, which other principals in the account may control. Both the
+    shell completer and auto-prompt insert the completion name into a
+    command line that is later split into arguments and parsed by the CLI.
 
-    Filtering must happen before quoting so that prefix matching is done
-    against the raw value.
+    * Values the CLI would interpret as something other than a literal
+      value (an option, or a file to load) are dropped. Quoting cannot
+      prevent this, because the quotes are removed before parsing.
+    * The remaining values are shell-quoted so that whitespace or other
+      shell metacharacters cannot split them into multiple arguments.
+      Values without special characters are left unchanged.
+
+    Filtering by the current fragment must happen before this, so that
+    prefix matching is done against the raw value.
     """
+    sanitized = []
     for result in completion_results:
-        result.name = shlex.quote(str(result.name))
-    return completion_results
+        value = str(result.name)
+        if not _is_safe_completion_value(value):
+            LOG.debug('Skipping unsafe completion value: %r', value)
+            continue
+        result.name = shlex.quote(value)
+        sanitized.append(result)
+    return sanitized
 
 
 class ServerSideCompleter(BaseCompleter):
@@ -92,7 +114,7 @@ class ServerSideCompleter(BaseCompleter):
             parsed.current_fragment,
             self._convert_to_completion_data(raw_results, parsed),
         )
-        return quote_completion_results(filtered)
+        return sanitize_completion_results(filtered)
 
     def _convert_to_completion_data(self, raw_results, parsed):
         index = -len(parsed.current_fragment)
@@ -167,7 +189,7 @@ class BaseCustomServerSideCompleter(ServerSideCompleter):
                         remote_result, -len(parsed.current_fragment)
                     )
                 )
-        return quote_completion_results(completion_results)
+        return sanitize_completion_results(completion_results)
 
     def _is_value_for_param(self, parsed):
         return (

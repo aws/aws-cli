@@ -53,8 +53,8 @@ def main(argv=None):
     serve.add_argument(
         '--backing-profile',
         help=(
-            'hand out real credentials from this profile, so commands '
-            'reach AWS'
+            'hand out real session credentials (with a session token) from '
+            'this profile, so commands reach AWS'
         ),
     )
     serve.add_argument('--credential-minutes', type=float, default=15)

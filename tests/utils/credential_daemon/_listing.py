@@ -83,7 +83,7 @@ class ListingMixin:
                 account_id,
                 {
                     'id': account_id,
-                    'name': role.get('account_name') or account_id,
+                    'name': role.get('account_name') or '',
                     'email': _email(role),
                     'servable': any(a == account_id for a, _ in served),
                 },
@@ -136,7 +136,7 @@ class ListingMixin:
                 role['account_id'],
                 {
                     'id': role['account_id'],
-                    'name': role.get('account_name'),
+                    'name': role.get('account_name') or '',
                     'email': _email(role),
                 },
             )
@@ -208,6 +208,6 @@ def _served(stored):
 
 
 def _email(role):
-    # No account name, no email: never "None@example.com".
+    # No account name, no email, sent as '' as credsd does.
     name = role.get('account_name')
-    return f'{name}@example.com' if name else None
+    return f'{name}@example.com' if name else ''

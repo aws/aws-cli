@@ -151,7 +151,6 @@ class TestGettingCredentials:
         assert isinstance(credentials, RefreshableCredentials)
         assert frozen.access_key.startswith('ASIA')
         assert frozen.token
-        assert frozen.account_id == DEFAULT_ACCOUNT_ID
         assert credential_gets(fake) == [{'credential': 'dev'}]
 
     @pytest.mark.fake_only
@@ -1330,9 +1329,7 @@ class TestSso:
     def test_sends_the_profiles_account_and_role(self, fake, aws_dir):
         fake.seed('acme', kind=KIND_SSO, principal=None)
         write_config(aws_dir, self.SSO_CONFIG)
-        credentials = cli_session(profile='admin').get_credentials()
-        frozen = credentials.get_frozen_credentials()
-        assert frozen.account_id == '111111111111'
+        cli_session(profile='admin').get_credentials().get_frozen_credentials()
         assert credential_gets(fake) == [
             {
                 'credential': 'acme',

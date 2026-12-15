@@ -88,13 +88,14 @@ class RawClient:
                 raise RawRpcError(message['error'])
             return message['result']
 
-    def respond(self, request_id, **answer):
-        """Answer a sign-in prompt (credential/bootstrap/respond)."""
+    def respond(self, **answer):
+        """Answer a sign-in prompt (credential/bootstrap/respond). It names
+        no request: the connection's waiting sign-in takes it."""
         self.send(
             {
                 'jsonrpc': '2.0',
                 'method': 'credential/bootstrap/respond',
-                'params': dict(answer, request_id=request_id),
+                'params': answer,
             }
         )
 

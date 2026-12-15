@@ -22,7 +22,6 @@ from tests.utils.credential_daemon._protocol import (
     KIND_SSO,
     LOGOUT_LOCAL_ONLY,
     LOGOUT_NONE,
-    MATERIAL_KIND,
     NO_SESSION,
     SIGN_IN_SOURCES,
     SSO_LOGOUT_FAILED,
@@ -41,6 +40,7 @@ from tests.utils.credential_daemon._protocol import (
     _reauth_detail,
     _reauth_required,
     _require_name,
+    _require_region,
     _require_str,
     _session_credentials,
     _tag_filter,
@@ -137,17 +137,12 @@ class StoreMixin:
 
     def _get(self, params):
         name = _require_name(params, 'credential')
-        material = params.get('material', 'session_credentials')
-        # The credential daemon never hands out the SSO access token.
-        if material != 'session_credentials':
-            raise InvalidParams(f'Unknown material: {material}')
         now = self._now()
         with self._lock:
             credential = self._lookup(name)
             self._ensure_signed_in(credential, now)
-            account_id = credential.account_id
             if credential.kind == KIND_SSO:
-                account_id = _require_str(params, 'account_id')
+                _require_str(params, 'account_id')
                 _require_str(params, 'role_name')
                 expires_at = now + datetime.timedelta(hours=1)
             elif credential.kind == KIND_IAM_USER:
@@ -160,13 +155,18 @@ class StoreMixin:
                 expires_at = min(expires_at, credential.session_expires_at)
         result = {
             'credential': name,
-            'kind': MATERIAL_KIND,
-            'material': _session_credentials(account_id),
+            'material': _session_credentials(),
             'expires_at': _iso(expires_at),
             'provenance': 'cached_shared',
         }
         if self._backing is not None:
             frozen, expiry = self._backing.credentials()
+            if not frozen.token:
+                # credsd hands out only session credentials.
+                raise DomainError(
+                    'PROVIDER_UNAVAILABLE',
+                    'the backing profile gave long-term keys, not a session',
+                )
             result['material'].update(
                 access_key_id=frozen.access_key,
                 secret_access_key=frozen.secret_key,
@@ -197,16 +197,7 @@ class StoreMixin:
             'access_key_id': _require_str(params, 'access_key_id'),
             'secret_access_key': _require_str(params, 'secret_access_key'),
         }
-        # credsd's words for a request without a region. Any string is a
-        # region to credsd.
-        if 'region' not in params:
-            raise InvalidParams('missing field `region`')
-        if not isinstance(params['region'], str):
-            raise InvalidParams('region must be a string')
-        if params.get('session_token') is not None:
-            keys['session_token'] = _require_str(params, 'session_token')
-        # credsd's ImportProfile has no mfa_serial or duration_seconds and
-        # drops them with no error, so imported keys never have a device.
+        _require_region(params)
         with self._lock:
             if name in self._credentials:
                 # As in credsd, import only adds: a name that exists is
@@ -226,11 +217,7 @@ class StoreMixin:
                 provider=_iam_user_settings({'region': params['region']}),
                 secrets=keys,
             )
-        return {
-            'credential': name,
-            'status': IMPORT_IMPORTED,
-            'principal': principal,
-        }
+        return {'credential': name, 'status': IMPORT_IMPORTED}
 
     def _logout(self, params):
         name = _require_name(params, 'credential')

@@ -40,13 +40,10 @@ from tests.utils.credential_daemon._protocol import (
     InvalidParams,
     RpcError,
     _check_params,
-    _iso,
     _redact,
     _require_name,
     _require_str,
-    _role_name,
     _utcnow,
-    _validate_name,
 )
 from tests.utils.credential_daemon._signin import SignInMixin
 from tests.utils.credential_daemon._store import StoreMixin
@@ -81,8 +78,7 @@ class _ConnectionClosed(Exception):
 class _Interaction:
     """What a sign-in needs from the connection that started it."""
 
-    def __init__(self, request_id, send, answers, closed, deadline):
-        self.request_id = request_id
+    def __init__(self, send, answers, closed, deadline):
         self._send = send
         self._answers = answers
         self._closed = closed
@@ -90,7 +86,6 @@ class _Interaction:
 
     def notify(self, notification_type, **fields):
         params = dict(fields, type=notification_type)
-        params['request_id'] = self.request_id
         self._send(
             {
                 'jsonrpc': '2.0',
@@ -226,11 +221,15 @@ class _ConnectionHandler(socketserver.StreamRequestHandler):
     def _start_signin(self, request_id, method, params):
         answers = queue.Queue()
         with self._answers_lock:
-            if request_id in self._answers:
-                raise InvalidParams(f'Sign-in {request_id} is already running')
+            if self._answers:
+                # As credsd: one sign-in at a time on a connection.
+                raise DomainError(
+                    'PROVIDER_UNAVAILABLE',
+                    'another bootstrap/login is already in progress on '
+                    'this connection',
+                )
             self._answers[request_id] = answers
         interaction = _Interaction(
-            request_id,
             self._send,
             answers,
             self._closed,
@@ -247,35 +246,37 @@ class _ConnectionHandler(socketserver.StreamRequestHandler):
         run = (
             fake.bootstrap if method == 'credential/bootstrap' else fake.login
         )
+        error = result = None
         try:
             result = run(params, interaction)
         except _ConnectionClosed:
             LOG.debug('Client hung up during sign-in %s', request_id)
+            return
         except RpcError as e:
-            self._send_error(request_id, e)
+            error = e
         except Exception:
             LOG.exception('Unexpected error in sign-in %s', request_id)
-            self._send_error(
-                request_id, DomainError('INTERNAL', 'Internal error')
-            )
-        else:
-            self._send({'jsonrpc': '2.0', 'id': request_id, 'result': result})
+            error = DomainError('INTERNAL', 'Internal error')
         finally:
+            # Ended before the reply goes out, so the client's next sign-in
+            # on this connection isn't refused.
             with self._answers_lock:
                 self._answers.pop(request_id, None)
+        if error is not None:
+            self._send_error(request_id, error)
+        else:
+            self._send({'jsonrpc': '2.0', 'id': request_id, 'result': result})
 
     def _deliver_answer(self, params):
         _check_params('credential/bootstrap/respond', params)
+        # The answer names no request: it goes to the connection's one
+        # running sign-in.
         with self._answers_lock:
-            request_id = params.get('request_id')
-            if request_id is None and len(self._answers) == 1:
-                request_id = next(iter(self._answers))
-            answers = self._answers.get(request_id)
-        if answers is None:
+            running = list(self._answers.values())
+        if len(running) != 1:
             raise InvalidParams('No sign-in is waiting for an answer')
-        answer = {k: v for k, v in params.items() if k != 'request_id'}
-        self.server.fake.record('credential/bootstrap/respond', answer)
-        answers.put(answer)
+        self.server.fake.record('credential/bootstrap/respond', params)
+        running[0].put(params)
         return {}
 
     def _send_error(self, request_id, error):
@@ -579,64 +580,6 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
 
     def _health(self, params):
         return {'protocol': self.protocol_version, 'version': VERSION}
-
-    def _bootstrap_roles(self, params, provider, interaction):
-        region = provider.get('region') or 'us-east-1'
-        self._sign_in(None, region, provider, interaction)
-        principal, _ = self._identity()
-        user = principal.rsplit('/', 1)[-1]
-        with self._lock:
-            offered = {}
-            for role in self.roles:
-                role = dict(role, name=_role_name(role))
-                existing = self._credentials.get(role['name'])
-                role['configured'] = (
-                    existing is not None and existing.kind == KIND_LOGIN
-                )
-                offered[(role['account_id'], role['role_name'])] = role
-        interaction.notify(
-            'select_role', roles=list(offered.values()), multiple=True
-        )
-        chosen = interaction.answer().get('roles')
-        if not isinstance(chosen, list) or not chosen:
-            raise DomainError('AUTH_CANCELLED', 'No roles were chosen')
-        picks = []
-        for pick in chosen:
-            if not isinstance(pick, dict):
-                raise InvalidParams('Each chosen role must be an object')
-            role = offered.get((pick.get('account_id'), pick.get('role_name')))
-            if role is None:
-                raise InvalidParams(f'{pick} wasn\'t offered')
-            name = pick.get('name') or role['name']
-            _validate_name(name)
-            picks.append((name, role))
-        results = []
-        with self._lock:
-            for name, _ in picks:
-                self._check_replace(name, KIND_LOGIN, params)
-            for name, role in picks:
-                role_principal = (
-                    f'arn:aws:sts::{role["account_id"]}:assumed-role/'
-                    f'{role["role_name"]}/{user}'
-                )
-                credential = self._store_session(
-                    name,
-                    KIND_LOGIN,
-                    role_principal,
-                    role['account_id'],
-                    {'region': region, 'role_name': role['role_name']},
-                    params,
-                )
-                results.append(
-                    {
-                        'name': name,
-                        'principal': role_principal,
-                        'account_id': role['account_id'],
-                        'role_name': role['role_name'],
-                        'expires_at': _iso(credential.session_expires_at),
-                    }
-                )
-        return {'credentials': results}
 
     def _now(self):
         return self._clock()

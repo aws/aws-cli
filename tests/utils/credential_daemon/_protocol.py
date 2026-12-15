@@ -49,8 +49,7 @@ WRONG_MFA_CODE_MESSAGE = (
     'provider error: MultiFactorAuthentication failed with invalid MFA one '
     'time pass code.'
 )
-# The credential daemon's material kind, its credential/list and
-# credential/get kind, for every credential the CLI uses.
+# The kind credential/list sends for every credential the CLI uses.
 MATERIAL_KIND = 'session_credentials'
 
 # credential/import's statuses and skip reason, in credsd's words
@@ -67,7 +66,6 @@ PROVIDER_KINDS = {
     'aws_iam_user': KIND_IAM_USER,
     'aws_login': KIND_LOGIN,
     'aws_idc_sso': KIND_SSO,
-    'sso': KIND_SSO,
 }
 
 # credsd's SessionStatus values, as credential/list sends them. Only an active
@@ -165,7 +163,6 @@ _PARAMS = {
         'credential',
         'account_id',
         'role_name',
-        'material',
         'request_id',
     ),
     'credential/import': (
@@ -173,10 +170,6 @@ _PARAMS = {
         'access_key_id',
         'secret_access_key',
         'region',
-        'session_token',
-        'mfa_serial',
-        'duration_seconds',
-        'creator',
     ),
     'credential/logout': ('credential',),
     'credential/remove': ('credential',),
@@ -190,20 +183,15 @@ _PARAMS = {
     'credential/tag': ('credential', 'set', 'unset'),
     'credential/accounts': ('credential',),
     'credential/roles': ('credential', 'account_id'),
-    'credential/bootstrap/respond': (
-        'request_id',
-        'roles',
-        'selection',
-    ),
+    'credential/bootstrap/respond': ('selection',),
     LOGIN_METHOD: ('credential',),
 }
 _PROVIDER_PARAMS = {
-    KIND_LOGIN: ('type', 'region', 'remote', 'multi_role', 'callback_port'),
+    KIND_LOGIN: ('type', 'region', 'remote', 'callback_port'),
     KIND_SSO: (
         'type',
         'start_url',
         'sso_region',
-        'scopes',
         'remote',
         'callback_port',
         'account_id',
@@ -371,6 +359,14 @@ def _require_str(params, key):
     return value
 
 
+def _require_region(params):
+    # credsd's words for a missing region; any string is a region to it.
+    if 'region' not in params:
+        raise InvalidParams('missing field `region`')
+    if not isinstance(params['region'], str):
+        raise InvalidParams('region must be a string')
+
+
 def _callback_port(provider):
     port = provider.get('callback_port', 0)
     if isinstance(port, bool) or not isinstance(port, int):
@@ -533,14 +529,8 @@ def _is_base64(text):
 
 
 def _port_in_use(port, error):
-    return DomainError(
-        'REDIRECT_PORT_IN_USE',
-        f'Can\'t listen on port {port}: {error.strerror}',
-    )
-
-
-def _sso_port_in_use(port, error):
-    # An SSO sign-in reports this as PROVIDER_UNAVAILABLE with no data.reason.
+    # credsd's words for both sign-ins (oauth/callback.rs), with no
+    # data.reason.
     return DomainError(
         'PROVIDER_UNAVAILABLE',
         f'could not bind callback port {port}: {error.strerror}',
@@ -548,14 +538,14 @@ def _sso_port_in_use(port, error):
 
 
 @contextlib.contextmanager
-def _redirect_listener(port, in_use=_port_in_use):
+def _redirect_listener(port):
     """Listen on 127.0.0.1 for the browser's redirect, and yield the port."""
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         try:
             listener.bind(('127.0.0.1', port))
         except OSError as e:
-            raise in_use(port, e)
+            raise _port_in_use(port, e)
         listener.listen(1)
         yield listener.getsockname()[1]
     finally:
@@ -761,15 +751,6 @@ def _identity_mismatch(name, recorded, principal):
     )
 
 
-def _role_name(role):
-    name = re.sub(
-        r'[^A-Za-z0-9._-]',
-        '-',
-        f'{role["role_name"]}-' f'{role["account_id"]}',
-    )
-    return name.lstrip('.')[:64]
-
-
 def _account_from_arn(arn):
     parts = arn.split(':') if isinstance(arn, str) else []
     if len(parts) > 4 and parts[4]:
@@ -777,13 +758,12 @@ def _account_from_arn(arn):
     return DEFAULT_ACCOUNT_ID
 
 
-def _session_credentials(account_id):
+def _session_credentials():
     return {
         'type': 'session_credentials',
         'access_key_id': 'ASIA' + secrets.token_hex(8).upper(),
         'secret_access_key': secrets.token_urlsafe(30),
         'session_token': 'FakeSessionToken/' + secrets.token_urlsafe(48),
-        'account_id': account_id,
     }
 
 

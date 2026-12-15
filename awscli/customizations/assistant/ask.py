@@ -20,7 +20,6 @@ from awscli.customizations.assistant.conversation import (
     LITE_ARGUMENT,
     LITE_DESCRIPTION,
     open_conversation,
-    uses_text_error_format,
 )
 from awscli.customizations.assistant.markdown import render
 from awscli.customizations.assistant.render import (
@@ -123,11 +122,6 @@ class AskCommand(BasicCommand):
             parsed_args.conversation_id,
             parsed_args.lite,
         )
-        notice = conversation.notice
-        # Keep structured stderr parseable if the Lite request fails.
-        if notice and uses_text_error_format(self._session, parsed_globals):
-            uni_print(f'{notice}\n', sys.stderr)
-            notice = None
         turn = Turn()
         stream = conversation.send(question)
         try:
@@ -140,8 +134,10 @@ class AskCommand(BasicCommand):
             # urllib3's exception rather than botocore's
             self._print_turn(turn, parsed_globals)
             raise
-        if notice:
-            uni_print(f'{notice}\n', sys.stderr)
+        # Like the answer, the notice is printed once the turn is complete,
+        # so a structured error before then is all that's on stderr.
+        if conversation.notice:
+            uni_print(f'{conversation.notice}\n', sys.stderr)
         self._print_turn(turn, parsed_globals)
         return 0
 

@@ -13,7 +13,6 @@ from awscli.customizations.assistant.client import (
 )
 from awscli.customizations.assistant.conversation import (
     LITE_NOTICE,
-    PROBE_MESSAGE,
 )
 from awscli.customizations.assistant.render import NOT_SHOWN_NOTE
 from awscli.customizations.assistant.turn import Turn
@@ -76,8 +75,7 @@ class TestAskRequest(BaseAskTest):
                 timeouts.clear()
                 rc, _, stderr = self.run_ask('q', *flags)
                 self.assertEqual(rc, 0, stderr)
-                # The probe and the question.
-                self.assertEqual(timeouts, [expected, expected])
+                self.assertEqual(timeouts, [expected])
 
     def test_request_identifies_the_cli(self):
         rc, _, _ = self.run_ask('how many buckets?')
@@ -263,39 +261,42 @@ class TestAskLite(BaseAskTest):
         self.assertEqual(rc, 254)
         self.assertEqual(stdout, 'Access required.\n\nSo far\n')
 
-    def test_probe_asks_without_starting_a_conversation(self):
-        rc, _, stderr = self.run_ask('q', '--conversation-id', 'c-1')
+    def test_allowed_question_is_one_request(self):
+        lite_clients = []
+        self.session.register(
+            'creating-client-class.qlite',
+            lambda **kwargs: lite_clients.append(kwargs),
+        )
+        rc, _, stderr = self.run_ask('q')
+        self.assertEqual(lite_clients, [])
         self.assertEqual(rc, 0, stderr)
-        (probe,) = self.probes
-        self.assertTrue(probe['body']['dryRun'])
-        self.assertEqual(probe['body']['source'], 'AWS_CLI')
-        self.assertNotIn('conversationId', probe['body']['conversationState'])
+        self.assertEqual(self.probes, [])
         self.assertEqual(len(self.sent), 1)
         self.assertEqual(self.lite_sent, [])
+        self.assertNotIn(LITE_NOTICE, stderr)
 
-    def test_probe_is_silent_even_on_a_terminal(self):
-        with mock.patch(
-            'awscli.customizations.assistant.conversation._stderr_is_a_tty',
-            return_value=True,
-        ):
-            rc, _, stderr = self.run_ask('q')
-        self.assertEqual(rc, 0, stderr)
-        self.assertEqual(len(self.probes), 1)
-        self.assertNotIn(PROBE_MESSAGE, stderr)
-
-    def test_denied_probe_falls_back_to_lite(self):
-        self.probe_response = (
-            403,
-            'AccessDeniedException',
-            {'message': 'Denied q:SendMessage.'},
+    def test_denied_question_falls_back_to_lite(self):
+        lite_clients = []
+        self.session.register(
+            'creating-client-class.qlite',
+            lambda **kwargs: lite_clients.append(kwargs),
         )
+        self.turns = [
+            (
+                403,
+                'AccessDeniedException',
+                {'message': 'Denied q:SendMessage.'},
+            )
+        ]
         rc, stdout, stderr = self.run_ask('how do I make a bucket?')
         self.assertEqual(rc, 0, stderr)
         self.assertEqual(stdout, 'Use the S3 console.\n')
         self.assertIn(LITE_NOTICE, stderr)
         self.assertNotIn('Denied q:SendMessage.', stderr)
+        self.assertEqual(len(lite_clients), 1)
         self.assertNotIn('Conversation ID', stderr)
-        self.assertEqual(self.sent, [])
+        self.assertEqual(self.probes, [])
+        self.assertEqual(len(self.sent), 1)
         (request,) = self.lite_sent
         self.assertEqual(
             request['url'], 'https://global.assistant.console.api.aws/'
@@ -312,8 +313,8 @@ class TestAskLite(BaseAskTest):
             'AssistantService.SendMessageLite',
         )
 
-    def test_lite_fallback_uses_the_same_explicit_endpoint_as_the_probe(self):
-        self.probe_response = (403, 'AccessDeniedException')
+    def test_lite_fallback_uses_the_same_explicit_endpoint(self):
+        self.turns = [(403, 'AccessDeniedException')]
         rc, _, stderr = self.run_ask(
             'q',
             '--region',
@@ -324,10 +325,10 @@ class TestAskLite(BaseAskTest):
             'https://gk.example.com',
         )
         self.assertEqual(rc, 0, stderr)
-        (probe,) = self.probes
+        (denied,) = self.sent
         (request,) = self.lite_sent
-        self.assertEqual(probe['url'], 'https://gk.example.com/')
-        self.assertEqual(request['url'], probe['url'])
+        self.assertEqual(denied['url'], 'https://gk.example.com/')
+        self.assertEqual(request['url'], denied['url'])
         self.assertIn(
             '/us-east-1/q/aws4_request', request['headers']['Authorization']
         )
@@ -342,17 +343,13 @@ class TestAskLite(BaseAskTest):
         (request,) = self.lite_sent
         self.assertEqual(request['url'], 'https://lite.example.com/')
 
-    def test_denied_probe_cannot_continue_a_conversation(self):
+    def test_denied_question_cannot_continue_a_conversation(self):
         message = 'Missing Authentication Token'
-        self.probe_response = (
-            403,
-            'AccessDeniedException',
-            {'message': message},
-        )
+        self.turns = [(403, 'AccessDeniedException', {'message': message})] * 2
         rc, _, stderr = self.run_ask('q', '--conversation-id', 'c-1')
         self.assertEqual(rc, 254)
         self.assertIn(message, stderr)
-        self.assertIn('The conversation cannot be continued.', stderr)
+        self.assertIn('start a new conversation with --lite', stderr)
         rc, _, stderr = self.run_ask(
             'q', '--conversation-id', 'c-1', '--cli-error-format', 'json'
         )
@@ -360,67 +357,32 @@ class TestAskLite(BaseAskTest):
         details = json.loads(stderr)
         self.assertEqual(details['Code'], 'AccessDeniedException')
         self.assertEqual(details['Message'], message)
-        self.assertEqual(self.sent, [])
+        self.assertEqual(self.probes, [])
         self.assertEqual(self.lite_sent, [])
 
-    def test_probe_400_is_an_error(self):
-        self.probe_response = (400, 'ValidationException')
-        rc, _, _ = self.run_ask('q')
-        self.assertEqual(rc, 254)
-        self.assertEqual(self.sent, [])
-        self.assertEqual(self.lite_sent, [])
-
-    def test_probe_denial_message_is_not_shown(self):
+    def test_denial_message_is_not_shown(self):
         message = 'The security token included in the request is expired.'
-        self.probe_response = (
-            403,
-            'AccessDeniedException',
-            {'message': message},
-        )
+        self.turns = [(403, 'AccessDeniedException', {'message': message})]
         rc, stdout, stderr = self.run_ask('q')
         self.assertEqual(rc, 0, stderr)
         self.assertNotIn(message, stderr)
         self.assertEqual(stderr, f'{LITE_NOTICE}\n')
         self.assertEqual(stdout, 'Use the S3 console.\n')
-        self.assertEqual(self.sent, [])
         self.assertEqual(len(self.lite_sent), 1)
 
-    def test_probe_requires_both_status_and_code_to_use_lite(self):
+    def test_lite_needs_both_the_status_and_the_code(self):
         for status, code in (
             (400, 'AccessDeniedException'),
             (403, 'ExpiredTokenException'),
         ):
             with self.subTest(status=status, code=code):
-                self.probe_response = (
-                    status,
-                    code,
-                    {'message': 'Service detail'},
-                )
+                self.sent.clear()
+                self.turns = [(status, code, {'message': 'Service detail'})]
                 rc, _, stderr = self.run_ask('q', '--cli-error-format', 'json')
                 self.assertEqual(rc, 254)
                 details = json.loads(stderr)
                 self.assertEqual(details['Code'], code)
                 self.assertEqual(details['Message'], 'Service detail')
-                self.assertEqual(self.sent, [])
-                self.assertEqual(self.lite_sent, [])
-
-    def test_denied_full_turn_shows_service_message_and_offers_lite(self):
-        message = 'Missing Authentication Token'
-        self.turns = [(403, 'AccessDeniedException', {'message': message})]
-        rc, _, stderr = self.run_ask('q')
-        self.assertEqual(rc, 254)
-        self.assertIn(message, stderr)
-        self.assertIn('--lite', stderr)
-        self.assertEqual(self.lite_sent, [])
-
-    def test_other_probe_failures_try_the_full_assistant(self):
-        for status in (429, 500, 503):
-            with self.subTest(status=status):
-                self.sent.clear()
-                self.probe_response = (status, 'TransientError')
-                rc, stdout, stderr = self.run_ask('q')
-                self.assertEqual(rc, 0, stderr)
-                self.assertEqual(stdout, 'Two buckets.\n')
                 self.assertEqual(len(self.sent), 1)
                 self.assertEqual(self.lite_sent, [])
 
@@ -472,9 +434,9 @@ class TestAskLite(BaseAskTest):
         self.assertEqual(request['body']['regionContext'], 'us-west-2')
 
     def test_lite_quota_error_preserves_json_and_exit_code(self):
-        self.probe_response = (403, 'AccessDeniedException')
         for flags in (['--lite'], []):
             with self.subTest(flags=flags):
+                self.turns = [(403, 'AccessDeniedException')]
                 self.lite_turns = [
                     (
                         402,

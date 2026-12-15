@@ -195,6 +195,27 @@ class TestChat(BaseChatTest):
             stderr.startswith(PROBE_MESSAGE + erase + WELCOME), stderr
         )
 
+    def test_probe_asks_without_starting_a_conversation(self):
+        rc, _, stderr = self.run_chat(
+            'one\rexit\r', '--conversation-id', 'c-1'
+        )
+        self.assertEqual(rc, 0, stderr)
+        (probe,) = self.probes
+        self.assertTrue(probe['body']['dryRun'])
+        self.assertEqual(probe['body']['source'], 'AWS_CLI')
+        self.assertNotIn('conversationId', probe['body']['conversationState'])
+        self.assertEqual(self.conversation_ids(), ['c-1'])
+
+    def test_other_probe_failures_use_the_full_assistant(self):
+        for status in (429, 500, 503):
+            with self.subTest(status=status):
+                self.sent.clear()
+                self.probe_response = (status, 'TransientError')
+                rc, stdout, stderr = self.run_chat('one\rexit\r')
+                self.assertEqual(rc, 0, stderr)
+                self.assertEqual(self.questions(), ['one'])
+                self.assertEqual(self.lite_sent, [])
+
     def test_probe_failure_preserves_structured_stderr(self):
         self.probe_response = (
             400,

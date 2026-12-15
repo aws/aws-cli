@@ -124,7 +124,7 @@ class AssistantClient:
         try:
             response = self._client.send_message(**request)
         except ClientError as e:
-            if not dry_run and _is_access_denied(e):
+            if not dry_run and is_access_denied(e):
                 add_error_hint(
                     e,
                     'To ask from AWS documentation only, start a new '
@@ -145,7 +145,7 @@ class AssistantClient:
                 _PROBE_CONTENT, target_region, dry_run=True
             )
         except ClientError as e:
-            if _is_access_denied(e):
+            if is_access_denied(e):
                 return e
             status = e.response.get('ResponseMetadata', {}).get(
                 'HTTPStatusCode'
@@ -162,7 +162,8 @@ class AssistantClient:
         return None
 
 
-def _is_access_denied(error):
+def is_access_denied(error):
+    """Whether the full assistant refused the caller."""
     return (
         error.response.get('ResponseMetadata', {}).get('HTTPStatusCode') == 403
         and error.response.get('Error', {}).get('Code')
@@ -181,15 +182,26 @@ class LiteClient:
     conversation of its own."""
 
     def __init__(self, session, parsed_globals):
-        self._client = create_client_from_parsed_globals(
-            session,
-            LITE_SERVICE_NAME,
-            parsed_globals,
-            overrides={
-                'region_name': LITE_REGION,
-                'config': Config(read_timeout=_read_timeout(parsed_globals)),
-            },
-        )
+        self._session = session
+        self._parsed_globals = parsed_globals
+        self._client = None
+
+    def _get_client(self):
+        # Made on first use, since most commands that might fall back to
+        # Lite never do.
+        if self._client is None:
+            self._client = create_client_from_parsed_globals(
+                self._session,
+                LITE_SERVICE_NAME,
+                self._parsed_globals,
+                overrides={
+                    'region_name': LITE_REGION,
+                    'config': Config(
+                        read_timeout=_read_timeout(self._parsed_globals)
+                    ),
+                },
+            )
+        return self._client
 
     def send_message(self, message, history, target_region):
         """Send one message, with the earlier turns, and return the
@@ -202,5 +214,5 @@ class LiteClient:
         kwargs = {'prompt': message, 'regionContext': target_region}
         if history:
             kwargs['conversationHistory'] = history
-        response = self._client.send_message_lite(**kwargs)
+        response = self._get_client().send_message_lite(**kwargs)
         return response['converseStreamOutput']

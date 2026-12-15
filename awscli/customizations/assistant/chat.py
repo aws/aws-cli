@@ -107,7 +107,7 @@ class ChatCommand(BasicCommand):
             target_region,
             parsed_args.conversation_id,
             parsed_args.lite,
-            show_probe=True,
+            probe=True,
         )
 
         # Imported here since prompt_toolkit is heavy

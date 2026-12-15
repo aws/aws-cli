@@ -14,10 +14,13 @@ import os
 import re
 import sys
 
+from botocore.exceptions import ClientError
+
 from awscli.customizations.assistant.client import (
     AssistantClient,
     LiteClient,
     add_error_hint,
+    is_access_denied,
     resolve_assistant_region,
 )
 from awscli.customizations.exceptions import ParamValidationError
@@ -55,53 +58,52 @@ MAX_TURN_LENGTH = 10240
 _CITATION_RE = re.compile(r'\$\{ref:\d+\}')
 
 
-def uses_text_error_format(session, parsed_globals):
-    error_format = (
-        parsed_globals.cli_error_format
-        or session.get_config_variable('cli_error_format')
-        or 'enhanced'
-    )
-    return error_format.lower() in ('enhanced', 'legacy')
-
-
 def open_conversation(
     session,
     parsed_globals,
     target_region,
     conversation_id,
     lite,
-    show_probe=False,
+    probe=False,
 ):
     """The conversation the command talks to.
 
     With ``lite`` the documentation-only assistant is used directly; it is
     global, so the CLI's Region needn't be one the full assistant runs in.
-    Otherwise the full assistant is probed first, and Lite is used, with a
-    notice, if it refuses the caller. ``show_probe`` says so on a terminal
-    while the probe runs, then erases it.
+    Otherwise the full assistant is tried, and Lite is used, with a notice,
+    if it refuses the caller. With ``probe`` that is found out up front,
+    for a command that must know before the first question; on a terminal
+    it says so while the probe runs. Without it, the first question finds
+    out, and the conversation's ``notice`` says so after it.
     """
     if lite and conversation_id:
         raise ParamValidationError(
             '--conversation-id cannot be used with --lite: the '
             'documentation-only assistant keeps no conversations.'
         )
-    notice = None
-    if not lite:
-        region = resolve_assistant_region(session, parsed_globals)
-        client = AssistantClient(session, parsed_globals, region)
-        # Say what the pause is for, unless stderr is read by a program.
-        show = show_probe and _stderr_is_a_tty()
-        denial = _probe(client, target_region, show)
-        if denial is None:
-            return FullConversation(client, target_region, conversation_id)
+    if lite:
+        return LiteConversation(session, parsed_globals, target_region)
+    region = resolve_assistant_region(session, parsed_globals)
+    client = AssistantClient(session, parsed_globals, region)
+    full = FullConversation(client, target_region, conversation_id)
+    if not probe:
         if conversation_id:
-            add_error_hint(denial, 'The conversation cannot be continued.')
-            raise denial
-        # The denial is expected here, so it is only logged.
-        LOG.debug('The full assistant denied access: %s', denial)
-        notice = LITE_NOTICE
+            # A conversation can't move to Lite, so a denial is the error.
+            return full
+        return FallbackConversation(
+            full, LiteConversation(session, parsed_globals, target_region)
+        )
+    # Say what the pause is for, unless stderr is read by a program.
+    denial = _probe(client, target_region, _stderr_is_a_tty())
+    if denial is None:
+        return full
+    if conversation_id:
+        add_error_hint(denial, 'The conversation cannot be continued.')
+        raise denial
+    # The denial is expected here, so it is only logged.
+    LOG.debug('The full assistant denied access: %s', denial)
     return LiteConversation(
-        LiteClient(session, parsed_globals), target_region, notice=notice
+        session, parsed_globals, target_region, notice=LITE_NOTICE
     )
 
 
@@ -144,6 +146,43 @@ class FullConversation:
             self.conversation_id = conversation_id
 
 
+class FallbackConversation:
+    """The full assistant, until it refuses the caller; then Lite."""
+
+    def __init__(self, full, lite):
+        self._current = full
+        self._lite = lite
+
+    @property
+    def lite(self):
+        return self._current.lite
+
+    @property
+    def notice(self):
+        return self._current.notice
+
+    @property
+    def conversation_id(self):
+        return self._current.conversation_id
+
+    def send(self, question):
+        if self._current.lite:
+            return self._current.send(question)
+        try:
+            return self._current.send(question)
+        except ClientError as e:
+            if not is_access_denied(e):
+                raise
+            # The denial is expected here, so it is only logged.
+            LOG.debug('The full assistant denied access: %s', e)
+        self._lite.notice = LITE_NOTICE
+        self._current = self._lite
+        return self._current.send(question)
+
+    def record(self, question, conversation_id, answer, failed):
+        self._current.record(question, conversation_id, answer, failed)
+
+
 class LiteConversation:
     """A conversation held in memory, for the documentation-only
     assistant."""
@@ -151,8 +190,11 @@ class LiteConversation:
     lite = True
     conversation_id = None
 
-    def __init__(self, client, target_region, notice=None):
-        self._client = client
+    def __init__(
+        self, session, parsed_globals, target_region, notice=None, client=None
+    ):
+        # ``client`` replaces the Lite client, for tests.
+        self._client = client or LiteClient(session, parsed_globals)
         self._target_region = target_region
         self.notice = notice
         self._history = []

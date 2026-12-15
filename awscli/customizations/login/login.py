@@ -67,6 +67,17 @@ from awscli.utils import is_stdin_a_tty
 DEFAULT_REGION_FOR_PROMPT = 'us-east-1'
 
 
+# How aws login and aws signup work with the credential daemon, for their help.
+CREDENTIAL_DAEMON_HELP = (
+    'If the profile uses the credential daemon '
+    '(``credential_storage = daemon``), the credential daemon keeps the '
+    'session and refreshes its credentials instead, and nothing is '
+    'cached on disk. The profile gets ``credential_daemon``, not '
+    '``login_session``, and ``AWS_LOGIN_CACHE_DIRECTORY`` doesn\'t '
+    'apply.'
+)
+
+
 class LoginCommand(BasicCommand):
     NAME = 'login'
     DESCRIPTION = (
@@ -78,13 +89,7 @@ class LoginCommand(BasicCommand):
         'as long as the refresh token is valid.\n\n'
         'You can override the directory where the CLI will store the '
         'temporary credentials with the ``AWS_LOGIN_CACHE_DIRECTORY`` '
-        'environment variable.\n\n'
-        'If the profile uses the credential daemon '
-        '(``credential_storage = daemon``), the credential daemon keeps the '
-        'session and refreshes its credentials instead, and nothing is '
-        'cached on disk. The profile gets ``credential_daemon``, not '
-        '``login_session``, and ``AWS_LOGIN_CACHE_DIRECTORY`` doesn\'t '
-        'apply.'
+        'environment variable.\n\n' + CREDENTIAL_DAEMON_HELP
     )
     EXAMPLES = BasicCommand.FROM_FILE()
     # Sent as the OIDC prompt parameter on the authorize request.
@@ -153,8 +158,8 @@ class LoginCommand(BasicCommand):
                 request.profile_name, request.region, result.home_region
             )
             self._write_profile(request.profile_name, values, profile_region)
-        except BaseException:
-            backend.write_failed(request)
+        except BaseException as e:
+            backend.write_failed(request, e)
             raise
 
         # Also clears what the profile left, at its place in the output.

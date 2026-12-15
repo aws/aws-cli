@@ -27,6 +27,7 @@ from awscli.customizations.login.backends import (
 from awscli.customizations.login.credential_daemon import (
     CredentialDaemonSignInHandler,
     DaemonSignIn,
+    result_home_region,
 )
 from awscli.customizations.login.login import FilesSignIn
 from awscli.customizations.login.utils import LoginType
@@ -127,9 +128,9 @@ class TestSignupThroughTheDaemon:
             ('custom', CREATE_ACCOUNT_PROMPT, True),
         ],
     )
-    def test_naming(self, stored, prompt, by_identity):
+    def test_by_identity(self, stored, prompt, by_identity):
         request = sign_in_request(prompt)
-        assert DaemonSignIn._naming(stored, request) is by_identity
+        assert DaemonSignIn._by_identity(stored, request) is by_identity
 
     @pytest.mark.parametrize('command', ['login', 'signup'])
     def test_remote_error_names_the_command(self, command):
@@ -348,3 +349,16 @@ class TestMoveToFiles:
             "can't be cleared on this platform; clear it on the machine "
             'where the credential daemon runs.\n'
         )
+
+
+@pytest.mark.parametrize(
+    'result',
+    [{}, {'identity': None}, {'identity': 'us-east-2'}, None],
+)
+def test_a_result_with_no_identity_has_no_home_region(result):
+    assert result_home_region(result) is None
+
+
+def test_the_home_region_comes_from_the_identity():
+    result = {'identity': {'home_region': 'us-east-2'}}
+    assert result_home_region(result) == 'us-east-2'

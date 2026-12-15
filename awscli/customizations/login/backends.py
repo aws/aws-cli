@@ -13,11 +13,8 @@ from collections import namedtuple
 # The OIDC prompt that opens account creation instead of sign-in.
 CREATE_ACCOUNT_PROMPT = 'create'
 
-# What the command resolved before the sign-in starts. ``choice`` is where
-# the session goes (a storage ``Choice``). ``leaving`` is what the profile
-# leaves in the backend that held its session until now (see
-# ``SignInBackend.leave``), or None. ``authorize_prompt`` is the OIDC
-# prompt the sign-in asks for, such as ``CREATE_ACCOUNT_PROMPT``, or None.
+# What the command resolved before the sign-in: where the session goes
+# (``choice``), what it leaves (``leaving``) and its OIDC prompt, or None.
 SignInRequest = namedtuple(
     'SignInRequest',
     [
@@ -41,11 +38,8 @@ def creates_account(request):
     return request.authorize_prompt == CREATE_ACCOUNT_PROMPT
 
 
-# What a backend's sign-in returns. ``ok`` is False when the sign-in
-# stopped without signing in; the command then exits with ``exit_code``
-# (None is 0) and writes nothing. Otherwise ``profile_values`` are the
-# keys to save to the profile, and ``home_region`` is the account's home
-# region the sign-in returned, or None if it returned none.
+# A backend's sign-in: not ``ok`` exits with ``exit_code`` and writes
+# nothing; else ``profile_values`` are saved and ``home_region`` is offered.
 SignInResult = namedtuple(
     'SignInResult',
     ['ok', 'exit_code', 'profile_values', 'home_region'],
@@ -88,10 +82,9 @@ class SignInBackend:
         """
         raise NotImplementedError('sign_in')
 
-    def write_failed(self, request):
-        """Called when the profile write fails after a sign-in that
-        returned ok. Undo anything that is no use without the write; the
-        command re-raises the error after it."""
+    def write_failed(self, request, error):
+        """The profile write after an ok sign-in raised ``error``, which the
+        command re-raises after this. Undo what's no use without the write."""
 
     def after_write(self, request, result):
         """Called after the profile is written. Say what changed.

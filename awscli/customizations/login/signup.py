@@ -1,7 +1,11 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 from awscli.customizations.commands import BasicCommand
-from awscli.customizations.login.login import LoginCommand
+from awscli.customizations.login.backends import CREATE_ACCOUNT_PROMPT
+from awscli.customizations.login.login import (
+    CREDENTIAL_DAEMON_HELP,
+    LoginCommand,
+)
 from awscli.customizations.utils import uni_print
 
 # Sign-In is allowed here for every new account, whatever its home region.
@@ -20,16 +24,10 @@ class SignupCommand(LoginCommand):
         'refresh token is valid.\n\n'
         'You can override the directory where the CLI will store the '
         'temporary credentials with the ``AWS_LOGIN_CACHE_DIRECTORY`` '
-        'environment variable.\n\n'
-        'If the profile uses the credential daemon '
-        '(``credential_storage = daemon``), the credential daemon keeps the '
-        'session and refreshes its credentials instead, and nothing is '
-        'cached on disk. The profile gets ``credential_daemon``, not '
-        '``login_session``, and ``AWS_LOGIN_CACHE_DIRECTORY`` doesn\'t '
-        'apply.'
+        'environment variable.\n\n' + CREDENTIAL_DAEMON_HELP
     )
     EXAMPLES = BasicCommand.FROM_FILE()
-    AUTHORIZE_PROMPT = 'create'
+    AUTHORIZE_PROMPT = CREATE_ACCOUNT_PROMPT
 
     def _resolve_region(self, parsed_globals):
         # Signup takes place in us-east-1, which works for every new account

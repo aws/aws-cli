@@ -10,7 +10,7 @@ from tests import mock
 # own defaults (a 5-second call and a 1-second connect timeout) are short
 # enough that a CI runner that stalls for a few seconds trips them, and the
 # test then fails on a timeout it isn't about.
-SCRIPTED_CALL_TIMEOUT = 30
+SCRIPTED_CALL_TIMEOUT = 120
 
 _TIMEOUT_PARAMETERS = ('timeout', 'connect_timeout')
 

@@ -678,6 +678,15 @@ def _iam_user_settings(fields):
     }
 
 
+def _same_iam_user_settings(credential, settings):
+    """Whether ``credential`` is an aws_iam_user one with these settings,
+    as credsd's ``same_provider_source``. A seeded one has no settings, and
+    counts as any."""
+    if credential.kind != KIND_IAM_USER:
+        return False
+    return not credential.provider or credential.provider == settings
+
+
 def _same_iam_user(credential, principal, settings):
     """Whether replacing ``credential`` with keys STS names ``principal``
     needs no approval, as credsd's aws-identity-replace: an aws_iam_user
@@ -721,16 +730,114 @@ def _who(principal):
     )
 
 
-def _describe_identity_change(name, region, recorded, principal):
-    """credsd's ``describe_identity_change`` challenge text."""
-    was = (
-        _who(recorded)
-        if principal_of(recorded) is not None
-        else 'no recorded sign-in'
+# credsd's remediation for a bootstrap its gate holds; {id} is the request.
+RERUN_AFTER_APPROVAL = (
+    'sudo creds request approve {id}, then re-run the same bootstrap'
+)
+
+
+def _describe_identity_change(name, kind, recorded, principal):
+    """credsd's ``describe_identity_change`` challenge text. ``kind`` is
+    the provider as ``_provider_kind`` names it."""
+    if principal_of(recorded) is None:
+        was = 'it has no identity on record'
+    else:
+        was = f'it was for {_who(recorded)}'
+    return (
+        f"replace existing credential '{name}' with a new {kind} for "
+        f'{_who(principal)}; {was}'
+    )
+
+
+def _identity_change_remediation(recorded):
+    """credsd's remediation for a held identity change: why nothing was
+    saved, then how to approve it."""
+    if principal_of(recorded) is None:
+        return (
+            'the credential has no identity on record yet, so nothing was '
+            f'saved. {RERUN_AFTER_APPROVAL}'
+        )
+    return (
+        'the new credential is for a different account, user or role than '
+        f'the one on record, so nothing was saved. {RERUN_AFTER_APPROVAL} '
+        'with a credential for the same account, user or role'
+    )
+
+
+def _describe_overwrite(name, kind, sso_change=''):
+    """credsd's ``describe_overwrite`` challenge text."""
+    return (
+        f"replace existing credential '{name}' (source and sealed "
+        f'material) with a new {kind}{sso_change}'
+    )
+
+
+def _provider_kind(kind, provider, settings=None):
+    """The provider as credsd's ``provider_kind`` names it in a challenge.
+    ``settings`` are the SSO settings the sign-in runs on."""
+    if kind == KIND_IAM_USER:
+        return f'iam-user (access key {provider["access_key_id"]})'
+    if kind == KIND_LOGIN:
+        return f'aws-login (region {provider["region"]})'
+
+    def chosen(value):
+        return value or 'chosen at sign-in'
+
+    also = ''.join(
+        f'; also allowing account {pair["account_id"]}, role '
+        f'{pair["role_name"]}'
+        for pair in settings['allowed_roles']
     )
     return (
-        f"replace existing credential '{name}' with a new aws-login (region "
-        f'{region}) signed in as {_who(principal)}; it was {was}'
+        f'aws-idc-sso ({settings["start_url"]} \u2192 account '
+        f'{chosen(settings["account_id"])}, role '
+        f'{chosen(settings["role_name"])}{also})'
+    )
+
+
+def _describe_sso_change(old, new):
+    """credsd's ``describe_sso_change``: what an SSO sign-in over an SSO
+    credential changes, and what it keeps."""
+    clauses = [
+        f'change {key} from {old[key] or ""} to {new[key] or ""}'
+        for key in ('start_url', 'sso_region', 'account_id', 'role_name')
+        if old[key] != new[key]
+    ]
+    if old['allowed_roles'] != new['allowed_roles']:
+        clauses.append(
+            'change allowed_roles from '
+            f'{_role_pairs(old["allowed_roles"])} to '
+            f'{_role_pairs(new["allowed_roles"])}'
+        )
+    if not clauses:
+        return ''
+    kept = []
+    if (
+        old['start_url'] != new['start_url']
+        or old['sso_region'] != new['sso_region']
+    ):
+        same_account = old['account_id'] == new['account_id']
+        same_role = old['role_name'] == new['role_name']
+        if same_account and same_role:
+            kept.append(f'account {old["account_id"]} role {old["role_name"]}')
+        elif same_account:
+            kept.append(f'account {old["account_id"]}')
+        elif same_role:
+            kept.append(f'role {old["role_name"]}')
+        if (
+            old['allowed_roles']
+            and old['allowed_roles'] == new['allowed_roles']
+        ):
+            kept.append(f'allowed_roles {_role_pairs(old["allowed_roles"])}')
+    kept = f' (kept on the new sign-in: {", ".join(kept)})' if kept else ''
+    return f'; {"; ".join(clauses)}{kept}'
+
+
+def _role_pairs(pairs):
+    if not pairs:
+        return 'none'
+    return ' and '.join(
+        f'{pair["account_id"]}/{pair["role_name"]}' for pair in pairs
     )
 
 

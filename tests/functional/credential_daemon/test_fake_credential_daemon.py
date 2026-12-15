@@ -634,7 +634,10 @@ class TestStaticKeys:
         assert error.data_code == 'APPROVAL_REQUIRED'
         assert isinstance(error.data['challenge'], dict)
         request_id = error.data['challenge']['id']
-        assert error.data['remediation'].endswith(request_id)
+        assert error.data['remediation'].endswith(
+            f'sudo creds request approve {request_id}, then re-run the same '
+            'bootstrap with a credential for the same account, user or role'
+        )
         assert fake.approval_requests() == [request_id]
         # Nothing changes until it's approved.
         assert fake.credential('ci') is before
@@ -694,6 +697,17 @@ class TestStaticKeys:
         import_keys(client)
         error = domain_error(bootstrap_keys, client, **changed)
         assert error.data_code == 'APPROVAL_REQUIRED'
+        # As credsd: asked before the keys are checked, naming the new key.
+        request_id = error.data['challenge']['id']
+        assert str(error) == (
+            "approval required: replace existing credential 'ci' (source "
+            'and sealed material) with a new iam-user (access key '
+            'AKIANEWEXAMPLE123456)'
+        )
+        assert error.data['remediation'] == (
+            f'sudo creds request approve {request_id}, then re-run the same '
+            'bootstrap'
+        )
 
     def test_leaving_out_a_stored_device_needs_approval(self, fake, client):
         # One left out is none, not the stored value.
@@ -1207,16 +1221,17 @@ class TestLogin:
         challenge = error.data['challenge']
         assert challenge['description'] == (
             "replace existing credential 'dev' with a new aws-login (region "
-            'us-west-2) signed in as role ReadOnly in account '
-            f'{DEFAULT_ACCOUNT_ID} (aws); it was role Admin in account '
+            'us-west-2) for role ReadOnly in account '
+            f'{DEFAULT_ACCOUNT_ID} (aws); it was for role Admin in account '
             f'{DEFAULT_ACCOUNT_ID} (aws)'
         )
         assert error.data['remediation'] == (
-            'this sign-in is for a different account or role than the '
-            'credential records, so nothing was saved. sudo creds request '
-            f'approve {challenge["id"]}, then re-run the same bootstrap and '
-            'sign in as the same account and role again'
+            'the new credential is for a different account, user or role '
+            'than the one on record, so nothing was saved. sudo creds '
+            f'request approve {challenge["id"]}, then re-run the same '
+            'bootstrap with a credential for the same account, user or role'
         )
+        assert str(error) == f'approval required: {challenge["description"]}'
         assert [n['type'] for n in client.notifications] == [
             'authorize_url',
             'authorize_url',
@@ -1263,7 +1278,11 @@ class TestLogin:
         error = domain_error(login, client)
         assert error.data_code == 'APPROVAL_REQUIRED'
         assert error.data['challenge']['description'].endswith(
-            '; it was no recorded sign-in'
+            '; it has no identity on record'
+        )
+        assert error.data['remediation'].startswith(
+            'the credential has no identity on record yet, so nothing was '
+            'saved. sudo creds request approve '
         )
         assert fake.credential('dev').principal is None
 
@@ -1923,6 +1942,41 @@ class TestSso:
                 assert client.wait_for(request_id)['account_id'] == (
                     '123456789012'
                 )
+
+    def test_another_role_names_the_change(self, fake, client):
+        sso_login(client)
+        error = domain_error(sso_login, client, role_name='ReadOnly')
+        assert error.data_code == 'APPROVAL_REQUIRED'
+        assert str(error) == (
+            "approval required: replace existing credential 'acme' (source "
+            'and sealed material) with a new aws-idc-sso; change role_name '
+            'from Admin to ReadOnly'
+        )
+
+    def test_another_start_url_names_what_is_kept(self, fake, client):
+        sso_login(client)
+        error = domain_error(
+            sso_login, client, start_url='https://other.awsapps.com/start'
+        )
+        assert str(error) == (
+            "approval required: replace existing credential 'acme' (source "
+            'and sealed material) with a new aws-idc-sso; change start_url '
+            'from https://acme.awsapps.com/start to '
+            'https://other.awsapps.com/start (kept on the new sign-in: '
+            'account 111111111111 role Admin)'
+        )
+
+    def test_over_another_source_names_the_whole_provider(self, fake, client):
+        import_keys(client, name='acme')
+        error = domain_error(
+            sso_login, client, account_id=None, role_name=None
+        )
+        assert str(error) == (
+            "approval required: replace existing credential 'acme' (source "
+            'and sealed material) with a new aws-idc-sso '
+            '(https://acme.awsapps.com/start \u2192 account chosen at '
+            'sign-in, role chosen at sign-in)'
+        )
 
     @pytest.mark.fake_only
     def test_the_only_account_and_role_are_picked_and_reported(

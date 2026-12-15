@@ -2510,10 +2510,10 @@ class TestIdentityRecordedByCredentialDaemon:
         assert rc == 253
         # The approver sees both identities.
         challenge = e.value.__cause__.data['challenge']
-        was = 'no recorded sign-in'
+        was = 'it has no identity on record'
         if recorded:
-            was = 'role ReadOnly in account 123456789012 (aws)'
-        assert challenge['description'].endswith(f'; it was {was}')
+            was = 'it was for role ReadOnly in account 123456789012 (aws)'
+        assert challenge['description'].endswith(f'; {was}')
         assert str(e.value).endswith(
             "\nOnce it's approved, run this command again. Profile 'dev' "
             "wasn't changed."
@@ -2549,8 +2549,11 @@ class TestRefusals:
         assert e.value.__cause__.code == 'APPROVAL_REQUIRED'
         [request_id] = fake.approval_requests()
         assert str(e.value) == (
-            f'Replacing {ALICE} needs approval.\n'
-            f'  sudo creds request approve {request_id}\n'
+            f"approval required: replace existing credential '{ALICE}' "
+            '(source and sealed material) with a new aws-login (region '
+            'us-west-2).\n'
+            f'  sudo creds request approve {request_id}, then re-run the '
+            'same bootstrap\n'
             "Once it's approved, run this command again. Profile 'dev' "
             "wasn't changed."
         )

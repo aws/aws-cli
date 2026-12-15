@@ -784,13 +784,16 @@ class TestDifferentIdentityOnSignIn:
             login(fake, tty=tty, replace=True)
         [request_id] = fake.approval_requests()
         assert str(e.value) == (
-            'Replacing work needs approval.\n'
-            '  this sign-in is for a different '
-            'account or role than the credential records, so nothing was '
-            f'saved. sudo creds request approve {request_id}, then re-run '
-            'the same bootstrap and sign in as the same account and role '
-            "again\nOnce it's approved, run this command again. Profile "
-            "'prod' wasn't changed."
+            "approval required: replace existing credential 'work' with a "
+            'new aws-login (region us-west-2) for role Dev in account '
+            '222222222222 (aws); it was for role Admin in account '
+            '111111111111 (aws).\n'
+            '  the new credential is for a different account, user or role '
+            'than the one on record, so nothing was saved. sudo creds '
+            f'request approve {request_id}, then re-run the same bootstrap '
+            'with a credential for the same account, user or role\n'
+            "Once it's approved, run this command again. Profile 'prod' "
+            "wasn't changed."
         )
         assert browser.call_count == 1
         assert read_config(aws_dir) == before

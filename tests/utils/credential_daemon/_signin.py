@@ -25,6 +25,7 @@ from tests.utils.credential_daemon._protocol import (
     LOGIN_METHOD,
     NO_SESSION,
     PROVIDER_KINDS,
+    RERUN_AFTER_APPROVAL,
     SIGN_IN_REQUIRED,
     WRONG_MFA_CODE_MESSAGE,
     Credential,
@@ -37,8 +38,11 @@ from tests.utils.credential_daemon._protocol import (
     _check_params,
     _checked_tags,
     _describe_identity_change,
+    _describe_overwrite,
+    _describe_sso_change,
     _fake_secrets,
     _iam_user_settings,
+    _identity_change_remediation,
     _identity_digest,
     _identity_mismatch,
     _is_base64,
@@ -47,12 +51,14 @@ from tests.utils.credential_daemon._protocol import (
     _nonce,
     _not_found,
     _params_digest,
+    _provider_kind,
     _redirect_listener,
     _requested_sso_settings,
     _require_name,
     _require_region,
     _require_str,
     _same_iam_user,
+    _same_iam_user_settings,
     _same_login_source,
     _sso_flow,
     approval_data,
@@ -65,6 +71,13 @@ from tests.utils.credential_daemon._protocol import (
 # a test that opens a real browser on a CI runner must not reach AWS Sign-In
 # or IAM Identity Center (requests with client_id=mock set off their alarms).
 MOCK_DOMAIN = 'credential-daemon.invalid'
+
+
+# credsd's remediation when the credential changed during the sign-in.
+CHANGED_DURING = (
+    'the credential changed while you were signing in, so that sign-in was '
+    f'discarded. {RERUN_AFTER_APPROVAL}'
+)
 
 
 class SignInMixin:
@@ -192,10 +205,10 @@ class SignInMixin:
             # The principal STS names for the new keys.
             principal = self.iam_user_principal
             existing = self._credentials.get(name)
-            if existing is not None and not _same_iam_user(
-                existing, principal, settings
-            ):
-                self._spend_approval(name, _params_digest(params))
+            if existing is not None:
+                self._check_iam_user_replace(
+                    existing, principal, settings, params
+                )
             self._credentials[name] = Credential(
                 name=name,
                 kind=KIND_IAM_USER,
@@ -209,6 +222,19 @@ class SignInMixin:
             )
         return {}
 
+    def _check_iam_user_replace(self, existing, principal, settings, params):
+        """As credsd: other settings need approval before the keys are
+        checked, and the same settings need it after, unless STS names
+        the user the credential records."""
+        kind = _provider_kind(KIND_IAM_USER, params['provider'])
+        if not _same_iam_user_settings(existing, settings):
+            self._spend_approval(
+                _params_digest(params),
+                _describe_overwrite(existing.name, kind),
+            )
+        elif not _same_iam_user(existing, principal, settings):
+            self._spend_identity_change(existing, kind, principal, params)
+
     def _use_approval(self, digest):
         """Use an approved request for exactly ``digest``, once. Returns
         whether there was one."""
@@ -220,18 +246,35 @@ class SignInMixin:
                 return True
         return False
 
-    def _spend_approval(self, name, digest):
-        """Use an approval of exactly these params, or ask for one, as
-        credsd's gate does for a bootstrap that replaces a credential."""
+    def _spend_approval(
+        self, digest, description, remediation=RERUN_AFTER_APPROVAL
+    ):
+        """Use an approval of exactly ``digest``, or ask for one with
+        credsd's ``description`` and ``remediation`` (``{id}`` is the
+        request), as credsd's gate does for a bootstrap that replaces a
+        credential."""
         if self._use_approval(digest):
             return
-        data = approval_data(f'replace credential {name!r}')
+        data = approval_data(description)
         data['challenge']['digest'] = digest
-        self._approvals[data['challenge']['id']] = [digest, False]
+        request_id = data['challenge']['id']
+        data['remediation'] = remediation.format(id=request_id)
+        self._approvals[request_id] = [digest, False]
         raise DomainError(
-            'APPROVAL_REQUIRED',
-            f'Replacing {name} needs approval',
-            **data,
+            'APPROVAL_REQUIRED', f'approval required: {description}', **data
+        )
+
+    def _spend_identity_change(self, existing, kind, principal, params):
+        """Use or ask for an approval to replace ``existing`` with
+        material for another principal, under the same provider source."""
+        recorded = principal_of(existing.principal)
+        current = principal_of(principal)
+        self._spend_approval(
+            _identity_digest(_params_digest(params), recorded, current),
+            _describe_identity_change(
+                existing.name, kind, existing.principal, principal
+            ),
+            _identity_change_remediation(existing.principal),
         )
 
     def login(self, params, interaction):
@@ -397,34 +440,15 @@ class SignInMixin:
             return
         if not _same_login_source(existing, region):
             # Something else took the name during the sign-in.
-            self._check_replace(name, KIND_LOGIN, params, region, approved)
+            self._check_replace(
+                name, KIND_LOGIN, params, region, approved, CHANGED_DURING
+            )
             return
         recorded = principal_of(existing.principal)
-        current = principal_of(principal)
-        if recorded is not None and recorded == current:
+        if recorded is not None and recorded == principal_of(principal):
             return
-        digest = _identity_digest(_params_digest(params), recorded, current)
-        if self._use_approval(digest):
-            return
-        data = approval_data(
-            _describe_identity_change(
-                name, region, existing.principal, principal
-            )
-        )
-        data['challenge']['digest'] = digest
-        request_id = data['challenge']['id']
-        data['remediation'] = (
-            'this sign-in is for a different account or role than the '
-            'credential records, so nothing was saved. sudo creds request '
-            f'approve {request_id}, then re-run the same bootstrap and sign '
-            'in as the same account and role again'
-        )
-        self._approvals[request_id] = [digest, False]
-        raise DomainError(
-            'APPROVAL_REQUIRED',
-            f'Replacing {name} needs approval',
-            **data,
-        )
+        kind = _provider_kind(KIND_LOGIN, params['provider'])
+        self._spend_identity_change(existing, kind, principal, params)
 
     def _bootstrap_sso(self, params, provider, interaction):
         name = _require_name(params, 'credential')
@@ -461,7 +485,11 @@ class SignInMixin:
                 and (settings['account_id'], settings['role_name']) != picked
             ):
                 # A pair chosen at sign-in that differs is a change.
-                self._spend_approval(name, _params_digest(params))
+                self._spend_approval(
+                    _params_digest(params),
+                    self._describe_sso_overwrite(before, settings),
+                    CHANGED_DURING,
+                )
             stored = dict(settings)
             # A pair the sign-in resolved itself leaves the list too.
             stored['allowed_roles'] = _kept_allowed_roles(
@@ -545,8 +573,23 @@ class SignInMixin:
             and _is_sso_reauth(settings, _requested_sso_settings({}, stored))
         ):
             return settings, False
-        self._spend_approval(name, _params_digest(params))
+        self._spend_approval(
+            _params_digest(params),
+            self._describe_sso_overwrite(existing, settings),
+        )
         return settings, True
+
+    @staticmethod
+    def _describe_sso_overwrite(existing, settings):
+        # As credsd's challenge_kind: an SSO sign-in over an SSO
+        # credential names only what changes.
+        if existing.kind != KIND_SSO:
+            kind = _provider_kind(KIND_SSO, None, settings)
+            return _describe_overwrite(existing.name, kind)
+        old = _requested_sso_settings({}, existing.provider)
+        return _describe_overwrite(
+            existing.name, 'aws-idc-sso', _describe_sso_change(old, settings)
+        )
 
     def _sign_in(self, name, region, provider, interaction):
         query = f'response_type=code&client_id=mock&state={_nonce()}'
@@ -628,7 +671,15 @@ class SignInMixin:
             principal = self.next_principal
         return principal, _account_from_arn(principal)
 
-    def _check_replace(self, name, kind, params, region=None, approved=False):
+    def _check_replace(
+        self,
+        name,
+        kind,
+        params,
+        region=None,
+        approved=False,
+        remediation=RERUN_AFTER_APPROVAL,
+    ):
         """Ask for approval before a sign-in replaces a credential, as
         credsd's gate does: anything that exists, except an aws login
         session in ``region`` replaced by an aws login sign-in, which
@@ -643,5 +694,11 @@ class SignInMixin:
             return approved
         if kind == KIND_LOGIN and _same_login_source(existing, region):
             return False
-        self._spend_approval(name, _params_digest(params))
+        self._spend_approval(
+            _params_digest(params),
+            _describe_overwrite(
+                name, _provider_kind(kind, params['provider'])
+            ),
+            remediation,
+        )
         return True

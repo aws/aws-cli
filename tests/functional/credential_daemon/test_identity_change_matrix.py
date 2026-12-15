@@ -169,7 +169,9 @@ def test_sign_in(fake, aws_dir, browser, capsys, case):
                 login(fake, **kwargs)
             [request_id] = fake.approval_requests()
             assert str(error.value).startswith(
-                f'Replacing {PROD_NAME} needs approval.\n  '
+                f"approval required: replace existing credential '{PROD_NAME}' "
+                'with a new aws-login (region us-west-2) for role Admin in '
+                'account 111111111111 (aws); it has no identity on record.\n  '
             )
             assert f'sudo creds request approve {request_id}' in str(
                 error.value

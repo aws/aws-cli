@@ -1207,7 +1207,7 @@ class TestInstallBackendClient(unittest.TestCase):
         os.chdir(tmp.name)
         self.tmpdir = tmp.name
         which = patch.object(
-            init_mod.shutil, 'which', side_effect=lambda c: f'/bin/{c}'
+            init_mod, 'find_on_path', side_effect=lambda c: f'/bin/{c}'
         )
         self.which = which.start()
         self.addCleanup(which.stop)
@@ -1423,7 +1423,7 @@ class TestInstallNextjsAdapter(unittest.TestCase):
         self.addCleanup(os.chdir, cwd)
         os.chdir(tmp.name)
         which = patch.object(
-            init_mod.shutil, 'which', side_effect=lambda c: f'/bin/{c}'
+            init_mod, 'find_on_path', side_effect=lambda c: f'/bin/{c}'
         )
         self.which = which.start()
         self.addCleanup(which.stop)
@@ -1456,9 +1456,8 @@ class TestInstallNextjsAdapter(unittest.TestCase):
     def _add(self, argv, cwd, **kwargs):
         """framework._run_resolved, as the package manager would answer it:
         on success the adapter is in devDependencies at a caret range."""
-        if init_mod.shutil.which(argv[0]) is None:
-            # _run_resolved leaves a program it cannot find on PATH as it is,
-            # which subprocess.run then cannot start.
+        if init_mod.find_on_path(argv[0]) is None:
+            # _run_resolved raises for a program it cannot find on PATH.
             raise FileNotFoundError(2, 'No such file or directory', argv[0])
         self.installs.append(argv)
         if self.returncode == 0:
@@ -1896,7 +1895,7 @@ class TestUnreachableRegistry(unittest.TestCase):
         self.addCleanup(env.stop)
         for var in ('HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy'):
             os.environ.pop(var, None)
-        which = patch.object(init_mod.shutil, 'which', return_value='/bin/npm')
+        which = patch.object(init_mod, 'find_on_path', return_value='/bin/npm')
         self.which = which.start()
         self.addCleanup(which.stop)
         run = patch.object(init_mod.subprocess, 'run')

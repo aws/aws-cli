@@ -93,8 +93,8 @@ class TestResolveRunningDb(unittest.TestCase):
             patch.object(_leaf, "load_config", return_value=config),
             patch.object(_leaf, "container_running", return_value=running),
             patch.object(
-                _runtime.shutil,
-                "which",
+                _runtime,
+                "find_on_path",
                 return_value="docker" if docker else None,
             ),
             # An installed runtime answers `info`.
@@ -132,7 +132,7 @@ class TestResolveRunningDb(unittest.TestCase):
         with (
             patch.object(_leaf, "load_config", return_value=cfg),
             patch.object(_leaf, "container_running", return_value=True),
-            patch.object(_runtime.shutil, "which", return_value="docker"),
+            patch.object(_runtime, "find_on_path", return_value="docker"),
             patch.object(
                 _db, "admin_connection", side_effect=admin_connection
             ),
@@ -155,7 +155,7 @@ class TestResolveRunningDb(unittest.TestCase):
                 return_value={"project": {"name": "demo"}},
             ),
             patch.object(_leaf, "container_running", return_value=True),
-            patch.object(_runtime.shutil, "which", return_value="docker"),
+            patch.object(_runtime, "find_on_path", return_value="docker"),
             patch.object(_db, "admin_connection", return_value=(parts, "pw")),
         ):
             conn = _leaf.resolve_running_db(self.out)

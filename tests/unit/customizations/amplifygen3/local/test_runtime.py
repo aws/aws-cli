@@ -216,9 +216,11 @@ class TestRuntimeUnavailableNamesAnotherRuntime(unittest.TestCase):
 
         def run(argv, **kwargs):
             self.probes.append((argv, kwargs))
-            if argv[0] in (raises or {}):
-                raise raises[argv[0]]
-            rc = 0 if argv[0] in answering else 1
+            # The runtime runs by its full path on PATH.
+            binary = os.path.basename(argv[0])
+            if binary in (raises or {}):
+                raise raises[binary]
+            rc = 0 if binary in answering else 1
             return subprocess.CompletedProcess(argv, rc, b"", b"")
 
         environ = dict(extra_env or {})
@@ -228,8 +230,8 @@ class TestRuntimeUnavailableNamesAnotherRuntime(unittest.TestCase):
             patch.dict(os.environ, environ, clear=True),
             patch.object(_runtime, "load_config", return_value=config or {}),
             patch.object(
-                _runtime.shutil,
-                "which",
+                _runtime,
+                "find_on_path",
                 side_effect=lambda b: (
                     f"/usr/local/bin/{b}" if b in on_path else None
                 ),
@@ -365,7 +367,11 @@ class TestRuntimeUnavailableNamesAnotherRuntime(unittest.TestCase):
             on_path={"finch"}, answering={"finch"}, extra_env=askpass
         ):
             _runtime.runtime_missing_resolution()
-        info = [kw for argv, kw in self.probes if argv == ["finch", "info"]]
+        info = [
+            kw
+            for argv, kw in self.probes
+            if argv == ["/usr/local/bin/finch", "info"]
+        ]
         self.assertTrue(
             info, "the installed Finch must be asked whether it runs"
         )
@@ -412,7 +418,7 @@ class TestRuntimeUnavailableNamesAnotherRuntime(unittest.TestCase):
             ):
                 self.assertTrue(_runtime.runtime_answers_info(*args))
                 ((argv, kwargs),) = self.probes
-                self.assertEqual(argv, ["finch", "info"])
+                self.assertEqual(argv, ["/usr/local/bin/finch", "info"])
                 self.assertNotIn("start_new_session", kwargs)
                 self.assertNotIn("stdin", kwargs)
 
@@ -452,7 +458,7 @@ class TestRuntimeMissingOrNotRunning(unittest.TestCase):
             on_path.add("finch")
 
         def run(argv, **kwargs):
-            if argv[0] == "finch":
+            if os.path.basename(argv[0]) == "finch":
                 return subprocess.CompletedProcess(argv, 0, "", "")
             return subprocess.CompletedProcess(argv, 1, "", self.INFO_STDERR)
 
@@ -480,8 +486,8 @@ class TestRuntimeMissingOrNotRunning(unittest.TestCase):
             stack.enter_context(patch.dict(os.environ, {}, clear=True))
             stack.enter_context(
                 patch.object(
-                    _runtime.shutil,
-                    "which",
+                    _runtime,
+                    "find_on_path",
                     side_effect=lambda b: (
                         f"/usr/bin/{b}" if b in on_path else None
                     ),
@@ -588,7 +594,7 @@ class TestRuntimeMissingOrNotRunning(unittest.TestCase):
             patch.dict(os.environ, {}, clear=True),
             patch.object(_runtime, "load_config", return_value={}),
             patch.object(
-                _runtime.shutil, "which", return_value="/usr/bin/docker"
+                _runtime, "find_on_path", return_value="/usr/bin/docker"
             ),
             patch(
                 "subprocess.run",
@@ -611,7 +617,7 @@ class TestRuntimeMissingOrNotRunning(unittest.TestCase):
             ),
             patch.object(_runtime, "load_config", return_value={}),
             patch.object(
-                _runtime.shutil, "which", return_value="/usr/bin/finch"
+                _runtime, "find_on_path", return_value="/usr/bin/finch"
             ),
             patch(
                 "subprocess.run",

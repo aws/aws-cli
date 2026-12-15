@@ -1712,11 +1712,12 @@ class TestInstallFrameworkAdapter(unittest.TestCase):
     """
 
     def setUp(self):
-        # npm is not on PATH, so the argv run gets is the bare command,
-        # whatever this machine has installed.
-        which_patch = patch.object(framework_mod, 'shutil')
-        self.which = which_patch.start().which
-        self.which.return_value = None
+        # Each program resolves to its own name, so the argv run gets is the
+        # bare command, whatever this machine has installed.
+        which_patch = patch.object(
+            framework_mod, 'find_on_path', side_effect=lambda name: name
+        )
+        self.which = which_patch.start()
         self.addCleanup(which_patch.stop)
 
     def _mock_npm(self, returncode=0):
@@ -2964,22 +2965,26 @@ class TestSpawnableArgv(unittest.TestCase):
     """spawnable_argv resolves the program so Windows finds npm.cmd."""
 
     def test_resolves_program_on_path(self):
-        with patch.object(framework_mod, 'shutil') as sh:
-            sh.which.return_value = '/usr/bin/yarn'
+        with patch.object(
+            framework_mod, 'find_on_path', return_value='/usr/bin/yarn'
+        ) as which:
             self.assertEqual(
                 spawnable_argv(['yarn', 'dev']), ['/usr/bin/yarn', 'dev']
             )
-        sh.which.assert_called_once_with('yarn')
+        which.assert_called_once_with('yarn')
 
-    def test_program_not_on_path_is_left_as_is(self):
-        with patch.object(framework_mod, 'shutil') as sh:
-            sh.which.return_value = None
-            self.assertEqual(spawnable_argv(['pnpm', 'dev']), ['pnpm', 'dev'])
+    def test_program_not_on_path_raises_rather_than_run_by_name(self):
+        # Run by bare name, Windows would look in the current folder first.
+        with patch.object(framework_mod, 'find_on_path', return_value=None):
+            with self.assertRaises(FileNotFoundError) as e:
+                spawnable_argv(['pnpm', 'dev'])
+        self.assertEqual(e.exception.filename, 'pnpm')
 
     def test_does_not_change_the_given_argv(self):
         argv = ['npm', 'install']
-        with patch.object(framework_mod, 'shutil') as sh:
-            sh.which.return_value = r'C:\nodejs\npm.cmd'
+        with patch.object(
+            framework_mod, 'find_on_path', return_value=r'C:\nodejs\npm.cmd'
+        ):
             spawnable_argv(argv)
         self.assertEqual(argv, ['npm', 'install'])
 
@@ -2992,12 +2997,15 @@ class TestInstallAdapterPackageResolvesTheProgram(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmpdir, True)
         completed = MagicMock(returncode=0, stdout='', stderr='')
         with (
-            patch.object(framework_mod, 'shutil') as sh,
+            patch.object(
+                framework_mod,
+                'find_on_path',
+                return_value=r'C:\nodejs\npm.cmd',
+            ),
             patch.object(
                 framework_mod.subprocess, 'run', return_value=completed
             ) as run,
         ):
-            sh.which.return_value = r'C:\nodejs\npm.cmd'
             self.assertTrue(
                 install_adapter_package(
                     'astro', app_dir=tmpdir, lockfile_root=tmpdir

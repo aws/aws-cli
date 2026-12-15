@@ -150,7 +150,7 @@ class TestGenTypesErrorPaths(_InTempDir):
         with (
             patch.object(_leaf, 'load_config', return_value=_RUNNING),
             patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
+                _runtime, 'find_on_path', return_value='/usr/bin/docker'
             ),
             patch.object(
                 _runtime,
@@ -167,7 +167,7 @@ class TestGenTypesErrorPaths(_InTempDir):
         with (
             patch.object(_leaf, 'load_config', return_value=_RUNNING),
             patch.object(_leaf, 'container_running', return_value=False),
-            patch.object(_runtime.shutil, 'which', return_value=None),
+            patch.object(_runtime, 'find_on_path', return_value=None),
         ):
             err = self._run_expecting_error(Args())
         self.assertEqual(err["kind"], "container_runtime_not_found")
@@ -184,7 +184,7 @@ class TestGenTypesErrorPaths(_InTempDir):
             patch.object(_leaf, 'load_config', return_value=_RUNNING),
             patch.object(_leaf, 'container_running', return_value=True),
             patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
+                _runtime, 'find_on_path', return_value='/usr/bin/docker'
             ),
             patch.object(_db, 'admin_connection', side_effect=too_old),
         ):
@@ -196,7 +196,7 @@ class TestGenTypesErrorPaths(_InTempDir):
             patch.object(_leaf, 'load_config', return_value=_RUNNING),
             patch.object(_leaf, 'container_running', return_value=True),
             patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
+                _runtime, 'find_on_path', return_value='/usr/bin/docker'
             ),
             patch.object(
                 _db, 'admin_connection', return_value=(_ADMIN_PARTS, 'pw')
@@ -228,7 +228,7 @@ class TestGenTypesErrorPaths(_InTempDir):
             patch.object(_leaf, 'load_config', return_value=_RUNNING),
             patch.object(_leaf, 'container_running', return_value=True),
             patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
+                _runtime, 'find_on_path', return_value='/usr/bin/docker'
             ),
             patch.object(
                 _db, 'admin_connection', return_value=(_ADMIN_PARTS, 'pw')
@@ -246,7 +246,7 @@ class TestGenTypesErrorPaths(_InTempDir):
             patch.object(_leaf, 'load_config', return_value=_RUNNING),
             patch.object(_leaf, 'container_running', return_value=True),
             patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
+                _runtime, 'find_on_path', return_value='/usr/bin/docker'
             ),
             patch.object(
                 _db, 'admin_connection', return_value=(_ADMIN_PARTS, 'pw')
@@ -274,7 +274,7 @@ class TestGenTypesErrorPaths(_InTempDir):
             patch.object(_leaf, 'load_config', return_value=_RUNNING),
             patch.object(_leaf, 'container_running', return_value=True),
             patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
+                _runtime, 'find_on_path', return_value='/usr/bin/docker'
             ),
             patch.object(
                 _db, 'admin_connection', return_value=(_ADMIN_PARTS, 'pw')
@@ -294,7 +294,7 @@ class TestGenTypesErrorPaths(_InTempDir):
             patch.object(_leaf, 'load_config', return_value=_RUNNING),
             patch.object(_leaf, 'container_running', return_value=True),
             patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
+                _runtime, 'find_on_path', return_value='/usr/bin/docker'
             ),
             patch.object(
                 _db, 'admin_connection', return_value=(_ADMIN_PARTS, 'pw')
@@ -313,7 +313,7 @@ class TestGenTypesErrorPaths(_InTempDir):
             patch.object(_leaf, 'load_config', return_value=_RUNNING),
             patch.object(_leaf, 'container_running', return_value=True),
             patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
+                _runtime, 'find_on_path', return_value='/usr/bin/docker'
             ),
             patch.object(
                 _db, 'admin_connection', return_value=(_ADMIN_PARTS, 'pw')
@@ -336,7 +336,7 @@ class TestGenTypesHappyPath(_InTempDir):
             patch.object(_leaf, 'load_config', return_value=_RUNNING),
             patch.object(_leaf, 'container_running', return_value=True),
             patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
+                _runtime, 'find_on_path', return_value='/usr/bin/docker'
             ),
             patch.object(
                 _db, 'admin_connection', return_value=(_ADMIN_PARTS, 'pw')

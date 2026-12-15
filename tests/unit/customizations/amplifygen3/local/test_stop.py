@@ -103,9 +103,7 @@ class TestLocalStop(unittest.TestCase):
                 'load_config',
                 return_value={'project': {'name': 'demo'}},
             ),
-            patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
-            ),
+            patch.object(_runtime, 'find_on_path', return_value='docker'),
             patch.object(stop_mod, 'stop_mailpit'),
             patch.object(stop_mod.subprocess, 'run', side_effect=run),
             patch.object(out, 'warn') as warn,
@@ -162,9 +160,7 @@ class TestLocalStop(unittest.TestCase):
                 'load_config',
                 return_value={'project': {'name': 'demo'}},
             ),
-            patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
-            ),
+            patch.object(_runtime, 'find_on_path', return_value='docker'),
             patch.object(stop_mod, 'stop_mailpit'),
             patch.object(stop_mod.subprocess, 'run', side_effect=run),
             patch.object(
@@ -194,9 +190,7 @@ class TestLocalStop(unittest.TestCase):
                 'load_config',
                 return_value={'project': {'name': 'demo'}},
             ),
-            patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
-            ),
+            patch.object(_runtime, 'find_on_path', return_value='docker'),
             patch.object(stop_mod, 'stop_mailpit'),
             patch.object(stop_mod.subprocess, 'run', side_effect=run),
             patch.object(out, 'success') as success,
@@ -225,9 +219,7 @@ class TestStopOnFinch(unittest.TestCase):
             ),
             patch.object(_runtime, 'load_config', return_value={}),
             patch.dict(_runtime.os.environ, {}, clear=True),
-            patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
-            ),
+            patch.object(_runtime, 'find_on_path', return_value='docker'),
             patch.object(stop_mod.subprocess, 'run', side_effect=finch),
             patch.object(out, 'success') as success,
         ):
@@ -290,9 +282,7 @@ class TestStopOnFinchInItsVM(unittest.TestCase):
         return [
             patch.object(_runtime, "load_config", return_value={}),
             patch.dict(_runtime.os.environ, {}, clear=True),
-            patch.object(
-                _runtime.shutil, "which", return_value="/usr/bin/docker"
-            ),
+            patch.object(_runtime, "find_on_path", return_value="docker"),
             patch.object(
                 stop_mod, "ports_outlive_containers", return_value=late
             ),
@@ -480,9 +470,7 @@ class TestNetworkRemoval(unittest.TestCase):
         return [
             patch.object(_runtime, 'load_config', return_value={}),
             patch.dict(_runtime.os.environ, {}, clear=True),
-            patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
-            ),
+            patch.object(_runtime, 'find_on_path', return_value='docker'),
             patch.object(_shared.subprocess, 'run', side_effect=finch),
         ]
 
@@ -573,9 +561,7 @@ class TestStopFrontend(unittest.TestCase):
                     'local': {'port': 3000},
                 },
             ),
-            patch.object(
-                _runtime.shutil, 'which', return_value='/usr/bin/docker'
-            ),
+            patch.object(_runtime, 'find_on_path', return_value='docker'),
             patch.object(stop_mod, 'stop_mailpit'),
             patch.object(
                 stop_mod._dev_server, 'stop', side_effect=dev_server_stop
@@ -720,9 +706,7 @@ class TestStopEndsARealDevServer(unittest.TestCase):
                     'load_config',
                     return_value={'project': {'name': 'demo'}},
                 ),
-                patch.object(
-                    _runtime.shutil, 'which', return_value='/usr/bin/docker'
-                ),
+                patch.object(_runtime, 'find_on_path', return_value='docker'),
                 patch.object(stop_mod, 'stop_mailpit'),
                 patch.object(stop_mod.subprocess, 'run', side_effect=run),
                 redirect_stdout(stdout),

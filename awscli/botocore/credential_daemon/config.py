@@ -125,4 +125,19 @@ def get_credential_daemon_name(profile_name, profile_config):
     return name
 
 
+def resolve_pointer(profile_name, profile_config):
+    """Return the daemon credential the credential provider reads for a
+    profile, or None.
+
+    That's ``get_credential_daemon_name``, except for an SSO profile with
+    no account and no role, which the provider skips: such as [profile ci]
+    with only ``sso_session = acme`` and ``credential_daemon = sso.acme``.
+    Raises ``InvalidConfigError`` as ``get_credential_daemon_name`` does.
+    """
+    name = get_credential_daemon_name(profile_name, profile_config)
+    if name is None or is_sso_profile_without_role(profile_config):
+        return None
+    return name
+
+
 DAEMON_SOCKET_ENV_VAR = 'AWS_CREDENTIAL_DAEMON_SOCKET'

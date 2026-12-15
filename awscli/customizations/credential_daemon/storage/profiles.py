@@ -6,16 +6,13 @@ import os
 import re
 from dataclasses import dataclass
 
-from botocore.configloader import (
-    build_profile_map,
-    raw_config_parse,
-)
+from botocore.configloader import raw_config_parse
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     CREDENTIAL_LOCATION_KEYS,
-    get_credential_daemon_name,
     is_sso_profile,
     is_sso_profile_without_role,
+    resolve_pointer,
 )
 from botocore.credential_daemon.text import strip_control_characters
 from botocore.credentials import load_sso_profile_config
@@ -74,22 +71,17 @@ def credential_daemon_name(profile_name, loaded_config):
     if CREDENTIAL_DAEMON_KEY not in config:
         return Pointer(present=False)
     try:
-        name = get_credential_daemon_name(profile_name, config)
-        # The provider's SSO check, run after the name as it does.
-        uses_files = (
-            is_sso_profile(config)
-            and _sso_profile_config(profile_name, config, loaded_config)
-            is None
-        )
+        # Tools skip credential_daemon on an SSO profile with no account and
+        # no role, so it names no credential.
+        name = resolve_pointer(profile_name, config)
+        if name is not None and is_sso_profile(config):
+            # The provider's SSO check, run after the name as it does.
+            _sso_profile_config(profile_name, config, loaded_config)
     except InvalidConfigError as e:
         # Tools refuse the profile, so it names nothing a command can use.
         value = config[CREDENTIAL_DAEMON_KEY]
         text = value if isinstance(value, str) else None
         return Pointer(present=True, error=BrokenPointer(text, str(e)))
-    # Tools skip credential_daemon on an SSO profile with no account and
-    # no role.
-    if uses_files:
-        return Pointer(present=True)
     return Pointer(present=True, name=name)
 
 
@@ -120,16 +112,6 @@ def _sso_profile_config(profile_name, config, loaded_config):
                 f'lines after it.'
             )
         )
-
-
-def config_sections(config, kind, name):
-    """The section names in ``config`` that botocore reads as ``name``."""
-    key = 'sso_sessions' if kind is SectionKind.SSO_SESSION else 'profiles'
-    return [
-        section
-        for section in config
-        if name in build_profile_map({section: {}})[key]
-    ]
 
 
 def is_role_pair(pair):

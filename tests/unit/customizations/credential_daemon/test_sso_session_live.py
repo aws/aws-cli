@@ -3,10 +3,10 @@
 
 import pytest
 
-from awscli.customizations.credential_daemon.messages import (
+from awscli.customizations.credential_daemon.model import LogoutResult
+from awscli.customizations.credential_daemon.notices import (
     warn_if_sso_session_live,
 )
-from awscli.customizations.credential_daemon.model import LogoutResult
 
 PREFIX = (
     "warning: signed out of 'sso.acme' in the credential daemon, but SSO "

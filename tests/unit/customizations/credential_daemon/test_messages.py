@@ -16,6 +16,9 @@ from botocore.exceptions import (
 
 from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon import messages
+from awscli.customizations.credential_daemon.client import (
+    daemon_down_is_configuration_error,
+)
 from awscli.customizations.credential_daemon.messages import (
     LINK_REMOVE_COMMAND,
     NO_SOCKET_HINT,
@@ -23,10 +26,7 @@ from awscli.customizations.credential_daemon.messages import (
     USE_FILES_HERE_HINT,
     approval_message,
     command_arg,
-    confirm_delete_leftover,
-    confirm_session_overwrite,
     copy_not_cleared_message,
-    daemon_down_is_configuration_error,
     daemon_down_message,
     moved_out_message,
     profile_subject,
@@ -35,6 +35,10 @@ from awscli.customizations.credential_daemon.messages import (
     unavailable_here_error,
     use_files_hint,
     with_cli_advice,
+)
+from awscli.customizations.credential_daemon.questions import (
+    confirm_delete_leftover,
+    confirm_session_overwrite,
 )
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.exceptions import ConfigurationError

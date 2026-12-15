@@ -21,13 +21,15 @@ from botocore.exceptions import (
     CredentialDaemonUntrustedSocketError,
 )
 
-from awscli.customizations.credential_daemon.client import command_client
+from awscli.customizations.credential_daemon.client import (
+    check_credential_daemon_ready,
+    command_client,
+)
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     USE_FILES_HERE_ENV_HINT,
     USE_FILES_HERE_HINT,
     approval_message,
-    check_credential_daemon_ready,
     profile_subject,
     quoted_names,
     redirect_port_refused_error,
@@ -35,10 +37,12 @@ from awscli.customizations.credential_daemon.messages import (
     signed_out_count_message,
     unavailable_here_error,
     use_files_hint,
-    warn_unsupported_platform,
 )
 from awscli.customizations.credential_daemon.model import is_logout_unsupported
 from awscli.customizations.credential_daemon.names import CLI_TAGS
+from awscli.customizations.credential_daemon.notices import (
+    warn_unsupported_platform,
+)
 from awscli.customizations.credential_daemon.results import (
     Cleared,
     ClearOutcome,
@@ -71,7 +75,7 @@ def _files_command(session, decision):
     """The command that moves ``decision``'s next sign-in to files, when
     that alone is the way to files, else None."""
     target = decision.target
-    if target.group is not None:
+    if target.sso is not None:
         # An SSO sign-in's answer is its group's, so setting file there
         # moves the whole group to files.
         if decision.source in (Source.SAVED, Source.PROFILE):
@@ -168,10 +172,10 @@ class CredentialDaemonCommandSupport:
         credential_storage or AWS_CREDENTIAL_STORAGE if it says daemon.
         """
         target = decision.target
-        if target.group is not None:
+        if target.sso is not None:
             # The group holds the answer, so the error names it.
             return unavailable_here_error(
-                strip_control_characters(target.group.label()),
+                strip_control_characters(target.sso.group.label()),
                 use_files_hint(self.files_command(decision)),
             )
         subject = profile_subject(target.profile)

@@ -5,10 +5,19 @@ import pytest
 from botocore.exceptions import CredentialDaemonError
 
 from awscli.compat import compat_shell_quote
-from awscli.customizations.credential_daemon.keys.actions import Refuse
-from awscli.customizations.credential_daemon.keys.store import StoreFailed
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    BothKeys,
+    MovedToFiles,
+    PointerRefused,
+    Removed,
+    RemovedFromDaemon,
+    SourceUsersServed,
+    StaysForUsers,
+    StoreFailed,
+    TemporaryInFiles,
+    UnusedLeft,
+)
 from awscli.customizations.credential_daemon.messages import (
-    KeysErrorCode,
     keys_error,
     keys_import_files_failed,
     keys_import_not_pointed,
@@ -25,7 +34,6 @@ from awscli.customizations.credential_daemon.storage.decide import (
     StorageTarget,
 )
 from awscli.customizations.credential_daemon.storage.lines import (
-    KeysNote,
     keys_note,
     keys_replaced_line,
     keys_stored_line,
@@ -111,9 +119,7 @@ class TestQuestion:
 
 class TestKeysNote:
     def test_removed(self):
-        assert lines.keys_note(
-            KeysNote.REMOVED, ('dev', '~/.aws/credentials [dev]')
-        ) == (
+        assert lines.keys_note(Removed('dev', '~/.aws/credentials [dev]')) == (
             "Removed the old keys for profile 'dev' from "
             '~/.aws/credentials [dev].'
         )
@@ -127,22 +133,21 @@ class TestKeysNote:
     )
     def test_source_users_served(self, users, text):
         gets = 'gets' if len(users) == 1 else 'get'
-        assert lines.keys_note(KeysNote.SOURCE_USERS_SERVED, (users,)) == (
+        assert lines.keys_note(SourceUsersServed(users)) == (
             f'{text} through source_profile and now {gets} them from the '
             'credential daemon too.'
         )
 
     def test_source_users_served_removes_control_characters(self):
-        text = lines.keys_note(KeysNote.SOURCE_USERS_SERVED, (('a\x1bb',),))
+        text = lines.keys_note(SourceUsersServed(('a\x1bb',)))
         assert '\x1b' not in text
 
     def test_unused_pieces(self):
         assert lines.keys_note(
-            KeysNote.UNUSED_LEFT,
-            (
+            UnusedLeft(
                 '~/.aws/config [profile dev]',
                 ('aws_access_key_id', 'aws_secret_access_key'),
-            ),
+            )
         ) == (
             'Note: ~/.aws/config [profile dev] still has aws_access_key_id '
             "and aws_secret_access_key, which the CLI doesn't use. Remove "
@@ -151,14 +156,11 @@ class TestKeysNote:
 
     def test_one_unused_piece(self):
         assert lines.keys_note(
-            KeysNote.UNUSED_LEFT,
-            ('~/.aws/credentials [dev]', ('aws_secret_access_key',)),
+            UnusedLeft('~/.aws/credentials [dev]', ('aws_secret_access_key',))
         ).endswith('Remove it if nothing else uses it.')
 
     def test_temporary_in_files(self):
-        assert lines.keys_note(
-            KeysNote.TEMPORARY_IN_FILES, ('~/.aws/credentials',)
-        ) == (
+        assert lines.keys_note(TemporaryInFiles('~/.aws/credentials')) == (
             "Note: The credential daemon doesn't store temporary keys, so "
             "they're in ~/.aws/credentials."
         )
@@ -179,14 +181,14 @@ class TestInstallHint:
 
 class TestKeysError:
     def test_both_keys(self):
-        refusal = Refuse(KeysErrorCode.BOTH_KEYS, ('dev',))
+        refusal = BothKeys('dev')
         assert keys_error(refusal, 'dev') == (
             "To store keys for profile 'dev' in the credential daemon, enter "
             'both the access key ID and the secret access key.'
         )
 
     def test_broken_pointer_is_the_config_error(self):
-        refusal = Refuse(KeysErrorCode.BROKEN_POINTER, ('Bad name.',))
+        refusal = PointerRefused('Bad name.')
         assert keys_error(refusal, 'dev') == 'Bad name.'
 
     def test_keys_not_removed(self):
@@ -305,22 +307,18 @@ class TestImportMessages:
 
 class TestMoveLines:
     def test_moved(self):
-        assert keys_note(
-            KeysNote.MOVED_TO_FILES, ('dev', '~/.aws/credentials')
-        ) == (
+        assert keys_note(MovedToFiles('dev', '~/.aws/credentials')) == (
             "Moved profile 'dev' to files: its keys are in "
             '~/.aws/credentials.'
         )
 
     def test_stays_for_two_profiles(self):
-        assert keys_note(
-            KeysNote.STAYS_FOR_USERS, ('keys.dev', ('ci', 'ops'))
-        ) == (
+        assert keys_note(StaysForUsers('keys.dev', ('ci', 'ops'))) == (
             "Note: keys.dev stays in the credential daemon: profiles 'ci' "
             "and 'ops' still use it."
         )
 
     def test_names_lose_control_characters(self):
-        assert keys_note(
-            KeysNote.REMOVED_FROM_DAEMON, ('keys.dev\x1b[2J',)
-        ) == ('Removed keys.dev[2J from the credential daemon.')
+        assert keys_note(RemovedFromDaemon('keys.dev\x1b[2J')) == (
+            'Removed keys.dev[2J from the credential daemon.'
+        )

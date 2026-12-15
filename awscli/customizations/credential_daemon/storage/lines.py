@@ -10,7 +10,6 @@ a lookup is passed as a function, called only when the text depends on
 it.
 """
 
-import enum
 from dataclasses import dataclass
 
 from botocore.credential_daemon.config import (
@@ -22,6 +21,17 @@ from botocore.credential_daemon.text import (
     strip_control_characters,
 )
 
+from awscli.customizations.credential_daemon.keys.outcomes import (
+    MovedToFiles,
+    Removed,
+    RemovedFromDaemon,
+    SharedWith,
+    SourceUsersServed,
+    StaysForUsers,
+    StaysNotCliKeys,
+    TemporaryInFiles,
+    UnusedLeft,
+)
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     INSTALL_COMMAND,
@@ -179,24 +189,18 @@ def listed_names(names):
 def _sso_question(decision):
     # The question is about the group; every profile on it follows.
     target = decision.target
-    eligible = (
-        target.session_profiles.eligible
-        if target.session_profiles is not None
-        else ()
-    )
+    session_profiles = target.sso.session_profiles
+    eligible = session_profiles.eligible
     count = len(eligible)
     listed = listed_names(eligible) if eligible else ''
-    if (
-        target.session_profiles is not None
-        and target.session_profiles.adds_profile
-    ):
+    if session_profiles.adds_profile:
         # aws configure sso asks before the profile it adds has a name.
         listed = f'{listed} and {_NEW_PROFILE}' if listed else _NEW_PROFILE
         count += 1
     profiles = f' (profiles: {listed})' if listed else ''
     them = {0: 'its profiles', 1: 'this profile'}.get(count, 'these profiles')
     return (
-        f'Store {_shown(target.group.label())}{profiles} in the '
+        f'Store {_shown(target.sso.group.label())}{profiles} in the '
         f'{CREDENTIAL_DAEMON} instead of in ~/.aws?\n'
         f"Tools built on older AWS SDKs won't be able to use {them} (see "
         'docs for a workaround). [Y/n] '
@@ -231,7 +235,7 @@ def answer_label(target):
     section = target.answer_section
     if section.kind is SectionKind.PROFILE:
         return f"profile '{_shown(section.name)}'"
-    return _shown(target.group.label())
+    return _shown(target.sso.group.label())
 
 
 def redirect_port_files_note(port):
@@ -270,23 +274,20 @@ def remove_pointer_question(profile, credential):
     )
 
 
-def chose_files(target):
+def chose_files(decision):
     """Whether the saved answer or AWS_CREDENTIAL_STORAGE says file."""
-    raws = [target.saved_raw, target.env_raw]
-    group, session_profiles = target.group, target.session_profiles
-    if (
-        group is not None
-        and session_profiles is not None
-        and group.members_hold_answer
-    ):
+    settings = [decision.saved, decision.env]
+    target = decision.target
+    sso = target.sso
+    if sso is not None and sso.group.members_hold_answer:
         # A legacy profile named after the target was read holds its own
         # answer.
-        raws.extend(
-            raw
-            for name, raw in session_profiles.member_storage
+        settings.extend(
+            setting
+            for name, setting in sso.session_profiles.member_storage
             if name == target.profile
         )
-    return any(isinstance(raw, str) and normalize(raw) == FILE for raw in raws)
+    return any(setting.says(Storage.FILE) for setting in settings)
 
 
 def kept_pointer_warning(profile, credential):
@@ -304,13 +305,15 @@ def kept_pointer_warning(profile, credential):
 def ignored_storage_warning(target):
     """The warning that an SSO sign-in ignores the profile's own
     credential_storage, or None."""
-    raw = target.ignored_profile_raw
+    if target.sso is None:
+        return None
+    raw = target.sso.ignored_profile_raw
     if raw is None or _same_value(raw, target.saved_raw):
         return None
     return (
         f"warning: {CREDENTIAL_STORAGE} in profile '{_shown(target.profile)}' "
         'is ignored by aws sso login, because the '
-        f'profile uses {_shown(target.group.label())}.'
+        f'profile uses {_shown(target.sso.group.label())}.'
     )
 
 
@@ -398,7 +401,7 @@ def storage_line(choice, in_terminal, socket_present, before_sign_in=False):
         return f'Credentials are stored in the {CREDENTIAL_DAEMON}.'
     if choice.source in _FILES_NOTES:
         # Always when daemon was asked for and files were used.
-        if _says_daemon(choice.target) or (in_terminal and socket_present()):
+        if _says_daemon(choice.decision) or (in_terminal and socket_present()):
             return _FILES_NOTES[choice.source](choice.target, before_sign_in)
         return None
     if not in_terminal or choice.source in (
@@ -476,7 +479,7 @@ def scopes_note(target, before_sign_in=False):
     """Why an SSO session with extra registration scopes uses files."""
     return (
         f'{_files_note_lead(before_sign_in)}: '
-        f'{_shown(target.group.label())} sets '
+        f'{_shown(target.sso.group.label())} sets '
         f"sso_registration_scopes, which the {CREDENTIAL_DAEMON} doesn't "
         'support.'
     )
@@ -485,10 +488,7 @@ def scopes_note(target, before_sign_in=False):
 def scopes_changed_line(target):
     """The line after a scopes session's saved daemon became file."""
     condition = 'after removing sso_registration_scopes'
-    if (
-        target.session_profiles is not None
-        and target.session_profiles.token_readers
-    ):
+    if target.sso.session_profiles.token_readers:
         # Removing the scopes isn't enough while a profile reads the token.
         condition = f'{condition} and {_token_reader_condition(target)}'
     return (
@@ -500,15 +500,15 @@ def scopes_changed_line(target):
 
 def token_reader_note(target, before_sign_in=False):
     """Why a session whose token a profile reads uses files, or None."""
-    if not target.session_profiles.token_readers:
+    if not target.sso.session_profiles.token_readers:
         # The profile aws configure sso was adding no longer reads the token.
         return None
     # The profile signing in if it is a reader, else the first.
-    readers = target.session_profiles.token_readers
+    readers = target.sso.session_profiles.token_readers
     reader = target.profile if target.profile in readers else readers[0]
     return (
         f"{_files_note_lead(before_sign_in)}: profile '{_shown(reader)}' on "
-        f'{_shown(target.group.label())} reads the SSO token from '
+        f'{_shown(target.sso.group.label())} reads the SSO token from '
         f"~/.aws/sso/cache, which the {CREDENTIAL_DAEMON} doesn't serve."
     )
 
@@ -531,42 +531,30 @@ _FILES_NOTES = {
     Source.TOKEN_READER: token_reader_note,
 }
 
-# The line after such a session's saved daemon became file.
+# The line after such a session's saved daemon became file, by the rule
+# that forced files (decide.Decision.forced_by).
 FILES_CHANGED_LINES = {
     Source.SCOPES: scopes_changed_line,
     Source.TOKEN_READER: token_reader_changed_line,
 }
 
 
-def saves_daemon(target):
-    """Whether the saved answer says daemon."""
+def _says_daemon(decision):
     return (
-        isinstance(target.saved_raw, str)
-        and normalize(target.saved_raw) == DAEMON
-    )
-
-
-def _says_daemon(target):
-    env = target.env_raw
-    return (
-        saves_daemon(target)
-        or _member_saves_daemon(target)
-        or (isinstance(env, str) and normalize(env) == DAEMON)
+        decision.saved.says(Storage.DAEMON)
+        or decision.env.says(Storage.DAEMON)
+        or _member_saves_daemon(decision.target)
     )
 
 
 def _member_saves_daemon(target):
     # For a legacy SSO group, any member's saved daemon.
-    group, session_profiles = target.group, target.session_profiles
-    if (
-        group is None
-        or session_profiles is None
-        or not group.members_hold_answer
-    ):
+    sso = target.sso
+    if sso is None or not sso.group.members_hold_answer:
         return False
     return any(
-        isinstance(raw, str) and normalize(raw) == DAEMON
-        for _, raw in session_profiles.member_storage
+        setting.says(Storage.DAEMON)
+        for _, setting in sso.session_profiles.member_storage
     )
 
 
@@ -583,7 +571,7 @@ def saved_line(choice, credentials_file):
 
 def _saved_for(choice):
     # An SSO sign-in's answer is the group's.
-    if choice.target.group is not None:
+    if choice.target.sso is not None:
         return answer_label(choice.target)
     return f"'{_shown(choice.profile)}'"
 
@@ -666,30 +654,6 @@ def _install_hint(stored_unencrypted, only_link_missing=False):
     )
 
 
-class KeysNote(enum.Enum):
-    """A line aws configure prints about access keys it kept in files or
-    removed from them (``keys_note``)."""
-
-    # args: (credentials_file,)
-    TEMPORARY_IN_FILES = 'temporary-in-files'
-    # args: (profile, where)
-    REMOVED = 'removed'
-    # args: (source_users,)
-    SOURCE_USERS_SERVED = 'source-users-served'
-    # args: (where, piece names)
-    UNUSED_LEFT = 'unused-left'
-    # args: (profile, credentials_file)
-    MOVED_TO_FILES = 'moved-to-files'
-    # args: (name,)
-    REMOVED_FROM_DAEMON = 'removed-from-daemon'
-    # args: (name, profiles that still name it)
-    STAYS_FOR_USERS = 'stays-for-users'
-    # args: (name,)
-    STAYS_NOT_CLI_KEYS = 'stays-not-cli-keys'
-    # args: (name, other profiles that name it)
-    SHARED_WITH = 'shared-with'
-
-
 def keys_where(file, section):
     """A section of a file as the keys lines name it: ``file`` as the
     setting is written, then ``section``'s header, such as
@@ -697,19 +661,21 @@ def keys_where(file, section):
     return f'{_shown(file)} [{_shown(section)}]'
 
 
-def keys_note(code, args):
-    """The line for ``code`` (``KeysNote``) and its ``args``."""
-    return _KEYS_NOTES[code](*args)
+def keys_note(note):
+    """The line for ``note`` (a ``keys.outcomes.KeysNote``)."""
+    return _KEYS_NOTES[type(note)](note)
 
 
-def _temporary_in_files(credentials_file):
+def _temporary_in_files(note):
+    credentials_file = note.credentials_file
     return (
         f'Note: The {CREDENTIAL_DAEMON} doesn\'t store temporary keys, so '
         f"they're in {_shown(credentials_file)}."
     )
 
 
-def _removed(profile, where):
+def _removed(note):
+    profile, where = note.profile, note.where
     # Every delete prints a line, such as
     #   Removed the old keys for profile 'dev' from ~/.aws/credentials [dev].
     return (
@@ -717,7 +683,8 @@ def _removed(profile, where):
     )
 
 
-def _source_users_served(users):
+def _source_users_served(note):
+    users = note.users
     # After the removal line, as the question said it would be.
     return _source_users_line(users, will=False)
 
@@ -741,7 +708,8 @@ def _source_users_line(users, will):
     )
 
 
-def _unused_left(where, names):
+def _unused_left(note):
+    where, names = note.where, note.names
     # Pieces botocore doesn't read for the profile, such as a second pair
     # in ~/.aws/config: they weren't in use, so they aren't removed.
     pronoun = 'it' if len(names) == 1 else 'them'
@@ -751,18 +719,21 @@ def _unused_left(where, names):
     )
 
 
-def _moved_to_files(profile, credentials_file):
+def _moved_to_files(note):
+    profile, credentials_file = note.profile, note.credentials_file
     return (
         f"Moved profile '{_shown(profile)}' to files: its keys are in "
         f'{_shown(credentials_file)}.'
     )
 
 
-def _removed_from_daemon(name):
+def _removed_from_daemon(note):
+    name = note.name
     return f'Removed {_shown(name)} from the {CREDENTIAL_DAEMON}.'
 
 
-def _stays_for_users(name, users):
+def _stays_for_users(note):
+    name, users = note.name, note.users
     # Removing it would leave the other profiles with no credentials.
     noun = 'profile' if len(users) == 1 else 'profiles'
     return (
@@ -771,13 +742,15 @@ def _stays_for_users(name, users):
     )
 
 
-def _stays_not_cli_keys(name):
+def _stays_not_cli_keys(note):
+    name = note.name
     # Such as login.dev, or keys another tool stored: the CLI removes only
     # the keys it stored.
     return f'Note: {_shown(name)} stays in the {CREDENTIAL_DAEMON}.'
 
 
-def _shared_with(name, users):
+def _shared_with(note):
+    name, users = note.name, note.users
     # The profiles that name the same credential use the new keys too.
     if len(users) == 1:
         who, verb, gets = 'profile', 'uses', 'it gets'
@@ -796,15 +769,15 @@ def _and_list(words):
 
 
 _KEYS_NOTES = {
-    KeysNote.TEMPORARY_IN_FILES: _temporary_in_files,
-    KeysNote.REMOVED: _removed,
-    KeysNote.SOURCE_USERS_SERVED: _source_users_served,
-    KeysNote.UNUSED_LEFT: _unused_left,
-    KeysNote.MOVED_TO_FILES: _moved_to_files,
-    KeysNote.REMOVED_FROM_DAEMON: _removed_from_daemon,
-    KeysNote.STAYS_FOR_USERS: _stays_for_users,
-    KeysNote.STAYS_NOT_CLI_KEYS: _stays_not_cli_keys,
-    KeysNote.SHARED_WITH: _shared_with,
+    TemporaryInFiles: _temporary_in_files,
+    Removed: _removed,
+    SourceUsersServed: _source_users_served,
+    UnusedLeft: _unused_left,
+    MovedToFiles: _moved_to_files,
+    RemovedFromDaemon: _removed_from_daemon,
+    StaysForUsers: _stays_for_users,
+    StaysNotCliKeys: _stays_not_cli_keys,
+    SharedWith: _shared_with,
 }
 
 

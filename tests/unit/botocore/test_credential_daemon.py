@@ -3,13 +3,11 @@
 import contextlib
 import hashlib
 import os
-import pathlib
 import shutil
 import socket
 import stat
 import struct
 import sys
-import tempfile
 
 import botocore.credential_daemon
 import botocore.session
@@ -32,7 +30,6 @@ from botocore.credential_daemon.discovery import (
     START_REMEDY,
     HomeSocketPath,
     NoSocketPath,
-    check_home_socket,
     default_socket_path,
     home_socket_path,
     socket_override,
@@ -66,10 +63,10 @@ from botocore.exceptions import (
 from awscli.compat import is_macos
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
+    cli_advice_added,
 )
 from awscli.customizations.credential_daemon.messages import (
     START_HINT,
-    cli_advice_added,
     start_hint,
 )
 from awscli.customizations.credential_daemon.model import (
@@ -96,7 +93,6 @@ from tests import mock
 from tests.markers import skip_if_windows
 from tests.utils.credential_daemon.skips import (
     skip_if_root,
-    skip_unless_linux,
 )
 from tests.utils.credential_daemon.timeouts import scripted_client_timeouts
 

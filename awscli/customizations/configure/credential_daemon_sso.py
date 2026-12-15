@@ -17,9 +17,11 @@ from botocore.exceptions import (
     CredentialDaemonReauthRequiredError,
 )
 
+from awscli.customizations.credential_daemon.client import (
+    daemon_down_is_configuration_error,
+)
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
-    daemon_down_is_configuration_error,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     ACCOUNT_ID_FORM,
@@ -107,7 +109,7 @@ class CredentialDaemonConfigureSSO:
             self._flow.confirm_pointer_removal(
                 preview,
                 profile_name,
-                preview.target.session_profiles.signer_replaces,
+                preview.target.sso.session_profiles.signer_replaces,
             )
         # A write the credentials file would override is refused now.
         self._flow.plan(choice)
@@ -152,7 +154,7 @@ class CredentialDaemonConfigureSSO:
 
         if self._flow.existing:
             return self._sign_in_existing(
-                choice.target.group.credential_name(),
+                choice.target.sso.group.credential_name(),
                 sign_in,
                 current,
                 self._flow.sign_in_backend.files_command(choice.decision),
@@ -214,14 +216,14 @@ class CredentialDaemonConfigureSSO:
         self._flow.confirm_pointer_removal(
             choice,
             name,
-            choice.target.session_profiles.signer_replaces,
+            choice.target.sso.session_profiles.signer_replaces,
             before_sign_in=False,
         )
         # Added first, in the files order, unless a planner moves one last;
         # the plan's values go over them.
         own = SSOWrites()
         own.add_own(Section(SectionKind.PROFILE, name), profile_values)
-        session_name = choice.target.group.session_name
+        session_name = choice.target.sso.group.session_name
         if session_name is not None:
             own.add_own(
                 Section(SectionKind.SSO_SESSION, session_name), session_values
@@ -635,7 +637,7 @@ def _profile_keys(choice):
     # The storage keys known before the browser.
     keys = {}
     if choice.storage is Storage.DAEMON:
-        keys[CREDENTIAL_DAEMON_KEY] = choice.target.group.credential_name()
-    if choice.new_answer and choice.target.group.members_hold_answer:
+        keys[CREDENTIAL_DAEMON_KEY] = choice.target.sso.group.credential_name()
+    if choice.new_answer and choice.target.sso.group.members_hold_answer:
         keys[CREDENTIAL_STORAGE] = choice.storage.value
     return keys

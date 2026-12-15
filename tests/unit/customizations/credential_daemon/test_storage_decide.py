@@ -12,8 +12,10 @@ from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
 )
 from awscli.customizations.credential_daemon.messages import (
-    raise_if_refused,
     refusal_error,
+)
+from awscli.customizations.credential_daemon.storage.ask import (
+    raise_if_refused,
 )
 from awscli.customizations.credential_daemon.storage.decide import (
     Decision,
@@ -25,13 +27,15 @@ from awscli.customizations.credential_daemon.storage.setting import (
     raw_setting,
 )
 from awscli.customizations.credential_daemon.storage.values import (
+    InvalidValue,
     Mode,
-    Refusal,
-    RefusalCode,
+    NotOneValue,
     Section,
     SectionKind,
     Source,
+    SSOWithoutRoleDaemon,
     Storage,
+    parse_setting,
     parse_storage,
 )
 from awscli.customizations.exceptions import (
@@ -65,14 +69,10 @@ class TestParseStorage:
         assert parse_storage(raw, 'X') is storage
 
     def test_an_invalid_value_is_a_refusal(self):
-        assert parse_storage('yes', 'X') == Refusal(
-            RefusalCode.INVALID_VALUE, ('yes', 'X')
-        )
+        assert parse_storage('yes', 'X') == InvalidValue('yes', 'X')
 
     def test_a_value_that_isnt_one_line_is_a_refusal(self):
-        assert parse_storage({'a': 'b'}, 'X') == Refusal(
-            RefusalCode.NOT_ONE_VALUE, ('X',)
-        )
+        assert parse_storage({'a': 'b'}, 'X') == NotOneValue('X')
 
 
 class TestSettingReader:
@@ -121,25 +121,25 @@ class TestDecide:
         assert decision == Decision(
             t,
             mode,
-            refusal=Refusal(
-                RefusalCode.INVALID_VALUE, ('bogus', 'AWS_CREDENTIAL_STORAGE')
+            refusal=InvalidValue('bogus', 'AWS_CREDENTIAL_STORAGE'),
+            env=parse_setting('bogus', 'AWS_CREDENTIAL_STORAGE'),
+            saved=parse_setting(
+                'also bogus', 'credential_storage in profile "dev"'
             ),
         )
 
     def test_the_saved_value_names_where_it_is(self):
         decision = decide(target(saved_raw='x'))
-        assert decision.refusal == Refusal(
-            RefusalCode.INVALID_VALUE,
-            ('x', 'credential_storage in profile "dev"'),
+        assert decision.refusal == InvalidValue(
+            'x', 'credential_storage in profile "dev"'
         )
 
     def test_sso_without_role_names_the_key(self):
         decision = decide(
             target(env_raw='daemon', sso_without_role_key='sso_start_url')
         )
-        assert decision.refusal == Refusal(
-            RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-            ('dev', 'sso_start_url', Source.ENV),
+        assert decision.refusal == SSOWithoutRoleDaemon(
+            'dev', 'sso_start_url', Source.ENV
         )
 
     @pytest.mark.parametrize(
@@ -164,8 +164,8 @@ class TestDecide:
                 sso_without_role_key='sso_session',
             )
         )
-        assert decision.refusal == Refusal(
-            RefusalCode.SSO_WITHOUT_ROLE_DAEMON, ('dev', 'sso_session', source)
+        assert decision.refusal == SSOWithoutRoleDaemon(
+            'dev', 'sso_session', source
         )
 
 
@@ -174,19 +174,16 @@ class TestRefusalError:
         'refusal, text',
         [
             (
-                Refusal(RefusalCode.INVALID_VALUE, ('y\x1bes', 'X')),
+                InvalidValue('y\x1bes', 'X'),
                 'Invalid value "yes" for X. Use "daemon" or "file".',
             ),
             (
-                Refusal(RefusalCode.NOT_ONE_VALUE, ('X',)),
+                NotOneValue('X'),
                 'Invalid value for X: it isn\'t a single value. Use '
                 '"daemon" or "file", on the same line as the key.',
             ),
             (
-                Refusal(
-                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-                    ('ci', 'sso_session', Source.ENV),
-                ),
+                SSOWithoutRoleDaemon('ci', 'sso_session', Source.ENV),
                 "Profile 'ci' has sso_session without an account or role, "
                 "so the credential daemon can't serve its credentials. "
                 "AWS_CREDENTIAL_STORAGE=daemon can't be used for it, so "
@@ -194,10 +191,7 @@ class TestRefusalError:
                 'command again with AWS_CREDENTIAL_STORAGE=file.',
             ),
             (
-                Refusal(
-                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-                    ('ci', 'sso_session', Source.SAVED),
-                ),
+                SSOWithoutRoleDaemon('ci', 'sso_session', Source.SAVED),
                 "Profile 'ci' has sso_session without an account or role, "
                 "so the credential daemon can't serve its credentials. The "
                 "profile's credential_storage = daemon can't be used, so "
@@ -209,10 +203,7 @@ class TestRefusalError:
             (
                 # The profile name is quoted for the shell in the command,
                 # with control characters removed everywhere.
-                Refusal(
-                    RefusalCode.SSO_WITHOUT_ROLE_DAEMON,
-                    ('my c\x1bi', 'sso_session', Source.SAVED),
-                ),
+                SSOWithoutRoleDaemon('my c\x1bi', 'sso_session', Source.SAVED),
                 "Profile 'my ci' has sso_session without an account or "
                 "role, so the credential daemon can't serve its "
                 "credentials. The profile's credential_storage = daemon "

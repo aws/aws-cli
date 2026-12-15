@@ -11,6 +11,11 @@ from botocore.exceptions import (
     CredentialDaemonProtocolError,
 )
 
+from awscli.customizations.credential_daemon.client import (
+    daemon_down_is_configuration_error,
+    mark_created_by_cli,
+    required_progress_text,
+)
 from awscli.customizations.credential_daemon.command import (
     RUN_AGAIN,
     CredentialDaemonCommandSupport,
@@ -18,10 +23,7 @@ from awscli.customizations.credential_daemon.command import (
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     another_kind_message,
-    daemon_down_is_configuration_error,
-    mark_created_by_cli,
     quoted_names,
-    required_progress_text,
     use_files_hint,
     uses_phrase,
 )
@@ -222,7 +224,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
     def check_credential(self, decision):
         """The group credential's row, or None; a non-SSO row is refused."""
         target = decision.target
-        name = target.group.credential_name()
+        name = target.sso.group.credential_name()
         files_command = self.files_command(decision)
         with daemon_down_is_configuration_error(files_command=files_command):
             row = find_credential_row(self.client().list_credentials(), name)
@@ -230,7 +232,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
             raise ConfigurationError(
                 another_kind_message(
                     name,
-                    target.session_profiles.in_daemon,
+                    target.sso.session_profiles.in_daemon,
                     use_files_hint(files_command),
                 )
             )
@@ -279,17 +281,17 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         if on_pending_authorization is None:
             on_pending_authorization = default_authorization_handler()
         target = choice.target
-        name = target.group.credential_name()
+        name = target.sso.group.credential_name()
         provider = {
             'type': Source.SSO.value,
             'start_url': start_url,
             'sso_region': sso_region,
             'allowed_roles': self.allowed_roles(
-                target.session_profiles, extra_pairs, before_pick
+                target.sso.session_profiles, extra_pairs, before_pick
             ),
         }
         provider.update(
-            flow_fields(target.group, use_device_code, redirect_port)
+            flow_fields(target.sso.group, use_device_code, redirect_port)
         )
         if existing is None and on_select is None:
             # A new credential gets a pair a profile uses; a stored one keeps
@@ -326,7 +328,7 @@ class SSOSignIn(CredentialDaemonCommandSupport):
         return dict(result, name=name)
 
     def _first_pair(self, target):
-        names = list(target.session_profiles.eligible)
+        names = list(target.sso.session_profiles.eligible)
         if target.profile in names:
             names.remove(target.profile)
             names.insert(0, target.profile)

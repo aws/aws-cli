@@ -13,11 +13,11 @@ from awscli.customizations.credential_daemon.keys.apply import (
     Step,
     store_then_point,
 )
+from awscli.customizations.credential_daemon.keys.outcomes import StoreFailed
 from awscli.customizations.credential_daemon.keys.profile_keys import (
     CONFIG_FILE,
     KeyFacts,
 )
-from awscli.customizations.credential_daemon.keys.store import StoreFailed
 from awscli.customizations.credential_daemon.keys.typed import (
     Typed,
     TypedKind,

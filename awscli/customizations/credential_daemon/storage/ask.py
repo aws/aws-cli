@@ -6,12 +6,13 @@ command writes and prints for the answer."""
 import sys
 from dataclasses import dataclass
 
-from awscli.customizations.credential_daemon.messages import (
+from awscli.customizations.credential_daemon.messages import refusal_error
+from awscli.customizations.credential_daemon.notices import (
     print_preview_notice,
-    raise_if_refused,
 )
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.decide import (
+    NO_RULES,
     Decision,
     files_without_setting,
 )
@@ -24,7 +25,6 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
-    Mode,
     SectionKind,
     Source,
     Storage,
@@ -33,6 +33,20 @@ from awscli.customizations.credential_daemon.storage.values import (
 from awscli.customizations.prompts import yes_no_choice
 from awscli.customizations.utils import uni_print
 from awscli.utils import is_a_tty, is_stdin_a_tty
+
+
+def raise_if_refused(decision):
+    """``decision``, or its refusal raised (``refusal_error``). The one
+    place a storage decision's refusal is raised."""
+    # decide() returns a refusal instead of raising it, so every command
+    # raises the same text from here, before it asks or changes anything.
+    # For example, with AWS_CREDENTIAL_STORAGE=deamon, aws login --profile
+    # dev fails before the region prompt with 'Invalid value "deamon" for
+    # AWS_CREDENTIAL_STORAGE. Use "daemon" or "file".', and nothing is
+    # signed in or written.
+    if decision.refusal is not None:
+        raise refusal_error(decision.refusal)
+    return decision
 
 
 @dataclass(frozen=True)
@@ -106,18 +120,21 @@ class CredentialStorage:
         self._sso_without_role_printed = False
 
     def decision_for(
-        self, profile_name, mode, sso_session=None, **session_facts
+        self, profile_name, mode, read=read_target, rules=NO_RULES, **facts
     ):
-        """The decision for ``profile_name`` or ``sso_session``, made
-        without asking; a refusal is raised."""
+        """The decision for ``profile_name``, made without asking; a refusal
+        is raised. ``read`` reads the target, with ``facts``, and ``rules``
+        are the command kind's own: an SSO sign-in's are
+        ``sso.facts.read_sso_target`` and ``sso.rules.SSO_RULES``."""
         return raise_if_refused(
             decide_profile(
                 self._session,
                 profile_name,
                 self._environ,
                 mode,
-                sso_session,
-                **session_facts,
+                read,
+                rules,
+                **facts,
             )
         )
 

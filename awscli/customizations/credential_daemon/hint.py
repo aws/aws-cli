@@ -15,13 +15,15 @@ from botocore.credential_daemon.discovery import (
 
 from awscli.customizations.credential_daemon.messages import (
     display_path,
-    raise_if_refused,
 )
 from awscli.customizations.credential_daemon.platform import (
     install_supported,
 )
 from awscli.customizations.credential_daemon.sockets import own_socket_path
 from awscli.customizations.credential_daemon.storage import lines
+from awscli.customizations.credential_daemon.storage.ask import (
+    raise_if_refused,
+)
 from awscli.customizations.credential_daemon.storage.presence import (
     socket_path_present,
 )

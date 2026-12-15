@@ -42,9 +42,6 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     profile_config,
     profile_or_default,
     refuse_shadowed_sections,
-    session_writable,
-    sso_group,
-    with_new_profile,
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
@@ -56,7 +53,6 @@ from awscli.customizations.credential_daemon.storage.values import (
     SectionKind,
     Source,
     Storage,
-    normalize,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso import utils as sso_utils
@@ -64,7 +60,14 @@ from awscli.customizations.sso.credential_daemon import (
     SignOutReplaced,
     SSOSignIn,
 )
+from awscli.customizations.sso.facts import (
+    read_sso_target,
+    session_writable,
+    sso_group,
+    with_new_profile,
+)
 from awscli.customizations.sso.file_move import MoveToDaemon, MoveToFiles
+from awscli.customizations.sso.rules import SSO_RULES
 from awscli.customizations.utils import uni_print
 
 
@@ -142,8 +145,8 @@ def point_profiles(flow, choice, writes):
     """Points every profile that can read the group's credential at it."""
     if choice.storage is not Storage.DAEMON:
         return None
-    session_profiles = choice.target.session_profiles
-    name = choice.target.group.credential_name()
+    session_profiles = choice.target.sso.session_profiles
+    name = choice.target.sso.group.credential_name()
     # Profiles already pointed, or naming another credential, get no write;
     # replace_credential replaces it for the profile signing in.
     pointed = list(session_profiles.in_daemon)
@@ -161,22 +164,22 @@ def point_profiles(flow, choice, writes):
 def _still_forced(choice):
     # Whether what forced files is still there once the write is done.
     return choice.source is not Source.TOKEN_READER or bool(
-        choice.target.session_profiles.token_readers
+        choice.target.sso.session_profiles.token_readers
     )
 
 
 def keep_session_on_files(flow, choice, writes):
     """Rewrites a saved daemon answer to file for a session that uses files."""
     target = choice.target
-    changed_line = lines.FILES_CHANGED_LINES.get(choice.source)
+    forced_by = choice.decision.forced_by
     if (
-        changed_line is None
+        forced_by is None
         or not _still_forced(choice)
-        or not lines.saves_daemon(target)
+        or not choice.decision.saved.says(Storage.DAEMON)
     ):
         return None
     writes.add(target.answer_section, {CREDENTIAL_STORAGE: FILE})
-    writes.changed.append(changed_line(target))
+    writes.changed.append(lines.FILES_CHANGED_LINES[forced_by](target))
     return None
 
 
@@ -184,7 +187,7 @@ def replace_credential(flow, choice, writes):
     """Sign out the credential the profile named, or remove its pointer."""
     # dev's section is written last: a failed write then leaves the old
     # credential for the next sign-in to replace.
-    session_profiles = choice.target.session_profiles
+    session_profiles = choice.target.sso.session_profiles
     if session_profiles.signer_replaces is None:
         return None
     signer = Section(SectionKind.PROFILE, choice.profile)
@@ -216,13 +219,13 @@ def copy_to_group(flow, choice, writes):
     """For a legacy group: the signing profile's answer on every other member."""
     # A variable answer is never saved, so nothing is copied then.
     target = choice.target
-    if not target.group.members_hold_answer:
+    if not target.sso.group.members_hold_answer:
         return None
     if choice.source is Source.PROFILE:
         # The group signs in to the daemon, so a member that says file is
         # changed to daemon, else its next sign-in moves the group back.
-        for profile, raw in target.session_profiles.member_storage:
-            if isinstance(raw, str) and normalize(raw) != DAEMON:
+        for profile, setting in target.sso.session_profiles.member_storage:
+            if setting.says_other_than(Storage.DAEMON):
                 writes.add(
                     Section(SectionKind.PROFILE, profile),
                     {CREDENTIAL_STORAGE: DAEMON},
@@ -233,15 +236,13 @@ def copy_to_group(flow, choice, writes):
         return None
     answer = _answer_after_write(choice, writes)
     if answer is None:
-        if choice.source in lines.FILES_CHANGED_LINES and _still_forced(
-            choice
-        ):
+        if choice.decision.forced_by is not None and _still_forced(choice):
             _change_daemon_members_to_file(choice, writes)
         return None
-    for profile, raw in target.session_profiles.member_storage:
+    for profile, setting in target.sso.session_profiles.member_storage:
         if profile == target.profile:
             continue
-        if isinstance(raw, str) and normalize(raw) == answer:
+        if setting.says(Storage(answer)):
             continue
         writes.add(
             Section(SectionKind.PROFILE, profile), {CREDENTIAL_STORAGE: answer}
@@ -254,10 +255,10 @@ def _change_daemon_members_to_file(choice, writes):
     # A group on files whatever its answer says: each other member that
     # says daemon is changed to file, so its next sign-in agrees.
     target = choice.target
-    for profile, raw in target.session_profiles.member_storage:
+    for profile, setting in target.sso.session_profiles.member_storage:
         if profile == target.profile:
             continue
-        if isinstance(raw, str) and normalize(raw) == DAEMON:
+        if setting.says(Storage.DAEMON):
             writes.add(
                 Section(SectionKind.PROFILE, profile),
                 {CREDENTIAL_STORAGE: FILE},
@@ -293,7 +294,7 @@ def move_out(flow, choice, writes):
     # The pointer removals are the plan's last sections, so a failed write
     # leaves one and the next sign-in retries.
     target = choice.target
-    session_profiles = target.session_profiles
+    session_profiles = target.sso.session_profiles
     moving = session_profiles.in_daemon + session_profiles.refused_pointed
     if choice.storage is not Storage.FILE or not moving:
         return None
@@ -393,7 +394,9 @@ class SSOStorageFlow:
         decision = self.storage.decision_for(
             profile_name,
             Mode(Kind.SSO, may_ask=not port_refused),
-            sso_session,
+            read=read_sso_target,
+            rules=SSO_RULES,
+            sso_session=sso_session,
             **session_facts,
         )
         target = decision.target
@@ -418,7 +421,7 @@ class SSOStorageFlow:
             )
         # After the note above: it says why there was no question.
         self.confirm_pointer_removal(
-            choice, choice.profile, target.session_profiles.signer_replaces
+            choice, choice.profile, target.sso.session_profiles.signer_replaces
         )
         return choice
 
@@ -437,8 +440,8 @@ class SSOStorageFlow:
             or not self.storage.in_a_terminal()
         ):
             return
-        if choice.source in lines.FILES_CHANGED_LINES:
-            if lines.chose_files(choice.target):
+        if choice.decision.forced_by is not None:
+            if lines.chose_files(choice.decision):
                 return
             note = self.storage.storage_line(
                 choice, before_sign_in=before_sign_in
@@ -545,8 +548,8 @@ class SSOStorageFlow:
         ):
             # Signed in before, or another tool's.
             return ''
-        name = choice.target.group.credential_name()
-        profiles = choice.target.session_profiles
+        name = choice.target.sso.group.credential_name()
+        profiles = choice.target.sso.session_profiles
         named = set(profiles.in_daemon + profiles.refused_pointed) | {
             section.name
             for section in written
@@ -578,7 +581,7 @@ class SSOStorageFlow:
         if storage_line is not None:
             out.append(storage_line)
         err = []
-        note = lines.broken_signer_note(choice.target.broken_signer)
+        note = lines.broken_signer_note(choice.target.sso.broken_signer)
         if note is not None:
             err.append(note)
         # True whether or not the write worked.
@@ -590,7 +593,7 @@ class SSOStorageFlow:
             pointed = [
                 name
                 for name in writes.pointed(
-                    choice.target.group.credential_name()
+                    choice.target.sso.group.credential_name()
                 )
                 if name != choice.profile
             ]

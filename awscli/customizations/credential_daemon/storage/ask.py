@@ -84,10 +84,13 @@ def _ask_storage_question(prompt, default=None):
     # without anyone seeing what was asked. A normal terminal keeps it on
     # stdout, as aws login's other questions are. With stderr redirected
     # too (aws login > out.txt 2> err.txt), it's still asked, on stderr.
-    if is_a_tty():
+    with contextlib.redirect_stdout(_question_stream()):
         return yes_no_choice(prompt, default=default)
-    with contextlib.redirect_stdout(sys.stderr):
-        return yes_no_choice(prompt, default=default)
+
+
+def _question_stream():
+    """stdout in a terminal, else stderr."""
+    return sys.stdout if is_a_tty() else sys.stderr
 
 
 class CredentialStorage:
@@ -164,6 +167,11 @@ class CredentialStorage:
     def in_a_terminal(self):
         """Whether a person can see a question and answer it."""
         return self._is_tty()
+
+    def print_with_question(self, text):
+        """Print ``text``, a note that leads into a question, on the
+        question's stream."""
+        uni_print(text, _question_stream())
 
     def confirm(self, prompt):
         """Ask the yes/no ``prompt``; Ctrl-D stops the command."""

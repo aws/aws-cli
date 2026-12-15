@@ -848,8 +848,22 @@ class TestAll:
         )
         assert fake.credential('other-tool').status == ACTIVE
 
+    @pytest.mark.parametrize(
+        'profile',
+        [
+            {},
+            # Tools skip credential_daemon on an SSO profile with no
+            # account and no role, and refuse it next to role_arn.
+            {'sso_session': 'acme', 'credential_daemon': 'login.dev'},
+            {
+                'role_arn': 'arn:aws:iam::111111111111:role/r',
+                'credential_daemon': 'login.dev',
+            },
+        ],
+        ids=['no-setting', 'sso-without-role', 'next-to-role_arn'],
+    )
     def test_a_stopped_daemon_is_a_warning_without_daemon_profiles(
-        self, sock_dir, capsys
+        self, sock_dir, capsys, profile
     ):
         # The socket file is still there, but nothing accepts on it.
         path = os.path.join(sock_dir, 's.sock')
@@ -858,7 +872,7 @@ class TestAll:
         server.close()
         session = mock.Mock()
         session.profile = 'dev'
-        session.full_config = {'profiles': {'dev': {}}}
+        session.full_config = {'profiles': {'dev': profile}}
         session.get_config_variable.return_value = '/nonexistent/aws-file'
         command = LogoutCommand(
             session,

@@ -48,10 +48,10 @@ from tests.utils.credential_daemon import (
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 LOGOUT = 'awscli.customizations.sso.logout'
+SSO_ROLE = {'sso_account_id': '111111111111', 'sso_role_name': 'Admin'}
 SSO_PROFILE = {
     'sso_session': 'acme',
-    'sso_account_id': '111111111111',
-    'sso_role_name': 'Admin',
+    **SSO_ROLE,
     'credential_daemon': 'acme',
 }
 FILE_SSO_SESSION = {
@@ -60,6 +60,18 @@ FILE_SSO_SESSION = {
         'sso_region': 'us-east-1',
     }
 }
+
+
+def sso_sessions_for(profiles):
+    """An sso-session for each one ``profiles`` names."""
+    return {
+        name: {
+            'sso_start_url': f'https://{name}.awsapps.com/start',
+            'sso_region': 'us-east-1',
+        }
+        for name in {p.get('sso_session') for p in profiles.values()}
+        if isinstance(name, str)
+    }
 
 
 def sso_profiles(*names):
@@ -95,7 +107,10 @@ def sso_logout(socket_path, profiles=None, client=None, sso_sessions=None):
         profiles = sso_profiles('globex', 'initech')
     session.full_config = {
         'profiles': profiles,
-        'sso_sessions': sso_sessions or {},
+        'sso_sessions': {
+            **sso_sessions_for(profiles),
+            **(sso_sessions or {}),
+        },
     }
     session.get_config_variable.return_value = '/nonexistent/aws-file'
     command = LogoutCommand(
@@ -147,7 +162,10 @@ def test_clears_credential_daemon_when_the_portal_cant_be_reached(
     )
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     session = mock.Mock()
-    session.full_config = {'profiles': {'admin': SSO_PROFILE}}
+    session.full_config = {
+        'profiles': {'admin': SSO_PROFILE},
+        'sso_sessions': sso_sessions_for({'admin': SSO_PROFILE}),
+    }
     session.get_config_variable.return_value = '/nonexistent/aws-file'
     session.create_client.return_value.logout.side_effect = (
         EndpointConnectionError(endpoint_url='https://portal.sso')
@@ -374,12 +392,20 @@ def test_warns_about_daemon_sso_profiles_where_it_doesnt_run(
     session = mock.Mock()
     session.full_config = {
         'profiles': {
-            'admin': {'sso_session': 'x', 'credential_daemon': 'sso.x'},
+            'admin': {
+                **SSO_ROLE,
+                'sso_session': 'x',
+                'credential_daemon': 'sso.x',
+            },
             'legacy': {
+                **SSO_ROLE,
                 'sso_start_url': 'https://d-1.awsapps.com/start',
+                'sso_region': 'us-east-1',
                 'credential_daemon': 'sso.d-1',
             },
             'keys': {'credential_daemon': 'keys.keys'},
+            # Tools skip it: no account and no role.
+            'ci': {'sso_session': 'x', 'credential_daemon': 'sso.x'},
         },
         'sso_sessions': FILE_SSO_SESSION,
     }
@@ -535,14 +561,24 @@ def test_a_hung_credential_daemon_without_credential_daemon_profiles_warns(
     )
 
 
+@pytest.mark.parametrize(
+    'profiles',
+    [
+        {'dev': {'credential_daemon': 'login.dev'}},
+        # Tools skip credential_daemon on an SSO profile with no account
+        # and no role.
+        {'ci': {'sso_session': 'acme', 'credential_daemon': 'sso.acme'}},
+    ],
+    ids=['login-profile', 'sso-without-role'],
+)
 def test_only_an_sso_profile_in_the_daemon_makes_a_stopped_one_an_error(
-    caches, sock_dir, capsys
+    caches, sock_dir, capsys, profiles
 ):
     path = str(sock_dir / 's.sock')
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     server.bind(path)
     server.close()
-    rc = sso_logout(path, {'dev': {'credential_daemon': 'login.dev'}})
+    rc = sso_logout(path, profiles)
     assert rc == 0
     assert capsys.readouterr().err.startswith(
         "warning: SSO sessions in the credential daemon weren't checked: "
@@ -557,7 +593,10 @@ def test_an_unknown_profile_fails_before_anything(fake, caches):
     token.write_text(json.dumps({'accessToken': 'x'}))
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     session = mock.Mock()
-    session.full_config = {'profiles': {'admin': dict(SSO_PROFILE)}}
+    session.full_config = {
+        'profiles': {'admin': dict(SSO_PROFILE)},
+        'sso_sessions': sso_sessions_for({'admin': SSO_PROFILE}),
+    }
     session.get_scoped_config.side_effect = ProfileNotFound(profile='typo')
     command = LogoutCommand(
         session,
@@ -585,7 +624,10 @@ def test_ctrl_c_in_the_file_sweep_signs_nothing_out(fake, caches):
 def test_the_config_is_not_changed(fake, caches):
     fake.seed('acme', tags=CLI_TAGS, kind=KIND_SSO, principal=None)
     session = mock.Mock()
-    session.full_config = {'profiles': {'admin': dict(SSO_PROFILE)}}
+    session.full_config = {
+        'profiles': {'admin': dict(SSO_PROFILE)},
+        'sso_sessions': sso_sessions_for({'admin': SSO_PROFILE}),
+    }
     command = LogoutCommand(
         session,
         credential_daemon_client=CredentialDaemonClient(
@@ -919,7 +961,10 @@ def test_stays_on_the_daemon_it_listed(caches):
             return path
 
         session = mock.Mock()
-        session.full_config = {'profiles': {'admin': SSO_PROFILE}}
+        session.full_config = {
+            'profiles': {'admin': SSO_PROFILE},
+            'sso_sessions': sso_sessions_for({'admin': SSO_PROFILE}),
+        }
         session.get_config_variable.return_value = '/nonexistent/aws-file'
         command = LogoutCommand(session)
         with mock.patch(

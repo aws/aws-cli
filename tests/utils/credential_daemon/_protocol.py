@@ -679,25 +679,15 @@ def _iam_user_settings(fields):
 
 
 def _same_iam_user_settings(credential, settings):
-    """credsd's ``same_provider_source`` for aws_iam_user. A seeded
-    credential has no settings, so it matches any."""
-    if credential.kind != KIND_IAM_USER:
-        return False
-    return not credential.provider or credential.provider == settings
+    """credsd's ``same_provider_source`` for aws_iam_user."""
+    return credential.kind == KIND_IAM_USER and credential.provider == settings
 
 
-def _same_iam_user(credential, principal, settings):
-    """Whether replacing ``credential`` with keys STS names ``principal``
-    needs no approval, as credsd's aws-identity-replace: an aws_iam_user
-    credential that records the same principal, with the same settings.
-    One with no record (in the fake, no principal) is gated. A seeded one
-    has no settings, and counts as any."""
-    if credential.kind != KIND_IAM_USER:
-        return False
+def _same_principal(credential, principal):
+    """Whether STS names the principal ``credential`` records. One with no
+    record (in the fake, no principal) never matches."""
     recorded = principal_of(credential.principal)
-    if recorded is None or recorded != principal_of(principal):
-        return False
-    return not credential.provider or credential.provider == settings
+    return recorded is not None and recorded == principal_of(principal)
 
 
 def _same_login_source(credential, region):
@@ -730,6 +720,8 @@ def _who(principal):
 
 
 # credsd's remediation for a bootstrap its gate holds; {id} is the request.
+# The region both targets seed a credential with.
+SEED_REGION = 'us-west-2'
 RERUN_AFTER_APPROVAL = (
     'sudo creds request approve {id}, then re-run the same bootstrap'
 )

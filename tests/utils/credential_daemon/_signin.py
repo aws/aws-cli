@@ -57,9 +57,9 @@ from tests.utils.credential_daemon._protocol import (
     _require_name,
     _require_region,
     _require_str,
-    _same_iam_user,
     _same_iam_user_settings,
     _same_login_source,
+    _same_principal,
     _sso_flow,
     approval_data,
     identity_credential_name,
@@ -231,7 +231,7 @@ class SignInMixin:
                 _params_digest(params),
                 _describe_overwrite(existing.name, kind),
             )
-        elif not _same_iam_user(existing, principal, settings):
+        elif not _same_principal(existing, principal):
             self._spend_identity_change(existing, kind, principal, params)
 
     def _use_approval(self, digest):

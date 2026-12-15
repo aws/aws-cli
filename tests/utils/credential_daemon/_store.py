@@ -23,6 +23,7 @@ from tests.utils.credential_daemon._protocol import (
     LOGOUT_LOCAL_ONLY,
     LOGOUT_NONE,
     NO_SESSION,
+    SEED_REGION,
     SIGN_IN_SOURCES,
     SSO_LOGOUT_FAILED,
     STATUSES,
@@ -88,6 +89,11 @@ class StoreMixin:
             mfa_serial=mfa_serial,
             tags=_checked_tags(tags or {}, name),
         )
+        if kind == KIND_IAM_USER:
+            # The settings credsd's own seed stores.
+            credential.provider = _iam_user_settings(
+                {'region': SEED_REGION, 'mfa_serial': mfa_serial}
+            )
         if status in USABLE_STATUSES:
             credential.secrets = _fake_secrets(kind)
         with self._lock:

@@ -14,6 +14,7 @@ from tests.utils.credential_daemon._protocol import (
     KIND_LOGIN,
     KIND_SSO,
     NO_SESSION,
+    SEED_REGION,
 )
 from tests.utils.credential_daemon.rawclient import RawClient, RawRpcError
 
@@ -35,7 +36,6 @@ SOCKET_ENV = 'CREDSD_TEST_SOCKET'
 # - env: variables the CLI needs, such as AWS_CA_BUNDLE;
 # - errors: sign-in pages that failed to load.
 HARNESS_FIXTURE = 'credential_daemon_harness'
-SEED_REGION = 'us-west-2'
 SEED_SSO_REGION = 'us-east-1'
 NO_MATERIAL_CODES = ('REAUTH_REQUIRED', 'CREDENTIAL_NOT_FOUND')
 

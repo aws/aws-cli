@@ -143,10 +143,10 @@ class ListingMixin:
         if len(accounts) == 1:
             account_id = next(iter(accounts))
         else:
-            interaction.notify(
+            answer = interaction.ask(
                 'select_account', accounts=list(accounts.values())
             )
-            account_id = interaction.answer().get('selection')
+            account_id = answer.get('selection')
             if account_id not in accounts:
                 raise InvalidParams(f'Unknown account: {account_id}')
         failure = self._listing_failure('roles')
@@ -165,8 +165,8 @@ class ListingMixin:
         ]
         if len(names) == 1:
             return {'account_id': account_id, 'role_name': names[0]}
-        interaction.notify('select_role', roles=names)
-        role_name = interaction.answer().get('selection')
+        answer = interaction.ask('select_role', roles=names)
+        role_name = answer.get('selection')
         if role_name not in names:
             raise InvalidParams(f'Unknown role: {role_name}')
         return {'account_id': account_id, 'role_name': role_name}
@@ -188,8 +188,7 @@ class ListingMixin:
         fields['reason'] = failure
         if detail:
             fields['detail'] = _DETAILS[failure]
-        interaction.notify(step, **fields)
-        value = interaction.answer().get('selection')
+        value = interaction.ask(step, **fields).get('selection')
         if not isinstance(value, str) or not form.fullmatch(value):
             raise DomainError(
                 'VALIDATION_ERROR',

@@ -31,6 +31,7 @@ from tests.utils.credential_daemon._protocol import (
     _fold_tag_keys,
     _iam_user_settings,
     _iso,
+    _not_found,
     _reauth_detail,
     _reauth_required,
     _require_name,
@@ -302,9 +303,7 @@ class StoreMixin:
     def _lookup(self, name):
         credential = self._credentials.get(name)
         if credential is None:
-            raise DomainError(
-                'CREDENTIAL_NOT_FOUND', f'No credential named {name}'
-            )
+            raise _not_found()
         return credential
 
     def _ensure_signed_in(self, credential, now):

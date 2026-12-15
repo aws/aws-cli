@@ -167,6 +167,18 @@ def bootstrap_keys(client, name='ci', **provider):
     )
 
 
+# An SSO sign-in with no account or role: it asks for both.
+ASK_FOR_AN_ACCOUNT = {
+    'credential': 'acme',
+    'provider': {
+        'type': 'aws_idc_sso',
+        'start_url': 'https://acme.awsapps.com/start',
+        'sso_region': 'us-east-1',
+        'remote': True,
+    },
+}
+
+
 def domain_error(call, *args, **kwargs):
     with pytest.raises(RawRpcError) as e:
         call(*args, **kwargs)
@@ -1871,6 +1883,46 @@ class TestSso:
             'account_id': '123456789012',
             'role_name': 'ReadOnly',
         }
+
+    def test_one_sign_in_at_a_time_per_user(self, fake, client):
+        # As credsd: while one connection's sign-in waits, another
+        # connection's is refused, and it can sign in once the first ends.
+        first = client.request('credential/bootstrap', ASK_FOR_AN_ACCOUNT)
+        assert client.read()['params']['type'] == 'device_code'
+        assert client.read()['params']['type'] == 'select_account'
+        with RawClient(fake.socket_path) as other:
+            error = domain_error(login, other, name='other')
+            assert error.data_code == 'PROVIDER_UNAVAILABLE'
+            assert str(error) == (
+                'a login is already in progress for this identity'
+            )
+            client.respond(selection='123456789012')
+            assert client.read()['params']['type'] == 'select_role'
+            client.respond(selection='ReadOnly')
+            assert client.wait_for(first)['credential'] == 'acme'
+            assert login(other, name='other')['credential'] == 'other'
+
+    @pytest.mark.fake_only
+    def test_an_answer_before_the_question_is_dropped(self):
+        # As credsd: an answer counts only while a question waits for it.
+        with FakeCredentialDaemon(signin='manual') as fake:
+            with RawClient(fake.socket_path) as client:
+                request_id = client.request(
+                    'credential/bootstrap', ASK_FOR_AN_ACCOUNT
+                )
+                assert client.read()['params']['type'] == 'device_code'
+                client.respond(selection='555555555555')
+                # Lines on a connection are read in order, so the answer
+                # has been handled once this returns.
+                client.call('system/health')
+                fake.complete_signin('acme')
+                assert client.read()['params']['type'] == 'select_account'
+                client.respond(selection='123456789012')
+                assert client.read()['params']['type'] == 'select_role'
+                client.respond(selection='ReadOnly')
+                assert client.wait_for(request_id)['account_id'] == (
+                    '123456789012'
+                )
 
     @pytest.mark.fake_only
     def test_the_only_account_and_role_are_picked_and_reported(

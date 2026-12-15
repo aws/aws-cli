@@ -389,7 +389,7 @@ class TestNoFallback:
                 'The credential daemon has no credential named '
                 "'dev'. Run aws login --profile dev to sign in again, or run "
                 'aws configure --profile dev to enter its keys again. The '
-                'credential daemon said: No credential named dev',
+                'credential daemon said: credential not found',
             ),
         ],
     )
@@ -923,7 +923,7 @@ class TestErrorAdviceByKind:
             f"The credential daemon has no credential named '{name}'. Run "
             f'aws login --profile {profile} to sign in again, or run aws '
             f'configure --profile {profile} to enter its keys again. The '
-            f'credential daemon said: No credential named {name}'
+            'credential daemon said: credential not found'
         )
 
     @pytest.mark.parametrize(
@@ -955,7 +955,7 @@ class TestErrorAdviceByKind:
             "The credential daemon has no credential named 'ci'. Run aws "
             'login --profile ci to sign in again, or run aws configure '
             '--profile ci to enter its keys again. The credential daemon '
-            'said: No credential named ci'
+            'said: credential not found'
         )
 
     def test_not_found_names_the_credentials_file_that_set_the_name(
@@ -982,7 +982,7 @@ class TestErrorAdviceByKind:
             f"credential_daemon in {aws_dir / 'credentials'} [ci]). Remove "
             "it there, or run aws login --profile ci to sign in again, or "
             'run aws configure --profile ci to enter its keys again. The '
-            'credential daemon said: No credential named other'
+            'credential daemon said: credential not found'
         )
 
     def test_not_found_for_a_name_in_the_config_file_is_unchanged(
@@ -1029,7 +1029,7 @@ class TestErrorAdviceByKind:
             "The credential daemon has no credential named 'other' (set by "
             f"credential_daemon in {aws_dir / 'credentials'} [ci]). Remove "
             "it there, or create it again for profile 'ci'. The credential "
-            'daemon said: No credential named other'
+            'daemon said: credential not found'
         )
 
     def test_reauth_advice_comes_from_the_source(
@@ -1179,7 +1179,7 @@ class TestErrorAdviceByKind:
             cli_session(profile='ci').get_credentials()
         assert str(e.value) == (
             f"The credential daemon has no credential named 'ci'. {advice} "
-            'The credential daemon said: No credential named ci'
+            'The credential daemon said: credential not found'
         )
 
     @pytest.mark.fake_only
@@ -2961,8 +2961,8 @@ class TestBotocoreAlone:
             botocore.session.Session(profile='dev').get_credentials()
         assert str(e.value) == (
             "The credential daemon has no credential named 'dev'. Create it "
-            "again for profile 'dev'. The credential daemon said: No "
-            'credential named dev'
+            "again for profile 'dev'. The credential daemon said: "
+            'credential not found'
         )
 
     def test_no_socket_gives_the_seps_remedy(

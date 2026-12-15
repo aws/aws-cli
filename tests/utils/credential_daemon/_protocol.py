@@ -572,6 +572,11 @@ def _reauth_required(name, detail):
     )
 
 
+def _not_found():
+    """credsd's CREDENTIAL_NOT_FOUND: the same message whatever the name."""
+    return DomainError('CREDENTIAL_NOT_FOUND', 'credential not found')
+
+
 def _require_name(params, key='name'):
     name = params.get(key)
     _validate_name(name)

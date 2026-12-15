@@ -78,11 +78,13 @@ class _ConnectionClosed(Exception):
 class _Interaction:
     """What a sign-in needs from the connection that started it."""
 
-    def __init__(self, send, answers, closed, deadline):
+    def __init__(self, send, closed, deadline):
         self._send = send
-        self._answers = answers
+        self._answers = queue.Queue()
         self._closed = closed
         self._deadline = deadline
+        self._lock = threading.Lock()
+        self._waiting = False
 
     def notify(self, notification_type, **fields):
         params = dict(fields, type=notification_type)
@@ -94,14 +96,33 @@ class _Interaction:
             }
         )
 
-    def answer(self):
-        """Wait for the client's credential/bootstrap/respond."""
-        while True:
-            self._check()
-            try:
-                return self._answers.get(timeout=0.05)
-            except queue.Empty:
-                pass
+    def ask(self, notification_type, **fields):
+        """Send a prompt and wait for the client's
+        credential/bootstrap/respond to it."""
+        with self._lock:
+            self._waiting = True
+        try:
+            self.notify(notification_type, **fields)
+            while True:
+                self._check()
+                try:
+                    return self._answers.get(timeout=0.05)
+                except queue.Empty:
+                    pass
+        finally:
+            with self._lock:
+                self._waiting = False
+
+    def offer(self, answer):
+        """Give an answer to the prompt waiting for one. As in credsd, an
+        answer with no prompt waiting is dropped, and so is a second answer
+        to one prompt."""
+        with self._lock:
+            if not self._waiting:
+                return False
+            self._waiting = False
+        self._answers.put(answer)
+        return True
 
     def wait_for(self, event):
         while not event.wait(0.05):
@@ -219,7 +240,11 @@ class _ConnectionHandler(socketserver.StreamRequestHandler):
             self._send({'jsonrpc': '2.0', 'id': request_id, 'result': result})
 
     def _start_signin(self, request_id, method, params):
-        answers = queue.Queue()
+        interaction = _Interaction(
+            self._send,
+            self._closed,
+            time.monotonic() + self.server.fake.auth_timeout,
+        )
         with self._answers_lock:
             if self._answers:
                 # As credsd: one sign-in at a time on a connection.
@@ -228,13 +253,14 @@ class _ConnectionHandler(socketserver.StreamRequestHandler):
                     'another bootstrap/login is already in progress on '
                     'this connection',
                 )
-            self._answers[request_id] = answers
-        interaction = _Interaction(
-            self._send,
-            answers,
-            self._closed,
-            time.monotonic() + self.server.fake.auth_timeout,
-        )
+            if not self.server.claim_signin():
+                # As credsd: one sign-in at a time per user, across
+                # connections.
+                raise DomainError(
+                    'PROVIDER_UNAVAILABLE',
+                    'a login is already in progress for this identity',
+                )
+            self._answers[request_id] = interaction
         threading.Thread(
             target=self._run_signin,
             args=(request_id, method, params, interaction),
@@ -259,9 +285,10 @@ class _ConnectionHandler(socketserver.StreamRequestHandler):
             error = DomainError('INTERNAL', 'Internal error')
         finally:
             # Ended before the reply goes out, so the client's next sign-in
-            # on this connection isn't refused.
+            # isn't refused.
             with self._answers_lock:
                 self._answers.pop(request_id, None)
+            self.server.release_signin()
         if error is not None:
             self._send_error(request_id, error)
         else:
@@ -276,7 +303,7 @@ class _ConnectionHandler(socketserver.StreamRequestHandler):
         if len(running) != 1:
             raise InvalidParams('No sign-in is waiting for an answer')
         self.server.fake.record('credential/bootstrap/respond', params)
-        running[0].put(params)
+        running[0].offer(params)
         return {}
 
     def _send_error(self, request_id, error):
@@ -314,12 +341,26 @@ class _UnixServer(socketserver.ThreadingMixIn, _UnixStreamServer):
     def __init__(self, path, fake):
         self.fake = fake
         self.connections = set()
+        self._signin_lock = threading.Lock()
+        self._signing_in = False
         # Create the socket owner-only from the start, not after a chmod.
         old_umask = os.umask(0o177)
         try:
             super().__init__(path, _ConnectionHandler)
         finally:
             os.umask(old_umask)
+
+    def claim_signin(self):
+        """Take the one sign-in slot the user has; False if it's taken."""
+        with self._signin_lock:
+            if self._signing_in:
+                return False
+            self._signing_in = True
+            return True
+
+    def release_signin(self):
+        with self._signin_lock:
+            self._signing_in = False
 
     def verify_request(self, request, client_address):
         return _peer_is_current_user(request)

@@ -45,6 +45,7 @@ from tests.utils.credential_daemon._protocol import (
     _is_sso_reauth,
     _kept_allowed_roles,
     _nonce,
+    _not_found,
     _params_digest,
     _redirect_listener,
     _requested_sso_settings,
@@ -245,16 +246,13 @@ class SignInMixin:
             kind = credential.kind
             if kind == KIND_IAM_USER and credential.status == NO_SESSION:
                 # As for keys credential/remove deleted.
-                raise DomainError(
-                    'CREDENTIAL_NOT_FOUND', f'No credential named {name}'
-                )
+                raise _not_found()
             serial = credential.mfa_serial
         if kind != KIND_IAM_USER:
             return self._login_session(credential, interaction)
         if serial is None:
             return {}
-        interaction.notify('mfa_required', serial=serial)
-        code = interaction.answer().get('selection')
+        code = interaction.ask('mfa_required', serial=serial).get('selection')
         if (
             not isinstance(code, str)
             or not re.fullmatch(r'\d{6}', code)
@@ -566,10 +564,9 @@ class SignInMixin:
                 safe='',
             )
             url = url.replace('client_id=mock', f'client_id={CROSS_DEVICE}')
-            interaction.notify(
-                'authorize_code', url=f'{url}&redirect_uri={redirect_uri}'
+            self._read_authorization_code(
+                interaction, f'{url}&redirect_uri={redirect_uri}'
             )
-            self._read_authorization_code(interaction)
             return
         with _redirect_listener(_aws_login_callback_port(provider)) as port:
             redirect_uri = urllib.parse.quote(
@@ -582,12 +579,12 @@ class SignInMixin:
                 url=f'{url}&redirect_uri={redirect_uri}',
             )
 
-    def _read_authorization_code(self, interaction):
+    def _read_authorization_code(self, interaction, url):
         # One code, as the credential daemon takes. Like the credential
         # daemon, the fake strips all whitespace and decodes it first. Codes
         # that start with "invalid" and decode fail the state check, to test
         # that error.
-        code = interaction.answer().get('selection')
+        code = interaction.ask('authorize_code', url=url).get('selection')
         code = re.sub(r'\s', '', code) if isinstance(code, str) else None
         if code is None or not _is_base64(code):
             raise DomainError(

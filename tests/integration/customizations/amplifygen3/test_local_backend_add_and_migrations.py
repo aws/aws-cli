@@ -24,7 +24,8 @@ one before left:
    existing migration, and refuses a description with no letter or digit.
 3. ``local migration list`` reports them pending, then applied once
    ``local migration apply`` ran them, and flags an applied file that
-   changed since.
+   changed since. The example that ``local migration create`` writes
+   commented out applies once it is uncommented.
 4. ``local backend seed`` runs ``seed.sql``, or the ``--file`` it is given,
    leaves no trace in the migration history, and can run again.
 
@@ -40,6 +41,9 @@ from pathlib import Path
 import pytest
 
 from awscli.customizations.amplifygen3.config import AmplifyConfigWriter
+from awscli.customizations.amplifygen3.local.migration.create import (
+    EXAMPLE_SQL,
+)
 from tests.integration.customizations.amplifygen3.local_utils import (
     LocalProject,
     require_prerequisites,
@@ -235,6 +239,40 @@ def test_migration_list_flags_an_applied_file_that_changed(stack, created):
     finally:
         path.write_text(applied_sql)
     assert listed(stack)[path.stem]['drift'] is None
+
+
+def test_migration_create_example_applies_once_uncommented(stack):
+    # The example is commented out in every new file, so no other test runs
+    # it: a typo in it would reach users unnoticed.
+    result = stack.cli_ok(
+        'migration',
+        'create',
+        '--description',
+        'Create notes table',
+        '--output',
+        'json',
+    )
+    path = stack.dir / 'migrations' / data(result)['filename']
+    path.write_text(path.read_text() + EXAMPLE_SQL)
+
+    stack.cli_ok('migration', 'apply')
+
+    assert listed(stack)[path.stem]['applied'] == 'yes'
+    rls = stack.query(
+        "SELECT relrowsecurity FROM pg_class WHERE oid = 'public.notes'::regclass"
+    )
+    # `local db query` prints each value as psql's text form.
+    assert rls == [{'relrowsecurity': 't'}], rls
+    policies = stack.query(
+        "SELECT cmd FROM pg_policies WHERE schemaname = 'public' "
+        "AND tablename = 'notes' ORDER BY cmd"
+    )
+    assert [row['cmd'] for row in policies] == [
+        'DELETE',
+        'INSERT',
+        'SELECT',
+        'UPDATE',
+    ], policies
 
 
 def test_backend_seed_runs_seed_sql_and_can_run_again(stack):

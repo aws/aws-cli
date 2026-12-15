@@ -27,6 +27,9 @@ recorded:
    wrong password is refused.
 4. ``access-control disable`` makes the site public again.
 
+``access-control list`` is read while access control is on and again after
+it is off.
+
 Signing in through the identity provider needs a browser, so a visitor who
 signs in and is let through is not exercised.
 
@@ -64,6 +67,8 @@ ACCESS_WAIT = '--watch --timeout 10m'
 EFFECT_WAIT_SECS = 3 * 60
 CLEAR_WAIT_SECS = 5 * 60
 POLL_SECS = 10
+PROVIDER_DOMAIN_WAIT_SECS = 5 * 60
+PROVIDER_NOT_ROUTABLE_YET = 'authorizationEndpoint is not allowed'
 
 
 def anonymous_request(site):
@@ -186,13 +191,21 @@ def access_flow():
 
         provider = create_identity_provider(env, name, site)
         steps['provider'] = provider
-        steps['set_provider'] = aws(
-            f"amplifygen3 access-control edit {app} --type oidc "
-            f"--issuer {provider['issuer']} "
-            f"--client-id {provider['client_id']} --client-secret "
-            f'{ACCESS_WAIT}',
-            env_vars=env,
-            input_data=provider['client_secret'].encode(),
+        # The service checks that the issuer's sign-in endpoint is publicly
+        # routable, and a user pool domain made moments ago may not resolve
+        # yet. Retry only that refusal, until the domain does.
+        steps['set_provider'] = poll_until(
+            lambda: aws(
+                f"amplifygen3 access-control edit {app} --type oidc "
+                f"--issuer {provider['issuer']} "
+                f"--client-id {provider['client_id']} --client-secret "
+                f'{ACCESS_WAIT}',
+                env_vars=env,
+                input_data=provider['client_secret'].encode(),
+            ),
+            lambda p: PROVIDER_NOT_ROUTABLE_YET not in p.stderr,
+            PROVIDER_DOMAIN_WAIT_SECS,
+            interval=POLL_SECS,
         )
         steps['enable'] = aws(
             f'amplifygen3 access-control enable {app} -e {ENVIRONMENT} '
@@ -205,6 +218,10 @@ def access_flow():
                 '--output json',
                 env_vars=env,
             )
+        )
+        steps['listed_enabled'] = aws(
+            f'amplifygen3 access-control list {app} --output json',
+            env_vars=env,
         )
         steps['while_enabled'] = poll_until(
             lambda: anonymous_request(site),
@@ -252,6 +269,10 @@ def access_flow():
             EFFECT_WAIT_SECS,
             interval=POLL_SECS,
         )
+        steps['listed_after'] = aws(
+            f'amplifygen3 access-control list {app} --output json',
+            env_vars=env,
+        )
         yield steps
     finally:
         if provider:
@@ -294,13 +315,39 @@ class TestAccessControlAndBackendAuthOnOneApp(unittest.TestCase):
         for step in ('set_provider', 'enable'):
             with self.subTest(step=step):
                 p = self.steps[step]
-                self.assertEqual(p.rc, 0, p.stderr)
+                self.assertEqual(p.rc, 0, f'{step}: {p.stderr}{p.stdout}')
         enabled = self.steps['enabled'] or {}
         self.assertEqual(
             (enabled.get('ProviderType'), enabled.get('Status')),
             ('OIDC', 'ENABLED'),
             enabled,
         )
+
+    def test_list_shows_the_enabled_environment(self):
+        p = self.steps['listed_enabled']
+        self.assertEqual(p.rc, 0, p.stderr)
+        listed = {
+            summary.get('EnvironmentName'): summary
+            for summary in json.loads(p.stdout)
+        }
+        self.assertIn(ENVIRONMENT, listed, listed)
+        summary = listed[ENVIRONMENT]
+        self.assertEqual(
+            (summary.get('ProviderType'), summary.get('Status')),
+            ('OIDC', 'ENABLED'),
+            summary,
+        )
+
+    def test_list_no_longer_shows_it_enabled_after_disable(self):
+        p = self.steps['listed_after']
+        self.assertEqual(p.rc, 0, p.stderr)
+        enabled = [
+            summary
+            for summary in json.loads(p.stdout)
+            if summary.get('EnvironmentName') == ENVIRONMENT
+            and summary.get('Status') == 'ENABLED'
+        ]
+        self.assertEqual(enabled, [])
 
     def test_an_anonymous_visitor_is_sent_to_the_identity_provider(self):
         status, location = self.steps['while_enabled']

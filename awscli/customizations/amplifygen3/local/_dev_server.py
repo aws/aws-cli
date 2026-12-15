@@ -356,14 +356,20 @@ def end_started(proc):
 
 
 @contextlib.contextmanager
-def forwards_termination():
-    """Make SIGTERM and SIGHUP end `run` the way Ctrl-C does, for the dev server's sake.
+def forwards_termination(ignore_repeats=False):
+    """Make SIGTERM and SIGHUP end the CLI the way Ctrl-C does, by raising KeyboardInterrupt.
 
     The dev server is in its own session, so a hang-up (the terminal closing)
     and a SIGTERM reach `run` and not it. Raising KeyboardInterrupt in `run`
     sends them down the path Ctrl-C already takes, which ends the dev server's
-    group. Only the main thread may install signal handlers; elsewhere nothing
-    changes.
+    group. `local db connect` uses it the same way for the psql it runs in the
+    stack (`_db.psql_interactive`). Only the main thread may install signal
+    handlers; elsewhere nothing changes.
+
+    With ``ignore_repeats``, the first of these signals makes both ignored
+    until the block exits, so cleanup inside the block runs to its end: a
+    closing terminal sends a shell's jobs two hang-ups, a fraction of a
+    millisecond apart.
     """
     if (
         not _posix()
@@ -373,6 +379,9 @@ def forwards_termination():
         return
 
     def interrupt(signum, frame):
+        if ignore_repeats:
+            for sig in previous:
+                signal.signal(sig, signal.SIG_IGN)
         raise KeyboardInterrupt
 
     previous = {}

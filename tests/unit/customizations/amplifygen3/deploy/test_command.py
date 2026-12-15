@@ -34,6 +34,8 @@ from awscli.customizations.amplifygen3.config import (
 )
 from awscli.customizations.amplifygen3.deploy.command import (
     _CLI_DEPLOYMENT_DESCRIPTION,
+    NEW_BACKEND_DEFAULT_AUTH,
+    STORED_AUTH_REPLACED,
     DeployCommand,
     DeploymentCommand,
 )
@@ -55,6 +57,9 @@ from awscli.customizations.amplifygen3.exit_codes import (
     PARAM_VALIDATION_ERROR_RC,
     SERVICE_NOT_FOUND_RC,
     SERVICE_THROTTLED_RC,
+)
+from awscli.customizations.amplifygen3.local._auth_config import (
+    PASSWORD_SIGN_IN_OFF,
 )
 
 _APP = 'my-app'
@@ -91,6 +96,7 @@ def _make_parsed_args(
     branch_arn=None,
     create_publishable_key=False,
     allow_install=False,
+    tags=None,
 ):
     args = MagicMock()
     args.app = app
@@ -115,6 +121,8 @@ def _make_parsed_args(
     # Same reason: left as a MagicMock this reads as --allow-install, so a
     # deploy that reaches the adapter offer would install without asking.
     args.allow_install = allow_install
+    # The map the CLI parsed from --tags, or None when it is absent.
+    args.tags = tags
     return args
 
 
@@ -689,6 +697,7 @@ class TestHappyPathLocalSource(unittest.TestCase):
             _CLI_DEPLOYMENT_DESCRIPTION,
             branch_arn=None,
             publishable_key_action=None,
+            tags=None,
         )
 
     def test_waits_for_deployment(self):
@@ -824,6 +833,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=_DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
+            tags=None,
         )
 
     def test_resolved_backend_config_forwarded_to_create_app(self):
@@ -966,6 +976,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=_DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
+            tags=None,
         )
 
     def test_passes_detected_framework_build_config_to_create_app(self):
@@ -994,6 +1005,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=detected,
             backend_config=None,
+            tags=None,
         )
 
     def test_uses_default_build_block_when_no_framework_detected(self):
@@ -1014,6 +1026,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=_DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
+            tags=None,
         )
 
     def test_falls_back_to_package_json_build_config_when_no_framework(self):
@@ -1062,6 +1075,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=configured,
             backend_config=None,
+            tags=None,
         )
         # Nothing was re-detected, so no framework warning is emitted.
         ctx.mock_resolve_build_config.assert_not_called()
@@ -1215,6 +1229,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=_DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
+            tags=None,
         )
 
     def test_does_not_backfill_existing_config_when_app_is_new(self):
@@ -1277,6 +1292,7 @@ class TestNewAppAutoCreation(unittest.TestCase):
             region_name='eu-west-1',
             account_id='123456789012',
             parsed_globals=ANY,
+            tags=None,
         )
         # The role_arns kwarg to CreateApp is exactly what create_iam_roles
         # returned — no filtering or truncation.
@@ -1794,6 +1810,7 @@ class TestPrebuiltNoValue(unittest.TestCase):
             _CLI_DEPLOYMENT_DESCRIPTION,
             branch_arn=None,
             publishable_key_action=None,
+            tags=None,
         )
 
     def test_falls_back_to_build_output_directory(self):
@@ -2188,6 +2205,7 @@ class TestPrebuiltLocalZip(unittest.TestCase):
             _CLI_DEPLOYMENT_DESCRIPTION,
             branch_arn=None,
             publishable_key_action=None,
+            tags=None,
         )
 
     def test_file_uri_prefix_is_stripped(self):
@@ -3648,6 +3666,7 @@ class TestFilterFlag(unittest.TestCase):
                 'root_directory': 'apps/www',
             },
             backend_config=None,
+            tags=None,
         )
 
     def test_configured_deploy_block_sent_to_create_app_with_root(self):
@@ -3682,6 +3701,7 @@ class TestFilterFlag(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config={**configured, 'root_directory': 'apps/www'},
             backend_config=None,
+            tags=None,
         )
         # The configured block itself must not be mutated (copy, not in place).
         self.assertNotIn('root_directory', configured)
@@ -3732,6 +3752,7 @@ class TestFilterFlag(unittest.TestCase):
             role_arns=self._EXPECTED_ROLE_ARNS,
             build_config=_DEFAULT_DEPLOY_BLOCK,
             backend_config=None,
+            tags=None,
         )
 
     def test_detects_framework_in_filter_subdirectory(self):
@@ -3982,6 +4003,7 @@ class TestFilterFlag(unittest.TestCase):
                 'root_directory': 'apps/web',
             },
             backend_config=None,
+            tags=None,
         )
         # The only app lookup was by the resolved name -- there is no
         # reverse "is apps/web already claimed?" query. This is the gap.
@@ -5582,14 +5604,27 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
     """A deploy refuses a backend.auth that breaks the schema before it creates,
     writes or uploads anything, instead of failing in the cloud after the build."""
 
-    def _deploy(self, auth, app_exists=True, **arg_overrides):
+    def _deploy(
+        self,
+        auth,
+        app_exists=True,
+        app_dict=None,
+        env_config=None,
+        stored_env=None,
+        **arg_overrides,
+    ):
         cmd, _ = _make_command()
         config = {
             'name': _APP,
             'backend': {'auth': auth},
             'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
         }
+        if env_config is not None:
+            config['env'] = env_config
         with _PatchContext(app_exists=app_exists, config_data=config) as ctx:
+            if app_dict is not None:
+                ctx.mock_api.get_app.return_value = app_dict
+            ctx.mock_api.get_environment.return_value = stored_env or {}
             with patch('sys.stdout', new_callable=StringIO):
                 try:
                     result = cmd._deploy(
@@ -5646,9 +5681,214 @@ class TestBackendAuthCheckedBeforeUpload(unittest.TestCase):
         self.assertIn('Warning: backend.auth in ', stderr.getvalue())
         self.assertIn('sets nothing', stderr.getvalue())
         with patch('sys.stderr', new_callable=StringIO) as stderr:
-            _, error = self._deploy(None)
+            _, error = self._deploy(None, app_dict=_BACKEND_APP)
         self.assertIsNone(error)
         self.assertNotIn('appName', stderr.getvalue())
+
+    def test_a_new_backend_with_no_auth_warns_that_users_see_app(self):
+        # A new backend starts on the default settings, which name the app
+        # "App": for an app this deploy creates, and for an existing app that
+        # gets its first backend.
+        for app_exists in (False, True):
+            with self.subTest(app_exists=app_exists):
+                with patch('sys.stderr', new_callable=StringIO) as stderr:
+                    _, error = self._deploy(None, app_exists=app_exists)
+                self.assertIsNone(error)
+                self.assertIn(
+                    f'Warning: amplify.jsonc {NEW_BACKEND_DEFAULT_AUTH}',
+                    stderr.getvalue(),
+                )
+
+    def test_a_new_backend_with_auth_for_its_environment_does_not_warn(self):
+        env_config = {
+            _ENV: {
+                'backend': {
+                    'auth': {
+                        'appName': 'Acme Notes',
+                        'emailAndPassword': {'enabled': True},
+                    }
+                }
+            }
+        }
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                None, app_exists=False, env_config=env_config
+            )
+        self.assertIsNone(error)
+        self.assertNotIn(NEW_BACKEND_DEFAULT_AUTH, stderr.getvalue())
+
+    def test_a_new_backend_with_a_named_auth_does_not_warn(self):
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                {
+                    'appName': 'Acme Notes',
+                    'emailAndPassword': {'enabled': True},
+                },
+                app_exists=False,
+            )
+        self.assertIsNone(error)
+        self.assertEqual(stderr.getvalue(), '')
+
+    def test_a_password_block_without_enabled_deploys_with_a_warning(self):
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                {
+                    'appName': 'Acme Notes',
+                    'emailAndPassword': {'minPasswordLength': 10},
+                }
+            )
+        self.assertIsNone(error)
+        self.assertIn(
+            f'Warning: backend.auth in amplify.jsonc {PASSWORD_SIGN_IN_OFF}',
+            stderr.getvalue(),
+        )
+
+    def test_an_env_auth_for_its_environment_is_warned_about(self):
+        # env.<env>.backend.auth replaces the root block for that environment.
+        env_config = {
+            _ENV: {
+                'backend': {
+                    'auth': {
+                        'appName': 'Acme Notes',
+                        'emailAndPassword': {'minPasswordLength': 10},
+                    }
+                }
+            },
+            'other': {'backend': {'auth': {'emailAndPassword': {}}}},
+        }
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                {
+                    'appName': 'Acme Notes',
+                    'emailAndPassword': {'enabled': True},
+                },
+                env_config=env_config,
+            )
+        self.assertIsNone(error)
+        self.assertEqual(
+            stderr.getvalue(),
+            f'Warning: env.{_ENV}.backend.auth in amplify.jsonc '
+            f'{PASSWORD_SIGN_IN_OFF}\n',
+        )
+
+    def test_an_env_that_is_not_an_object_deploys(self):
+        for env_config in (['dev'], 'dev'):
+            with self.subTest(env_config=env_config):
+                _, error = self._deploy(
+                    None, app_exists=False, env_config=env_config
+                )
+                self.assertIsNone(error)
+
+    def test_a_root_auth_replaced_by_an_env_auth_is_not_warned_about(self):
+        # The root block is not what this environment runs, so only the
+        # env-level one gets the warnings.
+        env_config = {
+            _ENV: {
+                'backend': {
+                    'auth': {
+                        'appName': 'Acme Notes',
+                        'emailAndPassword': {'enabled': True},
+                    }
+                }
+            }
+        }
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy({}, env_config=env_config)
+        self.assertIsNone(error)
+        self.assertEqual(stderr.getvalue(), '')
+
+    def test_a_root_auth_replaced_by_an_env_auth_is_still_validated(self):
+        env_config = {_ENV: {'backend': {'auth': {'appName': 'Acme Notes'}}}}
+        _, error = self._deploy({'appName': 7}, env_config=env_config)
+        self.assertIsInstance(error, ValidationError)
+        self.assertIn('backend.auth', str(error))
+
+    def test_an_auth_that_replaces_a_different_stored_one_warns(self):
+        auth = {'appName': 'Acme Notes', 'emailAndPassword': {'enabled': True}}
+        stored = {
+            'Backend': {
+                'Auth': json.dumps(
+                    {'appName': 'Acme', 'emailAndPassword': {'enabled': True}}
+                )
+            }
+        }
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                auth, app_dict=_BACKEND_APP, stored_env=stored
+            )
+        self.assertIsNone(error)
+        self.assertIn(
+            'Warning: backend.auth in amplify.jsonc '
+            + STORED_AUTH_REPLACED.format(environment=_ENV),
+            stderr.getvalue(),
+        )
+
+    def test_an_env_auth_that_replaces_a_different_stored_one_names_it(self):
+        env_config = {
+            _ENV: {
+                'backend': {
+                    'auth': {
+                        'appName': 'Acme Notes',
+                        'emailAndPassword': {'enabled': True},
+                    }
+                }
+            }
+        }
+        stored = {'Backend': {'Auth': '{"appName": "Acme"}'}}
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                None,
+                app_dict=_BACKEND_APP,
+                env_config=env_config,
+                stored_env=stored,
+            )
+        self.assertIsNone(error)
+        self.assertIn(
+            f'Warning: env.{_ENV}.backend.auth in amplify.jsonc replaces',
+            stderr.getvalue(),
+        )
+
+    def test_an_auth_that_matches_the_stored_one_does_not_warn(self):
+        auth = {'appName': 'Acme Notes', 'emailAndPassword': {'enabled': True}}
+        for stored in (
+            {'Backend': {'Auth': json.dumps(auth)}},
+            {'Backend': {}},
+            {'Backend': {'Auth': 'not json'}},
+            {},
+        ):
+            with self.subTest(stored=stored):
+                with patch('sys.stderr', new_callable=StringIO) as stderr:
+                    _, error = self._deploy(
+                        auth, app_dict=_BACKEND_APP, stored_env=stored
+                    )
+                self.assertIsNone(error)
+                self.assertEqual(stderr.getvalue(), '')
+
+    def test_a_failed_read_of_the_stored_auth_does_not_warn(self):
+        auth = {'appName': 'Acme Notes', 'emailAndPassword': {'enabled': True}}
+        cmd, _ = _make_command()
+        config = {
+            'name': _APP,
+            'backend': {'auth': auth},
+            'deploy': dict(_DEFAULT_DEPLOY_BLOCK),
+        }
+        with _PatchContext(config_data=config) as ctx:
+            ctx.mock_api.get_app.return_value = _BACKEND_APP
+            ctx.mock_api.get_environment.side_effect = RuntimeError('boom')
+            with (
+                patch('sys.stdout', new_callable=StringIO),
+                patch('sys.stderr', new_callable=StringIO) as stderr,
+            ):
+                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        self.assertNotIn('replaces the auth config', stderr.getvalue())
+
+    def test_the_default_app_name_deploys_with_a_warning(self):
+        with patch('sys.stderr', new_callable=StringIO) as stderr:
+            _, error = self._deploy(
+                {'appName': 'App', 'emailAndPassword': {'enabled': True}}
+            )
+        self.assertIsNone(error)
+        self.assertIn('sets appName to "App"', stderr.getvalue())
 
     def test_an_auth_without_an_app_name_deploys_with_a_warning(self):
         with patch('sys.stderr', new_callable=StringIO) as stderr:
@@ -5856,6 +6096,187 @@ class TestDeployNamesTheAgentSkill(unittest.TestCase):
         self.assertNotIn('agent-toolkit add-skill', stdout)
         self.assertIn('agent-toolkit add-skill', stderr)
         json.loads(stdout)
+
+
+
+
+_INJECTED_URL = 'https://abc123.data.amplify.aws'
+_INJECTED_DEPLOYMENT = {
+    'DeploymentId': _DEPLOYMENT_ID,
+    'Status': 'SUCCEEDED',
+    'EnvironmentVariables': [
+        {'Key': 'AMPLIFY_BACKEND_URL', 'Value': _INJECTED_URL},
+    ],
+}
+
+
+class TestPrebuiltWithoutTheBackendUrl(unittest.TestCase):
+    """A --prebuilt upload keeps what the local build inlined, so once the
+    deployment names the backend URL it injected, deploy warns when no file
+    of the upload holds it."""
+
+    def _deploy(
+        self,
+        bundle,
+        app_dict=_BACKEND_APP,
+        prebuilt=True,
+        backend=True,
+        created=_INJECTED_DEPLOYMENT,
+        left_out=None,
+        **args,
+    ):
+        config_data = {'name': _APP, 'deploy': dict(_DEFAULT_DEPLOY_BLOCK)}
+        if backend:
+            config_data['backend'] = {}
+        with tempfile.TemporaryDirectory() as site:
+            with open(os.path.join(site, 'app.js'), 'w') as f:
+                f.write(bundle)
+            # ``left_out``: a file in the site the upload did not archive.
+            if left_out is not None:
+                with open(os.path.join(site, 'ignored.js'), 'w') as f:
+                    f.write(left_out)
+            cmd, _ = _make_command()
+            with _PatchContext(config_data=config_data) as ctx:
+                ctx.mock_api.get_app.return_value = app_dict
+                ctx.mock_api.get_deployment.return_value = created
+                ctx.mock_uploader.archived = [
+                    ('app.js', os.path.join(site, 'app.js'))
+                ]
+                ctx.mock_deployer.wait_for_deployment.return_value = (
+                    _INJECTED_DEPLOYMENT
+                )
+                with (
+                    patch('sys.stdout', new_callable=StringIO),
+                    patch('sys.stderr', new_callable=StringIO) as stderr,
+                ):
+                    rc = cmd._deploy(
+                        _make_parsed_args(
+                            prebuilt=site if prebuilt else None,
+                            **args,
+                        ),
+                        _make_parsed_globals(),
+                    )
+        return rc, stderr.getvalue()
+
+    def test_WHEN_the_bundle_lacks_the_url_THEN_the_deploy_warns(self):
+        # The created deployment names no URL yet, so a warning proves the
+        # waited path reads the final one.
+        rc, stderr = self._deploy(
+            'createClient("", "")',
+            created={'DeploymentId': _DEPLOYMENT_ID, 'Status': 'PENDING'},
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn(
+            "contains this deployment's backend URL (abc123.data.amplify.aws)",
+            stderr,
+        )
+        self.assertIn('--app my-app --env preview --query BackendUrl', stderr)
+
+    def test_WHEN_the_bundle_inlines_the_url_THEN_no_warning(self):
+        rc, stderr = self._deploy(f'createClient("{_INJECTED_URL}", "k")')
+        self.assertEqual(rc, 0)
+        self.assertNotIn('backend URL', stderr)
+
+    def test_WHEN_no_wait_THEN_it_checks_the_created_deployment(self):
+        rc, stderr = self._deploy('createClient("", "")', no_wait=True)
+        self.assertEqual(rc, 0)
+        self.assertIn("contains this deployment's backend URL", stderr)
+
+    def test_WHEN_deployed_against_a_branch_THEN_the_fix_names_it(self):
+        _, stderr = self._deploy('', branch_arn=_BRANCH_ARN)
+        self.assertIn(f'backend info --branch-arn {_BRANCH_ARN} ', stderr)
+
+    def test_WHEN_only_a_file_the_upload_left_out_has_it_THEN_it_warns(self):
+        # The search reads what the uploader archived, on both paths.
+        for no_wait in (False, True):
+            with self.subTest(no_wait=no_wait):
+                _, stderr = self._deploy(
+                    '', left_out=_INJECTED_URL, no_wait=no_wait
+                )
+                self.assertIn("deployment's backend URL", stderr)
+
+    def test_WHEN_a_source_deploy_THEN_no_warning(self):
+        _, stderr = self._deploy('', prebuilt=False)
+        self.assertNotIn('backend URL', stderr)
+
+    def test_WHEN_the_app_has_no_backend_THEN_no_warning(self):
+        _, stderr = self._deploy(
+            '',
+            app_dict={'AppName': _APP},
+            backend=False,
+        )
+        self.assertNotIn('backend URL', stderr)
+
+
+class TestTagFlag(unittest.TestCase):
+    """``--tags`` reaches ``CreateDeployment`` as ``Tags``, and also
+    ``CreateApp`` when the deploy creates the app.
+    """
+
+    def test_tags_reach_create_deployment(self):
+        cmd, _ = _make_command()
+        with _PatchContext() as ctx:
+            cmd._deploy(
+                _make_parsed_args(tags={'commit': 'abc123'}),
+                _make_parsed_globals(),
+            )
+        kwargs = ctx.mock_api.create_deployment.call_args.kwargs
+        self.assertEqual(kwargs['tags'], {'commit': 'abc123'})
+        # The app exists, so it is not created and not tagged.
+        ctx.mock_api.create_app.assert_not_called()
+
+    def test_an_app_the_deploy_creates_is_tagged_too(self):
+        cmd, _ = _make_command()
+        with _PatchContext(app_exists=False) as ctx:
+            with (
+                patch('builtins.input', return_value='y'),
+                patch('sys.stdout', new_callable=StringIO),
+            ):
+                cmd._deploy(
+                    _make_parsed_args(tags={'commit': 'abc123'}),
+                    _make_parsed_globals(),
+                )
+        app_kwargs = ctx.mock_api.create_app.call_args.kwargs
+        self.assertEqual(app_kwargs['tags'], {'commit': 'abc123'})
+        role_kwargs = ctx.mock_create_iam_roles.call_args.kwargs
+        self.assertEqual(role_kwargs['tags'], {'commit': 'abc123'})
+        kwargs = ctx.mock_api.create_deployment.call_args.kwargs
+        self.assertEqual(kwargs['tags'], {'commit': 'abc123'})
+
+    def test_a_new_app_gets_no_tags_without_the_flag(self):
+        cmd, _ = _make_command()
+        with _PatchContext(app_exists=False) as ctx:
+            with (
+                patch('builtins.input', return_value='y'),
+                patch('sys.stdout', new_callable=StringIO),
+            ):
+                cmd._deploy(_make_parsed_args(), _make_parsed_globals())
+        self.assertIsNone(ctx.mock_api.create_app.call_args.kwargs['tags'])
+
+    def test_bad_tag_fails_before_a_new_app_or_its_roles(self):
+        cmd, _ = _make_command()
+        with _PatchContext(app_exists=False) as ctx:
+            with self.assertRaises(ValidationError):
+                cmd._deploy(
+                    _make_parsed_args(tags={'aws:commit': 'abc123'}),
+                    _make_parsed_globals(),
+                )
+        ctx.mock_create_iam_roles.assert_not_called()
+        ctx.mock_api.create_app.assert_not_called()
+
+    def test_bad_tag_fails_before_anything_is_uploaded(self):
+        cmd, _ = _make_command()
+        with _PatchContext() as ctx:
+            with self.assertRaises(ValidationError) as caught:
+                cmd._deploy(
+                    _make_parsed_args(tags={'commit': 'abc,123'}),
+                    _make_parsed_globals(),
+                )
+        self.assertIn("tag 'commit' has a character", str(caught.exception))
+        ctx.mock_uploader_cls.assert_not_called()
+        ctx.mock_api.create_deployment.assert_not_called()
+
+
 
 
 if __name__ == '__main__':

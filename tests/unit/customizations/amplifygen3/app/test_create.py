@@ -544,6 +544,8 @@ class TestCreateCommandRunMain(unittest.TestCase):
         # Mock, which would skip the adapter-install prompt and shell out
         # to the package manager instead of printing the setup steps.
         args.yes = kwargs.get('yes', False)
+        # The map the CLI parsed from --tags, or None when it is absent.
+        args.tags = kwargs.get('tags', None)
         return args
 
     def _make_parsed_globals(self, region='us-east-1'):
@@ -658,6 +660,41 @@ class TestCreateCommandRunMain(unittest.TestCase):
     def test_happy_path_calls_create_app(self):
         _, mocks = self._run_with_patches(self._all_patches())
         mocks['AmplifyApiClient'].return_value.create_app.assert_called_once()
+
+    def test_tags_forwarded_to_create_app(self):
+        _, mocks = self._run_with_patches(
+            self._all_patches(),
+            parsed_args=self._make_parsed_args(
+                tags={'team': 'web', 'env': ''}
+            ),
+        )
+        create_app = mocks['AmplifyApiClient'].return_value.create_app
+        self.assertEqual(
+            create_app.call_args.kwargs['tags'], {'team': 'web', 'env': ''}
+        )
+        self.assertEqual(
+            mocks['create_iam_roles'].call_args.kwargs['tags'],
+            {'team': 'web', 'env': ''},
+        )
+
+    def test_no_tags_without_the_flag(self):
+        _, mocks = self._run_with_patches(self._all_patches())
+        create_app = mocks['AmplifyApiClient'].return_value.create_app
+        self.assertIsNone(create_app.call_args.kwargs['tags'])
+        self.assertIsNone(mocks['create_iam_roles'].call_args.kwargs['tags'])
+
+    def test_a_bad_tag_is_refused_before_roles_or_the_app(self):
+        with patch('sys.stderr', new_callable=io.StringIO) as stderr:
+            rc, mocks = self._run_with_patches(
+                self._all_patches(),
+                parsed_args=self._make_parsed_args(
+                    tags={'team': 'web', 'aws:team': 'api'}
+                ),
+            )
+        self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+        self.assertIn("Tag key 'aws:team' starts with aws:", stderr.getvalue())
+        mocks['create_iam_roles'].assert_not_called()
+        mocks['AmplifyApiClient'].return_value.create_app.assert_not_called()
 
     def test_resolved_backend_config_forwarded_to_create_app(self):
         """A backend section in amplify.jsonc creates the app WITH a backend,

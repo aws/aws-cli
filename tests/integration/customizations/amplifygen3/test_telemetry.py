@@ -28,6 +28,8 @@ still emits a metric, so they run anywhere.
 
 import json
 import os
+import shutil
+import tempfile
 import threading
 import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -329,3 +331,91 @@ class TestTelemetryNonBlocking(unittest.TestCase):
         )
         p = aws(self.COMMAND, env_vars=env)
         self.assertEqual(p.rc, PARAM_VALIDATION_ERROR_RC, p.stderr)
+
+
+class TestTelemetryPreferenceCommands(unittest.TestCase):
+    """``telemetry disable`` and ``telemetry enable`` decide whether later
+    commands send a metric.
+
+    Each test runs with its own home directory, so the preference file the
+    commands write is the test's alone, and with no ``AWS_AMPLIFY_TELEMETRY``,
+    so the stored preference is what decides. The command measured is the
+    locally failing one the other suites use: it reaches the emit path with
+    no credentials.
+    """
+
+    COMMAND = 'amplifygen3 logs get --since invalid'
+
+    def setUp(self):
+        self._home = tempfile.mkdtemp(prefix='amplifygen3-telemetry-')
+        self.addCleanup(shutil.rmtree, self._home, ignore_errors=True)
+        self._collector = _TelemetryCollector()
+        self._collector.start()
+        self.addCleanup(self._collector.stop)
+        self.env = _build_env(
+            HOME=self._home,
+            USERPROFILE=self._home,
+            AWS_AMPLIFY_TELEMETRY_ENDPOINT=self._collector.url,
+        )
+        self.env.pop('AWS_AMPLIFY_TELEMETRY', None)
+        if is_telemetry_disabled():
+            self.skipTest(
+                'AWS_CLI_SESSION_ID_DISABLED turns telemetry off whatever '
+                'the stored preference says; unset it to run these tests.'
+            )
+
+    def preference_file(self):
+        with open(
+            os.path.join(self._home, '.aws', 'amplify', 'telemetry.json'),
+            encoding='utf-8',
+        ) as f:
+            return json.load(f)
+
+    def set_preference(self, verb, *extra):
+        p = aws(
+            f'amplifygen3 telemetry {verb} {" ".join(extra)}',
+            env_vars=self.env,
+        )
+        self.assertEqual(p.rc, 0, p.stderr)
+        return p
+
+    def metrics_sent_by_one_command(self):
+        before = len(self._collector.get_payloads())
+        p = aws(self.COMMAND, env_vars=self.env)
+        self.assertEqual(p.rc, PARAM_VALIDATION_ERROR_RC, p.stderr)
+        return len(self._collector.get_payloads()) - before
+
+    def test_disable_stops_metrics_and_enable_restarts_them(self):
+        p = self.set_preference('disable')
+        self.assertIn('Amplify telemetry is now disabled.', p.stdout)
+        self.assertIs(self.preference_file().get('telemetry_enabled'), False)
+        self.assertEqual(self.metrics_sent_by_one_command(), 0)
+
+        p = self.set_preference('enable')
+        self.assertIn('Amplify telemetry is now enabled.', p.stdout)
+        self.assertIs(self.preference_file().get('telemetry_enabled'), True)
+        self.assertEqual(self.metrics_sent_by_one_command(), 1)
+
+        self.set_preference('disable')
+        self.assertEqual(self.metrics_sent_by_one_command(), 0)
+
+    def test_the_commands_are_not_themselves_recorded(self):
+        self.set_preference('enable')
+        self.set_preference('disable')
+        self.set_preference('enable')
+        self.assertEqual(self._collector.get_payloads(), [])
+
+    def test_json_output_is_the_stored_setting(self):
+        p = self.set_preference('disable', '--output json')
+        self.assertEqual(json.loads(p.stdout), {'Enabled': False})
+        p = self.set_preference('enable', '--output json')
+        self.assertEqual(json.loads(p.stdout), {'Enabled': True})
+
+    def test_an_environment_override_is_named_on_stderr(self):
+        self.env['AWS_AMPLIFY_TELEMETRY'] = '0'
+        p = self.set_preference('enable')
+        self.assertIn('Amplify telemetry is now enabled.', p.stdout)
+        self.assertIn('AWS_AMPLIFY_TELEMETRY', p.stderr)
+        self.assertIn('takes precedence', p.stderr)
+        # The variable still wins over the stored preference.
+        self.assertEqual(self.metrics_sent_by_one_command(), 0)

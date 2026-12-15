@@ -2,6 +2,46 @@
 CHANGELOG
 =========
 
+2.44.0
+======
+
+* api-change:``vpc-lattice``: Amazon VPC Lattice now supports mutable max request duration on VPC Lattice Services
+* enhancement:``s3``: When using the CRT transfer client, commands now report the original error when credentials can't be obtained instead of ``AWS_AUTH_CREDENTIALS_PROVIDER_DELEGATE_FAILURE``, and credentials that S3 rejects as expired are now marked for refresh instead of being reused by later transfers.
+* api-change:``sagemaker``: Add support for DetailedObservabilityConfig in SageMaker AI Training Jobs to publish detailed GPU (DCGM), host, network, and NCCL OpenTelemetry metrics from training instances to Amazon CloudWatch
+* feature:``credentials``: Supported AWS credential providers now continue using cached credentials after refresh failures and retry refresh with backoff. Requests rejected with ``ExpiredToken`` or ``ExpiredTokenException`` now invalidate cached credentials and are retried, with credentials resolved again for each retry attempt. This improves resilience to temporary credential source outages and standardizes credential refresh timing. During an outage, requests may reach the service and return authentication errors instead of failing client-side during credential refresh. See https://docs.aws.amazon.com/sdkref/latest/guide/feature-credential-refresh.html for details and the full list of supported providers.
+* api-change:``route53``: Add paginator for ListHostedZonesByVPC API
+* api-change:``inspector-scan``: Adds optional scanDuplicates, truncated, and useVendorAdvisories parameters to the ScanSbom request.
+* api-change:``detective``: Documentation update release for AWS service
+* api-change:``observabilityadmin``: Added new TagFieldSpecifications field support in VPCFlowLogParameters for Observability Admin Telemetry Rule for account and organization level
+* enhancement:amplifygen3: Add ``--tags`` to ``app create``, ``env create``, ``deploy``, ``domain add`` and ``network create`` to tag the resources they create, and accept the JSON syntax in ``integration connect --tags``
+* api-change:``license-manager``: Documentation update release for AWS service
+* bugfix:``credentials``: Fix a race condition where concurrent calls to ``get_frozen_credentials()`` could return expired credentials while a refresh was in progress.
+* bugfix:amplifygen3: ``amplifygen3 db dump`` and ``amplifygen3 local db dump`` now leave out what only the backend's own roles can run, so the app's own login can restore the dump: the backend's event triggers, its roles' default privileges and the comments on its extensions. The dump creates the ``extensions`` schema only when it is missing.
+* api-change:``ivschat``: Documentation update release for AWS service
+* bugfix:amplifygen3: ``amplifygen3 local db connect`` now ends its ``psql`` session in the local stack when the CLI is stopped or its terminal closes. The session used to stay open, holding any transaction it had open, until the stack stopped.
+* api-change:``continuum``: Adds support for Continuum for penetration testing in the Continuum SDK
+* api-change:``license-manager-linux-subscriptions``: Documentation update release for AWS service
+* bugfix:amplifygen3: Warn from ``amplifygen3 deploy --prebuilt`` when the uploaded build does not contain the backend URL the deployment injects, which happens when the build ran without ``AMPLIFY_BACKEND_URL`` and ``AMPLIFY_BACKEND_PUBLISHABLE_KEY`` set. The warning names the ``backend info`` commands that print both values.
+* api-change:``payment-cryptography-data``: Adds support for DK (ZKA) session key derivation to the GenerateMac, VerifyMac, EncryptData and DecryptData APIs, and DK (ZKA) PAC session key derivation to the TranslatePinData API.
+* enhancement:amplifygen3: Let the security lint ``deploy`` runs after it applies migrations pull the backend image when ``AWS_AMPLIFY_LINT_PULL=1`` is set and no verified image is on the machine, instead of always skipping it.
+* api-change:``omics``: Amazon HealthOmics adds support for task level VPC Configurations
+* api-change:``eks``: Adds the PlatformVersionUpdate update type and the PreviousPlatformVersion update parameter to the Amazon EKS ListUpdates and DescribeUpdate APIs.
+* enhancement:amplifygen3: ``db connect --print --format duckdb`` prints a DuckDB command that attaches the backend database through the ``postgres`` extension.
+* bugfix:``s3``: Raise an error instead of deleting objects when ``s3 mv --recursive`` is given the same prefix with and without a trailing slash.
+* bugfix:amplifygen3: ``aws amplifygen3 db dump`` and ``aws amplifygen3 local db dump`` turned each carriage return in pg_dump's output, such as one in a function body, into a line feed, so a restore changed the object. The dump now keeps them, and so do the values that ``db query``, ``db inspect``, ``db lint`` and ``db report`` return, locally and in the cloud.
+* api-change:``network-firewall``: Adds support for Logical Operators in Container Associations. Customer can now combine conditions with AND, OR and NOT to build more precise filters and rules.
+* bugfix:amplifygen3: Warn when ``backend.auth`` sets ``emailAndPassword`` without ``enabled: true`` or leaves ``appName`` as the default ``App``, and have ``local init --type fullstack`` write a ``backend.auth`` block named after the app.
+* api-change:``deadline``: Adds support for multi-Region fleets. Service-managed fleets can launch workers in additional AWS Regions when Amazon EC2 capacity is unavailable, queues can store job attachments in those Regions, and usage statistics can be grouped by Region.
+* api-change:``s3``: Update the GetPart API reference, that objects in Archive Access tier or Deep Archive Access tier of the Intelligent Tiering storage class specifically are not supported.
+* api-change:``resiliencehubv2``: Adding support for custom test templates and on-demand test reports in AWS Resilience Hub.
+* api-change:``dsql``: Update the documentation of the point-in-time recover feature.
+* enhancement:``lambda-web``: Scope the CloudWatch Logs permissions of the execution role that ``aws lambda-web deploy`` creates to the Web Function's own log groups.
+* api-change:``ce``: Adds the SERVICE dimension and product attributes to Cost Category rules, for categorizing costs by service name and by Amazon Bedrock model, provider, inference type, and feature.
+* api-change:``payment-cryptography``: Adds new TR-31 key usage 11 to CreateKey and ImportKey, for keys used to derive DK (ZKA) PIN, MAC and data session keys.
+* api-change:``kinesisanalyticsv2``: Documentation update release for AWS service
+* bugfix:amplifygen3: Fix the first example of ``amplifygen3 integration connect bedrock``, which advised connecting with no model restriction, a grant to every model and inference profile in any Region, for a model offered only through an inference profile. It now says to use that form for an app that calls several models, and to pass the profile ARN with ``--arn`` for a single model.
+
+
 2.43.7
 ======
 

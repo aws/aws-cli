@@ -16,7 +16,9 @@ Runs ``pg_dump`` in the running local stack's container and writes the dump to
 ``--output-file`` (else stdout). Schema scoping: with ``--schema`` the named
 schemas are honored verbatim; without it, the backend's own internal schemas
 are excluded so an unrestricted dump captures the
-user's own data. The pg_dump argument construction lives in
+user's own data. Every dump leaves out what only the backend's own roles can
+restore (:func:`amplifygen3.dbexec_core.drop_backend_entries`). The pg_dump
+argument construction lives in
 :mod:`amplifygen3.dbexec_core`; the container execution edge in
 :mod:`amplifygen3.local._db`.
 
@@ -25,11 +27,11 @@ lives in :mod:`amplifygen3.db_commands_core`; this module is the local edge.
 """
 
 from awscli.customizations.amplifygen3 import db_commands_core
-from awscli.customizations.amplifygen3.local.db._leaf import connect_local
 from awscli.customizations.amplifygen3.local._base import LocalBaseCommand
 from awscli.customizations.amplifygen3.local._runtime import (
     RuntimeHelpMixin,
 )
+from awscli.customizations.amplifygen3.local.db._leaf import connect_local
 
 __all__ = ['LocalDbDumpCommand']
 
@@ -47,7 +49,10 @@ class LocalDbDumpCommand(RuntimeHelpMixin, LocalBaseCommand):
         'named schemas are dumped verbatim; without it, the schemas the backend '
         'manages itself (auth, the one recording applied migrations, and '
         'storage and realtime, which it reserves) are excluded so the dump '
-        'captures your own data. Runs '
+        'captures your own data. So that your own login can restore it, the '
+        'dump leaves out the backend\'s event triggers, its roles\' default '
+        'privileges and the comments on its extensions, and creates the '
+        'extensions schema only when it is missing. Runs '
         'pg_dump in the running stack\'s container '
         '({runtime} required).'
     )

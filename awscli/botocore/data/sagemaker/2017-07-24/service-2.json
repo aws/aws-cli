@@ -3988,7 +3988,7 @@
       },
       "input":{"shape":"ListLeaderboardsRequest"},
       "output":{"shape":"ListLeaderboardsResponse"},
-      "documentation":"<p>Lists the leaderboards in the caller's account and Region.</p>"
+      "documentation":"<p>Lists the leaderboards in your account in the current Region.</p>"
     },
     "ListLineageGroups":{
       "name":"ListLineageGroups",
@@ -17904,6 +17904,10 @@
         "ModelPackageConfig":{
           "shape":"ModelPackageConfig",
           "documentation":"<p> The configuration for the model package. </p>"
+        },
+        "DetailedObservabilityConfig":{
+          "shape":"DetailedObservabilityConfig",
+          "documentation":"<p>The configuration for detailed metrics that SageMaker collects from the instances of the training job and publishes to Amazon CloudWatch as OpenTelemetry metrics. SageMaker collects only the metric groups that you specify.</p>"
         }
       }
     },
@@ -18794,6 +18798,25 @@
         }
       },
       "documentation":"<p> Specifies a dataset source for a channel. </p>"
+    },
+    "DcgmMetricLevel":{
+      "type":"string",
+      "enum":[
+        "DISABLED",
+        "BASIC",
+        "ADVANCED"
+      ]
+    },
+    "DcgmMetrics":{
+      "type":"structure",
+      "required":["MetricLevel"],
+      "members":{
+        "MetricLevel":{
+          "shape":"DcgmMetricLevel",
+          "documentation":"<p>The level of NVIDIA GPU metrics to collect. Valid values:</p> <ul> <li> <p> <code>DISABLED</code>: Don't collect NVIDIA GPU metrics.</p> </li> <li> <p> <code>BASIC</code>: Collect the basic set of NVIDIA GPU metrics.</p> </li> <li> <p> <code>ADVANCED</code>: Collect the basic set and additional NVIDIA GPU metrics.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The configuration for NVIDIA GPU metrics, which SageMaker collects with NVIDIA Data Center GPU Manager (DCGM).</p>"
     },
     "DebugHookConfig":{
       "type":"structure",
@@ -25529,6 +25552,10 @@
         "OutputModelPackageArn":{
           "shape":"ModelPackageArn",
           "documentation":"<p> The Amazon Resource Name (ARN) of the output model package containing model weights or checkpoints. </p>"
+        },
+        "DetailedObservabilityConfig":{
+          "shape":"DetailedObservabilityConfig",
+          "documentation":"<p>The detailed metrics configuration of the training job.</p>"
         }
       }
     },
@@ -26167,6 +26194,28 @@
         "Completed",
         "Failed"
       ]
+    },
+    "DetailedObservabilityConfig":{
+      "type":"structure",
+      "members":{
+        "DcgmMetrics":{
+          "shape":"DcgmMetrics",
+          "documentation":"<p>The configuration for NVIDIA GPU metrics, which SageMaker collects with NVIDIA Data Center GPU Manager (DCGM). The training job must use an instance type with NVIDIA GPUs.</p>"
+        },
+        "HostMetrics":{
+          "shape":"HostMetrics",
+          "documentation":"<p>The configuration for host metrics, such as CPU, memory, and disk I/O. Available on any instance type.</p>"
+        },
+        "NcclMetrics":{
+          "shape":"NcclMetrics",
+          "documentation":"<p>The configuration for NVIDIA Collective Communications Library (NCCL) metrics. The training job must use an instance type with NVIDIA GPUs.</p>"
+        },
+        "NetworkMetrics":{
+          "shape":"NetworkMetrics",
+          "documentation":"<p>The configuration for Elastic Fabric Adapter (EFA) network metrics. The training job must use an instance type that supports EFA.</p>"
+        }
+      },
+      "documentation":"<p>The configuration for detailed metrics that SageMaker collects from the instances of a training job and publishes to Amazon CloudWatch in your account. Use these metrics to find slow or failing GPUs, communication bottlenecks, and network problems in distributed training. Each metric group is optional, and SageMaker collects only the metric groups that you specify. Higher metric levels publish more metrics.</p> <p>These are OpenTelemetry metrics, not classic CloudWatch metrics. They have no namespace or dimensions, and you query them with PromQL.</p> <p>To publish the metrics, the training job's execution role must have the <code>cloudwatch:PutMetricData</code> permission, the same permission that the training job's standard metrics use. If CloudWatch rejects the metrics, for example because the role lacks this permission, SageMaker drops the metrics, and the training job continues.</p> <p>For the Regions where detailed metrics are available, see <a href=\"https://docs.aws.amazon.com/sagemaker/latest/dg/training-detailed-observability.html#training-detailed-observability-regions\">Supported AWS Regions</a>. Detailed metrics aren't supported for serverless training jobs, Amazon Nova training jobs, or training jobs that use a built-in algorithm or an AWS Marketplace algorithm. They also aren't supported for training jobs that another job or platform creates, such as hyperparameter tuning jobs.</p> <p>If a training job uses more than one instance type, at least one of them must meet a metric group's instance type requirement. Only the instances that meet it collect that metric group.</p> <p>For more information, see <a href=\"https://docs.aws.amazon.com/sagemaker/latest/dg/training-detailed-observability.html\">Amazon SageMaker AI detailed observability for training jobs</a>.</p>"
     },
     "Device":{
       "type":"structure",
@@ -30318,6 +30367,25 @@
       "min":0
     },
     "Horovod":{"type":"boolean"},
+    "HostMetricLevel":{
+      "type":"string",
+      "enum":[
+        "DISABLED",
+        "BASIC",
+        "ADVANCED"
+      ]
+    },
+    "HostMetrics":{
+      "type":"structure",
+      "required":["MetricLevel"],
+      "members":{
+        "MetricLevel":{
+          "shape":"HostMetricLevel",
+          "documentation":"<p>The level of host metrics to collect. Valid values:</p> <ul> <li> <p> <code>DISABLED</code>: Don't collect host metrics.</p> </li> <li> <p> <code>BASIC</code>: Collect CPU, memory, and disk I/O metrics.</p> </li> <li> <p> <code>ADVANCED</code>: Collect the basic set and additional host metrics.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The configuration for host metrics, such as CPU, memory, and disk I/O.</p>"
+    },
     "HubAccessConfig":{
       "type":"structure",
       "required":["HubContentArn"],
@@ -34710,7 +34778,7 @@
         },
         "DatasetArn":{
           "shape":"LeaderboardDatasetArn",
-          "documentation":"<p>The dataset the candidate was evaluated on: the ARN of a SageMaker hub content DataSet, or the S3 URI of the dataset. Optional.</p>"
+          "documentation":"<p>The dataset that the candidate was evaluated on. Optional. Specify the ARN of a SageMaker hub content <code>DataSet</code>, or the Amazon S3 URI of the dataset.</p>"
         },
         "EvalCriteriaArn":{
           "shape":"LeaderboardEvalCriteriaArn",
@@ -34722,7 +34790,7 @@
         },
         "Dimensions":{
           "shape":"LeaderboardCandidateDimensionList",
-          "documentation":"<p>Additional key-value pairs that define the candidate, such as the retrieval-augmented generation (RAG) Knowledge Base, RAG prompt template, and RAG number of results. Dimensions are part of the candidate's identity: two candidates that differ only in their dimensions are distinct candidates. Each key can appear at most once.</p>"
+          "documentation":"<p>Additional key-value pairs that define the candidate, such as the retrieval-augmented generation (RAG) knowledge base, RAG prompt template, and RAG number of results. Dimensions are part of the candidate's identity: two candidates that differ only in their dimensions are distinct candidates. Each key can appear at most once.</p>"
         }
       },
       "documentation":"<p>The configuration of a candidate that is one of your models. The values of <code>ModelRef</code>, <code>DatasetArn</code>, <code>EvalCriteriaArn</code>, <code>PromptTemplateArn</code>, and <code>Dimensions</code> together identify the candidate. If any of these values differ, the configurations are different candidates.</p> <p> <code>Dimensions</code> supports the following keys. If you specify another key, <code>AddCandidate</code> returns a <code>ValidationException</code> error.</p> <ul> <li> <p> <code>RAG_KNOWLEDGE_BASE_ARN</code> - The ARN of the Amazon Bedrock knowledge base used for retrieval, in the format <code>arn:partition:bedrock:region:account-id:knowledge-base/knowledge-base-id</code>. The partition is <code>aws</code>, <code>aws-cn</code>, or <code>aws-us-gov</code>, the account ID is 12 digits, and the knowledge base ID is 10 letters or digits. You can add a revision suffix, a colon followed by 12 lowercase hexadecimal characters.</p> </li> <li> <p> <code>RAG_NUMBER_OF_RESULTS</code> - The number of passages retrieved from the knowledge base, from 1 to 100, with no leading zeros. Required when you specify <code>RAG_KNOWLEDGE_BASE_ARN</code>. Specify the value even if it's the default.</p> </li> <li> <p> <code>RAG_PROMPT_TEMPLATE_ARN</code> - The versioned ARN of the Amazon Bedrock prompt used as the retrieval-augmented generation (RAG) prompt template, in the format <code>arn:partition:bedrock:region:account-id:prompt/prompt-id:version</code>. The prompt ID is 10 letters or digits, and the version number (1 to 5 digits) is required. This key is optional. If you don't specify it, the default RAG prompt template is used. Requires <code>RAG_KNOWLEDGE_BASE_ARN</code>.</p> </li> <li> <p> <code>RAG_KNOWLEDGE_BASE_LAST_MODIFIED_TIME</code> - When the knowledge base's settings or synced content last changed, as an RFC 3339 timestamp in UTC that ends in <code>Z</code>, such as <code>2026-11-20T18:30:00Z</code>. A fractional second can have 1 to 9 digits, without trailing zeros. Optional. Requires <code>RAG_KNOWLEDGE_BASE_ARN</code>.</p> </li> <li> <p> <code>PROMPT_TEMPLATE_ARN</code> - The ARN of the candidate's prompt template, from 20 to 2048 characters. This is the same as <code>PromptTemplateArn</code>. If you specify both, they must have the same value.</p> </li> </ul> <p>You must specify <code>RAG_KNOWLEDGE_BASE_ARN</code> and <code>RAG_NUMBER_OF_RESULTS</code> together. Each key can appear only once. Dimension values can't contain whitespace, control characters, format characters, or the <code>|</code> character.</p>"
@@ -34959,7 +35027,7 @@
       "members":{
         "Arn":{
           "shape":"LeaderboardArn",
-          "documentation":"<p>The ARN of the leaderboard.</p>"
+          "documentation":"<p>The Amazon Resource Name (ARN) of the leaderboard.</p>"
         },
         "Name":{
           "shape":"LeaderboardName",
@@ -34967,14 +35035,14 @@
         },
         "CreationTime":{
           "shape":"Timestamp",
-          "documentation":"<p>When the leaderboard was created.</p>"
+          "documentation":"<p>The time when the leaderboard was created.</p>"
         },
         "LastModifiedTime":{
           "shape":"Timestamp",
-          "documentation":"<p>When the leaderboard was last modified.</p>"
+          "documentation":"<p>The time when the leaderboard was last modified.</p>"
         }
       },
-      "documentation":"<p>A leaderboard in a ListLeaderboards response.</p>"
+      "documentation":"<p>A leaderboard in a <code>ListLeaderboards</code> response.</p>"
     },
     "LeaderboardSummaryList":{
       "type":"list",
@@ -43945,6 +44013,24 @@
       "min":0,
       "pattern":"[a-zA-Z0-9\\-]+"
     },
+    "NcclMetricLevel":{
+      "type":"string",
+      "enum":[
+        "DISABLED",
+        "ENABLED"
+      ]
+    },
+    "NcclMetrics":{
+      "type":"structure",
+      "required":["MetricLevel"],
+      "members":{
+        "MetricLevel":{
+          "shape":"NcclMetricLevel",
+          "documentation":"<p>Whether to collect NCCL metrics. Valid values:</p> <ul> <li> <p> <code>DISABLED</code>: Don't collect NCCL metrics.</p> </li> <li> <p> <code>ENABLED</code>: Collect NCCL metrics.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The configuration for NVIDIA Collective Communications Library (NCCL) metrics, such as the duration and bus bandwidth of NCCL operations.</p> <p>For NCCL metrics, the training container must have NCCL 2.28 or later and glibc 2.34 or later. The training code must not set <code>NCCL_PROFILER_PLUGIN</code>. SageMaker can't check these requirements before the training job starts. If the container doesn't meet them, the training job runs without NCCL metrics.</p> <p>SageMaker rejects the configuration if the job's <code>Environment</code> sets any of the following variables, because only one NCCL profiler plugin can be active per process:</p> <ul> <li> <p> <code>NCCL_PROFILER_PLUGIN</code> </p> </li> <li> <p> <code>NCCL_INSPECTOR_ENABLE</code> </p> </li> <li> <p> <code>NCCL_INSPECTOR_PROM_DUMP</code> </p> </li> <li> <p> <code>NCCL_INSPECTOR_DUMP_THREAD_INTERVAL_MICROSECONDS</code> </p> </li> <li> <p> <code>NCCL_INSPECTOR_DUMP_DIR</code> </p> </li> </ul>"
+    },
     "NeoVpcConfig":{
       "type":"structure",
       "required":[
@@ -44029,6 +44115,24 @@
       "documentation":"<p>Networking options for a job, such as network traffic encryption between containers, whether to allow inbound and outbound network calls to and from containers, and the VPC subnets and security groups to use for VPC-enabled jobs.</p>"
     },
     "NetworkInterfaceId":{"type":"string"},
+    "NetworkMetricLevel":{
+      "type":"string",
+      "enum":[
+        "DISABLED",
+        "ENABLED"
+      ]
+    },
+    "NetworkMetrics":{
+      "type":"structure",
+      "required":["MetricLevel"],
+      "members":{
+        "MetricLevel":{
+          "shape":"NetworkMetricLevel",
+          "documentation":"<p>Whether to collect EFA network metrics. Valid values:</p> <ul> <li> <p> <code>DISABLED</code>: Don't collect EFA network metrics.</p> </li> <li> <p> <code>ENABLED</code>: Collect EFA network metrics.</p> </li> </ul>"
+        }
+      },
+      "documentation":"<p>The configuration for Elastic Fabric Adapter (EFA) network metrics.</p>"
+    },
     "NextToken":{
       "type":"string",
       "max":8192,
@@ -47775,7 +47879,7 @@
         },
         "StatusMessage":{
           "shape":"ProjectStatusMessage",
-          "documentation":"<p>Why creating the project failed. Set only when creation fails.</p>"
+          "documentation":"<p>The reason that the project failed to be created. SageMaker returns this only when project creation fails.</p>"
         }
       },
       "documentation":"<p>The configuration of a <code>STANDARD</code> project.</p>"

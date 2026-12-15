@@ -13,7 +13,8 @@
 """End-to-end tests for ``aws amplifygen3 domain`` (custom domains).
 
 Associates a throwaway custom domain with the shared DEPLOYED app, reads it
-back via ``get`` and ``list``, then removes it.
+back via ``get`` and ``list``, then removes it. ``domain edit`` is covered by
+its refusals of a domain that is not verified yet.
 
 ``domain add`` accepts an unowned domain, registering it in a pending
 (unverified) state -- confirmed by running this suite, not assumed. That is
@@ -38,6 +39,7 @@ import pytest
 from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
     IN_PROGRESS_RC,
+    PARAM_VALIDATION_ERROR_RC,
     SERVICE_CONFLICT_RC,
     SERVICE_NOT_FOUND_RC,
 )
@@ -247,7 +249,68 @@ class TestDomainLifecycle(unittest.TestCase):
         )
         self.assertEqual(p.rc, SERVICE_NOT_FOUND_RC, p.stderr)
 
-    # NOTE: `domain edit --redirect-to` is not covered -- the redirect
-    # target must be an ACTIVE (verified) domain, which needs real DNS
-    # control we don't have for throwaway domains. `--env` editing would
-    # need a second deployed environment.
+    def _routing(self):
+        return self._get_domain().get('Routing') or {}
+
+    def _edit(self, *flags):
+        return aws(
+            f'amplifygen3 domain edit {self.domain} --app {self.app} '
+            + ' '.join(flags),
+            env_vars=self.svc_env,
+        )
+
+    def test_edit_of_a_domain_still_being_created_is_refused(self):
+        # A freshly added, unverified domain cannot be re-pointed until it
+        # is ACTIVE, and the refusal leaves it as it was.
+        self._add_domain()
+        before = self._routing()
+
+        p = self._edit(f'-e {DEPLOYED_APP_ENV}')
+        self.assertEqual(p.rc, SERVICE_CONFLICT_RC, p.stderr)
+        self.assertIn('still being created', p.stderr)
+        self.assertEqual(self._routing(), before)
+
+    def test_edit_without_a_change_fails_in_ci(self):
+        # service_env sets CI=true, where edit cannot prompt for a change.
+        self._add_domain()
+        before = self._routing()
+
+        p = self._edit()
+        self.assertEqual(p.rc, PARAM_VALIDATION_ERROR_RC, p.stderr)
+        self.assertIn('requires at least one of', p.stderr)
+        self.assertEqual(self._routing(), before)
+
+    def test_edit_redirect_to_a_domain_not_in_the_app_is_refused(self):
+        self._add_domain()
+        before = self._routing()
+
+        p = self._edit(f'--redirect-to never-added-{self.domain}')
+        self.assertEqual(p.rc, SERVICE_NOT_FOUND_RC, p.stderr)
+        self.assertIn('is not a domain in app', p.stderr)
+        self.assertEqual(self._routing(), before)
+
+    def test_edit_redirect_to_a_domain_that_is_not_active_is_refused(self):
+        # A pending domain is no redirect target, itself included.
+        self._add_domain()
+        before = self._routing()
+
+        p = self._edit(f'--redirect-to {self.domain}')
+        self.assertEqual(p.rc, SERVICE_CONFLICT_RC, p.stderr)
+        self.assertIn('is not active', p.stderr)
+        self.assertEqual(self._routing(), before)
+
+    def test_edit_status_code_of_a_domain_that_does_not_redirect_is_refused(
+        self,
+    ):
+        self._add_domain()
+        before = self._routing()
+
+        p = self._edit('--status-code 302')
+        self.assertEqual(p.rc, SERVICE_CONFLICT_RC, p.stderr)
+        self.assertIn('does not redirect', p.stderr)
+        self.assertEqual(self._routing(), before)
+
+    # NOTE: a `domain edit` that succeeds is not covered: the service
+    # changes only an ACTIVE (verified) domain, and a redirect's target must
+    # be ACTIVE too. Both need real DNS control we don't have for throwaway
+    # domains.

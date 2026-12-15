@@ -1065,6 +1065,22 @@ class TestQuestionAndShownNames:
             'dev', {'credential_storage': 'daemon'}
         )
 
+    @pytest.mark.parametrize('stdout_tty', [True, False])
+    def test_a_note_goes_where_its_question_is_asked(
+        self, config_file, capsys, stdout_tty
+    ):
+        storage = self.real_question_storage(config_file)
+        with (
+            mock.patch(f'{ASK}.is_a_tty', return_value=stdout_tty),
+            mock.patch('awscli.compat.raw_input', return_value='y'),
+        ):
+            storage.print_with_question('Signs in with files.\n')
+            assert storage.confirm('Remove it? ')
+        out, err = capsys.readouterr()
+        asked, other = (out, err) if stdout_tty else (err, out)
+        assert asked == 'Signs in with files.\nRemove it? '
+        assert other == ''
+
     def test_stdout_a_terminal_asks_on_stdout(self, config_file, capsys):
         # A normal terminal: as aws login's other questions, on stdout.
         storage = self.real_question_storage(config_file)

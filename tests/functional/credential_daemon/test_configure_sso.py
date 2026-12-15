@@ -59,6 +59,7 @@ from tests.utils.credential_daemon.skips import (
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 SSO_UTILS = 'awscli.customizations.sso.utils'
+ASK_MODULE = 'awscli.customizations.credential_daemon.storage.ask'
 
 ARGS = Namespace(no_browser=False, use_device_code=False, redirect_port=None)
 GLOBALS = Namespace(
@@ -1042,19 +1043,25 @@ class TestForcedFilesReplace:
 
     @pytest.mark.parametrize('case', list(FORCED_FILES_NOTES))
     @pytest.mark.parametrize('profile', ['admin', None])
+    # With stdout redirected, the question is asked on stderr, so the note
+    # goes there too.
+    @pytest.mark.parametrize('stdout_tty', [True, False])
     def test_the_files_note_comes_before_the_question(
-        self, fake, aws_dir, browser, capsys, case, profile
+        self, fake, aws_dir, browser, capsys, case, profile, stdout_tty
     ):
         self.write(fake, aws_dir, case)
         order = []
 
         def ask(prompt):
-            order.extend([capsys.readouterr().out, prompt])
+            out, err = capsys.readouterr()
+            order.extend([out if stdout_tty else err, prompt])
+            assert 'with files' not in (err if stdout_tty else out)
             return True
 
-        _, rc, _, _, _ = configure_sso(
-            fake, ask=mock.Mock(side_effect=ask), profile=profile
-        )
+        with mock.patch(f'{ASK_MODULE}.is_a_tty', return_value=stdout_tty):
+            _, rc, _, _, _ = configure_sso(
+                fake, ask=mock.Mock(side_effect=ask), profile=profile
+            )
         assert rc == 0
         note = FORCED_FILES_NOTES[case]
         if profile is not None:

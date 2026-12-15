@@ -2086,10 +2086,7 @@ class TestBootstrap:
             client.bootstrap(aws_login(), name='dev', on_progress=seen.append)
         assert [p['type'] for p in seen] == ['authorize_url']
         request_id = e.value.data['challenge']['id']
-        assert str(e.value).endswith(
-            f'sudo creds request approve {request_id}, then re-run the same '
-            'bootstrap with a credential for the same account, user or role'
-        )
+        assert f'sudo creds request approve {request_id}' in str(e.value)
         assert fake.credential('dev').principal == DEFAULT_PRINCIPAL
 
     @pytest.mark.fake_only

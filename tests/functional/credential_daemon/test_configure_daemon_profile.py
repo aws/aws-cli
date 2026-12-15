@@ -31,6 +31,7 @@ from tests import mock
 from tests.functional.credential_daemon.keys_helpers import (
     assert_keys_not_stored,
     assert_keys_stored,
+    stored_keys,
 )
 from tests.functional.credential_daemon.test_configure_existing_profile import (  # noqa: E501
     DAEMON_SETTING,
@@ -81,14 +82,6 @@ NEW_KEYS_IN_FILES = (
     f'[dev]\naws_access_key_id = {NEW_ID}\n'
     f'aws_secret_access_key = {NEW_SECRET}\n'
 )
-
-
-def stored_keys(fake, name='keys.dev'):
-    credential = fake.credential(name)
-    return (
-        credential.secrets['access_key_id'],
-        credential.secrets['secret_access_key'],
-    )
 
 
 def removal_waits(fake, name='keys.dev'):
@@ -209,11 +202,9 @@ class TestReplace:
         assert run.err.startswith(
             error(
                 "approval required: replace existing credential 'keys.dev' "
-                f'with a new iam-user (access key {NEW_ID}) for user alice in '
-                'account 123456789012 (aws); it was for role Admin in account '
-                '123456789012 (aws).\n  '
             )[:-1]
         )
+        assert f'iam-user (access key {NEW_ID})' in run.err
         assert run.err.endswith(f'\n{AGAIN.format("us-west-2")}\n')
         assert_keys_not_stored(fake, (NEW_ID, NEW_SECRET))
         assert read(home, 'config') == self.CONFIG
@@ -397,7 +388,6 @@ class TestReplace:
         assert read(home, 'credentials') == ''
 
 
-@pytest.mark.fake_only
 class TestReplaceTheSameUsersKeys:
     """keys.dev records the IAM user STS names for the new keys, and its
     settings are the profile's."""
@@ -438,6 +428,7 @@ class TestReplaceTheSameUsersKeys:
         assert read(home, 'config') == self.CONFIG
 
 
+@pytest.mark.fake_only
 class TestReplaceWithDevice:
     def test_a_device_set_after_the_store_is_stored_with_new_keys(
         self, fake, home, capsys

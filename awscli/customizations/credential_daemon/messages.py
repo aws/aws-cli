@@ -315,7 +315,8 @@ def profile_subject(profile_name):
 
 
 def copy_left_on_unsupported_platform(subject, where, name):
-    """The text of ``notices.warn_copy_left_on_unsupported_platform``."""
+    """The warning that ``subject`` moved to ``where`` but its copy,
+    credential ``name``, can't be cleared on this platform."""
     return (
         f'warning: {strip_control_characters(subject)} moved to {where}. '
         f'Its copy in the {CREDENTIAL_DAEMON} '
@@ -326,7 +327,8 @@ def copy_left_on_unsupported_platform(subject, where, name):
 
 
 def copy_left_uninstalled(socket_path, name, what="this profile's credential"):
-    """The text of ``notices.note_copy_left_uninstalled``."""
+    """The note that the copy of ``what``, credential ``name``, wasn't
+    cleared because nothing is at ``socket_path``."""
     shown = strip_control_characters(socket_path or SHOWN_HOME_SOCKET)
     return (
         f'Note: no {CREDENTIAL_DAEMON} is running at {shown}, so its old '

@@ -7,8 +7,6 @@ import sys
 
 from awscli.customizations.credential_daemon.messages import (
     PREVIEW_NOTICE,
-    copy_left_on_unsupported_platform,
-    copy_left_uninstalled,
     ignored_next_to_daemon_warning,
     sso_session_live_warning,
     unsupported_platform_warning,
@@ -36,33 +34,6 @@ def print_preview_notice():
     asks nothing and stores in files as before, so it says nothing new.
     """
     print_notice(f'{PREVIEW_NOTICE}\n')
-
-
-def warn_copy_left_on_unsupported_platform(subject, where, name):
-    """Warn that ``subject``, such as ``profile 'ci'``, moved to ``where``,
-    but its copy in the credential daemon, credential ``name``, can't be
-    cleared because the credential daemon doesn't run on this platform. A
-    warning, not an error, as in ``warn_unsupported_platform``: running the
-    command again can never help."""
-    print_notice(
-        f'{copy_left_on_unsupported_platform(subject, where, name)}\n'
-    )
-
-
-def note_copy_left_uninstalled(
-    socket_path, name, what="this profile's credential"
-):
-    """Say that the copy of ``what``, credential ``name``, wasn't cleared
-    on a move back to files, because nothing is at ``socket_path``. A
-    note, not an error: there's nothing here to clear it with.
-
-    The credential daemon may run elsewhere, such as on the host of a
-    container that mounts ``~/.aws``. The move back already took
-    credential_daemon out of that shared config, so a command run there
-    for this profile wouldn't reach the copy. The note names the
-    credential instead.
-    """
-    print_notice(f'{copy_left_uninstalled(socket_path, name, what)}\n')
 
 
 def warn_if_sso_session_live(name, result):

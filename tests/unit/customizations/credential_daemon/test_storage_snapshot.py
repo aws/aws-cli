@@ -51,6 +51,17 @@ def test_each_file_keeps_its_own_keys(files):
     assert snapshot.credentials['dev'] == {'credential_daemon': 'keys.dev'}
 
 
+def test_the_credentials_file_wins_in_the_merged_view(files):
+    snapshot = files(
+        '[profile dev]\nregion = us-west-2\ncredential_daemon = login.dev\n',
+        '[dev]\ncredential_daemon = keys.dev\n[ci]\nregion = x\n',
+    )
+    assert snapshot.loaded['profiles'] == {
+        'dev': {'region': 'us-west-2', 'credential_daemon': 'keys.dev'},
+        'ci': {'region': 'x'},
+    }
+
+
 def test_locate_lists_every_header_botocore_reads_in_order(files):
     snapshot = files('[profile "dev"]\na = 1\n[profile dev]\nb = 2\n')
     assert snapshot.locate(SectionKind.PROFILE, 'dev') == [

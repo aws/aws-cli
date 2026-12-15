@@ -806,7 +806,7 @@ class TestSocketChecks:
         ) as open_:
             cli_session(profile='dev').get_credentials()
         assert [c.kwargs for c in open_.call_args_list] == [
-            {'checks': SocketChecks.PEER}
+            {'checks': SocketChecks.PEER, 'accept_unsigned_build': None}
         ]
 
     @pytest.mark.fake_only
@@ -845,7 +845,7 @@ class TestSocketChecks:
         ):
             CredentialDaemonClient(socket_path=fake.socket_path).probe()
         assert [c.kwargs for c in open_.call_args_list] == [
-            {'checks': SocketChecks.FULL}
+            {'checks': SocketChecks.FULL, 'accept_unsigned_build': None}
         ]
         check.assert_called_once()
 

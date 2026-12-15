@@ -98,6 +98,11 @@
             ],
             "help": "<p>The formatting style for error output. By default, errors are displayed in enhanced format.</p>"
         },
+        "trust-unsigned-credential-daemon-build": {
+            "action": "store_true",
+            "dest": "trust_unsigned_credential_daemon_build",
+            "help": "<p>Lets a command that sends the credential daemon a secret or starts a sign-in use an unsigned build of the credential daemon on macOS, such as one built from source and installed with sudo, at its system socket. The socket and its folder are still checked, and the process serving it must run as root or the credential daemon's own system account. At any other socket, such a command is refused. Commands that only read credentials don't need it, and on other platforms it has no effect.</p>"
+        },
         "help": {
             "action": "store_true",
             "help": "<p>Display help for the command/subcommand.</p>"

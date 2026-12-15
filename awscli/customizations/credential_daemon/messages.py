@@ -25,6 +25,10 @@ from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
 )
+from botocore.credential_daemon.transport import (
+    UNSIGNED_BUILD_ONLY_AT_SYSTEM_SOCKET,
+)
+from botocore.credential_daemon.trust import MACOS_OWN_SOCKET_PATH
 from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
@@ -35,6 +39,9 @@ from botocore.exceptions import (
 )
 
 from awscli.compat import compat_shell_quote
+from awscli.customizations.credential_daemon.platform import (
+    install_supported,
+)
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
@@ -76,6 +83,56 @@ NO_SOCKET_HINT = f'To use the credential daemon, {NOT_RUNNING_REMEDY}.'
 # What to do when the process serving the socket isn't the signed daemon
 # (macOS).
 SIGNED_RELEASE_HINT = f'Install the signed release with "{INSTALL_COMMAND}".'
+ACCEPT_UNSIGNED_BUILD_OPTION = '--trust-unsigned-credential-daemon-build'
+_UNSIGNED_AT_SYSTEM_SOCKET = (
+    f'The credential daemon at {MACOS_OWN_SOCKET_PATH} isn\'t the signed '
+    'release.'
+)
+_INSTALL_SIGNED_RELEASE = (
+    f" To install the signed release, run '{INSTALL_COMMAND}'."
+)
+_USE_UNSIGNED_ANYWAY = (
+    ' To use this unsigned build anyway, run the command again with '
+    f'{ACCEPT_UNSIGNED_BUILD_OPTION}.'
+)
+UNSIGNED_BUILD_ELSEWHERE_START = (
+    f'{ACCEPT_UNSIGNED_BUILD_OPTION} only applies to the credential daemon '
+    f'at {MACOS_OWN_SOCKET_PATH}.'
+)
+_RUN_WITHOUT_THE_OPTION = (
+    f' To use this one, run the command again without '
+    f'{ACCEPT_UNSIGNED_BUILD_OPTION}.'
+)
+_UNSIGNED_BUILD_WARNING_START = (
+    f'warning: the credential daemon at {MACOS_OWN_SOCKET_PATH} is an '
+    "unsigned build; its code signature isn't checked."
+)
+_EVERYDAY_INSTALL = (
+    f" For everyday use, install the signed release with '{INSTALL_COMMAND}'."
+)
+
+
+def _install_advice(advice):
+    # Left out where install has no release (an Intel Mac).
+    return advice if install_supported() else ''
+
+
+def unsigned_system_daemon_message():
+    """What to do about an unsigned build at the macOS system socket."""
+    return (
+        f'{_UNSIGNED_AT_SYSTEM_SOCKET}'
+        f'{_install_advice(_INSTALL_SIGNED_RELEASE)}{_USE_UNSIGNED_ANYWAY}'
+    )
+
+
+def unsigned_build_warning_text():
+    """The warning for a command that used an unsigned build."""
+    return (
+        f'{_UNSIGNED_BUILD_WARNING_START}'
+        f'{_install_advice(_EVERYDAY_INSTALL)}\n'
+    )
+
+
 # credential_storage = daemon would refuse the next sign-in too, so it's named.
 USE_FILES_HERE_HINT = (
     'To use it on this machine, use files for it: remove '
@@ -122,6 +179,19 @@ def with_cli_advice(error):
         return _rebuilt(error, str(error), hint=uninstalled_link_hint())
     if situation == SocketSituation.UNSIGNED_DAEMON:
         return _rebuilt(error, f'{error} {SIGNED_RELEASE_HINT}')
+    if situation == SocketSituation.UNSIGNED_SYSTEM_DAEMON:
+        return _rebuilt(error, unsigned_system_daemon_message())
+    if situation == SocketSituation.UNSIGNED_BUILD_ELSEWHERE:
+        message = str(error)
+        if not message.startswith(UNSIGNED_BUILD_ONLY_AT_SYSTEM_SOCKET):
+            return error
+        rest = message.removeprefix(UNSIGNED_BUILD_ONLY_AT_SYSTEM_SOCKET)
+        # The situation stays, so the storage question refuses too.
+        return _rebuilt(
+            error,
+            f'{UNSIGNED_BUILD_ELSEWHERE_START}{rest}{_RUN_WITHOUT_THE_OPTION}',
+            situation=situation,
+        )
     return error
 
 

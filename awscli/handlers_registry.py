@@ -910,6 +910,10 @@ PLUGIN_REGISTRY = {
             'register_init_binary_formatter',
         ),
         ('awscli.clidriver', 'register_no_pager_handler'),
+        (
+            'awscli.customizations.credential_daemon.unsigned_build',
+            'register_unsigned_build_option',
+        ),
         ('awscli.customizations.assumerole', 'register_assume_role_provider'),
         ('awscli.customizations.timestampformat', 'register_timestamp_format'),
         ('awscli.customizations.history', 'register_history_mode'),
@@ -918,6 +922,10 @@ PLUGIN_REGISTRY = {
     'top-level-args-parsed': [
         ('awscli.customizations.globalargs', 'register_parse_global_args'),
         ('awscli.customizations.cloudfront', 'register'),
+        (
+            'awscli.customizations.credential_daemon.unsigned_build',
+            'register_alias_unsigned_build_option',
+        ),
     ],
 }
 

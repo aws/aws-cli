@@ -10,6 +10,7 @@ from enum import Enum
 
 from botocore.credential_daemon.discovery import (
     HomeSocketPath,
+    SocketSituation,
     default_socket_path,
     socket_override,
 )
@@ -26,6 +27,10 @@ from awscli.customizations.credential_daemon.client import (
 from awscli.customizations.credential_daemon.sockets import (
     socket_discovery_notes,
 )
+from awscli.customizations.credential_daemon.unsigned_build import (
+    unsigned_build_warning,
+)
+from awscli.customizations.exceptions import ConfigurationError
 
 LOG = logging.getLogger('awscli.customizations.credential_daemon.storage')
 
@@ -124,7 +129,8 @@ class Availability:
 class DaemonAvailability:
     """Whether the credential daemon can be used now, asked once per command."""
 
-    def __init__(self, client=None):
+    def __init__(self, session, client=None):
+        self._session = session
         self._client = client
         self._available = None
         # Why the last check failed, and the socket it dialed.
@@ -141,8 +147,17 @@ class DaemonAvailability:
         if self._available is None:
             client = self._client
             if client is None:
-                client = CredentialDaemonClient()
+                client = CredentialDaemonClient(
+                    accept_unsigned_build=unsigned_build_warning(self._session)
+                )
             error = unavailable_error(client)
+            if (
+                getattr(error, 'situation', None)
+                is SocketSituation.UNSIGNED_BUILD_ELSEWHERE
+            ):
+                # The option, not the socket, is wrong: refuse, as every
+                # other call that sends a secret does.
+                raise ConfigurationError(str(error)) from error
             self._available = error is None
             if error is not None:
                 self._unavailable = (

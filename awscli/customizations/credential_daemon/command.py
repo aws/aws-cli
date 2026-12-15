@@ -298,7 +298,7 @@ class CredentialDaemonCommandSupport:
             ]
         except CredentialDaemonError as e:
             # For example, aws logout --all with a stopped daemon and no
-            # profile with credential_daemon warns and exits 0.
+            # profile that uses it warns and exits 0.
             if profiles_using():
                 self.report_uncleared(label, e, "weren't", command)
                 return SweepResult(False, 0, [])

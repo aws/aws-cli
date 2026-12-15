@@ -18,6 +18,9 @@ from botocore.credential_daemon.text import strip_control_characters
 from awscli.customizations.credential_daemon.notices import (
     warn_ignored_next_to_daemon,
 )
+from awscli.customizations.credential_daemon.storage.profiles import (
+    credential_daemon_name,
+)
 
 
 def is_credential_daemon_workaround(credential_process, profile_name):
@@ -110,10 +113,12 @@ def has_session(row):
 
 
 def profiles_using_credential_daemon(session, sso=False):
-    """The sorted profiles with ``credential_daemon``; SSO ones if ``sso``."""
+    """The sorted profiles whose ``credential_daemon`` tools read; SSO ones
+    if ``sso``."""
+    loaded = session.full_config
     return sorted(
         name
-        for name, profile in session.full_config.get('profiles', {}).items()
-        if CREDENTIAL_DAEMON_KEY in profile
+        for name, profile in loaded.get('profiles', {}).items()
+        if credential_daemon_name(name, loaded).name is not None
         and (not sso or is_sso_profile(profile))
     )

@@ -14,6 +14,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,7 @@ from awscli.botocore.loaders import create_loader
 from awscli.botocore.model import ServiceModel
 from awscli.botocore.validate import validate_parameters
 from awscli.customizations.amplifygen3 import _progress
+from awscli.customizations.amplifygen3 import framework as framework_mod
 from awscli.customizations.amplifygen3.api import SERVICE_NAME
 from awscli.customizations.amplifygen3.local import init as init_mod
 from awscli.customizations.amplifygen3.local import run as run_mod
@@ -34,6 +36,13 @@ from awscli.customizations.amplifygen3.config import (
     AmplifyConfigWriter,
     _strip_jsonc_comments,
     backend_request,
+    builds_with_adapter,
+)
+from awscli.customizations.amplifygen3.framework import (
+    adapter_install_commands,
+    detect_framework,
+    get_build_config,
+    pnpm_allow_builds_step,
 )
 from awscli.customizations.amplifygen3.local._output import (
     LocalCommandExit,
@@ -1386,6 +1395,495 @@ class TestInstallBackendClient(unittest.TestCase):
         payload = self._init(type='fullstack')
         self.run.assert_not_called()
         self.assertIn('npm not found', payload['warnings'][0])
+
+
+class TestInstallNextjsAdapter(unittest.TestCase):
+    """``init`` adds the Next.js adapter to a Next.js app's package.json as
+    a devDependency, with the command ``create`` offers and the install
+    ``create`` and ``deploy`` run (``framework.adapter_install_commands``,
+    ``framework.install_adapter_package``), so the app's lock file pins its
+    version. It does so only for a deploy block it generates this run: the
+    one it resolves for the app now, whatever build command that is."""
+
+    ADAPTER = '@aws-amplifygen3/adapter-nextjs'
+    # What a package manager records for a plain -D add: a caret range.
+    SPEC = '^1.1.0'
+    LOCKS = {
+        'npm': ('package-lock.json', '{}'),
+        'pnpm': ('pnpm-lock.yaml', ''),
+        'yarn': ('yarn.lock', '# yarn lockfile v1\n'),
+        'yarn-berry': ('yarn.lock', '__metadata:\n  version: 8\n'),
+        'bun': ('bun.lock', '{}'),
+    }
+
+    def setUp(self):
+        cwd = os.getcwd()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(os.chdir, cwd)
+        os.chdir(tmp.name)
+        which = patch.object(
+            init_mod.shutil, 'which', side_effect=lambda c: f'/bin/{c}'
+        )
+        self.which = which.start()
+        self.addCleanup(which.stop)
+        # Every install argv, in the order they ran: the client SDK's as
+        # init's own _run_install gets it (TestInstallBackendClient), the
+        # adapter's as framework's _run_resolved does.
+        self.installs = []
+        sdk = patch.object(init_mod, '_run_install', side_effect=self._sdk)
+        sdk.start()
+        self.addCleanup(sdk.stop)
+        # The adapter goes through the real install_adapter_package, down to
+        # the subprocess seam it runs each command through.
+        run = patch.object(
+            framework_mod, '_run_resolved', side_effect=self._add
+        )
+        self.run = run.start()
+        self.addCleanup(run.stop)
+        self.returncode = 0
+        self.manager_stderr = ''
+        probe = patch.object(
+            init_mod, '_unreachable_registry', return_value=None
+        )
+        self.probe = probe.start()
+        self.addCleanup(probe.stop)
+
+    def _sdk(self, argv, **kwargs):
+        self.installs.append(argv)
+        return subprocess.CompletedProcess(argv, 0, '', '')
+
+    def _add(self, argv, cwd, **kwargs):
+        """framework._run_resolved, as the package manager would answer it:
+        on success the adapter is in devDependencies at a caret range."""
+        if init_mod.shutil.which(argv[0]) is None:
+            # _run_resolved leaves a program it cannot find on PATH as it is,
+            # which subprocess.run then cannot start.
+            raise FileNotFoundError(2, 'No such file or directory', argv[0])
+        self.installs.append(argv)
+        if self.returncode == 0:
+            self._declare(cwd)
+        return subprocess.CompletedProcess(
+            argv, self.returncode, '', self.manager_stderr
+        )
+
+    def _declare(self, app_dir='.'):
+        path = os.path.join(app_dir, 'package.json')
+        with open(path) as f:
+            package = json.load(f)
+        package.setdefault('devDependencies', {})[self.ADAPTER] = self.SPEC
+        with open(path, 'w') as f:
+            json.dump(package, f)
+
+    def _next_app(self, manager='npm', adapter=None, field='devDependencies'):
+        package = {'name': 'web', 'dependencies': {'next': '16.5.1'}}
+        if adapter:
+            package.setdefault(field, {})[self.ADAPTER] = adapter
+        with open('package.json', 'w') as f:
+            json.dump(package, f)
+        if manager is not None:
+            name, text = self.LOCKS[manager]
+            with open(name, 'w') as f:
+                f.write(text)
+
+    def _empty_cwd(self):
+        for name in os.listdir('.'):
+            os.remove(name)
+        self.run.reset_mock()
+        self.installs.clear()
+
+    def _write_deploy(self, deploy):
+        with open('amplify.jsonc', 'w') as f:
+            json.dump({'name': 'demo', 'deploy': deploy}, f)
+
+    def _init(self, **kwargs):
+        """Run init; return its JSON success payload. What it wrote to
+        stderr is in ``self.stderr``."""
+        kwargs.setdefault('skip_install', False)
+        kwargs.setdefault('type', 'frontend-only')
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            init_mod.cmd_init(
+                Args(app='demo', **kwargs),
+                Output(json_mode=True, defer_warnings=True),
+            )
+        self.stderr = stderr.getvalue()
+        return json.loads(stdout.getvalue())
+
+    def _init_in_a_terminal(self, **kwargs):
+        """Run init in human mode; return what it printed."""
+        kwargs.setdefault('skip_install', False)
+        stdout = io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(io.StringIO()):
+            init_mod.cmd_init(
+                Args(app='demo', type='frontend-only', **kwargs),
+                Output(json_mode=False),
+            )
+        return stdout.getvalue()
+
+    def _deploy(self):
+        return AmplifyConfigWriter('amplify.jsonc').read()['deploy']
+
+    def _resolved_deploy(self):
+        """The deploy block ``framework.get_build_config`` resolves for the
+        app as it is now, whatever build command that is."""
+        framework, version = detect_framework('.')
+        return get_build_config(framework, version, '.', app_dir='.')
+
+    def _offered(self):
+        """The commands ``create`` offers for the app as it is now, as argvs."""
+        return [
+            shlex.split(command)
+            for command in adapter_install_commands('nextjs', '.', app_dir='.')
+        ]
+
+    def _dev_dependency(self):
+        with open('package.json') as f:
+            return json.load(f).get('devDependencies', {}).get(self.ADAPTER)
+
+    def _argvs(self):
+        """The adapter installs init ran."""
+        return [c[0][0] for c in self.run.call_args_list]
+
+    def _adapter_steps(self, payload):
+        return [s for s in payload.get('next_steps', []) if self.ADAPTER in s]
+
+    def _allow_builds(self):
+        """The pnpm step ``create`` prints, as init's JSON next step."""
+        return pnpm_allow_builds_step('nextjs', '.').rstrip('\n')
+
+    def test_each_package_manager_runs_the_command_create_offers(self):
+        expected = {
+            'npm': ['npm', 'install', '-D'],
+            'pnpm': ['pnpm', 'add', '-D'],
+            'yarn': ['yarn', 'add', '-D'],
+            'yarn-berry': ['yarn', 'add', '-D'],
+            'bun': ['bun', 'add', '-D'],
+            # No lock file: npm, as for the client SDK.
+            None: ['npm', 'install', '-D'],
+        }
+        for manager, add in expected.items():
+            with self.subTest(manager=manager):
+                self._empty_cwd()
+                self._next_app(manager)
+                deploy = self._resolved_deploy()
+                offered = self._offered()
+                payload = self._init()
+                self.assertEqual(self._argvs(), [add + [self.ADAPTER]])
+                self.assertEqual(self._argvs(), offered)
+                self.assertEqual(self.run.call_args[1]['cwd'], '.')
+                self.assertEqual(
+                    payload['data']['adapter'],
+                    f'installed {self.ADAPTER}@{self.SPEC}',
+                )
+                self.assertEqual(self._dev_dependency(), self.SPEC)
+                self.assertEqual(self._deploy(), deploy)
+
+    def test_the_progress_line_names_the_package(self):
+        # On stderr in JSON mode, whose stdout is the one JSON document, and
+        # on stdout in a terminal, as the client SDK's.
+        self._next_app('npm')
+        self._init()
+        self.assertIn(f'Installing {self.ADAPTER}...\n', self.stderr)
+        self._empty_cwd()
+        self._next_app('npm')
+        printed = self._init_in_a_terminal()
+        self.assertIn(f'Installing {self.ADAPTER}...\n', printed)
+
+    def test_fullstack_installs_the_client_sdk_then_the_adapter(self):
+        self._next_app('pnpm')
+        payload = self._init(type='fullstack')
+        self.assertEqual(
+            self.installs,
+            [
+                ['/bin/pnpm', 'add', *init_mod.BACKEND_CLIENT_PACKAGES],
+                ['pnpm', 'add', '-D', self.ADAPTER],
+            ],
+        )
+        self.assertTrue(payload['data']['client_sdk'].startswith('installed'))
+        self.assertEqual(
+            payload['data']['adapter'],
+            f'installed {self.ADAPTER}@{self.SPEC}',
+        )
+
+    def test_the_files_are_written_before_the_install_runs(self):
+        self._next_app('pnpm')
+        deploy = self._resolved_deploy()
+        seen = []
+
+        def add(argv, cwd, **kwargs):
+            seen.append(self._deploy())
+            return self._add(argv, cwd, **kwargs)
+
+        self.run.side_effect = add
+        self._init()
+        self.assertEqual(seen, [deploy])
+
+    def test_a_rerun_on_the_block_init_generated_installs(self):
+        self._next_app('npm')
+        deploy = self._resolved_deploy()
+        self._write_deploy(deploy)
+        payload = self._init()
+        self.assertEqual(self._deploy(), deploy)
+        self.assertEqual(
+            self._argvs(), [['npm', 'install', '-D', self.ADAPTER]]
+        )
+        self.assertEqual(
+            payload['data']['adapter'], f'installed {self.ADAPTER}@{self.SPEC}'
+        )
+
+    def test_skip_install_prints_the_step_and_leaves_package_json_alone(self):
+        self._next_app('npm')
+        with open('package.json', 'rb') as f:
+            before = f.read()
+        deploy = self._resolved_deploy()
+        payload = self._init(skip_install=True)
+        self.run.assert_not_called()
+        with open('package.json', 'rb') as f:
+            self.assertEqual(f.read(), before)
+        self.assertNotIn('adapter', payload['data'])
+        self.assertEqual(
+            self._adapter_steps(payload), [f'npm install -D {self.ADAPTER}']
+        )
+        self.assertEqual(self._deploy(), deploy)
+        printed = self._init_in_a_terminal(skip_install=True)
+        self.assertIn(
+            f'  Install the Next.js adapter:\n'
+            f'    npm install -D {self.ADAPTER}\n',
+            printed,
+        )
+
+    def test_skip_install_prints_nothing_for_a_declared_adapter(self):
+        self._next_app('npm', adapter=self.SPEC)
+        payload = self._init(skip_install=True)
+        self.run.assert_not_called()
+        self.assertNotIn('adapter', payload['data'])
+        self.assertEqual(self._adapter_steps(payload), [])
+
+    def test_a_declared_adapter_is_not_installed_again(self):
+        for field in ('dependencies', 'devDependencies'):
+            with self.subTest(field=field):
+                self._empty_cwd()
+                self._next_app('pnpm', adapter='1.0.2', field=field)
+                with open('package.json', 'rb') as f:
+                    before = f.read()
+                payload = self._init()
+                self.run.assert_not_called()
+                self.assertEqual(
+                    payload['data']['adapter'], 'already installed'
+                )
+                self.assertEqual(self._adapter_steps(payload), [])
+                with open('package.json', 'rb') as f:
+                    self.assertEqual(f.read(), before)
+
+    def test_an_install_whose_version_cannot_be_read_names_the_package(self):
+        # The package manager succeeded, but package.json does not show a
+        # version for the adapter afterwards: the status names the package
+        # alone rather than a version it cannot vouch for.
+        self._next_app('npm')
+        self.run.side_effect = lambda argv, **kwargs: (
+            subprocess.CompletedProcess(argv, 0, '', '')
+        )
+        payload = self._init()
+        self.assertEqual(
+            payload['data']['adapter'], f'installed {self.ADAPTER}'
+        )
+
+    def test_a_failed_install_names_the_command(self):
+        self._next_app('npm')
+        deploy = self._resolved_deploy()
+        self.returncode = 1
+        self.manager_stderr = 'npm error code E404\n'
+        payload = self._init()
+        manual = f'npm install -D {self.ADAPTER}'
+        self.assertTrue(payload['ok'])
+        self.assertEqual(payload['data']['adapter'], 'not installed')
+        self.assertEqual(
+            payload['warnings'],
+            [
+                'Failed to install the Next.js adapter; run it yourself: '
+                f'{manual}'
+            ],
+        )
+        # The package manager's own last line, which the framework passes on.
+        self.assertIn('npm error code E404\n', self.stderr)
+        self.assertEqual(self._adapter_steps(payload), [manual])
+        self.assertIsNone(self._dev_dependency())
+        self.assertEqual(self._deploy(), deploy)
+
+    def test_an_unreachable_registry_skips_the_install_with_the_command(self):
+        self._next_app('pnpm')
+        self.probe.return_value = 'https://registry.example/'
+        payload = self._init()
+        manual = f'pnpm add -D {self.ADAPTER}'
+        self.run.assert_not_called()
+        self.assertEqual(payload['data']['adapter'], 'not installed')
+        self.assertEqual(
+            payload['warnings'],
+            [
+                'Could not reach https://registry.example/ (offline?), so the '
+                f'Next.js adapter was not installed; run it yourself: {manual}'
+            ],
+        )
+        self.assertEqual(self._adapter_steps(payload), [manual])
+
+    def test_a_missing_package_manager_is_a_warning(self):
+        self._next_app('pnpm')
+        self.which.side_effect = lambda c: None
+        payload = self._init()
+        manual = f'pnpm add -D {self.ADAPTER}'
+        self.assertEqual(self.installs, [])
+        self.assertEqual(payload['data']['adapter'], 'not installed')
+        self.assertIn(f'Could not run {manual}', self.stderr)
+        self.assertEqual(
+            payload['warnings'],
+            [
+                'Failed to install the Next.js adapter; run it yourself: '
+                f'{manual}'
+            ],
+        )
+        self.assertEqual(self._adapter_steps(payload), [manual])
+
+    def test_an_app_that_is_not_nextjs_gets_no_adapter(self):
+        with open('package.json', 'w') as f:
+            json.dump({'dependencies': {'vite': '^8.0.0'}}, f)
+        open('pnpm-lock.yaml', 'w').close()
+        payload = self._init()
+        self.run.assert_not_called()
+        self.assertNotIn('adapter', payload['data'])
+        self.assertNotIn(self._allow_builds(), payload['next_steps'])
+
+    def test_a_static_next_export_gets_no_adapter(self):
+        # Its build writes the framework's own folder, not .amplify.
+        self._next_app('npm')
+        with open('next.config.js', 'w') as f:
+            f.write("module.exports = { output: 'export' }\n")
+        payload = self._init()
+        self.assertFalse(builds_with_adapter(self._deploy()))
+        self.run.assert_not_called()
+        self.assertNotIn('adapter', payload['data'])
+
+    def _assert_kept_with_no_adapter(self, kept):
+        for skip_install in (False, True):
+            with self.subTest(skip_install=skip_install):
+                self.run.reset_mock()
+                payload = self._init(skip_install=skip_install)
+                self.assertEqual(self._deploy(), kept)
+                self.run.assert_not_called()
+                self.assertNotIn('adapter', payload['data'])
+                self.assertEqual(self._adapter_steps(payload), [])
+                self.assertNotIn(self._allow_builds(), payload['next_steps'])
+                self.assertIsNone(self._dev_dependency())
+
+    def test_a_hand_edited_block_gets_no_adapter_and_no_step(self):
+        # The block is the user's, and is kept as it is. It still builds
+        # the adapter's .amplify folder, but init set none of it up this
+        # run, so it changes nothing for the app.
+        self._next_app('pnpm')
+        custom = {
+            'install': 'pnpm install --frozen-lockfile',
+            'build': 'pnpm run build:amplify',
+            'output_directory': '.amplify',
+        }
+        self._write_deploy(custom)
+        self._assert_kept_with_no_adapter(custom)
+
+    def test_a_kept_block_an_older_init_wrote_gets_no_adapter_and_no_step(
+        self,
+    ):
+        # An older init wrote the block framework.py resolved then. Here
+        # framework.py resolves another build since (a stand-in for a
+        # change to the Next.js build command), so the older block is not
+        # one this init generates: it is kept, as a hand edit is, and
+        # nothing changes for the app.
+        self._next_app('pnpm')
+        older = self._resolved_deploy()
+        self._write_deploy(older)
+        now = dict(older, build=f"{older['build']} --changed")
+        with patch.object(init_mod, 'get_build_config', return_value=now):
+            self._assert_kept_with_no_adapter(older)
+
+    def test_pnpm_apps_get_the_allow_builds_step_and_others_do_not(self):
+        for manager in self.LOCKS:
+            with self.subTest(manager=manager):
+                self._empty_cwd()
+                self._next_app(manager)
+                steps = self._init()['next_steps']
+                self.assertEqual(
+                    [s for s in steps if 'allowBuilds' in s],
+                    [self._allow_builds()] if manager == 'pnpm' else [],
+                )
+
+    def test_a_pnpm_app_gets_the_allow_builds_step_whatever_the_install(self):
+        cases = {
+            'installed': {},
+            'failed': {'returncode': 1},
+            'skipped': {'skip_install': True},
+            'already declared': {'adapter': self.SPEC},
+        }
+        for case, how in cases.items():
+            with self.subTest(case=case):
+                self._empty_cwd()
+                self._next_app('pnpm', adapter=how.get('adapter'))
+                self.returncode = how.get('returncode', 0)
+                payload = self._init(
+                    skip_install=how.get('skip_install', False)
+                )
+                self.assertEqual(
+                    payload['next_steps'][0], self._allow_builds()
+                )
+
+    def test_a_failed_pnpm_install_names_allow_builds_first(self):
+        # pnpm fails the install again until the build scripts are allowed,
+        # so that step comes before the command to run by hand.
+        self._next_app('pnpm')
+        self.returncode = 1
+        manual = f'pnpm add -D {self.ADAPTER}'
+        steps = self._init()['next_steps']
+        self.assertLess(steps.index(self._allow_builds()), steps.index(manual))
+        printed = self._init_in_a_terminal()
+        self.assertIn(pnpm_allow_builds_step('nextjs', '.'), printed)
+        self.assertLess(
+            printed.index('allowBuilds'),
+            printed.index('Failed to install the Next.js adapter'),
+        )
+        self.assertLess(printed.index('allowBuilds'), printed.index(manual))
+
+    def test_a_failed_install_that_wrote_package_json_says_so(self):
+        # pnpm 11+ adds the package to package.json, then fails the install
+        # on a blocked build script: the status says package.json lists it,
+        # and the command stays the step after the allowBuilds one.
+        self._next_app('pnpm')
+
+        def writes_then_fails(argv, cwd, **kwargs):
+            self._declare(cwd)
+            return subprocess.CompletedProcess(
+                argv, 1, '', 'ERR_PNPM_IGNORED_BUILDS esbuild@0.25.4'
+            )
+
+        self.run.side_effect = writes_then_fails
+        payload = self._init()
+        manual = f'pnpm add -D {self.ADAPTER}'
+        self.assertEqual(
+            payload['data']['adapter'], 'not installed (package.json lists it)'
+        )
+        self.assertEqual(self._dev_dependency(), self.SPEC)
+        self.assertIn('ERR_PNPM_IGNORED_BUILDS esbuild@0.25.4', self.stderr)
+        steps = payload['next_steps']
+        self.assertLess(steps.index(self._allow_builds()), steps.index(manual))
+
+    def test_help_says_what_init_does_with_the_adapter(self):
+        description = ' '.join(init_mod.LocalInitCommand.DESCRIPTION.split())
+        self.assertIn(self.ADAPTER, description)
+        self.assertIn('as a devDependency', description)
+        skip = next(
+            e['help_text']
+            for e in init_mod.LocalInitCommand.ARG_TABLE
+            if e['name'] == 'skip-install'
+        )
+        self.assertIn('Next.js adapter', ' '.join(skip.split()))
+        for text in (description, skip):
+            self.assertNotIn('exact', text)
 
 
 class TestUnreachableRegistry(unittest.TestCase):

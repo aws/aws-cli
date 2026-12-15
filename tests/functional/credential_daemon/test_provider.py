@@ -281,6 +281,7 @@ class TestPrecedence:
             'credential-daemon'
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('in_file', ['config', 'credentials'])
     def test_the_old_daemon_credential_key_is_ignored(
         self, fake, aws_dir, in_file
@@ -300,6 +301,7 @@ class TestPrecedence:
         assert credentials.access_key == 'AKIDFILE'
         assert fake.calls == []
 
+    @pytest.mark.fake_only
     def test_credential_daemon_in_the_credentials_file_is_used(
         self, fake, aws_dir
     ):

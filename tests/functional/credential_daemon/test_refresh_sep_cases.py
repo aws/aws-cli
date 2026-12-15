@@ -243,6 +243,7 @@ def _load_cases():
     return params
 
 
+@pytest.mark.fake_only
 @pytest.mark.parametrize('test_case,non_recoverable', _load_cases())
 def test_credential_refresh_lifecycle(
     test_case, non_recoverable, fake, monkeypatch

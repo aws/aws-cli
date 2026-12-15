@@ -21,6 +21,7 @@ from botocore.session import Session
 from dateutil.tz import tzutc
 
 from awscli.customizations.configure.exportcreds import (
+    BaseCredentialFormatter,
     BashEnvVarFormatter,
     BashNoExportEnvFormatter,
     ConfigureExportCredentialsCommand,
@@ -350,3 +351,36 @@ class TestConfigureExportCredentialsCommand(unittest.TestCase):
             'Maximum recursive credential process resolution reached',
             str(excinfo),
         )
+
+
+def test_formatters_write_to_stdout_by_default(capsys):
+    BashEnvVarFormatter().display_credentials(
+        Credentials('access_key', 'secret_key', None, None)
+    )
+    assert capsys.readouterr().out == (
+        'export AWS_ACCESS_KEY_ID=access_key\n'
+        'export AWS_SECRET_ACCESS_KEY=secret_key\n'
+    )
+
+
+def test_base_formatter_writes_nothing():
+    stream = io.StringIO()
+    BaseCredentialFormatter(stream).display_credentials(
+        Credentials('access_key', 'secret_key', None, None)
+    )
+    assert stream.getvalue() == ''
+
+
+def test_unset_profile_is_recorded_as_default_in_the_profile_chain():
+    session = mock.Mock(spec=Session)
+    session.emit_first_non_none_response.return_value = None
+    session.get_config_variable.return_value = None
+    session.get_credentials.return_value = StaticCredentials(
+        'access_key', 'secret_key'
+    )
+    env = {}
+    command = ConfigureExportCredentialsCommand(
+        session, io.StringIO(), io.StringIO(), env=env
+    )
+    command(args=[], parsed_globals=mock.Mock())
+    assert env['_AWS_CLI_PROFILE_CHAIN'] == 'default'

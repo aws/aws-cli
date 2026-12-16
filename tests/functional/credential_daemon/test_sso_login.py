@@ -3506,10 +3506,12 @@ class TestForcedFilesReplaceAnotherCredential:
         assert captured.err.endswith(kept)
 
     @pytest.mark.parametrize('case', list(FORCED_FILES))
+    @pytest.mark.parametrize('stdout_tty', [True, False])
     def test_the_files_note_comes_before_the_question(
-        self, fake, aws_dir, capsys, case
+        self, fake, aws_dir, capsys, case, stdout_tty
     ):
-        # The note prints first, and not again after the sign-in.
+        # The note prints first, on the question's stream (stderr when
+        # stdout is redirected), and not again after the sign-in.
         signer, _ = self.seed_case(fake, aws_dir, case)
         question, removed, note = (
             FORCED_FILES[case][3],
@@ -3519,13 +3521,14 @@ class TestForcedFilesReplaceAnotherCredential:
         order = []
 
         def ask(prompt):
-            order.extend([capsys.readouterr().out, prompt])
+            out, err = capsys.readouterr()
+            order.extend([out if stdout_tty else err, prompt])
+            assert 'with files' not in (err if stdout_tty else out)
             return True
 
-        # A terminal, so the note and question are on stdout.
         with (
             mock.patch(f'{LOGIN}.do_sso_login'),
-            mock.patch(f'{ASK_MODULE}.is_a_tty', return_value=True),
+            mock.patch(f'{ASK_MODULE}.is_a_tty', return_value=stdout_tty),
         ):
             session = Session(profile=signer)
             client = CredentialDaemonClient(

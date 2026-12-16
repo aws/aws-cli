@@ -790,8 +790,8 @@ class LinuxInstall:
         if os.path.lexists(service):
             problem = self._staging_problem()
         if problem is not None and self._earlier_install_kept():
-            # Only the reload is missing; a rollback would uninstall the
-            # working install. tmp stays: systemd's drop-in view is stale.
+            # A rollback would uninstall the working install. tmp stays:
+            # systemd's drop-in view is stale until a reload.
             report = self._earlier_install_report(tmp)
             self._kept_temp_dir_reported = True
         elif problem is not None:
@@ -834,7 +834,7 @@ class LinuxInstall:
         )
 
     def _earlier_install_report(self, tmp=None):
-        """What a failed reinstall left; with ``tmp``, kept until a reload."""
+        """What a failed reinstall left; with ``tmp``, how to check it."""
         lines = [
             f'The earlier install of {CREDENTIAL_DAEMON_PRODUCT} is still '
             f'there: its service runs /{_LINUX_STAGED_CREDENTIAL_DAEMON}.\n'
@@ -848,10 +848,13 @@ class LinuxInstall:
                     'Load the service and check that it runs nothing from '
                     'that folder:\n',
                     '  sudo systemctl daemon-reload\n',
-                    f'  systemctl show credsd.service | grep -F '
-                    f'{shlex.quote(tmp)}\n',
+                    # Match tmp's name alone, as _runs_from does.
+                    '  systemctl show credsd.service | grep -F '
+                    f'{shlex.quote(os.path.basename(tmp))}\n',
                     'If that prints nothing, remove the folder:\n',
                     f'  sudo rm -r {shlex.quote(tmp)}\n',
+                    'Otherwise, remove the service that runs from it:\n',
+                    f'  {sudo_command("uninstall")}\n',
                 ]
             )
         lines.append(f'To try again, run: {sudo_command("install")}\n')
@@ -1029,10 +1032,7 @@ class LinuxInstall:
         return states
 
     def _staging_problem(self, allow_reload_pending=False):
-        """Why credsd.service doesn't run the staged copy, or None.
-
-        With ``allow_reload_pending``, a pending reload alone isn't one.
-        """
+        """Why credsd.service doesn't run the staged copy, or None."""
         service = os.path.join(self.host.root, _LINUX_UNITS[0])
         # The file on disk too: systemd's view lags until a daemon-reload, so
         # a unit rewritten to run our copy could still show the staged one.

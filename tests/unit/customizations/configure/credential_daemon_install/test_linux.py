@@ -1298,9 +1298,12 @@ class TestLinuxInstallerFails:
             'Load the service and check that it runs nothing from that '
             'folder:\n'
             '  sudo systemctl daemon-reload\n'
-            f'  systemctl show credsd.service | grep -F {tmp}\n'
+            '  systemctl show credsd.service | grep -F '
+            f'{os.path.basename(tmp)}\n'
             'If that prints nothing, remove the folder:\n'
             f'  sudo rm -r {tmp}\n'
+            'Otherwise, remove the service that runs from it:\n'
+            '  sudo aws configure credential-daemon uninstall\n'
             'To try again, run: sudo aws configure credential-daemon install'
         )
 
@@ -1389,10 +1392,12 @@ class TestLinuxInstallerFails:
         # The unit systemd has loaded runs the staged copy, but nothing was
         # installed before the run, so there's no earlier install to keep.
         runner = lasting_runner(
-            tmp_path, FailsAfterWritingService, error=KeyboardInterrupt()
-        )
-        runner._service_properties = lambda root: (
-            shown_service(root) + 'NeedDaemonReload=yes\n'
+            tmp_path,
+            FailsAfterWritingService,
+            error=KeyboardInterrupt(),
+            service_properties=lambda root: (
+                shown_service(root) + 'NeedDaemonReload=yes\n'
+            ),
         )
         with pytest.raises(KeyboardInterrupt):
             install(

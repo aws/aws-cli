@@ -955,8 +955,12 @@ class LinuxInstall:
                 [
                     f'systemd hasn\'t loaded the current {service}. Kept on '
                     f'this machine: {tmp}\n',
-                    'Load the service, then remove the folder:\n',
+                    'Load the service and check that it runs nothing from '
+                    'that folder:\n',
                     '  sudo systemctl daemon-reload\n',
+                    f'  systemctl show credsd.service | grep -F '
+                    f'{shlex.quote(tmp)}\n',
+                    'If that prints nothing, remove the folder:\n',
                     f'  sudo rm -r {shlex.quote(tmp)}\n',
                 ]
             )

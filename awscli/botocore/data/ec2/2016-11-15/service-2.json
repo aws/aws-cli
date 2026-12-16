@@ -7406,6 +7406,16 @@
       "output":{"shape":"ModifyRouteServerResult"},
       "documentation":"<p>Modifies the configuration of an existing route server.</p> <p>Amazon VPC Route Server simplifies routing for traffic between workloads that are deployed within a VPC and its internet gateways. With this feature, VPC Route Server dynamically updates VPC and internet gateway route tables with your preferred IPv4 or IPv6 routes to achieve routing fault tolerance for those workloads. This enables you to automatically reroute traffic within a VPC, which increases the manageability of VPC routing and interoperability with third-party workloads.</p> <p>Route server supports the follow route table types:</p> <ul> <li> <p>VPC route tables not associated with subnets</p> </li> <li> <p>Subnet route tables</p> </li> <li> <p>Internet gateway route tables</p> </li> </ul> <p>Route server does not support route tables associated with virtual private gateways. To propagate routes into a transit gateway route table, use <a href=\"https://docs.aws.amazon.com/vpc/latest/tgw/tgw-connect.html\">Transit Gateway Connect</a>.</p> <p>For more information see <a href=\"https://docs.aws.amazon.com/vpc/latest/userguide/dynamic-routing-route-server.html\">Dynamic routing in your VPC with VPC Route Server</a> in the <i>Amazon VPC User Guide</i>.</p>"
     },
+    "ModifySecurityGroupAttribute":{
+      "name":"ModifySecurityGroupAttribute",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ModifySecurityGroupAttributeRequest"},
+      "output":{"shape":"ModifySecurityGroupAttributeResult"},
+      "documentation":"<p>Modifies an attribute of the specified security group. To modify the maximum number of inbound or outbound rules, specify <code>MaxRules</code>. If you don't specify an attribute, the request fails. Use <code>MaxRules</code> to set a limit for one security group that differs from your quota for inbound or outbound rules per security group. The value applies separately to IPv4 inbound, IPv4 outbound, IPv6 inbound, and IPv6 outbound rules.</p> <p>The update is asynchronous. The operation returns <code>maxRulesUpdate</code> with a status of <code>modify-in-progress</code>. To check the result, use <a>DescribeSecurityGroups</a>. The update fails if the security group has more rules than the new value, or if a network interface that uses the security group would exceed its quota for security group rules per network interface. If another update is in progress, the request fails with an <code>IncorrectState</code> error. To remove <code>MaxRules</code>, use <a>ResetSecurityGroupAttribute</a>.</p> <p>For more information about <code>MaxRules</code> and security group quotas, see <a href=\"https://docs.aws.amazon.com/vpc/latest/userguide/amazon-vpc-limits.html#vpc-limits-security-groups\">Amazon VPC quotas</a> in the <i>Amazon VPC User Guide</i>.</p>"
+    },
     "ModifySecurityGroupRules":{
       "name":"ModifySecurityGroupRules",
       "http":{
@@ -8273,6 +8283,16 @@
       },
       "input":{"shape":"ResetNetworkInterfaceAttributeRequest"},
       "documentation":"<p>Resets a network interface attribute. You can specify only one attribute at a time.</p>"
+    },
+    "ResetSecurityGroupAttribute":{
+      "name":"ResetSecurityGroupAttribute",
+      "http":{
+        "method":"POST",
+        "requestUri":"/"
+      },
+      "input":{"shape":"ResetSecurityGroupAttributeRequest"},
+      "output":{"shape":"ResetSecurityGroupAttributeResult"},
+      "documentation":"<p>Resets an attribute of the specified security group to its default value. To reset <code>MaxRules</code> and use your account-level quota for inbound or outbound rules per security group, specify <code>maxRules</code> for <code>Attribute</code>.</p> <p>The reset is asynchronous. To check the result, use <a>DescribeSecurityGroups</a>. The reset fails if the security group has more rules than that quota, or if a network interface that uses the security group would exceed one of its security group quotas. If another update is in progress, the request fails with an <code>IncorrectState</code> error.</p> <p>For more information about <code>MaxRules</code> and security group quotas, see <a href=\"https://docs.aws.amazon.com/vpc/latest/userguide/amazon-vpc-limits.html#vpc-limits-security-groups\">Amazon VPC quotas</a> in the <i>Amazon VPC User Guide</i>.</p>"
     },
     "ResetSnapshotAttribute":{
       "name":"ResetSnapshotAttribute",
@@ -21564,6 +21584,10 @@
           "documentation":"<p>The tags to assign to the security group.</p>",
           "locationName":"TagSpecification"
         },
+        "MaxRules":{
+          "shape":"BoxedInteger",
+          "documentation":"<p>The maximum number of inbound or outbound rules for the security group. Use this parameter to set a limit that differs from your quota for inbound or outbound rules per security group. The value applies separately to IPv4 inbound, IPv4 outbound, IPv6 inbound, and IPv6 outbound rules. The value must be at least 1 and can't exceed your quota for security group rules per network interface.</p>"
+        },
         "DryRun":{
           "shape":"Boolean",
           "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>UnauthorizedOperation</code>.</p>",
@@ -21588,6 +21612,11 @@
           "shape":"String",
           "documentation":"<p>The security group ARN.</p>",
           "locationName":"securityGroupArn"
+        },
+        "MaxRules":{
+          "shape":"BoxedInteger",
+          "documentation":"<p>The maximum number of inbound or outbound rules for the security group.</p>",
+          "locationName":"maxRules"
         }
       }
     },
@@ -61085,6 +61114,35 @@
       "max":100,
       "min":0
     },
+    "MaxRulesUpdate":{
+      "type":"structure",
+      "members":{
+        "Value":{
+          "shape":"Integer",
+          "documentation":"<p>The requested <code>MaxRules</code> value. This value isn't present if the update removes <code>MaxRules</code> from the security group, or if you set <code>MaxRules</code> when you created the security group.</p>",
+          "locationName":"value"
+        },
+        "Status":{
+          "shape":"MaxRulesUpdateStatusCode",
+          "documentation":"<p>The status of the update can be one of the following:</p> <ul> <li> <p> <code>modify-in-progress</code>: The update is in progress.</p> </li> <li> <p> <code>modify-complete</code>: The update succeeded.</p> </li> <li> <p> <code>modify-failed</code>: The update failed. For the reason, see <code>message</code>.</p> </li> </ul>",
+          "locationName":"status"
+        },
+        "Message":{
+          "shape":"String",
+          "documentation":"<p>The reason that the update failed. This value is present only if the status is <code>modify-failed</code>.</p>",
+          "locationName":"message"
+        }
+      },
+      "documentation":"<p>Describes the status and requested value of an update to the maximum number of inbound or outbound rules (<code>MaxRules</code>) for a security group.</p>"
+    },
+    "MaxRulesUpdateStatusCode":{
+      "type":"string",
+      "enum":[
+        "modify-in-progress",
+        "modify-complete",
+        "modify-failed"
+      ]
+    },
     "MaximumBandwidthInMbps":{"type":"integer"},
     "MaximumDaysSinceCreatedValue":{
       "type":"integer",
@@ -63718,6 +63776,39 @@
           "shape":"RouteServer",
           "documentation":"<p>Information about the modified route server.</p>",
           "locationName":"routeServer"
+        }
+      }
+    },
+    "ModifySecurityGroupAttributeRequest":{
+      "type":"structure",
+      "required":["GroupId"],
+      "members":{
+        "GroupId":{
+          "shape":"SecurityGroupId",
+          "documentation":"<p>The ID of the security group.</p>"
+        },
+        "MaxRules":{
+          "shape":"Integer",
+          "documentation":"<p>The maximum number of inbound or outbound rules for the security group. The value must be at least 1 and can't exceed your quota for security group rules per network interface. If the security group has a <code>MaxRules</code> value, the new value must differ from it.</p>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>UnauthorizedOperation</code>.</p>"
+        }
+      }
+    },
+    "ModifySecurityGroupAttributeResult":{
+      "type":"structure",
+      "members":{
+        "GroupId":{
+          "shape":"SecurityGroupId",
+          "documentation":"<p>The ID of the security group.</p>",
+          "locationName":"groupId"
+        },
+        "MaxRulesUpdate":{
+          "shape":"MaxRulesUpdate",
+          "documentation":"<p>The status and requested value of the update.</p>",
+          "locationName":"maxRulesUpdate"
         }
       }
     },
@@ -73045,6 +73136,42 @@
       },
       "documentation":"<p>Contains the parameters for ResetNetworkInterfaceAttribute.</p>"
     },
+    "ResetSecurityGroupAttributeRequest":{
+      "type":"structure",
+      "required":[
+        "GroupId",
+        "Attribute"
+      ],
+      "members":{
+        "GroupId":{
+          "shape":"SecurityGroupId",
+          "documentation":"<p>The ID of the security group.</p>"
+        },
+        "Attribute":{
+          "shape":"SecurityGroupAttributeName",
+          "documentation":"<p>The name of the attribute to reset. Specify <code>maxRules</code>.</p>"
+        },
+        "DryRun":{
+          "shape":"Boolean",
+          "documentation":"<p>Checks whether you have the required permissions for the action, without actually making the request, and provides an error response. If you have the required permissions, the error response is <code>DryRunOperation</code>. Otherwise, it is <code>UnauthorizedOperation</code>.</p>"
+        }
+      }
+    },
+    "ResetSecurityGroupAttributeResult":{
+      "type":"structure",
+      "members":{
+        "GroupId":{
+          "shape":"SecurityGroupId",
+          "documentation":"<p>The ID of the security group.</p>",
+          "locationName":"groupId"
+        },
+        "MaxRulesUpdate":{
+          "shape":"MaxRulesUpdate",
+          "documentation":"<p>The status of the update.</p>",
+          "locationName":"maxRulesUpdate"
+        }
+      }
+    },
     "ResetSnapshotAttributeRequest":{
       "type":"structure",
       "required":[
@@ -76943,6 +77070,16 @@
           "documentation":"<p>The ARN of the security group.</p>",
           "locationName":"securityGroupArn"
         },
+        "MaxRules":{
+          "shape":"Integer",
+          "documentation":"<p>The maximum number of inbound or outbound rules for the security group.</p>",
+          "locationName":"maxRules"
+        },
+        "MaxRulesUpdate":{
+          "shape":"MaxRulesUpdate",
+          "documentation":"<p>The status of the most recent update to <code>MaxRules</code> for the security group. This information is present while an update is in progress and for a limited time after it completes or fails. Setting <code>MaxRules</code> when you create a security group also counts as an update. To find the current value, check <code>maxRules</code>.</p>",
+          "locationName":"maxRulesUpdate"
+        },
         "OwnerId":{
           "shape":"String",
           "documentation":"<p>The Amazon Web Services account ID of the owner of the security group.</p>",
@@ -76965,6 +77102,10 @@
         }
       },
       "documentation":"<p>Describes a security group.</p>"
+    },
+    "SecurityGroupAttributeName":{
+      "type":"string",
+      "enum":["maxRules"]
     },
     "SecurityGroupForVpc":{
       "type":"structure",
@@ -76998,6 +77139,11 @@
           "shape":"String",
           "documentation":"<p>The VPC ID in which the security group was created.</p>",
           "locationName":"primaryVpcId"
+        },
+        "MaxRules":{
+          "shape":"Integer",
+          "documentation":"<p>The maximum number of inbound or outbound rules for the security group.</p>",
+          "locationName":"maxRules"
         }
       },
       "documentation":"<p>A security group that can be used by interfaces in the VPC.</p>"

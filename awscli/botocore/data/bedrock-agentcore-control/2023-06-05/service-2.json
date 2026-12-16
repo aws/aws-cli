@@ -8813,6 +8813,10 @@
           "shape":"OnBehalfOfTokenExchangeConfigType",
           "documentation":"<p>The configuration for on-behalf-of token exchange. This enables authentication flows that use RFC 8693 token exchange or RFC 7523 JWT authorization grants.</p>"
         },
+        "tokenRefreshConfig":{
+          "shape":"TokenRefreshConfigType",
+          "documentation":"<p>The configuration for access token refresh. This controls how long before an access token expires AgentCore Identity will attempt to obtain a new access token.</p>"
+        },
         "clientAuthenticationMethod":{
           "shape":"ClientAuthenticationMethodType",
           "documentation":"<p>The client authentication method to use when authenticating with the token endpoint.</p>"
@@ -8851,6 +8855,10 @@
         "onBehalfOfTokenExchangeConfig":{
           "shape":"OnBehalfOfTokenExchangeConfigType",
           "documentation":"<p>The configuration for on-behalf-of token exchange.</p>"
+        },
+        "tokenRefreshConfig":{
+          "shape":"TokenRefreshConfigType",
+          "documentation":"<p>The configuration for access token refresh. This controls how long before an access token expires AgentCore Identity will attempt to obtain a new access token.</p>"
         },
         "clientAuthenticationMethod":{
           "shape":"ClientAuthenticationMethodType",
@@ -21772,6 +21780,12 @@
       "documentation":"<p>Contains reflection configuration information for a memory strategy.</p>",
       "union":true
     },
+    "RefreshBeforeExpirySeconds":{
+      "type":"integer",
+      "box":true,
+      "max":3600,
+      "min":0
+    },
     "RegistryArn":{
       "type":"string",
       "pattern":"arn:aws(-[^:]+)?:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:registry/[a-zA-Z0-9]{12,16}"
@@ -24386,6 +24400,17 @@
         }
       },
       "documentation":"<p>Configuration for RFC 8693 token exchange.</p>"
+    },
+    "TokenRefreshConfigType":{
+      "type":"structure",
+      "required":["refreshBeforeExpirySeconds"],
+      "members":{
+        "refreshBeforeExpirySeconds":{
+          "shape":"RefreshBeforeExpirySeconds",
+          "documentation":"<p>The number of seconds before the access token expires at which AgentCore Identity attempts to obtain a new access token. When the remaining lifetime of a stored access token is at or below this value, AgentCore Identity no longer returns the stored access token from the token vault. Instead, AgentCore Identity will attempt to obtain a new access token. Valid values are 0 to 3600.</p>"
+        }
+      },
+      "documentation":"<p>Configuration for access token refresh.</p>"
     },
     "TokenVaultIdType":{
       "type":"string",

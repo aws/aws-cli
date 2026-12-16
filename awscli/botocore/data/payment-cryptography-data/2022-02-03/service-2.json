@@ -285,7 +285,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"InternalServerException"}
       ],
-      "documentation":"<p>Verifies pin-related data such as PIN and PIN Offset using algorithms including VISA PVV and IBM3624. For more information, see <a href=\"https://docs.aws.amazon.com/payment-cryptography/latest/userguide/verify-pin-data.html\">Verify PIN data</a> in the <i>Amazon Web Services Payment Cryptography User Guide</i>.</p> <p>A card holder PIN data is never transmitted in clear to or from Amazon Web Services Payment Cryptography. This operation uses a PIN Verification Key (PVK) for PIN or PIN Offset verification and a PIN Encryption Key (PEK) to decrypt the incoming <code>EncryptedPinBlock</code>.</p> <p>For information about valid keys for this operation, see <a href=\"https://docs.aws.amazon.com/payment-cryptography/latest/userguide/keys-validattributes.html\">Understanding key attributes</a> and <a href=\"https://docs.aws.amazon.com/payment-cryptography/latest/userguide/crypto-ops-validkeys-ops.html\">Key types for specific data operations</a> in the <i>Amazon Web Services Payment Cryptography User Guide</i>. </p> <p> <b>Cross-account use</b>: This operation supports cross-account use when the key has a resource-based policy that grants access. For more information, see <a href=\"https://docs.aws.amazon.com/payment-cryptography/latest/userguide/security_iam_resource-based-policies.html\">Resource-based policies</a>.</p> <p> <b>Related operations:</b> </p> <ul> <li> <p> <a>GeneratePinData</a> </p> </li> <li> <p> <a>TranslatePinData</a> </p> </li> </ul>"
+      "documentation":"<p>Verifies pin-related data such as PIN and PIN Offset using algorithms including VISA PVV, IBM3624, and stored PIN block comparison. For more information, see <a href=\"https://docs.aws.amazon.com/payment-cryptography/latest/userguide/verify-pin-data.html\">Verify PIN data</a> in the <i>Amazon Web Services Payment Cryptography User Guide</i>.</p> <p>A card holder PIN data is never transmitted in clear to or from Amazon Web Services Payment Cryptography. For VISA PVV and IBM3624 methods, this operation uses a PIN Verification Key (PVK) for PIN or PIN Offset verification and a PIN Encryption Key (PEK) to decrypt the incoming <code>EncryptedPinBlock</code>. For the stored PIN block comparison method, both keys are PIN Encryption Keys (PEKs), and Amazon Web Services Payment Cryptography compares the PIN in the incoming <code>EncryptedPinBlock</code> with the PIN in the stored encrypted PIN block.</p> <p>For information about valid keys for this operation, see <a href=\"https://docs.aws.amazon.com/payment-cryptography/latest/userguide/keys-validattributes.html\">Understanding key attributes</a> and <a href=\"https://docs.aws.amazon.com/payment-cryptography/latest/userguide/crypto-ops-validkeys-ops.html\">Key types for specific data operations</a> in the <i>Amazon Web Services Payment Cryptography User Guide</i>. </p> <p> <b>Cross-account use</b>: This operation supports cross-account use when the key has a resource-based policy that grants access. For more information, see <a href=\"https://docs.aws.amazon.com/payment-cryptography/latest/userguide/security_iam_resource-based-policies.html\">Resource-based policies</a>.</p> <p> <b>Related operations:</b> </p> <ul> <li> <p> <a>GeneratePinData</a> </p> </li> <li> <p> <a>TranslatePinData</a> </p> </li> </ul>"
     }
   },
   "shapes":{
@@ -1482,7 +1482,7 @@
         },
         "PrimaryAccountNumber":{
           "shape":"PrimaryAccountNumberType",
-          "documentation":"<p>The Primary Account Number (PAN), a unique identifier for a payment credit or debit card that associates the card with a specific account holder.</p>"
+          "documentation":"<p>The Primary Account Number (PAN), a unique identifier for a payment credit or debit card that associates the card with a specific account holder.</p> <p>For the PAN field of <code>ISO_FORMAT_0</code> and <code>ISO_FORMAT_3</code> PIN blocks, Amazon Web Services Payment Cryptography assumes that a PAN of exactly 12 digits does not include a check digit, and uses all 12 digits. <code>ISO_FORMAT_4</code> PIN blocks use the full PAN.</p>"
         },
         "PinBlockFormat":{
           "shape":"PinBlockFormatForPinData",
@@ -2238,6 +2238,10 @@
         "Ibm3624Pin":{
           "shape":"Ibm3624PinVerification",
           "documentation":"<p>Parameters that are required to generate or verify Ibm3624 PIN.</p>"
+        },
+        "StoredPinBlock":{
+          "shape":"StoredPinBlockVerification",
+          "documentation":"<p>Parameters that are required to verify a PIN by comparing two encrypted PIN blocks. To use this method, you must also specify a <code>PrimaryAccountNumber</code> of 12 to 19 digits.</p>"
         }
       },
       "documentation":"<p>Parameters that are required for PIN data verification.</p>",
@@ -2593,6 +2597,24 @@
       "max":2048,
       "min":2,
       "pattern":"(?:[0-9a-fA-F][0-9a-fA-F])+"
+    },
+    "StoredPinBlockVerification":{
+      "type":"structure",
+      "required":[
+        "EncryptedPinBlock",
+        "PinBlockFormat"
+      ],
+      "members":{
+        "EncryptedPinBlock":{
+          "shape":"EncryptedPinBlockType",
+          "documentation":"<p>The encrypted PIN block to compare against, encrypted under the key identified by <code>VerificationKeyIdentifier</code>.</p>"
+        },
+        "PinBlockFormat":{
+          "shape":"PinBlockFormatForPinData",
+          "documentation":"<p>The PIN block format of the stored encrypted PIN block. Must be <code>ISO_FORMAT_0</code>, <code>ISO_FORMAT_3</code>, or <code>ISO_FORMAT_4</code>. It can differ from the <code>PinBlockFormat</code> value specified in the <code>VerifyPinData</code> request.</p> <note> <p>If the PAN is 12 digits and you compare an <code>ISO_FORMAT_4</code> PIN block with an <code>ISO_FORMAT_0</code> or <code>ISO_FORMAT_3</code> PIN block, Amazon Web Services Payment Cryptography derives the <code>ISO_FORMAT_0</code> or <code>ISO_FORMAT_3</code> PAN digits from the full PAN as specified in ISO 9564-1. For this comparison, specify the 12-digit PAN, and build the <code>ISO_FORMAT_0</code> or <code>ISO_FORMAT_3</code> PIN block with a 0 followed by the first 11 digits of the PAN as its PAN field. To build it with <code>GeneratePinData</code>, specify that 12-digit value as the <code>PrimaryAccountNumber</code>. If the <code>ISO_FORMAT_0</code> or <code>ISO_FORMAT_3</code> PIN block was built from the 12-digit PAN as provided, the result is not reliable: the comparison usually fails with a PIN verification failure (<code>VerificationFailedException</code>), and for some PANs a PIN other than the one in the PIN block can verify. Do not compare such PIN blocks. This issue doesn't affect PANs of 13 to 19 digits.</p> </note>"
+        }
+      },
+      "documentation":"<p>Parameters that are required for verifying a PIN by comparing two encrypted PIN blocks. Both the <code>VerificationKeyIdentifier</code> and <code>EncryptionKeyIdentifier</code> must be PIN Encryption Keys (PEKs). Each PEK must match the format of the PIN block it encrypts: a TDES PEK for an <code>ISO_FORMAT_0</code> or <code>ISO_FORMAT_3</code> PIN block, and an AES PEK for an <code>ISO_FORMAT_4</code> PIN block. The incoming PIN block is in the request's <code>PinBlockFormat</code>, encrypted under the <code>EncryptionKeyIdentifier</code> key or, if you specify <code>EncryptionWrappedKey</code>, under the key that it provides. The stored PIN block is in the <code>PinBlockFormat</code> of this structure, encrypted under the <code>VerificationKeyIdentifier</code> key. You must also specify a <code>PrimaryAccountNumber</code> of 12 to 19 digits. You can't use DUKPT with this method.</p>"
     },
     "String":{"type":"string"},
     "SymmetricEncryptionAttributes":{
@@ -3083,11 +3105,11 @@
       "members":{
         "VerificationKeyIdentifier":{
           "shape":"KeyArnOrKeyAliasType",
-          "documentation":"<p>The <code>keyARN</code> of the PIN verification key.</p>"
+          "documentation":"<p>The <code>keyARN</code> of the PIN verification key. For VISA PVV and IBM3624 methods, this is a PIN Verification Key (PVK). For the stored PIN block comparison method (<code>StoredPinBlock</code>), this is a PIN Encryption Key (PEK) that corresponds to the stored encrypted PIN block.</p>"
         },
         "EncryptionKeyIdentifier":{
           "shape":"KeyArnOrKeyAliasType",
-          "documentation":"<p>The <code>keyARN</code> of the encryption key under which the PIN block data is encrypted. This key type can be PEK or BDK.</p>"
+          "documentation":"<p>The <code>keyARN</code> of the encryption key under which the PIN block data is encrypted. This key type can be PEK or BDK. For the <code>StoredPinBlock</code> verification method, the key under which the PIN block is encrypted must be a PEK.</p>"
         },
         "VerificationAttributes":{
           "shape":"PinVerificationAttributes",
@@ -3099,15 +3121,15 @@
         },
         "PrimaryAccountNumber":{
           "shape":"PrimaryAccountNumberType",
-          "documentation":"<p>The Primary Account Number (PAN), a unique identifier for a payment credit or debit card that associates the card with a specific account holder.</p>"
+          "documentation":"<p>The Primary Account Number (PAN), a unique identifier for a payment credit or debit card that associates the card with a specific account holder.</p> <p>For the PAN field of <code>ISO_FORMAT_0</code> and <code>ISO_FORMAT_3</code> PIN blocks, Amazon Web Services Payment Cryptography assumes that a PAN of exactly 12 digits does not include a check digit, and uses all 12 digits. <code>ISO_FORMAT_4</code> PIN blocks use the full PAN.</p> <p>To use the <code>StoredPinBlock</code> verification method, you must specify the PAN. Specify the card's full PAN, without truncating or padding it. If the PAN is 12 digits, see the <code>PinBlockFormat</code> member of <code>StoredPinBlockVerification</code> for how to build the PIN blocks.</p>"
         },
         "PinBlockFormat":{
           "shape":"PinBlockFormatForPinData",
-          "documentation":"<p>The PIN encoding format for pin data generation as specified in ISO 9564. Amazon Web Services Payment Cryptography supports <code>ISO_Format_0</code> and <code>ISO_Format_3</code>.</p> <p>The <code>ISO_Format_0</code> PIN block format is equivalent to the ANSI X9.8, VISA-1, and ECI-1 PIN block formats. It is similar to a VISA-4 PIN block format. It supports a PIN from 4 to 12 digits in length.</p> <p>The <code>ISO_Format_3</code> PIN block format is the same as <code>ISO_Format_0</code> except that the fill digits are random values from 10 to 15.</p>"
+          "documentation":"<p>The PIN encoding format for pin data generation as specified in ISO 9564. Amazon Web Services Payment Cryptography supports <code>ISO_FORMAT_0</code>, <code>ISO_FORMAT_3</code>, and <code>ISO_FORMAT_4</code>.</p> <p>The <code>ISO_FORMAT_0</code> PIN block format is equivalent to the ANSI X9.8, VISA-1, and ECI-1 PIN block formats. It is similar to a VISA-4 PIN block format. It supports a PIN from 4 to 12 digits in length.</p> <p>The <code>ISO_FORMAT_3</code> PIN block format is the same as <code>ISO_FORMAT_0</code> except that the fill digits are random values from 10 to 15.</p> <p>The <code>ISO_FORMAT_4</code> PIN block format is the AES PIN block format, so the key that encrypts it must be an AES key.</p> <p>For the <code>StoredPinBlock</code> verification method, this format can differ from the format of the stored PIN block.</p>"
         },
         "PinDataLength":{
           "shape":"IntegerRangeBetween4And12",
-          "documentation":"<p>The length of PIN being verified. This value can be from 4 to 12 digits. If you do not specify this parameter, the entire PIN length that is protected by the offset value is validated.</p> <important> <p>If you want to validate only a part of the PIN, use the <code>PinDataLength</code> parameter. For example, if <code>PinDataLength</code> is set to 4 but the actual PIN is 6 digits, only the rightmost 4 digits are validated and 2 digits are not checked. You might do this intentionally if the cardholder PIN is 6 digits but the incoming PIN is only 4 digits, such as when the incoming network or merchant only supports a 4-digit PIN.</p> </important>"
+          "documentation":"<p>The length of PIN being verified. This value can be from 4 to 12 digits. If you do not specify this parameter, the entire PIN length that is protected by the offset value is validated. The <code>StoredPinBlock</code> verification method doesn't use this parameter and always compares the whole PIN.</p> <important> <p>If you want to validate only a part of the PIN, use the <code>PinDataLength</code> parameter. For example, if <code>PinDataLength</code> is set to 4 but the actual PIN is 6 digits, only the rightmost 4 digits are validated and 2 digits are not checked. You might do this intentionally if the cardholder PIN is 6 digits but the incoming PIN is only 4 digits, such as when the incoming network or merchant only supports a 4-digit PIN.</p> </important>"
         },
         "DukptAttributes":{
           "shape":"DukptAttributes",

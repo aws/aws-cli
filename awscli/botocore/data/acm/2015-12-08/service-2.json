@@ -3142,7 +3142,7 @@
       "type":"string",
       "max":253,
       "min":1,
-      "pattern":"([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)*[a-z0-9]([a-z0-9-]*[a-z0-9])?"
+      "pattern":"((?!-)[a-z0-9-]{0,62}[a-z0-9]\\.)+(?!-)[a-z0-9-]{1,62}[a-z0-9]"
     },
     "DomainNameString":{
       "type":"string",
@@ -5475,7 +5475,10 @@
     },
     "PrevalidationType":{
       "type":"string",
-      "enum":["DNS_PREVALIDATION"]
+      "enum":[
+        "DNS_PREVALIDATION",
+        "DNS"
+      ]
     },
     "PrivateCaBoolean":{
       "type":"boolean",

@@ -1385,6 +1385,28 @@ class TestLinuxInstallerFails:
         assert err.endswith('/var/log/credsd.\n')
         assert 'The earlier install' not in err
 
+    def test_a_fresh_install_that_stops_before_reload_rolls_back(
+        self, pinned_key, tmp_path, capsys
+    ):
+        # The unit systemd has loaded runs the staged copy, but nothing was
+        # installed before the run, so there's no earlier install to keep.
+        runner = lasting_runner(
+            tmp_path, FailsAfterWritingService, error=KeyboardInterrupt()
+        )
+        runner._service_properties = lambda root: (
+            shown_service(root) + 'NeedDaemonReload=yes\n'
+        )
+        with pytest.raises(KeyboardInterrupt):
+            install(
+                http=linux_http(),
+                runner=runner,
+                temp_root=runner.temp_root,
+            )
+        assert runner.uninstaller_existed == [True]
+        err = capsys.readouterr().err
+        assert err.endswith('/var/log/credsd.\n')
+        assert 'The earlier install' not in err
+
     def test_a_failed_reinstall_over_an_unstaged_unit_is_partly_installed(
         self, pinned_key, tmp_path
     ):

@@ -998,7 +998,22 @@ class TestQuestionAndShownNames:
     """The question's gate, Ctrl-D, the default profile, and names in what
     the storage question prints."""
 
-    def test_asks_when_stdin_is_a_terminal(self, config_file):
+    @pytest.mark.parametrize(
+        'stdin,stdout,stderr,asks',
+        [
+            # Such as aws login | tee login.log: asked on stderr.
+            (True, False, True, True),
+            # Such as aws login 2> err.txt: asked on stdout.
+            (True, True, False, True),
+            # Such as aws login &> login.log: nobody sees the question.
+            (True, False, False, False),
+            # Such as cron: nobody can answer.
+            (False, True, True, False),
+        ],
+    )
+    def test_asks_when_a_person_can_see_and_answer(
+        self, config_file, stdin, stdout, stderr, asks
+    ):
         session = make_session({'dev': {}})
         session.get_config_variable.return_value = str(config_file)
         ask = mock.Mock(return_value=True)
@@ -1008,23 +1023,22 @@ class TestQuestionAndShownNames:
             environ={},
             ask=ask,
         )
-        # stdin not a terminal, such as cron: nobody can answer.
-        with mock.patch(f'{ASK}.is_stdin_a_tty', return_value=False):
+        with (
+            mock.patch(f'{ASK}.is_stdin_a_tty', return_value=stdin),
+            mock.patch(f'{ASK}.is_a_tty', return_value=stdout),
+            mock.patch(f'{ASK}.is_stderr_a_tty', return_value=stderr),
+        ):
             choice = choose(storage, 'dev')
+        assert ask.called is asks
+        if asks:
+            assert choice.source is DecisionSource.NEW_ANSWER
+            return
         assert (choice.storage, choice.source) == (
             CredentialLocation.FILE,
             DecisionSource.DEFAULT,
         )
-        ask.assert_not_called()
+        assert storage.values_for_write(choice) == WritePlan('dev', {})
         assert config_file.read_text() == ''
-        # stdout piped, such as aws login | tee login.log: asked, as aws
-        # login's other questions are.
-        with (
-            mock.patch(f'{ASK}.is_stdin_a_tty', return_value=True),
-            mock.patch(f'{ASK}.is_a_tty', return_value=False),
-        ):
-            assert choose(storage, 'dev').source is DecisionSource.NEW_ANSWER
-        ask.assert_called_once()
 
     def real_question_storage(self, config_file):
         """A ``CredentialStorage`` that asks with its own question, as for

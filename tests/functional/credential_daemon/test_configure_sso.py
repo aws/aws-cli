@@ -1775,22 +1775,36 @@ class TestListingFailures:
         assert fake.credential('sso.acme') is None
         assert read_config(aws_dir) == before
 
-    @pytest.mark.parametrize('stdin_tty', [True, False])
-    def test_only_stdin_decides_if_the_pair_can_be_typed(
-        self, fake, aws_dir, browser, stdin_tty
+    @pytest.mark.parametrize(
+        'stdin,stdout,stderr,typed',
+        [
+            # aws configure sso > out.txt: typed, as upstream prompts.
+            (True, False, True, True),
+            (True, True, False, True),
+            # aws configure sso &> out.txt: nobody sees the prompt.
+            (True, False, False, False),
+            # stdin not a terminal.
+            (False, True, True, False),
+        ],
+    )
+    def test_the_pair_is_typed_when_a_person_can_answer(
+        self, fake, aws_dir, browser, stdin, stdout, stderr, typed
     ):
-        # As upstream aws configure sso > out.txt prompts: stdout
-        # redirected still prompts when stdin is a terminal.
+        # The same terminal check as the storage question.
         write_config(aws_dir, ACME, 'credential_storage = daemon\n')
         fake.fail_listing('accounts', 'listing_refused')
         answers = {'SSO account ID': '111111111111', 'SSO role name': 'Dev'}
+        before = read_config(aws_dir)
         with (
-            mock.patch(f'{ASK_MODULE}.is_stdin_a_tty', return_value=stdin_tty),
-            mock.patch(f'{ASK_MODULE}.is_a_tty', return_value=False),
+            mock.patch(f'{ASK_MODULE}.is_stdin_a_tty', return_value=stdin),
+            mock.patch(f'{ASK_MODULE}.is_a_tty', return_value=stdout),
+            mock.patch(f'{ASK_MODULE}.is_stderr_a_tty', return_value=stderr),
         ):
-            if not stdin_tty:
+            if not typed:
                 with pytest.raises(ConfigurationError, match='no terminal'):
                     configure_sso(fake, tty=None, answers=answers)
+                assert fake.credential('sso.acme') is None
+                assert read_config(aws_dir) == before
                 return
             _, rc, _, prompter, _ = configure_sso(
                 fake, tty=None, answers=answers

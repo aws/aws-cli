@@ -1356,7 +1356,7 @@ class TestLinuxInstallerFails:
         assert capsys.readouterr().err.endswith(report + '\n')
 
     def test_a_reinstall_whose_loaded_unit_runs_our_copy_rolls_back(
-        self, pinned_key, tmp_path
+        self, pinned_key, tmp_path, capsys
     ):
         # The unit file on disk runs the staged copy, but the unit systemd
         # has loaded runs ours: that isn't the earlier install.
@@ -1380,7 +1380,10 @@ class TestLinuxInstallerFails:
                 runner=runner,
                 temp_root=runner.temp_root,
             )
-        assert [c for c in runner.commands if c[1:] == ['uninstall']] != []
+        assert runner.uninstaller_existed == [True]
+        err = capsys.readouterr().err
+        assert err.endswith('/var/log/credsd.\n')
+        assert 'The earlier install' not in err
 
     def test_a_failed_reinstall_over_an_unstaged_unit_is_partly_installed(
         self, pinned_key, tmp_path

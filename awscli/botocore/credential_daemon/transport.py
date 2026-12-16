@@ -17,6 +17,7 @@ from botocore.credential_daemon.discovery import (
     START_REMEDY,
     HomeSocketPath,
     NoSocketPath,
+    SocketSituation,
     _connect_failed_situation,
     _no_socket,
     check_home_socket,
@@ -29,13 +30,20 @@ from botocore.credential_daemon.text import (
     _seconds,
     strip_control_characters,
 )
-from botocore.credential_daemon.trust import check_peer, check_socket
+from botocore.credential_daemon.trust import (
+    MACOS_OWN_SOCKET_PATH,
+    check_peer,
+    check_socket,
+    shown_socket,
+    system_socket_paths,
+)
 from botocore.exceptions import (
     CredentialDaemonConnectionError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
     CredentialDaemonTimeoutError,
     CredentialDaemonUnsupportedPlatformError,
+    CredentialDaemonUntrustedSocketError,
 )
 
 # One logger name for the package, as before the split, so --debug
@@ -55,12 +63,20 @@ DEFAULT_TIMEOUT = 5
 
 _READ_SIZE = 64 * 1024
 
+# Why a connection that accepts an unsigned build refuses any socket but
+# the macOS system socket. A caller may replace this first sentence.
+UNSIGNED_BUILD_ONLY_AT_SYSTEM_SOCKET = (
+    'An unsigned build is accepted only at the credential daemon at '
+    f'{MACOS_OWN_SOCKET_PATH}.'
+)
+
 
 class SocketChecks(enum.Enum):
     """How much a connection checks before anything is sent on it.
 
     ``FULL``, for every call that sends a secret or starts a sign-in, runs
     every check, including the code signature check on macOS at every
+    socket; a caller may accept an unsigned build at the macOS system
     socket. ``PEER``, for the credential provider's credential/get, which
     sends only a credential's name, runs the socket's folder and owner
     checks and the peer uid check, but not the code signature check.
@@ -102,7 +118,20 @@ class _Connection:
         self._max_line_bytes = MAX_MESSAGE_BYTES
 
     @classmethod
-    def open(cls, path, timeout, checks=SocketChecks.FULL):
+    def open(
+        cls,
+        path,
+        timeout,
+        checks=SocketChecks.FULL,
+        accept_unsigned_build=None,
+    ):
+        """Connect to ``path`` and check it (``SocketChecks``).
+
+        ``accept_unsigned_build``, a function or None: given one, a ``FULL``
+        connection on macOS accepts an unsigned build at the system socket,
+        and calls it with no arguments. Every other check still runs, and
+        any other socket is refused before it's dialed.
+        """
         checks = SocketChecks(checks)
         if path is None or not hasattr(socket, 'AF_UNIX'):
             raise CredentialDaemonUnsupportedPlatformError(
@@ -138,6 +167,18 @@ class _Connection:
                     f'is too long.'
                 )
             )
+        signature = checks is SocketChecks.FULL and checks_code_signature()
+        at_system_socket = signature and path in system_socket_paths()
+        accept_unsigned = signature and accept_unsigned_build is not None
+        if accept_unsigned and not at_system_socket:
+            raise CredentialDaemonUntrustedSocketError(
+                error_msg=(
+                    f'{UNSIGNED_BUILD_ONLY_AT_SYSTEM_SOCKET} The daemon at '
+                    f'{shown_socket(requested, path)} must be the signed '
+                    'release.'
+                ),
+                situation=SocketSituation.UNSIGNED_BUILD_ELSEWHERE,
+            )
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         sock.settimeout(timeout)
         try:
@@ -166,32 +207,33 @@ class _Connection:
                     requested, via_home_socket
                 ),
             ) from e
-        # On macOS, FULL checks the code signature at every socket, the
-        # system socket too. For example, a source-built daemon installed as
-        # a system service (/private/var/run/credsd/credsd.sock) is refused,
-        # as an unsigned daemon at a per-user socket is. Why: the signed
-        # release doesn't install a system service, and the root-owned
-        # folder doesn't prove the peer. launchd reports uid 0 for a socket
-        # it makes for a user's own LaunchAgent too, and connecting through
-        # the checked folder (connectat) isn't available on macOS. Source-
-        # built system installs aren't supported for now. PEER never checks
-        # the signature.
-        #
         # The peer is checked right after connect, on this connection, not
         # after a system/health reply. While launchd still holds a socket
         # it's handing to the daemon, the peer is launchd and the
         # signature check fails; that refusal is kept (fail closed). Reading
         # the peer after a health reply would need several requests on one
         # connection.
-        signature = checks is SocketChecks.FULL and checks_code_signature()
+        unsigned = False
         try:
             check_peer(sock, path, owner, given=requested)
             if signature:
-                check_code_signature(sock, path, given=requested)
+                accepted = check_code_signature(
+                    sock,
+                    path,
+                    given=requested,
+                    system_socket=at_system_socket,
+                    accept_unsigned=accept_unsigned,
+                )
+                # True only: a test's mock check returns a Mock.
+                unsigned = accepted is True
+                if unsigned:
+                    accept_unsigned_build()
         except BaseException:
             sock.close()
             raise
         also = ', and its code signature' if signature else ''
+        if unsigned:
+            also = ', and accepted an unsigned build'
         logger.debug(
             'Checked %r: its folders, its owner and the user serving it%s.',
             path,

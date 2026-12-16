@@ -25,6 +25,9 @@ from awscli.customizations.credential_daemon.model import (
     LogoutResult,
 )
 from awscli.customizations.credential_daemon.names import CLI_TAGS
+from awscli.customizations.credential_daemon.unsigned_build import (
+    unsigned_build_warning,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +76,7 @@ class CredentialDaemonClient(_BaseCredentialDaemonClient):
         creator=CLIENT_NAME,
         connect_timeout=CONNECT_TIMEOUT,
         checks=SocketChecks.FULL,
+        accept_unsigned_build=None,
     ):
         super().__init__(
             socket_path=socket_path,
@@ -80,6 +84,7 @@ class CredentialDaemonClient(_BaseCredentialDaemonClient):
             timeout=timeout,
             connect_timeout=connect_timeout,
             checks=checks,
+            accept_unsigned_build=accept_unsigned_build,
         )
         self._creator = creator
 
@@ -269,11 +274,14 @@ class CredentialDaemonClient(_BaseCredentialDaemonClient):
             super().probe()
 
 
-def command_client():
-    """A client for one command run.
+def command_client(session):
+    """A client for one command run of ``session``.
 
     It keeps the socket its first call finds (``pin_socket``), so a command
     that lists and then changes credentials can't act on one daemon's rows
-    in another daemon.
+    in another daemon. It accepts an unsigned build as the command line
+    says (``unsigned_build_warning``).
     """
-    return CredentialDaemonClient(pin_socket=True)
+    return CredentialDaemonClient(
+        pin_socket=True, accept_unsigned_build=unsigned_build_warning(session)
+    )

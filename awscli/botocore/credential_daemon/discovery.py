@@ -59,6 +59,12 @@ class SocketSituation(str, enum.Enum):
     # The process serving the socket isn't the signed credential daemon
     # (macOS).
     UNSIGNED_DAEMON = 'unsigned_daemon'
+    # UNSIGNED_DAEMON at the macOS system socket, where a caller may
+    # accept an unsigned build.
+    UNSIGNED_SYSTEM_DAEMON = 'unsigned_system_daemon'
+    # A caller accepts an unsigned build, but the socket isn't the macOS
+    # system socket, so nothing was dialed.
+    UNSIGNED_BUILD_ELSEWHERE = 'unsigned_build_elsewhere'
 
 
 class HomeSocketPath(str):

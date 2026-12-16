@@ -931,7 +931,7 @@ class TestCredentialStorage:
         assert client.list_calls == 1
 
     def test_default_client_uses_the_call_timeout(self, config_file):
-        availability = DaemonAvailability()
+        availability = DaemonAvailability(botocore.session.Session())
         with (
             mock.patch(f'{PRESENCE}.CredentialDaemonClient') as client_class,
             # Where the credential daemon doesn't run, such as Windows, no
@@ -945,7 +945,7 @@ class TestCredentialStorage:
             )
             assert availability.available() is False
         # The client's default, DEFAULT_TIMEOUT.
-        client_class.assert_called_once_with()
+        client_class.assert_called_once_with(accept_unsigned_build=None)
         timeout = inspect.signature(CredentialDaemonClient).parameters[
             'timeout'
         ]

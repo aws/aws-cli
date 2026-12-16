@@ -304,8 +304,6 @@ def check_peer(sock, path, owner, given=None):
     # so only root passes here, not the caller or the socket's owner.
     # uid 0 doesn't prove it's the system daemon, though: launchd also
     # reports uid 0 for a socket it makes for a user's own LaunchAgent.
-    # For calls that send secrets or start sign-ins, the code signature
-    # check does that.
     if _system_socket_root_only() and path in system_socket_paths():
         if uid != 0:
             raise _untrusted(

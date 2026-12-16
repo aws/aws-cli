@@ -58,6 +58,7 @@ MODULES = [
     'awscli.customizations.credential_daemon.storage.profiles',
     'awscli.customizations.credential_daemon.storage.setting',
     'awscli.customizations.credential_daemon.storage.values',
+    'awscli.customizations.credential_daemon.unsigned_build',
     'awscli.customizations.gpg',
     'awscli.customizations.login.credential_daemon',
     'awscli.customizations.login.login',

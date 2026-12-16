@@ -120,7 +120,7 @@ class CredentialDaemonCommandSupport:
     def client(self):
         """The command's client, made on first use and shared by its calls."""
         if self._client is None:
-            self._client = command_client()
+            self._client = command_client(self._session)
         return self._client
 
     def profile_config(self, profile_name):

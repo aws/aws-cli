@@ -11,6 +11,7 @@ from enum import Enum
 
 from botocore.credential_daemon.discovery import (
     HomeSocketPath,
+    SocketSituation,
     default_socket_path,
     socket_override,
 )
@@ -27,6 +28,10 @@ from awscli.customizations.credential_daemon.client import (
 from awscli.customizations.credential_daemon.sockets import (
     socket_discovery_notes,
 )
+from awscli.customizations.credential_daemon.unsigned_build import (
+    unsigned_build_warning,
+)
+from awscli.customizations.exceptions import ConfigurationError
 
 # One logger name for the package, as before the split, so --debug
 # output is the same.
@@ -160,10 +165,13 @@ class DaemonAvailability:
     asked once, and what it said is kept.
 
     ``client`` is a ``CredentialDaemonClient`` to ask instead of the one
-    socket discovery finds (tests).
+    socket discovery finds (tests). Without it, the client accepts an
+    unsigned build as ``session``'s command line says, and the command
+    fails if that can't apply here.
     """
 
-    def __init__(self, client=None):
+    def __init__(self, session, client=None):
+        self._session = session
         self._client = client
         self._available = None
         # Why the last check failed, and the socket it dialed.
@@ -182,8 +190,17 @@ class DaemonAvailability:
             client = self._client
             if client is None:
                 # The call timeout every other command's call has.
-                client = CredentialDaemonClient()
+                client = CredentialDaemonClient(
+                    accept_unsigned_build=unsigned_build_warning(self._session)
+                )
             error = unavailable_error(client)
+            if (
+                getattr(error, 'situation', None)
+                is SocketSituation.UNSIGNED_BUILD_ELSEWHERE
+            ):
+                # The option, not the socket, is wrong: refuse, as every
+                # other call that sends a secret does.
+                raise ConfigurationError(str(error)) from error
             self._available = error is None
             if error is not None:
                 self._unavailable = (

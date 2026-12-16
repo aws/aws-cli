@@ -604,11 +604,8 @@ class LinuxInstall:
         self._rolling_back = False
         try:
             credential_daemon = self._download_linux(release, tmp)
-            # A reload still pending from an earlier run doesn't make a
-            # working install look new. For example, after a reinstall that
-            # stopped before its daemon-reload, running install again
-            # without reloading first keeps that install if this one fails
-            # too.
+            # A reload left pending by an earlier run doesn't make a working
+            # install look new.
             self._had_staged_install = self._runs_staged_copy(
                 allow_reload_pending=True
             )
@@ -793,16 +790,8 @@ class LinuxInstall:
         if os.path.lexists(service):
             problem = self._staging_problem()
         if problem is not None and self._earlier_install_kept():
-            # A reinstall over a working install that stopped after the
-            # installer rewrote credsd.service and before its
-            # daemon-reload: the unit file and the unit systemd has loaded
-            # both run the staged copy, so nothing runs ours, and a rollback
-            # would uninstall the install that worked. For example, with
-            # NeedDaemonReload=yes after a failed reload, the earlier
-            # install stays and the report says to reload. Our folder stays
-            # too, until after the reload: until then systemd's view of the
-            # drop-ins is the old one, so the CLI can't show nothing will
-            # run from it.
+            # Only the reload is missing; a rollback would uninstall the
+            # working install. tmp stays: systemd's drop-in view is stale.
             report = self._earlier_install_report(tmp)
             self._kept_temp_dir_reported = True
         elif problem is not None:

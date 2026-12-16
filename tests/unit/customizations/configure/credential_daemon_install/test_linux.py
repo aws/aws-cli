@@ -1299,8 +1299,11 @@ class TestLinuxInstallerFails:
             'its service runs /usr/local/libexec/credsd/credsd.\n'
             "systemd hasn't loaded the current "
             f'{units}/credsd.service. Kept on this machine: {tmp}\n'
-            'Load the service, then remove the folder:\n'
+            'Load the service and check that it runs nothing from that '
+            'folder:\n'
             '  sudo systemctl daemon-reload\n'
+            f'  systemctl show credsd.service | grep -F {tmp}\n'
+            'If that prints nothing, remove the folder:\n'
             f'  sudo rm -r {tmp}\n'
             'To try again, run: sudo aws configure credential-daemon install'
         )

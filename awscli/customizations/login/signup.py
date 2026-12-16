@@ -37,13 +37,9 @@ class SignupCommand(LoginCommand):
     def _check_ready_before_prompts(
         self, profile_name, redirect_port, sign_in_type
     ):
-        # Nothing to check: signup never uses the credential daemon. No
-        # decision either: _choose_storage doesn't read one.
-        return None
-
-    def _print_port_note(self, decision, redirect_port, sign_in_type):
-        # Signup always uses files, so no port keeps it from asking.
-        return None
+        # Signup never uses the credential daemon: nothing to check, no
+        # decision, and no port keeps it from asking.
+        return None, False
 
     def ensure_profile_does_not_have_existing_credentials(self, profile_name):
         # Signup always signs in with files and refuses only what aws login

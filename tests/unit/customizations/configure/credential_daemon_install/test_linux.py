@@ -42,12 +42,10 @@ from tests.unit.customizations.configure.credential_daemon_install.helpers impor
     install,
     install_cli,
     linux_http,
+    shown_service,
     uninstall,
     validsig,
     write,
-)
-from tests.unit.customizations.configure.credential_daemon_install.test_install_checks import (
-    shown_service,
 )
 
 # The developer preview notice, as printed on its own line.

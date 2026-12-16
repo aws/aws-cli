@@ -30,7 +30,6 @@ import uuid
 import pytest
 
 from awscli.customizations.amplifygen3.exit_codes import (
-    PARAM_VALIDATION_ERROR_RC,
     SERVICE_NOT_FOUND_RC,
 )
 from awscli.testutils import aws, unittest
@@ -274,14 +273,14 @@ class TestVarLifecycle(unittest.TestCase):
         self.assertEqual(listed[secret_key]['Value'], MASK_TOKEN)
         self.assertNotIn(secret_val, json.dumps(listed))
 
-    def test_reuploading_a_downloaded_secret_is_refused_by_key(self):
-        """Round-tripping a secret through a file fails, naming the key.
+    def test_reuploading_a_downloaded_secret_keeps_it(self):
+        """Round-tripping a secret through a file leaves it a secret.
 
-        The consequence of ``download`` being lossy: re-uploading its
-        ``KEY=`` lines would send empty values the service rejects generically.
-        ``upload`` pre-empts that locally and names the offending key
-        (``var/upload.py``) -- the name is the point, so it is
-        asserted rather than just the exit code.
+        ``download`` is lossy: it writes a secret as ``KEY=``. ``upload``
+        reads an empty value for a variable that is already a secret as
+        "keep the stored value", names the key, and sends nothing for it
+        (``var/upload.py``). Only the key's own line is re-uploaded, so
+        the shared environment's other variables are not rewritten.
         """
         key = _random_key()
         self.addCleanup(self._unset, key)
@@ -300,14 +299,23 @@ class TestVarLifecycle(unittest.TestCase):
                 env_vars=self.svc_env,
             )
             self.assertEqual(p.rc, 0, p.stderr)
+            with open(path) as f:
+                line = next(ln for ln in f if ln.startswith(f'{key}='))
+            self.assertEqual(line, f'{key}=\n')
+            reupload = os.path.join(tmp, 'reupload.env')
+            with open(reupload, 'w') as f:
+                f.write(line)
 
             p = aws(
-                f"amplifygen3 var upload {path} --secrets '' {self._base()}",
+                f"amplifygen3 var upload {reupload} --secrets '' "
+                f'{self._base()}',
                 env_vars=self.svc_env,
             )
-            self.assertEqual(p.rc, PARAM_VALIDATION_ERROR_RC, p.stderr)
+            self.assertEqual(p.rc, 0, p.stderr)
+            self.assertIn('Keeping these secrets unchanged', p.stderr)
             self.assertIn(key, p.stderr)
-            self.assertIn('empty value', p.stderr)
+
+        self.assertEqual(self._get_var(key)['Type'], 'SENSITIVE')
 
     def test_download_masks_secret_value(self):
         """A downloaded file carries the secret's Key with an empty value.

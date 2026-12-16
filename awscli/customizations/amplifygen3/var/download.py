@@ -20,11 +20,12 @@ intentionally lossy for SENSITIVE entries to keep
 ``amplifygen3 var download`` safe to run in any directory and to
 commit to source control.
 
-Re-uploading a downloaded file therefore requires the user to
-re-supply the secret values; ``amplifygen3 var upload`` enforces
-this locally with an attributable, key-named error before the wire
-would otherwise reject the empty value with a generic
-``BadRequestException``.
+Re-uploading a downloaded file therefore cannot change a secret's
+value unless the user fills it in: ``amplifygen3 var upload`` treats
+an empty value for a variable that is already a secret as "keep the
+stored value" and leaves that Key out of the write, and rejects any
+other empty value with an attributable, key-named error before the
+wire would reject it with a generic ``BadRequestException``.
 
 Integration variable Keys are merged client-side from
 :meth:`VariableBackend.list_integration_variables` because the
@@ -73,9 +74,9 @@ class VarDownloadCommand(AmplifyBaseCommand):
         'deploy time.\n'
         '\n'
         'Secrets are written with an empty value, so no secret is saved '
-        'on disk. Fill in their values before uploading the file again '
-        'with ``aws amplifygen3 var upload``, which rejects empty '
-        'values.'
+        'on disk. When you upload the file again with ``aws amplifygen3 '
+        'var upload``, a secret left empty keeps its stored value; fill '
+        'in a value to replace it.'
     )
     # Only the positional ``file`` is declared declaratively. The
     # shared ``--app`` / ``-a`` and ``--env`` / ``-e`` bindings

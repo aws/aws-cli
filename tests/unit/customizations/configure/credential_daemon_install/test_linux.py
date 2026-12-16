@@ -1265,10 +1265,8 @@ class TestLinuxInstallerFails:
     def reinstall_that_stops_before_reload(
         self, tmp_path, error, pending_before=False
     ):
-        """A working install whose reinstall rewrites credsd.service, still
-        for the staged copy, and stops before its daemon-reload: systemd
-        then shows NeedDaemonReload=yes for the unit. With
-        ``pending_before``, it already did before the reinstall."""
+        """A working install whose reinstall stops before its daemon-reload;
+        with ``pending_before``, a reload was already pending."""
         runner = lasting_runner(
             tmp_path, FailsAfterWritingService, error=error
         )

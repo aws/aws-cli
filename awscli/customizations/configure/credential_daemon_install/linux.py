@@ -933,18 +933,14 @@ class LinuxInstall:
         return ''.join(lines)
 
     def _earlier_install_kept(self):
-        """Whether a failed reinstall left the earlier install working
-        but not reloaded: there was one before the installer ran, and
-        credsd.service, on disk and as systemd has it loaded, runs the
-        staged copy. Only the daemon-reload is missing."""
+        """Whether the earlier install still runs the staged copy, though
+        systemd may not have reloaded credsd.service."""
         return self._had_staged_install and self._runs_staged_copy(
             allow_reload_pending=True
         )
 
     def _earlier_install_report(self, tmp=None):
-        """What a failed reinstall left: the earlier install, which still
-        runs the staged copy. With ``tmp``, systemd hasn't loaded the
-        current credsd.service, and tmp is kept until it has."""
+        """What a failed reinstall left; with ``tmp``, kept until a reload."""
         lines = [
             f'The earlier install of {CREDENTIAL_DAEMON_PRODUCT} is still '
             f'there: its service runs /{_LINUX_STAGED_CREDENTIAL_DAEMON}.\n'
@@ -1166,9 +1162,7 @@ class LinuxInstall:
     def _staging_problem(self, allow_reload_pending=False):
         """Why credsd.service doesn't run the staged copy, or None.
 
-        With ``allow_reload_pending``, a unit file systemd hasn't reloaded
-        yet isn't a problem by itself: the file on disk and the unit
-        systemd has loaded are each checked.
+        With ``allow_reload_pending``, a pending reload alone isn't one.
 
         systemd is asked what it will run, so a drop-in's ExecStart counts:
         for example, an override.conf with ``ExecStart=/bin/true`` fails

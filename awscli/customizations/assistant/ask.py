@@ -7,6 +7,8 @@ Standard output carries only the answer; the conversation id for a
 follow-up goes to standard error.
 """
 
+import functools
+import json
 import logging
 import sys
 
@@ -25,6 +27,7 @@ from awscli.customizations.assistant.conversation import (
 from awscli.customizations.assistant.markdown import render
 from awscli.customizations.assistant.render import (
     NOT_SHOWN_NOTE,
+    answer_text,
     render_turn,
 )
 from awscli.customizations.assistant.styles import (
@@ -35,9 +38,12 @@ from awscli.customizations.assistant.turn import Turn
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.utils import uni_print
+from awscli.formatter import get_formatter
 from awscli.utils import is_a_tty
 
 LOG = logging.getLogger(__name__)
+
+NOT_JSON_MESSAGE = 'The assistant did not answer with valid JSON.'
 
 
 class AskCommand(BasicCommand):
@@ -68,11 +74,14 @@ class AskCommand(BasicCommand):
         'The answer is written in Markdown. In a terminal it is formatted '
         'for display; when output is redirected or piped, the Markdown is '
         'printed unchanged. ``--color off`` formats it without color, and '
-        '``--color on`` formats it even when output is not a terminal.'
+        '``--color on`` formats it even when output is not a terminal.\n\n'
+        'With ``--structured``, the assistant answers with one JSON '
+        'document, printed in the format given by ``--output``. '
+        '``--query`` selects from it.'
     )
     SYNOPSIS = (
         'aws ask <question> [--conversation-id <value>] '
-        '[--target-region <value>] [--lite]'
+        '[--target-region <value>] [--lite] [--structured]'
     )
     EXAMPLES = (
         'Ask about your account::\n\n'
@@ -83,7 +92,10 @@ class AskCommand(BasicCommand):
         'Run the assistant in us-east-1 and ask about resources in '
         'us-west-2::\n\n'
         '    $ aws ask "list my Lambda functions" --region us-east-1 '
-        '--target-region us-west-2\n'
+        '--target-region us-west-2\n\n'
+        'Get the answer as JSON and select from it::\n\n'
+        '    $ aws ask "list my S3 buckets and their Regions" --structured '
+        '--query "[].name"\n'
     )
     ARG_TABLE = [
         {
@@ -110,6 +122,16 @@ class AskCommand(BasicCommand):
             ),
         },
         LITE_ARGUMENT,
+        {
+            'name': 'structured',
+            'action': 'store_true',
+            'help_text': (
+                'Ask for the answer as one JSON document, and print it in '
+                'the format given by ``--output``, so that ``--query`` can '
+                'select from it. The shape of the document is up to the '
+                'assistant. Cannot be used with ``--lite``.'
+            ),
+        },
     ]
 
     def _run_main(self, parsed_args, parsed_globals):
@@ -122,6 +144,7 @@ class AskCommand(BasicCommand):
             parsed_args.target_region,
             parsed_args.conversation_id,
             parsed_args.lite,
+            json_output=parsed_args.structured,
         )
         self._should_color_answer = should_use_color(
             parsed_globals, is_a_tty()
@@ -132,6 +155,12 @@ class AskCommand(BasicCommand):
         if self._should_color_answer or self._should_color_note:
             # Lets Windows consoles that need it show ANSI codes.
             colorama.init(strip=False)  # noqa
+        if parsed_args.structured:
+            print_turn = functools.partial(
+                self._print_structured_turn, parsed_globals=parsed_globals
+            )
+        else:
+            print_turn = self._print_turn
         turn = Turn()
         stream = conversation.send(question)
         try:
@@ -142,22 +171,18 @@ class AskCommand(BasicCommand):
             # purpose: the event stream is read from urllib3,
             # so a read timeout or dropped connection raises
             # urllib3's exception rather than botocore's
-            self._print_turn(turn)
+            print_turn(turn, failed=True)
             raise
         # Like the answer, the notice is printed once the turn is complete,
         # so a structured error before then is all that's on stderr.
         if conversation.notice:
             uni_print(f'{conversation.notice}\n', sys.stderr)
-        self._print_turn(turn)
+        print_turn(turn)
         print_note(DISCLAIMER, self._should_color_note)
         return 0
 
-    def _print_turn(self, turn):
-        LOG.debug(
-            'Turn timing: first text after %s s, total %s s',
-            _seconds(turn.time_to_first_text),
-            _seconds(turn.total_time),
-        )
+    def _print_turn(self, turn, failed=False):
+        _log_timing(turn)
         answer, not_shown = render_turn(turn)
         if answer:
             uni_print(
@@ -166,11 +191,46 @@ class AskCommand(BasicCommand):
             )
         if not_shown:
             uni_print(f'{NOT_SHOWN_NOTE}\n', sys.stderr)
+        self._print_conversation_id(turn)
+
+    def _print_structured_turn(self, turn, parsed_globals, failed=False):
+        _log_timing(turn)
+        # A partial document is of no use to a program, so nothing goes to
+        # standard output unless the turn finished.
+        if failed:
+            self._print_conversation_id(turn)
+            return
+        text = answer_text(turn)
+        try:
+            document = json.loads(text)
+        except ValueError:
+            # The answer goes to standard error, so a program reading
+            # standard output gets nothing rather than something that is
+            # not JSON.
+            uni_print(f'{text}\n', sys.stderr)
+            self._print_conversation_id(turn)
+            print_note(DISCLAIMER, self._should_color_note)
+            raise RuntimeError(NOT_JSON_MESSAGE)
+        output = parsed_globals.output or self._session.get_config_variable(
+            'output'
+        )
+        get_formatter(output, parsed_globals)(self.NAME, document)
+        self._print_conversation_id(turn)
+
+    def _print_conversation_id(self, turn):
         if turn.conversation_id:
             print_note(
                 f'Conversation ID: {turn.conversation_id}',
                 self._should_color_note,
             )
+
+
+def _log_timing(turn):
+    LOG.debug(
+        'Turn timing: first text after %s s, total %s s',
+        _seconds(turn.time_to_first_text),
+        _seconds(turn.total_time),
+    )
 
 
 def format_answer(answer, use_color, is_tty):

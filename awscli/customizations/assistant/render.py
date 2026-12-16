@@ -54,6 +54,17 @@ def render_turn(turn, include_footer=True):
     return (answer + '\n' if answer else ''), not_shown
 
 
+def answer_text(turn):
+    """The answer's text alone, without notices, alerts or sources."""
+    parts = [
+        component['text'].get('content', '').strip()
+        for component in turn.components
+        if _kind(component) == 'text'
+    ]
+    text = '\n\n'.join(part for part in parts if part)
+    return _CONTROL_RE.sub('', text or turn.response_text.strip())
+
+
 ACTIVE_STATES = ('LOADING', 'IN_PROGRESS')
 
 

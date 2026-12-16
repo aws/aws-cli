@@ -548,3 +548,139 @@ class TestAskLite(BaseAskTest):
                 )
                 self.assertEqual(details['Message'], 'Quota reached.')
                 self.assertEqual(details['quotaCode'], 'DAILY')
+
+
+class TestAskStructured(BaseAskTest):
+    DOCUMENT = {'buckets': [{'name': 'a', 'region': 'us-east-1'}]}
+
+    def setUp(self):
+        super().setUp()
+        self.frames = metadata() + event(
+            'assistantResponseEvent', {'content': json.dumps(self.DOCUMENT)}
+        )
+
+    def test_structured_asks_for_json(self):
+        rc, _, stderr = self.run_ask('q', '--structured')
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(
+            self.context['additionalContext'],
+            [
+                {
+                    'name': 'json-output-requested',
+                    'description': (
+                        'The client wants the answer as one JSON document.'
+                    ),
+                    'innerContext': 'true',
+                }
+            ],
+        )
+
+    def test_without_structured_no_additional_context(self):
+        self.run_ask('q')
+        self.assertNotIn('additionalContext', self.context)
+
+    def test_document_is_printed_as_json(self):
+        rc, stdout, stderr = self.run_ask('q', '--structured')
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(
+            stdout,
+            '{\n'
+            '    "buckets": [\n'
+            '        {\n'
+            '            "name": "a",\n'
+            '            "region": "us-east-1"\n'
+            '        }\n'
+            '    ]\n'
+            '}\n',
+        )
+        self.assertEqual(stderr, f'Conversation ID: c-42\n{DISCLAIMER}\n')
+
+    def test_output_picks_the_format(self):
+        cases = [
+            ('yaml', 'buckets:\n- name: a\n  region: us-east-1\n'),
+            ('text', 'BUCKETS\ta\tus-east-1\n'),
+        ]
+        for output, expected in cases:
+            with self.subTest(output=output):
+                rc, stdout, stderr = self.run_ask(
+                    'q', '--structured', '--output', output
+                )
+                self.assertEqual(rc, 0, stderr)
+                self.assertEqual(stdout, expected)
+
+    def test_query_selects_from_the_document(self):
+        rc, stdout, stderr = self.run_ask(
+            'q',
+            '--structured',
+            '--query',
+            'buckets[].name',
+            '--output',
+            'text',
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(stdout, 'a\n')
+
+    def test_code_fence_is_not_json(self):
+        fenced = f'```json\n{json.dumps(self.DOCUMENT)}\n```'
+        self.frames = metadata() + event(
+            'assistantResponseEvent', {'content': fenced}
+        )
+        rc, stdout, stderr = self.run_ask('q', '--structured')
+        self.assertEqual(rc, 255)
+        self.assertEqual(stdout, '')
+        self.assertIn(fenced, stderr)
+
+    def test_answer_that_is_not_json_is_an_error(self):
+        self.frames = metadata() + event(
+            'assistantResponseEvent', {'content': 'You have one bucket.'}
+        )
+        rc, stdout, stderr = self.run_ask('q', '--structured')
+        self.assertEqual(rc, 255)
+        self.assertEqual(stdout, '')
+        self.assertEqual(
+            stderr,
+            'You have one bucket.\n'
+            'Conversation ID: c-42\n'
+            f'{DISCLAIMER}\n'
+            '\n'
+            'aws: [ERROR]: The assistant did not answer with valid JSON.\n',
+        )
+
+    def test_stream_failure_prints_nothing_on_stdout(self):
+        self.frames = (
+            metadata()
+            + event('assistantResponseEvent', {'content': '{"buckets": ['})
+            + error_frame()
+        )
+        rc, stdout, stderr = self.run_ask('q', '--structured')
+        self.assertEqual(rc, 254)
+        self.assertEqual(stdout, '')
+        self.assertIn('Conversation ID: c-42', stderr)
+
+    def test_structured_cannot_be_used_with_lite(self):
+        rc, stdout, stderr = self.run_ask('q', '--structured', '--lite')
+        self.assertEqual(rc, 252)
+        self.assertEqual(stdout, '')
+        self.assertIn(
+            '--structured cannot be used with --lite: the '
+            'documentation-only assistant cannot answer in JSON.',
+            stderr,
+        )
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.lite_sent, [])
+
+    def test_denied_question_does_not_fall_back_to_lite(self):
+        self.turns = [
+            (
+                403,
+                'AccessDeniedException',
+                {'message': 'Denied q:SendMessage.'},
+            )
+        ]
+        rc, stdout, stderr = self.run_ask('q', '--structured')
+        self.assertEqual(rc, 254)
+        self.assertEqual(stdout, '')
+        self.assertIn('Denied q:SendMessage.', stderr)
+        self.assertNotIn('--lite', stderr)
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.lite_sent, [])

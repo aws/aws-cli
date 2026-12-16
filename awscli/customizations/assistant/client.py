@@ -33,6 +33,12 @@ _PROBE_CONTENT = '-'
 # credentials, not the permissions, are the problem: "... is invalid." or
 # "... is expired."
 _BAD_CREDENTIALS_MESSAGE = 'The security token included in the request is '
+# Asks the assistant to answer with one JSON document and nothing else.
+JSON_OUTPUT_CONTEXT = {
+    'name': 'json-output-requested',
+    'description': 'The client wants the answer as one JSON document.',
+    'innerContext': 'true',
+}
 
 LOG = logging.getLogger(__name__)
 
@@ -110,21 +116,28 @@ class AssistantClient:
         )
 
     def send_message(
-        self, message, target_region, conversation_id=None, *, dry_run=False
+        self,
+        message,
+        target_region,
+        conversation_id=None,
+        *,
+        dry_run=False,
+        json_output=False,
     ):
         """Send one message and return the response event stream.
 
         The request is made before this returns; iterating the stream
         reads the rest of the turn.
         """
+        context = {'consoleState': {'region': target_region}}
+        if json_output:
+            context['additionalContext'] = [JSON_OUTPUT_CONTEXT]
         conversation_state = {
             'chatTriggerType': 'MANUAL',
             'currentMessage': {
                 'userInputMessage': {
                     'content': message,
-                    'userInputMessageContext': {
-                        'consoleState': {'region': target_region},
-                    },
+                    'userInputMessageContext': context,
                 }
             },
         }
@@ -136,7 +149,8 @@ class AssistantClient:
         try:
             response = self._client.send_message(**request)
         except ClientError as e:
-            if not dry_run and is_access_denied(e):
+            # Lite can't give a structured answer, so it isn't suggested.
+            if not dry_run and not json_output and is_access_denied(e):
                 add_error_hint(
                     e,
                     'To ask from AWS documentation only, start a new '

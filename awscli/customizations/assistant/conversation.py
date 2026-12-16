@@ -35,8 +35,8 @@ LITE_NOTICE = (
 )
 # Required with every answer: once per aws ask, and once when aws chat starts.
 DISCLAIMER = (
-    'aws chat and aws ask use generative AI. You might need to verify '
-    'responses. See the AWS Responsible AI Policy '
+    'aws chat and aws ask are powered by AWS Assistant and use generative '
+    'AI. You might need to verify responses. See the AWS Responsible AI Policy '
     '(https://aws.amazon.com/ai/responsible-ai/policy/) and additional '
     'information.'
 )
@@ -70,6 +70,7 @@ def open_conversation(
     conversation_id,
     lite,
     probe=False,
+    json_output=False,
 ):
     """The conversation the command talks to.
 
@@ -93,16 +94,24 @@ def open_conversation(
             '--conversation-id cannot be used with --lite: the '
             'documentation-only assistant keeps no conversations.'
         )
+    if lite and json_output:
+        raise ParamValidationError(
+            '--structured cannot be used with --lite: the '
+            'documentation-only assistant cannot answer in JSON.'
+        )
     if lite:
         return LiteConversation(session, parsed_globals, target_region)
     region = resolve_assistant_region(
         session, parsed_globals, target_region_flag
     )
     client = AssistantClient(session, parsed_globals, region)
-    full = FullConversation(client, target_region, conversation_id)
+    full = FullConversation(
+        client, target_region, conversation_id, json_output=json_output
+    )
     if not probe:
-        if conversation_id:
-            # A conversation can't move to Lite, so a denial is the error.
+        if conversation_id or json_output:
+            # A conversation can't move to Lite, and Lite can't answer in
+            # JSON, so a denial is the error.
             return full
         return FallbackConversation(
             full, LiteConversation(session, parsed_globals, target_region)
@@ -145,19 +154,23 @@ class FullConversation:
     lite = False
     notice = None
 
-    def __init__(self, client, target_region, conversation_id=None):
+    def __init__(
+        self, client, target_region, conversation_id=None, json_output=False
+    ):
         self._client = client
         self._target_region = target_region
         # The id from ``--conversation-id``, which may be mistyped.
         self.user_conversation_id = conversation_id
         # The id the service has answered under, so known to exist.
         self.service_conversation_id = None
+        self._json_output = json_output
 
     def send(self, question):
         return self._client.send_message(
             question,
             self._target_region,
             self.service_conversation_id or self.user_conversation_id,
+            json_output=self._json_output,
         )
 
     def record(self, question, conversation_id, answer, failed):

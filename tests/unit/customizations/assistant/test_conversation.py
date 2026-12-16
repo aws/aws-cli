@@ -32,7 +32,7 @@ class FakeClient:
         self.results = list(results)
         self.sent = []
 
-    def send_message(self, question, *args):
+    def send_message(self, question, *args, **kwargs):
         self.sent.append(question)
         result = self.results.pop(0)
         if isinstance(result, Exception):

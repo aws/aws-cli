@@ -577,7 +577,9 @@ class TestOutputPiped:
             stack.enter_context(
                 mock.patch(f'{self.ASK}.is_stdin_a_tty', return_value=True)
             )
-            stack.enter_context(mock.patch('os.isatty', return_value=False))
+            stack.enter_context(
+                mock.patch(f'{self.ASK}.is_a_tty', return_value=False)
+            )
             ask, _ = login(fake, storage_answer=True, own_terminal_check=True)
         ask.assert_called_once()
         assert read_config(aws_dir) == (
@@ -598,7 +600,9 @@ class TestOutputPiped:
             stack.enter_context(
                 mock.patch(f'{self.ASK}.is_stdin_a_tty', return_value=True)
             )
-            stack.enter_context(mock.patch('os.isatty', return_value=False))
+            stack.enter_context(
+                mock.patch(f'{self.ASK}.is_a_tty', return_value=False)
+            )
             stack.enter_context(
                 mock.patch('awscli.compat.raw_input', return_value='')
             )

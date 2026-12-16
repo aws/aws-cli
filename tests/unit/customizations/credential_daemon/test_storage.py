@@ -1021,7 +1021,7 @@ class TestQuestionAndShownNames:
         # login's other questions are.
         with (
             mock.patch(f'{ASK}.is_stdin_a_tty', return_value=True),
-            mock.patch('os.isatty', return_value=False),
+            mock.patch(f'{ASK}.is_a_tty', return_value=False),
         ):
             assert choose(storage, 'dev').source is DecisionSource.NEW_ANSWER
         ask.assert_called_once()

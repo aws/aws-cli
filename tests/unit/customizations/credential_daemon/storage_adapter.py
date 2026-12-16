@@ -315,10 +315,19 @@ def _streams(inputs):
         # one, even under pytest -s.
         stack.enter_context(mock.patch('os.isatty', return_value=False))
         stack.enter_context(
-            mock.patch.object(
-                hint, 'is_stderr_a_tty', return_value=inputs.stderr
+            mock.patch(
+                'awscli.customizations.credential_daemon.storage.ask.is_a_tty',
+                return_value=False,
             )
         )
+        stderr = mock.Mock(return_value=inputs.stderr)
+        for module in (
+            'awscli.customizations.credential_daemon.storage.ask',
+            'awscli.customizations.credential_daemon.hint',
+        ):
+            stack.enter_context(
+                mock.patch(f'{module}.is_stderr_a_tty', stderr)
+            )
         # The credential daemon's own socket isn't there, so the install
         # hint names install, not link, even on a host where credsd runs
         # system-wide at /run/credsd/credsd.sock.

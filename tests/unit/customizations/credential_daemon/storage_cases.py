@@ -112,9 +112,8 @@ class Inputs:
     credentials: str = ''
     # The environment, such as AWS_CREDENTIAL_STORAGE.
     env: dict = field(default_factory=dict)
-    # Which streams are terminals. The question and the storage lines need
-    # stdin only; the install hint needs stdin and stderr. stdout is never
-    # one in these rows.
+    # Which streams are terminals. stdout never is in these rows, so the
+    # question, storage lines and install hint follow stdin and stderr.
     stdin: bool = True
     stderr: bool = True
     daemon: str = ABSENT
@@ -773,6 +772,12 @@ T2_CASES = [
         Expected(storage=FILE, source=DEFAULT, daemon_called=False),
     ),
     Case(
+        'T2-10d',
+        Inputs(stderr=False, daemon=RUNNING, command=CONFIGURE_NEW),
+        Expected(storage=FILE, source=DEFAULT, daemon_called=False),
+        note='stdout and stderr redirected: nobody sees the question.',
+    ),
+    Case(
         'T2-10c',
         Inputs(stdin=False, daemon=RUNNING),
         Expected(storage=FILE, source=DEFAULT, daemon_called=False),
@@ -872,14 +877,8 @@ T2_CASES = [
     Case(
         'T2-14f',
         Inputs(stderr=False, daemon=RUNNING, answer=True),
-        Expected(
-            storage=DAEMON,
-            source=NEW_ANSWER,
-            question=SESSION_QUESTION,
-            stderr=PREVIEW_LINE,
-            daemon_called=True,
-        ),
-        note='The question needs stdin only.',
+        Expected(storage=FILE, source=DEFAULT, daemon_called=False),
+        note='stdout and stderr redirected: nobody sees the question.',
     ),
     Case(
         'T2-14g',

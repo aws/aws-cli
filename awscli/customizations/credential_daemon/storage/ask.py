@@ -32,7 +32,7 @@ from awscli.customizations.credential_daemon.storage.values import (
 )
 from awscli.customizations.prompts import yes_no_choice
 from awscli.customizations.utils import uni_print
-from awscli.utils import is_a_tty, is_stdin_a_tty
+from awscli.utils import is_a_tty, is_stderr_a_tty, is_stdin_a_tty
 
 
 @dataclass(frozen=True)
@@ -62,28 +62,15 @@ class Choice:
 
 
 def _in_a_terminal():
-    """Whether a person can answer the question: stdin is a terminal, as
-    for aws login's other yes/no questions (``yes_no_choice``)."""
-    # stdout isn't checked, so a sign-in whose output is redirected still
-    # asks, on stderr (``_ask_storage_question``). For example, for a
-    # profile with nothing set,
-    #   aws login --profile dev > out.txt
-    # asks where to store the credentials on the terminal. With stdin not a
-    # terminal, such as in cron, nothing is asked and the credentials go to
-    # files.
-    return is_stdin_a_tty()
+    """Whether a person can answer a question: stdin is a terminal, and
+    so is stdout or stderr."""
+    return is_stdin_a_tty() and (is_a_tty() or is_stderr_a_tty())
 
 
 def _ask_storage_question(prompt, default=None):
     """``yes_no_choice``, on stderr when stdout isn't a terminal."""
-    # The question and its "Invalid response" re-prompt go where the
-    # person answering sees them. For example, aws login --profile dev >
-    # out.txt shows the question on the terminal, and out.txt gets none
-    # of it. On stdout, the question would land in out.txt, the command
-    # would look hung, and Enter would save credential_storage = daemon
-    # without anyone seeing what was asked. A normal terminal keeps it on
-    # stdout, as aws login's other questions are. With stderr redirected
-    # too (aws login > out.txt 2> err.txt), it's still asked, on stderr.
+    # The question and its re-prompt go where the person answering sees
+    # them.
     with contextlib.redirect_stdout(_question_stream()):
         return yes_no_choice(prompt, default=default)
 
@@ -174,7 +161,7 @@ class CredentialStorage:
             )
 
     def in_a_terminal(self):
-        """Whether a person can answer a question (stdin is a terminal)."""
+        """Whether a person can answer a question (``_in_a_terminal``)."""
         return self._is_tty()
 
     def print_with_question(self, text):

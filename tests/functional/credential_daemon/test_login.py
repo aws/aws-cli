@@ -565,23 +565,27 @@ class TestFirstSignIn:
 
 
 class TestOutputPiped:
-    """The storage question needs only stdin to be a terminal, as aws
-    login's other questions do: aws login --profile dev | tee login.log
-    still asks, on stderr, since stdout isn't a terminal."""
+    """The storage question needs stdin, and stdout or stderr, to be a
+    terminal: | tee login.log asks on stderr, &> login.log doesn't."""
 
     ASK = 'awscli.customizations.credential_daemon.storage.ask'
+
+    def terminals(self, stack, stdin=True, stdout=False, stderr=True):
+        for name, value in (
+            ('is_stdin_a_tty', stdin),
+            ('is_a_tty', stdout),
+            ('is_stderr_a_tty', stderr),
+        ):
+            stack.enter_context(
+                mock.patch(f'{self.ASK}.{name}', return_value=value)
+            )
 
     def test_stdout_piped_still_asks(self, fake, aws_dir, browser):
         with contextlib.ExitStack() as stack:
             # A sign-in that wrongly went to files ends at once.
             for patch in files_sign_in():
                 stack.enter_context(patch)
-            stack.enter_context(
-                mock.patch(f'{self.ASK}.is_stdin_a_tty', return_value=True)
-            )
-            stack.enter_context(
-                mock.patch(f'{self.ASK}.is_a_tty', return_value=False)
-            )
+            self.terminals(stack)
             ask, _ = login(fake, storage_answer=True, own_terminal_check=True)
         ask.assert_called_once()
         assert read_config(aws_dir) == (
@@ -599,12 +603,7 @@ class TestOutputPiped:
         with contextlib.ExitStack() as stack:
             for patch in files_sign_in():
                 stack.enter_context(patch)
-            stack.enter_context(
-                mock.patch(f'{self.ASK}.is_stdin_a_tty', return_value=True)
-            )
-            stack.enter_context(
-                mock.patch(f'{self.ASK}.is_a_tty', return_value=False)
-            )
+            self.terminals(stack)
             stack.enter_context(
                 mock.patch('awscli.compat.raw_input', return_value='')
             )
@@ -618,14 +617,42 @@ class TestOutputPiped:
             f'credential_daemon = {ALICE}\n'
         )
 
+    def test_stdout_a_terminal_and_stderr_redirected_asks(
+        self, fake, aws_dir, browser, capsys
+    ):
+        # aws login --profile dev 2> err.txt: asked on stdout.
+        with contextlib.ExitStack() as stack:
+            for patch in files_sign_in():
+                stack.enter_context(patch)
+            self.terminals(stack, stdout=True, stderr=False)
+            stack.enter_context(
+                mock.patch('awscli.compat.raw_input', return_value='')
+            )
+            login(fake, own_terminal_check=True, own_question=True)
+        out, err = capsys.readouterr()
+        assert "Store this profile's session there" in out
+        assert 'Store this profile' not in err
+        assert 'credential_storage = daemon' in read_config(aws_dir)
+
+    def test_stdout_and_stderr_redirected_asks_nothing(self, fake, aws_dir):
+        # aws login --profile dev &> login.log with stdin a terminal: the
+        # log gets no question, and nothing is saved.
+        with contextlib.ExitStack() as stack:
+            for patch in files_sign_in():
+                stack.enter_context(patch)
+            self.terminals(stack, stderr=False)
+            ask, _ = login(fake, own_terminal_check=True)
+        assert not ask.called
+        assert 'credential_storage' not in read_config(aws_dir)
+        assert 'credential_daemon' not in read_config(aws_dir)
+        assert fake.credential(ALICE) is None
+
     def test_stdin_not_a_terminal_asks_nothing(self, fake, aws_dir):
         # Such as cron: files, as before, and nothing saved.
         with contextlib.ExitStack() as stack:
             for patch in files_sign_in():
                 stack.enter_context(patch)
-            stack.enter_context(
-                mock.patch(f'{self.ASK}.is_stdin_a_tty', return_value=False)
-            )
+            self.terminals(stack, stdin=False)
             ask, _ = login(fake, tty=False, own_terminal_check=True)
         assert not ask.called
         assert 'credential_storage' not in read_config(aws_dir)

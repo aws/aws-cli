@@ -105,9 +105,7 @@ class ConfigureListCommand(BasicCommand):
             return len(CredentialDaemonProvider.METHOD)
         return TYPE_WIDTH
 
-    def _display_config_value(
-        self, config_value, config_name, type_width=TYPE_WIDTH
-    ):
+    def _display_config_value(self, config_value, config_name, type_width):
         self._stream.write(
             f'{config_name:<10} : '
             f'{config_value.value:<24} : '

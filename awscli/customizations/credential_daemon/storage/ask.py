@@ -156,7 +156,7 @@ class CredentialStorage:
         )
         return Choice(decision, storage, StorageDecisionSource.NEW_ANSWER)
 
-    def would_ask(self, decision):
+    def _would_ask(self, decision):
         """Whether ``choose`` could ask, checking only the socket file."""
         return (
             decision.storage is None
@@ -167,14 +167,14 @@ class CredentialStorage:
     def print_port_note(self, decision, port_refused, redirect_port):
         """Say why the sign-in uses files when ``--redirect-port`` is the
         only reason the question isn't asked."""
-        if port_refused and self.would_ask(decision):
+        if port_refused and self._would_ask(decision):
             uni_print(
                 f'{lines.redirect_port_files_note(redirect_port)}\n',
                 sys.stderr,
             )
 
     def in_a_terminal(self):
-        """Whether a person can see a question and answer it."""
+        """Whether a person can answer a question (stdin is a terminal)."""
         return self._is_tty()
 
     def print_with_question(self, text):

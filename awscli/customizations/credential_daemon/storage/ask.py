@@ -164,6 +164,15 @@ class CredentialStorage:
             and self._availability.socket_present()
         )
 
+    def print_port_note(self, decision, port_refused, redirect_port):
+        """Say why the sign-in uses files when ``--redirect-port`` is the
+        only reason the question isn't asked."""
+        if port_refused and self.would_ask(decision):
+            uni_print(
+                f'{lines.redirect_port_files_note(redirect_port)}\n',
+                sys.stderr,
+            )
+
     def in_a_terminal(self):
         """Whether a person can see a question and answer it."""
         return self._is_tty()

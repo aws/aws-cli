@@ -784,7 +784,8 @@ class LinuxInstall:
         return result.stdout
 
     def _roll_back_failed_install(self, credential_daemon, error, tmp):
-        """Roll back a failed install if credsd.service runs our copy."""
+        """Roll back a failed install whose service doesn't run the staged
+        copy, unless the earlier install is kept; else report what's left."""
         service = os.path.join(self.host.root, _LINUX_UNITS[0])
         problem = None
         if os.path.lexists(service):
@@ -845,8 +846,8 @@ class LinuxInstall:
                 [
                     f'systemd hasn\'t loaded the current {service}. Kept on '
                     f'this machine: {tmp}\n',
-                    'Load the service and check that it runs nothing from '
-                    'that folder:\n',
+                    'Reload systemd and check that the service runs nothing '
+                    'from that folder:\n',
                     '  sudo systemctl daemon-reload\n',
                     # Match tmp's name alone, as _runs_from does.
                     '  systemctl show credsd.service | grep -F '
@@ -855,6 +856,8 @@ class LinuxInstall:
                     f'  sudo rm -r {shlex.quote(tmp)}\n',
                     'Otherwise, remove the service that runs from it:\n',
                     f'  {sudo_command("uninstall")}\n',
+                    'If the folder is still there after that, remove it with:\n',
+                    f'  sudo rm -r {shlex.quote(tmp)}\n',
                 ]
             )
         lines.append(f'To try again, run: {sudo_command("install")}\n')

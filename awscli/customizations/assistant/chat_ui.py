@@ -110,7 +110,8 @@ MARKDOWN_STYLES = {
     styles.ITALIC: 'italic',
     styles.CODE: 'fg:ansicyan',
     styles.CODEBLOCK: 'fg:ansicyan',
-    styles.LINK: 'underline fg:ansiblue',
+    # Plain, as in scrollback; see styles.ROLE_ANSI.
+    styles.LINK: '',
     styles.URL: 'fg:ansibrightblack',
     styles.BULLET: 'bold',
     styles.RULE: 'fg:ansibrightblack',
@@ -236,10 +237,12 @@ class Snapshot:
 
 
 class ChatUI:
-    def __init__(self, conversation, use_color=True):
+    def __init__(self, conversation, use_color=True, first_question=None):
         self._use_color = use_color
         self._conversation = conversation
         self._pending = []
+        if first_question and first_question.strip():
+            self._pending.append(first_question.strip())
         self._current = None
         self._snapshot = Snapshot()
         self._turn_started = None
@@ -255,11 +258,16 @@ class ChatUI:
         self._app = self._build_application()
 
     def run(self):
-        self._app.run()
+        # Starts a question given on the command line once the screen is up.
+        self._app.run(pre_run=self._start_next)
 
     @property
     def conversation_id(self):
-        return self._conversation.conversation_id
+        conversation = self._conversation
+        return (
+            conversation.service_conversation_id
+            or conversation.user_conversation_id
+        )
 
     # Layout
 
@@ -492,6 +500,9 @@ class ChatUI:
             return
         self._snapshot = snapshot
         message = None if error is None else str(error) or type(error).__name__
+        if self._conversation.cannot_continue(error):
+            # End the chat; queued questions would fail the same way.
+            self._pending[:] = [_EXIT]
         self._finish(message)
 
     def _cancel_current(self):

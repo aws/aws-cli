@@ -14,17 +14,22 @@ import colorama
 
 from awscli.customizations.assistant.client import (
     SUPPORTED_REGIONS,
-    resolve_target_region,
 )
 from awscli.customizations.assistant.conversation import (
+    DISCLAIMER,
     LITE_ARGUMENT,
     LITE_DESCRIPTION,
+    is_stderr_a_tty,
     open_conversation,
 )
 from awscli.customizations.assistant.markdown import render
 from awscli.customizations.assistant.render import (
     NOT_SHOWN_NOTE,
     render_turn,
+)
+from awscli.customizations.assistant.styles import (
+    print_note,
+    should_use_color,
 )
 from awscli.customizations.assistant.turn import Turn
 from awscli.customizations.commands import BasicCommand
@@ -111,17 +116,22 @@ class AskCommand(BasicCommand):
         question = parsed_args.question
         if not question.strip():
             raise ParamValidationError('The question must not be empty.')
-        target_region = resolve_target_region(
-            self._session, parsed_args.target_region
-        )
-
         conversation = open_conversation(
             self._session,
             parsed_globals,
-            target_region,
+            parsed_args.target_region,
             parsed_args.conversation_id,
             parsed_args.lite,
         )
+        self._should_color_answer = should_use_color(
+            parsed_globals, is_a_tty()
+        )
+        self._should_color_note = should_use_color(
+            parsed_globals, is_stderr_a_tty()
+        )
+        if self._should_color_answer or self._should_color_note:
+            # Lets Windows consoles that need it show ANSI codes.
+            colorama.init(strip=False)  # noqa
         turn = Turn()
         stream = conversation.send(question)
         try:
@@ -132,16 +142,17 @@ class AskCommand(BasicCommand):
             # purpose: the event stream is read from urllib3,
             # so a read timeout or dropped connection raises
             # urllib3's exception rather than botocore's
-            self._print_turn(turn, parsed_globals)
+            self._print_turn(turn)
             raise
         # Like the answer, the notice is printed once the turn is complete,
         # so a structured error before then is all that's on stderr.
         if conversation.notice:
             uni_print(f'{conversation.notice}\n', sys.stderr)
-        self._print_turn(turn, parsed_globals)
+        self._print_turn(turn)
+        print_note(DISCLAIMER, self._should_color_note)
         return 0
 
-    def _print_turn(self, turn, parsed_globals):
+    def _print_turn(self, turn):
         LOG.debug(
             'Turn timing: first text after %s s, total %s s',
             _seconds(turn.time_to_first_text),
@@ -150,24 +161,23 @@ class AskCommand(BasicCommand):
         answer, not_shown = render_turn(turn)
         if answer:
             uni_print(
-                format_answer(answer, parsed_globals.color, is_a_tty()),
+                format_answer(answer, self._should_color_answer, is_a_tty()),
                 sys.stdout,
             )
         if not_shown:
             uni_print(f'{NOT_SHOWN_NOTE}\n', sys.stderr)
         if turn.conversation_id:
-            uni_print(f'Conversation ID: {turn.conversation_id}\n', sys.stderr)
+            print_note(
+                f'Conversation ID: {turn.conversation_id}',
+                self._should_color_note,
+            )
 
 
-def format_answer(answer, color, is_tty):
-    if color == 'on':
-        use_color = True
-    elif is_tty:
-        use_color = color != 'off'
-    else:
+def format_answer(answer, use_color, is_tty):
+    """The answer as printed: rendered for a terminal, or for colour.
+    Otherwise the Markdown as sent, for a program to read."""
+    if not (use_color or is_tty):
         return answer
-    if use_color:
-        colorama.init(strip=False)  # noqa
     return render(answer, color=use_color)
 
 

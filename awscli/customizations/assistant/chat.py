@@ -8,13 +8,17 @@ from botocore.exceptions import NoCredentialsError
 from awscli.compat import compat_shell_quote
 from awscli.customizations.assistant.client import (
     SUPPORTED_REGIONS,
-    resolve_target_region,
 )
 from awscli.customizations.assistant.conversation import (
+    DISCLAIMER,
     LITE_ARGUMENT,
     LITE_DESCRIPTION,
     LITE_NOTICE,
     open_conversation,
+)
+from awscli.customizations.assistant.styles import (
+    print_note,
+    should_use_color,
 )
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.exceptions import ParamValidationError
@@ -55,12 +59,14 @@ class ChatCommand(BasicCommand):
         'To ask a single question from a script, use ``aws ask``.'
     )
     SYNOPSIS = (
-        'aws chat [--conversation-id <value>] [--target-region <value>] '
-        '[--lite]'
+        'aws chat [<question>] [--conversation-id <value>] '
+        '[--target-region <value>] [--lite]'
     )
     EXAMPLES = (
         'Start a conversation::\n\n'
         '    $ aws chat\n\n'
+        'Start a conversation with a first question::\n\n'
+        '    $ aws chat "list my Lambda functions"\n\n'
         'Resume an earlier conversation::\n\n'
         '    $ aws chat --conversation-id 1a2b3c4d-5e6f\n\n'
         'Run the assistant in us-east-1 and ask about resources in '
@@ -68,6 +74,16 @@ class ChatCommand(BasicCommand):
         '    $ aws chat --region us-east-1 --target-region us-west-2\n'
     )
     ARG_TABLE = [
+        {
+            'name': 'question',
+            'positional_arg': True,
+            'nargs': '?',
+            'synopsis': '[<question>]',
+            'help_text': (
+                'A first question to ask when the chat starts. The chat '
+                'continues at the prompt after it is answered.'
+            ),
+        },
         {
             'name': 'conversation-id',
             'help_text': (
@@ -95,16 +111,13 @@ class ChatCommand(BasicCommand):
                 'aws chat needs an interactive terminal. To ask a single '
                 'question, use aws ask.'
             )
-        target_region = resolve_target_region(
-            self._session, parsed_args.target_region
-        )
         # Resolve credentials eagerly in case we need to MFA prompt
         if parsed_globals.sign_request:
             self._resolve_credentials()
         conversation = open_conversation(
             self._session,
             parsed_globals,
-            target_region,
+            parsed_args.target_region,
             parsed_args.conversation_id,
             parsed_args.lite,
             probe=True,
@@ -113,23 +126,25 @@ class ChatCommand(BasicCommand):
         # Imported here since prompt_toolkit is heavy
         from awscli.customizations.assistant.chat_ui import ChatUI
 
+        should_color = should_use_color(parsed_globals, is_a_tty())
         ui = ChatUI(
             conversation,
-            # Chat requires a terminal, so --color auto enables color here.
-            use_color=parsed_globals.color != 'off',
+            use_color=should_color,
+            first_question=parsed_args.question,
         )
         if conversation.lite and not parsed_args.lite:
             uni_print(f'{LITE_NOTICE}\n', sys.stderr)
         uni_print(f'{WELCOME}\n', sys.stderr)
+        print_note(DISCLAIMER, should_color)
         ui.run()
-        if ui.conversation_id:
+        if conversation.service_conversation_id:
             conversation_id = compat_shell_quote(
-                ui.conversation_id, shell=True
+                conversation.service_conversation_id, shell=True
             )
-            uni_print(
+            print_note(
                 'Resume this conversation with:\n'
-                f'  aws chat --conversation-id {conversation_id}\n',
-                sys.stderr,
+                f'  aws chat --conversation-id {conversation_id}',
+                should_color,
             )
         return 0
 

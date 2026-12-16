@@ -29,15 +29,20 @@ LITE_MAX_PROMPT = 4000
 # The probe asks only whether the caller may use the full assistant, so its
 # message is a placeholder the server does not read.
 _PROBE_CONTENT = '-'
+# How the full assistant's AccessDeniedException starts when the
+# credentials, not the permissions, are the problem: "... is invalid." or
+# "... is expired."
+_BAD_CREDENTIALS_MESSAGE = 'The security token included in the request is '
 
 LOG = logging.getLogger(__name__)
 
 
-def resolve_assistant_region(session, parsed_globals):
+def resolve_assistant_region(session, parsed_globals, target_region=None):
     """The region the assistant runs in: the endpoint and signing region.
 
     This is the CLI's region (``--region`` or configuration), which must be
     one the assistant runs in, or us-east-1 when none is configured.
+    ``target_region`` is ``--target-region``, if given.
     """
     region = parsed_globals.region or session.get_config_variable('region')
     if not region:
@@ -45,11 +50,18 @@ def resolve_assistant_region(session, parsed_globals):
     if region in SUPPORTED_REGIONS or parsed_globals.endpoint_url:
         return region
 
-    raise ParamValidationError(
-        f'The AWS assistant does not support {region}. Use --region with '
-        f'one of: {", ".join(SUPPORTED_REGIONS)}. To ask about resources in '
-        f'{region}, also pass --target-region {region}.'
+    others = ' or '.join(f'--region {r}' for r in SUPPORTED_REGIONS[1:])
+    message = (
+        f'The AWS assistant does not run in {region}. Pass --region '
+        f'{SUPPORTED_REGIONS[0]} (or {others}).'
     )
+    if not target_region:
+        # --region would also move the resources looked at, so keep them.
+        message += (
+            f' To keep looking at resources in {region}, also pass '
+            f'--target-region {region}.'
+        )
+    raise ParamValidationError(message)
 
 
 def resolve_target_region(session, target_region):
@@ -130,6 +142,13 @@ class AssistantClient:
                     'To ask from AWS documentation only, start a new '
                     'conversation with --lite.',
                 )
+            elif conversation_id and is_unknown_conversation(e):
+                add_error_hint(
+                    e,
+                    f'No conversation {conversation_id} was found in '
+                    f'{self._client.meta.region_name}. Check the id, and '
+                    'pass the --region the conversation was started in.',
+                )
             raise
         return response['sendMessageResponse']
 
@@ -163,11 +182,28 @@ class AssistantClient:
 
 
 def is_access_denied(error):
-    """Whether the full assistant refused the caller."""
+    """Whether the full assistant refused the caller.
+
+    It also answers bad credentials with ``AccessDeniedException``, telling
+    them apart only by the message. Those aren't a refusal: Lite would
+    fail on them too.
+    """
+    response = error.response
     return (
-        error.response.get('ResponseMetadata', {}).get('HTTPStatusCode') == 403
-        and error.response.get('Error', {}).get('Code')
-        == 'AccessDeniedException'
+        response.get('ResponseMetadata', {}).get('HTTPStatusCode') == 403
+        and response.get('Error', {}).get('Code') == 'AccessDeniedException'
+        and not response.get('Error', {})
+        .get('Message', '')
+        .startswith(_BAD_CREDENTIALS_MESSAGE)
+    )
+
+
+def is_unknown_conversation(error):
+    """Whether ``error`` says the conversation asked for doesn't exist, at
+    least not in this Region."""
+    return isinstance(error, ClientError) and (
+        error.response.get('Error', {}).get('Code')
+        == 'ResourceNotFoundException'
     )
 
 

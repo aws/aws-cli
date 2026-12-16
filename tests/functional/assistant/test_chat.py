@@ -13,6 +13,7 @@ from prompt_toolkit.output import ColorDepth, DummyOutput
 from awscli.customizations.assistant.chat import WELCOME
 from awscli.customizations.assistant.chat_ui import CANCELLED
 from awscli.customizations.assistant.conversation import (
+    DISCLAIMER,
     LITE_NOTICE,
     PROBE_MESSAGE,
 )
@@ -98,7 +99,7 @@ class BaseChatTest(BaseAssistantTest):
         tty_patches.append(
             mock.patch(
                 'awscli.customizations.assistant.conversation'
-                '._stderr_is_a_tty',
+                '.is_stderr_a_tty',
                 return_value=tty if stderr_tty is None else stderr_tty,
             )
         )
@@ -143,7 +144,9 @@ class TestChat(BaseChatTest):
         self.turns = [answer('First.'), answer('Second.')]
         # Both questions are typed before the first answer arrives; the
         # second waits its turn.
-        rc, stdout, stderr = self.run_chat('one\rtwo\rexit\r')
+        rc, stdout, stderr = self.run_chat(
+            'one\rtwo\rexit\r', '--color', 'off'
+        )
         self.assertEqual(rc, 0, stderr)
         self.assertEqual(self.questions(), ['one', 'two'])
         self.assertEqual(self.conversation_ids(), [None, 'c-42'])
@@ -186,13 +189,27 @@ class TestChat(BaseChatTest):
                     f'> one\n{glyph} s3 ListBuckets\n\n{two} buckets.\n\n',
                 )
 
+    def test_disclaimer_and_resume_hint_are_dim(self):
+        for color, dim in (('auto', True), ('on', True), ('off', False)):
+            with self.subTest(color=color):
+                rc, _, stderr = self.run_chat('one\rexit\r', '--color', color)
+                self.assertEqual(rc, 0, stderr)
+                for line in (DISCLAIMER, 'Resume this conversation with:'):
+                    expected = (
+                        f'\x1b[2m{line}\x1b[0m\n' if dim else f'{line}\n'
+                    )
+                    self.assertIn(expected, stderr)
+
     def test_access_check_is_shown_then_erased(self):
-        rc, _, stderr = self.run_chat('one\rexit\r')
+        rc, _, stderr = self.run_chat('one\rexit\r', '--color', 'off')
         self.assertEqual(rc, 0, stderr)
         self.assertEqual(len(self.probes), 1)
         erase = f'\r{" " * len(PROBE_MESSAGE)}\r'
         self.assertTrue(
-            stderr.startswith(PROBE_MESSAGE + erase + WELCOME), stderr
+            stderr.startswith(
+                f'{PROBE_MESSAGE}{erase}{WELCOME}\n{DISCLAIMER}\n'
+            ),
+            stderr,
         )
 
     def test_probe_asks_without_starting_a_conversation(self):
@@ -269,11 +286,72 @@ class TestChat(BaseChatTest):
             '--endpoint-url',
             'https://example.invalid',
             '--no-sign-request',
+            '--color',
+            'off',
         )
         self.assertEqual(rc, 0, stderr)
         self.assertEqual(
             stderr.splitlines()[-1].strip(), 'aws chat --conversation-id c-42'
         )
+
+    def test_empty_conversation_id_is_rejected(self):
+        rc, _, stderr = self.run_chat('one\rexit\r', '--conversation-id', '')
+        self.assertEqual(rc, 252)
+        self.assertIn('--conversation-id must not be empty', stderr)
+        self.assertEqual(self.sent, [])
+
+    def test_unknown_conversation_ends_the_chat(self):
+        self.turns = [
+            (
+                400,
+                'ResourceNotFoundException',
+                {'message': 'Resource not found'},
+            )
+        ]
+        rc, _, stderr = self.run_chat(
+            'one\rtwo\rexit\r', '--conversation-id', 'bogus'
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(self.questions(), ['one'])
+        self.assertIn(
+            'No conversation bogus was found in us-east-1. Check the id, and '
+            'pass the --region the conversation was started in.',
+            stderr,
+        )
+        self.assertNotIn('Resume', stderr)
+
+    def test_resumed_conversation_is_offered_once_it_answers(self):
+        self.turns = [answer('First.', conversation_id='c-7')]
+        rc, _, stderr = self.run_chat(
+            'one\rexit\r', '--conversation-id', 'c-7', '--color', 'off'
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertIn('aws chat --conversation-id c-7\n', stderr)
+
+    def test_question_argument_is_the_first_turn(self):
+        self.turns = [answer('First.'), answer('Second.')]
+        rc, stdout, stderr = self.run_chat(
+            'two\rexit\r', 'list my functions', '--color', 'off'
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(self.questions(), ['list my functions', 'two'])
+        self.assertEqual(
+            stdout, '> list my functions\nFirst.\n\n> two\nSecond.\n\n'
+        )
+
+    def test_blank_question_argument_is_ignored(self):
+        rc, _, stderr = self.run_chat('exit\r', '  ')
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(self.sent, [])
+
+    def test_link_text_is_plain_and_the_url_dim(self):
+        self.frames = metadata() + event(
+            'assistantResponseEvent',
+            {'content': 'See [docs](https://example.com).'},
+        )
+        rc, stdout, stderr = self.run_chat('one\rexit\r', '--color', 'on')
+        self.assertEqual(rc, 0, stderr)
+        self.assertIn('See docs\x1b[2m (https://example.com)\x1b[0m.', stdout)
 
     def test_blank_lines_are_skipped_and_exit_quits(self):
         rc, _, stderr = self.run_chat('\r  \rone\rexit\rnever\r')
@@ -400,11 +478,31 @@ class TestChatLite(BaseChatTest):
             'AccessDeniedException',
             {'message': message},
         )
-        rc, stdout, stderr = self.run_chat('exit\r', '--profile', 'sso-read')
+        rc, stdout, stderr = self.run_chat(
+            'exit\r', '--profile', 'sso-read', '--color', 'off'
+        )
         self.assertEqual(rc, 0, stderr)
-        self.assertTrue(stderr.endswith(f'{LITE_NOTICE}\n{WELCOME}\n'), stderr)
+        self.assertTrue(
+            stderr.endswith(f'{LITE_NOTICE}\n{WELCOME}\n{DISCLAIMER}\n'),
+            stderr,
+        )
         self.assertNotIn(message, stdout + stderr)
         self.assertNotIn('An error occurred', stderr)
+
+    def test_bad_credentials_fail_before_the_chat_prompt(self):
+        message = 'The security token included in the request is invalid.'
+        self.probe_response = (
+            403,
+            'AccessDeniedException',
+            {'message': message},
+        )
+        rc, _, stderr = self.run_chat('one\rexit\r')
+        self.assertEqual(rc, 254)
+        self.assertIn(message, stderr)
+        self.assertNotIn(WELCOME, stderr)
+        self.assertNotIn(LITE_NOTICE, stderr)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.lite_sent, [])
 
     def test_full_turn_denial_suggests_lite_and_keeps_the_prompt_open(self):
         self.turns = [

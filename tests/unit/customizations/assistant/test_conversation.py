@@ -17,10 +17,10 @@ def lite_conversation(client=None):
     return LiteConversation(None, None, 'us-east-1', client=client or object())
 
 
-def client_error(status, code):
+def client_error(status, code, message=''):
     return ClientError(
         {
-            'Error': {'Code': code, 'Message': ''},
+            'Error': {'Code': code, 'Message': message},
             'ResponseMetadata': {'HTTPStatusCode': status},
         },
         'SendMessage',
@@ -86,10 +86,14 @@ def test_lite_history_trims_long_turns():
 
 
 def test_full_conversation_takes_the_id_the_service_sends():
-    conversation = FullConversation(client=None, target_region='us-east-1')
+    conversation = FullConversation(
+        client=None, target_region='us-east-1', conversation_id='typed'
+    )
+    assert conversation.service_conversation_id is None
     conversation.record('q', 'c-1', 'a', failed=False)
     conversation.record('q', None, '', failed=True)
-    assert conversation.conversation_id == 'c-1'
+    assert conversation.user_conversation_id == 'typed'
+    assert conversation.service_conversation_id == 'c-1'
 
 
 def test_fallback_stays_on_the_full_assistant_when_allowed():
@@ -107,7 +111,7 @@ def test_fallback_moves_to_lite_once_denied():
     assert conversation.send('q1') == 'lite 1'
     assert conversation.lite
     assert conversation.notice == LITE_NOTICE
-    assert conversation.conversation_id is None
+    assert conversation.service_conversation_id is None
     # Later questions go straight to Lite.
     assert conversation.send('q2') == 'lite 2'
     assert full.sent == ['q1']
@@ -119,6 +123,11 @@ def test_fallback_moves_to_lite_once_denied():
     [
         client_error(403, 'ExpiredTokenException'),
         client_error(400, 'AccessDeniedException'),
+        client_error(
+            403,
+            'AccessDeniedException',
+            'The security token included in the request is invalid.',
+        ),
         ConnectionError(),
     ],
 )
@@ -128,3 +137,22 @@ def test_fallback_raises_other_failures(error):
     with pytest.raises(type(error)):
         conversation.send('q')
     assert lite.sent == []
+
+
+def test_full_conversation_cannot_continue_an_unknown_id():
+    conversation = FullConversation(
+        client=None, target_region='us-east-1', conversation_id='typed'
+    )
+    not_found = client_error(400, 'ResourceNotFoundException')
+    assert conversation.cannot_continue(not_found)
+    assert not conversation.cannot_continue(ConnectionError())
+    # Once the service has answered, the conversation exists.
+    conversation.record('q', 'c-1', 'a', failed=False)
+    assert not conversation.cannot_continue(not_found)
+
+
+def test_lite_conversation_always_continues():
+    conversation = lite_conversation()
+    assert not conversation.cannot_continue(
+        client_error(400, 'ResourceNotFoundException')
+    )

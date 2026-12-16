@@ -6,7 +6,6 @@ The full assistant reads the caller's account and keeps the conversation
 on the server, under an id. Callers it refuses get the documentation-only
 assistant (Lite) instead. Lite has no server-side conversation to resume.
 The client holds recent turns in memory and sends them with each question.
-When enabled, CLI history can record these requests locally.
 """
 
 import logging
@@ -21,7 +20,9 @@ from awscli.customizations.assistant.client import (
     LiteClient,
     add_error_hint,
     is_access_denied,
+    is_unknown_conversation,
     resolve_assistant_region,
+    resolve_target_region,
 )
 from awscli.customizations.exceptions import ParamValidationError
 from awscli.customizations.utils import uni_print
@@ -32,21 +33,25 @@ LITE_NOTICE = (
     'Using AWS public documentation only. The assistant cannot see your '
     'account resources.'
 )
+# Required with every answer: once per aws ask, and once when aws chat starts.
+DISCLAIMER = (
+    'aws chat and aws ask use generative AI. You might need to verify '
+    'responses. See the AWS Responsible AI Policy '
+    '(https://aws.amazon.com/ai/responsible-ai/policy/) and additional '
+    'information.'
+)
 LITE_DESCRIPTION = (
     'If the assistant is denied access to your account because you lack the '
     'q:StartConversation and q:SendMessage permissions, it answers from '
     'public AWS documentation only. Pass ``--lite`` to use the limited mode '
-    'directly. Lite has no server-side conversation to resume, though if you '
-    'enable ``cli_history``, the CLI can record your prompts and '
-    'prior answers locally.'
+    'directly. Lite has no server-side conversation to resume.'
 )
 LITE_ARGUMENT = {
     'name': 'lite',
     'action': 'store_true',
     'help_text': (
         'Answer from AWS documentation only, without looking at your '
-        'account. Lite has no server-side conversation to resume. '
-        'If enabled, CLI history can record prompts and prior answers locally.'
+        'account. Lite has no server-side conversation to resume.'
     ),
 }
 # Shown while the probe runs, then erased.
@@ -68,6 +73,7 @@ def open_conversation(
 ):
     """The conversation the command talks to.
 
+    ``target_region`` is ``--target-region``, or None for the default.
     With ``lite`` the documentation-only assistant is used directly; it is
     global, so the CLI's Region needn't be one the full assistant runs in.
     Otherwise the full assistant is tried, and Lite is used, with a notice,
@@ -76,6 +82,12 @@ def open_conversation(
     it says so while the probe runs. Without it, the first question finds
     out, and the conversation's ``notice`` says so after it.
     """
+    # A missing profile is reported before any Region it would configure.
+    session.get_scoped_config()
+    target_region_flag = target_region
+    target_region = resolve_target_region(session, target_region_flag)
+    if conversation_id is not None and not conversation_id.strip():
+        raise ParamValidationError('--conversation-id must not be empty.')
     if lite and conversation_id:
         raise ParamValidationError(
             '--conversation-id cannot be used with --lite: the '
@@ -83,7 +95,9 @@ def open_conversation(
         )
     if lite:
         return LiteConversation(session, parsed_globals, target_region)
-    region = resolve_assistant_region(session, parsed_globals)
+    region = resolve_assistant_region(
+        session, parsed_globals, target_region_flag
+    )
     client = AssistantClient(session, parsed_globals, region)
     full = FullConversation(client, target_region, conversation_id)
     if not probe:
@@ -94,7 +108,7 @@ def open_conversation(
             full, LiteConversation(session, parsed_globals, target_region)
         )
     # Say what the pause is for, unless stderr is read by a program.
-    denial = _probe(client, target_region, _stderr_is_a_tty())
+    denial = _probe(client, target_region, is_stderr_a_tty())
     if denial is None:
         return full
     if conversation_id:
@@ -118,7 +132,7 @@ def _probe(client, target_region, show):
         uni_print(f'\r{" " * len(PROBE_MESSAGE)}\r', sys.stderr)
 
 
-def _stderr_is_a_tty():
+def is_stderr_a_tty():
     try:
         return os.isatty(sys.stderr.fileno())
     except Exception:
@@ -134,16 +148,29 @@ class FullConversation:
     def __init__(self, client, target_region, conversation_id=None):
         self._client = client
         self._target_region = target_region
-        self.conversation_id = conversation_id
+        # The id from ``--conversation-id``, which may be mistyped.
+        self.user_conversation_id = conversation_id
+        # The id the service has answered under, so known to exist.
+        self.service_conversation_id = None
 
     def send(self, question):
         return self._client.send_message(
-            question, self._target_region, self.conversation_id
+            question,
+            self._target_region,
+            self.service_conversation_id or self.user_conversation_id,
         )
 
     def record(self, question, conversation_id, answer, failed):
         if conversation_id:
-            self.conversation_id = conversation_id
+            self.service_conversation_id = conversation_id
+
+    def cannot_continue(self, error):
+        """Whether ``error`` means every later question would fail too:
+        the id given doesn't exist."""
+        return (
+            is_unknown_conversation(error)
+            and self.service_conversation_id is None
+        )
 
 
 class FallbackConversation:
@@ -162,8 +189,12 @@ class FallbackConversation:
         return self._current.notice
 
     @property
-    def conversation_id(self):
-        return self._current.conversation_id
+    def user_conversation_id(self):
+        return self._current.user_conversation_id
+
+    @property
+    def service_conversation_id(self):
+        return self._current.service_conversation_id
 
     def send(self, question):
         if self._current.lite:
@@ -182,13 +213,17 @@ class FallbackConversation:
     def record(self, question, conversation_id, answer, failed):
         self._current.record(question, conversation_id, answer, failed)
 
+    def cannot_continue(self, error):
+        return self._current.cannot_continue(error)
+
 
 class LiteConversation:
     """A conversation held in memory, for the documentation-only
     assistant."""
 
     lite = True
-    conversation_id = None
+    user_conversation_id = None
+    service_conversation_id = None
 
     def __init__(
         self, session, parsed_globals, target_region, notice=None, client=None
@@ -211,6 +246,10 @@ class LiteConversation:
             return
         self._history.append(_turn('user', question))
         self._history.append(_turn('assistant', answer))
+
+    def cannot_continue(self, error):
+        # Each question is sent on its own, so one failure ends nothing.
+        return False
 
     def history(self):
         """The recent turns to send, oldest first, starting with a

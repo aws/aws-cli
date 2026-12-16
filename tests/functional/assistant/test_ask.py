@@ -12,6 +12,7 @@ from awscli.customizations.assistant.client import (
     TARGET_HEADER_VALUE,
 )
 from awscli.customizations.assistant.conversation import (
+    DISCLAIMER,
     LITE_NOTICE,
 )
 from awscli.customizations.assistant.render import NOT_SHOWN_NOTE
@@ -131,9 +132,34 @@ class TestAskRegions(BaseAskTest):
         self.environ['AWS_DEFAULT_REGION'] = 'us-west-2'
         rc, _, stderr = self.run_ask('q')
         self.assertEqual(rc, 252)
-        self.assertIn('does not support us-west-2', stderr)
-        self.assertIn('--target-region us-west-2', stderr)
+        self.assertIn(
+            'The AWS assistant does not run in us-west-2. Pass --region '
+            'us-east-1 (or --region eu-central-1). To keep looking at '
+            'resources in us-west-2, also pass --target-region us-west-2.',
+            stderr,
+        )
         self.assertEqual(self.sent, [])
+
+    def test_unsupported_region_with_a_target_region_asks_only_for_region(
+        self,
+    ):
+        for args in (
+            ('--target-region', 'us-west-2'),
+            ('--target-region', 'us-west-2', '--region', 'us-west-2'),
+        ):
+            with self.subTest(args=args):
+                self.environ['AWS_DEFAULT_REGION'] = 'us-west-2'
+                rc, _, stderr = self.run_ask('q', *args)
+                self.assertEqual(rc, 252)
+                self.assertIn('Pass --region us-east-1', stderr)
+                self.assertNotIn('also pass --target-region', stderr)
+
+    def test_missing_profile_is_reported_before_the_region(self):
+        self.environ['AWS_DEFAULT_REGION'] = 'us-west-2'
+        rc, _, stderr = self.run_ask('q', '--profile', 'nope')
+        self.assertEqual(rc, 255)
+        self.assertIn('nope', stderr)
+        self.assertNotIn('does not run in', stderr)
 
 
 class TestAskOutput(BaseAskTest):
@@ -154,6 +180,55 @@ class TestAskOutput(BaseAskTest):
         self.assertEqual(rc, 0)
         self.assertEqual(stdout, 'Two buckets.\n')
         self.assertIn('Conversation ID: c-42', stderr)
+
+    def test_disclaimer_follows_the_answer_on_stderr(self):
+        rc, stdout, stderr = self.run_ask('q')
+        self.assertEqual(rc, 0, stderr)
+        self.assertNotIn(DISCLAIMER, stdout)
+        self.assertTrue(stderr.endswith(f'{DISCLAIMER}\n'), stderr)
+
+    def test_notes_are_dim_only_when_stderr_is_coloured(self):
+        cases = (
+            ('auto', False, False),
+            ('auto', True, True),
+            ('on', False, True),
+            ('off', True, False),
+        )
+        for color, stderr_tty, dim in cases:
+            with self.subTest(color=color, stderr_tty=stderr_tty):
+                with mock.patch(
+                    'awscli.customizations.assistant.ask.is_stderr_a_tty',
+                    return_value=stderr_tty,
+                ):
+                    rc, stdout, stderr = self.run_ask('q', '--color', color)
+                self.assertEqual(rc, 0, stderr)
+                self.assertEqual(stdout, 'Two buckets.\n')
+                for line in ('Conversation ID: c-42', DISCLAIMER):
+                    expected = (
+                        f'\x1b[2m{line}\x1b[0m\n' if dim else f'{line}\n'
+                    )
+                    self.assertIn(expected, stderr)
+
+    def test_empty_conversation_id_is_rejected(self):
+        rc, _, stderr = self.run_ask('q', '--conversation-id', '')
+        self.assertEqual(rc, 252)
+        self.assertIn('--conversation-id must not be empty', stderr)
+        self.assertEqual(self.sent, [])
+
+    def test_unknown_conversation_says_to_check_the_id_and_region(self):
+        self.turns = [
+            (400, 'ResourceNotFoundException', {'message': 'Not found'})
+        ] * 2
+        rc, _, stderr = self.run_ask(
+            'q', '--conversation-id', 'c-1', '--region', 'eu-central-1'
+        )
+        self.assertEqual(rc, 254)
+        self.assertIn('No conversation c-1 was found in eu-central-1.', stderr)
+        rc, _, stderr = self.run_ask(
+            'q', '--conversation-id', 'c-1', '--cli-error-format', 'json'
+        )
+        self.assertEqual(rc, 254)
+        self.assertEqual(json.loads(stderr)['Message'], 'Not found')
 
     def test_unknown_event_and_component_are_tolerated(self):
         clarification = {
@@ -361,12 +436,12 @@ class TestAskLite(BaseAskTest):
         self.assertEqual(self.lite_sent, [])
 
     def test_denial_message_is_not_shown(self):
-        message = 'The security token included in the request is expired.'
+        message = 'User is not authorized to perform: q:SendMessage'
         self.turns = [(403, 'AccessDeniedException', {'message': message})]
         rc, stdout, stderr = self.run_ask('q')
         self.assertEqual(rc, 0, stderr)
         self.assertNotIn(message, stderr)
-        self.assertEqual(stderr, f'{LITE_NOTICE}\n')
+        self.assertEqual(stderr, f'{LITE_NOTICE}\n{DISCLAIMER}\n')
         self.assertEqual(stdout, 'Use the S3 console.\n')
         self.assertEqual(len(self.lite_sent), 1)
 
@@ -384,6 +459,24 @@ class TestAskLite(BaseAskTest):
                 self.assertEqual(details['Code'], code)
                 self.assertEqual(details['Message'], 'Service detail')
                 self.assertEqual(len(self.sent), 1)
+                self.assertEqual(self.lite_sent, [])
+
+    def test_bad_credentials_are_not_a_denial(self):
+        for state in ('invalid', 'expired'):
+            with self.subTest(state=state):
+                self.sent.clear()
+                message = (
+                    f'The security token included in the request is {state}.'
+                )
+                self.turns = [
+                    (403, 'AccessDeniedException', {'message': message})
+                ]
+                rc, _, stderr = self.run_ask('q')
+                self.assertEqual(rc, 254)
+                self.assertIn(message, stderr)
+                # Lite needs the same credentials, so it isn't offered.
+                self.assertNotIn('--lite', stderr)
+                self.assertNotIn(LITE_NOTICE, stderr)
                 self.assertEqual(self.lite_sent, [])
 
     def test_lite_flag_skips_the_probe(self):

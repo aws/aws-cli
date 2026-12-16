@@ -36,7 +36,7 @@ def test_assistant_region(flag, configured, endpoint_url, expected):
 def test_unsupported_assistant_region_is_an_error():
     parsed_globals = Namespace(region=None, endpoint_url=None)
     with pytest.raises(
-        ParamValidationError, match='does not support us-west-2'
+        ParamValidationError, match='does not run in us-west-2'
     ):
         resolve_assistant_region(
             make_session(config_region='us-west-2'), parsed_globals

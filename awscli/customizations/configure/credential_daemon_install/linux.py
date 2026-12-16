@@ -880,21 +880,15 @@ class LinuxInstall:
         return result.stdout
 
     def _roll_back_failed_install(self, credential_daemon, error, tmp):
-        """Roll back a failed install if credsd.service runs our copy.
-
-        Raises a ConfigurationError that adds the rollback's report to
-        the installer's error. With no credsd.service, or one that runs
-        the staged copy, there is nothing to roll back: the report lists
-        what the installer left, if anything, and the caller re-raises a
-        non-ConfigurationError.
-        """
+        """Roll back a failed install whose credsd.service runs our copy;
+        otherwise report what the installer left."""
         service = os.path.join(self.host.root, _LINUX_UNITS[0])
         problem = None
         if os.path.lexists(service):
             problem = self._staging_problem()
         if problem is not None and self._earlier_install_kept():
-            # Only the reload is missing; a rollback would uninstall the
-            # working install. tmp stays: systemd's drop-in view is stale.
+            # A rollback would uninstall the working install. tmp stays:
+            # systemd's drop-in view is stale until a reload.
             report = self._earlier_install_report(tmp)
             self._kept_temp_dir_reported = True
         elif problem is not None:
@@ -940,7 +934,7 @@ class LinuxInstall:
         )
 
     def _earlier_install_report(self, tmp=None):
-        """What a failed reinstall left; with ``tmp``, kept until a reload."""
+        """What a failed reinstall left; with ``tmp``, how to check it."""
         lines = [
             f'The earlier install of {CREDENTIAL_DAEMON_PRODUCT} is still '
             f'there: its service runs /{_LINUX_STAGED_CREDENTIAL_DAEMON}.\n'
@@ -954,10 +948,13 @@ class LinuxInstall:
                     'Load the service and check that it runs nothing from '
                     'that folder:\n',
                     '  sudo systemctl daemon-reload\n',
-                    f'  systemctl show credsd.service | grep -F '
-                    f'{shlex.quote(tmp)}\n',
+                    # Match tmp's name alone, as _runs_from does.
+                    '  systemctl show credsd.service | grep -F '
+                    f'{shlex.quote(os.path.basename(tmp))}\n',
                     'If that prints nothing, remove the folder:\n',
                     f'  sudo rm -r {shlex.quote(tmp)}\n',
+                    'Otherwise, remove the service that runs from it:\n',
+                    f'  {sudo_command("uninstall")}\n',
                 ]
             )
         lines.append(f'To try again, run: {sudo_command("install")}\n')
@@ -1161,8 +1158,6 @@ class LinuxInstall:
 
     def _staging_problem(self, allow_reload_pending=False):
         """Why credsd.service doesn't run the staged copy, or None.
-
-        With ``allow_reload_pending``, a pending reload alone isn't one.
 
         systemd is asked what it will run, so a drop-in's ExecStart counts:
         for example, an override.conf with ``ExecStart=/bin/true`` fails

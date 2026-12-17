@@ -2267,6 +2267,12 @@
       "member":{"shape":"CustomerManagedPolicyReference"}
     },
     "Date":{"type":"timestamp"},
+    "DelegatedAdministratorList":{
+      "type":"list",
+      "member":{"shape":"AccountId"},
+      "max":1,
+      "min":0
+    },
     "DeleteAccountAssignmentRequest":{
       "type":"structure",
       "required":[
@@ -2782,6 +2788,10 @@
         "PermissionSetsEnabled":{
           "shape":"Boolean",
           "documentation":"<p>Indicates whether permission sets are enabled for this Identity Center instance.</p>"
+        },
+        "DelegatedAdministrators":{
+          "shape":"DelegatedAdministratorList",
+          "documentation":"<p>The Amazon Web Services account ID of the member account that is registered as the delegated administrator for the IAM Identity Center instance. Identity Center supports one delegated administrator at a time. This field is returned only for an organization instance that has a registered delegated administrator, and only when the caller is the management account or the delegated administrator account.</p>"
         }
       }
     },

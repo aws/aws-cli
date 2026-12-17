@@ -130,7 +130,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ConflictException"}
       ],
-      "documentation":"<p><note> <p>If you provide a value for <code>PerformedBy.UserArn</code>, you must also have the <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeUser.html\">connect:DescribeUser</a> permission on the user ARN that you provide.</p> </note> <p>Creates a case in the specified Cases domain. Case system and custom fields are taken as an array id/value pairs with a declared data types.</p> <p>When creating a case from a template that has tag propagation configurations, the specified tags are automatically applied to the case.</p> <p>The following field is always required when creating a case:</p> <ul> <li> <p> <code>title</code> </p> </li> </ul> <p>The following field may be required depending on the template configuration:</p> <ul> <li> <p> <code>customer_id</code> - Required only if the template's <code>requiredFields</code> list includes <code>customer_id</code>. When required, provide the full customer profile ARN in this format: <code>arn:aws:profile:your_AWS_Region:your_AWS_account_ID:domains/your_profiles_domain_name/profiles/profile_ID</code>. When not required, the field is optional and can be omitted, added, changed, or removed after case creation.</p> </li> </ul></p>",
+      "documentation":"<p><note> <p>If you provide a value for <code>PerformedBy.UserArn</code>, you must also have the <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeUser.html\">connect:DescribeUser</a> permission on the user ARN that you provide.</p> </note> <p>Creates a case in the specified Cases domain. Case system and custom fields are taken as an array id/value pairs with a declared data types.</p> <p>You can also set the title, status, and customer profile of the case through the top-level <code>title</code>, <code>status</code>, and <code>customerId</code> parameters. Don't set the same value both at the top level and in <code>fields</code>.</p> <p>When creating a case from a template that has tag propagation configurations, the specified tags are automatically applied to the case.</p> <p>The following field is always required when creating a case:</p> <ul> <li> <p> <code>title</code> - Provide it in <code>fields</code> or through the top-level <code>title</code> parameter.</p> </li> </ul> <p>The following field may be required depending on the template configuration:</p> <ul> <li> <p> <code>customer_id</code> - Required only if the template's <code>requiredFields</code> list includes <code>customer_id</code>. When required, provide the full customer profile ARN in this format: <code>arn:aws:profile:your_AWS_Region:your_AWS_account_ID:domains/your_profiles_domain_name/profiles/profile_ID</code>. When not required, the field is optional and can be omitted, added, changed, or removed after case creation.</p> </li> </ul></p>",
       "idempotent":true
     },
     "CreateCaseRule":{
@@ -233,7 +233,7 @@
         {"shape":"ConflictException"},
         {"shape":"ServiceQuotaExceededException"}
       ],
-      "documentation":"<p>Creates a related item (comments, tasks, and contacts) and associates it with a case.</p> <p>There's a quota for the number of fields allowed in a Custom type related item. See <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/amazon-connect-service-limits.html#cases-quotas\">Connect Customer Cases quotas</a>.</p> <p>There's a quota for the number of SLAs that can be attached to a case. See <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/amazon-connect-service-limits.html#cases-quotas\">Connect Customer Cases quotas</a>.</p> <p> <b>Use cases</b> </p> <p>Following are examples of related items that you may want to associate with a case:</p> <ul> <li> <p>Related contacts, such as calls, chats, emails tasks</p> </li> <li> <p>Comments, for agent notes</p> </li> <li> <p>SLAs, to capture target resolution goals</p> </li> <li> <p>Cases, to capture related Connect Customer Cases</p> </li> <li> <p>Files, such as policy documentation or customer-provided attachments</p> </li> <li> <p>Custom related items, which provide flexibility for you to define related items that such as bookings, orders, products, notices, and more</p> </li> </ul> <p> <b>Important things to know</b> </p> <ul> <li> <p>If you are associating a contact to a case by passing in <code>Contact</code> for a <code>type</code>, you must have <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeContact.html\">DescribeContact</a> permission on the ARN of the contact that you provide in <code>content.contact.contactArn</code>.</p> </li> <li> <p>A Related Item is a resource that is associated with a case. It may or may not have an external identifier linking it to an external resource (for example, a <code>contactArn</code>). All Related Items have their own internal identifier, the <code>relatedItemArn</code>. Examples of related items include <code>comments</code> and <code>contacts</code>.</p> </li> <li> <p>If you provide a value for <code>performedBy.userArn</code>, you must also have <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeUser.html\">DescribeUser</a> permission on the ARN of the user that you provide.</p> </li> <li> <p>If the case is the secondary case of a merge that is running, the request fails with a <code>ConflictException</code>. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_connect-cases_StartMergeCases.html\">StartMergeCases</a>.</p> </li> </ul> <p> <b>Endpoints</b>: See <a href=\"https://docs.aws.amazon.com/general/latest/gr/connect_region.html\">Connect Customer endpoints and quotas</a>.</p>",
+      "documentation":"<p>Creates a related item (comments, tasks, and contacts) and associates it with a case.</p> <p>There are quotas for the number of fields that you can add to a Custom type related item and for the number of service level agreements (SLAs) that you can attach to a case. See <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/amazon-connect-service-limits.html#cases-quotas\">Connect Customer Cases quotas</a>.</p> <p> <b>Use cases</b> </p> <p>Following are examples of related items that you may want to associate with a case:</p> <ul> <li> <p>Related contacts, such as calls, chats, emails tasks</p> </li> <li> <p>Comments, for agent notes</p> </li> <li> <p>SLAs, to capture target resolution goals</p> </li> <li> <p>Cases, to capture related Connect Customer Cases</p> </li> <li> <p>Files, such as policy documentation or customer-provided attachments</p> </li> <li> <p>Custom related items, which provide flexibility for you to define related items that such as bookings, orders, products, notices, and more</p> </li> </ul> <p> <b>Important things to know</b> </p> <ul> <li> <p>If you are associating a contact to a case by passing in <code>Contact</code> for a <code>type</code>, you must have <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeContact.html\">DescribeContact</a> permission on the ARN of the contact that you provide in <code>content.contact.contactArn</code>.</p> </li> <li> <p>A Related Item is a resource that is associated with a case. It may or may not have an external identifier linking it to an external resource (for example, a <code>contactArn</code>). All Related Items have their own internal identifier, the <code>relatedItemArn</code>. Examples of related items include <code>comments</code> and <code>contacts</code>.</p> </li> <li> <p>If you provide a value for <code>performedBy.userArn</code>, you must also have <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeUser.html\">DescribeUser</a> permission on the ARN of the user that you provide.</p> </li> <li> <p>If the case is the secondary case of a merge that is running, the request fails with a <code>ConflictException</code>. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_connect-cases_StartMergeCases.html\">StartMergeCases</a>.</p> </li> </ul> <p> <b>Endpoints</b>: See <a href=\"https://docs.aws.amazon.com/general/latest/gr/connect_region.html\">Connect Customer endpoints and quotas</a>.</p>",
       "idempotent":true
     },
     "CreateTemplate":{
@@ -413,7 +413,7 @@
         {"shape":"ThrottlingException"},
         {"shape":"AccessDeniedException"}
       ],
-      "documentation":"<p>Returns information about a specific case if it exists. </p>",
+      "documentation":"<p>Returns information about a specific case if it exists. </p> <p>To return all fields on the case, omit <code>fields</code> or provide an empty list. For a case with many fields, the response can be large. If you need only some fields, list them in <code>fields</code>.</p>",
       "readonly":true
     },
     "GetCaseAuditEvents":{
@@ -830,7 +830,7 @@
         {"shape":"AccessDeniedException"},
         {"shape":"ConflictException"}
       ],
-      "documentation":"<p><note> <p>If you provide a value for <code>PerformedBy.UserArn</code>, you must also have the <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeUser.html\">connect:DescribeUser</a> permission on the user ARN that you provide.</p> </note> <p>Updates the values of fields on a case. Fields to be updated are received as an array of id/value pairs identical to the <code>CreateCase</code> input.</p> <p>If the case is the secondary case of a merge that is running, the request fails with a <code>ConflictException</code>. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_connect-cases_StartMergeCases.html\">StartMergeCases</a>.</p> <p>If the action is successful, the service sends back an HTTP 200 response with an empty HTTP body.</p></p>"
+      "documentation":"<p><note> <p>If you provide a value for <code>PerformedBy.UserArn</code>, you must also have the <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeUser.html\">connect:DescribeUser</a> permission on the user ARN that you provide.</p> </note> <p>Updates the values of fields on a case. Fields to be updated are received as an array of id/value pairs identical to the <code>CreateCase</code> input.</p> <p>You can also update the title, status, and customer profile of the case through the top-level <code>title</code>, <code>status</code>, and <code>customerId</code> parameters. Don't set the same value both at the top level and in <code>fields</code>.</p> <p>If the case is the secondary case of a merge that is running, the request fails with a <code>ConflictException</code>. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_connect-cases_StartMergeCases.html\">StartMergeCases</a>.</p> <p>If the action is successful, the service sends back an HTTP 200 response with an empty HTTP body.</p></p>"
     },
     "UpdateCaseRule":{
       "name":"UpdateCaseRule",
@@ -912,7 +912,7 @@
         {"shape":"ConflictException"},
         {"shape":"ServiceQuotaExceededException"}
       ],
-      "documentation":"<p>Updates the content of a related item associated with a case. The following related item types are supported:</p> <ul> <li> <p> <b>Comment</b> - Update the text content of an existing comment</p> </li> <li> <p> <b>Custom</b> - Update the fields of a custom related item. You can add, modify, and remove fields from a custom related item. There's a quota for the number of fields allowed in a Custom type related item. See <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/amazon-connect-service-limits.html#cases-quotas\">Connect Customer Cases quotas</a>.</p> </li> <li> <p> <b>Sla</b> - Update the target duration (<code>targetSlaMinutes</code>) of an SLA. The new deadline is counted from when the SLA was created. The SLA status is recalculated against the new deadline: an open SLA becomes Active or Overdue, and a completed SLA becomes Met or NotMet.</p> </li> </ul> <p> <b>Important things to know</b> </p> <ul> <li> <p>When updating a Custom related item, all existing and new fields, and their associated values should be included in the request. Fields not included as part of this request will be removed.</p> </li> <li> <p>If you provide a value for <code>performedBy.userArn</code>, you must also have <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeUser.html\">DescribeUser</a> permission on the ARN of the user that you provide.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/case-fields.html#system-case-fields\">System case fields</a> cannot be used in a custom related item.</p> </li> <li> <p>If the case is the secondary case of a merge that is running, the request fails with a <code>ConflictException</code>. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_connect-cases_StartMergeCases.html\">StartMergeCases</a>.</p> </li> </ul> <p> <b>Endpoints</b>: See <a href=\"https://docs.aws.amazon.com/general/latest/gr/connect_region.html\">Connect Customer endpoints and quotas</a>.</p>",
+      "documentation":"<p>Updates the content of a related item associated with a case. The following related item types are supported:</p> <ul> <li> <p> <b>Comment</b> - Update the text content of an existing comment</p> </li> <li> <p> <b>Custom</b> - Update the fields of a custom related item. You can add, modify, and remove fields from a custom related item. There's a quota for the number of fields allowed in a Custom type related item. See <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/amazon-connect-service-limits.html#cases-quotas\">Connect Customer Cases quotas</a>.</p> </li> <li> <p> <b>Sla</b> - Update the target duration (<code>targetSlaMinutes</code>) of an SLA. The new deadline counts from the SLA's creation time, not from when you make the update. When you update the SLA, Cases recalculates its status against the new deadline: an open SLA becomes Active or Overdue, and a completed SLA becomes Met or NotMet.</p> </li> </ul> <p> <b>Important things to know</b> </p> <ul> <li> <p>When updating a Custom related item, all existing and new fields, and their associated values should be included in the request. Fields not included as part of this request will be removed.</p> </li> <li> <p>If you provide a value for <code>performedBy.userArn</code>, you must also have <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_DescribeUser.html\">DescribeUser</a> permission on the ARN of the user that you provide.</p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/case-fields.html#system-case-fields\">System case fields</a> cannot be used in a custom related item.</p> </li> <li> <p>If the case is the secondary case of a merge that is running, the request fails with a <code>ConflictException</code>. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_connect-cases_StartMergeCases.html\">StartMergeCases</a>.</p> </li> </ul> <p> <b>Endpoints</b>: See <a href=\"https://docs.aws.amazon.com/general/latest/gr/connect_region.html\">Connect Customer endpoints and quotas</a>.</p>",
       "idempotent":true
     },
     "UpdateTemplate":{
@@ -1482,7 +1482,7 @@
         },
         "fields":{
           "shape":"BatchUpdateCaseRequestFieldsList",
-          "documentation":"<p>An array of objects, each with a <code>fieldIdentifier</code> and a <code>value</code>. You can identify each field by its ID or by its name; identifying a field by name is supported only in <code>BatchUpdateCase</code>. The same field values are applied to every case in the request. This field must be present, but can be an empty list when you provide the top-level <code>title</code>, <code>status</code>, or <code>customerId</code> parameters. Do not include <code>title</code>, <code>status</code>, or <code>customerId</code> in this list; set those values only through their top-level parameters. Duplicating them in <code>fields</code> results in a validation error.</p>"
+          "documentation":"<p>An array of objects, each with a <code>fieldIdentifier</code> and a <code>value</code>. You can identify each field by its ID or by its name. The same field values are applied to every case in the request. This field must be present, but can be an empty list when you provide the top-level <code>title</code>, <code>status</code>, or <code>customerId</code> parameters. Do not include <code>title</code>, <code>status</code>, or <code>customerId</code> in this list; set those values only through their top-level parameters. Duplicating them in <code>fields</code> results in a validation error.</p>"
         },
         "performedBy":{
           "shape":"UserUnion",
@@ -1775,14 +1775,17 @@
     },
     "CaseRuleIdentifier":{
       "type":"structure",
-      "required":["id"],
       "members":{
         "id":{
           "shape":"CaseRuleId",
-          "documentation":"<p>Unique identifier of a case rule.</p>"
+          "documentation":"<p>Unique identifier of a case rule. Provide <code>id</code> or <code>name</code>, not both.</p>"
+        },
+        "name":{
+          "shape":"CaseRuleName",
+          "documentation":"<p>The name of the case rule. You can provide <code>name</code> instead of <code>id</code>.</p>"
         }
       },
-      "documentation":"<p>Object containing case rule identifier information.</p>"
+      "documentation":"<p>Object containing case rule identifier information. Identify the case rule by <code>id</code> or <code>name</code>.</p>"
     },
     "CaseRuleIdentifierList":{
       "type":"list",
@@ -2035,11 +2038,7 @@
     },
     "CreateCaseRequest":{
       "type":"structure",
-      "required":[
-        "domainId",
-        "templateId",
-        "fields"
-      ],
+      "required":["domainId"],
       "members":{
         "domainId":{
           "shape":"DomainId",
@@ -2049,11 +2048,11 @@
         },
         "templateId":{
           "shape":"TemplateId",
-          "documentation":"<p>A unique identifier of a template.</p>"
+          "documentation":"<p>A unique identifier of a template. Provide <code>templateId</code> or <code>templateName</code>, not both.</p>"
         },
         "fields":{
           "shape":"CreateCaseRequestFieldsList",
-          "documentation":"<p>An array of objects with field ID (matching ListFields/DescribeField) and value union data.</p>"
+          "documentation":"<p>An array of objects with field ID (matching ListFields/DescribeField) and value union data. You can identify a field by its name instead of its ID. You can omit this list when the top-level <code>title</code>, <code>status</code>, and <code>customerId</code> parameters provide all the values that you set.</p>"
         },
         "clientToken":{
           "shape":"CreateCaseRequestClientTokenString",
@@ -2064,6 +2063,22 @@
         "tags":{
           "shape":"MutableTags",
           "documentation":"<p>A map of key-value pairs that represent tags on a resource. Tags are used to organize, track, or control access for this resource.</p>"
+        },
+        "customerId":{
+          "shape":"CustomerProfileArn",
+          "documentation":"<p>The ARN of the customer profile to associate with the case. You can set it here or as the <code>customer_id</code> field in <code>fields</code>, but not both.</p>"
+        },
+        "title":{
+          "shape":"CaseTitle",
+          "documentation":"<p>The title of the case. You can set the title here or as the <code>title</code> field in <code>fields</code>, but not both.</p>"
+        },
+        "status":{
+          "shape":"CaseStatus",
+          "documentation":"<p>The status of the case. You can set the status here or as the <code>status</code> field in <code>fields</code>, but not both.</p>"
+        },
+        "templateName":{
+          "shape":"TemplateName",
+          "documentation":"<p>The name of the template. You can provide <code>templateName</code> instead of <code>templateId</code>.</p>"
         }
       }
     },
@@ -2294,6 +2309,12 @@
         "performedBy":{
           "shape":"UserUnion",
           "documentation":"<p>Represents the creator of the related item.</p>"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>caseId</code>. To identify the case by its reference ID, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -2496,6 +2517,12 @@
           "documentation":"<p>A unique identifier of the case.</p>",
           "location":"uri",
           "locationName":"caseId"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>caseId</code>. To identify the case by its reference ID, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -2521,6 +2548,12 @@
           "documentation":"<p>Unique identifier of a case rule.</p>",
           "location":"uri",
           "locationName":"caseRuleId"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>caseRuleId</code>. To identify the case rule by its name, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -2562,6 +2595,12 @@
           "documentation":"<p>Unique identifier of the field.</p>",
           "location":"uri",
           "locationName":"fieldId"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>fieldId</code>. To identify the field by its name, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -2587,6 +2626,12 @@
           "documentation":"<p>The unique identifier of the layout.</p>",
           "location":"uri",
           "locationName":"layoutId"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>layoutId</code>. To identify the layout by its name, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -2619,6 +2664,12 @@
           "documentation":"<p>A unique identifier of a related item.</p>",
           "location":"uri",
           "locationName":"relatedItemId"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>caseId</code>. To identify the case by its reference ID, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -2644,6 +2695,12 @@
           "documentation":"<p>A unique identifier of a template.</p>",
           "location":"uri",
           "locationName":"templateId"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>templateId</code>. To identify the template by its name, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -2853,14 +2910,17 @@
     },
     "FieldIdentifier":{
       "type":"structure",
-      "required":["id"],
       "members":{
         "id":{
           "shape":"FieldId",
-          "documentation":"<p>Unique identifier of a field.</p>"
+          "documentation":"<p>Unique identifier of a field. Provide <code>id</code> or <code>name</code>, not both.</p>"
+        },
+        "name":{
+          "shape":"FieldName",
+          "documentation":"<p>The name of the field. You can provide <code>name</code> instead of <code>id</code>. <code>PutCaseEventConfiguration</code> and <code>StartMergeCases</code> don't support <code>name</code>.</p>"
         }
       },
-      "documentation":"<p>Object for unique identifier of a field.</p>"
+      "documentation":"<p>Object for unique identifier of a field. Identify the field by <code>id</code> or <code>name</code>.</p>"
     },
     "FieldIdentifierList":{
       "type":"list",
@@ -2878,19 +2938,22 @@
           "documentation":"<p>The name of the field.</p>"
         }
       },
-      "documentation":"<p>Identifies a field by its ID or by its name. Specify only one member. Identifying a field by name is supported only in <code>BatchUpdateCase</code>.</p>",
+      "documentation":"<p>Identifies a field by its ID or by its name. Specify only one member.</p>",
       "union":true
     },
     "FieldItem":{
       "type":"structure",
-      "required":["id"],
       "members":{
         "id":{
           "shape":"FieldId",
-          "documentation":"<p>Unique identifier of a field.</p>"
+          "documentation":"<p>Unique identifier of a field. In a request, provide <code>id</code> or <code>name</code>, not both.</p>"
+        },
+        "name":{
+          "shape":"FieldName",
+          "documentation":"<p>The name of the field. In a request, you can provide <code>name</code> instead of <code>id</code>.</p>"
         }
       },
-      "documentation":"<p>Object for field related information.</p>"
+      "documentation":"<p>Object for field related information. In a request, identify the field by <code>id</code> or <code>name</code>.</p>"
     },
     "FieldName":{
       "type":"string",
@@ -3037,21 +3100,22 @@
     },
     "FieldValue":{
       "type":"structure",
-      "required":[
-        "id",
-        "value"
-      ],
+      "required":["value"],
       "members":{
         "id":{
           "shape":"FieldId",
-          "documentation":"<p>Unique identifier of a field.</p>"
+          "documentation":"<p>Unique identifier of a field. In a request, provide <code>id</code> or <code>name</code>, not both.</p>"
         },
         "value":{
           "shape":"FieldValueUnion",
           "documentation":"<p>Union of potential field value types.</p>"
+        },
+        "name":{
+          "shape":"FieldName",
+          "documentation":"<p>The name of the field. In a request, you can provide <code>name</code> instead of <code>id</code>. In <code>GetCase</code> and <code>SearchCases</code> responses, this is the name of the field.</p>"
         }
       },
-      "documentation":"<p>Object for case field values.</p>"
+      "documentation":"<p>Object for case field values. In a request, identify the field by <code>id</code> or <code>name</code>.</p>"
     },
     "FieldValueInput":{
       "type":"structure",
@@ -3237,8 +3301,7 @@
       "type":"structure",
       "required":[
         "caseId",
-        "domainId",
-        "fields"
+        "domainId"
       ],
       "members":{
         "caseId":{
@@ -3255,11 +3318,17 @@
         },
         "fields":{
           "shape":"GetCaseRequestFieldsList",
-          "documentation":"<p>A list of unique field identifiers. </p>"
+          "documentation":"<p>A list of unique field identifiers. To return all fields on the case, omit this list or provide an empty list. To return all fields, you must have permission to access every field on the case.</p>"
         },
         "nextToken":{
           "shape":"NextToken",
           "documentation":"<p>The token for the next set of results. Use the value returned in the previous response in the next request to retrieve the next set of results.</p>"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>caseId</code>. To identify the case by its reference ID, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -3267,7 +3336,7 @@
       "type":"list",
       "member":{"shape":"FieldIdentifier"},
       "max":220,
-      "min":1
+      "min":0
     },
     "GetCaseResponse":{
       "type":"structure",
@@ -3277,7 +3346,7 @@
       ],
       "members":{
         "fields":{
-          "shape":"GetCaseResponseFieldsList",
+          "shape":"FieldValueList",
           "documentation":"<p>A list of detailed field information. </p>"
         },
         "templateId":{
@@ -3293,12 +3362,6 @@
           "documentation":"<p>A map of key-value pairs that represent tags on a resource. Tags are used to organize, track, or control access for this resource.</p>"
         }
       }
-    },
-    "GetCaseResponseFieldsList":{
-      "type":"list",
-      "member":{"shape":"FieldValue"},
-      "max":220,
-      "min":0
     },
     "GetCaseRuleResponse":{
       "type":"structure",
@@ -3471,6 +3534,12 @@
           "documentation":"<p>The unique identifier of the layout.</p>",
           "location":"uri",
           "locationName":"layoutId"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>layoutId</code>. To identify the layout by its name, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -3574,6 +3643,12 @@
           "documentation":"<p>A unique identifier of a template.</p>",
           "location":"uri",
           "locationName":"templateId"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>templateId</code>. To identify the template by its name, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -3663,6 +3738,14 @@
       "max":500,
       "min":1
     },
+    "IdentifierType":{
+      "type":"string",
+      "documentation":"<p>Specifies how the service reads the resource identifiers in the request path. <code>ID</code>, the default, reads them as IDs. <code>NAME</code> reads them as names, or as the reference ID for a case. The domain ID and the related item ID are always read as IDs.</p>",
+      "enum":[
+        "ID",
+        "NAME"
+      ]
+    },
     "Integer":{
       "type":"integer",
       "box":true
@@ -3699,7 +3782,11 @@
       "members":{
         "defaultLayout":{
           "shape":"LayoutId",
-          "documentation":"<p> Unique identifier of a layout. </p>"
+          "documentation":"<p> Unique identifier of a layout. In a request, provide <code>defaultLayout</code> or <code>defaultLayoutName</code>, not both.</p>"
+        },
+        "defaultLayoutName":{
+          "shape":"LayoutName",
+          "documentation":"<p>The name of the default layout. In a request, you can provide <code>defaultLayoutName</code> instead of <code>defaultLayout</code>.</p>"
         }
       },
       "documentation":"<p>Object to store configuration of layouts associated to the template.</p>"
@@ -4429,14 +4516,17 @@
     },
     "RequiredField":{
       "type":"structure",
-      "required":["fieldId"],
       "members":{
         "fieldId":{
           "shape":"FieldId",
-          "documentation":"<p>Unique identifier of a field.</p>"
+          "documentation":"<p>Unique identifier of a field. In a request, provide <code>fieldId</code> or <code>name</code>, not both.</p>"
+        },
+        "name":{
+          "shape":"FieldName",
+          "documentation":"<p>The name of the field. In a request, you can provide <code>name</code> instead of <code>fieldId</code>.</p>"
         }
       },
-      "documentation":"<p>List of fields that must have a value provided to create a case.</p>"
+      "documentation":"<p>List of fields that must have a value provided to create a case. In a request, identify the field by <code>fieldId</code> or <code>name</code>.</p>"
     },
     "RequiredFieldList":{
       "type":"list",
@@ -4751,6 +4841,12 @@
         "filters":{
           "shape":"SearchRelatedItemsRequestFiltersList",
           "documentation":"<p>The list of types of related items and their parameters to use for filtering.</p>"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>caseId</code>. To identify the case by its reference ID, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -4891,7 +4987,7 @@
         },
         "targetFieldValues":{
           "shape":"SlaFieldValueUnionList",
-          "documentation":"<p>Represents a list of target field values for the fieldId specified in SlaConfiguration.</p>"
+          "documentation":"<p>The target field values of the SLA, in the order they were provided. The SLA is met when the field reaches any one of these values.</p>"
         },
         "targetTime":{
           "shape":"SlaTargetTime",
@@ -4918,7 +5014,7 @@
     "SlaFieldValueUnionList":{
       "type":"list",
       "member":{"shape":"FieldValueUnion"},
-      "max":1,
+      "max":50,
       "min":1
     },
     "SlaFilter":{
@@ -4955,9 +5051,13 @@
           "shape":"FieldId",
           "documentation":"<p>Unique identifier of the case field that the SLA tracks. The field must be a single-select field, such as the system <code>status</code> field or a custom single-select field.</p>"
         },
+        "fieldName":{
+          "shape":"FieldName",
+          "documentation":"<p>The name of the field that the SLA tracks. You can provide <code>fieldName</code> instead of <code>fieldId</code>, but not both.</p>"
+        },
         "targetFieldValues":{
           "shape":"SlaFieldValueUnionList",
-          "documentation":"<p>Represents a list of target field values for the fieldId specified in SlaInputConfiguration. The SLA is considered met if any one of these target field values matches the actual field value.</p>"
+          "documentation":"<p>Represents a list of target field values for the fieldId specified in SlaInputConfiguration. The SLA is considered met if any one of these target field values matches the actual field value. You can specify up to 50 values. Each value must be an option of the field.</p>"
         },
         "targetSlaMinutes":{
           "shape":"TargetSlaMinutes",
@@ -5020,7 +5120,7 @@
           "documentation":"<p>Represents the SLA configuration to update.</p>"
         }
       },
-      "documentation":"<p>Represents the updated content of an SLA related item.</p>",
+      "documentation":"<p>Contains the updated configuration, such as the new target duration, for an SLA related item on a case.</p>",
       "union":true
     },
     "Sort":{
@@ -5340,8 +5440,7 @@
       "type":"structure",
       "required":[
         "domainId",
-        "caseId",
-        "fields"
+        "caseId"
       ],
       "members":{
         "domainId":{
@@ -5358,9 +5457,27 @@
         },
         "fields":{
           "shape":"UpdateCaseRequestFieldsList",
-          "documentation":"<p>An array of objects with <code>fieldId</code> (matching ListFields/DescribeField) and value union data, structured identical to <code>CreateCase</code>.</p>"
+          "documentation":"<p>An array of objects with <code>fieldId</code> (matching ListFields/DescribeField) and value union data, structured identical to <code>CreateCase</code>. You can omit this list when you update only the top-level <code>title</code>, <code>status</code>, or <code>customerId</code> parameters.</p>"
         },
-        "performedBy":{"shape":"UserUnion"}
+        "performedBy":{"shape":"UserUnion"},
+        "customerId":{
+          "shape":"CustomerProfileArn",
+          "documentation":"<p>The ARN of the customer profile to associate with the case. You can set it here or as the <code>customer_id</code> field in <code>fields</code>, but not both.</p>"
+        },
+        "title":{
+          "shape":"CaseTitle",
+          "documentation":"<p>The new title of the case. You can set the title here or as the <code>title</code> field in <code>fields</code>, but not both.</p>"
+        },
+        "status":{
+          "shape":"CaseStatus",
+          "documentation":"<p>The new status of the case. You can set the status here or as the <code>status</code> field in <code>fields</code>, but not both.</p>"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>caseId</code>. To identify the case by its reference ID, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
+        }
       }
     },
     "UpdateCaseRequestFieldsList":{
@@ -5403,6 +5520,12 @@
         "rule":{
           "shape":"CaseRuleDetails",
           "documentation":"<p>Represents what rule type should take place, under what conditions.</p>"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>caseRuleId</code>. To identify the case rule by its name, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -5440,6 +5563,12 @@
         "attributes":{
           "shape":"FieldAttributes",
           "documentation":"<p>Union of field attributes.</p>"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>fieldId</code>. To identify the field by its name, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -5473,6 +5602,12 @@
         "content":{
           "shape":"LayoutContent",
           "documentation":"<p>Information about which fields will be present in the layout, the order of the fields.</p>"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>layoutId</code>. To identify the layout by its name, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -5514,6 +5649,12 @@
         "performedBy":{
           "shape":"UserUnion",
           "documentation":"<p>Represents the user who performed the update of the related item.</p>"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>caseId</code>. To identify the case by its reference ID, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -5607,6 +5748,12 @@
         "tagPropagationConfigurations":{
           "shape":"TagPropagationConfigurationList",
           "documentation":"<p>Defines tag propagation configuration for resources created within a domain. Tags specified here will be automatically applied to resources being created for the specified resource type.</p>"
+        },
+        "identifierType":{
+          "shape":"IdentifierType",
+          "documentation":"<p>Specifies how to read <code>templateId</code>. To identify the template by its name, set this to <code>NAME</code>. The default is <code>ID</code>.</p>",
+          "location":"querystring",
+          "locationName":"identifierType"
         }
       }
     },
@@ -5659,5 +5806,5 @@
       "min":0
     }
   },
-  "documentation":"<ul> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_Operations_Amazon_Connect_Cases.html\">Cases actions</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_Types_Amazon_Connect_Cases.html\">Cases data types</a> </p> </li> </ul> <p>With Connect Customer Cases, your agents can track and manage customer issues that require multiple interactions, follow-up tasks, and teams in your contact center. A case represents a customer issue. It records the issue, the steps and interactions taken to resolve the issue, and the outcome. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/cases.html\">Connect Customer Cases</a> in the <i>Connect Customer Administrator Guide</i>.</p>"
+  "documentation":"<ul> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_Operations_Amazon_Connect_Cases.html\">Cases actions</a> </p> </li> <li> <p> <a href=\"https://docs.aws.amazon.com/connect/latest/APIReference/API_Types_Amazon_Connect_Cases.html\">Cases data types</a> </p> </li> </ul> <p>With Connect Customer Cases, your agents can track and manage customer issues that require multiple interactions, follow-up tasks, and teams in your contact center. A case represents a customer issue. It records the issue, the steps and interactions taken to resolve the issue, and the outcome. For more information, see <a href=\"https://docs.aws.amazon.com/connect/latest/adminguide/cases.html\">Connect Customer Cases</a> in the <i>Connect Customer Administrator Guide</i>.</p> <p>Some operations accept a name in place of an ID. You can use the name of a field, template, layout, or case rule, or the reference ID of a case. Cases finds the ID for the name before it checks permissions.</p> <p>Cases checks permissions on the resource ID, not on the name. Your IAM policies and tag conditions apply the same way as when you send the ID. For example, to use a field by its name, you need permission on that field's ID.</p>"
 }

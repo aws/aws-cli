@@ -324,6 +324,78 @@ class TestTemporaryKeysGoToFiles:
         assert_refused(home, capsys, [key, 'tok'])
 
 
+class TestNestedKeyID:
+    """Indented lines under an empty key ID make botocore read it as a
+    nested section, not a key ID."""
+
+    SAVED = '[profile dev]\ncredential_storage = daemon\n'
+    NESTED = 'aws_access_key_id =\n    x = y\n'
+
+    REFUSED = (
+        '\naws: [ERROR]: An error occurred (Configuration): Profile '
+        "'dev' has indented lines under aws_access_key_id in {where}, "
+        "so the AWS CLI can't use its keys. Remove the indented lines, "
+        'then run aws configure --profile dev or aws configure import '
+        '--csv.\n'
+    )
+
+    def assert_nested_refused(self, home, capsys, args, where):
+        before = files(home)
+        rc, err = configure_set(capsys, args, 'dev')
+        assert (rc, err) == (253, self.REFUSED.format(where=where))
+        assert files(home) == before
+
+    @pytest.mark.parametrize(
+        'config, credentials, where',
+        [
+            (SAVED, f'[dev]\n{NESTED}', '~/.aws/credentials [dev]'),
+            (SAVED + NESTED, '', '~/.aws/config [profile dev]'),
+        ],
+    )
+    def test_a_secret_alone_is_refused(
+        self, home, capsys, config, credentials, where
+    ):
+        (home / 'config').write_text(config)
+        (home / 'credentials').write_text(credentials)
+        self.assert_nested_refused(
+            home, capsys, ['aws_secret_access_key', 'v'], where
+        )
+
+    @pytest.mark.parametrize(
+        'key', ['aws_session_token', 'aws_security_token']
+    )
+    def test_an_empty_token_is_refused(self, home, capsys, key):
+        # No token left, so only the key ID could say temporary.
+        (home / 'config').write_text(self.SAVED)
+        (home / 'credentials').write_text(f'[dev]\n{self.NESTED}')
+        self.assert_nested_refused(
+            home, capsys, [key, ''], '~/.aws/credentials [dev]'
+        )
+
+    def test_a_key_id_is_refused_as_for_any_profile(self, home, capsys):
+        (home / 'config').write_text(self.SAVED)
+        (home / 'credentials').write_text(f'[dev]\n{self.NESTED}')
+        assert_refused(home, capsys, ['aws_access_key_id', 'AKIA'])
+
+    @pytest.mark.parametrize(
+        'key', ['aws_session_token', 'aws_security_token']
+    )
+    def test_a_token_still_goes_to_the_files(self, home, capsys, key):
+        (home / 'config').write_text(self.SAVED)
+        (home / 'credentials').write_text(f'[dev]\n{self.NESTED}')
+        assert configure_set(capsys, [key, 'tok'], 'dev') == (0, '')
+        assert f'{key} = tok\n' in files(home)[1]
+
+    def test_a_secret_next_to_a_token_goes_to_the_files(self, home, capsys):
+        (home / 'config').write_text(self.SAVED)
+        (home / 'credentials').write_text(
+            f'[dev]\n{self.NESTED}aws_session_token = tok\n'
+        )
+        rc, err = configure_set(capsys, ['aws_secret_access_key', 's'], 'dev')
+        assert (rc, err) == (0, '')
+        assert 'aws_secret_access_key = s\n' in files(home)[1]
+
+
 class TestWrittenAsBefore:
     @pytest.mark.parametrize(
         'config',

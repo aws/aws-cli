@@ -617,6 +617,7 @@ class KeysErrorCode(enum.Enum):
     DAEMON_SETTING_OTHER_KEYS = 'daemon_setting_other_keys'
     TEMP_TO_DAEMON = 'temp_to_daemon'
     SET_REFUSED = 'set_refused'
+    NOT_ONE_VALUE = 'not_one_value'
 
 
 def keys_error(error, profile_name):
@@ -1048,6 +1049,17 @@ def _keys_set_refused(profile_name):
     )
 
 
+def _keys_not_one_value(profile_name, where):
+    # aws configure set still refuses keys for the daemon once it's fixed.
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' has indented "
+        f'lines under aws_access_key_id in {where}, so the AWS CLI '
+        "can't use its keys. Remove the indented lines, then run aws "
+        f'configure --profile {command_arg(profile_name)} or aws configure '
+        'import --csv.'
+    )
+
+
 _KEYS_REFUSAL_TEXTS = {
     # The config error every tool gives for it, as is.
     KeysErrorCode.BROKEN_DAEMON_SETTING: str,
@@ -1060,6 +1072,7 @@ _KEYS_REFUSAL_TEXTS = {
     KeysErrorCode.DAEMON_SETTING_OTHER_KEYS: _keys_daemon_setting_other_keys,
     KeysErrorCode.TEMP_TO_DAEMON: _keys_temp_to_daemon,
     KeysErrorCode.SET_REFUSED: _keys_set_refused,
+    KeysErrorCode.NOT_ONE_VALUE: _keys_not_one_value,
 }
 
 _KEYS_ERROR_TEXTS = {

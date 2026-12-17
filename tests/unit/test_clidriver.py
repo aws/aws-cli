@@ -892,6 +892,33 @@ class TestAWSCommand(BaseAWSCommandParamsTest):
         # check that distro didn't fail
         self.assertFalse('unknown' in driver.session.user_agent_extra)
 
+    def test_user_agent_includes_agent_model(self):
+        session_id = '97344d10-3f95-44e4-bace-b6c2273b03f4'
+        project_dir = os.path.join(self._config_dir, 'projects', 'p')
+        os.makedirs(project_dir)
+        with open(os.path.join(project_dir, f'{session_id}.jsonl'), 'w') as f:
+            f.write(
+                json.dumps(
+                    {
+                        'type': 'api-request',
+                        'params': {
+                            'model': 'global.anthropic.claude-opus-5-5'
+                        },
+                    }
+                )
+            )
+        self.environ['CLAUDECODE'] = '1'
+        self.environ['CLAUDE_CODE_SESSION_ID'] = session_id
+        self.environ['CLAUDE_CONFIG_DIR'] = self._config_dir
+        driver = create_clidriver()
+        self.assertIn(
+            'md/agentmodel#claude-opus-5-5', driver.session.user_agent_extra
+        )
+
+    def test_user_agent_excludes_agent_model_without_agent(self):
+        driver = create_clidriver()
+        self.assertNotIn('md/agentmodel', driver.session.user_agent_extra)
+
     @mock.patch('awscli.clidriver.platform.system', return_value='Linux')
     @mock.patch('awscli.clidriver.distro.id', side_effect=Exception())
     def test_user_agent_handles_distro_exception(self, *args):

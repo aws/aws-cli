@@ -34,6 +34,7 @@ from botocore.exceptions import ProfileNotFound
 from botocore.history import get_global_history_recorder
 
 from awscli import __version__
+from awscli.agentmodel import detect_agent_model
 from awscli.alias import AliasCommandInjector, AliasLoader
 from awscli.argparser import (
     ArgTableArgParser,
@@ -216,11 +217,19 @@ def _add_linux_distribution_to_user_agent(session):
         )
 
 
+def _add_agent_model_to_user_agent(session):
+    if agent_model := detect_agent_model(os.environ, os.path.expanduser('~')):
+        add_metadata_component_to_user_agent_extra(
+            session, 'agentmodel', agent_model
+        )
+
+
 def _set_user_agent_for_session(session):
     session.user_agent_name = 'aws-cli'
     session.user_agent_version = __version__
     _add_distribution_source_to_user_agent(session)
     _add_linux_distribution_to_user_agent(session)
+    _add_agent_model_to_user_agent(session)
 
 
 def register_no_pager_handler(event_emitter):

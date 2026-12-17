@@ -1389,6 +1389,27 @@ class TestLinuxInstallerFails:
         assert err.endswith('/var/log/credsd.\n')
         assert 'The earlier install' not in err
 
+    def test_a_reinstall_whose_unit_file_runs_our_copy_rolls_back(
+        self, pinned_key, tmp_path, capsys
+    ):
+        # systemd's stale view still shows the staged copy, but the failed
+        # installer rewrote the unit file on disk to run ours.
+        runner = self.reinstall_that_stops_before_reload(
+            tmp_path, KeyboardInterrupt()
+        )
+        runner.exec_start = 'self'
+        with pytest.raises(KeyboardInterrupt):
+            install(
+                http=linux_http(),
+                runner=runner,
+                temp_root=runner.temp_root,
+            )
+        assert runner.uninstaller_existed == [True]
+        err = capsys.readouterr().err
+        units = os.path.join(runner.root, 'etc/systemd/system')
+        assert f'{units}/credsd.service runs ' in err
+        assert 'The earlier install' not in err
+
     def test_a_fresh_install_that_stops_before_reload_rolls_back(
         self, pinned_key, tmp_path, capsys
     ):

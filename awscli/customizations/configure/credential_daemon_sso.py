@@ -350,7 +350,7 @@ class CredentialDaemonConfigureSSO:
         if kind in _ENTER_STEPS:
             key = _ENTER_STEPS[kind]
             if key == 'role_name':
-                self._settled_account(progress, answers)
+                self._role_step_account(progress, answers)
             value = self._entered_value(progress, key, answers, current)
             answers[key] = value
             return {'selection': value}
@@ -362,7 +362,7 @@ class CredentialDaemonConfigureSSO:
             account_id = self._prompts.choose_account(accounts)
             answers['account_id'] = account_id
             return {'selection': account_id}
-        account_id = self._settled_account(progress, answers)
+        account_id = self._role_step_account(progress, answers)
         roles = [
             {'roleName': _checked_from_daemon(role, 'role_name')}
             for role in _picker_list(progress, 'roles')
@@ -371,24 +371,39 @@ class CredentialDaemonConfigureSSO:
         answers['role_name'] = role_name
         return {'selection': role_name}
 
-    def _settled_account(self, progress, answers):
-        # A role step's account: the one chosen, or the only one, which the
-        # files flow's own picker names.
-        account_id = _checked_from_daemon(
-            progress.get('account_id'), 'account_id'
-        )
-        chosen = answers.get('account_id')
-        if chosen is None:
-            self._prompts.choose_account([{'accountId': account_id}])
-            answers['account_id'] = account_id
-        elif chosen != account_id:
+    def _role_step_account(self, progress, answers):
+        # A role step's account: the one chosen, or the only one.
+        account_id = progress.get('account_id')
+        if account_id is None:
             raise CredentialDaemonProtocolError(
                 error_msg=(
-                    'The credential daemon asked for a role in an account '
-                    'other than the one chosen.'
+                    "The credential daemon didn't say which account the "
+                    'roles are in.'
                 )
             )
+        account_id = _checked_from_daemon(account_id, 'account_id')
+        self._settle_pair_value(
+            'account_id',
+            account_id,
+            answers,
+            'The credential daemon asked for a role in an account other '
+            'than the one chosen.',
+        )
         return account_id
+
+    def _settle_pair_value(self, key, value, answers, mismatch):
+        # A value the daemon settled: refused if it isn't the one chosen,
+        # else named by the files flow's own picker when none was chosen.
+        chosen = answers.get(key)
+        if chosen is not None and chosen != value:
+            raise CredentialDaemonProtocolError(error_msg=mismatch)
+        if chosen is None and key == 'account_id':
+            self._prompts.choose_account([{'accountId': value}])
+        elif chosen is None:
+            self._prompts.choose_role(
+                [{'roleName': value}], answers['account_id']
+            )
+        answers[key] = value
 
     def _entered_value(self, progress, key, answers, current):
         # The reason is keyed on its value, never on IAM Identity Center's
@@ -429,7 +444,6 @@ class CredentialDaemonConfigureSSO:
 
     def _signed_in_pair(self, result, answers):
         # What was picked or typed, or the only one the daemon picked.
-        chosen = {}
         for key in _PAIR_KEYS:
             reported = result.get(key) if isinstance(result, dict) else None
             if reported is None:
@@ -440,19 +454,14 @@ class CredentialDaemonConfigureSSO:
                     )
                 )
             reported = _checked_from_daemon(reported, key)
-            picked = answers.get(key)
-            if picked is not None and picked != reported:
-                raise CredentialDaemonProtocolError(
-                    error_msg=(
-                        "The credential daemon didn't confirm the account "
-                        'and role chosen.'
-                    )
-                )
-            if picked is None:
-                uni_print(_ONLY[key].format(reported))
-                uni_print(_USING[key].format(reported))
-            chosen[key] = reported
-        return chosen['account_id'], chosen['role_name']
+            self._settle_pair_value(
+                key,
+                reported,
+                answers,
+                "The credential daemon didn't confirm the account and role "
+                'chosen.',
+            )
+        return answers['account_id'], answers['role_name']
 
 
 _PAIR_KEYS = ('account_id', 'role_name')
@@ -460,11 +469,6 @@ _PROMPTS = {'account_id': 'SSO account ID', 'role_name': 'SSO role name'}
 _USING = {
     'account_id': 'Using the account ID {}\n',
     'role_name': 'Using the role name "{}"\n',
-}
-# What the files flow says when there's only one.
-_ONLY = {
-    'account_id': 'The only AWS account available to you is: {}\n',
-    'role_name': 'The only role available to you is: {}\n',
 }
 # Daemon steps asking for a typed value.
 _ENTER_STEPS = {

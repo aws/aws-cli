@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Store a profile's access keys in the credential daemon, then point the
-profile at them."""
+"""Store a profile's access keys in the credential daemon, then set the profile to name them."""
 
 import enum
 from dataclasses import dataclass
@@ -22,17 +21,15 @@ from awscli.customizations.credential_daemon.keys.store import (
 
 
 class Step(enum.Enum):
-    """A step of ``store_then_point``."""
+    """A step of ``store_then_set``."""
 
     STORE = 'store'
-    POINTER_WRITE = 'pointer write'
+    DAEMON_SETTING_WRITE = 'daemon setting write'
 
 
 @dataclass(frozen=True)
 class Applied:
-    """What ``store_then_point`` did: ``failed`` is the ``Step`` that
-    didn't work, with its ``error``, or None when every step did. The
-    steps before ``failed`` are done and stay done."""
+    """What ``store_then_set`` did; ``failed`` is None when every step worked."""
 
     failed: Step = None
     error: Exception = None
@@ -43,15 +40,10 @@ class Applied:
 
 
 def send(store, action, key_id, secret, region):
-    """Send ``key_id`` and ``secret`` with ``store`` (``store.KeysStore``)
-    as ``action`` (``actions.Store`` or ``actions.Replace``) says: a new
-    store, or a replace of the credential it names. ``region`` None is
-    ``store.DEFAULT_REGION``. Raises ``store.KeysStoreError``."""
+    """Send the keys to the daemon as a new store or a replace, per ``action``."""
     new = isinstance(action, Store) and not action.replaces
     if isinstance(action, Replace) and action.missing:
-        # credential_daemon names a credential the credential daemon
-        # doesn't have, such as keys.dev after its removal: a plain store
-        # under that name, with no approval.
+        # The named credential is gone: a plain store, with no approval.
         new = True
     store.ready()
     if new:
@@ -60,17 +52,11 @@ def send(store, action, key_id, secret, region):
         store.replace(action.name, key_id, secret, region, action.device)
 
 
-def store_then_point(store, writer, facts, action, typed):
-    """For one profile, ``facts`` (``profile_keys.KeyFacts``): send the
-    pair ``typed`` (``typed.Typed``) as ``action`` says, with the
-    profile's region; then, for a ``Store``, write ``credential_daemon`` to
-    the profile in the config file with ``writer`` (``ConfigFileWriter``).
-    Returns the ``Applied``. Removing the old keys from the files is left
-    to the caller, after this returns ok."""
+def store_then_set(store, writer, facts, action, typed):
+    """Send the typed keys, then for a ``Store`` set the profile to name them."""
     key_id = typed.key_id
     if isinstance(action, Store) and action.key_id is not None:
-        # Only a new secret was typed: it goes with the profile's current
-        # key ID.
+        # Only a new secret was typed: it goes with the current key ID.
         key_id = action.key_id
     try:
         send(store, action, key_id, typed.secret, facts.region)
@@ -78,17 +64,12 @@ def store_then_point(store, writer, facts, action, typed):
         return Applied(Step.STORE, e)
     if isinstance(action, Store):
         values = {
-            # aws configure's section for the profile: keys_action stores
-            # only when that's the profile's one section, or it has none.
             '__section__': profile_to_section(facts.profile),
             CREDENTIAL_DAEMON_KEY: action.name,
         }
         try:
             writer.update_config(values, facts.paths[CONFIG_FILE])
         except OSError as e:
-            # Such as a read-only config file. The keys stay stored with no
-            # profile naming them, as when aws configure's own write fails
-            # after a store: the next store of this profile's keys replaces
-            # them.
-            return Applied(Step.POINTER_WRITE, e)
+            # The keys stay stored with no profile naming them.
+            return Applied(Step.DAEMON_SETTING_WRITE, e)
     return Applied()

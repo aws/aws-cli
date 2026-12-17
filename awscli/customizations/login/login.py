@@ -33,8 +33,8 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     refuse_shadowed_write,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Mode,
-    Storage,
+    CredentialLocation,
+    StorageContext,
 )
 from awscli.customizations.login.backends import (
     SignInBackend,
@@ -232,8 +232,8 @@ class LoginCommand(BasicCommand):
         """The backend that signs in and keeps the session: the credential
         daemon or files, as the storage choice says."""
         backends = {
-            Storage.DAEMON: self._credential_daemon,
-            Storage.FILE: self._files,
+            CredentialLocation.DAEMON: self._credential_daemon,
+            CredentialLocation.FILE: self._files,
         }
         return backends[request.choice.storage]
 
@@ -269,7 +269,7 @@ class LoginCommand(BasicCommand):
         # A profile already in the credential daemon gets the port error
         # below, before anything is saved or sent to the credential daemon.
         decision = self._storage.decision_for(
-            profile_name, Mode(may_ask=not port_refused)
+            profile_name, StorageContext(may_ask=not port_refused)
         )
         # A sign-in that goes to the credential daemon without asking gets
         # the port error before the region prompt too.

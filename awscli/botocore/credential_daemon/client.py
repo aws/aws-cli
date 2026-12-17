@@ -16,47 +16,11 @@ from botocore.credential_daemon.transport import (
     _Connection,
 )
 
-# One logger name for the package, as before the split, so --debug
-# output is the same.
 logger = logging.getLogger('botocore.credential_daemon')
 
 
 class CredentialDaemonClient:
-    """Calls the credential daemon's JSON-RPC API: ``credential/get``, and
-    ``probe`` to check that it's there. A tool that makes other calls
-    subclasses it and sends them with ``_call``.
-
-    Each call opens its own connection, so one client can be shared between
-    threads; the socket a thread last dialed is kept per thread, and a
-    pinned socket is looked up once under a lock. Every call sends its one
-    request and nothing else, as ``credential/get`` does in the SEP.
-    Requests and responses are never logged, because they carry secrets.
-
-    Each call has two timeouts, as in the SEP: ``connect_timeout`` (1
-    second by default) for connecting, and ``timeout`` (5 seconds by
-    default) for the whole call. A call that waits on the customer passes
-    its own, longer ``timeout`` to ``_call``.
-
-    Without ``socket_path``, the socket is looked up again on every call
-    and never cached, so a refresh dials the daemon a new process would.
-    One call uses one lookup. A command that makes several calls, such
-    as a list and then a logout for each
-    row, passes ``pin_socket=True``: the first lookup is kept for every
-    later call, in every thread, so the command can't act on one daemon's
-    rows in another daemon.
-
-    Every connection is checked before anything is sent on it
-    (``check_socket``, ``check_peer`` and, on macOS,
-    ``check_code_signature``): who owns the socket and the folders above
-    it, which user serves it, and on macOS that the process serving it is
-    the signed credential daemon (the system socket must also be owned
-    and served by root). A failure raises
-    ``CredentialDaemonUntrustedSocketError`` and nothing is sent.
-    ``checks`` picks the level (``SocketChecks``): ``FULL``, the default,
-    for commands that send secrets or start sign-ins, runs every check;
-    ``PEER``, for the credential provider's credential/get, runs all but
-    the code signature check.
-    """
+    """Calls the credential daemon's JSON-RPC API."""
 
     def __init__(
         self,
@@ -78,12 +42,7 @@ class CredentialDaemonClient:
 
     @property
     def socket_path(self):
-        """The socket the last call dialed, or the one the next would.
-
-        Before any call, it's advisory unless the socket is pinned: the
-        next call looks the socket up again. A pinned client keeps this
-        lookup for every call.
-        """
+        """The socket the last call dialed, or the one the next would."""
         if self._socket_path is not None:
             return self._socket_path
         last_socket_path = getattr(self._dialed, 'socket_path', None)
@@ -94,12 +53,7 @@ class CredentialDaemonClient:
         return default_socket_path()
 
     def get_credentials(self, name, account_id=None, role_name=None):
-        """Return short-lived credentials, refreshed by the credential daemon
-        if needed.
-
-        SSO credentials need the account and role. The credential daemon names
-        the credential in ``credential``, in the request and the reply.
-        """
+        """Return short-lived credentials for the credential called ``name``."""
         params = {'credential': name}
         if account_id is not None:
             params['account_id'] = account_id
@@ -118,8 +72,6 @@ class CredentialDaemonClient:
         max_line_bytes=MAX_MESSAGE_BYTES,
     ):
         logger.debug('Calling the credential daemon %s', method)
-        # The call timeout covers connecting and the call. Calls that wait
-        # on the customer pass their own, longer one.
         call_timeout = timeout or self._timeout
         deadline = time.monotonic() + call_timeout
         path = self._resolve_socket_path()
@@ -138,12 +90,7 @@ class CredentialDaemonClient:
             )
 
     def probe(self):
-        """Connect to the socket the next call would dial, and close the
-        connection. Nothing is sent.
-
-        A pinned client keeps that socket for its later calls. Raises what
-        a call would if nothing answers there or a check fails.
-        """
+        """Connect to the socket the next call would dial, then close it."""
         path = self._resolve_socket_path()
         _Connection.open(
             path,

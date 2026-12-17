@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Records and statuses the credential daemon returns to the CLI's
-commands."""
+"""Records and statuses the credential daemon returns to the CLI's commands."""
 
 import collections
 import enum
@@ -14,12 +13,7 @@ from botocore.exceptions import (
 
 
 class Status(str, enum.Enum):
-    """The credential daemon's credential/list statuses (SessionStatus).
-
-    An active or expiring credential is signed in, and one with no session
-    is signed out. The others hold a session that can't be used now. For
-    comparisons only: text and config use the wire value.
-    """
+    """The credential daemon's credential/list statuses, for comparisons only."""
 
     ACTIVE = 'active'
     EXPIRING = 'expiring'
@@ -29,16 +23,14 @@ class Status(str, enum.Enum):
 
 
 class Source(str, enum.Enum):
-    """The credential daemon's source types, as credential/list rows say
-    them. For comparisons only: text uses the wire value."""
+    """The daemon's source types, as credential/list rows say them."""
 
     AWS_LOGIN = 'aws_login'
     IAM_USER = 'aws_iam_user'
     SSO = 'aws_idc_sso'
 
 
-# The wire values as plain strings, for the fake and tests that build
-# credential/list rows.
+# The wire values as plain strings.
 ACTIVE = Status.ACTIVE.value
 EXPIRING = Status.EXPIRING.value
 EXPIRED = Status.EXPIRED.value
@@ -50,34 +42,23 @@ SSO_SOURCE = Source.SSO.value
 
 
 def credential_status(row):
-    """Return a credential/list row's status, or None.
-
-    ``creds list`` shows the statuses with spaces for underscores, so
-    those are read too.
-    """
+    """Return a credential/list row's status, or None."""
     status = row.get('status')
     if not isinstance(status, str):
         return None
+    # ``creds list`` shows statuses with spaces for underscores.
     return status.replace(' ', '_')
 
 
 def credential_source(row):
-    """Return a credential/list row's source type, such as
-    ``aws_idc_sso``, or None."""
+    """Return a credential/list row's source type, or None."""
     source = row.get('source') if isinstance(row, dict) else None
     return source if isinstance(source, str) else None
 
 
 @dataclass(frozen=True)
 class CredentialRow:
-    """One credential/list row, as the credential daemon sent it.
-
-    ``name`` is the row's ``credential`` value, unchecked: callers check
-    its type where they use it. ``source`` and ``status`` are strings or
-    None (``credential_source``, ``credential_status``), and ``tags`` is
-    the row's ``tags``. ``raw`` is the row itself. A row that isn't an
-    object has only ``raw``.
-    """
+    """One credential/list row, as the daemon sent it; ``name`` is unchecked."""
 
     name: object
     source: object
@@ -121,8 +102,7 @@ def find_credential_row(rows, name):
 
 
 def credential_names(rows, signed_out=True):
-    """The names of the listed credentials, as a set. Without
-    ``signed_out``, credentials with no session are left out."""
+    """The names of the listed credentials; ``signed_out=False`` drops those with no session."""
     return {
         row.name
         for row in rows
@@ -130,15 +110,14 @@ def credential_names(rows, signed_out=True):
     }
 
 
-# What credential/logout says happened at the identity provider, in its
-# result's ``provider``.
+# What credential/logout says happened at the identity provider.
 PROVIDER_ENDED = 'ended'
 PROVIDER_TOKEN_REJECTED = 'token_rejected'
 PROVIDER_LOCAL_ONLY = 'local_only'
 PROVIDER_FAILED = 'failed'
 PROVIDER_NONE = 'none'
-# The code credential/logout refuses a credential with, when its source has
-# no sign-in to log out of, such as access keys.
+# The code credential/logout refuses a credential with when its source has no
+# sign-in.
 LOGOUT_UNSUPPORTED_SOURCE = 'LOGOUT_UNSUPPORTED_SOURCE'
 
 
@@ -149,19 +128,7 @@ class LogoutResult(
         defaults=(None, None, None),
     )
 ):
-    """What ``credential/logout`` did.
-
-    ``signed_out`` is whether there was a session to delete. The credential
-    daemon always sends it as true or false; a reply without it, or with
-    anything else, raises ``CredentialDaemonProtocolError``. ``provider``
-    is what happened at the identity provider, one of the ``PROVIDER_*``
-    values, or None when the reply doesn't say. For
-    ``PROVIDER_FAILED``, the SSO session may still be live:
-    ``start_url`` is where to sign out of it, and
-    ``access_token_expires_at``, when present, is when the access token
-    stops working. Both are as the credential daemon sent them, so strip
-    control characters before printing them.
-    """
+    """What ``credential/logout`` did."""
 
     @classmethod
     def from_reply(cls, reply):
@@ -178,6 +145,7 @@ class LogoutResult(
         provider = _str_or_none(reply.get('provider'))
         start_url = None
         expires_at = None
+        # Only sent when the SSO session may still be live.
         if provider == PROVIDER_FAILED:
             start_url = _str_or_none(reply.get('start_url'))
             expires_at = _str_or_none(reply.get('access_token_expires_at'))
@@ -201,8 +169,7 @@ def _str_or_none(value):
 
 
 def is_logout_unsupported(error):
-    """Whether credential/logout refused a credential because its source
-    has no sign-in, such as access keys."""
+    """Whether credential/logout refused a credential because its source has no sign-in."""
     return (
         isinstance(error, CredentialDaemonError)
         and error.code == LOGOUT_UNSUPPORTED_SOURCE

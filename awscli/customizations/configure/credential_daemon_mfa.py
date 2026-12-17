@@ -48,7 +48,7 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
     CREDENTIAL_STORAGE_ENV_VAR,
-    Storage,
+    CredentialLocation,
     parse_storage,
 )
 from awscli.customizations.exceptions import (
@@ -59,16 +59,12 @@ from awscli.errorformat import write_error
 
 LOG = logging.getLogger(__name__)
 
-# The progress step the credential daemon sends to ask for an MFA code.
 MFA_REQUIRED = 'mfa_required'
-# The credential daemon's code for a login the customer didn't finish in
-# time, such as a code typed after it stopped waiting.
 AUTH_TIMEOUT = 'AUTH_TIMEOUT'
 
 
 class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
-    """Starts MFA sessions in the credential daemon, and keeps the files
-    flow from writing temporary keys where they wouldn't be used."""
+    """Starts MFA sessions in the credential daemon."""
 
     def start(
         self,
@@ -77,28 +73,13 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
         duration_given,
         get_mfa_token,
     ):
-        """Start the MFA session for the command's profile in the
-        credential daemon, and return the exit code. Return None when the
-        profile doesn't use the credential daemon, or the env keys come
-        first, for the files flow.
-
-        ``serial_number`` is --serial-number, or None. ``get_mfa_token()``
-        prompts for the code and returns None when none was typed. A
-        refusal raises ``ParamValidationError`` for an option that doesn't
-        apply, or ``ConfigurationError`` for the profile's or the
-        credential daemon's state.
-        """
+        """Return the exit code, or None to leave the profile to the files flow."""
         profile = profile_or_default(self._session.profile)
         name = self._credential_name(profile)
         if self._env_keys_win() or name is None:
             return None
-        # --update-profile and --duration-seconds are refused, not
-        # ignored. For example, with credential_daemon = keys.dev in
-        # [profile dev], 'aws configure mfa-login --profile dev
-        # --duration-seconds 3600' fails with no prompt. The credential
-        # daemon serves the MFA session itself, for this profile, for the
-        # length fixed when the keys were stored, so neither option can be
-        # honored; ignoring one would leave a script believing it was.
+        # The daemon fixes the session's place and length, so neither can be
+        # honored; refuse rather than ignore.
         for option, given in (
             ('--update-profile', update_profile_given),
             ('--duration-seconds', duration_given),
@@ -118,10 +99,6 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
         if row is None:
             raise ConfigurationError(_not_found_message(profile, name))
         if row.source != Source.IAM_USER:
-            # For example, credential_daemon = login.dev, an aws login
-            # session: the credential daemon's login would start that
-            # sign-in, which this command doesn't show. The advice names
-            # the command for the source the row says.
             raise ConfigurationError(_not_keys_message(profile, row, name))
         answer = _CodeAnswer(profile, serial_number, get_mfa_token)
         try:
@@ -130,8 +107,6 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
         except _NoCode:
             return 1
         except _OtherSignIn as e:
-            # The row says access keys, so the advice is the one for keys,
-            # whatever sign-in the credential daemon started.
             raise ConfigurationError(
                 _not_keys_message(profile, row, name)
             ) from e
@@ -140,62 +115,40 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
             raise ConfigurationError(_not_found_message(profile, name)) from e
         except CredentialDaemonError as e:
             if e.code is None or e.code == AUTH_TIMEOUT:
-                # Nothing started: the connection was lost, the reply
-                # couldn't be read, or the code came too late.
+                # Nothing started: connection lost, bad reply, or late code.
                 raise ConfigurationError(str(e)) from e
-            # The credential daemon's own error, such as STS refusing the
-            # code. As in the files flow, a failed GetSessionToken exits 1.
+            # The daemon's own error, such as STS refusing the code.
             write_error(sys.stderr, str(e))
             return 1
         if not answer.asked:
-            # The keys were stored without an MFA device, so the credential
-            # daemon returned at once with no STS call. For example, keys
-            # stored by 'aws configure --profile dev' before mfa_serial was
-            # set: setting mfa_serial now changes only the config, since the
-            # device is fixed when the keys are stored.
+            # Keys stored without an MFA device: the login returned with no
+            # code asked.
             raise ConfigurationError(_no_device_message(profile, row, name))
         self._report_session(profile, name)
         return 0
 
     def refuse_shadowed_target(self, target):
-        """Refuse to write the files flow's temporary keys to profile
-        ``target`` when the profile uses the credential daemon. Raises
-        ``ConfigurationError``; returns None to let the write go on."""
-        # A profile that's in neither file can't name the credential daemon
-        # or save credential_storage, so it's created as before. For
-        # example, the prompted default '123456789012-dev' on a first run.
+        """Raise ``ConfigurationError`` if the files flow's keys wouldn't be used."""
         if target not in self._session.available_profiles:
             return
         try:
             wins = credential_daemon_wins(self._session, target)
         except InvalidConfigError as e:
-            # A credential_daemon the credential provider refuses. For
-            # example, [profile ci] with credential_daemon = keys.ci and
-            # role_arn: every credential lookup for ci fails with this
-            # error, so keys written there wouldn't be used either. It's
-            # refused as the other targets that use the credential daemon
-            # are.
+            # The provider refuses this profile, so keys written there
+            # wouldn't be used either.
             raise ConfigurationError(str(e)) from e
         if wins:
-            # For example, with credential_daemon = keys.ci in [profile
-            # ci], 'aws configure mfa-login --update-profile ci' fails
-            # before any prompt and before the STS call: the credential
-            # provider uses the credential daemon for ci, so temporary keys
-            # in ~/.aws/credentials would never be used.
             raise ConfigurationError(
                 _target_wins_message(target, self._credentials_file())
             )
         if self._saves_daemon(target):
-            # For example, with credential_storage = daemon in [profile ci]
-            # and no credential_daemon, the keys would work, but they'd be
-            # plaintext on a profile the customer chose to keep out of
+            # The keys would work, but as plaintext on a profile kept out of
             # files.
             raise ConfigurationError(
                 _target_saves_daemon_message(target, self._credentials_file())
             )
 
     def _credentials_file(self):
-        # As the customer set it, so ~ shows as written.
         return strip_control_characters(
             self._session.get_config_variable('credentials_file')
         )
@@ -205,53 +158,33 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
         AWS_CREDENTIAL_STORAGE doesn't say file."""
         facts = read_target(self._session, target)
         if facts.sso_without_role_key is not None:
-            # The credential daemon is never used for an SSO profile with
-            # no account and no role, whatever it saves.
+            # The daemon is never used for an SSO profile with no role.
             return False
         if facts.saved_raw is None:
             return False
         saved = parse_storage(facts.saved_raw, CREDENTIAL_STORAGE)
-        if saved is not Storage.DAEMON:
+        if saved is not CredentialLocation.DAEMON:
             return False
-        # Only AWS_CREDENTIAL_STORAGE=file lets the keys in: that shell
-        # keeps its credentials in files. For example, with
-        # credential_storage = daemon in [profile ci],
-        # 'AWS_CREDENTIAL_STORAGE=file aws configure mfa-login
-        # --update-profile ci' writes the keys. Unset, daemon, or a value
-        # that isn't valid still refuses. The variable alone, with nothing
-        # saved, refuses nothing: it would refuse every files mfa-login in
-        # that shell.
+        # Only AWS_CREDENTIAL_STORAGE=file lets the keys in.
         if facts.env_raw is None:
             return True
         return parse_storage(
             facts.env_raw, CREDENTIAL_STORAGE_ENV_VAR
-        ) is not (Storage.FILE)
+        ) is not (CredentialLocation.FILE)
 
     def _env_keys_win(self):
-        """Whether the credential provider uses AWS_ACCESS_KEY_ID before
-        the profile, as it does unless --profile is given."""
-        # For example, with AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY set
-        # and credential_daemon = keys.dev in [default], 'aws configure
-        # mfa-login' signs the STS call with the env keys, as before: an
-        # MFA session in the credential daemon wouldn't be used in that
-        # shell. AWS_PROFILE alone doesn't skip the env keys. The provider
-        # checks only that AWS_ACCESS_KEY_ID isn't empty; the files flow's
-        # lookup reports a missing AWS_SECRET_ACCESS_KEY.
+        """Whether the provider uses AWS_ACCESS_KEY_ID before the profile."""
         if self._session.instance_variables().get('profile') is not None:
             return False
         return bool(os.environ.get(EnvProvider.ACCESS_KEY))
 
     def _credential_name(self, profile):
-        """The credential the credential provider would use for
-        ``profile``, from its merged config, or None for the files flow."""
+        """The credential the provider would use for ``profile``, or None."""
         try:
             config = self._session.get_scoped_config()
         except ProfileNotFound:
-            # The files flow reports it, as it does today.
             return None
-        # The scoped config is the profile's section as the provider reads
-        # it; the reader also needs the sso-sessions, since an SSO
-        # profile's check reads the one it names.
+        # An SSO profile's check also reads the sso-sessions it names.
         loaded_config = {
             'profiles': {profile: config},
             'sso_sessions': self._session.full_config.get('sso_sessions', {}),
@@ -259,9 +192,7 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
         return credential_daemon_name_in_use(profile, loaded_config)
 
     def _report_session(self, profile, name):
-        """Say that the MFA session started, and until when. The login's
-        result has no expiry, so one credential/get asks for it; if that
-        fails, the line has no expiry."""
+        """Say the MFA session started, with its expiry when known."""
         shown = strip_control_characters(profile)
         message = (
             f"MFA session started for profile '{shown}' in the "
@@ -284,8 +215,7 @@ class CredentialDaemonMFALogin(CredentialDaemonCommandSupport):
 
 
 class _CodeAnswer:
-    """Answers the credential daemon's ``mfa_required`` step with the code
-    the customer types. ``asked`` says whether it was asked."""
+    """Answers the ``mfa_required`` step with the typed code."""
 
     def __init__(self, profile, wanted_serial, get_mfa_token):
         self._profile = profile
@@ -296,8 +226,7 @@ class _CodeAnswer:
     def __call__(self, progress):
         step = progress.get('type')
         if step != MFA_REQUIRED:
-            # Another kind of sign-in. Raising closes the connection, which
-            # cancels it, so the command doesn't wait on a step nobody sees.
+            # Raising closes the connection, which cancels the sign-in.
             raise _OtherSignIn(step)
         self.asked = True
         serial = required_progress_text(
@@ -308,11 +237,6 @@ class _CodeAnswer:
         )
         wanted = self._wanted_serial
         if wanted is not None and wanted != progress.get('serial'):
-            # The device is the one stored with the keys. For example,
-            # keys stored with arn:aws:iam::111122223333:mfa/dev and
-            # '--serial-number arn:aws:iam::111122223333:mfa/old' fail
-            # before the code prompt, rather than sending a code for one
-            # device to the other.
             raise ParamValidationError(
                 _serial_mismatch_message(self._profile, serial)
             )
@@ -327,12 +251,9 @@ class _NoCode(Exception):
 
 
 class _OtherSignIn(Exception):
-    """The credential daemon started a sign-in that isn't an MFA
-    session."""
+    """The daemon started a sign-in that isn't an MFA session."""
 
     def __init__(self, step):
-        # The daemon's text, shown with --debug, without control
-        # characters.
         super().__init__(strip_control_characters(str(step)))
         self.step = step
 
@@ -347,10 +268,6 @@ def _option_refused_message(option, profile):
 
 
 def _not_found_message(profile, name):
-    # aws configure --profile dev stores the keys under the name the
-    # profile has, and the device is fixed when they're stored, so it's
-    # set first. For example, after keys.dev was removed from the
-    # credential daemon by another tool.
     shown = strip_control_characters(profile)
     return (
         f'The {CREDENTIAL_DAEMON} has no credential named '
@@ -371,18 +288,13 @@ def _not_keys_message(profile, row, name):
 
 
 def _no_device_message(profile, row, name):
-    # The device is fixed when the keys are stored, so it's set first, then
-    # aws configure replaces the keys with it.
     shown = strip_control_characters(profile)
     start = (
         f"The access keys for profile '{shown}' were stored without an MFA "
         "device, so there's no MFA session to start."
     )
     if not is_cli_keys_row(row):
-        # aws configure refuses to replace keys another tool stored, so the
-        # advice can't send the customer there. For example, keys.dev with
-        # no created-by=aws-cli tag. A new profile gets the device from its
-        # own mfa_serial, so that's set first.
+        # aws configure refuses to replace keys another tool stored.
         return (
             f'{start} To use MFA, store them again with an MFA device using '
             'the tool that stored credential '
@@ -424,15 +336,14 @@ def _target_saves_daemon_message(target, credentials_file):
 
 
 def _format_expiry(expires_at):
-    """``expires_at`` as the files flow shows an expiry, such as
-    ``2026-11-27 06:00:00 UTC``, or None if it's missing or unreadable."""
+    """``expires_at`` as ``2026-11-27 06:00:00 UTC``, or None if unreadable."""
     if not isinstance(expires_at, str) or not expires_at:
         return None
     try:
         when = parse(expires_at)
     except (ValueError, OverflowError):
         return None
-    # No zone means UTC, as the credential daemon's times are.
+    # No zone means UTC.
     if when.tzinfo is None:
         when = when.replace(tzinfo=datetime.timezone.utc)
     try:
@@ -440,5 +351,5 @@ def _format_expiry(expires_at):
             '%Y-%m-%d %H:%M:%S UTC'
         )
     except (ValueError, OverflowError):
-        # Such as 9999-12-31T23:59:59-05:00, past the last date Python has.
+        # Past the last date Python has.
         return None

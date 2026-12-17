@@ -30,9 +30,9 @@ from awscli.customizations.credential_daemon.storage.profiles import (
 )
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE,
-    Section,
-    SectionKind,
-    Storage,
+    ConfigSection,
+    ConfigSectionKind,
+    CredentialLocation,
 )
 from awscli.customizations.exceptions import (
     ConfigurationError,
@@ -104,7 +104,7 @@ class CredentialDaemonConfigureSSO:
                 profile_name,
                 _as_written(self._session, profile_name, registration_args),
             )
-            self._flow.confirm_pointer_removal(
+            self._flow.confirm_daemon_setting_removal(
                 preview,
                 profile_name,
                 preview.target.session_profiles.signer_replaces,
@@ -120,7 +120,9 @@ class CredentialDaemonConfigureSSO:
 
     def uses_daemon(self, choice):
         """Whether ``choice`` signs in through the credential daemon."""
-        return choice is not None and choice.storage is Storage.DAEMON
+        return (
+            choice is not None and choice.storage is CredentialLocation.DAEMON
+        )
 
     def sign_in(
         self,
@@ -211,7 +213,7 @@ class CredentialDaemonConfigureSSO:
         choice = self._flow.with_profile(choice, name, profile_values)
         # A profile named only now is asked now; --profile's was asked in
         # choose.
-        self._flow.confirm_pointer_removal(
+        self._flow.confirm_daemon_setting_removal(
             choice,
             name,
             choice.target.session_profiles.signer_replaces,
@@ -220,11 +222,14 @@ class CredentialDaemonConfigureSSO:
         # Added first, in the files order, unless a planner moves one last;
         # the plan's values go over them.
         own = SSOWrites()
-        own.add_own(Section(SectionKind.PROFILE, name), profile_values)
+        own.add_own(
+            ConfigSection(ConfigSectionKind.PROFILE, name), profile_values
+        )
         session_name = choice.target.group.session_name
         if session_name is not None:
             own.add_own(
-                Section(SectionKind.SSO_SESSION, session_name), session_values
+                ConfigSection(ConfigSectionKind.SSO_SESSION, session_name),
+                session_values,
             )
         return choice, self._flow.plan(choice, own)
 
@@ -634,7 +639,7 @@ class _UnclaimedCredentialGuard:
 def _profile_keys(choice):
     # The storage keys known before the browser.
     keys = {}
-    if choice.storage is Storage.DAEMON:
+    if choice.storage is CredentialLocation.DAEMON:
         keys[CREDENTIAL_DAEMON_KEY] = choice.target.group.credential_name()
     if choice.new_answer and choice.target.group.members_hold_answer:
         keys[CREDENTIAL_STORAGE] = choice.storage.value

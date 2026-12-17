@@ -19,23 +19,23 @@ from awscli.customizations.credential_daemon.names import is_cli_sso_row
 from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.ask import Choice
 from awscli.customizations.credential_daemon.storage.decide import (
-    Decision,
+    StorageDecision,
     StorageTarget,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
-    BrokenPointer,
+    BrokenCredentialDaemonSetting,
     ShadowedWriteError,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Kind,
-    Mode,
-    Section,
-    SectionKind,
+    ConfigSection,
+    ConfigSectionKind,
+    CredentialLocation,
     SessionGroup,
-    Source,
     SSOSessionProfiles,
     StartUrlGroup,
-    Storage,
+    StorageContext,
+    StorageDecisionSource,
+    StorageQuestionKind,
 )
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.sso.credential_daemon import (
@@ -51,7 +51,7 @@ from awscli.customizations.sso.storage_flow import (
 from tests import mock
 
 ACME = SessionGroup('acme')
-ACME_SECTION = Section(SectionKind.SSO_SESSION, 'acme')
+ACME_SECTION = ConfigSection(ConfigSectionKind.SSO_SESSION, 'acme')
 
 
 @pytest.mark.parametrize(
@@ -300,17 +300,29 @@ def target(
 
 
 def choice(
-    storage=Storage.DAEMON, new_answer=True, source=None, **target_args
+    storage=CredentialLocation.DAEMON,
+    new_answer=True,
+    source=None,
+    **target_args,
 ):
-    decision = Decision(target(**target_args), Mode(Kind.SSO, may_ask=True))
+    decision = StorageDecision(
+        target(**target_args),
+        StorageContext(StorageQuestionKind.SSO, may_ask=True),
+    )
     if source is None:
-        source = Source.NEW_ANSWER if new_answer else Source.SAVED
+        source = (
+            StorageDecisionSource.NEW_ANSWER
+            if new_answer
+            else StorageDecisionSource.SAVED
+        )
     return Choice(decision, storage, source)
 
 
 class TestLines:
     def question(self, **target_args):
-        decision = Decision(target(**target_args), Mode(Kind.SSO))
+        decision = StorageDecision(
+            target(**target_args), StorageContext(StorageQuestionKind.SSO)
+        )
         return lines.question(decision, '~/.aws/credentials')
 
     def test_the_question(self):
@@ -357,7 +369,9 @@ class TestLines:
         )
 
     def test_other_kinds_keep_their_questions(self):
-        decision = Decision(target(), Mode(Kind.SESSION))
+        decision = StorageDecision(
+            target(), StorageContext(StorageQuestionKind.SESSION)
+        )
         assert lines.question(decision, '~/.aws/credentials').startswith(
             'The credential daemon is installed on this machine.'
         )
@@ -378,12 +392,12 @@ class TestLines:
             ),
         ],
     )
-    def test_pointed_line(self, names, line):
-        assert lines.pointed_line(names) == line
+    def test_daemon_setting_line(self, names, line):
+        assert lines.daemon_setting_line(names) == line
 
     def test_saved_line_names_the_session(self):
         assert lines.saved_line(
-            choice(storage=Storage.FILE), '~/.aws/credentials'
+            choice(storage=CredentialLocation.FILE), '~/.aws/credentials'
         ) == (
             "Saved credential_storage = file for sso-session 'acme'. To use "
             'the credential daemon from the next sign-in: aws configure set '
@@ -407,7 +421,9 @@ class TestLines:
         )
 
     def test_broken_signer_note(self):
-        broken = BrokenPointer('my\x1bkeys', 'The value "my\x1bkeys" is bad')
+        broken = BrokenCredentialDaemonSetting(
+            'my\x1bkeys', 'The value "my\x1bkeys" is bad'
+        )
         assert lines.broken_signer_note(('d\x1bev', broken)) == (
             "Note: profile 'dev' doesn't use this sign-in: The value "
             '"mykeys" is bad.'
@@ -447,24 +463,35 @@ class TestScopesLines:
         from dataclasses import replace
 
         t = replace(target(), saved_raw=saved, env_raw=env)
-        c = Choice(Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.SCOPES)
+        c = Choice(
+            StorageDecision(t, StorageContext(StorageQuestionKind.SSO)),
+            CredentialLocation.FILE,
+            StorageDecisionSource.SCOPES,
+        )
         line = lines.storage_line(c, in_terminal, lambda: socket)
         assert (line is not None) is printed
 
     def test_no_eligible_profile_prints_nothing(self):
         c = Choice(
-            Decision(target(), Mode(Kind.SSO)),
-            Storage.FILE,
-            Source.NO_SESSION_PROFILES,
+            StorageDecision(target(), StorageContext(StorageQuestionKind.SSO)),
+            CredentialLocation.FILE,
+            StorageDecisionSource.NO_SESSION_PROFILES,
         )
         assert lines.storage_line(c, True, lambda: True) is None
 
 
 class TestFilesNoteBeforeTheSignIn:
-    @pytest.mark.parametrize('source', [Source.SCOPES, Source.TOKEN_READER])
+    @pytest.mark.parametrize(
+        'source',
+        [StorageDecisionSource.SCOPES, StorageDecisionSource.TOKEN_READER],
+    )
     def test_before_the_sign_in_only_the_tense_changes(self, source):
         t = target(token_readers=('ci',))
-        c = Choice(Decision(t, Mode(Kind.SSO)), Storage.FILE, source)
+        c = Choice(
+            StorageDecision(t, StorageContext(StorageQuestionKind.SSO)),
+            CredentialLocation.FILE,
+            source,
+        )
         after = lines.storage_line(c, True, lambda: True)
         before = lines.storage_line(c, True, lambda: True, before_sign_in=True)
         assert after.startswith('Signed in with files: ')
@@ -498,7 +525,9 @@ class TestTokenReaderLines:
     def test_the_changed_line_names_a_session_with_a_space_as_is(self):
         t = replace(
             target(token_readers=('ci',)),
-            answer_section=Section(SectionKind.SSO_SESSION, 'my team'),
+            answer_section=ConfigSection(
+                ConfigSectionKind.SSO_SESSION, 'my team'
+            ),
             group=SessionGroup('my team'),
         )
         assert lines.token_reader_changed_line(t) == (
@@ -524,7 +553,9 @@ class TestTokenReaderLines:
             target(token_readers=('ci',)), saved_raw=saved, env_raw=env
         )
         c = Choice(
-            Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.TOKEN_READER
+            StorageDecision(t, StorageContext(StorageQuestionKind.SSO)),
+            CredentialLocation.FILE,
+            StorageDecisionSource.TOKEN_READER,
         )
         line = lines.storage_line(c, in_terminal, lambda: socket)
         assert (line == lines.token_reader_note(t)) is printed
@@ -573,29 +604,31 @@ class TestPlan:
             self.refuse = refuse
             yield
 
-    def test_a_yes_saves_the_answer_and_points_every_profile(self):
+    def test_a_yes_saves_the_answer_and_sets_every_daemon_setting(self):
         writes = flow().plan(choice())
         assert writes.sections == {
             ACME_SECTION: {'credential_storage': 'daemon'},
-            Section(SectionKind.PROFILE, 'dev'): {
+            ConfigSection(ConfigSectionKind.PROFILE, 'dev'): {
                 'credential_daemon': 'sso.acme'
             },
-            Section(SectionKind.PROFILE, 'prod'): {
+            ConfigSection(ConfigSectionKind.PROFILE, 'prod'): {
                 'credential_daemon': 'sso.acme'
             },
         }
         self.refuse.assert_called_once_with(mock.ANY, writes.sections)
 
     def test_a_no_saves_only_the_answer(self):
-        writes = flow().plan(choice(storage=Storage.FILE))
+        writes = flow().plan(choice(storage=CredentialLocation.FILE))
         assert writes.sections == {
             ACME_SECTION: {'credential_storage': 'file'}
         }
         assert writes.after == []
 
-    def test_profiles_already_pointed_get_no_write(self):
+    def test_named_profiles_get_no_write(self):
         writes = flow().plan(choice(new_answer=False, in_daemon=('dev',)))
-        assert list(writes.sections) == [Section(SectionKind.PROFILE, 'prod')]
+        assert list(writes.sections) == [
+            ConfigSection(ConfigSectionKind.PROFILE, 'prod')
+        ]
 
     def test_no_eligible_profile_writes_nothing(self):
         writes = flow().plan(choice(new_answer=False, eligible=()))
@@ -609,7 +642,11 @@ class TestPlan:
         from dataclasses import replace
 
         t = replace(target(), saved_raw=saved)
-        c = Choice(Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.SCOPES)
+        c = Choice(
+            StorageDecision(t, StorageContext(StorageQuestionKind.SSO)),
+            CredentialLocation.FILE,
+            StorageDecisionSource.SCOPES,
+        )
         writes = flow().plan(c)
         if rewritten:
             assert writes.sections == {
@@ -628,7 +665,9 @@ class TestPlan:
 
         t = replace(target(token_readers=('ci',)), saved_raw=saved)
         c = Choice(
-            Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.TOKEN_READER
+            StorageDecision(t, StorageContext(StorageQuestionKind.SSO)),
+            CredentialLocation.FILE,
+            StorageDecisionSource.TOKEN_READER,
         )
         writes = flow().plan(c)
         if rewritten:
@@ -640,17 +679,25 @@ class TestPlan:
             assert writes.sections == {}
             assert writes.changed == []
 
-    def test_a_move_out_removes_the_pointers(self):
+    def test_a_move_out_removes_the_daemon_settings(self):
         writes = flow().plan(
-            choice(storage=Storage.FILE, new_answer=False, in_daemon=('dev',))
+            choice(
+                storage=CredentialLocation.FILE,
+                new_answer=False,
+                in_daemon=('dev',),
+            )
         )
         assert writes.sections == {
-            Section(SectionKind.PROFILE, 'dev'): {'credential_daemon': None}
+            ConfigSection(ConfigSectionKind.PROFILE, 'dev'): {
+                'credential_daemon': None
+            }
         }
         assert [type(step) for step in writes.after] == [MoveToFiles]
 
-    def test_a_move_out_needs_a_pointed_profile(self):
-        writes = flow().plan(choice(storage=Storage.FILE, new_answer=False))
+    def test_a_move_out_needs_a_named_profile(self):
+        writes = flow().plan(
+            choice(storage=CredentialLocation.FILE, new_answer=False)
+        )
         assert writes.after == []
 
     def test_the_token_reader_signing_in_moves_out(self):
@@ -661,11 +708,15 @@ class TestPlan:
             sso_without_role_key='sso_session',
         )
         c = Choice(
-            Decision(t, Mode(Kind.SSO)), Storage.FILE, Source.TOKEN_READER
+            StorageDecision(t, StorageContext(StorageQuestionKind.SSO)),
+            CredentialLocation.FILE,
+            StorageDecisionSource.TOKEN_READER,
         )
         writes = flow().plan(c)
         assert writes.sections == {
-            Section(SectionKind.PROFILE, 'dev'): {'credential_daemon': None}
+            ConfigSection(ConfigSectionKind.PROFILE, 'dev'): {
+                'credential_daemon': None
+            }
         }
         assert [type(step) for step in writes.after] == [MoveToFiles]
 
@@ -679,7 +730,7 @@ class TestPlan:
         assert any(
             isinstance(step, MoveToDaemon) for step in f.plan(choice()).after
         )
-        writes = f.plan(choice(storage=Storage.FILE))
+        writes = f.plan(choice(storage=CredentialLocation.FILE))
         assert not any(isinstance(step, MoveToDaemon) for step in writes.after)
 
     def test_a_refused_write_stops_the_plan(self):
@@ -703,7 +754,7 @@ class TestFinish:
         writes = SSOWrites(
             sections={
                 ACME_SECTION: {'credential_storage': 'daemon'},
-                Section(SectionKind.PROFILE, 'dev'): {
+                ConfigSection(ConfigSectionKind.PROFILE, 'dev'): {
                     'credential_daemon': 'sso.acme'
                 },
             },
@@ -728,7 +779,7 @@ class TestFinish:
         writes = SSOWrites(
             sections={
                 ACME_SECTION: {'credential_storage': 'daemon'},
-                Section(SectionKind.PROFILE, 'dev'): {
+                ConfigSection(ConfigSectionKind.PROFILE, 'dev'): {
                     'credential_daemon': 'sso.acme'
                 },
             },
@@ -750,7 +801,10 @@ class TestFinish:
         f.storage.saved_line.return_value = 'saved'
         c = choice(
             in_daemon=('prod',),
-            broken_signer=('dev', BrokenPointer('my keys', 'bad value')),
+            broken_signer=(
+                'dev',
+                BrokenCredentialDaemonSetting('my keys', 'bad value'),
+            ),
         )
         writes = f.plan(c)
         assert f.finish(c, writes) == 1
@@ -778,3 +832,37 @@ class TestMovedInLine:
             "Moved sso-session 'acme' into the credential daemon and deleted "
             'its files in ~/.aws/sso/cache.'
         )
+
+
+class TestMoveToFilesRelease:
+    def test_an_unsupported_platform_warns_and_exits_0(self):
+        from types import SimpleNamespace
+
+        from awscli.customizations.credential_daemon.results import (
+            Cleared,
+            ClearOutcome,
+        )
+
+        group = mock.Mock()
+        group.label.return_value = "sso-session 'acme'"
+        group.credential_name.return_value = 'sso.acme'
+        target = SimpleNamespace(group=group)
+        step = MoveToFiles(mock.Mock(), target, client=mock.Mock())
+        step._others_using = lambda name: []
+        step.clear_old_copy = lambda sign_out: Cleared(
+            ClearOutcome.UNSUPPORTED_PLATFORM
+        )
+        assert step.release() == 0
+        assert step.lines == []
+        assert len(step.notes) == 1
+        assert "can't be cleared on this platform" in step.notes[0]
+
+
+class TestSectionName:
+    def test_the_last_of_several_sections_for_a_name_wins(self, tmp_path):
+        from awscli.customizations.sso.storage_flow import _section_name
+
+        path = tmp_path / 'config'
+        path.write_text('[profile dev]\na = 1\n[profile  dev]\nb = 2\n')
+        section = ConfigSection(ConfigSectionKind.PROFILE, 'dev')
+        assert _section_name(str(path), section) == 'profile  dev'

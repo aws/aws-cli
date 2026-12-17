@@ -1,7 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Checks on who put the credential daemon's socket there, and which user
-set it up, before anything is sent."""
+"""Checks on who put the credential daemon's socket there, before sending."""
 
 import os
 import socket
@@ -13,9 +12,7 @@ from botocore.credential_daemon.discovery import _not_running, _untrusted
 from botocore.credential_daemon.host import Host
 from botocore.credential_daemon.text import _os_error, strip_control_characters
 
-# The AWS credential daemon's own system socket paths, on Linux and on
-# macOS. A link at ~/.aws/credential-daemon.sock can point at one;
-# discovery never looks at them.
+# The credential daemon's own system socket paths on Linux and macOS.
 OWN_SOCKET_DIR_NAME = 'credsd'
 OWN_SOCKET_FILE_NAME = 'credsd.sock'
 LINUX_OWN_SOCKET_PATH = os.path.join(
@@ -25,36 +22,23 @@ MACOS_OWN_SOCKET_PATH = os.path.join(
     '/var/run', OWN_SOCKET_DIR_NAME, OWN_SOCKET_FILE_NAME
 )
 
-# A user namespace shows every uid it doesn't map, the caller's own
-# included, as this one (the overflow uid). It never counts as the
-# caller, root or the socket's owner, so an unmapped socket can't pass for
-# the caller's own.
+# A user namespace shows every uid it doesn't map as this one. It never counts
+# as the caller, root or the socket's owner.
 OVERFLOW_UID = 65534
 _OVERFLOW_EUID_REASON = (
     f'you\'re running as uid {OVERFLOW_UID}, which a user namespace also '
     'shows for users it doesn\'t map, so the socket\'s owner can\'t be checked'
 )
-# macOS: SOL_LOCAL and LOCAL_PEERCRED from <sys/un.h>, and the size of
-# struct xucred (cr_version, cr_uid, cr_ngroups, cr_groups[16]).
+# macOS SOL_LOCAL and LOCAL_PEERCRED from <sys/un.h>, and sizeof(struct xucred).
 _SOL_LOCAL = 0
 _LOCAL_PEERCRED = 1
 _XUCRED_SIZE = 76
-# The struct xucred cr_version this layout is for (XUCRED_VERSION in
-# <sys/ucred.h>).
+# The struct xucred cr_version this layout is for.
 _XUCRED_VERSION = 0
 
 
 def shown_socket(given, resolved):
-    """The socket path for a message: the path as given, then the resolved
-    path in parentheses when a link makes it differ, both with control
-    characters removed.
-
-    For example, ``/tmp/d.sock`` on macOS, where /tmp links to
-    /private/tmp, shows as ``/tmp/d.sock (/private/tmp/d.sock)``. Why: the
-    customer recognizes the path they set, and the resolved one says which
-    socket was checked. Folders in a message stay resolved, since that's
-    where a ``chmod`` goes.
-    """
+    """The socket path for a message: as given, then the resolved path if it differs."""
     shown = strip_control_characters(given)
     if resolved == given:
         return shown
@@ -62,19 +46,12 @@ def shown_socket(given, resolved):
 
 
 def system_socket_paths(platform=None):
-    """The AWS credential daemon's resolved system socket paths, trusted by
-    where they are.
-
-    init (systemd or launchd) binds them as root. On macOS /var/run
-    resolves to /private/var/run. Only that folder is resolved there, not
-    the credsd folder in it: /private/var/run is writable by the daemon
-    group, so a link put in place of the credsd folder never makes another
-    path the system socket. Discovery never looks at them; a link at
-    ``~/.aws/credential-daemon.sock`` can point at one.
-    """
+    """The credential daemon's resolved system socket paths, trusted by where they are."""
     if platform is None:
         platform = sys.platform
     if platform == 'darwin':
+        # Only /var/run is resolved, not the credsd folder in it: the daemon
+        # group can write there, so a link must not name another socket.
         folder, name = os.path.split(MACOS_OWN_SOCKET_PATH)
         run, credsd = os.path.split(folder)
         return frozenset((os.path.join(os.path.realpath(run), credsd, name),))
@@ -84,35 +61,9 @@ def system_socket_paths(platform=None):
 
 
 def check_socket(path):
-    """Check who can have put the socket at ``path`` there, before dialing.
-
-    Returns the resolved path, which is the one to dial, and the socket
-    file's owner. Raises ``CredentialDaemonUntrustedSocketError`` if
-    another user could own or replace the socket or the caller can't check
-    a folder on the way, and ``CredentialDaemonNotRunningError`` if no
-    socket is there, as a failed connect would.
-
-    1. Every symbolic link in the path is resolved.
-    2. At a system location (``system_socket_paths``), the socket's own
-       folder must be a folder, not a link or a file, and not be writable
-       by group or others. On Linux it must be owned by root or the
-       socket's owner. On macOS the folder and the socket must both be
-       owned by root: /private/var/run is writable by the daemon group,
-       so another owner could have put them there. ``check_peer`` then
-       requires root to serve it.
-    3. Anywhere else, without following links, every folder from ``/``
-       down must be a folder, not a link or a file, be owned by root or
-       the caller's effective uid and not be writable by group or others
-       unless it's sticky, and the socket must be owned by root or the
-       caller.
-
-    A caller running as the overflow uid (65534) always fails: in a user
-    namespace that doesn't map it, every unmapped owner looks like the
-    caller.
-    """
+    """Check who can have put the socket at ``path`` there, before dialing."""
     shown = strip_control_characters(path)
-    # No socket is NOT_RUNNING whoever the caller is, so a machine without
-    # the credential daemon gets the not-running error, not a trust error.
+    # No socket is not-running whoever the caller is, not a trust error.
     try:
         canon = os.path.realpath(path)
         sock_st = os.lstat(canon)
@@ -169,27 +120,13 @@ def check_socket(path):
 
 
 def _system_socket_root_only():
-    # On macOS /private/var/run is writable by the daemon group, so only
-    # root (launchd creates both) may own the system socket and its
-    # folder. On Linux /run is root's alone, and systemd gives the folder
-    # and socket to the daemon's account.
+    # On macOS /private/var/run is group-writable, so only root may own the
+    # system socket and its folder. On Linux systemd gives them to the daemon.
     return sys.platform == 'darwin'
 
 
 def check_socket_folders(path):
-    """Check the folders on the way to the socket at ``path``, as
-    ``check_socket`` step 3 does, for a socket that isn't there yet or
-    doesn't answer: the socket file and the peer aren't checked.
-
-    Every symbolic link in the path is resolved. Then, without following
-    links, every folder from ``/`` down that's there must be a folder, not
-    a link or a file, be owned by root or the caller's effective uid and
-    not be writable by group or others unless it's sticky. The walk stops
-    at the first folder that isn't there yet, such as the folder of a
-    daemon that hasn't started: a client checks the rest when it uses the
-    socket. Raises ``CredentialDaemonUntrustedSocketError`` if a folder
-    fails.
-    """
+    """Check the folders on the way to ``path``, not the socket file or the peer."""
     shown = strip_control_characters(path)
     if not (sys.platform.startswith('linux') or sys.platform == 'darwin'):
         raise _untrusted(shown, 'it can\'t be checked on this platform')
@@ -206,9 +143,8 @@ def check_socket_folders(path):
 
 
 def _check_folders(shown, canon_dir, euid, missing_ok=False):
-    # Every folder from / down to the resolved canon_dir, not following
-    # links (check_socket step 3). With missing_ok, the walk stops at the
-    # first folder that isn't there.
+    # Every folder from / down to canon_dir, not following links. With
+    # missing_ok, the walk stops at the first folder that isn't there.
     folder = '/'
     for name in [''] + [part for part in canon_dir.split('/') if part]:
         folder = os.path.join(folder, name)
@@ -218,9 +154,8 @@ def _check_folders(shown, canon_dir, euid, missing_ok=False):
 
 
 def _lstat_folder(shown, folder):
-    # A folder that's gone means no socket, as for the socket itself; one
-    # the caller can't stat (no search permission on its parent), or that
-    # isn't a folder, can't be checked, so it isn't trusted.
+    # A folder that's gone means no socket; one that can't be checked isn't
+    # trusted.
     try:
         st = os.lstat(folder)
     except (FileNotFoundError, NotADirectoryError) as e:
@@ -231,11 +166,8 @@ def _lstat_folder(shown, folder):
             f'the folder {strip_control_characters(folder)} can\'t be '
             f'checked: {_os_error(e)}',
         ) from e
-    # The path was resolved first, so a link here is one realpath left
-    # (a link to itself) or one swapped in after it, e.g. ~/.aws replaced
-    # by a link to /tmp/x between realpath and lstat. A link's owner and
-    # mode say nothing about where it leads; a file in place of a folder
-    # means the path isn't what it was checked as. Neither is trusted.
+    # The path was resolved first, so a link here was swapped in after realpath.
+    # A link's owner and mode say nothing about where it leads.
     if not stat.S_ISDIR(st.st_mode):
         raise _untrusted(
             shown, f'{strip_control_characters(folder)} isn\'t a folder'
@@ -252,10 +184,8 @@ def _check_folder(shown, folder, st, euid):
             'you or root',
         )
     if st.st_mode & 0o022 and not st.st_mode & stat.S_ISVTX:
-        # The fix ends the message. go-w, not g-w: the check refuses a
-        # folder others can write to as well, e.g. mode 0777. The folder is
-        # the resolved one, where the chmod goes. A folder root owns, such
-        # as a 0777 bind mount, only root can change, so the hint says so.
+        # The fix ends the message: go-w, not g-w, since others may write too.
+        # Only root can change a folder root owns, so the hint says so.
         as_root = ' as root' if st.st_uid == 0 and euid != 0 else ''
         raise _untrusted(
             shown,
@@ -267,24 +197,7 @@ def _check_folder(shown, folder, st, euid):
 
 
 def check_peer(sock, path, owner, given=None):
-    """Check which user set up the connected socket ``sock``.
-
-    The peer credentials name the process that bound the socket and
-    called ``listen()``, not always the one that answers. Under the
-    systemd system manager or launchd that's init, which reports uid 0,
-    and launchd does even for a socket it makes for a user's own
-    LaunchAgent. So the check shows who
-    set up the socket, not which program serves it; on macOS the code
-    signature check does that.
-
-    It must be the caller's effective uid, root, or ``owner``, the socket
-    file's owner from ``check_socket``; never the overflow uid. At the
-    macOS system socket (``path`` is the resolved path ``check_socket``
-    returns) it must be root. Checked on the connection that will carry
-    the request. ``given`` is the path before links were resolved, for the
-    message (see ``shown_socket``). Raises
-    ``CredentialDaemonUntrustedSocketError``.
-    """
+    """Check which user set up the connected socket ``sock``."""
     shown = shown_socket(path if given is None else given, path)
     try:
         uid = _peer_uid(sock)
@@ -293,19 +206,8 @@ def check_peer(sock, path, owner, given=None):
         raise _untrusted(
             shown, f'the user serving it couldn\'t be identified: {reason}'
         ) from e
-    # check_socket's root-only rule (the macOS system socket), applied to
-    # the peer. /private/var/run is writable by the daemon group, so
-    # between check_socket and connect a process in that group can swap
-    # the folder: e.g. the daemon user (uid 1) renames
-    # /private/var/run/credsd away, makes its own credsd folder there and
-    # binds credsd.sock in it. The path checks passed on the old folder;
-    # the new socket's peer is uid 1. launchd makes the real socket, and
-    # its peer is always uid 0 (idle, after a restart, with many clients),
-    # so only root passes here, not the caller or the socket's owner.
-    # uid 0 doesn't prove it's the system daemon, though: launchd also
-    # reports uid 0 for a socket it makes for a user's own LaunchAgent.
-    # For calls that send secrets or start sign-ins, the code signature
-    # check does that.
+    # At the macOS system socket only root passes: launchd's peer is always uid
+    # 0, and a process in the daemon group could swap the folder for its own.
     if _system_socket_root_only() and path in system_socket_paths():
         if uid != 0:
             raise _untrusted(

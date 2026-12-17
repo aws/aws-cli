@@ -3628,17 +3628,17 @@ class TestSignup:
             )
 
     def assert_signed_in_with_files(
-        self, fake, aws_dir, ask, rc, pointer=None
+        self, fake, aws_dir, ask, rc, daemon_setting=None
     ):
         assert not rc
         assert not ask.called
         assert fake.calls == []
         config = read_config(aws_dir)
         assert f'login_session = {OLD_SESSION}' in config
-        if pointer is None:
+        if daemon_setting is None:
             assert 'credential_daemon' not in config
         else:
-            assert f'credential_daemon = {pointer}' in config
+            assert f'credential_daemon = {daemon_setting}' in config
         assert len(list((aws_dir / 'cache').iterdir())) == 1
 
     def test_new_profile_is_not_asked(self, fake, aws_dir, capsys):
@@ -3724,7 +3724,7 @@ class TestSignup:
         )
         ask, _, rc = self.signup(fake)
         self.assert_signed_in_with_files(
-            fake, aws_dir, ask, rc, pointer='custom'
+            fake, aws_dir, ask, rc, daemon_setting='custom'
         )
         assert f'credential_storage = {storage}' in read_config(aws_dir)
         if source is not None:
@@ -3748,7 +3748,7 @@ class TestSignup:
         )
         ask, _, rc = self.signup(fake)
         self.assert_signed_in_with_files(
-            fake, aws_dir, ask, rc, pointer=BOB_NAME
+            fake, aws_dir, ask, rc, daemon_setting=BOB_NAME
         )
         assert workaround in read_config(aws_dir)
         assert fake.credential(BOB_NAME).status != NO_SESSION
@@ -3770,7 +3770,7 @@ class TestSignup:
         )
         ask, _, rc = self.signup(fake, profile='ci')
         self.assert_signed_in_with_files(
-            fake, aws_dir, ask, rc, pointer='keys.ci'
+            fake, aws_dir, ask, rc, daemon_setting='keys.ci'
         )
 
     def test_access_keys_in_the_profile_are_still_refused(self, fake, aws_dir):
@@ -3809,7 +3809,7 @@ class TestSignup:
         )
         ask, _, rc = self.signup(fake)
         self.assert_signed_in_with_files(
-            fake, aws_dir, ask, rc, pointer='custom'
+            fake, aws_dir, ask, rc, daemon_setting='custom'
         )
 
     def test_no_credential_daemon_signs_in_with_files(

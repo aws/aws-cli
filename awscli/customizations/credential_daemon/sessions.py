@@ -1,10 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""What aws login (and later commands) share about a profile's credential
-daemon lines and the credential daemon's sessions.
-
-It sits below both packages, which import each other's modules.
-"""
+"""What aws login and later commands share about a profile's daemon lines."""
 
 import os
 
@@ -21,11 +17,7 @@ from awscli.customizations.credential_daemon.messages import (
 
 
 def is_credential_daemon_workaround(credential_process, profile_name):
-    """Whether credential_process is the documented line for older tools.
-
-    That is ``<path to aws> configure export-credentials --profile
-    <profile_name>``, with or without ``--format process``.
-    """
+    """Whether credential_process is the documented line for older tools."""
     if not credential_process:
         return False
     try:
@@ -87,13 +79,7 @@ def _parse_options(args):
 
 
 def profiles_using_session_file(session, session_id, profile_name):
-    """The other profiles whose ``login_session`` is ``session_id``, sorted:
-    they share its aws login session file.
-
-    A profile in the credential daemon counts too: an older CLI ignores
-    its credential_daemon and still reads the file. Like
-    ``profiles_naming``, this sees only the config file the CLI loaded.
-    """
+    """The other profiles whose ``login_session`` is ``session_id``, sorted."""
     return sorted(
         other
         for other, config in session.full_config.get('profiles', {}).items()
@@ -102,14 +88,8 @@ def profiles_using_session_file(session, session_id, profile_name):
 
 
 def profiles_naming(session, name, profile_name):
-    """The other profiles whose ``credential_daemon`` is ``name``, sorted.
-
-    Accepted limit: this sees only the config file the CLI loaded. A
-    profile in another config file (``AWS_CONFIG_FILE``) that names the
-    same credential isn't seen or named in the question, and switches
-    identity with the profiles that are; nor does it keep the credential
-    on a move of keys back to files.
-    """
+    """The other profiles whose ``credential_daemon`` is ``name``, sorted."""
+    # Sees only the config file the CLI loaded.
     return sorted(
         other
         for other, config in session.full_config.get('profiles', {}).items()
@@ -118,10 +98,8 @@ def profiles_naming(session, name, profile_name):
 
 
 def has_session(row):
-    # Anything not already signed out is cleared: an expired session may
-    # still hold a refresh token. The credential daemon refuses access
-    # keys, which have no sign-in. Skip rows this CLI can't read rather
-    # than fail the whole sign-out.
+    # Anything not already signed out is cleared: an expired session may still
+    # hold a refresh token. Rows this CLI can't read are skipped.
     return isinstance(row.name, str) and not row.signed_out
 
 

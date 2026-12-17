@@ -42,7 +42,7 @@ MFA_SERIAL_KEY = 'mfa_serial'
 
 TOKEN_KEYS = (SESSION_TOKEN_KEY, 'aws_security_token')
 # The order botocore reads them in: the first one there is the token.
-TOKEN_READ_ORDER = ('aws_security_token', SESSION_TOKEN_KEY)
+_TOKEN_READ_ORDER = ('aws_security_token', SESSION_TOKEN_KEY)
 KEY_PIECES = (ACCESS_KEY_ID_KEY, SECRET_ACCESS_KEY_KEY, *TOKEN_KEYS)
 
 # Settings that make botocore skip the keys in the files.
@@ -276,11 +276,14 @@ class KeySection:
     @classmethod
     def of(cls, config):
         """The ``KeySection`` in one section's values."""
-        token = next(
-            (config[name] for name in TOKEN_READ_ORDER if name in config),
-            None,
-        )
+        name = read_token_name(config)
+        token = None if name is None else config[name]
         return cls(config.get(ACCESS_KEY_ID_KEY), token)
+
+
+def read_token_name(values):
+    """The token name botocore reads in ``values``, or None if there's none."""
+    return next((name for name in _TOKEN_READ_ORDER if name in values), None)
 
 
 def key_section(session, profile_name):

@@ -490,9 +490,14 @@ def mark_created_by_cli(
 
 def join_names(names):
     """Names, each in single quotes, with "and" before the last."""
-    if len(names) == 1:
-        return quoted_names(names)
-    return f'{quoted_names(names[:-1])} and {quoted_names(names[-1:])}'
+    return and_list([quoted_names([name]) for name in names])
+
+
+def and_list(words):
+    """Words with commas between them and "and" before the last."""
+    if len(words) == 1:
+        return words[0]
+    return f'{", ".join(words[:-1])} and {words[-1]}'
 
 
 def uses_phrase(names, still=True):
@@ -1217,12 +1222,20 @@ def _secure_empty_key(nothing, profile_name, where, empty):
     )
 
 
-def _secure_not_one_value(nothing, profile_name, where, nested):
+def _secure_not_one_value(nothing, profile_name, where, nested, token):
+    # A token moved onto its name's line would be refused as temporary, so
+    # the advice for ``token`` is only to remove its indented lines.
+    if token is None:
+        fix = 'Put each key on the same line as its name, remove'
+    elif len(nested) > 1:
+        fix = f'Put each key other than {token} on the same line as its name, remove'
+    else:
+        fix = 'Remove'
     return (
         f"Profile '{strip_control_characters(profile_name)}' has indented "
-        f'lines under {" and ".join(nested)} in {where}, so the AWS CLI '
-        "can't use its keys. Put each key on the same line as its name, "
-        'remove the indented lines, then run this command again.'
+        f'lines under {and_list(nested)} in {where}, so the AWS CLI '
+        f"can't use its keys. {fix} the indented lines, then run this "
+        'command again.'
     )
 
 

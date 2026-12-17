@@ -19,6 +19,7 @@ from awscli.customizations.credential_daemon.messages import (
     INSTALL_COMMAND,
     LINK_COMMAND,
     UNEDITABLE_SECTION_REASON,
+    and_list,
     command_arg,
     join_names,
     quoted_names,
@@ -653,7 +654,7 @@ def _unused_left(where, names):
     # Pieces botocore doesn't read for the profile aren't removed.
     pronoun = 'it' if len(names) == 1 else 'them'
     return (
-        f'Note: {where} still has {_and_list(names)}, which the CLI '
+        f'Note: {where} still has {and_list(names)}, which the CLI '
         f"doesn't use. Remove {pronoun} if nothing else uses {pronoun}."
     )
 
@@ -699,12 +700,6 @@ def _kept_uneditable(where):
         f'Note: The old keys stay in {where}: {UNEDITABLE_SECTION_REASON}. '
         "Remove them yourself once you've checked the profile works."
     )
-
-
-def _and_list(words):
-    if len(words) == 1:
-        return words[0]
-    return f'{", ".join(words[:-1])} and {words[-1]}'
 
 
 _KEYS_NOTES = {

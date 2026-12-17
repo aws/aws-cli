@@ -1041,17 +1041,8 @@ class TestNotMoved:
                 'aws_secret_access_key =\n    x = y\n',
                 'aws_access_key_id and aws_secret_access_key',
             ),
-            (
-                f'{PAIR}aws_session_token =\n    x = y\n',
-                'aws_session_token',
-            ),
-            (
-                f'{PAIR}aws_security_token =\n    x = y\n'
-                'aws_session_token = token\n',
-                'aws_security_token',
-            ),
         ],
-        ids=['key-id', 'secret', 'both', 'session-token', 'security-token'],
+        ids=['key-id', 'secret', 'both'],
     )
     def test_indented_lines_under_a_key(
         self, fake, home, capsys, section, nested
@@ -1062,6 +1053,64 @@ class TestNotMoved:
             "~/.aws/credentials [ci], so the AWS CLI can't use its keys. Put "
             'each key on the same line as its name, remove the indented '
             'lines, then run this command again.'
+        )
+        assert_not_called(fake)
+
+    @pytest.mark.parametrize(
+        'section, nested',
+        [
+            (f'{PAIR}aws_session_token =\n    x = y\n', 'aws_session_token'),
+            (
+                f'{PAIR}aws_security_token =\n    x = y\n'
+                'aws_session_token = token\n',
+                'aws_security_token',
+            ),
+        ],
+        ids=['session-token', 'security-token'],
+    )
+    def test_indented_lines_under_the_token(
+        self, fake, home, capsys, section, nested
+    ):
+        # A token put on its name's line would be refused as temporary, so
+        # the advice is only to remove the indented lines.
+        write(home, '[profile ci]\n', f'[ci]\n{section}')
+        assert self.check(fake, home, capsys) == (
+            f"Profile 'ci' has indented lines under {nested} in "
+            "~/.aws/credentials [ci], so the AWS CLI can't use its keys. "
+            'Remove the indented lines, then run this command again.'
+        )
+        assert_not_called(fake)
+
+    @pytest.mark.parametrize(
+        'section, nested, token',
+        [
+            (
+                'aws_access_key_id =\n    x = y\n'
+                'aws_secret_access_key =\n    x = y\n'
+                'aws_session_token =\n    x = y\n',
+                'aws_access_key_id, aws_secret_access_key and '
+                'aws_session_token',
+                'aws_session_token',
+            ),
+            (
+                f'aws_access_key_id = {CI_ID}\n'
+                'aws_secret_access_key =\n    x = y\n'
+                'aws_security_token =\n    x = y\n',
+                'aws_secret_access_key and aws_security_token',
+                'aws_security_token',
+            ),
+        ],
+        ids=['all-three', 'secret-and-token'],
+    )
+    def test_indented_lines_under_a_key_and_the_token(
+        self, fake, home, capsys, section, nested, token
+    ):
+        write(home, '[profile ci]\n', f'[ci]\n{section}')
+        assert self.check(fake, home, capsys) == (
+            f"Profile 'ci' has indented lines under {nested} in "
+            "~/.aws/credentials [ci], so the AWS CLI can't use its keys. Put "
+            f'each key other than {token} on the same line as its name, '
+            'remove the indented lines, then run this command again.'
         )
         assert_not_called(fake)
 
@@ -1880,8 +1929,8 @@ class TestAll:
         assert run.err.endswith(
             "Not moved: Profile 'bad' has indented lines under "
             "aws_session_token in ~/.aws/credentials [bad], so the AWS CLI "
-            "can't use its keys. Put each key on the same line as its name, "
-            'remove the indented lines, then run this command again.\n'
+            "can't use its keys. Remove the indented lines, then run this "
+            'command again.\n'
         )
         assert run.out.endswith('Moved 2 profiles.\n')
         assert moved(home, 'ci', 'ci2', 'bad') == ['ci', 'ci2']

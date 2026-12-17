@@ -9,7 +9,7 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
     ACCESS_KEY_ID_KEY,
     SECRET_ACCESS_KEY_KEY,
     SESSION_TOKEN_KEY,
-    TOKEN_READ_ORDER,
+    read_token_name,
 )
 
 CONFIGURE = 'configure'
@@ -79,14 +79,8 @@ def from_files(pair):
     """The ``Typed`` for a pair already in the files, as if it had been typed."""
     key_id = pair.values.get(ACCESS_KEY_ID_KEY)
     secret = pair.values.get(SECRET_ACCESS_KEY_KEY)
-    token = next(
-        (
-            pair.values[name]
-            for name in TOKEN_READ_ORDER
-            if name in pair.values
-        ),
-        None,
-    )
+    name = read_token_name(pair.values)
+    token = None if name is None else pair.values[name]
     temporary = _temporary(key_id, token)
     return Typed(
         TypedKind.TEMP if temporary else TypedKind.PAIR,

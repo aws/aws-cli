@@ -848,7 +848,7 @@ class LinuxInstall:
                     'from that folder:\n',
                     '  sudo systemctl daemon-reload\n',
                     # Match tmp's name alone, as _runs_from does.
-                    '  systemctl show credsd.service | grep -F '
+                    f'  systemctl show {_LINUX_SERVICE} | grep -F '
                     f'{shlex.quote(os.path.basename(tmp))}\n',
                     'If that prints nothing, remove the folder:\n',
                     f'  sudo rm -r {shlex.quote(tmp)}\n',

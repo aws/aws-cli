@@ -81,6 +81,7 @@ from tests.utils.credential_daemon import (
     FakeCredentialDaemon,
     identity_credential_name,
 )
+from tests.utils.credential_daemon.real import assert_no_approval_requests
 from tests.utils.credential_daemon.skips import skip_if_root
 
 # The developer preview notice, as printed on its own line.
@@ -2477,7 +2478,7 @@ class TestIdentityRecordedByCredentialDaemon:
         fake.next_principal = DEFAULT_PRINCIPAL.replace('/alice', '/alice-2')
         _, ask = login(fake)
         assert not ask.called
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
         assert read_config(aws_dir) == config
         assert fake.credential(ALICE).principal == fake.next_principal
 
@@ -2489,7 +2490,7 @@ class TestIdentityRecordedByCredentialDaemon:
         fake.next_principal = BOB
         _, ask = login(fake, replace=True)
         assert ask.call_count == 1
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
         assert f'credential_daemon = {BOB_NAME}' in read_config(aws_dir)
         assert fake.credential(ALICE).principal == DEFAULT_PRINCIPAL
 
@@ -2530,7 +2531,7 @@ class TestIdentityRecordedByCredentialDaemon:
         _, ask = login(fake)
         assert not ask.called
         assert fake.credential('work').principal == DEFAULT_PRINCIPAL
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
 
 class TestRefusals:
@@ -2657,7 +2658,7 @@ class TestRefusals:
         # daemon replaces it with no approval.
         fake.seed('login.123456789012-role-Admin')
         login(fake, storage_answer=True)
-        assert not fake.approval_requests()
+        assert_no_approval_requests(fake)
         assert (
             'credential_daemon = login.123456789012-role-Admin'
             in read_config(aws_dir)
@@ -2725,7 +2726,7 @@ class TestRefusals:
         assert rc == 253
         assert not browser.called
         assert [method for method, _ in fake.calls] == ['credential/list']
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
         assert fake.credential(name).kind == KIND_IAM_USER
         assert read_config(aws_dir) == config
 
@@ -3227,7 +3228,7 @@ class TestMovingBack:
         assert not fetch_token.called
         assert not browser.called
         assert [m for m, _ in fake.calls] == ['credential/list']
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
         assert fake.credential(name).kind == KIND_IAM_USER
         assert read_config(aws_dir) == config
         cache = aws_dir / 'cache'

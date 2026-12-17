@@ -38,8 +38,8 @@ def creates_account(request):
     return request.authorize_prompt == CREATE_ACCOUNT_PROMPT
 
 
-# A backend's sign-in: not ``ok`` exits with ``exit_code`` and writes
-# nothing; else ``profile_values`` are saved and ``home_region`` is offered.
+# A backend's sign-in: not ``ok`` exits with ``exit_code``, writing nothing;
+# else ``profile_values`` are saved. ``home_region`` may be None.
 SignInResult = namedtuple(
     'SignInResult',
     ['ok', 'exit_code', 'profile_values', 'home_region'],

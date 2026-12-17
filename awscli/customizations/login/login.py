@@ -453,13 +453,6 @@ class LoginCommand(BasicCommand):
         profile = self._session.full_config['profiles'].get(profile_name, {})
         return profile.get('region')
 
-    @staticmethod
-    def _get_home_region(access_token):
-        # Sign-In only includes this for accounts that have a home region.
-        return decode_id_token_payload(access_token['idToken']).get(
-            'aws_home_region'
-        )
-
     def _should_use_home_region(self, profile_name, region, home_region):
         if not home_region or home_region == region:
             return False
@@ -633,7 +626,7 @@ class FilesSignIn(SignInBackend):
             ok=True,
             exit_code=None,
             profile_values=values,
-            home_region=LoginCommand._get_home_region(access_token),
+            home_region=_home_region(access_token),
         )
 
     def after_write(self, request, result):
@@ -695,3 +688,10 @@ class FilesSignIn(SignInBackend):
             scoped_config=self._session.get_scoped_config(),
             client_name='signin',
         ).provide()
+
+
+def _home_region(access_token):
+    # Sign-In only includes this for accounts that have a home region.
+    return decode_id_token_payload(access_token['idToken']).get(
+        'aws_home_region'
+    )

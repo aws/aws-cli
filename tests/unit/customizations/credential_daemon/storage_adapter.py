@@ -219,6 +219,7 @@ def _after(inputs):
             principal=c.PRINCIPAL,
             leftover=None,
             leftover_keys=False,
+            stored=None,
         )
         values = {'credential_daemon': name}
     else:

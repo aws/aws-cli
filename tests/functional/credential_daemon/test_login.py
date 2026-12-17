@@ -3620,6 +3620,19 @@ ROOT_NAME = 'login.111122223333-root'
 NO_REGION = Namespace(region=None, endpoint_url=None, verify_ssl=None)
 
 
+def home_region_client(home_region):
+    """A client whose bootstrap reply has ``home_region``, so a test can
+    send values the fake doesn't."""
+
+    class HomeRegionClient(CredentialDaemonClient):
+        def bootstrap(self, *args, **kwargs):
+            result = super().bootstrap(*args, **kwargs)
+            result['home_region'] = home_region
+            return result
+
+    return HomeRegionClient
+
+
 class TestSignup:
     # Storage is decided as for aws login; the daemon sign-in sends prompt
     # "create" and names the credential after the new account's root.
@@ -3651,8 +3664,11 @@ class TestSignup:
     ):
         # Signup saves the home region without asking, so this is where a
         # bad value would reach the config.
-        fake.next_home_region = home_region
-        _, _, rc = self.signup(fake, storage_answer=True)
+        _, _, rc = self.signup(
+            fake,
+            storage_answer=True,
+            client_class=home_region_client(home_region),
+        )
         assert not rc
         config = read_config(aws_dir)
         assert 'region' not in config
@@ -3921,18 +3937,26 @@ class TestSignup:
 
 
 CREATED = 'Your new account was created.'
-# At the identity question, which keeps the profile on its old identity.
 ACCOUNT_CREATED = (
     f'{CREATED} To sign in to it with another profile: '
     'aws login --profile NEW_PROFILE'
 )
-# After an error the profile isn't at fault, so it's the one to sign in.
 CREATED_AFTER_ERROR = (
     f'{CREATED} Once the error is fixed, sign in to it: '
     'aws login --profile dev'
 )
 CREATED_STOPPED = f'{CREATED} To sign in to it: aws login --profile dev'
 PROFILE_IN_US_EAST_1 = '[profile dev]\nregion = us-east-1\n'
+
+
+def failing_get_client(error):
+    """A client whose credential/get raises ``error``, on any daemon."""
+
+    class FailingGet(CredentialDaemonClient):
+        def get_credentials(self, *args, **kwargs):
+            raise error
+
+    return FailingGet
 
 
 class TestSignupStopsAfterTheAccountIsCreated:
@@ -4061,20 +4085,110 @@ class TestSignupStopsAfterTheAccountIsCreated:
         self, fake, aws_dir, browser, capsys
     ):
         # Ctrl-C while the CLI checks the new credential: nothing to fix.
-        class CtrlCAtGet(CredentialDaemonClient):
-            def get_credentials(self, *args, **kwargs):
-                raise KeyboardInterrupt
-
         with pytest.raises(KeyboardInterrupt):
             self.run(
                 fake,
                 SignupCommand,
                 storage_answer=True,
-                client_class=CtrlCAtGet,
+                client_class=failing_get_client(KeyboardInterrupt()),
             )
         err = capsys.readouterr().err
         assert err.endswith(f'{CREATED_STOPPED}\n')
         assert 'NEW_PROFILE' not in err
+
+    @pytest.mark.parametrize(
+        'stored, names_the_profile',
+        [
+            # aws login on the profile signs in by identity.
+            (None, True),
+            (ALICE, True),
+            # aws login on the profile signs in to the stored name.
+            ('work', False),
+        ],
+    )
+    @pytest.mark.parametrize(
+        'stop',
+        [
+            'credential_get',
+            'write_error',
+            'write_ctrl_c',
+            'ctrl_c_at_get',
+            'bug_at_get',
+            'unusable_reply',
+        ],
+    )
+    def test_the_note_names_the_profile_only_if_it_signs_in_by_identity(
+        self, fake, aws_dir, browser, capsys, stored, names_the_profile, stop
+    ):
+        config = PROFILE_IN_US_EAST_1
+        if stored is not None:
+            fake.seed(stored)
+            config += f'credential_daemon = {stored}\n'
+        write_config(aws_dir, config)
+        kwargs = {'storage_answer': True, 'replace': True}
+        note, error_type = CREATED_AFTER_ERROR, ConfigurationError
+        if stop == 'unusable_reply':
+            # The sign-in returned a reply with no identity.
+            class NoIdentity(CredentialDaemonClient):
+                def bootstrap(self, *args, **kwargs):
+                    result = super().bootstrap(*args, **kwargs)
+                    result.pop('identity')
+                    return result
+
+            kwargs['client_class'] = NoIdentity
+            error_type = CredentialDaemonProtocolError
+        elif stop.endswith('_get'):
+            # Ctrl-C has nothing to fix; anything else does.
+            raised = CredentialDaemonError(error_msg='Not found.')
+            if stop == 'ctrl_c_at_get':
+                raised, note = KeyboardInterrupt(), CREATED_STOPPED
+                error_type = KeyboardInterrupt
+            elif stop == 'bug_at_get':
+                raised = error_type = RuntimeError
+
+            kwargs['client_class'] = failing_get_client(raised)
+        else:
+            error = PermissionError('Permission denied')
+            if stop == 'write_ctrl_c':
+                error = KeyboardInterrupt()
+                note = CREATED_STOPPED
+            error_type = type(error)
+            writer = mock.Mock(spec=ConfigFileWriter)
+            writer.update_config.side_effect = error
+            kwargs['config_file_writer'] = writer
+        with pytest.raises(error_type) as e:
+            self.run(fake, SignupCommand, **kwargs)
+        printed = str(e.value) + capsys.readouterr().err
+        if names_the_profile:
+            assert note in printed
+        else:
+            assert ACCOUNT_CREATED in printed
+            assert 'aws login --profile dev' not in printed
+
+    def test_a_shared_stored_name_gets_the_another_profile_note(
+        self, fake, aws_dir, browser
+    ):
+        # dev and prod share 'work', made with creds as another account.
+        work = 'arn:aws:sts::444455556666:assumed-role/Admin/alice'
+        fake.seed('work', principal=work)
+        config = (
+            '[profile dev]\ncredential_daemon = work\nregion = us-east-1\n'
+            '[profile prod]\ncredential_daemon = work\nregion = us-east-1\n'
+        )
+        write_config(aws_dir, config)
+        failing = failing_get_client(CredentialDaemonError(error_msg='No.'))
+        with pytest.raises(ConfigurationError) as e:
+            self.run(
+                fake,
+                SignupCommand,
+                storage_answer=True,
+                replace=True,
+                client_class=failing,
+            )
+        # aws login --profile dev would sign in to 'work' and ask to
+        # replace it, for prod too, with the new account.
+        assert str(e.value).endswith(f'\n{ACCOUNT_CREATED}')
+        assert read_config(aws_dir) == config
 
     def test_the_profile_is_quoted_for_the_shell(self, fake, aws_dir, browser):
         fake.fail_next('credential/get', 'CREDENTIAL_NOT_FOUND')
@@ -4302,14 +4416,9 @@ class TestRegionThroughTheDaemon:
     def test_a_home_region_that_is_not_a_region_name_is_ignored(
         self, fake, aws_dir, home_region
     ):
-        # Values credsd's schema refuses, so the reply is altered here.
-        class BadHomeRegion(CredentialDaemonClient):
-            def bootstrap(self, *args, **kwargs):
-                result = super().bootstrap(*args, **kwargs)
-                result['home_region'] = home_region
-                return result
-
-        prompt, rc = self.sign_in(fake, tty=True, client_class=BadHomeRegion)
+        prompt, rc = self.sign_in(
+            fake, tty=True, client_class=home_region_client(home_region)
+        )
         assert not rc
         # The prompt offers the sign-in's region, as with no home region.
         assert prompt.return_value.get_value.call_args[0][0] == 'us-west-2'
@@ -4320,8 +4429,9 @@ class TestRegionThroughTheDaemon:
         self, fake, aws_dir, home_region
     ):
         # The same rule as a --region value: botocore's host label.
-        fake.next_home_region = home_region
-        prompt, rc = self.sign_in(fake, tty=True)
+        prompt, rc = self.sign_in(
+            fake, tty=True, client_class=home_region_client(home_region)
+        )
         assert not rc
         assert prompt.return_value.get_value.call_args[0][0] == home_region
 

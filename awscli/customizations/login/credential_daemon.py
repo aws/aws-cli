@@ -108,13 +108,13 @@ LOG = logging.getLogger(__name__)
 
 _SESSION_SUBJECT = "this profile's session"
 
-# The aws login credential/bootstrap result field for the account's home
-# region.
+# At the top level of an aws login credential/bootstrap result, next to
+# identity.
 HOME_REGION_FIELD = 'home_region'
 
 # What a signup says when it created an account but stopped before the
 # profile used it.
-ACCOUNT_CREATED = (
+_ACCOUNT_CREATED = (
     'Your new account was created. To sign in to it with another profile: '
     'aws login --profile NEW_PROFILE'
 )
@@ -404,7 +404,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         asked = True
         try:
             if not pending.accept():
-                self._note_account_created(request, ACCOUNT_CREATED)
+                self._note_account_created(request, _ACCOUNT_CREATED, stored)
                 return SignInResult(ok=False, exit_code=self.exit_code)
             asked = False
             self._check_new_credential(
@@ -423,21 +423,31 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
                 raise
             # The error is printed after the command stops, so the note
             # goes at its end.
-            note = ACCOUNT_CREATED if asked else _ACCOUNT_CREATED_AFTER_ERROR
+            note = (
+                _ACCOUNT_CREATED if asked else _account_created_note_after(e)
+            )
             raise ConfigurationError(
-                f'{e}{_account_created_line(request, note)}'
+                f'{e}{_account_created_line(request, note, stored)}'
             ) from e
-        except BaseException:
+        except BaseException as e:
             self._clear_if_pending(
                 pending, profile_name, name, signed_in.others
             )
             # For example, Ctrl-C at the identity question.
-            note = ACCOUNT_CREATED if asked else _ACCOUNT_CREATED_STOPPED
-            self._note_account_created(request, note, sys.stderr)
+            note = (
+                _ACCOUNT_CREATED if asked else _account_created_note_after(e)
+            )
+            self._note_account_created(request, note, stored, sys.stderr)
             raise
 
         self._signed_in = _SignedIn(
-            pending, name, signed_in.others, principal, leftover, leftover_keys
+            pending,
+            name,
+            signed_in.others,
+            principal,
+            leftover,
+            leftover_keys,
+            stored,
         )
         return SignInResult(
             ok=True,
@@ -467,9 +477,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             # A new account never matches a stored credential, so it gets
             # its own name rather than a held replace of the stored one.
             return True
-        # Named after who signs in, as session files are; a name the CLI
-        # didn't make, such as one made with creds, is kept.
-        return stored is None or stored.startswith(LOGIN_TAG)
+        return _login_names_by_identity(stored)
 
     def _check_new_credential(
         self, client, profile_name, signed_in, old_session
@@ -511,20 +519,18 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         )
         # The command re-raises the write's own error after this, so the
         # note comes before it.
-        stopped = isinstance(error, (KeyboardInterrupt, EOFError))
         self._note_account_created(
             request,
-            _ACCOUNT_CREATED_STOPPED
-            if stopped
-            else _ACCOUNT_CREATED_AFTER_ERROR,
+            _account_created_note_after(error),
+            signed_in.stored,
             sys.stderr,
         )
 
     @staticmethod
-    def _note_account_created(request, note, stream=None):
+    def _note_account_created(request, note, stored, stream=None):
         """Say that signup created an account, when it stopped after the
         sign-in without pointing the profile at it."""
-        line = _account_created_line(request, note)
+        line = _account_created_line(request, note, stored)
         if line:
             uni_print(f'{line.lstrip()}\n', stream)
 
@@ -593,7 +599,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             # The bootstrap returned, so a signup created the account even
             # though its reply can't be used.
             created = _account_created_line(
-                request, _ACCOUNT_CREATED_AFTER_ERROR
+                request, _ACCOUNT_CREATED_AFTER_ERROR, stored
             )
             raise CredentialDaemonProtocolError(
                 error_msg=(
@@ -810,11 +816,28 @@ class _ToStoredName:
         return False
 
 
-def _account_created_line(request, note):
-    """``note`` for the request's profile on a new line, or '' when the
-    request didn't create an account."""
+def _login_names_by_identity(stored):
+    """Whether aws login names its credential after who signs in; any other
+    stored name (an SSO one, or one made with creds) is signed in to."""
+    return stored is None or stored.startswith(LOGIN_TAG)
+
+
+def _account_created_note_after(error):
+    """The account-created note after ``error`` stopped a signup."""
+    if isinstance(error, (KeyboardInterrupt, EOFError)):
+        return _ACCOUNT_CREATED_STOPPED
+    return _ACCOUNT_CREATED_AFTER_ERROR
+
+
+def _account_created_line(request, note, stored):
+    """``note`` for the profile on a new line ('' for no new account), or
+    _ACCOUNT_CREATED when aws login would keep the stored name."""
     if not creates_account(request):
         return ''
+    if not _login_names_by_identity(stored):
+        # aws login on this profile would replace the stored credential,
+        # for every profile on it, with the new account.
+        note = _ACCOUNT_CREATED
     return '\n' + note.format(profile=command_arg(request.profile_name))
 
 
@@ -833,7 +856,15 @@ def _used_by(others):
 
 _SignedIn = namedtuple(
     '_SignedIn',
-    ['pending', 'name', 'others', 'principal', 'leftover', 'leftover_keys'],
+    [
+        'pending',
+        'name',
+        'others',
+        'principal',
+        'leftover',
+        'leftover_keys',
+        'stored',
+    ],
 )
 _SignedIn.__doc__ = """What a sign-in left for ``after_write``."""
 

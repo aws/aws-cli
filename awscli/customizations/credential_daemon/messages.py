@@ -1101,6 +1101,8 @@ class SecureErrorCode(enum.Enum):
     HALF_PAIR = 'half_pair'
     # args: (profile, where, empty)
     EMPTY_KEY = 'empty_key'
+    # args: (profile, where, nested)
+    NOT_ONE_VALUE = 'not_one_value'
     # args: (profile, config_file, section)
     SECTION_UNREADABLE = 'section_unreadable'
     # args: (profile,)
@@ -1212,6 +1214,15 @@ def _secure_empty_key(nothing, profile_name, where, empty):
         f"Profile '{strip_control_characters(profile_name)}' has an empty "
         f'{" and ".join(empty)} in {where}. Enter the keys there, then run '
         'this command again.'
+    )
+
+
+def _secure_not_one_value(nothing, profile_name, where, nested):
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' has indented "
+        f'lines under {" and ".join(nested)} in {where}, so the AWS CLI '
+        "can't use its keys. Put each key on the same line as its name, "
+        'remove the indented lines, then run this command again.'
     )
 
 
@@ -1372,6 +1383,7 @@ _SECURE_ERROR_TEXTS = {
     SecureErrorCode.SPLIT_PAIR: _secure_split_pair,
     SecureErrorCode.HALF_PAIR: _secure_half_pair,
     SecureErrorCode.EMPTY_KEY: _secure_empty_key,
+    SecureErrorCode.NOT_ONE_VALUE: _secure_not_one_value,
     SecureErrorCode.SECTION_UNREADABLE: _secure_section_unreadable,
     SecureErrorCode.FILE_STORAGE: _secure_file_storage,
     SecureErrorCode.OTHER_SOURCE: _secure_other_source,

@@ -48,6 +48,7 @@ class Outcome(enum.Enum):
     SPLIT_PAIR = 'split-pair'
     HALF_PAIR = 'half-pair'
     EMPTY_KEY = 'empty-key'
+    NOT_ONE_VALUE = 'not-one-value'
     SECTION_UNREADABLE = 'section-unreadable'
     REFUSED = 'refused'
     SSO_WITHOUT_ROLE = 'sso-without-role'
@@ -201,9 +202,16 @@ def check_files(facts, decision, *, known, named):
             )
         wheres = tuple(where(facts, at) for at in facts.unused_pieces)
         return Done(Outcome.SPLIT_PAIR, (facts.profile, wheres))
-    empty = tuple(
-        name for name in _KEY_NAMES if not facts.used_pair.values[name]
-    )
+    values = facts.used_pair.values
+    nested = tuple(n for n in _KEY_NAMES if isinstance(values[n], dict))
+    if nested:
+        # Indented lines under an empty key, such as "    x = y": botocore
+        # reads them as a nested section, not a key.
+        return Done(
+            Outcome.NOT_ONE_VALUE,
+            (facts.profile, where(facts, facts.used_pair), nested),
+        )
+    empty = tuple(name for name in _KEY_NAMES if not values[name])
     if empty:
         # The credential daemon refuses an empty key, so nothing is sent.
         return Done(

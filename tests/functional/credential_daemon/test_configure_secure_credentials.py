@@ -1023,6 +1023,39 @@ class TestNotMoved:
         )
         assert_not_called(fake)
 
+    @pytest.mark.parametrize(
+        'section, nested',
+        [
+            (
+                f'aws_access_key_id =\n    x = y\n'
+                f'aws_secret_access_key = {CI_SECRET}\n',
+                'aws_access_key_id',
+            ),
+            (
+                f'aws_access_key_id = {CI_ID}\n'
+                'aws_secret_access_key =\n    x = y\n',
+                'aws_secret_access_key',
+            ),
+            (
+                'aws_access_key_id =\n    x = y\n'
+                'aws_secret_access_key =\n    x = y\n',
+                'aws_access_key_id and aws_secret_access_key',
+            ),
+        ],
+        ids=['key-id', 'secret', 'both'],
+    )
+    def test_indented_lines_under_a_key(
+        self, fake, home, capsys, section, nested
+    ):
+        write(home, '[profile ci]\n', f'[ci]\n{section}')
+        assert self.check(fake, home, capsys) == (
+            f"Profile 'ci' has indented lines under {nested} in "
+            "~/.aws/credentials [ci], so the AWS CLI can't use its keys. Put "
+            'each key on the same line as its name, remove the indented '
+            'lines, then run this command again.'
+        )
+        assert_not_called(fake)
+
     @pytest.mark.parametrize('profile', ["it's", 'a"b', 'x\\y'])
     def test_a_section_the_cli_cant_read(self, fake, home, capsys, profile):
         write(home, '', f'[{profile}]\n{PAIR}')
@@ -1791,6 +1824,24 @@ class TestAll:
         assert run.out.startswith(TWO)
         assert run.out.endswith('Moved 2 profiles.\n')
         assert moved(home, 'ci', 'ci2', 'split') == ['ci', 'ci2']
+
+    def test_a_nested_key_fails_only_its_profile(self, fake, home, capsys):
+        two_profiles(
+            home,
+            '[profile bad]\n',
+            f'[bad]\naws_access_key_id =\n    x = y\n'
+            f'aws_secret_access_key = {OTHER_SECRET}\n',
+        )
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert run.err.endswith(
+            "Not moved: Profile 'bad' has indented lines under "
+            "aws_access_key_id in ~/.aws/credentials [bad], so the AWS CLI "
+            "can't use its keys. Put each key on the same line as its name, "
+            'remove the indented lines, then run this command again.\n'
+        )
+        assert run.out.endswith('Moved 2 profiles.\n')
+        assert moved(home, 'ci', 'ci2', 'bad') == ['ci', 'ci2']
 
     def test_profiles_to_fix_come_first(self, fake, home, capsys, monkeypatch):
         two_profiles(

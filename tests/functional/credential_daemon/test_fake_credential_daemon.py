@@ -234,11 +234,15 @@ class TestProtocol:
             client.call('credential/get', {'credential': name})
         assert e.value.code == -32602
 
+    # credsd answers a message with no id too; the fake drops it.
+    @pytest.mark.fake_only
     def test_notifications_get_no_response(self, client):
         client.send({'jsonrpc': '2.0', 'method': 'system/health'})
         request_id = client.request('system/health')
         assert client.read()['id'] == request_id
 
+    # credsd sends -32700 for an oversized line; the fake -32600.
+    @pytest.mark.fake_only
     def test_oversized_message_closes_the_connection(self, client):
         client.send_raw(b'x' * (MAX_LINE_BYTES + 1))
         assert client.read()['error']['code'] == -32600
@@ -559,6 +563,8 @@ class TestStaticKeys:
         assert 'kind' not in result
         assert 'source' not in result
 
+    # credsd leaves the session length to STS; the fake checks it first.
+    @pytest.mark.fake_only
     def test_iam_user_bootstrap_checks_the_mfa_session_length(self, client):
         for duration in (899, 129601, '900'):
             with pytest.raises(RawRpcError) as e:
@@ -751,6 +757,8 @@ class TestStaticKeys:
         assert e.value.code == -32602
         assert e.value.message == 'missing field `region`'
 
+    # credsd drops unknown provider fields; the fake refuses them.
+    @pytest.mark.fake_only
     def test_iam_user_bootstrap_refuses_unknown_fields(self, client):
         with pytest.raises(RawRpcError) as e:
             bootstrap_keys(client, session_token='x')
@@ -835,10 +843,11 @@ class TestTags:
             {'k' * 64: 'y'},
             {'x': 'tab\there'},
             {'x': 'v' * 257},
-            {'x': 1},
+            # credsd refuses these two in serde's words, without "tag".
+            pytest.param({'x': 1}, marks=pytest.mark.fake_only),
             {'Env': 'a', 'env': 'b'},
             {f'k{i}': 'v' for i in range(33)},
-            ['created-by'],
+            pytest.param(['created-by'], marks=pytest.mark.fake_only),
         ],
     )
     def test_bad_bootstrap_tags_are_refused(self, client, tags):
@@ -1208,7 +1217,11 @@ class TestLogin:
         assert client.call('system/health')['protocol'] == 1
         assert [m for m, _ in fake.calls] == ['system/health']
 
-    @pytest.mark.parametrize('port', [0, 80, 1023, 65536])
+    @pytest.mark.parametrize(
+        'port',
+        # credsd refuses 65536 in serde's words, as no u16.
+        [0, 80, 1023, pytest.param(65536, marks=pytest.mark.fake_only)],
+    )
     def test_refuses_a_callback_port_outside_1024_to_65535(self, client, port):
         # As real credsd does (bootstrap.rs, 066082d).
         with pytest.raises(RawRpcError) as e:

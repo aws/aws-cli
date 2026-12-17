@@ -3,6 +3,7 @@ import os
 import platform
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 from configparser import RawConfigParser
@@ -584,6 +585,7 @@ class NpmLogin(BaseLogin):
 
 class PipLogin(BaseLogin):
     PIP_INDEX_URL_FMT = '{scheme}://aws:{auth_token}@{netloc}{path}simple/'
+    PIP_CMDS = ('pip', 'pip3')
 
     def login(self, dry_run=False):
         commands = self.get_commands(self.repository_endpoint, self.auth_token)
@@ -599,7 +601,21 @@ class PipLogin(BaseLogin):
             path=repo_uri.path,
         )
 
-        return [['pip', 'config', 'set', 'global.index-url', pip_index_url]]
+        return [
+            [cls._get_pip_cmd(), 'config', 'set', 'global.index-url', pip_index_url]
+        ]
+
+    @classmethod
+    def _get_pip_cmd(cls):
+        # Python distributions such as Homebrew's Python 3 install the
+        # package manager only as ``pip3``, so fall back to ``pip3`` when
+        # the ``pip`` executable is not available on the PATH. If neither
+        # executable is found, keep using ``pip`` so that the existing
+        # "pip was not found" error is raised as before.
+        for pip_cmd in cls.PIP_CMDS:
+            if shutil.which(pip_cmd):
+                return pip_cmd
+        return cls.PIP_CMDS[0]
 
 
 class TwineLogin(BaseLogin):

@@ -1354,6 +1354,14 @@ class TestPipLogin(unittest.TestCase):
 
         self.subprocess_utils = mock.Mock()
 
+        # Make the pip executable resolution deterministic for the
+        # existing tests that expect the 'pip' executable.
+        self.which_patcher = mock.patch(
+            'shutil.which', return_value='/usr/bin/pip'
+        )
+        self.which_patcher.start()
+        self.addCleanup(self.which_patcher.stop)
+
         self.test_subject = PipLogin(
             self.auth_token,
             self.expiration,
@@ -1383,6 +1391,57 @@ class TestPipLogin(unittest.TestCase):
     def test_login_dry_run(self):
         self.test_subject.login(dry_run=True)
         self.subprocess_utils.run.assert_not_called()
+
+    def test_get_commands_falls_back_to_pip3(self):
+        # Systems such as Homebrew Python only provide 'pip3'.
+        with mock.patch(
+            'shutil.which',
+            side_effect=lambda cmd: '/usr/bin/pip3' if cmd == 'pip3' else None,
+        ):
+            commands = self.test_subject.get_commands(
+                self.endpoint, self.auth_token
+            )
+        expected_commands = [
+            ['pip3', 'config', 'set', 'global.index-url', self.pip_index_url]
+        ]
+        self.assertEqual(commands, expected_commands)
+
+    def test_login_falls_back_to_pip3(self):
+        with mock.patch(
+            'shutil.which',
+            side_effect=lambda cmd: '/usr/bin/pip3' if cmd == 'pip3' else None,
+        ):
+            self.test_subject.login()
+        self.subprocess_utils.run.assert_called_once_with(
+            ['pip3', 'config', 'set', 'global.index-url', self.pip_index_url],
+            capture_output=True,
+            check=True,
+        )
+
+    def test_pip_preferred_over_pip3(self):
+        with mock.patch(
+            'shutil.which',
+            side_effect=lambda cmd: f'/usr/bin/{cmd}',
+        ):
+            commands = self.test_subject.get_commands(
+                self.endpoint, self.auth_token
+            )
+        expected_commands = [
+            ['pip', 'config', 'set', 'global.index-url', self.pip_index_url]
+        ]
+        self.assertEqual(commands, expected_commands)
+
+    def test_keeps_pip_when_neither_executable_found(self):
+        # When neither 'pip' nor 'pip3' is found, keep the historical
+        # executable so the existing "pip was not found" error is raised.
+        with mock.patch('shutil.which', return_value=None):
+            commands = self.test_subject.get_commands(
+                self.endpoint, self.auth_token
+            )
+        expected_commands = [
+            ['pip', 'config', 'set', 'global.index-url', self.pip_index_url]
+        ]
+        self.assertEqual(commands, expected_commands)
 
 
 class TestTwineLogin(unittest.TestCase):

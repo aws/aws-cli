@@ -76,6 +76,28 @@ _NOTHING_TO_MOVE = frozenset(
 )
 
 
+# Fine as they are in a run over every profile: the profile works, so it
+# doesn't fail a scripted --all run.
+_FINE_IN_A_RUN = _NOTHING_TO_MOVE | frozenset(
+    {
+        Outcome.SSO_WITHOUT_ROLE,
+        Outcome.FILE_STORAGE,
+        Outcome.OTHER_SOURCE,
+        Outcome.TEMPORARY,
+        Outcome.MFA_NOT_YET,
+    }
+)
+
+# Keys' refusals for a pointer to a sign-in or to another tool's keys,
+# with a pair left in the files: the profile works through its pointer.
+_POINTER_ELSEWHERE = frozenset(
+    {
+        KeysErrorCode.DAEMON_SETTING_NOT_KEYS,
+        KeysErrorCode.DAEMON_SETTING_OTHER_KEYS,
+    }
+)
+
+
 @dataclass(frozen=True)
 class Done:
     """A profile the run doesn't move: the ``outcome``, the facts its
@@ -90,6 +112,21 @@ class Done:
     def fails(self):
         """Whether a run for this profile alone exits 253."""
         return self.outcome not in _NOTHING_TO_MOVE
+
+    @property
+    def fails_a_run(self):
+        """Whether a run over every profile exits 253 for this one: only
+        when something in the profile needs fixing."""
+        if self.outcome is Outcome.KEYS_REFUSED:
+            action = self.args[0]
+            return action.code not in _POINTER_ELSEWHERE
+        return self.outcome not in _FINE_IN_A_RUN
+
+    @property
+    def quiet(self):
+        """Whether a run over every profile says nothing for this one:
+        it has no keys in the files."""
+        return self.outcome is Outcome.NO_KEYS
 
 
 @dataclass(frozen=True)
@@ -107,7 +144,7 @@ class ToKeys:
 
 
 @dataclass(frozen=True)
-class Move:
+class KeysMove:
     """Store and point as ``action`` (``actions.Store``) says, then run
     ``removals`` (``deletion.Removals``). ``added_section`` is the config
     section the pointer write adds, or None when the profile has one."""
@@ -117,15 +154,23 @@ class Move:
     added_section: str = None
 
 
-def check_files(facts, decision, known=True):
+def check_files(facts, decision, *, known, named):
     """What the files alone say for the profile whose files say ``facts``
     (``profile_keys.KeyFacts``) and whose storage ``decision`` is
     ``decide_profile``'s, asked nothing: a ``Done``, or ``Listed``.
-    ``known`` is whether the session has the profile at all. First match
-    wins."""
+    ``known`` is whether the session has the profile at all; ``named``
+    whether the customer named it (--profile), rather than it being one
+    of every profile. First match wins."""
     if not known:
         return Done(Outcome.NO_PROFILE, (facts.profile,))
     pieces = _has_key_pieces(facts)
+    if facts.config_headers > 1 and (pieces or facts.config_key_headers):
+        # Such as [default] and [profile default]: the session reads only
+        # the last, and the keys or a write could be in the other.
+        return Done(
+            Outcome.TWO_SECTIONS,
+            (facts.files[CONFIG_FILE], facts.profile),
+        )
     pointer = facts.daemon_setting
     if pointer.error is not None and not pieces:
         # Such as credential_daemon = my keys: every tool refuses it, so
@@ -136,14 +181,11 @@ def check_files(facts, decision, known=True):
         # move, and no call to the credential daemon.
         return Done(Outcome.NO_KEYS, (facts.profile, *_files(facts)))
     if pointer.name is not None and not pieces:
+        if not named:
+            # Nothing to move, so nothing is said and the credential daemon
+            # isn't asked what the pointer names.
+            return Done(Outcome.NO_KEYS, (facts.profile, *_files(facts)))
         return Listed()
-    if facts.config_headers > 1:
-        # Such as both [default] and [profile default]: the session reads
-        # only the last, and a pointer or a removal could go to the other.
-        return Done(
-            Outcome.TWO_SECTIONS,
-            (facts.files[CONFIG_FILE], facts.profile),
-        )
     if facts.used_pair is None:
         # Pieces that make no pair botocore uses, such as a key ID and a
         # secret in different files: there's nothing whole to store.
@@ -212,7 +254,7 @@ def check_listed(facts):
 
 def outcome_of(facts, action):
     """What keys' ``action`` (``actions.keys_action``) for the profile's
-    pair in the files means here: a ``Move``, or a ``Done``. Nothing about
+    pair in the files means here: a ``KeysMove``, or a ``Done``. Nothing about
     what's stored, replaced or deleted is decided here; keys decided it."""
     profile = facts.profile
     if isinstance(action, Store):
@@ -228,7 +270,7 @@ def outcome_of(facts, action):
                 Outcome.SECTION_UNREADABLE,
                 (profile, facts.files[CONFIG_FILE], section),
             )
-        return Move(action, _removals_for(facts, action), section)
+        return KeysMove(action, _removals_for(facts, action), section)
     if isinstance(action, Replace) and action.missing:
         # Not handled yet: which keys a pointer to nothing meant isn't
         # known, so nothing changes.
@@ -280,9 +322,14 @@ def _added_section(facts):
     return profile_to_section(facts.profile)
 
 
+_KEY_NAMES = (ACCESS_KEY_ID_KEY, SECRET_ACCESS_KEY_KEY)
+
+
+def _key_names(at):
+    return [name for name in _KEY_NAMES if name in at.values]
+
+
 def _half_pair(keyed):
-    if len(keyed) == 1:
-        return keyed[0]
     if any(len(_key_names(at)) == 2 for at in keyed) or not any(
         SECRET_ACCESS_KEY_KEY in at.values for at in keyed
     ):
@@ -294,13 +341,6 @@ def _half_pair(keyed):
         # it reads first.
         return keyed[0]
     return None
-
-
-_KEY_NAMES = (ACCESS_KEY_ID_KEY, SECRET_ACCESS_KEY_KEY)
-
-
-def _key_names(at):
-    return [name for name in _KEY_NAMES if name in at.values]
 
 
 def _profiles_in(section):
@@ -332,3 +372,15 @@ def where(facts, at):
 
 def _files(facts):
     return facts.files[CONFIG_FILE], facts.files[CREDENTIALS_FILE]
+
+
+def exit_for(done, moves):
+    """The exit code of a run over every profile: ``done`` are the
+    ``Done`` of the profiles not moved, and ``moves`` the exit code of
+    each move tried (0 moved, 1 moved with a removal left, 253 not
+    moved)."""
+    # 253 even if others moved, so a script sees the run didn't do all it
+    # could.
+    if any(row.fails_a_run for row in done) or 253 in moves:
+        return 253
+    return max(moves, default=0)

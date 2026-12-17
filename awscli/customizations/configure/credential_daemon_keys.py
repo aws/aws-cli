@@ -369,11 +369,15 @@ class TypedKeys(CredentialDaemonCommandSupport):
             OSError,
             UnicodeDecodeError,
         ) as e:
-            _print_error(keys_not_removed_error(where, _not_removed(e)))
-            return 1
+            return self._removal_failed(facts, delete, e)
         for note in (delete.note, *delete.also):
             uni_print(f'{keys_note(*note)}\n')
         return 0
+
+    def _removal_failed(self, facts, delete, error):
+        where = keys_where(facts.files[delete.file], delete.section)
+        _print_error(keys_not_removed_error(where, _not_removed(error)))
+        return 1
 
     def _why_keep(self, facts, action, delete):
         # Read the files again: the daemon setting must be where the session

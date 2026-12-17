@@ -20,6 +20,7 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
     CONFIG_FILE,
 )
 from awscli.customizations.credential_daemon.keys.store import (
+    KeysDaemonDown,
     KeysStore,
     KeysStoreError,
     ReplaceApprovalNeeded,
@@ -41,7 +42,7 @@ from awscli.customizations.credential_daemon.secure_credentials import (
 )
 from awscli.customizations.credential_daemon.secure_credentials.eligibility import (
     Done,
-    Move,
+    KeysMove,
     Outcome,
 )
 from awscli.customizations.credential_daemon.sessions import profiles_naming
@@ -54,6 +55,7 @@ from awscli.customizations.credential_daemon.storage.ask import (
 from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
 )
+from awscli.customizations.credential_daemon.storage.setting import env_raw
 from awscli.customizations.credential_daemon.storage.values import (
     CREDENTIAL_STORAGE_ENV_VAR,
     CredentialLocation,
@@ -71,18 +73,30 @@ from awscli.customizations.utils import uni_print
 _MODE = StorageContext(kind=StorageQuestionKind.STATIC_KEYS, may_ask=False)
 
 
+class MoveFailed(ConfigurationError):
+    """A move that didn't happen. ``stopped``, when set, says why no later
+    move can work either (a phrase, such as that the credential daemon
+    stopped answering). ``in_a_run`` is the message for a run over every
+    profile, which doesn't say nothing was moved."""
+
+    def __init__(self, message, stopped=None, in_a_run=None):
+        super().__init__(message)
+        self.stopped = stopped
+        self.in_a_run = message if in_a_run is None else in_a_run
+
+
 @dataclasses.dataclass
 class SecureCredentialsRow:
     """One profile of a run: its ``facts`` (``profile_keys.KeyFacts``),
     its storage ``decision``, and either ``done`` (``eligibility.Done``),
-    when it isn't moved, or ``move`` (``eligibility.Move``) and the
+    when it isn't moved, or ``move`` (``eligibility.KeysMove``) and the
     ``typed`` pair it stores."""
 
     profile: str
     facts: object = None
     decision: object = None
     done: Done = None
-    move: Move = None
+    move: KeysMove = None
     typed: object = None
 
 
@@ -98,28 +112,38 @@ class SecureCredentialsPlan:
     def moves(self):
         return [row for row in self.rows if row.move is not None]
 
+    @property
+    def done(self):
+        return [row.done for row in self.rows if row.done is not None]
+
 
 class KeysSecureCredentials(TypedKeys):
     """Moves the access keys a profile has in the files into the
-    credential daemon, with the store, pointer and removal rules aws
-    configure uses for typed keys. Nothing is asked about storage: running
-    the command is the answer."""
+    credential daemon, with aws configure's store and removal rules."""
 
-    def __init__(self, session, in_terminal=None, ask=None):
+    def __init__(
+        self, session, in_terminal=None, ask=None, client=None, writer=None
+    ):
         self._environ = os.environ
         super().__init__(
-            session, CredentialStorage(session, environ=self._environ)
+            session,
+            CredentialStorage(session, environ=self._environ),
+            client=client,
+            writer=writer,
         )
         self._in_terminal = in_terminal or in_a_terminal
         self._ask = ask or yes_no_choice
+        # The files removals of this run couldn't write, as shown.
+        self._unwritable = set()
 
-    def plan(self, profiles):
+    def plan(self, profiles, named=True):
         """The ``SecureCredentialsPlan`` for ``profiles``, before anything is
-        stored or written. Raises ``ConfigurationError`` when the run
-        can't start: the files can't be read, AWS_CREDENTIAL_STORAGE
-        refuses, or the credential daemon doesn't answer."""
+        stored or written: the one profile the customer ``named``, or
+        every profile. Raises ``ConfigurationError`` when the run can't
+        start: the files can't be read, AWS_CREDENTIAL_STORAGE refuses, or
+        the credential daemon doesn't answer."""
         try:
-            return self._plan(profiles)
+            return self._plan(profiles, named)
         except (ConfigParseError, UnicodeDecodeError) as e:
             # Such as a config file the session can't parse: nothing is
             # read from the credential daemon or written.
@@ -127,7 +151,7 @@ class KeysSecureCredentials(TypedKeys):
                 secure_error(SecureErrorCode.FILES_UNREADABLE, e)
             ) from e
 
-    def _plan(self, profiles):
+    def _plan(self, profiles, named):
         self._refuse_storage_env()
         known = self._session.available_profiles
         rows = []
@@ -137,7 +161,7 @@ class KeysSecureCredentials(TypedKeys):
                 self._session, profile, self._environ, _MODE
             )
             checked = eligibility.check_files(
-                facts, decision, profile in known
+                facts, decision, known=profile in known, named=named
             )
             row = SecureCredentialsRow(profile, facts, decision=decision)
             if isinstance(checked, Done):
@@ -162,7 +186,7 @@ class KeysSecureCredentials(TypedKeys):
     def _refuse_storage_env(self):
         # Once, before any profile is read: the variable decides for every
         # profile.
-        raw = self._environ.get(CREDENTIAL_STORAGE_ENV_VAR)
+        raw = env_raw(self._environ)
         if raw is None:
             return
         storage = parse_storage(raw, CREDENTIAL_STORAGE_ENV_VAR)
@@ -198,17 +222,24 @@ class KeysSecureCredentials(TypedKeys):
         """The line or error for a profile that isn't moved."""
         return _done_text(done)
 
-    def print_plan(self, plan):
-        """The preview notice, then what the moves will do. Nothing when
-        no profile moves: a profile that's refused, or fine as it is,
-        prints only its own line."""
+    def in_terminal(self):
+        """Whether the command can ask the customer: stdin and stdout are
+        both a terminal."""
+        return self._in_terminal()
+
+    def print_plan(self, plan, notice=True):
+        """The preview notice, unless already printed (``notice`` False),
+        then what the moves will do. Nothing when no profile moves: a
+        profile that's refused, or fine as it is, prints only its own
+        line."""
         moves = plan.moves
         if not moves:
             return
-        # Once per run, before the plan, with --yes and with no terminal
-        # too: the customer chose to use the credential daemon.
-        print_preview_notice()
-        out = [lines.secure_question(moves[0].profile)]
+        if notice:
+            # With --yes and with no terminal too: the customer chose to
+            # use the credential daemon.
+            print_preview_notice()
+        out = [lines.secure_question([row.profile for row in moves])]
         for row in moves:
             out.extend(_plan_lines(row))
         out.append(lines.secure_warning(len(moves)))
@@ -221,7 +252,7 @@ class KeysSecureCredentials(TypedKeys):
         or Ctrl-D."""
         if yes:
             return True
-        if not self._in_terminal():
+        if not self.in_terminal():
             # A script never removes plaintext keys without saying so:
             # --yes is the consent.
             raise ConfigurationError(secure_error(SecureErrorCode.NO_TERMINAL))
@@ -239,12 +270,107 @@ class KeysSecureCredentials(TypedKeys):
             rc = max(rc, self.move(plan.store, row))
         return rc
 
+    def one_per_name(self, plan):
+        """Keep one move per credential name in ``plan``: two profiles
+        whose keys would go to the same name, such as me@corp and the
+        profile its name is shortened to, would have the second store
+        replace the first profile's keys after its plaintext copy is
+        gone. The first keeps its move; the others aren't moved. Run it
+        on the profiles the run moves, after the list if there is one,
+        so a profile is refused only for one that really moves too."""
+        first = {}
+        for row in plan.moves:
+            name = row.move.action.name
+            if name in first:
+                why = lines.secure_shared_name_reason(
+                    row.profile, name, first[name]
+                )
+                row.done = Done(Outcome.CANT_MOVE, (row.profile, why))
+                row.move = None
+                row.typed = None
+            else:
+                first[name] = row.profile
+
+    def print_not_moved(self, plan):
+        """A line for each profile of a run over every profile that isn't
+        moved, except those with no keys in the files: the ones to fix
+        first, on stderr, then the ones fine as they are."""
+        shown = [done for done in plan.done if not done.quiet]
+        # sorted() keeps the profile order within each group.
+        for done in sorted(shown, key=lambda done: not done.fails_a_run):
+            text = _done_text(done, nothing_moved=False)
+            if done.fails:
+                text = lines.secure_not_moved_line(text)
+            uni_print(f'{text}\n', sys.stderr if done.fails_a_run else None)
+            for note in done.notes:
+                uni_print(f'{lines.keys_note(*note)}\n', sys.stderr)
+
+    def run_all(self, plan):
+        """Move each profile of a run over every profile, carrying on past
+        a profile that doesn't move, then say how many moved. Returns the
+        exit code."""
+        # Replaces first, as aws configure import does: a run stopped while
+        # one waits for approval has tried them all.
+        rows = sorted(plan.moves, key=lambda row: not row.move.action.replaces)
+        moves = []
+        skipped = {}
+        for index, row in enumerate(rows):
+            unwritable = self._unwritable_for(row)
+            if unwritable is not None:
+                # A write there would fail too, after its keys are stored.
+                skipped.setdefault(unwritable, []).append(row.profile)
+                moves.append(253)
+                continue
+            stopped = None
+            try:
+                moves.append(self.move(plan.store, row))
+            except MoveFailed as e:
+                moves.append(253)
+                # The profile is named: the error alone may not say which
+                # one, such as a config file that can't be written.
+                text = lines.secure_move_failed_line(row.profile, e.in_a_run)
+                uni_print(f'{text}\n', sys.stderr)
+                stopped = e.stopped
+            if stopped is None:
+                continue
+            rest = [later.profile for later in rows[index + 1 :]]
+            if rest:
+                # Every later move would fail the same way, so none is
+                # tried; each is named for the next run.
+                uni_print(
+                    f'{lines.secure_stopped_line(rest, stopped)}\n',
+                    sys.stderr,
+                )
+            break
+        for path, profiles in skipped.items():
+            why = lines.secure_unwritable(path)
+            uni_print(
+                f'{lines.secure_stopped_line(profiles, why)}\n', sys.stderr
+            )
+        moved = sum(1 for rc in moves if rc != 253)
+        if moved:
+            uni_print(f'{lines.secure_summary(moved)}\n')
+        else:
+            uni_print(f'{SECURE_NOTHING_MOVED}\n')
+        return eligibility.exit_for(plan.done, moves)
+
+    def _unwritable_for(self, row):
+        # The file of a failed removal that the row's pointer write or
+        # removal would write, or None.
+        files = row.facts.files
+        writes = [files[CONFIG_FILE]]
+        delete = row.move.removals.delete
+        if delete is not None:
+            writes.append(files[delete.file])
+        return next((f for f in writes if f in self._unwritable), None)
+
     def move(self, store, row):
         """Store ``row``'s pair, check the credential daemon gets
         credentials with it, point the profile at it, then remove the
         plaintext copy as planned. Returns the exit code; raises
         ``ConfigurationError`` when nothing was moved."""
         action = row.move.action
+        self._refuse_changed(row)
         try:
             applied = apply.store_then_set(
                 store,
@@ -259,7 +385,7 @@ class KeysSecureCredentials(TypedKeys):
             # plan fails at the pointer write, so it's handled as one.
             applied = apply.Applied(apply.Step.DAEMON_SETTING_WRITE, e)
         if not applied.ok:
-            raise ConfigurationError(self._not_moved(row, applied))
+            raise self._not_moved(row, applied)
         uni_print(
             lines.secure_moved_line(
                 row.profile,
@@ -273,6 +399,16 @@ class KeysSecureCredentials(TypedKeys):
             dataclasses.replace(action, removals=row.move.removals),
         )
 
+    def _refuse_changed(self, row):
+        # A profile edited since the plan, such as keys rotated or
+        # mfa_serial added while the question waited, isn't moved.
+        try:
+            now = profile_keys.reread(row.facts)
+        except (ConfigParseError, UnicodeDecodeError) as e:
+            raise _move_failed(SecureErrorCode.FILES_UNREADABLE, e) from e
+        if _planned_from(now) != _planned_from(row.facts):
+            raise _move_failed(SecureErrorCode.KEYS_CHANGED, row.profile)
+
     def _read_back(self, name):
         # Unlike aws configure, the keys weren't just typed, and the
         # credential daemon doesn't check keys when it stores them.
@@ -285,22 +421,61 @@ class KeysSecureCredentials(TypedKeys):
         return check
 
     def _not_moved(self, row, applied):
+        # The MoveFailed says why no later move can work either, if so.
+        name = row.move.action.name
         error = applied.error
         if applied.failed is apply.Step.STORE:
             if isinstance(error, ReplaceApprovalNeeded):
-                return secure_error(
+                return _move_failed(
                     SecureErrorCode.REPLACE_APPROVAL, error.error
                 )
-            return keys_error(error, row.profile)
-        # The keys stay stored, as aws configure leaves them when its
-        # pointer write fails; the next run replaces them.
+            stopped = None
+            if isinstance(error, KeysDaemonDown):
+                stopped = lines.SECURE_DAEMON_GONE
+            return MoveFailed(keys_error(error, row.profile), stopped)
+        # From here the keys stay stored, as aws configure leaves them
+        # when its pointer write fails; the next run replaces them.
         if applied.failed is apply.Step.CHECK:
-            return secure_error(
+            return _move_failed(
                 SecureErrorCode.READ_BACK_FAILED, row.profile, error
             )
-        return secure_error(
-            SecureErrorCode.POINTER_NOT_WRITTEN, row.profile, error
+        config_file = row.facts.files[CONFIG_FILE]
+        if isinstance(error, OSError) and self._partly_written(row):
+            # The writer empties the file before writing it, so the keys
+            # just stored may be the only copy.
+            return _move_failed(
+                SecureErrorCode.POINTER_PARTLY_WRITTEN,
+                config_file,
+                name,
+                error,
+                stopped=lines.secure_unwritable(config_file),
+            )
+        # Every later move writes the same config file, so it would store
+        # keys and fail the same way.
+        return _move_failed(
+            SecureErrorCode.POINTER_NOT_WRITTEN,
+            row.profile,
+            config_file,
+            error,
+            stopped=lines.secure_unwritable(config_file),
         )
+
+    def _partly_written(self, row):
+        # The pair is gone from the files, or the profile already names
+        # the keys just stored, as a write that failed on close does.
+        try:
+            now = profile_keys.reread(row.facts)
+        except (ConfigParseError, UnicodeDecodeError):
+            return True
+        return (
+            now.used_pair != row.facts.used_pair
+            or now.daemon_setting.name == row.move.action.name
+        )
+
+    def _removal_failed(self, facts, delete, error):
+        if isinstance(error, OSError):
+            self._unwritable.add(facts.files[delete.file])
+        return super()._removal_failed(facts, delete, error)
 
     def _why_keep(self, facts, action, delete):
         # Keys' own re-read before the removal, with its reason worded
@@ -321,13 +496,30 @@ def _daemon_choice(decision):
     )
 
 
+def _planned_from(facts):
+    # What the plan read from the files for the profile.
+    return (
+        facts.config,
+        facts.credentials,
+        facts.config_headers,
+        facts.config_section,
+        facts.source_users,
+    )
+
+
+def _move_failed(code, *args, stopped=None):
+    return MoveFailed(
+        secure_error(code, *args),
+        stopped,
+        secure_error(code, *args, nothing_moved=False),
+    )
+
+
 def _plan_lines(row):
     facts, move = row.facts, row.move
     removals = move.removals
     out = []
     if move.action.replaces:
-        # "May": the credential daemon asks only for another IAM user, a
-        # new region, or keys it has no owner record for.
         out.append(lines.secure_replace_line(move.action.name))
     if removals.delete is not None:
         delete = removals.delete
@@ -363,7 +555,6 @@ def _keep_line(profile, note):
             removed=False,
             kept_because=UNEDITABLE_SECTION_REASON,
         )
-    return None
 
 
 def _not_found(profile):
@@ -376,21 +567,20 @@ def _cant_move(profile, why=None):
             f"Profile '{strip_control_characters(profile)}' can't be moved "
             'by this command'
         )
-    return secure_error(SecureErrorCode.NOT_MOVED, why)
+    return why
 
 
-def _keys_refused(action, profile):
-    return secure_error(SecureErrorCode.NOT_MOVED, keys_error(action, profile))
-
-
-def _sso_without_role(profile, key):
-    return f'{sso_without_role_reason(profile, key)} {SECURE_NOTHING_MOVED}'
-
-
-def _done_text(done):
+def _done_text(done, nothing_moved=True):
     code = _ERROR_CODES.get(done.outcome)
     if code is not None:
-        return secure_error(code, *done.args)
+        return secure_error(code, *done.args, nothing_moved=nothing_moved)
+    reason = _NOT_MOVED_REASONS.get(done.outcome)
+    if reason is not None:
+        return secure_error(
+            SecureErrorCode.NOT_MOVED,
+            reason(*done.args),
+            nothing_moved=nothing_moved,
+        )
     return _DONE_TEXTS[done.outcome](*done.args)
 
 
@@ -415,10 +605,14 @@ _DONE_TEXTS = {
     # The config error every tool gives for it, as is.
     Outcome.BROKEN_POINTER: str,
     Outcome.REFUSED: lambda refusal: str(refusal_error(refusal)),
-    Outcome.SSO_WITHOUT_ROLE: _sso_without_role,
     Outcome.ALREADY: lines.secure_already_line,
     Outcome.SIGNS_IN: lines.secure_signs_in_line,
     Outcome.OTHER_KEYS: lines.secure_other_keys_line,
-    Outcome.KEYS_REFUSED: _keys_refused,
+}
+
+# Outcomes whose text is a NOT_MOVED secure_error with this reason.
+_NOT_MOVED_REASONS = {
+    Outcome.SSO_WITHOUT_ROLE: sso_without_role_reason,
+    Outcome.KEYS_REFUSED: keys_error,
     Outcome.CANT_MOVE: _cant_move,
 }

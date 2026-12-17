@@ -693,10 +693,16 @@ def keys_import_daemon_setting_not_set(
 def _daemon_setting_not_set(error, profile_name):
     shown = strip_control_characters(profile_name)
     why = end_sentence(strip_control_characters(str(error)))
+    return _keys_not_used(
+        f"The keys for profile '{shown}'",
+        f"its {CREDENTIAL_DAEMON_KEY} setting couldn't be saved. {why}",
+    )
+
+
+def _keys_not_used(subject, why):
     return (
-        f"The keys for profile '{shown}' are in the {CREDENTIAL_DAEMON}, "
-        f"but the profile doesn't use them: its {CREDENTIAL_DAEMON_KEY} "
-        f"setting couldn't be saved. {why}"
+        f'{subject} are in the {CREDENTIAL_DAEMON}, but the profile '
+        f"doesn't use them: {why}"
     )
 
 
@@ -1085,6 +1091,8 @@ class SecureErrorCode(enum.Enum):
     STORAGE_ENV_FILE = 'storage_env_file'
     # args: ()
     NO_PROFILE_NAMED = 'no_profile_named'
+    # args: ()
+    PROFILE_AND_ALL = 'profile_and_all'
     # args: (config_file, profile)
     TWO_SECTIONS = 'two_sections'
     # args: (profile, wheres)
@@ -1107,10 +1115,14 @@ class SecureErrorCode(enum.Enum):
     POINTS_AT_NOTHING = 'points_at_nothing'
     # args: (profile, name)
     REPLACE_MISSING_NOT_YET = 'replace_missing_not_yet'
+    # args: (profile,)
+    KEYS_CHANGED = 'keys_changed'
     # args: (profile, error)
     READ_BACK_FAILED = 'read_back_failed'
-    # args: (profile, error)
+    # args: (profile, config_file, error)
     POINTER_NOT_WRITTEN = 'pointer_not_written'
+    # args: (config_file, name, error)
+    POINTER_PARTLY_WRITTEN = 'pointer_partly_written'
     # args: (error,)
     REPLACE_APPROVAL = 'replace_approval'
     # args: ()
@@ -1120,43 +1132,56 @@ class SecureErrorCode(enum.Enum):
 
 
 SECURE_NOTHING_MOVED = 'Nothing was moved.'
-SECURE_KEYS_CHANGED_REASON = 'they changed while this command ran'
+SECURE_KEYS_CHANGED_REASON = (
+    'the files changed while this command ran, and the profile uses the '
+    'keys this command stored'
+)
 
 
-def secure_error(code, *args):
+def secure_error(code, *args, nothing_moved=True):
     """The message for ``code`` (``SecureErrorCode``) and its ``args``.
-    Each is for a profile that wasn't moved, and its files are as they
-    were."""
-    return _SECURE_ERROR_TEXTS[code](*args)
+    Each is for a profile that wasn't moved. ``nothing_moved`` is False
+    for a run's line about one profile, where others may have moved: the
+    message doesn't say nothing was."""
+    nothing = SECURE_NOTHING_MOVED if nothing_moved else ''
+    return _SECURE_ERROR_TEXTS[code](nothing, *args)
 
 
-def _secure_daemon_down(error):
+def _sentences(*parts):
+    return ' '.join(part for part in parts if part)
+
+
+def _secure_daemon_down(nothing, error):
     # As keys' own text, which says how to start the credential daemon,
     # or that it doesn't run here; then what this command left as it was.
     if isinstance(error, DAEMON_UNAVAILABLE_ERRORS):
         text = daemon_down_message(error)
     else:
         text = end_sentence(strip_control_characters(str(error)))
-    return f'{text} {SECURE_NOTHING_MOVED}'
+    return _sentences(text, nothing)
 
 
-def _secure_files_unreadable(error):
+def _secure_files_unreadable(nothing, error):
     shown = end_sentence(strip_control_characters(str(error)))
-    return f'{shown} {SECURE_NOTHING_MOVED}'
+    return _sentences(shown, nothing)
 
 
-def _secure_storage_env_file():
+def _secure_storage_env_file(nothing):
     return (
         f'{CREDENTIAL_STORAGE_ENV_VAR}={FILE} is set. Unset it or set it to '
         f'{DAEMON}, then run this command again.'
     )
 
 
-def _secure_no_profile_named():
-    return 'Add --profile NAME to name the profile to move.'
+def _secure_no_profile_named(nothing):
+    return 'Name the profiles to move: add --profile NAME or --all.'
 
 
-def _secure_two_sections(config_file, profile_name):
+def _secure_profile_and_all(nothing):
+    return 'Use --all or --profile, not both.'
+
+
+def _secure_two_sections(nothing, config_file, profile_name):
     return (
         f'{strip_control_characters(config_file)} has two sections for '
         f"profile '{strip_control_characters(profile_name)}'. Fix the file, "
@@ -1164,7 +1189,7 @@ def _secure_two_sections(config_file, profile_name):
     )
 
 
-def _secure_split_pair(profile_name, wheres):
+def _secure_split_pair(nothing, profile_name, wheres):
     return (
         f"Profile '{strip_control_characters(profile_name)}' has parts of "
         f'an access key pair in {" and ".join(wheres)}, so the AWS CLI '
@@ -1173,7 +1198,7 @@ def _secure_split_pair(profile_name, wheres):
     )
 
 
-def _secure_half_pair(profile_name, where, missing):
+def _secure_half_pair(nothing, profile_name, where, missing):
     return (
         f"Profile '{strip_control_characters(profile_name)}' has no "
         f"{missing} in {where}, so the AWS CLI can't use its keys. Add "
@@ -1182,7 +1207,7 @@ def _secure_half_pair(profile_name, where, missing):
     )
 
 
-def _secure_empty_key(profile_name, where, empty):
+def _secure_empty_key(nothing, profile_name, where, empty):
     return (
         f"Profile '{strip_control_characters(profile_name)}' has an empty "
         f'{" and ".join(empty)} in {where}. Enter the keys there, then run '
@@ -1190,7 +1215,7 @@ def _secure_empty_key(profile_name, where, empty):
     )
 
 
-def _secure_section_unreadable(profile_name, config_file, section):
+def _secure_section_unreadable(nothing, profile_name, config_file, section):
     return (
         f"The AWS CLI can't read the section "
         f'[{strip_control_characters(section)}] this command would add to '
@@ -1200,7 +1225,7 @@ def _secure_section_unreadable(profile_name, config_file, section):
     )
 
 
-def _secure_file_storage(profile_name):
+def _secure_file_storage(nothing, profile_name):
     return (
         f"Profile '{strip_control_characters(profile_name)}' has "
         f'{CREDENTIAL_STORAGE} = {FILE}, so its keys stay in files. To move '
@@ -1209,34 +1234,33 @@ def _secure_file_storage(profile_name):
     )
 
 
-def _secure_other_source(profile_name, setting):
-    return (
+def _secure_other_source(nothing, profile_name, setting):
+    return _sentences(
         f"Profile '{strip_control_characters(profile_name)}' has "
-        f"{setting}, so this command doesn't move its keys. "
-        f'{SECURE_NOTHING_MOVED}'
+        f"{setting}, so this command doesn't move its keys.",
+        nothing,
     )
 
 
-def _secure_temporary(profile_name):
-    return (
+def _secure_temporary(nothing, profile_name):
+    return _sentences(
         f"Profile '{strip_control_characters(profile_name)}' has temporary "
         'keys (an ASIA key ID or a session token); the '
-        f'{CREDENTIAL_DAEMON} stores only long-term keys. '
-        f'{SECURE_NOTHING_MOVED}'
+        f'{CREDENTIAL_DAEMON} stores only long-term keys.',
+        nothing,
     )
 
 
-def _secure_mfa_not_yet(profile_name):
-    return (
+def _secure_mfa_not_yet(nothing, profile_name):
+    return _sentences(
         f"Profile '{strip_control_characters(profile_name)}' has "
         "mfa_serial, and this command can't move a profile with an MFA "
-        f'device yet. {SECURE_NOTHING_MOVED} To store its keys with the '
-        f'device, run aws configure --profile {command_arg(profile_name)} '
-        'and enter them.'
+        'device yet.',
+        nothing,
     )
 
 
-def _secure_points_at_nothing(profile_name, name):
+def _secure_points_at_nothing(nothing, profile_name, name):
     return (
         f'{CREDENTIAL_DAEMON_KEY} = {strip_control_characters(name)} names '
         f'nothing in the {CREDENTIAL_DAEMON}, and there are no keys in '
@@ -1245,58 +1269,97 @@ def _secure_points_at_nothing(profile_name, name):
     )
 
 
-def _secure_replace_missing_not_yet(profile_name, name):
-    return (
+def _secure_replace_missing_not_yet(nothing, profile_name, name):
+    return _sentences(
         f'{CREDENTIAL_DAEMON_KEY} = {strip_control_characters(name)} names '
-        f'nothing in the {CREDENTIAL_DAEMON}. {SECURE_NOTHING_MOVED} '
+        f'nothing in the {CREDENTIAL_DAEMON}.',
+        nothing,
         f'Remove {CREDENTIAL_DAEMON_KEY} from profile '
         f"'{strip_control_characters(profile_name)}', then run this command "
+        'again.',
+    )
+
+
+def _secure_keys_changed(nothing, profile_name):
+    # A run's line (no ``nothing``) names the profile already.
+    subject = (
+        f"Profile '{strip_control_characters(profile_name)}'"
+        if nothing
+        else 'It'
+    )
+    return _sentences(
+        f'{subject} changed in the files while this command ran.', nothing
+    )
+
+
+def _secure_not_used(nothing, profile_name, why):
+    # As aws configure says it when its pointer write fails; a run's line
+    # (no ``nothing``) names the profile already.
+    subject = (
+        f"The keys for profile '{strip_control_characters(profile_name)}'"
+        if nothing
+        else 'Its keys'
+    )
+    return (
+        f'{_keys_not_used(subject, why)} Fix that, then run this command '
         'again.'
     )
 
 
-def _secure_not_used(profile_name, why):
-    # As aws configure says it when its pointer write fails.
-    return (
-        f"The keys for profile '{strip_control_characters(profile_name)}' "
-        f"are in the {CREDENTIAL_DAEMON}, but the profile doesn't use "
-        f'them: {why} Fix that, then run this command again.'
-    )
-
-
-def _secure_read_back_failed(profile_name, error):
+def _secure_read_back_failed(nothing, profile_name, error):
     reason = strip_control_characters(str(error))
     return _secure_not_used(
+        nothing,
         profile_name,
         f"the {CREDENTIAL_DAEMON} couldn't get credentials with them "
         f'({reason}).',
     )
 
 
-def _secure_pointer_not_written(profile_name, error):
-    shown = end_sentence(strip_control_characters(str(error)))
+def _secure_pointer_not_written(nothing, profile_name, config_file, error):
+    if isinstance(error, OSError) and error.strerror:
+        # The shown path, as every other line has it, not the absolute one.
+        shown = (
+            f"{strip_control_characters(config_file)} couldn't be written "
+            f'({strip_control_characters(error.strerror)}).'
+        )
+    else:
+        shown = end_sentence(strip_control_characters(str(error)))
     return _secure_not_used(
+        nothing,
         profile_name,
         f"its {CREDENTIAL_DAEMON_KEY} setting couldn't be saved. {shown}",
     )
 
 
-def _secure_replace_approval(error):
+def _secure_pointer_partly_written(nothing, config_file, name, error):
+    reason = strip_control_characters(error.strerror or str(error))
+    return (
+        f"{strip_control_characters(config_file)} couldn't be written "
+        f'({reason}) and may be partly written. '
+        f"{strip_control_characters(name)} keeps this profile's keys. To "
+        f'use them, make sure the profile has {CREDENTIAL_DAEMON_KEY} = '
+        f'{strip_control_characters(name)} in '
+        f'{strip_control_characters(config_file)}.'
+    )
+
+
+def _secure_replace_approval(nothing, error):
     # The credential daemon approves only the same request again; the
     # next run sends the same keys and region from the same files.
     return approval_message(
         error,
-        f'{SECURE_NOTHING_MOVED} After you approve, run this command again.',
+        _sentences(nothing, 'After you approve, run this command again.'),
     )
 
 
-def _secure_no_terminal():
-    return f'{SECURE_NOTHING_MOVED} To move without a question, add --yes.'
+def _secure_no_terminal(nothing):
+    return _sentences(nothing, 'To move without a question, add --yes.')
 
 
-def _secure_not_moved(message):
+def _secure_not_moved(nothing, message):
     shown = end_sentence(strip_control_characters(message))
-    return f'{shown} {SECURE_NOTHING_MOVED}'
+    return _sentences(shown, nothing)
 
 
 _SECURE_ERROR_TEXTS = {
@@ -1304,6 +1367,7 @@ _SECURE_ERROR_TEXTS = {
     SecureErrorCode.FILES_UNREADABLE: _secure_files_unreadable,
     SecureErrorCode.STORAGE_ENV_FILE: _secure_storage_env_file,
     SecureErrorCode.NO_PROFILE_NAMED: _secure_no_profile_named,
+    SecureErrorCode.PROFILE_AND_ALL: _secure_profile_and_all,
     SecureErrorCode.TWO_SECTIONS: _secure_two_sections,
     SecureErrorCode.SPLIT_PAIR: _secure_split_pair,
     SecureErrorCode.HALF_PAIR: _secure_half_pair,
@@ -1315,8 +1379,10 @@ _SECURE_ERROR_TEXTS = {
     SecureErrorCode.MFA_NOT_YET: _secure_mfa_not_yet,
     SecureErrorCode.POINTS_AT_NOTHING: _secure_points_at_nothing,
     SecureErrorCode.REPLACE_MISSING_NOT_YET: _secure_replace_missing_not_yet,
+    SecureErrorCode.KEYS_CHANGED: _secure_keys_changed,
     SecureErrorCode.READ_BACK_FAILED: _secure_read_back_failed,
     SecureErrorCode.POINTER_NOT_WRITTEN: _secure_pointer_not_written,
+    SecureErrorCode.POINTER_PARTLY_WRITTEN: _secure_pointer_partly_written,
     SecureErrorCode.REPLACE_APPROVAL: _secure_replace_approval,
     SecureErrorCode.NO_TERMINAL: _secure_no_terminal,
     SecureErrorCode.NOT_MOVED: _secure_not_moved,

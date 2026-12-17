@@ -63,4 +63,72 @@ Output::
     Removed the old keys for profile 'ci' from ~/.aws/credentials [ci].
     Profile 'admin' uses these keys through source_profile and now gets them from the credential daemon too.
 
+**Example 4: To pick the profiles to move**
+
+The following ``secure-credentials`` example lists the profiles that have access keys in the files, all checked. Here ``legacy`` is unchecked with space before enter; the list then closes and the plan names the profiles that move. ::
+
+    aws configure secure-credentials
+
+Output::
+
+    Note: The credential daemon support in this build is a developer preview under active development. Don't use it in production environments. For more information, see https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html
+    These profiles have access keys in plaintext files (space to toggle, up/down arrows to navigate, enter to confirm):
+      [ ] legacy    ~/.aws/config [profile legacy]
+      [x] default   ~/.aws/credentials [default]
+      [x] ci        ~/.aws/credentials [ci]
+
+After enter::
+
+    Move 2 profiles into the credential daemon?
+      default: keys move into the credential daemon and are removed from ~/.aws/credentials [default].
+      default: a [default] section is added to ~/.aws/config to point it at the credential daemon.
+      ci: keys move into the credential daemon and are removed from ~/.aws/credentials [ci].
+      ci: a [profile ci] section is added to ~/.aws/config to point it at the credential daemon.
+    Programs will get temporary credentials, so some things stop working (IAM calls without MFA, long presigned URLs).
+    Older AWS SDKs can't use these profiles (see docs for a workaround).
+    Continue? [Y/n] y
+    Moved profile 'default' to the credential daemon (added [default] to ~/.aws/config).
+    Removed the old keys for profile 'default' from ~/.aws/credentials [default].
+    Moved profile 'ci' to the credential daemon (added [profile ci] to ~/.aws/config).
+    Removed the old keys for profile 'ci' from ~/.aws/credentials [ci].
+    Moved 2 profiles.
+
+**Example 5: To move every profile**
+
+The following ``secure-credentials`` example moves every profile that has access keys in the files. Profile ``dev`` has a key pair and ``role_arn``, so it isn't moved. ::
+
+    aws configure secure-credentials \
+        --all
+
+Output::
+
+    Note: The credential daemon support in this build is a developer preview under active development. Don't use it in production environments. For more information, see https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html
+    Not moved: Profile 'dev' has role_arn, so this command doesn't move its keys.
+    Move 2 profiles into the credential daemon?
+      default: keys move into the credential daemon and are removed from ~/.aws/credentials [default].
+      default: a [default] section is added to ~/.aws/config to point it at the credential daemon.
+      ci: keys move into the credential daemon and are removed from ~/.aws/credentials [ci].
+      ci: a [profile ci] section is added to ~/.aws/config to point it at the credential daemon.
+    Programs will get temporary credentials, so some things stop working (IAM calls without MFA, long presigned URLs).
+    Older AWS SDKs can't use these profiles (see docs for a workaround).
+    Continue? [Y/n] y
+    Moved profile 'default' to the credential daemon (added [default] to ~/.aws/config).
+    Removed the old keys for profile 'default' from ~/.aws/credentials [default].
+    Moved profile 'ci' to the credential daemon (added [profile ci] to ~/.aws/config).
+    Removed the old keys for profile 'ci' from ~/.aws/credentials [ci].
+    Moved 2 profiles.
+
+From a script, add ``--yes``: ``aws configure secure-credentials --all --yes``.
+
+**Example 6: To move every profile when no profile has access keys**
+
+The following ``secure-credentials`` example runs on a machine whose profiles have no access keys in the files. ::
+
+    aws configure secure-credentials \
+        --all
+
+Output::
+
+    No profile has access keys in ~/.aws/config or ~/.aws/credentials to move.
+
 For more information, see `Sealing credentials with AWS Credential Daemon <https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html>`__ in the *AWS CLI User Guide*.

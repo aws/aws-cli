@@ -1,5 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
+import errno
 import os
 import re
 import socket
@@ -16,6 +17,7 @@ if not hasattr(socket, 'AF_UNIX'):
 
 from botocore.exceptions import (
     ConfigParseError,
+    CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
     CredentialDaemonUnsupportedPlatformError,
 )
@@ -27,8 +29,16 @@ from awscli.customizations.configure.credential_daemon_secure_credentials import
 from awscli.customizations.configure.securecredentials import (
     ConfigureSecureCredentialsCommand,
 )
-from awscli.customizations.credential_daemon.keys.store import KeysStore
-from awscli.customizations.credential_daemon.names import CLI_TAGS
+from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.credential_daemon.client import command_client
+from awscli.customizations.credential_daemon.keys import deletion
+from awscli.customizations.credential_daemon.keys.profile_keys import (
+    CONFIG_FILE,
+)
+from awscli.customizations.credential_daemon.names import (
+    CLI_TAGS,
+    tagged_credential_name,
+)
 from awscli.errorhandler import construct_cli_error_handlers_chain
 from awscli.testutils import create_clidriver
 from tests import mock
@@ -88,13 +98,43 @@ REMOVED = (
     "Removed the old keys for profile 'ci' from ~/.aws/credentials [ci].\n"
 )
 POINTER = 'credential_daemon = keys.ci\n'
+DELETION_APPLY = 'awscli.customizations.credential_daemon.keys.deletion.apply'
+NAME_THEM = 'Name the profiles to move: add --profile NAME or --all.'
 # After a failed check or pointer write, the stored keys stay, as with
 # aws configure; the next run replaces them.
 NOT_USED = (
     "The keys for profile 'ci' are in the credential daemon, but the "
     "profile doesn't use them: "
 )
+NOT_USED_IN_A_RUN = (
+    "Its keys are in the credential daemon, but the profile doesn't use "
+    'them: '
+)
 FIX = 'Fix that, then run this command again.'
+CI2_ID = 'AKIAIOSFODNN7EXAMPL2'
+TOKEN_ID = 'ASIAIOSFODNN7EXAMPLE'
+CI2_PAIR = PAIR.replace(CI_ID, CI2_ID)
+TWO = "Move 2 profiles into the credential daemon?\n"
+CI2_REMOVE = (
+    '  ci2: keys move into the credential daemon and are removed from '
+    '~/.aws/credentials [ci2].\n'
+)
+CI_REMOVE = (
+    '  ci: keys move into the credential daemon and are removed from '
+    '~/.aws/credentials [ci].\n'
+)
+MOVED_CI2 = "Moved profile 'ci2' to the credential daemon.\n"
+REMOVED_CI2 = (
+    "Removed the old keys for profile 'ci2' from ~/.aws/credentials [ci2].\n"
+)
+DEV_ROLE = (
+    "Not moved: Profile 'dev' has role_arn, so this command doesn't move "
+    'its keys.\n'
+)
+NOTHING_TO_MOVE = (
+    'No profile has access keys in ~/.aws/config or ~/.aws/credentials to '
+    'move.\n'
+)
 
 
 def role_user(name):
@@ -143,19 +183,72 @@ class Run:
         )
 
 
-def secure_credentials(capsys, *args, profile='ci', tty=False, answer=True):
+class Tee:
+    """Writes to ``stream``, and logs each write as ``(name, text)``."""
+
+    def __init__(self, name, stream, writes):
+        self._name = name
+        self._stream = stream
+        self._writes = writes
+
+    def write(self, text):
+        self._writes.append((self._name, text))
+        return self._stream.write(text)
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
+class Picker:
+    """Stands in for the list the customer picks profiles from: records
+    the rows it shows, then unchecks ``uncheck`` (or raises ``raises``)."""
+
+    def __init__(self, uncheck=(), raises=None):
+        self.uncheck = set(uncheck)
+        self.raises = raises
+        self.shown = None
+        self.message = None
+
+    def __call__(self, message, items, display_format=None):
+        self.message = message
+        self.shown = [display_format(item) for item in items]
+        if self.raises is not None:
+            raise self.raises
+        return [item for item in items if item.profile not in self.uncheck]
+
+
+def secure_credentials(
+    capsys,
+    *args,
+    profile='ci',
+    tty=False,
+    answer=True,
+    picker=None,
+    client=None,
+    writer=None,
+):
     """aws configure secure-credentials, with a terminal when
-    ``tty``, answering ``answer`` (or raising it) at the question."""
+    ``tty``, answering ``answer`` (or raising it) at the question, and
+    ``picker`` (a ``Picker``) at the list; ``client`` and ``writer`` replace
+    the command's own."""
     capsys.readouterr()
     ask = mock.Mock()
     if callable(answer) or isinstance(answer, BaseException):
         ask.side_effect = answer
     else:
         ask.return_value = answer
+    picker = picker or Picker(raises=AssertionError('no list expected'))
     session = Session(profile=profile)
     command = ConfigureSecureCredentialsCommand(
         session,
-        keys=KeysSecureCredentials(session, in_terminal=lambda: tty, ask=ask),
+        keys=KeysSecureCredentials(
+            session,
+            in_terminal=lambda: tty,
+            ask=ask,
+            client=client,
+            writer=writer,
+        ),
+        picker=picker,
     )
     try:
         rc = command(list(args), Namespace(profile=profile))
@@ -167,6 +260,40 @@ def secure_credentials(capsys, *args, profile='ci', tty=False, answer=True):
     for secret in (CI_SECRET, OTHER_SECRET):
         assert secret not in out.out + out.err
     return Run(rc, out.out, out.err, ask.call_args_list)
+
+
+class Listing:
+    """The command's client, with ``list_credentials`` done by
+    ``on_list(client)``."""
+
+    def __init__(self, on_list):
+        self._client = command_client()
+        self._on_list = on_list
+
+    def list_credentials(self):
+        return self._on_list(self._client)
+
+    def __getattr__(self, name):
+        return getattr(self._client, name)
+
+
+def failing_list(error):
+    def on_list(client):
+        raise error
+
+    return Listing(on_list)
+
+
+class Writer(ConfigFileWriter):
+    """A writer whose ``update_config`` is ``update(writer, values,
+    filename)``."""
+
+    def __init__(self, update):
+        super().__init__()
+        self._update = update
+
+    def update_config(self, values, filename, *args, **kwargs):
+        return self._update(self, values, filename, *args, **kwargs)
 
 
 def on_the_fake(fake):
@@ -203,9 +330,9 @@ def assert_stored(fake, pair, name='keys.ci'):
 
 
 def same_user_replace_waits(fake):
-    """Whether a replace with the same IAM user's keys waits for approval.
-    The fake skips the approval then, as the credential daemon is asked
-    to; a real one asks for every replace today."""
+    """Whether a replace with other keys of the same IAM user waits for
+    approval. The fake skips the approval then, as the credential daemon is
+    asked to; a real one asks today."""
     return not on_the_fake(fake)
 
 
@@ -252,6 +379,21 @@ def credential_rows(fake):
     ]
 
 
+def two_profiles(home, config='', credentials=''):
+    """ci and ci2, each with a pair in ~/.aws/credentials and a section
+    in ~/.aws/config, plus ``config`` and ``credentials``."""
+    write(
+        home,
+        '[profile ci]\n[profile ci2]\n' + config,
+        f'[ci]\n{PAIR}[ci2]\n{CI2_PAIR}' + credentials,
+    )
+
+
+def moved(home, *profiles):
+    config = read(home, 'config')
+    return [p for p in profiles if f'credential_daemon = keys.{p}\n' in config]
+
+
 class TestMove:
     def test_pair_in_credentials_section_in_config(self, fake, home, capsys):
         write(home, '[profile ci]\nregion = eu-west-1\n', f'[ci]\n{PAIR}')
@@ -277,6 +419,16 @@ class TestMove:
             p for m, p in fake.calls if m == 'credential/bootstrap'
         )
         assert bootstrap['provider']['region'] == 'eu-west-1'
+
+    @pytest.mark.parametrize('value', ['', '  '], ids=['empty', 'blank'])
+    def test_a_blank_storage_variable_is_unset(
+        self, fake, home, capsys, monkeypatch, value
+    ):
+        monkeypatch.setenv('AWS_CREDENTIAL_STORAGE', value)
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        run = secure_credentials(capsys, '--yes')
+        assert run.rc == 0, run.err
+        assert read(home, 'config') == '[profile ci]\n' + POINTER
 
     def test_answering_no_changes_nothing(self, fake, home, capsys):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
@@ -892,6 +1044,32 @@ class TestNotMoved:
             'file, then run this command again.'
         )
 
+    def test_two_config_sections_with_the_keys_in_the_second(
+        self, fake, home, capsys
+    ):
+        write(
+            home, f'[default]\nregion = us-west-2\n[profile default]\n{PAIR}'
+        )
+        assert self.check(fake, home, capsys, profile='default') == (
+            "~/.aws/config has two sections for profile 'default'. Fix the "
+            'file, then run this command again.'
+        )
+
+    @pytest.mark.parametrize(
+        'later', ['[profile  ci]', '[profile "ci"]'], ids=['spaces', 'quoted']
+    )
+    @pytest.mark.parametrize('args', [(), ('--all',)], ids=['profile', 'all'])
+    def test_keys_in_a_section_a_later_one_hides(
+        self, fake, home, capsys, later, args
+    ):
+        write(home, f'[profile ci]\n{PAIR}{later}\nregion = us-west-2\n')
+        profile = None if args else 'ci'
+        error = self.check(fake, home, capsys, *args, profile=profile)
+        assert error == ('Not moved: ' if args else '') + (
+            "~/.aws/config has two sections for profile 'ci'. Fix the "
+            'file, then run this command again.'
+        )
+
     def test_credential_storage_file(self, fake, home, capsys):
         write(
             home, '[profile ci]\ncredential_storage = file\n', f'[ci]\n{PAIR}'
@@ -955,10 +1133,8 @@ class TestNotMoved:
         assert_not_called(fake)
 
     def test_pointer_in_credentials_file(self, fake, home, capsys):
-        # credential_daemon in ~/.aws/credentials [ci], naming nothing,
-        # next to a pair: a pointer is set, so it's refused as a pointer to
-        # a missing credential with keys, and nothing is written to either
-        # file.
+        # A credential_daemon setting in ~/.aws/credentials that names
+        # nothing, next to a pair, is refused and nothing is written.
         write(home, '', f'[ci]\ncredential_daemon = keys.x\n{PAIR}')
         assert self.check(fake, home, capsys).startswith(
             'credential_daemon = keys.x names nothing in the credential '
@@ -969,9 +1145,7 @@ class TestNotMoved:
         write(home, f'[profile ci]\nmfa_serial = {DEVICE}\n', f'[ci]\n{PAIR}')
         assert self.check(fake, home, capsys) == (
             "Profile 'ci' has mfa_serial, and this command can't move a "
-            'profile with an MFA device yet. Nothing was moved. To store '
-            'its keys with the device, run aws configure --profile ci and '
-            'enter them.'
+            'profile with an MFA device yet. Nothing was moved.'
         )
 
     def test_replace_missing_isnt_done_yet(self, fake, home, capsys):
@@ -996,7 +1170,7 @@ class TestNotMoved:
         before = snapshot(home)
         run = secure_credentials(capsys, '--yes', profile=None)
         assert run.rc == 252
-        assert run.error == 'Add --profile NAME to name the profile to move.'
+        assert run.error == NAME_THEM
         assert snapshot(home) == before
         assert_not_called(fake)
 
@@ -1008,7 +1182,7 @@ class TestNotMoved:
         before = snapshot(home)
         run = secure_credentials(capsys, '--yes', profile=None)
         assert run.rc == 252
-        assert run.error == 'Add --profile NAME to name the profile to move.'
+        assert run.error == NAME_THEM
         assert snapshot(home) == before
         assert_not_called(fake)
 
@@ -1028,14 +1202,8 @@ class TestDaemon:
     def test_unsupported_platform(self, fake, home, capsys):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
         before = snapshot(home)
-        with mock.patch(
-            'awscli.customizations.credential_daemon.client.'
-            'CredentialDaemonClient.list_credentials',
-            side_effect=CredentialDaemonUnsupportedPlatformError(
-                error_msg='Not here.'
-            ),
-        ):
-            run = secure_credentials(capsys, '--yes')
+        error = CredentialDaemonUnsupportedPlatformError(error_msg='Not here.')
+        run = secure_credentials(capsys, '--yes', client=failing_list(error))
         assert run.rc == 253
         assert "isn't available on this platform" in run.err
         assert run.error.endswith('Nothing was moved.')
@@ -1044,14 +1212,10 @@ class TestDaemon:
     def test_daemon_error_listing_its_credentials(self, fake, home, capsys):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
         before = snapshot(home)
-        with mock.patch(
-            'awscli.customizations.credential_daemon.client.'
-            'CredentialDaemonClient.list_credentials',
-            side_effect=CredentialDaemonProtocolError(
-                error_msg='The reply was cut\x1b[2J short'
-            ),
-        ):
-            run = secure_credentials(capsys, '--yes')
+        error = CredentialDaemonProtocolError(
+            error_msg='The reply was cut\x1b[2J short'
+        )
+        run = secure_credentials(capsys, '--yes', client=failing_list(error))
         assert run.rc == 253
         assert run.error == 'The reply was cut[2J short. Nothing was moved.'
         assert snapshot(home) == before
@@ -1154,7 +1318,7 @@ class TestDaemon:
 
 
 class TestFilesAndInterrupts:
-    def test_config_not_utf8_at_the_pointer_write(self, fake, home, capsys):
+    def test_config_not_utf8_while_asked(self, fake, home, capsys):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
 
         def edit(*args, **kwargs):
@@ -1163,6 +1327,25 @@ class TestFilesAndInterrupts:
             return True
 
         run = secure_credentials(capsys, tty=True, answer=edit)
+        assert run.rc == 253
+        assert run.error.startswith('Unable to parse config file')
+        assert run.error.endswith('Nothing was moved.')
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}'
+        assert fake.credential('keys.ci') is None
+
+    def test_config_not_utf8_at_the_pointer_write(self, fake, home, capsys):
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+
+        def edit(*args, **kwargs):
+            # The config file is edited during the read-back.
+            (home / 'config').write_bytes(b'[profile ci]\n# \xff\n')
+
+        with mock.patch(
+            'botocore.credential_daemon.client.CredentialDaemonClient.'
+            'get_credentials',
+            side_effect=edit,
+        ):
+            run = secure_credentials(capsys, '--yes')
         assert run.rc == 253
         assert run.error.startswith(NOT_USED)
         assert run.error.endswith(FIX)
@@ -1179,8 +1362,10 @@ class TestFilesAndInterrupts:
         finally:
             (home / 'config').chmod(0o600)
         assert run.rc == 253
-        assert run.error.startswith(NOT_USED)
-        assert run.error.endswith(FIX)
+        assert run.error == (
+            f"{NOT_USED}its credential_daemon setting couldn't be saved. "
+            f"~/.aws/config couldn't be written (Permission denied). {FIX}"
+        )
         assert read(home, 'config') == '[profile ci]\n'
         assert read(home, 'credentials') == f'[ci]\n{PAIR}'
         assert_stored(fake, (CI_ID, CI_SECRET))
@@ -1196,18 +1381,119 @@ class TestFilesAndInterrupts:
             assert secure_credentials(capsys, '--yes').rc == 253
         finally:
             (home / 'config').chmod(0o600)
-        before = snapshot(home)
         run = secure_credentials(capsys, '--yes')
         assert 'it will be replaced' in run.out
-        if same_user_replace_waits(fake):
-            assert_replace_waited(run, home, before)
-            return
+        # The same keys again: neither credential daemon asks to approve.
         assert run.rc == 0
         assert run.out.endswith(MOVED + REMOVED)
         assert_no_approval_asked(fake)
         assert_stored(fake, (CI_ID, CI_SECRET))
         assert read(home, 'config') == '[profile ci]\n' + POINTER
         assert read(home, 'credentials') == ''
+
+    def secure_credentials_with_a_full_disk(self, capsys):
+        def fail(writer, values, filename, *args, **kwargs):
+            # As a full disk does: after the writer empties the file.
+            open(filename, 'w').close()
+            raise OSError(errno.ENOSPC, 'No space left on device', filename)
+
+        return secure_credentials(capsys, '--yes', writer=Writer(fail))
+
+    def test_config_partly_written_keeps_the_only_copy(
+        self, fake, home, capsys
+    ):
+        write(home, f'[profile ci]\n{PAIR}', '')
+        run = self.secure_credentials_with_a_full_disk(capsys)
+        assert run.rc == 253
+        assert run.error == (
+            "~/.aws/config couldn't be written (No space left on device) "
+            "and may be partly written. keys.ci keeps this profile's keys. "
+            'To use them, make sure the profile has credential_daemon = '
+            'keys.ci in ~/.aws/config.'
+        )
+        assert read(home, 'config') == ''
+        assert_stored(fake, (CI_ID, CI_SECRET))
+        assert_no_approval_asked(fake)
+
+    def test_config_not_utf8_after_the_pointer_write_keeps_the_keys(
+        self, fake, home, capsys
+    ):
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+
+        def update(writer, values, filename, *args, **kwargs):
+            # Another program edits the file right after the write.
+            ConfigFileWriter.update_config(writer, values, filename)
+            with open(filename, 'ab') as f:
+                f.write(b'# \xff\n')
+
+        run = secure_credentials(capsys, '--yes', writer=Writer(update))
+        assert run.rc == 1, run.err
+        assert run.error.startswith(
+            'Kept the old keys in ~/.aws/credentials [ci]: the AWS CLI '
+            "couldn't read the files again ("
+        )
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}'
+
+    def test_config_written_then_failed_keeps_the_named_keys(
+        self, fake, home, capsys
+    ):
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        real = ConfigFileWriter.update_config
+
+        def fail(writer, values, filename, *args, **kwargs):
+            # The whole file is written, then closing it fails.
+            real(writer, values, filename, *args, **kwargs)
+            raise OSError(errno.EIO, 'Input/output error', filename)
+
+        run = secure_credentials(capsys, '--yes', writer=Writer(fail))
+        assert run.rc == 253
+        assert run.error == (
+            "~/.aws/config couldn't be written (Input/output error) and may "
+            "be partly written. keys.ci keeps this profile's keys. To use "
+            'them, make sure the profile has credential_daemon = keys.ci in '
+            '~/.aws/config.'
+        )
+        assert read(home, 'config') == '[profile ci]\n' + POINTER
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}'
+        assert_stored(fake, (CI_ID, CI_SECRET))
+
+    def test_config_left_unreadable_keeps_the_named_keys(
+        self, fake, home, capsys
+    ):
+        # The failed write left a config file that doesn't parse, so the
+        # keys may be only in the credential daemon.
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+
+        def fail(writer, values, filename, *args, **kwargs):
+            with open(filename, 'w') as f:
+                f.write('region = eu-west-1\n')
+            raise OSError(errno.EIO, 'Input/output error', filename)
+
+        run = secure_credentials(capsys, '--yes', writer=Writer(fail))
+        assert run.rc == 253
+        assert run.error == (
+            "~/.aws/config couldn't be written (Input/output error) and may "
+            "be partly written. keys.ci keeps this profile's keys. To use "
+            'them, make sure the profile has credential_daemon = keys.ci in '
+            '~/.aws/config.'
+        )
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}'
+        assert_stored(fake, (CI_ID, CI_SECRET))
+
+    def test_config_partly_written_with_the_keys_in_credentials(
+        self, fake, home, capsys
+    ):
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        run = self.secure_credentials_with_a_full_disk(capsys)
+        assert run.rc == 253
+        assert run.error == (
+            f"{NOT_USED}its credential_daemon setting couldn't be saved. "
+            f"~/.aws/config couldn't be written (No space left on device). "
+            f'{FIX}'
+        )
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}'
+        assert_stored(fake, (CI_ID, CI_SECRET))
+        assert_no_approval_asked(fake)
 
     @skip_if_root('root ignores file permissions')
     def test_credentials_not_writable(self, fake, home, capsys):
@@ -1228,64 +1514,141 @@ class TestFilesAndInterrupts:
         # The profile names the keys, so they stay stored.
         assert_stored(fake, (CI_ID, CI_SECRET))
 
-    def test_a_pair_edited_after_the_plan_stays(self, fake, home, capsys):
+    def test_a_pair_edited_while_asked_isnt_moved(self, fake, home, capsys):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        edited = f'[ci]\n{PAIR}'.replace(CI_SECRET, 'x')
 
         def edit(*args, **kwargs):
             # The secret is changed in the file while the question waits.
-            write(home, credentials=f'[ci]\n{PAIR}'.replace(CI_SECRET, 'x'))
+            write(home, credentials=edited)
             return True
 
         run = secure_credentials(capsys, tty=True, answer=edit)
-        assert run.rc == 1
-        assert (
-            'Kept the old keys in ~/.aws/credentials [ci]: they changed '
-            'while this command ran.'
-        ) in run.err
-        assert run.out.endswith(MOVED)
-        assert read(home, 'config') == '[profile ci]\n' + POINTER
-        assert stored(fake) == (CI_ID, CI_SECRET)
+        assert run.rc == 253
+        assert run.error == (
+            "Profile 'ci' changed in the files while this command ran. "
+            'Nothing was moved.'
+        )
+        assert read(home, 'config') == '[profile ci]\n'
+        assert read(home, 'credentials') == edited
+        assert fake.credential('keys.ci') is None
 
-    def test_a_pair_edited_while_the_plan_reads_the_daemon_stays(
+    @pytest.mark.parametrize(
+        'edited',
+        ['[profile default]\n', '[default]\n[profile default]\n'],
+        ids=['header-renamed', 'header-added'],
+    )
+    def test_a_header_edited_while_asked_isnt_moved(
+        self, fake, home, capsys, edited
+    ):
+        # The section's values stay the same: only which headers name the
+        # profile changes, so a pointer could go to another section.
+        write(home, '[default]\n', f'[default]\n{PAIR}')
+
+        def edit(*args, **kwargs):
+            write(home, config=edited)
+            return True
+
+        run = secure_credentials(
+            capsys, tty=True, answer=edit, profile='default'
+        )
+        assert run.rc == 253
+        assert run.error == (
+            "Profile 'default' changed in the files while this command ran. "
+            'Nothing was moved.'
+        )
+        assert read(home, 'config') == edited
+        assert fake.credential('keys.default') is None
+
+    def test_a_pair_rotated_while_the_plan_lists_isnt_moved(
         self, fake, home, capsys
     ):
-        # The keys are rotated in the file between the read of the files
-        # and the credential daemon's list.
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
         rotated = f'[ci]\n{OTHER_PAIR}'
-        real = KeysStore.rows
 
-        def rotate(store):
+        def rotate(client):
+            # Between the plan's read of the files and the store.
             write(home, credentials=rotated)
-            return real(store)
+            return client.list_credentials()
 
-        with mock.patch.object(
-            KeysStore, 'rows', autospec=True, side_effect=rotate
-        ):
-            run = secure_credentials(capsys, '--yes')
-        assert run.rc != 0
+        run = secure_credentials(capsys, '--yes', client=Listing(rotate))
+        assert run.rc == 253
+        assert 'changed in the files while this command ran' in run.error
         assert read(home, 'credentials') == rotated
+        assert fake.credential('keys.ci') is None
 
-    def test_a_source_profile_user_added_while_asked_keeps_the_keys(
+    def test_a_source_profile_user_added_while_asked_isnt_moved(
         self, fake, home, capsys
     ):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
 
         def edit(*args, **kwargs):
             # Another profile starts using ci's keys while the question
-            # waits: the question didn't name it, so the keys stay.
+            # waits: the question didn't name it.
             write(home, config=f'[profile ci]\n{role_user("dev")}')
             return True
 
         run = secure_credentials(capsys, tty=True, answer=edit)
+        assert run.rc == 253
+        assert 'changed in the files while this command ran' in run.error
+        assert fake.credential('keys.ci') is None
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}'
+
+    @pytest.mark.parametrize(
+        'config',
+        [
+            f'[profile ci]\nmfa_serial = {DEVICE}\n',
+            '[profile ci]\ncredential_storage = file\n',
+            '[profile ci]\ncredential_process = /bin/false\n',
+            '[profile ci]\nrole_arn = arn:aws:iam::111122223333:role/ci\n'
+            'source_profile = dev\n',
+        ],
+        ids=['mfa_serial', 'credential_storage', 'credential_process', 'role'],
+    )
+    def test_a_setting_added_while_asked_isnt_moved(
+        self, fake, home, capsys, config
+    ):
+        # The plan would have refused the profile as it is now.
+        write(home, '', f'[ci]\n{PAIR}')
+
+        def edit(*args, **kwargs):
+            write(home, config=config)
+            return True
+
+        run = secure_credentials(capsys, tty=True, answer=edit)
+        assert run.rc == 253
+        assert run.error == (
+            "Profile 'ci' changed in the files while this command ran. "
+            'Nothing was moved.'
+        )
+        assert read(home, 'config') == config
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}'
+        assert fake.credential('keys.ci') is None
+
+    def test_a_pair_edited_during_the_read_back_stays(
+        self, fake, home, capsys
+    ):
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        edited = f'[ci]\n{PAIR}'.replace(CI_SECRET, 'x')
+
+        def edit(*args, **kwargs):
+            write(home, credentials=edited)
+
+        with mock.patch(
+            'botocore.credential_daemon.client.CredentialDaemonClient.'
+            'get_credentials',
+            side_effect=edit,
+        ):
+            run = secure_credentials(capsys, '--yes')
         assert run.rc == 1
         assert (
-            'Kept the old keys in ~/.aws/credentials [ci]: they changed '
-            'while this command ran.'
+            'Kept the old keys in ~/.aws/credentials [ci]: the files changed '
+            'while this command ran, and the profile uses the keys this '
+            'command stored.'
         ) in run.err
-        assert "Profile 'dev'" not in run.out
+        assert read(home, 'config') == '[profile ci]\n' + POINTER
+        assert read(home, 'credentials') == edited
         assert_stored(fake, (CI_ID, CI_SECRET))
-        assert read(home, 'credentials') == f'[ci]\n{PAIR}'
 
     def test_ctrl_c_at_the_read_back(self, fake, home, capsys):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
@@ -1299,11 +1662,9 @@ class TestFilesAndInterrupts:
         assert run.rc == 130
         assert snapshot(home) == before
         assert fake.credential('keys.ci').tags == CLI_TAGS
-        # Running it again replaces what the first run stored, then moves.
+        # Running it again replaces what the first run stored with the same
+        # keys, which neither credential daemon asks to approve, then moves.
         run = secure_credentials(capsys, '--yes')
-        if same_user_replace_waits(fake):
-            assert_replace_waited(run, home, before)
-            return
         assert run.rc == 0
         assert run.out.endswith(MOVED + REMOVED)
         assert_no_approval_asked(fake)
@@ -1312,10 +1673,7 @@ class TestFilesAndInterrupts:
 
     def test_ctrl_c_before_the_removal(self, fake, home, capsys):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
-        with mock.patch(
-            'awscli.customizations.credential_daemon.keys.deletion.apply',
-            side_effect=KeyboardInterrupt,
-        ):
+        with mock.patch(DELETION_APPLY, side_effect=KeyboardInterrupt):
             run = secure_credentials(capsys, '--yes')
         assert run.rc == 130
         assert read(home, 'config') == '[profile ci]\n' + POINTER
@@ -1329,12 +1687,759 @@ class TestFilesAndInterrupts:
         assert read(home, 'credentials') == f'[ci]\n{PAIR}'
 
 
-class TestHelp:
-    def test_help_names_the_command(self, capsys):
-        from tests.functional.credential_daemon.login_helpers import (
-            rendered_help,
+class TestAll:
+    def test_moves_every_profile(self, fake, home, capsys):
+        # A source_profile user with a stray pair of its own isn't moved;
+        # an SSO profile with no keys says nothing.
+        two_profiles(
+            home,
+            role_user('dev') + '[profile sso1]\nsso_session = acme\n',
+            f'[dev]\n{OTHER_PAIR}',
+        )
+        run = secure_credentials(capsys, '--all', profile=None, tty=True)
+        assert run.rc == 0
+        assert run.out == (
+            DEV_ROLE
+            + TWO
+            + CI_REMOVE
+            + "  Profile 'dev' uses these keys through source_profile and "
+            'will get them from the credential daemon too.\n'
+            + CI2_REMOVE
+            + WARNING_MANY
+            + MOVED
+            + REMOVED
+            + "Profile 'dev' uses these keys through source_profile and now "
+            'gets them from the credential daemon too.\n'
+            + MOVED_CI2
+            + REMOVED_CI2
+            + 'Moved 2 profiles.\n'
+        )
+        assert run.asked == [mock.call('Continue? [Y/n] ', default=True)]
+        assert run.err.count(PREVIEW) == 1
+        assert 'sso1' not in run.out + run.err
+        assert_stored(fake, (CI_ID, CI_SECRET))
+        assert_stored(fake, (CI2_ID, CI_SECRET), 'keys.ci2')
+        assert read(home, 'credentials') == f'[dev]\n{OTHER_PAIR}'
+        assert fake.credential('keys.dev') is None
+
+    def test_temporary_keys_dont_fail_the_run(self, fake, home, capsys):
+        two_profiles(
+            home,
+            credentials=(
+                f'[tok]\naws_access_key_id = {TOKEN_ID}\n'
+                f'aws_secret_access_key = {CI_SECRET}\n'
+                'aws_session_token = token\n'
+            ),
+        )
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 0
+        assert run.out.startswith(
+            "Not moved: Profile 'tok' has temporary keys (an ASIA key ID or "
+            'a session token); the credential daemon stores only long-term '
+            'keys.\n'
+        )
+        assert run.out.endswith('Moved 2 profiles.\n')
+        assert moved(home, 'ci', 'ci2', 'tok') == ['ci', 'ci2']
+
+    def test_an_mfa_profile_doesnt_fail_the_run(self, fake, home, capsys):
+        # It works as it is, and there's nothing to fix yet.
+        two_profiles(
+            home,
+            '[profile mfa]\nmfa_serial = arn:aws:iam::111122223333:mfa/ci\n',
+            f'[mfa]\n{OTHER_PAIR}',
+        )
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 0
+        assert (
+            "Not moved: Profile 'mfa' has mfa_serial, and this command can't "
+            'move a profile with an MFA device yet.\n'
+        ) in run.out
+        assert run.out.endswith('Moved 2 profiles.\n')
+
+    def test_credential_storage_file_doesnt_fail_the_run(
+        self, fake, home, capsys
+    ):
+        two_profiles(
+            home,
+            '[profile nope]\ncredential_storage = file\n',
+            f'[nope]\n{OTHER_PAIR}',
+        )
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 0
+        assert (
+            "Not moved: Profile 'nope' has credential_storage = file, so its "
+            'keys stay in files.'
+        ) in run.out
+        assert moved(home, 'ci', 'ci2', 'nope') == ['ci', 'ci2']
+        assert f'[nope]\n{OTHER_PAIR}' in read(home, 'credentials')
+
+    def test_a_split_pair_fails_the_run(self, fake, home, capsys):
+        two_profiles(
+            home,
+            f'[profile split]\naws_access_key_id = {OTHER_ID}\n',
+            f'[split]\naws_secret_access_key = {OTHER_SECRET}\n',
+        )
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert run.err.startswith(PREVIEW)
+        assert run.err.endswith(
+            "Not moved: Profile 'split' has parts of an access key pair in "
+            '~/.aws/credentials [split] and ~/.aws/config [profile split], so '
+            "the AWS CLI can't use them as a pair. Put both keys in one "
+            'section, then run this command again.\n'
+        )
+        assert run.out.startswith(TWO)
+        assert run.out.endswith('Moved 2 profiles.\n')
+        assert moved(home, 'ci', 'ci2', 'split') == ['ci', 'ci2']
+
+    def test_profiles_to_fix_come_first(self, fake, home, capsys, monkeypatch):
+        two_profiles(
+            home,
+            role_user('dev') + '[profile split]\naws_access_key_id = x\n',
+            f'[dev]\n{OTHER_PAIR}[split]\naws_secret_access_key = y\n',
+        )
+        # The writes to both streams, in the order a terminal shows them.
+        writes = []
+        monkeypatch.setattr(sys, 'stdout', Tee('out', sys.stdout, writes))
+        monkeypatch.setattr(sys, 'stderr', Tee('err', sys.stderr, writes))
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        # dev is fine as it is (stdout); split needs fixing (stderr), and
+        # prints first.
+        split = next(
+            i for i, (_, text) in enumerate(writes) if "'split'" in text
+        )
+        assert writes[split][0] == 'err'
+        assert split < writes.index(('out', DEV_ROLE))
+        assert run.rc == 253
+
+    def test_no_keys_and_a_typo_say_nothing(self, fake, home, capsys):
+        two_profiles(home, '[profile typo]\ncredential_storage = daemn\n')
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 0
+        assert 'typo' not in run.out + run.err
+        assert moved(home, 'ci', 'ci2') == ['ci', 'ci2']
+
+    def test_nothing_to_move(self, fake, home, capsys):
+        write(
+            home,
+            role_user('dev') + '[profile sso1]\nsso_session = acme\n',
+            '',
+        )
+        before = snapshot(home)
+        run = secure_credentials(capsys, '--all', profile=None, tty=True)
+        assert run.rc == 0
+        assert run.out == NOTHING_TO_MOVE
+        assert run.err == ''
+        assert run.asked == []
+        assert_not_called(fake)
+        assert snapshot(home) == before
+
+    def test_only_profiles_already_moved(self, fake, home, capsys):
+        fake.seed('keys.ci', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        write(home, '[profile ci]\n' + POINTER, '')
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 0
+        assert run.out == NOTHING_TO_MOVE
+        assert_not_called(fake, ['keys.ci'])
+
+    def test_a_pair_left_after_a_move_keeps_its_note(self, fake, home, capsys):
+        fake.seed('keys.ci', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        write(home, '[profile ci]\n' + POINTER, f'[ci]\n{PAIR}')
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 0
+        assert run.out == (
+            "Profile 'ci' already uses the credential daemon (keys.ci).\n"
+        )
+        assert '~/.aws/credentials [ci] still has' in run.err
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}'
+
+    def test_a_pointer_to_a_sign_in_with_keys(self, fake, home, capsys):
+        fake.seed('login.ci', kind=KIND_LOGIN)
+        two_profiles(
+            home,
+            '[profile web]\ncredential_daemon = login.ci\n',
+            f'[web]\n{OTHER_PAIR}',
+        )
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        # web works through its pointer, so it doesn't fail the run.
+        assert run.rc == 0
+        assert run.out.startswith(
+            "Not moved: Profile 'web' signs in through the credential daemon "
+            "(credential_daemon = login.ci), and access keys can't replace a "
+            'sign-in. To use keys for it, remove credential_daemon from the '
+            'profile, then run this command again.\n' + TWO
+        )
+        assert moved(home, 'ci', 'ci2') == ['ci', 'ci2']
+        assert f'[web]\n{OTHER_PAIR}' in read(home, 'credentials')
+
+    @pytest.mark.parametrize(
+        'recorded', [OTHER_IAM_USER, None], ids=['another-user', 'no-record']
+    )
+    def test_a_leftover_waits_and_the_rest_move(
+        self, fake, home, capsys, recorded
+    ):
+        # keys.ci2 is another IAM user's, or has no record of whose it is,
+        # so its replace waits for approval.
+        fake.seed(
+            'keys.ci2',
+            kind=KIND_IAM_USER,
+            principal=recorded,
+            tags=CLI_TAGS,
+        )
+        two_profiles(home)
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert run.out.endswith(MOVED + REMOVED + 'Moved 1 profile.\n')
+        assert "Not moved: Profile 'ci2': " in run.err
+        assert run.err.rstrip().endswith(
+            'After you approve, run this command again.'
+        )
+        assert 'Nothing was moved' not in run.err
+        assert moved(home, 'ci', 'ci2') == ['ci']
+        if on_the_fake(fake):
+            # The replace went first, so ci's store didn't wait for it.
+            stores = [
+                p['credential']
+                for m, p in fake.calls
+                if m == 'credential/bootstrap'
+            ]
+            assert stores == ['keys.ci2', 'keys.ci']
+        # After the approval, the same run moves ci2 and says nothing
+        # about ci.
+        fake.approve()
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 0
+        assert "'ci'" not in run.out
+        assert run.out.endswith(MOVED_CI2 + REMOVED_CI2 + 'Moved 1 profile.\n')
+        assert moved(home, 'ci', 'ci2') == ['ci', 'ci2']
+        assert read(home, 'credentials') == ''
+
+    def test_a_same_user_leftover_and_the_rest(self, fake, home, capsys):
+        fake.seed(
+            'keys.ci2',
+            kind=KIND_IAM_USER,
+            principal=DEFAULT_IAM_USER_PRINCIPAL,
+            tags=CLI_TAGS,
+        )
+        two_profiles(home)
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        if same_user_replace_waits(fake):
+            # ci2 waits for the approval; ci moves.
+            assert run.rc == 253
+            assert run.out.endswith(MOVED + REMOVED + 'Moved 1 profile.\n')
+            assert run.err.rstrip().endswith(
+                'After you approve, run this command again.'
+            )
+            assert moved(home, 'ci', 'ci2') == ['ci']
+            assert f'[ci2]\n{CI2_PAIR}' == read(home, 'credentials')
+            return
+        assert run.rc == 0
+        assert run.out.endswith('Moved 2 profiles.\n')
+        assert_no_approval_asked(fake)
+        assert moved(home, 'ci', 'ci2') == ['ci', 'ci2']
+        assert_stored(fake, (CI2_ID, CI_SECRET), 'keys.ci2')
+        assert read(home, 'credentials') == ''
+
+    # Fake-only: it stops the fake mid-run.
+    @pytest.mark.fake_only
+    def test_daemon_stops_mid_run(self, fake, home, capsys):
+        write(
+            home,
+            '[profile ci]\n[profile ci2]\n[profile ci3]\n',
+            f'[ci]\n{PAIR}[ci2]\n{CI2_PAIR}[ci3]\n{OTHER_PAIR}',
+        )
+        real = deletion.apply
+
+        def stop_after(*args, **kwargs):
+            real(*args, **kwargs)
+            fake.stop()
+
+        with mock.patch(DELETION_APPLY, side_effect=stop_after):
+            run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert run.out.endswith(MOVED + REMOVED + 'Moved 1 profile.\n')
+        (ci2, ci3) = run.err.strip().splitlines()[-2:]
+        assert ci2.startswith("Not moved: Profile 'ci2': ")
+        assert 'Nothing was moved' not in ci2
+        assert ci3 == (
+            "Not moved: Profile 'ci3' (the credential daemon stopped "
+            'answering).'
+        )
+        assert moved(home, 'ci', 'ci2', 'ci3') == ['ci']
+        assert f'[ci2]\n{CI2_PAIR}[ci3]\n{OTHER_PAIR}' == read(
+            home, 'credentials'
         )
 
-        text = rendered_help('configure', 'secure-credentials')
-        assert 'secure-credentials' in text
-        assert '--yes' in text
+    def test_a_removal_that_fails_exits_1(self, fake, home, capsys):
+        two_profiles(home)
+        real = deletion.apply
+        calls = []
+
+        def fail_first(*args, **kwargs):
+            calls.append(args)
+            if len(calls) == 1:
+                # A section the writer can't edit: later removals still can.
+                raise deletion.NotRemoved()
+            return real(*args, **kwargs)
+
+        with mock.patch(DELETION_APPLY, side_effect=fail_first):
+            run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 1
+        assert run.out.endswith(
+            MOVED_CI2 + REMOVED_CI2 + 'Moved 2 profiles.\n'
+        )
+        assert "couldn't be removed" in run.err
+        assert moved(home, 'ci', 'ci2') == ['ci', 'ci2']
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}'
+
+    # Fake-only: it makes the fake fail the read-back.
+    @pytest.mark.fake_only
+    def test_a_read_back_that_fails_doesnt_stop_the_run(
+        self, fake, home, capsys
+    ):
+        two_profiles(home)
+        fake.fail_next('credential/get', 'STS_ERROR', 'InvalidClientTokenId')
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert (
+            f"Not moved: Profile 'ci': {NOT_USED_IN_A_RUN}the credential "
+            "daemon couldn't get credentials with them (InvalidClientTokenId "
+            f'(STS_ERROR)). {FIX}\n'
+        ) in run.err
+        assert run.out.endswith(MOVED_CI2 + REMOVED_CI2 + 'Moved 1 profile.\n')
+        assert moved(home, 'ci', 'ci2') == ['ci2']
+        assert fake.credential('keys.ci').tags == CLI_TAGS
+        assert f'[ci]\n{PAIR}' in read(home, 'credentials')
+
+    # Fake-only: it makes the fake fail the store.
+    @pytest.mark.fake_only
+    def test_a_store_that_fails_doesnt_stop_the_run(self, fake, home, capsys):
+        two_profiles(home)
+        fake.fail_next('credential/bootstrap', 'INTERNAL', 'Storage is locked')
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert "Not moved: Profile 'ci'" in run.err
+        assert 'Storage is locked' in run.err
+        assert run.out.endswith(MOVED_CI2 + REMOVED_CI2 + 'Moved 1 profile.\n')
+        assert moved(home, 'ci', 'ci2') == ['ci2']
+        assert fake.credential('keys.ci') is None
+        assert f'[ci]\n{PAIR}' in read(home, 'credentials')
+
+    def test_a_pair_edited_during_the_run_names_the_profile_once(
+        self, fake, home, capsys
+    ):
+        two_profiles(home)
+        edited = f'[ci]\n{PAIR}[ci2]\n' + CI2_PAIR.replace(CI_SECRET, 'x')
+
+        def edit(*args, **kwargs):
+            # ci2's secret changes during ci's read-back.
+            write(home, credentials=edited)
+
+        with mock.patch(
+            'botocore.credential_daemon.client.CredentialDaemonClient.'
+            'get_credentials',
+            side_effect=edit,
+        ):
+            run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert (
+            "Not moved: Profile 'ci2': It changed in the files while this "
+            'command ran.\n'
+        ) in run.err
+        assert moved(home, 'ci', 'ci2') == ['ci']
+        assert fake.credential('keys.ci2') is None
+
+    def test_a_read_back_that_cant_reach_the_daemon_doesnt_stop_the_run(
+        self, fake, home, capsys
+    ):
+        # Such as a slow STS reply: the next store finds out whether the
+        # credential daemon is still there.
+        two_profiles(home)
+        down = CredentialDaemonNotRunningError(error_msg='no socket')
+        with mock.patch(
+            'botocore.credential_daemon.client.CredentialDaemonClient.'
+            'get_credentials',
+            side_effect=[down, None],
+        ):
+            run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert 'stopped answering' not in run.err
+        assert run.out.endswith(MOVED_CI2 + REMOVED_CI2 + 'Moved 1 profile.\n')
+        assert_no_approval_asked(fake)
+        assert_stored(fake, (CI_ID, CI_SECRET))
+
+    # Fake-only: it stops the fake mid-run.
+    @pytest.mark.fake_only
+    def test_daemon_stops_at_the_last_profile(self, fake, home, capsys):
+        two_profiles(home)
+        real = deletion.apply
+
+        def stop_after(*args, **kwargs):
+            real(*args, **kwargs)
+            fake.stop()
+
+        with mock.patch(DELETION_APPLY, side_effect=stop_after):
+            run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert (
+            run.err.strip()
+            .splitlines()[-1]
+            .startswith(
+                "Not moved: Profile 'ci2': The credential daemon isn't running"
+            )
+        )
+        assert 'stopped answering' not in run.err
+        assert run.out.endswith(MOVED + REMOVED + 'Moved 1 profile.\n')
+
+    @skip_if_root('root ignores file permissions')
+    def test_config_not_writable_stops_the_run(self, fake, home, capsys):
+        two_profiles(home)
+        (home / 'config').chmod(0o400)
+        try:
+            run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        finally:
+            (home / 'config').chmod(0o600)
+        assert run.rc == 253
+        lines = run.err.strip().splitlines()
+        assert lines[-2].startswith("Not moved: Profile 'ci': ")
+        assert lines[-1] == (
+            "Not moved: Profile 'ci2' (~/.aws/config couldn't be written)."
+        )
+        assert run.out.endswith('Nothing was moved.\n')
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}[ci2]\n{CI2_PAIR}'
+        assert fake.credential('keys.ci').tags == CLI_TAGS
+        # ci2 wasn't tried.
+        assert fake.credential('keys.ci2') is None
+
+    @skip_if_root('root ignores file permissions')
+    def test_credentials_not_writable_stops_the_run(self, fake, home, capsys):
+        two_profiles(home)
+        (home / 'credentials').chmod(0o400)
+        try:
+            run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        finally:
+            (home / 'credentials').chmod(0o600)
+        assert run.rc == 253
+        lines = run.err.strip().splitlines()
+        assert lines[-2].startswith(
+            "The old keys in ~/.aws/credentials [ci] couldn't be removed"
+        )
+        assert lines[-1] == (
+            "Not moved: Profile 'ci2' (~/.aws/credentials couldn't be "
+            'written).'
+        )
+        assert run.out.endswith(MOVED + 'Moved 1 profile.\n')
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}[ci2]\n{CI2_PAIR}'
+        # ci2 wasn't tried.
+        assert fake.credential('keys.ci2') is None
+
+    @skip_if_root('root ignores file permissions')
+    def test_credentials_not_writable_doesnt_stop_a_config_pair(
+        self, fake, home, capsys
+    ):
+        # ci2's keys are in ~/.aws/config, so its move never writes
+        # ~/.aws/credentials.
+        write(
+            home, f'[profile ci]\n[profile ci2]\n{CI2_PAIR}', f'[ci]\n{PAIR}'
+        )
+        (home / 'credentials').chmod(0o400)
+        try:
+            run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        finally:
+            (home / 'credentials').chmod(0o600)
+        assert run.rc == 1
+        assert "couldn't be removed" in run.err
+        assert 'Not moved' not in run.err
+        assert run.out.endswith('Moved 2 profiles.\n')
+        assert moved(home, 'ci', 'ci2') == ['ci', 'ci2']
+        assert CI2_ID not in read(home, 'config')
+
+    def test_config_removal_failed_stops_a_credentials_pair(
+        self, fake, home, capsys
+    ):
+        # ci2's keys are in ~/.aws/credentials, but its pointer write goes
+        # to ~/.aws/config, whose removal for ci failed.
+        write(
+            home, f'[profile ci]\n{PAIR}[profile ci2]\n', f'[ci2]\n{CI2_PAIR}'
+        )
+        real = deletion.apply
+
+        def fail_in_config(writer, facts, step):
+            if step.file == CONFIG_FILE:
+                raise OSError(errno.EACCES, 'Permission denied')
+            return real(writer, facts, step)
+
+        with mock.patch(DELETION_APPLY, side_effect=fail_in_config):
+            run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert run.err.strip().splitlines()[-1] == (
+            "Not moved: Profile 'ci2' (~/.aws/config couldn't be written)."
+        )
+        assert run.out.endswith(MOVED + 'Moved 1 profile.\n')
+        assert fake.credential('keys.ci2') is None
+
+    def test_ctrl_c_during_the_moves(self, fake, home, capsys):
+        two_profiles(home)
+        real = deletion.apply
+        calls = []
+
+        def stop_second(*args, **kwargs):
+            calls.append(args)
+            if len(calls) == 2:
+                raise KeyboardInterrupt
+            return real(*args, **kwargs)
+
+        with mock.patch(DELETION_APPLY, side_effect=stop_second):
+            run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 130
+        assert 'Moved 2 profiles' not in run.out
+        # ci's move stands; ci2 is pointed at its keys, which stay.
+        assert moved(home, 'ci', 'ci2') == ['ci', 'ci2']
+        assert read(home, 'credentials') == f'[ci2]\n{CI2_PAIR}'
+
+    def test_a_broken_pointer_fails_the_run(self, fake, home, capsys):
+        two_profiles(home, '[profile bad]\ncredential_daemon = my keys\n')
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert run.err.count('Not moved: The credential_daemon "my keys"') == 1
+        assert moved(home, 'ci', 'ci2') == ['ci', 'ci2']
+
+    def test_two_profiles_with_one_credential_name(self, fake, home, capsys):
+        # me@corp's keys go to keys.me-corp-<hash>; a profile named that
+        # would share it.
+        name = tagged_credential_name('keys.', 'me@corp')
+        other = name[len('keys.') :]
+        write(
+            home,
+            '',
+            f'[me@corp]\n{PAIR}[{other}]\n{OTHER_PAIR}',
+        )
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert (
+            f"Not moved: Profile '{other}' would store its keys as {name}, "
+            "which profile 'me@corp' uses in this run.\n"
+        ) in run.err
+        assert_stored(fake, (CI_ID, CI_SECRET), name)
+        assert f'[{other}]\n{OTHER_PAIR}' in read(home, 'credentials')
+
+    def test_ctrl_c_at_the_question(self, fake, home, capsys):
+        two_profiles(home)
+        before = snapshot(home)
+        run = secure_credentials(
+            capsys, '--all', profile=None, tty=True, answer=KeyboardInterrupt
+        )
+        assert run.rc == 130
+        assert snapshot(home) == before
+        assert fake.credential('keys.ci') is None
+
+    def test_no_terminal_without_yes(self, fake, home, capsys):
+        two_profiles(home)
+        before = snapshot(home)
+        run = secure_credentials(capsys, '--all', profile=None)
+        assert run.rc == 253
+        assert run.error == (
+            'Nothing was moved. To move without a question, add --yes.'
+        )
+        assert snapshot(home) == before
+
+    def test_answering_no(self, fake, home, capsys):
+        two_profiles(home)
+        before = snapshot(home)
+        run = secure_credentials(
+            capsys, '--all', profile=None, tty=True, answer=False
+        )
+        assert run.rc == 0
+        assert run.out.endswith(WARNING_MANY + 'Nothing was moved.\n')
+        assert snapshot(home) == before
+
+    def test_with_profile(self, fake, home, capsys):
+        two_profiles(home)
+        before = snapshot(home)
+        run = secure_credentials(capsys, '--all', '--yes')
+        assert run.rc == 252
+        assert run.error == 'Use --all or --profile, not both.'
+        assert snapshot(home) == before
+        assert_not_called(fake)
+
+    def test_aws_profile_is_ignored(self, fake, home, capsys, monkeypatch):
+        monkeypatch.setenv('AWS_PROFILE', 'ci')
+        two_profiles(home)
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 0
+        assert moved(home, 'ci', 'ci2') == ['ci', 'ci2']
+
+
+class TestPicker:
+    def setup_three(self, home, config='', credentials=''):
+        write(
+            home,
+            f'[profile legacy]\n{OTHER_PAIR}' + config,
+            f'[ci]\n{PAIR}[ci2]\n{CI2_PAIR}' + credentials,
+        )
+
+    def test_pick_profiles(self, fake, home, capsys):
+        self.setup_three(home)
+        picker = Picker(uncheck={'legacy'})
+        run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
+        assert run.rc == 0
+        assert picker.message == (
+            'These profiles have access keys in plaintext files'
+        )
+        assert picker.shown == [
+            'legacy   ~/.aws/config [profile legacy]',
+            'ci       ~/.aws/credentials [ci]',
+            'ci2      ~/.aws/credentials [ci2]',
+        ]
+        assert run.out.startswith(TWO + CI_REMOVE)
+        assert run.out.endswith('Moved 2 profiles.\n')
+        # The notice goes before the list, once.
+        assert run.err.count(PREVIEW) == 1
+        assert moved(home, 'ci', 'ci2', 'legacy') == ['ci', 'ci2']
+        assert read(home, 'config').startswith(
+            f'[profile legacy]\n{OTHER_PAIR}'
+        )
+
+    def test_uncheck_every_profile(self, fake, home, capsys):
+        self.setup_three(home)
+        before = snapshot(home)
+        picker = Picker(uncheck={'legacy', 'ci', 'ci2'})
+        run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
+        assert run.rc == 0
+        assert run.out == 'Nothing was moved.\n'
+        assert run.asked == []
+        assert snapshot(home) == before
+        assert fake.credential('keys.ci') is None
+
+    def test_ctrl_c_in_the_list(self, fake, home, capsys):
+        self.setup_three(home)
+        before = snapshot(home)
+        picker = Picker(raises=KeyboardInterrupt)
+        run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
+        assert run.rc == 130
+        assert snapshot(home) == before
+
+    def test_input_that_ends_in_the_list_is_ctrl_c(self, fake, home, capsys):
+        self.setup_three(home)
+        before = snapshot(home)
+        picker = Picker(raises=EOFError)
+        run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
+        assert run.rc == 130
+        assert snapshot(home) == before
+
+    def test_no_terminal(self, fake, home, capsys):
+        self.setup_three(home)
+        before = snapshot(home)
+        run = secure_credentials(capsys, profile=None)
+        assert run.rc == 252
+        assert run.error == NAME_THEM
+        assert snapshot(home) == before
+        assert_not_called(fake)
+
+    def test_yes_in_a_terminal(self, fake, home, capsys):
+        self.setup_three(home)
+        before = snapshot(home)
+        run = secure_credentials(capsys, '--yes', profile=None, tty=True)
+        assert run.rc == 252
+        assert run.error == NAME_THEM
+        assert snapshot(home) == before
+        assert_not_called(fake)
+
+    def test_profiles_that_cant_move_arent_listed(self, fake, home, capsys):
+        self.setup_three(
+            home,
+            '[profile dev]\nrole_arn = arn:aws:iam::111122223333:role/dev\n'
+            'credential_source = Environment\n',
+            f'[dev]\n{OTHER_PAIR}',
+        )
+        picker = Picker()
+        run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
+        assert run.rc == 0
+        assert [row.split()[0] for row in picker.shown] == [
+            'legacy',
+            'ci',
+            'ci2',
+        ]
+        # The reason prints after the list, before the plan.
+        assert run.out.startswith(
+            DEV_ROLE + "Move 3 profiles into the credential daemon?\n"
+        )
+        assert moved(home, 'ci', 'ci2', 'legacy', 'dev') == [
+            'ci',
+            'ci2',
+            'legacy',
+        ]
+
+    def test_a_profile_to_fix_fails_after_unchecking_all(
+        self, fake, home, capsys
+    ):
+        self.setup_three(
+            home,
+            '[profile split]\naws_access_key_id = x\n',
+            '[split]\naws_secret_access_key = y\n',
+        )
+        picker = Picker(uncheck={'legacy', 'ci', 'ci2'})
+        run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
+        assert run.rc == 253
+        assert "Not moved: Profile 'split'" in run.err
+        assert run.out == 'Nothing was moved.\n'
+
+    def test_a_profile_to_fix_fails_after_answering_no(
+        self, fake, home, capsys
+    ):
+        self.setup_three(
+            home,
+            '[profile split]\naws_access_key_id = x\n',
+            '[split]\naws_secret_access_key = y\n',
+        )
+        before = snapshot(home)
+        run = secure_credentials(
+            capsys, profile=None, tty=True, picker=Picker(), answer=False
+        )
+        assert run.rc == 253
+        assert run.out.endswith(WARNING_MANY + 'Nothing was moved.\n')
+        assert snapshot(home) == before
+
+    def test_nothing_movable_opens_no_list(self, fake, home, capsys):
+        write(
+            home,
+            '[profile dev]\nrole_arn = arn:aws:iam::111122223333:role/dev\n'
+            'credential_source = Environment\n',
+            f'[dev]\n{OTHER_PAIR}',
+        )
+        run = secure_credentials(capsys, profile=None, tty=True)
+        assert run.rc == 0
+        assert run.out == DEV_ROLE
+
+    def test_one_profile_of_a_shared_name_can_be_picked(
+        self, fake, home, capsys
+    ):
+        name = tagged_credential_name('keys.', 'me@corp')
+        other = name[len('keys.') :]
+        write(home, '', f'[me@corp]\n{PAIR}[{other}]\n{OTHER_PAIR}')
+        picker = Picker(uncheck={'me@corp'})
+        run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
+        assert len(picker.shown) == 2
+        assert run.rc == 0
+        assert 'uses in this run' not in run.err
+        assert_stored(fake, (OTHER_ID, OTHER_SECRET), name)
+        assert f'[me@corp]\n{PAIR}' in read(home, 'credentials')
+
+    def test_nothing_to_move_opens_no_list(self, fake, home, capsys):
+        write(home, role_user('dev'), '')
+        run = secure_credentials(capsys, profile=None, tty=True)
+        assert run.rc == 0
+        assert run.out == NOTHING_TO_MOVE
+        assert run.err == ''
+        assert_not_called(fake)
+
+    def test_one_profile_still_opens_the_list(self, fake, home, capsys):
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        picker = Picker()
+        run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
+        assert run.rc == 0
+        assert picker.shown == ['ci   ~/.aws/credentials [ci]']
+        assert run.out == (
+            PLAN_REMOVE + WARNING + MOVED + REMOVED + 'Moved 1 profile.\n'
+        )
+        assert moved(home, 'ci') == ['ci']

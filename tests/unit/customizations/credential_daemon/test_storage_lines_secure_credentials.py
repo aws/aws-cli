@@ -76,3 +76,74 @@ class TestPlanLines:
         assert lines.secure_moved_line('c\x1bi', '~/.aws/config') == (
             "Moved profile 'ci' to the credential daemon."
         )
+
+
+class TestManyProfiles:
+    def test_question_for_one(self):
+        assert lines.secure_question(['ci']) == (
+            "Move profile 'ci' into the credential daemon?"
+        )
+
+    def test_question_for_many(self):
+        assert lines.secure_question(['ci', 'ci2']) == (
+            'Move 2 profiles into the credential daemon?'
+        )
+
+    def test_picker_row_is_padded(self):
+        assert lines.secure_picker_row(
+            'ci', '~/.aws/credentials [ci]', ['ci', 'legacy']
+        ) == ('ci       ~/.aws/credentials [ci]')
+
+    def test_not_moved(self):
+        assert lines.secure_not_moved_line('Why.') == 'Not moved: Why.'
+
+    def test_stopped_one(self):
+        assert lines.secure_stopped_line(['ci'], lines.SECURE_DAEMON_GONE) == (
+            "Not moved: Profile 'ci' (the credential daemon stopped "
+            'answering).'
+        )
+
+    def test_stopped_many(self):
+        assert lines.secure_stopped_line(
+            ['ci', 'ci2'], lines.SECURE_DAEMON_GONE
+        ) == (
+            "Not moved: Profiles 'ci', 'ci2' (the credential daemon stopped "
+            'answering).'
+        )
+
+    @pytest.mark.parametrize(
+        'moved,line',
+        [
+            (1, 'Moved 1 profile.'),
+            (2, 'Moved 2 profiles.'),
+        ],
+    )
+    def test_summary(self, moved, line):
+        assert lines.secure_summary(moved) == line
+
+    def test_nothing_to_move(self):
+        assert lines.secure_nothing_to_move_line(
+            '~/.aws/config', '~/.aws/credentials'
+        ) == (
+            'No profile has access keys in ~/.aws/config or '
+            '~/.aws/credentials to move.'
+        )
+
+    def test_names_are_shown_without_control_characters(self):
+        assert lines.secure_stopped_line(['c\x1bi'], 'why') == (
+            "Not moved: Profile 'ci' (why)."
+        )
+        # Padded to the names as shown.
+        assert lines.secure_picker_row('c\x1bi', 'w', ['c\x1bi', 'ab']) == (
+            'ci   w'
+        )
+
+    def test_move_failed_names_the_profile(self):
+        assert lines.secure_move_failed_line('ci', 'Why.') == (
+            "Not moved: Profile 'ci': Why."
+        )
+
+    def test_config_unwritable(self):
+        assert lines.secure_unwritable('~/.aws/config') == (
+            "~/.aws/config couldn't be written"
+        )

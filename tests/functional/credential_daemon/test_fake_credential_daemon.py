@@ -1445,9 +1445,10 @@ class TestLogin:
         login(client, region=region)
         assert fake.credential('dev') is not None
 
+    # credsd names the field callback_port and drops unknown ones; the
+    # fake refuses them so a CLI still sending redirect_port fails here.
+    @pytest.mark.fake_only
     def test_refuses_redirect_port(self, client):
-        # The credential daemon names the field callback_port and drops
-        # unknown ones.
         with pytest.raises(RawRpcError) as e:
             login(client, redirect_port=8400)
         assert e.value.code == -32602

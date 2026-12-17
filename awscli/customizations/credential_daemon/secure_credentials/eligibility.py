@@ -24,6 +24,7 @@ from awscli.customizations.credential_daemon.keys.profile_keys import (
     CONFIG_FILE,
     CREDENTIALS_FILE,
     SECRET_ACCESS_KEY_KEY,
+    TOKEN_READ_ORDER,
     NamedCredentialKind,
 )
 from awscli.customizations.credential_daemon.keys.typed import from_files
@@ -203,7 +204,9 @@ def check_files(facts, decision, *, known, named):
         wheres = tuple(where(facts, at) for at in facts.unused_pieces)
         return Done(Outcome.SPLIT_PAIR, (facts.profile, wheres))
     values = facts.used_pair.values
-    nested = tuple(n for n in _KEY_NAMES if isinstance(values[n], dict))
+    nested = tuple(
+        n for n in _read_names(values) if isinstance(values[n], dict)
+    )
     if nested:
         # Indented lines under an empty key, such as "    x = y": botocore
         # reads them as a nested section, not a key.
@@ -331,6 +334,13 @@ def _added_section(facts):
 
 
 _KEY_NAMES = (ACCESS_KEY_ID_KEY, SECRET_ACCESS_KEY_KEY)
+
+
+def _read_names(values):
+    # The keys the session reads from ``values``: the pair, and the first
+    # token in TOKEN_READ_ORDER.
+    token = next((n for n in TOKEN_READ_ORDER if n in values), None)
+    return _KEY_NAMES if token is None else (*_KEY_NAMES, token)
 
 
 def _key_names(at):

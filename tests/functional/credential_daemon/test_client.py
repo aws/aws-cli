@@ -531,31 +531,43 @@ class TestConnecting:
             )
         assert isinstance(error, CredentialDaemonTimeoutError)
 
-    def test_an_answer_after_the_timeout_doesnt_hold_the_call(self, sock_dir):
+    def test_an_answer_after_the_timeout_doesnt_hold_the_call(
+        self, sock_dir, pauses
+    ):
         # The customer answers a sign-in step after the deadline while the
         # credential daemon keeps sending notifications. The CLI sends nothing
         # more and gives up, rather than answering each one.
         path = str(sock_dir / 'credsd.sock')
-        client = CredentialDaemonClient(socket_path=path, timeout=1)
+        timeout = 1
+        client = CredentialDaemonClient(socket_path=path, timeout=timeout)
         answers = []
 
         def answer(progress):
             answers.append(progress)
-            time.sleep(max(0, deadline - time.monotonic()) + 0.05)
+            # The call started before this answer, so its deadline has
+            # passed by the time this returns.
+            time.sleep(timeout + 0.05)
             return {'selection': 'x'}
 
         with flooding_daemon(path):
-            deadline = time.monotonic() + 0.3
             error, _ = finishes_within(
                 SCRIPTED_CALL_TIMEOUT,
                 lambda: client._call(
                     'credential/bootstrap',
                     {'name': 'dev'},
                     on_progress=answer,
-                    timeout=0.3,
+                    timeout=timeout,
                 ),
             )
         assert isinstance(error, CredentialDaemonTimeoutError)
+        # A runner stall past the deadline can end the call before the
+        # first notification is read.
+        stall = pauses.longest()
+        if not answers and stall >= timeout:
+            pytest.skip(
+                f'The runner stalled for {stall:.1f} s, past the '
+                f'{timeout} s deadline, before any notification was read.'
+            )
         assert len(answers) == 1
 
     @skip_if_windows('The link is for Linux and macOS.')

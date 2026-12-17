@@ -8,6 +8,7 @@ from awscli.compat import is_windows
 from tests import mock
 from tests.functional.credential_daemon.login_helpers import HANDLER
 from tests.utils.credential_daemon import FakeCredentialDaemon
+from tests.utils.credential_daemon.pauses import PauseWatch
 from tests.utils.credential_daemon.timeouts import scripted_client_timeouts
 
 # What a developer's own shell or ~/.aws could otherwise feed into a test.
@@ -29,6 +30,26 @@ CLEARED_ENV_VARS = (
     'AWS_SHARED_CREDENTIALS_FILE',
     'AWS_LOGIN_CACHE_DIRECTORY',
 )
+
+PAUSES = PauseWatch()
+
+
+def pytest_runtest_setup(item):
+    PAUSES.reset()
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    # A failed test's report says how long the process was kept from
+    # running, so a CI timeout shows whether the code was slow.
+    report = (yield).get_result()
+    if report.failed:
+        report.sections.append(('Pauses', PAUSES.describe()))
+
+
+@pytest.fixture
+def pauses():
+    return PAUSES
 
 
 @pytest.fixture(autouse=True)

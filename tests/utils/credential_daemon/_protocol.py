@@ -52,6 +52,12 @@ WRONG_MFA_CODE_MESSAGE = (
     'provider error: MultiFactorAuthentication failed with invalid MFA one '
     'time pass code.'
 )
+# credsd's text when STS refuses GetCallerIdentity after an aws login
+# sign-in (aws_login.rs caller_identity), before STS's message.
+CALLER_UNCONFIRMED = (
+    'sign-in completed but STS could not confirm who signed in; nothing '
+    'was saved: '
+)
 # The credential daemon's material kind, its credential/list and
 # credential/get kind, for every credential the CLI uses.
 MATERIAL_KIND = 'session_credentials'

@@ -17,6 +17,7 @@ from tests.utils.credential_daemon._protocol import (
     _PROVIDER_PARAMS,
     ACTIVE,
     AUTH_CODE_REFUSED,
+    CALLER_UNCONFIRMED,
     CROSS_DEVICE,
     DEFAULT_MFA_DURATION,
     KIND_IAM_USER,
@@ -675,6 +676,10 @@ class SignInMixin:
                     self._signins.pop(name, None)
 
     def _identity(self):
+        with self._lock:
+            refusal, self._caller_refusal = self._caller_refusal, None
+        if refusal is not None:
+            raise DomainError('PROVIDER_REFUSED', CALLER_UNCONFIRMED + refusal)
         if self._backing is not None:
             return self._backing.identity()
         with self._lock:

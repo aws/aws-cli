@@ -3965,6 +3965,35 @@ class TestRegionThroughTheDaemon:
         assert fake.list_rows() == []
         assert read_config(aws_dir) == before
 
+    @pytest.mark.parametrize(
+        'args, codes', [((), ()), (('--remote',), ('abc',))]
+    )
+    def test_a_refusal_after_the_sign_in_keeps_the_daemon_text(
+        self, fake, aws_dir, args, codes
+    ):
+        # The region was fine: the URL or code went out, and then STS
+        # refused to say who signed in, as when a policy denies it.
+        write_config(aws_dir, '[profile dev]\nregion = us-west-2\n')
+        before = read_config(aws_dir)
+        denied = (
+            'User: arn:aws:sts::123456789012:assumed-role/Admin/dev is not '
+            'authorized to perform: sts:GetCallerIdentity with an explicit '
+            'deny in a service control policy'
+        )
+        fake.refuse_caller_identity(denied)
+        with pytest.raises(CredentialDaemonProviderRefusedError) as e:
+            login(
+                fake, args=list(args), codes=list(codes), storage_answer=True
+            )
+        assert str(e.value) == (
+            "AWS refused the sign-in. Profile 'dev' wasn't changed. The "
+            'credential daemon said: sign-in completed but STS could not '
+            f'confirm who signed in; nothing was saved: {denied}'
+        )
+        assert e.value.code == 'PROVIDER_REFUSED'
+        assert fake.list_rows() == []
+        assert read_config(aws_dir) == before
+
 
 class TestHelp:
     def test_describes_the_credential_daemon(self):

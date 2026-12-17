@@ -122,6 +122,8 @@ class CredentialDaemonSignInHandler:
         self._remote = remote
         self._open_browser = open_browser or open_browser_with_original_ld_path
         self._read_input = read_input or compat_input
+        # Whether the credential daemon sent a sign-in URL or code.
+        self.url_shown = False
 
     def __call__(self, progress):
         kind = progress.get('type')
@@ -158,6 +160,7 @@ class CredentialDaemonSignInHandler:
             'url',
             'The credential daemon sent a URL sign-in without a URL.',
         )
+        self.url_shown = True
         if self._remote:
             handler = PrintOnlyHandler()
         else:
@@ -711,14 +714,17 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         try:
             return self.bootstrap(provider, handler, unchanged, **naming)
         except CredentialDaemonProviderRefusedError as e:
-            # Every aws login refusal the CLI can cause is about the region,
-            # and the credential daemon saves nothing, so name the region.
-            region = strip_control_characters(provider['region'])
+            # Before a URL the credential daemon refused the Region; after one,
+            # AWS refused the session (such as STS) and its text says why.
+            advice = 'AWS refused the sign-in.'
+            if not handler.url_shown:
+                region = strip_control_characters(provider['region'])
+                advice += (
+                    f" Check the AWS Region '{region}' and run this command "
+                    'again.'
+                )
             raise type(e)(
-                advice=(
-                    "AWS refused the sign-in. Check the AWS Region "
-                    f"'{region}' and run this command again. {unchanged}"
-                ),
+                advice=f'{advice} {unchanged}',
                 code=e.code,
                 data=e.data,
                 daemon_message=e.daemon_message,

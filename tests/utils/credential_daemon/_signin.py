@@ -118,6 +118,14 @@ CHANGED_DURING = (
 )
 
 
+def _login_result(name, principal):
+    """An aws login bootstrap's result, as credsd sends it."""
+    # credsd adds the idToken's sub (aws_login.rs:852); the fake's Sign-In
+    # names the principal there, as the gate's stub does.
+    identity = dict(identity_record(principal), sub=principal)
+    return {'credential': name, 'identity': identity}
+
+
 class SignInMixin:
     # Sign-in flows. They run on their own thread, so they take the lock
     # only around state changes, never while waiting on the customer.
@@ -437,7 +445,7 @@ class SignInMixin:
                 {'region': region},
                 params,
             )
-        return {'credential': name, 'identity': identity_record(principal)}
+        return _login_result(name, principal)
 
     def _bootstrap_login_by_identity(self, params, provider, interaction):
         if 'credential' in params:
@@ -465,7 +473,7 @@ class SignInMixin:
                 {'region': region},
                 params,
             )
-        return {'credential': name, 'identity': identity_record(principal)}
+        return _login_result(name, principal)
 
     def _commit_login(self, name, region, principal, params, approved):
         """Decide, after the sign-in, whether it may replace what ``name``

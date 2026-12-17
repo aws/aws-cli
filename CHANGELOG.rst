@@ -2,6 +2,14 @@
 CHANGELOG
 =========
 
+1.46.4
+======
+
+* bugfix:TLS: Refresh the vendored CA bundle to remove expired root certificates and add roots from the current certifi release that were missing.
+* bugfix:codedeploy: Restrict access to the on-premises instance configuration file written by ``aws deploy install`` on Windows
+* bugfix:``s3``: Raise an error instead of deleting objects when ``s3 mv --recursive`` is given the same prefix with and without a trailing slash. Fixes `#10944 <https://github.com/aws/aws-cli/issues/10944>`__
+
+
 1.46.3
 ======
 

@@ -42,6 +42,7 @@ from tests.unit.customizations.configure.credential_daemon_install.helpers impor
     install,
     install_cli,
     linux_http,
+    shown_service,
     uninstall,
     validsig,
     write,
@@ -1260,6 +1261,180 @@ class TestLinuxInstallerFails:
         assert 'uninstall' not in str(e.value)
         assert runner.uninstaller_existed == []
         assert os.listdir(runner.temp_root) == []
+
+    def reinstall_that_stops_before_reload(
+        self, tmp_path, error, pending_before=False
+    ):
+        """A working install whose reinstall stops before its daemon-reload;
+        with ``pending_before``, a reload was already pending."""
+        runner = lasting_runner(
+            tmp_path, FailsAfterWritingService, error=error
+        )
+
+        def shown(root):
+            rewrote = any(c[1:] == ['install'] for c in runner.commands)
+            reload = 'yes' if rewrote or pending_before else 'no'
+            return shown_service(root) + f'NeedDaemonReload={reload}\n'
+
+        runner._service_properties = shown
+        runner._write_service('unused')
+        return runner
+
+    def assert_earlier_install_kept(self, runner):
+        assert [c for c in runner.commands if c[1:] == ['uninstall']] == []
+        assert [c for c in runner.commands if c[1:2] == ['disable']] == []
+        units = os.path.join(runner.root, 'etc/systemd/system')
+        assert os.path.exists(os.path.join(units, 'credsd.service'))
+        assert os.path.exists(os.path.join(units, 'credsd.socket'))
+        # Until systemd reloads, its view of the drop-ins is the old one,
+        # so the folder our copy is in stays.
+        assert len(os.listdir(runner.temp_root)) == 1
+        tmp = os.path.join(runner.temp_root, os.listdir(runner.temp_root)[0])
+        return (
+            'The earlier install of aws-credential-daemon is still there: '
+            'its service runs /usr/local/libexec/credsd/credsd.\n'
+            "systemd hasn't loaded the current "
+            f'{units}/credsd.service. Kept on this machine: {tmp}\n'
+            f'A reboot or /tmp cleanup deletes {tmp}, and then anyone can '
+            'put a program at a path credsd.service may run. Do this now.\n'
+            'Reload systemd and check that the service runs nothing from '
+            'that folder:\n'
+            '  sudo systemctl daemon-reload; systemctl show credsd.service '
+            f'| grep -F -e NeedDaemonReload=yes -e {os.path.basename(tmp)}\n'
+            'If that prints nothing, remove the folder:\n'
+            f'  sudo rm -r {tmp}\n'
+            "If it prints NeedDaemonReload=yes, systemd didn't reload: keep "
+            'the folder, fix the reload and check again.\n'
+            'Otherwise, remove the service that runs from it:\n'
+            '  sudo aws configure credential-daemon uninstall\n'
+            'If the folder is still there after that, remove it with:\n'
+            f'  sudo rm -r {tmp}\n'
+            'To try again, run: sudo aws configure credential-daemon install'
+        )
+
+    @pytest.mark.parametrize(
+        'error, raised',
+        [
+            (
+                subprocess.CalledProcessError(
+                    1, ['credsd', 'install'], stderr='Failed to reload daemon'
+                ),
+                ConfigurationError,
+            ),
+            (KeyboardInterrupt(), KeyboardInterrupt),
+        ],
+        ids=['reload_fails', 'ctrl_c_before_reload'],
+    )
+    def test_a_reinstall_that_stops_before_reload_keeps_the_earlier_install(
+        self, pinned_key, tmp_path, capsys, error, raised
+    ):
+        runner = self.reinstall_that_stops_before_reload(tmp_path, error)
+        with pytest.raises(raised) as e:
+            install(
+                http=linux_http(),
+                runner=runner,
+                temp_root=runner.temp_root,
+            )
+        report = self.assert_earlier_install_kept(runner)
+        if raised is ConfigurationError:
+            assert str(e.value) == (
+                "aws-credential-daemon's installer failed:\n"
+                f'Failed to reload daemon\n{report}'
+            )
+        else:
+            assert capsys.readouterr().err.endswith(report + '\n')
+
+    def test_a_reload_pending_before_the_reinstall_still_keeps_it(
+        self, pinned_key, tmp_path, capsys
+    ):
+        # The install was run again without the daemon-reload the last
+        # report asked for, and stopped again.
+        runner = self.reinstall_that_stops_before_reload(
+            tmp_path, KeyboardInterrupt(), pending_before=True
+        )
+        with pytest.raises(KeyboardInterrupt):
+            install(
+                http=linux_http(),
+                runner=runner,
+                temp_root=runner.temp_root,
+            )
+        report = self.assert_earlier_install_kept(runner)
+        assert capsys.readouterr().err.endswith(report + '\n')
+
+    def test_a_reinstall_whose_loaded_unit_runs_our_copy_rolls_back(
+        self, pinned_key, tmp_path, capsys
+    ):
+        # The unit file on disk runs the staged copy, but the unit systemd
+        # has loaded runs ours: that isn't the earlier install.
+        runner = self.reinstall_that_stops_before_reload(
+            tmp_path, KeyboardInterrupt()
+        )
+
+        def shown(root):
+            rewrote = any(c[1:] == ['install'] for c in runner.commands)
+            if not rewrote:
+                return shown_service(root) + 'NeedDaemonReload=no\n'
+            ours = os.path.join(runner.temp_root, 'x', 'credsd')
+            return shown_service(root, exec_start=ours) + (
+                'NeedDaemonReload=yes\n'
+            )
+
+        runner._service_properties = shown
+        with pytest.raises(KeyboardInterrupt):
+            install(
+                http=linux_http(),
+                runner=runner,
+                temp_root=runner.temp_root,
+            )
+        assert runner.uninstaller_existed == [True]
+        err = capsys.readouterr().err
+        assert err.endswith('/var/log/credsd.\n')
+        assert 'The earlier install' not in err
+
+    def test_a_reinstall_whose_unit_file_runs_our_copy_rolls_back(
+        self, pinned_key, tmp_path, capsys
+    ):
+        # systemd's stale view still shows the staged copy, but the failed
+        # installer rewrote the unit file on disk to run ours.
+        runner = self.reinstall_that_stops_before_reload(
+            tmp_path, KeyboardInterrupt()
+        )
+        runner.exec_start = 'self'
+        with pytest.raises(KeyboardInterrupt):
+            install(
+                http=linux_http(),
+                runner=runner,
+                temp_root=runner.temp_root,
+            )
+        assert runner.uninstaller_existed == [True]
+        err = capsys.readouterr().err
+        units = os.path.join(runner.root, 'etc/systemd/system')
+        assert f'{units}/credsd.service runs ' in err
+        assert 'The earlier install' not in err
+
+    def test_a_fresh_install_that_stops_before_reload_rolls_back(
+        self, pinned_key, tmp_path, capsys
+    ):
+        # The unit systemd has loaded runs the staged copy, but nothing was
+        # installed before the run, so there's no earlier install to keep.
+        runner = lasting_runner(
+            tmp_path,
+            FailsAfterWritingService,
+            error=KeyboardInterrupt(),
+            service_properties=lambda root: (
+                shown_service(root) + 'NeedDaemonReload=yes\n'
+            ),
+        )
+        with pytest.raises(KeyboardInterrupt):
+            install(
+                http=linux_http(),
+                runner=runner,
+                temp_root=runner.temp_root,
+            )
+        assert runner.uninstaller_existed == [True]
+        err = capsys.readouterr().err
+        assert err.endswith('/var/log/credsd.\n')
+        assert 'The earlier install' not in err
 
     def test_a_failed_reinstall_over_an_unstaged_unit_is_partly_installed(
         self, pinned_key, tmp_path

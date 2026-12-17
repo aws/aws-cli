@@ -22,6 +22,7 @@ from tests.unit.customizations.configure.credential_daemon_install.helpers impor
     linux_http,
     macos_http,
     macos_install,
+    shown_service,
     uninstall,
     write,
 )
@@ -326,23 +327,6 @@ class TestMacOSReinstall:
         runner = Runner(package=credential_daemon_package('1.0.0'))
         install(system='darwin', http=http, runner=runner, home=str(tmp_path))
         assert 'reinstalls' not in capsys.readouterr().out
-
-
-def shown_service(root, exec_start=None, drop_ins='', fragment=None):
-    """systemctl show's answer for credsd.service under root."""
-    exec_start = exec_start or os.path.join(root, STAGED.lstrip('/'))
-    fragment = fragment or os.path.join(
-        root, 'etc/systemd/system/credsd.service'
-    )
-    return (
-        f'ExecStart={{ path={exec_start} ; argv[]={exec_start} serve '
-        '--system ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; '
-        'pid=0 ; code=(null) ; status=0/0 }\n'
-        'ExecStartPre=\nExecStartPost=\nExecReload=\nExecStop=\n'
-        'ExecStopPost=\n'
-        f'DropInPaths={drop_ins}\n'
-        f'FragmentPath={fragment}\n'
-    )
 
 
 @skip_if_windows

@@ -127,6 +127,11 @@ class TypedKeys(CredentialDaemonCommandSupport):
         """The ConfigFileWriter every config and credentials write uses."""
         return self._writer
 
+    @property
+    def storage(self):
+        """The CredentialStorage that decides, and asks, for this command."""
+        return self._storage
+
     def save(self, profile_name, typed, region):
         """Decide where the typed keys go before any file is written; None means files as before."""
         profile_name = profile_or_default(profile_name)

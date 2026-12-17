@@ -23,6 +23,7 @@ from awscli.customizations.credential_daemon.secure_credentials import (
     eligibility,
 )
 from awscli.customizations.credential_daemon.storage import lines
+from awscli.customizations.credential_daemon.storage.ask import ask_or_stop
 from awscli.customizations.exceptions import (
     ConfigurationError,
     ParamValidationError,
@@ -136,20 +137,18 @@ class ConfigureSecureCredentialsCommand(BasicCommand):
         # isn't part of the run and gets no line.
         moves = plan.moves
         names = [row.profile for row in moves]
-        try:
-            checked = self._picker(
-                lines.SECURE_PICKER_MESSAGE,
-                moves,
-                display_format=lambda row: lines.secure_picker_row(
-                    row.profile,
-                    eligibility.where(row.facts, row.facts.used_pair),
-                    names,
-                ),
-            )
-        except EOFError:
-            # Input that ends while the list is open stops the command as
-            # Ctrl-C does, before anything is stored.
-            raise KeyboardInterrupt from None
+        # Input that ends while the list is open stops the command, before
+        # anything is stored.
+        checked = ask_or_stop(
+            self._picker,
+            lines.SECURE_PICKER_MESSAGE,
+            moves,
+            display_format=lambda row: lines.secure_picker_row(
+                row.profile,
+                eligibility.where(row.facts, row.facts.used_pair),
+                names,
+            ),
+        )
         chosen = {id(row) for row in checked}
         rows = [
             row for row in plan.rows if row.move is None or id(row) in chosen

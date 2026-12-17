@@ -297,9 +297,6 @@ def _streams(inputs):
             'awscli.customizations.login.credential_daemon',
         ):
             stack.enter_context(mock.patch(f'{module}.is_stdin_a_tty', stdin))
-        # Only the checks patched here see a terminal: stdout is never
-        # one, even under pytest -s.
-        stack.enter_context(mock.patch('os.isatty', return_value=False))
         stack.enter_context(
             mock.patch(
                 'awscli.customizations.credential_daemon.storage.ask.is_a_tty',

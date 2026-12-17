@@ -349,6 +349,8 @@ class CredentialDaemonConfigureSSO:
         kind = progress.get('type')
         if kind in _ENTER_STEPS:
             key = _ENTER_STEPS[kind]
+            if key == 'role_name':
+                self._settled_account(progress, answers)
             value = self._entered_value(progress, key, answers, current)
             answers[key] = value
             return {'selection': value}
@@ -360,19 +362,33 @@ class CredentialDaemonConfigureSSO:
             account_id = self._prompts.choose_account(accounts)
             answers['account_id'] = account_id
             return {'selection': account_id}
+        account_id = self._settled_account(progress, answers)
         roles = [
             {'roleName': _checked_from_daemon(role, 'role_name')}
             for role in _picker_list(progress, 'roles')
         ]
-        if not roles and not answers.get('account_id'):
-            # The picker's error names the account, which the daemon sends
-            # only when it didn't pick it.
-            raise CredentialDaemonProtocolError(
-                error_msg='The credential daemon sent no roles to choose from.'
-            )
-        role_name = self._prompts.choose_role(roles, answers.get('account_id'))
+        role_name = self._prompts.choose_role(roles, account_id)
         answers['role_name'] = role_name
         return {'selection': role_name}
+
+    def _settled_account(self, progress, answers):
+        # A role step's account: the one chosen, or the only one, which the
+        # files flow's own picker names.
+        account_id = _checked_from_daemon(
+            progress.get('account_id'), 'account_id'
+        )
+        chosen = answers.get('account_id')
+        if chosen is None:
+            self._prompts.choose_account([{'accountId': account_id}])
+            answers['account_id'] = account_id
+        elif chosen != account_id:
+            raise CredentialDaemonProtocolError(
+                error_msg=(
+                    'The credential daemon asked for a role in an account '
+                    'other than the one chosen.'
+                )
+            )
+        return account_id
 
     def _entered_value(self, progress, key, answers, current):
         # The reason is keyed on its value, never on IAM Identity Center's
@@ -384,14 +400,6 @@ class CredentialDaemonConfigureSSO:
         if key == 'role_name' and answers.get(_ACCOUNT_TYPED):
             # No roles listing was tried, so don't say it refused roles.
             intro = _ENTER_ROLE_AFTER_TYPED_ACCOUNT
-        elif key == 'role_name' and not answers.get('account_id'):
-            # The daemon picked the only account and names it in the step.
-            account_id = _checked_from_daemon(
-                progress.get('account_id'), 'account_id'
-            )
-            uni_print(_ONLY['account_id'].format(account_id))
-            uni_print(_USING['account_id'].format(account_id))
-            answers['account_id'] = account_id
         uni_print(
             intro.format(reason=reason, account_id=answers.get('account_id'))
         )

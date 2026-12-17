@@ -690,9 +690,9 @@ T2_CASES = [
             daemon_called=False,
         ),
         note=(
-            'The port is why nothing is asked, so a note says so. Was '
-            'daemon_called=True: the note now checks the socket file only, '
-            'since only the storage question calls the credential daemon.'
+            'The port is why nothing is asked, so a note says so. The note '
+            'checks the socket file only; only the storage question calls '
+            'the credential daemon.'
         ),
     ),
     Case(
@@ -706,8 +706,8 @@ T2_CASES = [
         Inputs(command=LOGIN_PORT_REFUSED, daemon=STOPPED),
         Expected(storage=FILE, source=DEFAULT, stderr=PORT_NOTE_LINE),
         note=(
-            'Was no note: the note checks the socket file only, and a '
-            "stopped credential daemon's socket is still there."
+            "The note checks the socket file only, and a stopped credential "
+            "daemon's socket is still there."
         ),
     ),
     Case(

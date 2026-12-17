@@ -44,7 +44,7 @@ SIGN_IN_METHODS = ('credential/bootstrap', LOGIN_METHOD)
 DEFAULT_MFA_DURATION = 12 * 3600
 # Real credsd's CALLBACK_PORT_MIN (oauth/callback.rs).
 AWS_LOGIN_MIN_CALLBACK_PORT = 1024
-# The credential daemon's text for STS's error (iam_user.rs, error.rs).
+# credsd's text for STS's refusal of an MFA code (iam_user.rs, error.rs).
 WRONG_MFA_CODE_MESSAGE = (
     'provider error: MultiFactorAuthentication failed with invalid MFA one '
     'time pass code.'

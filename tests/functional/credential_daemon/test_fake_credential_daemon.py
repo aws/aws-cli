@@ -409,11 +409,11 @@ class TestStaticKeys:
         assert client.call(LOGIN_METHOD, {'credential': 'ci'}) == {}
         client.call('credential/get', {'credential': 'ci'})
 
-    def test_wrong_mfa_code_is_an_internal_error(self, client):
+    def test_wrong_mfa_code_is_refused(self, client):
         bootstrap_keys(client, mfa_serial=SERIAL)
         for code in ('000000', '12'):
             error = domain_error(mfa_login, client, code=code)
-            assert error.data_code == 'INTERNAL'
+            assert error.data_code == 'PROVIDER_REFUSED'
             assert error.message == (
                 'provider error: MultiFactorAuthentication failed with '
                 'invalid MFA one time pass code.'

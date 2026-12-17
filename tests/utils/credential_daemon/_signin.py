@@ -298,7 +298,9 @@ class SignInMixin:
             or not re.fullmatch(r'\d{6}', code)
             or code == '000000'
         ):
-            raise DomainError('INTERNAL', WRONG_MFA_CODE_MESSAGE)
+            # credsd: STS's refusal is PROVIDER_REFUSED (iam_user.rs:152,
+            # providers/mod.rs:47).
+            raise DomainError('PROVIDER_REFUSED', WRONG_MFA_CODE_MESSAGE)
         with self._lock:
             credential.mfa_expires_at = self._now() + datetime.timedelta(
                 seconds=credential.mfa_duration

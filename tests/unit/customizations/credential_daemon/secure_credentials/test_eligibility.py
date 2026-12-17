@@ -31,8 +31,8 @@ from awscli.customizations.credential_daemon.secure_credentials import (
 )
 from awscli.customizations.credential_daemon.secure_credentials.eligibility import (
     Done,
+    KeysMove,
     Listed,
-    Move,
     Outcome,
     ToKeys,
 )
@@ -97,36 +97,46 @@ def decision(storage=None, source=None, refusal=None, sso_key=None):
 UNDECIDED = decision()
 
 
+def check_files(facts, decision, known=True, named=True):
+    return eligibility.check_files(facts, decision, known=known, named=named)
+
+
 class TestCheckFiles:
     def test_unknown_profile(self):
-        done = eligibility.check_files(facts(), UNDECIDED, known=False)
+        done = check_files(facts(), UNDECIDED, known=False)
         assert done == Done(Outcome.NO_PROFILE, ('ci',))
         assert done.fails
 
     def test_no_keys_needs_no_daemon(self):
-        done = eligibility.check_files(
+        done = check_files(
             facts(credentials={'aws_session_token': 't'}), UNDECIDED
         )
         assert done.outcome is Outcome.NO_KEYS
         assert not done.fails
 
     def test_broken_pointer_without_keys(self):
-        done = eligibility.check_files(
-            facts({'credential_daemon': 'my keys'}), UNDECIDED
-        )
+        done = check_files(facts({'credential_daemon': 'my keys'}), UNDECIDED)
         assert done.outcome is Outcome.BROKEN_POINTER
 
     def test_a_pointer_without_keys_needs_the_list(self):
-        assert eligibility.check_files(facts(POINTER), UNDECIDED) == Listed()
+        assert check_files(facts(POINTER), UNDECIDED) == Listed()
+
+    def test_a_pointer_without_keys_says_nothing_among_many(self):
+        # One of every profile: nothing to move, and no daemon call.
+        done = check_files(facts(POINTER), UNDECIDED, named=False)
+        assert done.outcome is Outcome.NO_KEYS
+        assert done.quiet
+        assert not done.fails_a_run
+
+    def test_a_pair_among_many_still_needs_the_list(self):
+        assert check_files(facts({}, PAIR), UNDECIDED, named=False) == Listed()
 
     def test_two_config_sections(self):
-        done = eligibility.check_files(
-            facts({}, PAIR, config_headers=2), UNDECIDED
-        )
+        done = check_files(facts({}, PAIR, config_headers=2), UNDECIDED)
         assert done == Done(Outcome.TWO_SECTIONS, ('~/.aws/config', 'ci'))
 
     def test_a_split_pair(self):
-        done = eligibility.check_files(
+        done = check_files(
             facts(
                 {'aws_access_key_id': 'AKIA'},
                 {'aws_secret_access_key': 's'},
@@ -140,13 +150,11 @@ class TestCheckFiles:
 
     def test_a_refusal(self):
         refusal = object()
-        done = eligibility.check_files(
-            facts({}, PAIR), decision(refusal=refusal)
-        )
+        done = check_files(facts({}, PAIR), decision(refusal=refusal))
         assert done == Done(Outcome.REFUSED, (refusal,))
 
     def test_sso_without_role(self):
-        done = eligibility.check_files(
+        done = check_files(
             facts({}, PAIR),
             decision(
                 CredentialLocation.FILE,
@@ -157,7 +165,7 @@ class TestCheckFiles:
         assert done == Done(Outcome.SSO_WITHOUT_ROLE, ('ci', 'sso_x'))
 
     def test_saved_file_storage(self):
-        done = eligibility.check_files(
+        done = check_files(
             facts({}, PAIR),
             decision(CredentialLocation.FILE, StorageDecisionSource.SAVED),
         )
@@ -171,7 +179,7 @@ class TestCheckFiles:
         ],
     )
     def test_a_pair_needs_the_list(self, storage):
-        assert eligibility.check_files(facts({}, PAIR), storage) == Listed()
+        assert check_files(facts({}, PAIR), storage) == Listed()
 
 
 class TestCheckListed:
@@ -233,7 +241,7 @@ class TestOutcomeOf:
     def test_a_store_moves(self):
         f = facts({}, PAIR)
         action = Store('keys.ci', removals=Removals(DELETE))
-        assert eligibility.outcome_of(f, action) == Move(
+        assert eligibility.outcome_of(f, action) == KeysMove(
             action, Removals(DELETE), None
         )
 
@@ -303,3 +311,88 @@ class TestRemovalsFor:
                 keep,
             )
         )
+
+
+def refused(code):
+    return Done(Outcome.KEYS_REFUSED, (Refuse(code, ('ci', 'login.ci')), 'ci'))
+
+
+FINE_IN_A_RUN = [
+    Outcome.NO_KEYS,
+    Outcome.ALREADY,
+    Outcome.SIGNS_IN,
+    Outcome.OTHER_KEYS,
+    Outcome.SSO_WITHOUT_ROLE,
+    Outcome.FILE_STORAGE,
+    Outcome.OTHER_SOURCE,
+    Outcome.TEMPORARY,
+    Outcome.MFA_NOT_YET,
+]
+NEEDS_FIXING = [
+    Outcome.NO_PROFILE,
+    Outcome.BROKEN_POINTER,
+    Outcome.TWO_SECTIONS,
+    Outcome.SPLIT_PAIR,
+    Outcome.HALF_PAIR,
+    Outcome.EMPTY_KEY,
+    Outcome.SECTION_UNREADABLE,
+    Outcome.REFUSED,
+    Outcome.POINTS_AT_NOTHING,
+    Outcome.REPLACE_MISSING_NOT_YET,
+    Outcome.CANT_MOVE,
+]
+
+
+class TestFailsARun:
+    @pytest.mark.parametrize('outcome', FINE_IN_A_RUN)
+    def test_fine_as_it_is(self, outcome):
+        assert not Done(outcome).fails_a_run
+
+    @pytest.mark.parametrize('outcome', NEEDS_FIXING)
+    def test_needs_fixing(self, outcome):
+        assert Done(outcome).fails_a_run
+
+    def test_every_outcome_is_in_one_group(self):
+        # KEYS_REFUSED depends on its error code: see the tests below.
+        groups = [FINE_IN_A_RUN, NEEDS_FIXING, [Outcome.KEYS_REFUSED]]
+        assert sorted(o.name for group in groups for o in group) == sorted(
+            o.name for o in Outcome
+        )
+
+    @pytest.mark.parametrize(
+        'code',
+        [
+            KeysErrorCode.DAEMON_SETTING_NOT_KEYS,
+            KeysErrorCode.DAEMON_SETTING_OTHER_KEYS,
+        ],
+    )
+    def test_a_pointer_elsewhere_with_keys_is_fine(self, code):
+        assert not refused(code).fails_a_run
+        assert refused(code).fails
+
+    def test_a_name_in_use_needs_fixing(self):
+        assert refused(KeysErrorCode.NAME_IN_USE).fails_a_run
+
+    def test_only_no_keys_is_quiet(self):
+        assert Done(Outcome.NO_KEYS).quiet
+        assert not Done(Outcome.TEMPORARY).quiet
+
+
+class TestExitFor:
+    def test_every_profile_moved(self):
+        assert eligibility.exit_for([], [0, 0]) == 0
+
+    def test_fine_profiles_dont_fail(self):
+        assert eligibility.exit_for([Done(Outcome.TEMPORARY)], [0]) == 0
+
+    def test_a_profile_to_fix_fails(self):
+        assert eligibility.exit_for([Done(Outcome.SPLIT_PAIR)], [0, 1]) == 253
+
+    def test_a_move_that_failed_fails(self):
+        assert eligibility.exit_for([], [0, 253, 1]) == 253
+
+    def test_a_removal_left(self):
+        assert eligibility.exit_for([Done(Outcome.TEMPORARY)], [1, 0]) == 1
+
+    def test_nothing_tried(self):
+        assert eligibility.exit_for([Done(Outcome.NO_KEYS)], []) == 0

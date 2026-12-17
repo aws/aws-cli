@@ -165,7 +165,9 @@ class ListingMixin:
         ]
         if len(names) == 1:
             return {'account_id': account_id, 'role_name': names[0]}
-        answer = interaction.ask('select_role', roles=names)
+        answer = interaction.ask(
+            'select_role', roles=names, account_id=account_id
+        )
         role_name = answer.get('selection')
         if role_name not in names:
             raise InvalidParams(f'Unknown role: {role_name}')

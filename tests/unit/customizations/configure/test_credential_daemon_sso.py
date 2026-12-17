@@ -38,7 +38,7 @@ def part(typed=None, account='555555555555', role='ReadOnly', tty=True):
 
 
 class TestPickers:
-    def test_the_accounts_go_to_the_commands_picker(self):
+    def test_the_accounts_go_to_the_commands_picker(self, capsys):
         configure = part()
         answers = {}
         reply = configure._answer_step(
@@ -57,10 +57,19 @@ class TestPickers:
             {'accountId': '555555555555', 'accountName': 'prod'},
             {'accountId': '123456789012'},
         ]
+        capsys.readouterr()
         reply = configure._answer_step(
-            {'type': 'select_role', 'roles': ['ReadOnly']}, answers, {}
+            {
+                'type': 'select_role',
+                'roles': ['ReadOnly'],
+                'account_id': '555555555555',
+            },
+            answers,
+            {},
         )
         assert reply == {'selection': 'ReadOnly'}
+        # The picked account was named by its picker, so not again.
+        assert capsys.readouterr().out == ''
         configure._prompts.choose_role.assert_called_once_with(
             [{'roleName': 'ReadOnly'}], '555555555555'
         )
@@ -75,8 +84,17 @@ class TestPickers:
             {'type': 'select_account', 'accounts': [{'id': '1234'}]},
             {'type': 'select_account', 'accounts': ['555555555555']},
             {'type': 'select_account', 'accounts': 'all'},
-            {'type': 'select_role', 'roles': ['Read Only\n']},
-            {'type': 'select_role', 'roles': []},
+            {
+                'type': 'select_role',
+                'roles': ['Read Only\n'],
+                'account_id': '555555555555',
+            },
+            {'type': 'select_role', 'roles': ['ReadOnly']},
+            {
+                'type': 'select_role',
+                'roles': ['ReadOnly'],
+                'account_id': '1234',
+            },
         ],
     )
     def test_values_aws_never_gives_are_refused(self, progress):
@@ -88,13 +106,88 @@ class TestPickers:
         configure._prompts.choose_role.side_effect = RuntimeError('No roles')
         with pytest.raises(RuntimeError):
             configure._answer_step(
-                {'type': 'select_role', 'roles': []},
+                {
+                    'type': 'select_role',
+                    'roles': [],
+                    'account_id': '555555555555',
+                },
                 {'account_id': '555555555555'},
                 {},
             )
         configure._prompts.choose_role.assert_called_once_with(
             [], '555555555555'
         )
+
+    def test_no_roles_for_the_only_account_name_it(self):
+        configure = part()
+        configure._prompts.choose_role.side_effect = RuntimeError('No roles')
+        with pytest.raises(RuntimeError):
+            configure._answer_step(
+                {
+                    'type': 'select_role',
+                    'roles': [],
+                    'account_id': '555555555555',
+                },
+                {},
+                {},
+            )
+        configure._prompts.choose_role.assert_called_once_with(
+            [], '555555555555'
+        )
+
+    def test_the_only_account_is_named_before_the_roles(self):
+        configure = part()
+        calls = mock.Mock()
+        calls.attach_mock(configure._prompts.choose_account, 'choose_account')
+        calls.attach_mock(configure._prompts.choose_role, 'choose_role')
+        answers = {}
+        reply = configure._answer_step(
+            {
+                'type': 'select_role',
+                'roles': ['Admin', 'ReadOnly'],
+                'account_id': '555555555555',
+            },
+            answers,
+            {},
+        )
+        assert reply == {'selection': 'ReadOnly'}
+        assert answers == {
+            'account_id': '555555555555',
+            'role_name': 'ReadOnly',
+        }
+        # The files flow's own picker names the only account, then the roles.
+        assert calls.mock_calls == [
+            mock.call.choose_account([{'accountId': '555555555555'}]),
+            mock.call.choose_role(
+                [{'roleName': 'Admin'}, {'roleName': 'ReadOnly'}],
+                '555555555555',
+            ),
+        ]
+
+    @pytest.mark.parametrize(
+        'progress',
+        [
+            {'type': 'select_role', 'roles': ['ReadOnly']},
+            {'type': 'enter_role_name', 'reason': 'listing_refused'},
+        ],
+    )
+    def test_a_role_step_for_another_account_is_refused(
+        self, progress, capsys
+    ):
+        configure = part(typed={'SSO role name': 'Admin'})
+        with pytest.raises(CredentialDaemonProtocolError) as e:
+            configure._answer_step(
+                dict(progress, account_id='123456789012'),
+                {'account_id': '555555555555'},
+                {},
+            )
+        assert str(e.value) == (
+            'The credential daemon asked for a role in an account other '
+            'than the one chosen.'
+        )
+        configure._prompts.choose_role.assert_not_called()
+        configure._prompts.get_value.assert_not_called()
+        assert capsys.readouterr().out == ''
 
 
 # Per key: step, prompt, label, listing text, (bad value, problem).
@@ -118,6 +211,14 @@ ENTER = {
         ),
     ),
 }
+
+
+def step_params(step):
+    # credsd's enter_role_name always names its account.
+    params = {'type': step, 'reason': 'listing_refused'}
+    if step == 'enter_role_name':
+        params['account_id'] = '555555555555'
+    return params
 
 
 class TestEnteredValues:
@@ -146,7 +247,11 @@ class TestEnteredValues:
     def test_an_unavailable_listing_names_the_account(self, capsys):
         configure = part(typed={'SSO role name': 'Admin'})
         reply = configure._answer_step(
-            {'type': 'enter_role_name', 'reason': 'listing_unavailable'},
+            {
+                'type': 'enter_role_name',
+                'reason': 'listing_unavailable',
+                'account_id': '555555555555',
+            },
             {'account_id': '555555555555'},
             {},
         )
@@ -170,9 +275,11 @@ class TestEnteredValues:
             {},
         )
         assert answers['account_id'] == '555555555555'
+        # The files flow's picker names the only account.
+        configure._prompts.choose_account.assert_called_once_with(
+            [{'accountId': '555555555555'}]
+        )
         assert capsys.readouterr().out == (
-            'The only AWS account available to you is: 555555555555\n'
-            'Using the account ID 555555555555\n'
             "IAM Identity Center couldn't list your roles. Enter the role "
             'name in account 555555555555.\n'
             'Using the role name "Admin"\n'
@@ -207,7 +314,7 @@ class TestEnteredValues:
         step, _, label, _, _ = ENTER[key]
         with pytest.raises(ParamValidationError) as e:
             part()._answer_step(
-                {'type': step, 'reason': 'listing_refused'},
+                step_params(step),
                 {'account_id': '555555555555'},
                 {},
             )
@@ -219,7 +326,7 @@ class TestEnteredValues:
         configure = part(tty=False)
         with pytest.raises(ConfigurationError) as e:
             configure._answer_step(
-                {'type': step, 'reason': 'listing_refused'},
+                step_params(step),
                 {'account_id': '555555555555'},
                 {},
             )
@@ -236,7 +343,7 @@ class TestEnteredValues:
         configure = part(typed={prompt: bad})
         with pytest.raises(ParamValidationError) as e:
             configure._answer_step(
-                {'type': step, 'reason': 'listing_refused'},
+                step_params(step),
                 {'account_id': '555555555555'},
                 {},
             )
@@ -251,7 +358,7 @@ class TestEnteredValues:
         step, _, _, _, (bad, problem) = ENTER[key]
         with pytest.raises(ConfigurationError) as e:
             part()._answer_step(
-                {'type': step, 'reason': 'listing_refused'},
+                step_params(step),
                 {'account_id': '555555555555'},
                 {f'sso_{key}': bad},
             )

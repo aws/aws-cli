@@ -455,15 +455,8 @@ def _not_in_files(facts, typed, keys):
             name in pair.values for name in profile_keys.TOKEN_KEYS
         )
     else:
-        # The session sends the first token in TOKEN_READ_ORDER, not always the new one.
-        sent = next(
-            (
-                pair.values[name]
-                for name in profile_keys.TOKEN_READ_ORDER
-                if name in pair.values
-            ),
-            None,
-        )
+        # The session sends the token botocore reads, not always the new one.
+        sent = pair.values.get(profile_keys.read_token_name(pair.values))
         token_left = sent != pair.values.get(SESSION_TOKEN_KEY)
     if token_left:
         return (

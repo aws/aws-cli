@@ -1071,3 +1071,253 @@ _KEYS_ERROR_TEXTS = {
     KeysErrorCode.STORE_FAILED: _keys_store_failed,
     KeysErrorCode.REPLACE_APPROVAL: _keys_replace_approval,
 }
+
+
+class SecureErrorCode(enum.Enum):
+    """Why aws configure secure-credentials didn't move a profile, for
+    ``secure_error``."""
+
+    # args: (error,)
+    DAEMON_DOWN = 'daemon_down'
+    # args: (error,)
+    FILES_UNREADABLE = 'files_unreadable'
+    # args: ()
+    STORAGE_ENV_FILE = 'storage_env_file'
+    # args: ()
+    NO_PROFILE_NAMED = 'no_profile_named'
+    # args: (config_file, profile)
+    TWO_SECTIONS = 'two_sections'
+    # args: (profile, wheres)
+    SPLIT_PAIR = 'split_pair'
+    # args: (profile, where, missing)
+    HALF_PAIR = 'half_pair'
+    # args: (profile, where, empty)
+    EMPTY_KEY = 'empty_key'
+    # args: (profile, config_file, section)
+    SECTION_UNREADABLE = 'section_unreadable'
+    # args: (profile,)
+    FILE_STORAGE = 'file_storage'
+    # args: (profile, setting)
+    OTHER_SOURCE = 'other_source'
+    # args: (profile,)
+    TEMPORARY = 'temporary'
+    # args: (profile,)
+    MFA_NOT_YET = 'mfa_not_yet'
+    # args: (profile, name)
+    POINTS_AT_NOTHING = 'points_at_nothing'
+    # args: (profile, name)
+    REPLACE_MISSING_NOT_YET = 'replace_missing_not_yet'
+    # args: (profile, error)
+    READ_BACK_FAILED = 'read_back_failed'
+    # args: (profile, error)
+    POINTER_NOT_WRITTEN = 'pointer_not_written'
+    # args: (error,)
+    REPLACE_APPROVAL = 'replace_approval'
+    # args: ()
+    NO_TERMINAL = 'no_terminal'
+    # args: (message,)
+    NOT_MOVED = 'not_moved'
+
+
+SECURE_NOTHING_MOVED = 'Nothing was moved.'
+SECURE_KEYS_CHANGED_REASON = 'they changed while this command ran'
+
+
+def secure_error(code, *args):
+    """The message for ``code`` (``SecureErrorCode``) and its ``args``.
+    Each is for a profile that wasn't moved, and its files are as they
+    were."""
+    return _SECURE_ERROR_TEXTS[code](*args)
+
+
+def _secure_daemon_down(error):
+    # As keys' own text, which says how to start the credential daemon,
+    # or that it doesn't run here; then what this command left as it was.
+    if isinstance(error, DAEMON_UNAVAILABLE_ERRORS):
+        text = daemon_down_message(error)
+    else:
+        text = end_sentence(strip_control_characters(str(error)))
+    return f'{text} {SECURE_NOTHING_MOVED}'
+
+
+def _secure_files_unreadable(error):
+    shown = end_sentence(strip_control_characters(str(error)))
+    return f'{shown} {SECURE_NOTHING_MOVED}'
+
+
+def _secure_storage_env_file():
+    return (
+        f'{CREDENTIAL_STORAGE_ENV_VAR}={FILE} is set. Unset it or set it to '
+        f'{DAEMON}, then run this command again.'
+    )
+
+
+def _secure_no_profile_named():
+    return 'Add --profile NAME to name the profile to move.'
+
+
+def _secure_two_sections(config_file, profile_name):
+    return (
+        f'{strip_control_characters(config_file)} has two sections for '
+        f"profile '{strip_control_characters(profile_name)}'. Fix the file, "
+        'then run this command again.'
+    )
+
+
+def _secure_split_pair(profile_name, wheres):
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' has parts of "
+        f'an access key pair in {" and ".join(wheres)}, so the AWS CLI '
+        "can't use them as a pair. Put both keys in one section, then run "
+        'this command again.'
+    )
+
+
+def _secure_half_pair(profile_name, where, missing):
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' has no "
+        f"{missing} in {where}, so the AWS CLI can't use its keys. Add "
+        f'{missing} there on a line of its own, not indented, then run this '
+        'command again.'
+    )
+
+
+def _secure_empty_key(profile_name, where, empty):
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' has an empty "
+        f'{" and ".join(empty)} in {where}. Enter the keys there, then run '
+        'this command again.'
+    )
+
+
+def _secure_section_unreadable(profile_name, config_file, section):
+    return (
+        f"The AWS CLI can't read the section "
+        f'[{strip_control_characters(section)}] this command would add to '
+        f'{strip_control_characters(config_file)} for profile '
+        f"'{strip_control_characters(profile_name)}'. Rename the profile, "
+        'then run this command again.'
+    )
+
+
+def _secure_file_storage(profile_name):
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' has "
+        f'{CREDENTIAL_STORAGE} = {FILE}, so its keys stay in files. To move '
+        f'them, remove {CREDENTIAL_STORAGE} from the profile or set it to '
+        f'{DAEMON}, then run this command again.'
+    )
+
+
+def _secure_other_source(profile_name, setting):
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' has "
+        f"{setting}, so this command doesn't move its keys. "
+        f'{SECURE_NOTHING_MOVED}'
+    )
+
+
+def _secure_temporary(profile_name):
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' has temporary "
+        'keys (an ASIA key ID or a session token); the '
+        f'{CREDENTIAL_DAEMON} stores only long-term keys. '
+        f'{SECURE_NOTHING_MOVED}'
+    )
+
+
+def _secure_mfa_not_yet(profile_name):
+    return (
+        f"Profile '{strip_control_characters(profile_name)}' has "
+        "mfa_serial, and this command can't move a profile with an MFA "
+        f'device yet. {SECURE_NOTHING_MOVED} To store its keys with the '
+        f'device, run aws configure --profile {command_arg(profile_name)} '
+        'and enter them.'
+    )
+
+
+def _secure_points_at_nothing(profile_name, name):
+    return (
+        f'{CREDENTIAL_DAEMON_KEY} = {strip_control_characters(name)} names '
+        f'nothing in the {CREDENTIAL_DAEMON}, and there are no keys in '
+        "files to move. Enter the keys with 'aws configure --profile "
+        f"{command_arg(profile_name)}'."
+    )
+
+
+def _secure_replace_missing_not_yet(profile_name, name):
+    return (
+        f'{CREDENTIAL_DAEMON_KEY} = {strip_control_characters(name)} names '
+        f'nothing in the {CREDENTIAL_DAEMON}. {SECURE_NOTHING_MOVED} '
+        f'Remove {CREDENTIAL_DAEMON_KEY} from profile '
+        f"'{strip_control_characters(profile_name)}', then run this command "
+        'again.'
+    )
+
+
+def _secure_not_used(profile_name, why):
+    # As aws configure says it when its pointer write fails.
+    return (
+        f"The keys for profile '{strip_control_characters(profile_name)}' "
+        f"are in the {CREDENTIAL_DAEMON}, but the profile doesn't use "
+        f'them: {why} Fix that, then run this command again.'
+    )
+
+
+def _secure_read_back_failed(profile_name, error):
+    reason = strip_control_characters(str(error))
+    return _secure_not_used(
+        profile_name,
+        f"the {CREDENTIAL_DAEMON} couldn't get credentials with them "
+        f'({reason}).',
+    )
+
+
+def _secure_pointer_not_written(profile_name, error):
+    shown = end_sentence(strip_control_characters(str(error)))
+    return _secure_not_used(
+        profile_name,
+        f"its {CREDENTIAL_DAEMON_KEY} setting couldn't be saved. {shown}",
+    )
+
+
+def _secure_replace_approval(error):
+    # The credential daemon approves only the same request again; the
+    # next run sends the same keys and region from the same files.
+    return approval_message(
+        error,
+        f'{SECURE_NOTHING_MOVED} After you approve, run this command again.',
+    )
+
+
+def _secure_no_terminal():
+    return f'{SECURE_NOTHING_MOVED} To move without a question, add --yes.'
+
+
+def _secure_not_moved(message):
+    shown = end_sentence(strip_control_characters(message))
+    return f'{shown} {SECURE_NOTHING_MOVED}'
+
+
+_SECURE_ERROR_TEXTS = {
+    SecureErrorCode.DAEMON_DOWN: _secure_daemon_down,
+    SecureErrorCode.FILES_UNREADABLE: _secure_files_unreadable,
+    SecureErrorCode.STORAGE_ENV_FILE: _secure_storage_env_file,
+    SecureErrorCode.NO_PROFILE_NAMED: _secure_no_profile_named,
+    SecureErrorCode.TWO_SECTIONS: _secure_two_sections,
+    SecureErrorCode.SPLIT_PAIR: _secure_split_pair,
+    SecureErrorCode.HALF_PAIR: _secure_half_pair,
+    SecureErrorCode.EMPTY_KEY: _secure_empty_key,
+    SecureErrorCode.SECTION_UNREADABLE: _secure_section_unreadable,
+    SecureErrorCode.FILE_STORAGE: _secure_file_storage,
+    SecureErrorCode.OTHER_SOURCE: _secure_other_source,
+    SecureErrorCode.TEMPORARY: _secure_temporary,
+    SecureErrorCode.MFA_NOT_YET: _secure_mfa_not_yet,
+    SecureErrorCode.POINTS_AT_NOTHING: _secure_points_at_nothing,
+    SecureErrorCode.REPLACE_MISSING_NOT_YET: _secure_replace_missing_not_yet,
+    SecureErrorCode.READ_BACK_FAILED: _secure_read_back_failed,
+    SecureErrorCode.POINTER_NOT_WRITTEN: _secure_pointer_not_written,
+    SecureErrorCode.REPLACE_APPROVAL: _secure_replace_approval,
+    SecureErrorCode.NO_TERMINAL: _secure_no_terminal,
+    SecureErrorCode.NOT_MOVED: _secure_not_moved,
+}

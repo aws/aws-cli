@@ -87,14 +87,8 @@ class ConfigureListCommand(BasicCommand):
 
     def _type_width(self):
         """The TYPE column's width, from the profile's config."""
-        # Read before anything prints, so each row still prints once looked
-        # up and a prompt in the credential lookup, such as for an MFA code,
-        # comes after the header and the profile row. A profile that sets
-        # credential_daemon gets the wider column even when its credentials
-        # come from elsewhere, such as AWS_ACCESS_KEY_ID for the default
-        # profile: its rows still line up. A config that can't be read gets
-        # the usual width here; the lookups below then fail with its error,
-        # after the header, as before.
+        # A missing profile gets the usual width; the lookups below then
+        # fail with ProfileNotFound after the header, as before.
         try:
             profile = self._session.get_scoped_config()
         except BotoCoreError:

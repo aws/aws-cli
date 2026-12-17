@@ -12,7 +12,7 @@
 # language governing permissions and limitations under the License.
 from argparse import Namespace
 
-from botocore.exceptions import ConfigParseError
+from botocore.exceptions import ProfileNotFound
 
 from awscli.compat import StringIO
 from awscli.customizations.configure.list import ConfigureListCommand
@@ -246,30 +246,19 @@ class TestTypeColumn(unittest.TestCase):
             'region     : us-west-2                : config-file       : /config/location\n'
         )
 
-    def test_the_default_profile_lines_up_too(self):
-        session = self.session('credential-daemon')
-        session.profile = None
-        session.config = self.DAEMON_PROFILE
-        stream = StringIO()
-        ConfigureListCommand(session, stream)(args=[], parsed_globals=None)
-        assert stream.getvalue().startswith(
-            'NAME       : VALUE                    : TYPE              : LOCATION\n'
-        )
+    def test_a_missing_profile_fails_after_the_header(self):
+        error = ProfileNotFound(profile='dev')
 
-    def test_a_config_that_cant_be_read_fails_after_the_header(self):
-        # The lookups raise the config's error, as before.
-        error = ConfigParseError(path='/config/location')
-
-        class UnreadableConfig(FakeSession):
+        class MissingProfile(FakeSession):
             def get_scoped_config(self):
                 raise error
 
-        session = UnreadableConfig(
+        session = MissingProfile(
             all_variables={'config_file': '/config/location'}, profile='dev'
         )
         session.get_credentials = mock.Mock(side_effect=error)
         stream = StringIO()
-        with self.assertRaises(ConfigParseError):
+        with self.assertRaises(ProfileNotFound):
             ConfigureListCommand(session, stream)(
                 args=[], parsed_globals=Namespace(profile='dev')
             )

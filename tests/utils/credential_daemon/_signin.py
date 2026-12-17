@@ -341,11 +341,10 @@ class SignInMixin:
             self._sign_in(name, region, {}, interaction)
             principal, _ = self._identity()
             with self._lock:
-                recorded = credential.principal
-                if principal_of(recorded) is None or (
-                    principal_of(recorded) != principal_of(principal)
-                ):
-                    raise _identity_mismatch(name, recorded, principal)
+                if not _same_principal(credential, principal):
+                    raise _identity_mismatch(
+                        name, credential.principal, principal
+                    )
                 # The same principal, with the new session.
                 credential.principal = principal
         with self._lock:
@@ -441,8 +440,7 @@ class SignInMixin:
                 name, KIND_LOGIN, params, region, approved, CHANGED_DURING
             )
             return
-        recorded = principal_of(existing.principal)
-        if recorded is not None and recorded == principal_of(principal):
+        if _same_principal(existing, principal):
             return
         kind = _provider_kind(KIND_LOGIN, params['provider'])
         self._spend_identity_change(existing, kind, principal, params)

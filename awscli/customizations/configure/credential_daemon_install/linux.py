@@ -844,6 +844,9 @@ class LinuxInstall:
             lines.extend(
                 [
                     f'{problem}. Kept on this machine: {tmp}\n',
+                    f'A reboot or /tmp cleanup deletes {tmp}, and then anyone '
+                    f'can put a program at a path {_LINUX_SERVICE} may run. '
+                    'Do this now.\n',
                     'Reload systemd and check that it loaded the service and '
                     'the service runs nothing from that folder:\n',
                     # A failed or stale reload prints something too. Match

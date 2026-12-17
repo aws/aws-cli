@@ -1295,6 +1295,8 @@ class TestLinuxInstallerFails:
             'its service runs /usr/local/libexec/credsd/credsd.\n'
             "systemd hasn't loaded the current "
             f'{units}/credsd.service. Kept on this machine: {tmp}\n'
+            f'A reboot or /tmp cleanup deletes {tmp}, and then anyone can '
+            'put a program at a path credsd.service may run. Do this now.\n'
             'Reload systemd and check that it loaded the service and the '
             'service runs nothing from that folder:\n'
             '  sudo systemctl daemon-reload && systemctl show credsd.service '

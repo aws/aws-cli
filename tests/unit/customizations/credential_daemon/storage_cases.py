@@ -1464,6 +1464,12 @@ T4_CASES = [
         Expected(stdout=UPDATED_LINE),
     ),
     Case(
+        'T4-3e',
+        Inputs(storage=FILE, source=SAVED, daemon=STOPPED, stderr=False),
+        Expected(stdout=UPDATED_LINE),
+        note='aws login &> log: stdin is a terminal, nothing else is.',
+    ),
+    Case(
         'T4-4',
         Inputs(storage=FILE, source=ENV, daemon=STOPPED),
         Expected(stdout=UPDATED_LINE + PLAINTEXT_LINE),

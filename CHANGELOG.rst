@@ -2,6 +2,25 @@
 CHANGELOG
 =========
 
+2.44.3
+======
+
+* api-change:``iam-toolbox``: AWS IAM adds the TestRequestAuthorizationPolicies operation to test the effect of IAM policy updates in Access Troubleshooter.
+* api-change:``cloudfront``: CloudFront now returns StatusReasonCode and StatusReason on the domains of a distribution tenant, which explain why a domain is active or inactive and which certificate, if any, CloudFront uses to serve it over HTTPS.
+* api-change:``iam``: Documentation update - AcquireRole returns an existing role created from the same template, or creates one if none exists.
+* api-change:``invoicing``: Add Jaggaer as an AWS-supported 3rd party procurement portal.
+* api-change:``codedeploy``: Adds support for queuing CodeDeploy deployments when a deployment group already has a deployment in progress.
+* bugfix:autocomplete: Shell-quote resource names returned by server-side completion so that values containing whitespace or other special characters are inserted as a single argument in auto-prompt and shell completion, and skip values that would be parsed as an option or loaded from a file.
+* api-change:``sso-admin``: AWS IAM Identity Center now returns DelegatedAdministrator information in the DescribeInstance response, providing the account ID of the delegated administrator registered for an organization instance.
+* api-change:``gamelift``: Amazon GameLift Servers now adds support for server SDK 5 and managed container fleets in the Amazon Web Services China Regions.
+* api-change:``logs``: Adds OTLP endpoint support for CloudWatch Logs subscription filters which enables users to deliver Logs and Traces stored in CloudWatch to OTLP compatible endpoints.
+* enhancement:amplifygen3: ``local migration create`` now writes a commented example into the new file: a table with its grant, row level security and owner policies, and a note to write SQL before applying the file.
+* api-change:``devops-agent``: AWS DevOps Agent is now AWS Ops Agent. This release updates the service name in the SDK and API documentation. Service identifiers, endpoints, and SDK client names are unchanged.
+* api-change:``dsql``: Added support for Amazon Aurora DSQL multi-Region clusters across three Regions, with no witness Region. Adds the multiRegionEnabled parameter to multiRegionProperties in CreateCluster and UpdateCluster.
+* api-change:``continuum``: Minor model reformatting, no functional change
+* api-change:``connectcases``: This release lets you use names in place of IDs for fields, templates, layouts, and case rules, and reference IDs in place of case IDs. CreateCase and UpdateCase now accept top-level title, status, and customerId, GetCase can return all fields, and SLAs can have up to 50 target values.
+
+
 2.44.2
 ======
 

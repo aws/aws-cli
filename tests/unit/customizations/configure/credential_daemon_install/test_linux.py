@@ -1132,6 +1132,21 @@ class FailsAfterWritingService(Runner):
         return super().__call__(command, check)
 
 
+class FailsAfterRemovingService(Runner):
+    """credsd install that removes credsd.service, then fails."""
+
+    def __call__(self, command, check=True, timeout=None):
+        if command[1:] == ['install']:
+            self.commands.append(command)
+            os.remove(
+                os.path.join(self.root, 'etc/systemd/system/credsd.service')
+            )
+            raise subprocess.CalledProcessError(
+                1, command, stderr='Failed to write credsd.service'
+            )
+        return super().__call__(command, check)
+
+
 class InterruptedRollbackRunner(Runner):
     """Ctrl-C while the rollback's `systemctl disable --now` runs."""
 
@@ -1391,6 +1406,39 @@ class TestLinuxInstallerFails:
         assert err.endswith('/var/log/credsd.\n')
         assert 'The earlier install' not in err
 
+    def test_a_show_that_fails_after_saying_it_runs_our_copy_rolls_back(
+        self, pinned_key, tmp_path, capsys
+    ):
+        # systemctl show says the loaded unit runs ours, then fails: a read
+        # that fails can't make that the earlier install.
+        runner = self.reinstall_that_stops_before_reload(
+            tmp_path, KeyboardInterrupt()
+        )
+        reads = []
+
+        def shown(root):
+            if not any(c[1:] == ['install'] for c in runner.commands):
+                return shown_service(root) + 'NeedDaemonReload=no\n'
+            reads.append(root)
+            if len(reads) > 1:
+                return None
+            ours = os.path.join(runner.temp_root, 'x', 'credsd')
+            return shown_service(root, exec_start=ours) + (
+                'NeedDaemonReload=yes\n'
+            )
+
+        runner._service_properties = shown
+        with pytest.raises(KeyboardInterrupt):
+            install(
+                http=linux_http(),
+                runner=runner,
+                temp_root=runner.temp_root,
+            )
+        assert runner.uninstaller_existed == [True]
+        err = capsys.readouterr().err
+        assert err.endswith('/var/log/credsd.\n')
+        assert 'The earlier install' not in err
+
     def test_a_reinstall_whose_unit_file_runs_our_copy_rolls_back(
         self, pinned_key, tmp_path, capsys
     ):
@@ -1454,6 +1502,26 @@ class TestLinuxInstallerFails:
                 temp_root=runner.temp_root,
             )
         assert 'may be partly installed' in str(e.value)
+        assert str(e.value).endswith(
+            'To remove it, run: sudo aws configure credential-daemon '
+            'uninstall'
+        )
+
+    def test_a_failed_reinstall_that_removed_the_service_is_partly_installed(
+        self, pinned_key, tmp_path
+    ):
+        # The earlier install ran the staged copy, but its service is gone,
+        # so it isn't "still there".
+        runner = lasting_runner(tmp_path, FailsAfterRemovingService)
+        runner._write_service('unused')
+        with pytest.raises(ConfigurationError) as e:
+            install(
+                http=linux_http(),
+                runner=runner,
+                temp_root=runner.temp_root,
+            )
+        assert 'may be partly installed' in str(e.value)
+        assert 'The earlier install' not in str(e.value)
         assert str(e.value).endswith(
             'To remove it, run: sudo aws configure credential-daemon '
             'uninstall'

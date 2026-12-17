@@ -127,12 +127,15 @@ class KeysSecureCredentials(TypedKeys):
         self._environ = os.environ
         super().__init__(
             session,
-            CredentialStorage(session, environ=self._environ),
+            CredentialStorage(
+                session,
+                environ=self._environ,
+                is_tty=in_terminal or in_a_terminal,
+                ask=ask or yes_no_choice,
+            ),
             client=client,
             writer=writer,
         )
-        self._in_terminal = in_terminal or in_a_terminal
-        self._ask = ask or yes_no_choice
         # The files removals of this run couldn't write, as shown.
         self._unwritable = set()
 
@@ -225,7 +228,7 @@ class KeysSecureCredentials(TypedKeys):
     def in_terminal(self):
         """Whether the command can ask the customer: stdin and stdout are
         both a terminal."""
-        return self._in_terminal()
+        return self.storage.in_a_terminal()
 
     def print_plan(self, plan, notice=True):
         """The preview notice, unless already printed (``notice`` False),
@@ -256,12 +259,8 @@ class KeysSecureCredentials(TypedKeys):
             # A script never removes plaintext keys without saying so:
             # --yes is the consent.
             raise ConfigurationError(secure_error(SecureErrorCode.NO_TERMINAL))
-        try:
-            return self._ask('Continue? [Y/n] ', default=True)
-        except EOFError:
-            # Ctrl-D stops the command as Ctrl-C does (exit 130), before
-            # anything is stored.
-            raise KeyboardInterrupt from None
+        # Ctrl-D stops the command (exit 130) before anything is stored.
+        return self.storage.confirm('Continue? [Y/n] ', default=True)
 
     def run(self, plan):
         """Move each profile of ``plan``. Returns the exit code."""

@@ -53,6 +53,7 @@ from tests.utils.credential_daemon import (
     NO_SESSION,
     FakeCredentialDaemon,
 )
+from tests.utils.credential_daemon.real import assert_no_approval_requests
 from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
 )
@@ -402,7 +403,7 @@ class TestNewSession:
         assert bootstraps(fake)[-1]['provider']['allowed_roles'] == [
             {'account_id': '555555555555', 'role_name': 'ReadOnly'}
         ]
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
         assert 'approval' not in capsys.readouterr().out
 
 

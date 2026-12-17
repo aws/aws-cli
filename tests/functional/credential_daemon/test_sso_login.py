@@ -64,6 +64,7 @@ from tests.utils.credential_daemon import (
     NO_SESSION,
     FakeCredentialDaemon,
 )
+from tests.utils.credential_daemon.real import assert_no_approval_requests
 from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
 )
@@ -391,7 +392,7 @@ class TestLaterSignIns:
         second = bootstraps(fake)[1]['provider']
         assert 'account_id' not in second
         assert second['allowed_roles'] == ACME_PAIRS
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
         out = capsys.readouterr().out
         assert DAEMON_LINE in out
         assert ' now get' not in out

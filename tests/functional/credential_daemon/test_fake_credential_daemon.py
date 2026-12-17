@@ -40,7 +40,10 @@ from tests.utils.credential_daemon import (
     identity_credential_name,
 )
 from tests.utils.credential_daemon.__main__ import main
-from tests.utils.credential_daemon.real import real_target
+from tests.utils.credential_daemon.real import (
+    assert_no_approval_requests,
+    real_target,
+)
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 BOB = f'arn:aws:sts::{DEFAULT_ACCOUNT_ID}:assumed-role/ReadOnly/bob'
@@ -461,7 +464,7 @@ class TestStaticKeys:
             'aws-login provider'
         )
         assert fake.credential('dev').principal == DEFAULT_PRINCIPAL
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
     def test_login_on_a_credential_with_no_record_is_a_mismatch(
         self, fake, client
@@ -502,7 +505,7 @@ class TestStaticKeys:
         )
         assert seen == []
         assert fake.credential('acme').status == ACTIVE
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
         client.call(
             'credential/get',
             {
@@ -633,7 +636,7 @@ class TestStaticKeys:
         assert credential.kind == KIND_IAM_USER
         assert credential.secrets['secret_access_key'] == NEW_SECRET
         assert credential.mfa_serial == SERIAL
-        assert not fake.approval_requests()
+        assert_no_approval_requests(fake)
 
     @pytest.mark.fake_only
     def test_iam_user_bootstrap_over_a_name_needs_approval(self, fake, client):
@@ -692,7 +695,7 @@ class TestStaticKeys:
         import_keys(client)
         assert bootstrap_keys(client) == {}
         assert_keys_stored(fake, ('AKIANEWEXAMPLE123456', NEW_SECRET), 'ci')
-        assert not fake.approval_requests()
+        assert_no_approval_requests(fake)
 
     @pytest.mark.parametrize(
         'changed',
@@ -1074,7 +1077,7 @@ class TestLogout:
         fake.approve()
         assert fake.credential('ci') is None
         assert client.call('credential/list')['credentials'] == []
-        assert not fake.approval_requests()
+        assert_no_approval_requests(fake)
 
     @pytest.mark.parametrize(
         'method', ['credential/get', 'credential/logout', 'credential/remove']
@@ -1257,7 +1260,7 @@ class TestLogin:
         assert login(client)['identity']['arn'] == BOB
         assert fake.credential('dev').principal == BOB
         # Each approval is used once.
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
     def test_an_approval_is_bound_to_who_signed_in(self, fake, client):
         # An approval shown one account and role doesn't approve a re-run
@@ -1281,7 +1284,7 @@ class TestLogin:
         fake.next_principal = DEFAULT_PRINCIPAL.replace('/alice', '/alice-2')
         login(client)
         assert fake.credential('dev').principal == fake.next_principal
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
     def test_a_credential_with_no_record_needs_approval(self, fake, client):
         # Made before credsd recorded who signed in.
@@ -1335,7 +1338,7 @@ class TestLogin:
         fake.seed('dev')
         login(client)
         assert fake.credential('dev').kind == KIND_LOGIN
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
     # credsd drops the field; the fake refuses it so a CLI still sending
     # it fails here.
@@ -1374,7 +1377,7 @@ class TestLogin:
         login(client)
         rows = client.call('credential/list')['credentials']
         assert 'creator' not in rows[0]
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
     @pytest.mark.fake_only
     def test_remote_sign_in_reads_the_code(self, client):
@@ -1682,7 +1685,7 @@ class TestLoginByIdentity:
             f'login.{DEFAULT_ACCOUNT_ID}-role-Admin',
             f'login.{DEFAULT_ACCOUNT_ID}-role-ReadOnly',
         ]
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
     # Compares the fake's own credential objects.
     @pytest.mark.fake_only
@@ -1851,10 +1854,11 @@ class TestSso:
             account_id=None,
             role_name=None,
         )
-        assert fake.approval_requests() == []
-        assert fake.credential('acme').provider['account_id'] == (
-            '111111111111'
-        )
+        assert_no_approval_requests(fake)
+        if not real_target():
+            assert fake.credential('acme').provider['account_id'] == (
+                '111111111111'
+            )
 
     def test_an_explicit_null_pair_keeps_the_stored_one(self, fake, client):
         sso_login(client)
@@ -1869,10 +1873,11 @@ class TestSso:
             'credential/bootstrap',
             {'credential': 'acme', 'provider': provider},
         )
-        assert fake.approval_requests() == []
-        assert fake.credential('acme').provider['account_id'] == (
-            '111111111111'
-        )
+        assert_no_approval_requests(fake)
+        if not real_target():
+            assert fake.credential('acme').provider['account_id'] == (
+                '111111111111'
+            )
 
     def test_no_pair_over_a_stored_credential_keeps_its_pair(
         self, fake, client
@@ -1888,7 +1893,7 @@ class TestSso:
             'authorize_url',
             'authorize_url',
         ]
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
 
     def test_a_changed_setting_needs_approval(self, fake, client):
         sso_login(client)
@@ -1903,8 +1908,9 @@ class TestSso:
         sso_login(client)
         own = {'account_id': '111111111111', 'role_name': 'Admin'}
         sso_login(client, allowed_roles=[own])
-        assert fake.approval_requests() == []
-        assert fake.credential('acme').provider['allowed_roles'] == []
+        assert_no_approval_requests(fake)
+        if not real_target():
+            assert fake.credential('acme').provider['allowed_roles'] == []
 
     def test_a_pair_it_doesnt_serve_still_needs_approval(self, fake, client):
         sso_login(client)
@@ -1922,8 +1928,9 @@ class TestSso:
         other = {'account_id': '333333333333', 'role_name': 'Ops'}
         sso_login(client, allowed_roles=[other])
         sso_login(client, allowed_roles=[])
-        assert fake.approval_requests() == []
-        assert fake.credential('acme').provider['allowed_roles'] == []
+        assert_no_approval_requests(fake)
+        if not real_target():
+            assert fake.credential('acme').provider['allowed_roles'] == []
 
     @pytest.mark.fake_only
     def test_a_resolved_pair_leaves_the_allowed_list(self, fake, client):
@@ -2185,7 +2192,7 @@ class TestSso:
     ):
         sso_login(client, remote=True)
         sso_login(client)
-        assert fake.approval_requests() == []
+        assert_no_approval_requests(fake)
         if not real_target():
             provider = fake.credential('acme').provider
             assert 'remote' not in provider

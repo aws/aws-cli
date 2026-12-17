@@ -48,6 +48,14 @@ def real_target():
     return target == 'real'
 
 
+def assert_no_approval_requests(fake):
+    """No approval is pending, as far as the target shows it."""
+    # A real credential daemon's requests go to the box's approver; a
+    # pending one there fails the call itself, which the test checks.
+    if not real_target():
+        assert fake.approval_requests() == []
+
+
 def keeps_default_timeouts(fixturenames):
     """Whether a test's clients keep their own default timeouts instead of
     the scripted ones: a test about the defaults, or one that talks to a

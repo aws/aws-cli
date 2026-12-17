@@ -1041,8 +1041,17 @@ class TestNotMoved:
                 'aws_secret_access_key =\n    x = y\n',
                 'aws_access_key_id and aws_secret_access_key',
             ),
+            (
+                f'{PAIR}aws_session_token =\n    x = y\n',
+                'aws_session_token',
+            ),
+            (
+                f'{PAIR}aws_security_token =\n    x = y\n'
+                'aws_session_token = token\n',
+                'aws_security_token',
+            ),
         ],
-        ids=['key-id', 'secret', 'both'],
+        ids=['key-id', 'secret', 'both', 'session-token', 'security-token'],
     )
     def test_indented_lines_under_a_key(
         self, fake, home, capsys, section, nested
@@ -1055,6 +1064,23 @@ class TestNotMoved:
             'lines, then run this command again.'
         )
         assert_not_called(fake)
+
+    def test_indented_lines_under_a_token_the_cli_doesnt_read(
+        self, fake, home, capsys
+    ):
+        # The session reads aws_security_token first, so the indented
+        # aws_session_token isn't the profile's token.
+        write(
+            home,
+            '',
+            f'[ci]\n{PAIR}aws_security_token = token\n'
+            'aws_session_token =\n    x = y\n',
+        )
+        assert self.check(fake, home, capsys) == (
+            "Profile 'ci' has temporary keys (an ASIA key ID or a session "
+            'token); the credential daemon stores only long-term keys. '
+            'Nothing was moved.'
+        )
 
     @pytest.mark.parametrize('profile', ["it's", 'a"b', 'x\\y'])
     def test_a_section_the_cli_cant_read(self, fake, home, capsys, profile):
@@ -1837,6 +1863,23 @@ class TestAll:
         assert run.err.endswith(
             "Not moved: Profile 'bad' has indented lines under "
             "aws_access_key_id in ~/.aws/credentials [bad], so the AWS CLI "
+            "can't use its keys. Put each key on the same line as its name, "
+            'remove the indented lines, then run this command again.\n'
+        )
+        assert run.out.endswith('Moved 2 profiles.\n')
+        assert moved(home, 'ci', 'ci2', 'bad') == ['ci', 'ci2']
+
+    def test_a_nested_token_fails_only_its_profile(self, fake, home, capsys):
+        two_profiles(
+            home,
+            '[profile bad]\n',
+            f'[bad]\n{OTHER_PAIR}aws_session_token =\n    x = y\n',
+        )
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert run.err.endswith(
+            "Not moved: Profile 'bad' has indented lines under "
+            "aws_session_token in ~/.aws/credentials [bad], so the AWS CLI "
             "can't use its keys. Put each key on the same line as its name, "
             'remove the indented lines, then run this command again.\n'
         )

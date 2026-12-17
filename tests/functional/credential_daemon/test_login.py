@@ -2402,6 +2402,95 @@ class TestSignInWithoutAURL:
         assert rc == 255
 
 
+class TestSignInURLThatIsntHttps:
+    # The browser could run a file: or javascript: URL, or send the
+    # customer to an http: page.
+    @pytest.mark.parametrize(
+        'url',
+        [
+            'file:///etc/passwd',
+            'javascript:alert(1)',
+            'http://x/a',
+            'HTTP://x/a',
+            'FILE:///etc/passwd',
+            ' https://x/a',
+            'https:x/a',
+            '--new-window=x',
+        ],
+    )
+    @pytest.mark.parametrize(
+        'kind, remote',
+        [('authorize_url', False), ('authorize_code', True)],
+    )
+    def test_is_refused_before_anything_is_shown(
+        self, capsys, kind, remote, url
+    ):
+        open_browser = mock.Mock()
+        read_input = mock.Mock()
+        handler = CredentialDaemonSignInHandler(
+            remote=remote, open_browser=open_browser, read_input=read_input
+        )
+        with pytest.raises(CredentialDaemonProtocolError) as e:
+            handler({'type': kind, 'url': url})
+        assert str(e.value) == (
+            "The credential daemon sent a sign-in URL that isn't https, so "
+            "it wasn't opened."
+        )
+        assert not open_browser.called
+        assert not read_input.called
+        out = capsys.readouterr()
+        assert out.out == ''
+        assert out.err == ''
+
+    def test_exits_255(self):
+        handler = CredentialDaemonSignInHandler(
+            remote=False, open_browser=mock.Mock()
+        )
+        with pytest.raises(CredentialDaemonProtocolError) as e:
+            handler({'type': 'authorize_url', 'url': 'http://x/a'})
+        rc = construct_cli_error_handlers_chain().handle_exception(
+            e.value, stdout=io.StringIO(), stderr=io.StringIO()
+        )
+        assert rc == 255
+
+    @pytest.mark.parametrize('url', ['https://x/a', 'HTTPS://x/a'])
+    def test_https_is_opened(self, url):
+        open_browser = mock.Mock()
+        CredentialDaemonSignInHandler(remote=False, open_browser=open_browser)(
+            {'type': 'authorize_url', 'url': url}
+        )
+        open_browser.assert_called_once_with(url)
+
+    def test_https_is_printed_with_remote(self, capsys):
+        handler = CredentialDaemonSignInHandler(
+            remote=True, read_input=mock.Mock(return_value='abc')
+        )
+        handler({'type': 'authorize_code', 'url': 'https://x/a'})
+        assert 'https://x/a' in capsys.readouterr().out
+
+    # Manual: the fake waits for the browser, as the credential daemon does.
+    @pytest.mark.parametrize(
+        'fake',
+        [{'signin': 'manual', 'auth_timeout': 5, 'signin_url_scheme': 'http'}],
+        indirect=True,
+    )
+    @pytest.mark.parametrize('args', [[], ['--remote']])
+    def test_nothing_is_saved(self, fake, aws_dir, browser, capsys, args):
+        read_input = mock.Mock()
+        with pytest.raises(CredentialDaemonProtocolError, match="isn't https"):
+            login(
+                fake,
+                args=args,
+                storage_answer=True,
+                read_input=read_input,
+            )
+        assert not browser.called
+        assert not read_input.called
+        assert 'http://' not in capsys.readouterr().out
+        assert fake.credential(ALICE) is None
+        assert 'credential_daemon' not in read_config(aws_dir)
+
+
 def _identity(arn):
     # credsd's identity object.
     return {

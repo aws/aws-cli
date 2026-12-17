@@ -19,6 +19,7 @@ from botocore.exceptions import (
 
 from awscli.customizations.credential_daemon.messages import (
     cli_advice_added,
+    required_progress_text,
 )
 from awscli.customizations.credential_daemon.model import (
     CredentialRow,
@@ -191,3 +192,20 @@ class CredentialDaemonClient(_BaseCredentialDaemonClient):
 def command_client():
     """A client for one command run, pinned to the socket its first call finds."""
     return CredentialDaemonClient(pin_socket=True)
+
+
+def checked_https_url(url):
+    """``url`` if it's https, else the sign-in fails."""
+    if not url.lower().startswith('https://'):
+        raise CredentialDaemonProtocolError(
+            error_msg=(
+                "The credential daemon sent a sign-in URL that isn't https, "
+                'so it wasn\'t opened.'
+            )
+        )
+    return url
+
+
+def required_https_url(progress, key, error_msg):
+    """``required_progress_text``, checked with ``checked_https_url``."""
+    return checked_https_url(required_progress_text(progress, key, error_msg))

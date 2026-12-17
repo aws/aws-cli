@@ -674,7 +674,7 @@ def _revision_response(state, state_reason='ok'):
             'codeConfig': {
                 's3Object': {'bucket': 'test-bucket', 'key': 'test-key'},
             },
-            'runtimeConfig': {'runtime': 'nodejs24.x'},
+            'runtimeConfig': {'runtime': 'nodejs26.x'},
         },
         'serviceConfig': {
             'executionRoleArn': (

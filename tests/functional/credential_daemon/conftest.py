@@ -149,6 +149,20 @@ def home_aws_dir(tmp_path, monkeypatch):
 
 
 @pytest.fixture
+def home_0600(home_aws_dir):
+    """home_aws_dir, with a credentials file others can't read, so there's
+    no permissions warning."""
+    (home_aws_dir / 'credentials').chmod(0o600)
+    return home_aws_dir
+
+
+@pytest.fixture
+def no_metadata(monkeypatch):
+    """No calls to the EC2 instance metadata service."""
+    monkeypatch.setenv('AWS_EC2_METADATA_DISABLED', 'true')
+
+
+@pytest.fixture
 def daemon_env(fake, monkeypatch):
     """Point AWS_CREDENTIAL_DAEMON_SOCKET at the fake."""
     monkeypatch.setenv('AWS_CREDENTIAL_DAEMON_SOCKET', fake.socket_path)

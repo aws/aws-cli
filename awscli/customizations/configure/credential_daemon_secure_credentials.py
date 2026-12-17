@@ -374,7 +374,7 @@ class KeysSecureCredentials(TypedKeys):
         try:
             applied = apply.store_then_set(
                 store,
-                self._writer,
+                self.writer,
                 row.facts,
                 action,
                 row.typed,
@@ -394,7 +394,7 @@ class KeysSecureCredentials(TypedKeys):
             )
             + '\n'
         )
-        return self._remove_old_keys(
+        return self.remove_old_keys(
             row.facts,
             dataclasses.replace(action, removals=row.move.removals),
         )
@@ -472,15 +472,15 @@ class KeysSecureCredentials(TypedKeys):
             or now.daemon_setting.name == row.move.action.name
         )
 
-    def _removal_failed(self, facts, delete, error):
+    def removal_failed(self, facts, delete, error):
         if isinstance(error, OSError):
             self._unwritable.add(facts.files[delete.file])
-        return super()._removal_failed(facts, delete, error)
+        return super().removal_failed(facts, delete, error)
 
-    def _why_keep(self, facts, action, delete):
+    def why_keep(self, facts, action, delete):
         # Keys' own re-read before the removal, with its reason worded
         # for this command: a pair edited since the plan stays.
-        why = super()._why_keep(facts, action, delete)
+        why = super().why_keep(facts, action, delete)
         if why == KEYS_CHANGED_REASON:
             return SECURE_KEYS_CHANGED_REASON
         return why

@@ -122,6 +122,11 @@ class TypedKeys(CredentialDaemonCommandSupport):
         self._storage = storage or CredentialStorage(session)
         self._writer = writer or ConfigFileWriter()
 
+    @property
+    def writer(self):
+        """The ConfigFileWriter every config and credentials write uses."""
+        return self._writer
+
     def save(self, profile_name, typed, region):
         """Decide where the typed keys go before any file is written; None means files as before."""
         profile_name = profile_or_default(profile_name)
@@ -258,7 +263,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
     def _after_store(self, facts, action, line):
         uni_print(f'{line}\n')
         if isinstance(action, Store):
-            return self._remove_old_keys(facts, action)
+            return self.remove_old_keys(facts, action)
         if action.users:
             _print_note((KeysNote.SHARED_WITH, (action.name, action.users)))
         for keep in action.removals.keeps:
@@ -348,7 +353,8 @@ class TypedKeys(CredentialDaemonCommandSupport):
             daemon_setting.name is not None or daemon_setting.error is not None
         )
 
-    def _remove_old_keys(self, facts, action):
+    def remove_old_keys(self, facts, action):
+        """Remove the plaintext keys as ``action.removals`` plans; returns the exit code."""
         rc = 0
         if action.removals.delete is not None:
             rc = self._remove(facts, action, action.removals.delete)
@@ -358,7 +364,7 @@ class TypedKeys(CredentialDaemonCommandSupport):
 
     def _remove(self, facts, action, delete):
         where = keys_where(facts.files[delete.file], delete.section)
-        kept = self._why_keep(facts, action, delete)
+        kept = self.why_keep(facts, action, delete)
         if kept is not None:
             _print_error(keys_kept_error(where, kept))
             return 1
@@ -369,17 +375,19 @@ class TypedKeys(CredentialDaemonCommandSupport):
             OSError,
             UnicodeDecodeError,
         ) as e:
-            return self._removal_failed(facts, delete, e)
+            return self.removal_failed(facts, delete, e)
         for note in (delete.note, *delete.also):
             uni_print(f'{keys_note(*note)}\n')
         return 0
 
-    def _removal_failed(self, facts, delete, error):
+    def removal_failed(self, facts, delete, error):
+        """Hook: print why ``delete`` failed and return the exit code; subclasses may extend it."""
         where = keys_where(facts.files[delete.file], delete.section)
         _print_error(keys_not_removed_error(where, _not_removed(error)))
         return 1
 
-    def _why_keep(self, facts, action, delete):
+    def why_keep(self, facts, action, delete):
+        """Hook: the reason to keep the keys ``delete`` names, or None; subclasses may reword it."""
         # Read the files again: the daemon setting must be where the session
         # reads it, and the keys to remove must be the ones the question named.
         try:

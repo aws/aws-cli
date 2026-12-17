@@ -21,6 +21,7 @@ from awscli.customizations.agenttoolkit.agents import (
     UNIVERSAL_ROW_ID,
     AgentConfig,
     DetectedAgent,
+    MCPConfigError,
     McpConfigureAction,
     aws_mcp_proxy_args,
     get_detected_agents,
@@ -272,6 +273,21 @@ def test_configure_mcp_new_file(tmp_path):
     assert (
         'mcp-proxy-for-aws-cli@latest' in data['mcpServers']['aws-mcp']['args']
     )
+
+
+def test_configure_mcp_unreadable_config_raises_with_path(tmp_path):
+    # Gemini CLI's settings.json may contain comments, so a config file
+    # that is not plain JSON must not abort the whole command.
+    (tmp_path / '.test-agent').mkdir()
+    agent = make_config(tmp_path, mcp_config_path='mcp.json').detect()
+    mcp_path = tmp_path / '.test-agent' / 'mcp.json'
+    mcp_path.write_text('{\n  // theme for the terminal UI\n}\n')
+    with pytest.raises(MCPConfigError) as excinfo:
+        agent.configure_mcp_server()
+    assert excinfo.value.path == str(mcp_path)
+    assert 'Expecting property name' in excinfo.value.reason
+    # The file is left as it is.
+    assert '//' in mcp_path.read_text()
 
 
 def test_configure_mcp_already_configured(tmp_path):

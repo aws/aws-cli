@@ -40,6 +40,19 @@ class McpConfigureAction(enum.Enum):
     SKIPPED = 'skipped'
 
 
+class MCPConfigError(Exception):
+    """An agent's MCP config file could not be read or parsed.
+
+    ``path`` is the config file that could not be read and ``reason`` the
+    message of the underlying error.
+    """
+
+    def __init__(self, path, reason):
+        self.path = path
+        self.reason = reason
+        super().__init__(f'{path}: {reason}')
+
+
 # Regions the AWS MCP Server is available in. The server is not modeled as
 # a regular service, so this list is maintained by hand. See
 # https://docs.aws.amazon.com/agent-toolkit/latest/userguide/getting-started-aws-mcp-server.html
@@ -316,8 +329,14 @@ class DetectedAgent:
     def _read_mcp_config(path):
         if not os.path.exists(path):
             return {}
-        with open(path, encoding='utf-8') as f:
-            return json.load(f)
+        try:
+            with open(path, encoding='utf-8') as f:
+                return json.load(f)
+        except (OSError, ValueError) as e:
+            # Agent config files are not all plain JSON; Gemini CLI's
+            # settings.json, for instance, may contain comments. One config
+            # that cannot be read here should not abort the whole command.
+            raise MCPConfigError(path, str(e)) from e
 
     @staticmethod
     def _write_mcp_config(path, config):

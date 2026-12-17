@@ -60,7 +60,7 @@ class Choice:
         return self.decision.context.kind
 
 
-def _in_a_terminal():
+def in_a_terminal():
     """Whether the question is written to a terminal and read from one."""
     return is_stdin_a_tty() and is_a_tty()
 
@@ -73,7 +73,7 @@ class CredentialStorage:
         session,
         credential_daemon_client=None,
         environ=None,
-        is_tty=_in_a_terminal,
+        is_tty=in_a_terminal,
         ask=yes_no_choice,
     ):
         self._session = session

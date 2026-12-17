@@ -118,7 +118,7 @@ def scripted_daemon(path, *replies, hang_up=False, received=None):
     """A daemon that answers each request with the next reply, then hangs
     up. With ``hang_up``, it hangs up right after the last reply, without
     waiting for another request. Each line it reads is added to the
-    ``received`` list, if given."""
+    ``received`` list, if given. Returns the daemon's thread."""
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     server.bind(path)
     server.listen(1)
@@ -140,7 +140,9 @@ def scripted_daemon(path, *replies, hang_up=False, received=None):
                     received.append(line)
         server.close()
 
-    threading.Thread(target=run, daemon=True).start()
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    return thread
 
 
 LIST = b'{"jsonrpc":"2.0","id":1,"result":{"credentials":[]}}\n'
@@ -581,7 +583,7 @@ class TestConnecting:
             }
         )
         received = []
-        scripted_daemon(path, PROGRESS + timed_out, received=received)
+        daemon = scripted_daemon(path, PROGRESS + timed_out, received=received)
         client = CredentialDaemonClient(socket_path=path, timeout=1)
 
         def answer(progress):
@@ -599,8 +601,9 @@ class TestConnecting:
         )
         assert isinstance(error, CredentialDaemonError)
         assert error.code == 'AUTH_TIMEOUT'
-        # Give the daemon's reader time to see a late answer, if one was sent.
-        time.sleep(0.2)
+        # The client closed the connection, so the daemon's reader is done.
+        daemon.join(SCRIPTED_CALL_TIMEOUT)
+        assert not daemon.is_alive()
         assert len(received) == 1
 
     @skip_if_windows('The link is for Linux and macOS.')

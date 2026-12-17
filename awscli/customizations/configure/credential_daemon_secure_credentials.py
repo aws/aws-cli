@@ -590,6 +590,7 @@ _ERROR_CODES = {
     Outcome.SPLIT_PAIR: SecureErrorCode.SPLIT_PAIR,
     Outcome.HALF_PAIR: SecureErrorCode.HALF_PAIR,
     Outcome.EMPTY_KEY: SecureErrorCode.EMPTY_KEY,
+    Outcome.NOT_ONE_VALUE: SecureErrorCode.NOT_ONE_VALUE,
     Outcome.SECTION_UNREADABLE: SecureErrorCode.SECTION_UNREADABLE,
     Outcome.FILE_STORAGE: SecureErrorCode.FILE_STORAGE,
     Outcome.POINTS_AT_NOTHING: SecureErrorCode.POINTS_AT_NOTHING,

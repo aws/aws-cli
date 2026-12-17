@@ -335,6 +335,7 @@ NEEDS_FIXING = [
     Outcome.SPLIT_PAIR,
     Outcome.HALF_PAIR,
     Outcome.EMPTY_KEY,
+    Outcome.NOT_ONE_VALUE,
     Outcome.SECTION_UNREADABLE,
     Outcome.REFUSED,
     Outcome.POINTS_AT_NOTHING,

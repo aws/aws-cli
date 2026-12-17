@@ -2474,6 +2474,19 @@ class TestIdentityRecordedByCredentialDaemon:
         assert read_config(aws_dir) == config
         assert fake.credential('work').principal == recorded
 
+    def test_a_held_replace_strips_control_characters_from_the_profile(
+        self, fake, aws_dir, browser
+    ):
+        fake.seed('work', principal=None)
+        profile = 'd\x1b[31mev'
+        write_config(
+            aws_dir, f'[profile {profile}]\ncredential_daemon = work\n'
+        )
+        with pytest.raises(ConfigurationError) as e:
+            login(fake, profile=profile, replace=True)
+        assert '\x1b' not in str(e.value)
+        assert str(e.value).endswith("Profile 'd[31mev' wasn't changed.")
+
     def test_an_approved_re_run_signs_in(self, fake, aws_dir, browser):
         fake.seed('work', principal=None)
         write_config(aws_dir, '[profile dev]\ncredential_daemon = work\n')

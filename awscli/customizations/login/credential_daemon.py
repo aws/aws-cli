@@ -704,13 +704,12 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
         handler = CredentialDaemonSignInHandler(
             remote=provider.get('remote', False),
         )
+        unchanged = (
+            f"Profile '{strip_control_characters(profile_name)}' wasn't "
+            'changed.'
+        )
         try:
-            return self.bootstrap(
-                provider,
-                handler,
-                f"Profile '{profile_name}' wasn't changed.",
-                **naming,
-            )
+            return self.bootstrap(provider, handler, unchanged, **naming)
         except CredentialDaemonProviderRefusedError as e:
             # Every aws login refusal the CLI can cause is about the region,
             # and the credential daemon saves nothing, so name the region.
@@ -718,9 +717,7 @@ class DaemonSignIn(CredentialDaemonCommandSupport, SignInBackend):
             raise type(e)(
                 advice=(
                     "AWS refused the sign-in. Check the AWS Region "
-                    f"'{region}' and run this command again. Profile "
-                    f"'{strip_control_characters(profile_name)}' wasn't "
-                    'changed.'
+                    f"'{region}' and run this command again. {unchanged}"
                 ),
                 code=e.code,
                 data=e.data,

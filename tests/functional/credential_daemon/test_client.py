@@ -82,6 +82,9 @@ BOB = f'arn:aws:sts::{DEFAULT_ACCOUNT_ID}:assumed-role/ReadOnly/bob'
 ACCESS_KEY = 'AKIAIOSFODNN7EXAMPLE'
 SECRET_KEY = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
 REGION = 'us-west-2'
+# Late-answer tests give the call this deadline and answer after it.
+TEST_DEADLINE = 0.3
+PAST_TEST_DEADLINE = TEST_DEADLINE + 0.05
 
 
 @pytest.fixture
@@ -587,7 +590,7 @@ class TestConnecting:
         client = CredentialDaemonClient(socket_path=path, timeout=1)
 
         def answer(progress):
-            time.sleep(0.35)
+            time.sleep(PAST_TEST_DEADLINE)
             return {'selection': 'x'}
 
         error, _ = finishes_within(
@@ -596,7 +599,7 @@ class TestConnecting:
                 'credential/bootstrap',
                 {'name': 'dev'},
                 on_progress=answer,
-                timeout=0.3,
+                timeout=TEST_DEADLINE,
             ),
         )
         assert isinstance(error, CredentialDaemonError)
@@ -1985,10 +1988,10 @@ class TestBootstrap:
 
         def slow_paste(progress):
             if progress['type'] == 'authorize_code':
-                # Paste only after AUTH_TIMEOUT was sent and the 0.3s
-                # deadline has passed (0.35s from the step always is).
+                # Paste only after AUTH_TIMEOUT was sent and the deadline
+                # has passed.
                 assert gave_up.wait(SCRIPTED_CALL_TIMEOUT)
-                time.sleep(0.35)
+                time.sleep(PAST_TEST_DEADLINE)
                 return {'selection': 'abc123'}
 
         with (
@@ -2001,7 +2004,7 @@ class TestBootstrap:
             with mock.patch(
                 'awscli.customizations.credential_daemon.client.'
                 'SIGN_IN_TIMEOUT',
-                0.3,
+                TEST_DEADLINE,
             ):
                 with pytest.raises(CredentialDaemonError) as e:
                     client.bootstrap(

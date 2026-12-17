@@ -439,6 +439,7 @@ class TestConnect(unittest.TestCase):
             'service': None,
             'aws_signin': True,
             'branch_arn': _ARN,
+            'branch_name': None,
         }
         for k, v in {**defaults, **kwargs}.items():
             setattr(args, k, v)

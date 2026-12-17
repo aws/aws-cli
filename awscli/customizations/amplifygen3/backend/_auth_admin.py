@@ -128,6 +128,8 @@ def resolve_backend(api, parsed_args):
         label = arn
     else:
         label = f"environment '{env_name}' of app '{resolved_app}'"
+        if getattr(parsed_args, 'branch_name', None) is not None:
+            label = f"branch '{branch_name}' of {label}"
     if not url:
         raise AmplifyResourceNotFoundError(
             f'The branch of {label} has no backend URL yet: its backend is '

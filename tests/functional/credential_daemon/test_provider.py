@@ -2908,6 +2908,22 @@ class TestCommands(BaseAWSCommandParamsTest):
         )
         self.assertNotIn('try again', stderr.lower())
 
+    def test_export_credentials_with_refused_keys(self):
+        # Not a sign-in-again error, so export-credentials' usual 253.
+        self.fake.seed('dev', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        self.fake.credential('dev').secrets['access_key_id'] = (
+            UNRECOGNIZED_KEY_PREFIX + 'EXAMPLE'
+        )
+        _, stderr, _ = self.run_cmd(
+            'configure export-credentials --profile dev', expected_rc=253
+        )
+        self.assertIn(
+            "AWS refused the access keys for profile 'dev'. Check the access "
+            'key ID and secret access key. Run aws configure --profile dev '
+            'to enter its keys again.',
+            stderr,
+        )
+
     def test_login_with_a_refused_region(self):
         # A refused sign-in exits 255, as any other failed sign-in, and
         # writes nothing.

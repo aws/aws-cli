@@ -793,7 +793,7 @@ class LinuxInstall:
         if problem is not None and self._earlier_install_kept():
             # A rollback would uninstall the working install. tmp stays:
             # systemd's drop-in view is stale until a reload.
-            report = self._earlier_install_report(tmp)
+            report = self._earlier_install_report(tmp, problem)
             self._kept_temp_dir_reported = True
         elif problem is not None:
             report = self._roll_back_linux(credential_daemon, problem, tmp)
@@ -834,18 +834,16 @@ class LinuxInstall:
             allow_reload_pending=True
         )
 
-    def _earlier_install_report(self, tmp=None):
+    def _earlier_install_report(self, tmp=None, problem=None):
         """What a failed reinstall left; with ``tmp``, how to check it."""
         lines = [
             f'The earlier install of {CREDENTIAL_DAEMON_PRODUCT} is still '
             f'there: its service runs /{_LINUX_STAGED_CREDENTIAL_DAEMON}.\n'
         ]
         if tmp is not None:
-            service = os.path.join(self.host.root, _LINUX_UNITS[0])
             lines.extend(
                 [
-                    f'systemd hasn\'t loaded the current {service}. Kept on '
-                    f'this machine: {tmp}\n',
+                    f'{problem}. Kept on this machine: {tmp}\n',
                     'Reload systemd and check that the service runs nothing '
                     'from that folder:\n',
                     '  sudo systemctl daemon-reload\n',

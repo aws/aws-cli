@@ -1081,6 +1081,8 @@ class TestLogout:
 class TestLogin:
     def test_local_sign_in(self, client):
         result = login(client)
+        # The idToken's sub; its value is Sign-In's, so only its type.
+        assert isinstance(result['identity'].pop('sub'), str)
         # credsd's shape: the name and who signed in, no expiry.
         assert result == {
             'credential': 'dev',

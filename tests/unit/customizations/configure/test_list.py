@@ -165,7 +165,7 @@ class TestTypeColumn(unittest.TestCase):
             'region': ('region', 'AWS_DEFAULT_REGION'),
             'profile': (None, ['AWS_PROFILE']),
         }
-        session.full_config = {'profiles': {'dev': profile_config or {}}}
+        session.config = profile_config or {}
         return session
 
     def render(self, method, profile_config=None):
@@ -249,7 +249,7 @@ class TestTypeColumn(unittest.TestCase):
     def test_the_default_profile_lines_up_too(self):
         session = self.session('credential-daemon')
         session.profile = None
-        session.full_config = {'profiles': {'default': self.DAEMON_PROFILE}}
+        session.config = self.DAEMON_PROFILE
         stream = StringIO()
         ConfigureListCommand(session, stream)(args=[], parsed_globals=None)
         assert stream.getvalue().startswith(
@@ -261,13 +261,8 @@ class TestTypeColumn(unittest.TestCase):
         error = ConfigParseError(path='/config/location')
 
         class UnreadableConfig(FakeSession):
-            @property
-            def full_config(self):
+            def get_scoped_config(self):
                 raise error
-
-            @full_config.setter
-            def full_config(self, value):
-                pass
 
         session = UnreadableConfig(
             all_variables={'config_file': '/config/location'}, profile='dev'

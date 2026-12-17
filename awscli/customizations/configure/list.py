@@ -96,11 +96,9 @@ class ConfigureListCommand(BasicCommand):
         # the usual width here; the lookups below then fail with its error,
         # after the header, as before.
         try:
-            profile_name = self._session.profile
-            profiles = self._session.full_config.get('profiles', {})
+            profile = self._session.get_scoped_config()
         except BotoCoreError:
             return TYPE_WIDTH
-        profile = profiles.get(profile_name or 'default', {})
         if CREDENTIAL_DAEMON_KEY in profile:
             return len(CredentialDaemonProvider.METHOD)
         return TYPE_WIDTH

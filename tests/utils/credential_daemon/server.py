@@ -457,7 +457,7 @@ class FakeCredentialDaemon(StoreMixin, SignInMixin, ListingMixin, FaultsMixin):
         self._sso_renewal_failure = None
         self._listing_failures = {}
         self.next_principal = DEFAULT_PRINCIPAL
-        # The home region the next aws login sign-in's identity names, or
+        # The home region the next aws login sign-in's result names, or
         # None for none.
         self.next_home_region = None
         self.iam_user_principal = DEFAULT_IAM_USER_PRINCIPAL

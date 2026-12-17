@@ -378,10 +378,7 @@ class SignInMixin:
                 {'region': region},
                 params,
             )
-        return {
-            'credential': name,
-            'identity': self._login_identity(principal),
-        }
+        return self._login_result(name, principal)
 
     def _bootstrap_login_by_identity(self, params, provider, interaction):
         if 'credential' in params:
@@ -410,10 +407,7 @@ class SignInMixin:
                 {'region': region},
                 params,
             )
-        return {
-            'credential': name,
-            'identity': self._login_identity(principal),
-        }
+        return self._login_result(name, principal)
 
     def _commit_login(self, name, region, principal, params, approved):
         """Decide, after the sign-in, whether it may replace what ``name``
@@ -665,15 +659,15 @@ class SignInMixin:
                 if not waiting:
                     self._signins.pop(name, None)
 
-    def _login_identity(self, principal):
-        """The ``identity`` an aws login sign-in returns, with the home
-        region when there is one."""
-        identity = identity_record(principal)
+    def _login_result(self, name, principal):
+        """What an aws login sign-in's ``credential/bootstrap`` returns, with
+        the home region when there is one."""
+        result = {'credential': name, 'identity': identity_record(principal)}
         with self._lock:
             home_region = self.next_home_region
         if home_region is not None:
-            identity[LOGIN_HOME_REGION] = home_region
-        return identity
+            result[LOGIN_HOME_REGION] = home_region
+        return result
 
     def _identity(self):
         if self._backing is not None:

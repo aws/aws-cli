@@ -4191,6 +4191,7 @@ class TestRegionThroughTheDaemon:
         answer='eu-west-1',
         parsed_globals=GLOBALS,
         use_home_region=None,
+        **kwargs,
     ):
         with (
             mock.patch(LOGIN_TTY, return_value=tty),
@@ -4210,6 +4211,7 @@ class TestRegionThroughTheDaemon:
                 storage_answer=True,
                 parsed_globals=parsed_globals,
                 return_rc=True,
+                **kwargs,
             )
         return prompt, rc
 
@@ -4300,8 +4302,14 @@ class TestRegionThroughTheDaemon:
     def test_a_home_region_that_is_not_a_region_name_is_ignored(
         self, fake, aws_dir, home_region
     ):
-        fake.next_home_region = home_region
-        prompt, rc = self.sign_in(fake, tty=True)
+        # Values credsd's schema refuses, so the reply is altered here.
+        class BadHomeRegion(CredentialDaemonClient):
+            def bootstrap(self, *args, **kwargs):
+                result = super().bootstrap(*args, **kwargs)
+                result['home_region'] = home_region
+                return result
+
+        prompt, rc = self.sign_in(fake, tty=True, client_class=BadHomeRegion)
         assert not rc
         # The prompt offers the sign-in's region, as with no home region.
         assert prompt.return_value.get_value.call_args[0][0] == 'us-west-2'
@@ -4316,6 +4324,18 @@ class TestRegionThroughTheDaemon:
         prompt, rc = self.sign_in(fake, tty=True)
         assert not rc
         assert prompt.return_value.get_value.call_args[0][0] == home_region
+
+    def test_a_home_region_in_the_identity_is_not_offered(self, fake, aws_dir):
+        # credsd sends home_region next to identity, not inside it.
+        class InIdentity(CredentialDaemonClient):
+            def bootstrap(self, *args, **kwargs):
+                result = super().bootstrap(*args, **kwargs)
+                result['identity']['home_region'] = 'us-east-2'
+                return result
+
+        prompt, rc = self.sign_in(fake, tty=True, client_class=InIdentity)
+        assert not rc
+        assert prompt.return_value.get_value.call_args[0][0] == 'us-west-2'
 
     def test_no_region_anywhere_saves_the_one_picked(self, fake, aws_dir):
         # The "No AWS region has been configured" prompt before the sign-in

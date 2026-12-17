@@ -108,8 +108,8 @@ LOG = logging.getLogger(__name__)
 
 _SESSION_SUBJECT = "this profile's session"
 
-# The sign-in identity's home region field: a working name until the
-# credential daemon defines one.
+# The aws login credential/bootstrap result field for the account's home
+# region.
 HOME_REGION_FIELD = 'home_region'
 
 # What a signup says when it created an account but stopped before the
@@ -221,10 +221,9 @@ def result_principal(result):
 def result_home_region(result):
     """The account's home region an aws login ``credential/bootstrap``
     result names, or None."""
-    identity = result.get('identity') if isinstance(result, dict) else None
-    if not isinstance(identity, dict):
+    if not isinstance(result, dict):
         return None
-    home_region = identity.get(HOME_REGION_FIELD)
+    home_region = result.get(HOME_REGION_FIELD)
     return home_region if _is_region_name(home_region) else None
 
 

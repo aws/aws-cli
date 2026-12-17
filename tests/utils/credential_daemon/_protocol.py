@@ -61,8 +61,8 @@ ALREADY_EXISTS = 'a credential with this name already exists'
 # The credential daemon's source of each credential the CLI uses. The fake
 # keeps it as Credential.kind, and list rows carry it as source.
 KIND_LOGIN = 'aws_login'
-# The aws login identity field for the account's home region (a working
-# name: the credential daemon doesn't return one yet).
+# The aws login credential/bootstrap result field for the account's home
+# region.
 LOGIN_HOME_REGION = 'home_region'
 # The aws login provider field for the OIDC prompt, and the values it
 # takes: "create" opens account creation (aws signup).

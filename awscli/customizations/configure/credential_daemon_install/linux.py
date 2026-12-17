@@ -943,12 +943,14 @@ class LinuxInstall:
             lines.extend(
                 [
                     f'{problem}. Kept on this machine: {tmp}\n',
-                    'Reload systemd and check that the service runs nothing '
-                    'from that folder:\n',
-                    '  sudo systemctl daemon-reload\n',
-                    # Match tmp's name alone, as _runs_from does.
-                    f'  systemctl show {_LINUX_SERVICE} | grep -F '
-                    f'{shlex.quote(os.path.basename(tmp))}\n',
+                    'Reload systemd and check that it loaded the service and '
+                    'the service runs nothing from that folder:\n',
+                    # A failed or stale reload prints something too. Match
+                    # tmp's name alone, as _runs_from does.
+                    '  sudo systemctl daemon-reload && '
+                    f'systemctl show {_LINUX_SERVICE} | grep -F '
+                    '-e NeedDaemonReload=yes '
+                    f'-e {shlex.quote(os.path.basename(tmp))}\n',
                     'If that prints nothing, remove the folder:\n',
                     f'  sudo rm -r {shlex.quote(tmp)}\n',
                     'Otherwise, remove the service that runs from it:\n',

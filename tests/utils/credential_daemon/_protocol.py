@@ -41,7 +41,7 @@ AWS_LOGIN_MIN_CALLBACK_PORT = 1024
 # Access key IDs the fake's STS doesn't recognize: credential/get refuses
 # them with PROVIDER_REFUSED and STS's message.
 UNRECOGNIZED_KEY_PREFIX = 'AKIAINVALID'
-# The credential daemon's text for STS's error (iam_user.rs, error.rs).
+# credsd's text for STS's refusal of an MFA code (iam_user.rs, error.rs).
 WRONG_MFA_CODE_MESSAGE = (
     'provider error: MultiFactorAuthentication failed with invalid MFA one '
     'time pass code.'

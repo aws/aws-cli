@@ -40,6 +40,7 @@ from tests.utils.credential_daemon import (
     identity_credential_name,
 )
 from tests.utils.credential_daemon.__main__ import main
+from tests.utils.credential_daemon.real import real_target
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 BOB = f'arn:aws:sts::{DEFAULT_ACCOUNT_ID}:assumed-role/ReadOnly/bob'
@@ -2134,6 +2135,8 @@ class TestSso:
         assert e.value.code == -32602
         assert client.notifications == []
 
+    # Only the fake shows the stored provider settings.
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('remote', [False, True])
     def test_a_null_callback_port_is_left_out(self, fake, client, remote):
         provider = {
@@ -2182,13 +2185,16 @@ class TestSso:
         sso_login(client, remote=True)
         sso_login(client)
         assert fake.approval_requests() == []
-        provider = fake.credential('acme').provider
-        assert 'remote' not in provider
-        assert 'callback_port' not in provider
+        if not real_target():
+            provider = fake.credential('acme').provider
+            assert 'remote' not in provider
+            assert 'callback_port' not in provider
         client.call('credential/logout', {'credential': 'acme'})
         _, [notification] = sso_relogin(client)
         assert notification['type'] == 'authorize_url'
 
+    # Storing both settings needs the fake's provider edit.
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('status', ['active', 'no_session'])
     def test_login_over_both_stored_flow_settings_is_a_config_error(
         self, fake, client, status

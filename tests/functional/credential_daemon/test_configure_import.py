@@ -38,6 +38,7 @@ from tests.functional.credential_daemon.keys_helpers import (
     stored_keys,
 )
 from tests.utils.credential_daemon import KIND_IAM_USER, KIND_LOGIN
+from tests.utils.credential_daemon.real import real_target
 from tests.utils.credential_daemon.skips import skip_if_root
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
@@ -947,7 +948,8 @@ class TestMoveBackChecks:
         run = import_csv(fake, capsys, 'dev', 'ci')
         assert run.rc == 1
         assert fake.credential('keys.dev') is not None
-        assert 'credential/remove' not in [m for m, _ in fake.calls]
+        if not real_target():
+            assert 'credential/remove' not in [m for m, _ in fake.calls]
         assert "profile 'dev' still uses it" in run.err
 
     def test_the_default_profiles_own_section_loses_the_daemon_setting(

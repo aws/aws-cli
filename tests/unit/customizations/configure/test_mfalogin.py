@@ -480,6 +480,50 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
             mock_input.assert_called_with('AWS Access Key ID: ')
             self.assertEqual(result, 'test-value')
 
+    def test_secret_values_are_read_without_echo(self):
+        prompter = InteractiveMFAPrompter()
+        for config_name, prompt_text in (
+            ('aws_secret_access_key', 'AWS Secret Access Key'),
+            ('mfa_token', 'MFA token code'),
+        ):
+            with mock.patch(
+                'awscli.customizations.configure.mfalogin.compat_input'
+            ) as mock_input, mock.patch(
+                'awscli.customizations.configure.mfalogin.getpass.getpass'
+            ) as mock_getpass:
+                mock_getpass.return_value = 'secret'
+                result = prompter.get_credential_value(
+                    'None', config_name, prompt_text
+                )
+                mock_getpass.assert_called_once_with(f'{prompt_text}: ')
+                mock_input.assert_not_called()
+                self.assertEqual(result, 'secret')
+
+    def test_empty_secret_value_returns_none(self):
+        prompter = InteractiveMFAPrompter()
+        with mock.patch(
+            'awscli.customizations.configure.mfalogin.getpass.getpass',
+            return_value='',
+        ):
+            self.assertIsNone(
+                prompter.get_credential_value(
+                    'None', 'aws_secret_access_key', 'AWS Secret Access Key'
+                )
+            )
+
+    def test_non_secret_values_are_echoed(self):
+        prompter = InteractiveMFAPrompter()
+        for config_name in ('aws_access_key_id', 'mfa_serial'):
+            with mock.patch(
+                'awscli.customizations.configure.mfalogin.compat_input',
+                return_value='value',
+            ) as mock_input, mock.patch(
+                'awscli.customizations.configure.mfalogin.getpass.getpass'
+            ) as mock_getpass:
+                prompter.get_credential_value('None', config_name, 'Prompt')
+                mock_input.assert_called_once_with('Prompt: ')
+                mock_getpass.assert_not_called()
+
     def test_handle_missing_default_profile_sts_error(self):
         """Test STS error handling in missing default profile scenario."""
         self.prompter.get_credential_value.side_effect = [

@@ -73,7 +73,11 @@ class _BranchTarget(UserTarget):
     def describe(self, parsed_args):
         if parsed_args.branch_arn:
             return parsed_args.branch_arn
-        return f"environment '{resolve_target_env(parsed_args)}'"
+        environment = resolve_target_env(parsed_args)
+        branch_name = getattr(parsed_args, 'branch_name', None)
+        if branch_name is not None:
+            return f"branch '{branch_name.strip()}' of environment '{environment}'"
+        return f"environment '{environment}'"
 
     def connect(self, command, parsed_args, parsed_globals):
         validate_aws_credentials(command._session)

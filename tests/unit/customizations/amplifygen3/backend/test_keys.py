@@ -90,6 +90,7 @@ def _key_args(**overrides):
         app=None,
         env='preview',
         branch_arn=None,
+        branch_name=None,
         allow_deployed_key=False,
     )
     base.update(overrides)
@@ -299,6 +300,15 @@ class TestKeyLeafTargeting(unittest.TestCase):
             self.assertIn('branch-arn', table, command.NAME)
             self.assertNotIn('backend-branch-arn', table, command.NAME)
             self.assertNotIn('deployment-id', table, command.NAME)
+
+    def test_reads_and_revoke_take_a_branch_name_too(self):
+        for command in (
+            PublishableKeyListCommand,
+            PublishableKeyGetCommand,
+            PublishableKeyRevokeCommand,
+        ):
+            table = command(MagicMock()).arg_table
+            self.assertIn('branch-name', table, command.NAME)
 
 
 class TestBackendGroup(unittest.TestCase):
@@ -631,6 +641,22 @@ class TestPublishableKeyRevokeCommand(_StubbedKeyCommandBase):
         self.assertEqual(rc, 0)
         self.stubber.assert_no_pending_responses()
         self.assertIn(f"Revoke key '{_KEY_ID}'", err)
+
+    def test_the_prompt_names_a_branch_given_by_name(self):
+        with (
+            patch.dict('os.environ', {}, clear=False) as env,
+            patch('builtins.input', return_value='n'),
+        ):
+            env.pop('CI', None)
+            rc, _, err = self.run_cmd(
+                id=_KEY_ID, yes=False, branch_name='feature-a'
+            )
+        self.assertEqual(rc, 0)
+        self.assertIn(
+            f"Revoke key '{_KEY_ID}' of branch 'feature-a' of environment "
+            "'preview'",
+            err,
+        )
 
     def test_declined_prompt_sends_nothing(self):
         with (

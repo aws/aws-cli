@@ -126,9 +126,7 @@ class TestCheckedBackendUrl(unittest.TestCase):
 
     def test_a_url_with_a_path_is_refused(self):
         with self.assertRaises(ValidationError) as cm:
-            _auth_admin.checked_backend_url(
-                'https://bakery.example.com/rest'
-            )
+            _auth_admin.checked_backend_url('https://bakery.example.com/rest')
         self.assertIn('has a path', str(cm.exception))
 
     def test_plain_http_is_refused(self):
@@ -165,6 +163,44 @@ class TestResolveBackend(unittest.TestCase):
             _, _, label = _auth_admin.resolve_backend(api, self._args())
         resolve.assert_called_once()
         self.assertEqual(label, "environment 'production' of app 'bakery'")
+
+    def test_branch_name_names_the_branch_and_the_label_says_so(self):
+        api = MagicMock()
+        api.get_branch.return_value = {
+            'BranchArn': _BRANCH_ARN,
+            'Backend': {'Url': _URL},
+        }
+        url, _, label = _auth_admin.resolve_backend(
+            api, self._args(app='bakery', branch_name='main')
+        )
+        self.assertEqual(url, _URL)
+        self.assertEqual(
+            label,
+            "branch 'main' of environment 'production' of app 'bakery'",
+        )
+
+    def test_a_branch_name_the_environment_lacks_stops_the_command(self):
+        api = MagicMock()
+        api.get_branch.side_effect = AmplifyResourceNotFoundError(
+            'The specified branch does not exist.'
+        )
+        api.list_branches.return_value = [{'BranchArn': _BRANCH_ARN}]
+        with self.assertRaises(AmplifyResourceNotFoundError) as cm:
+            _auth_admin.resolve_backend(
+                api, self._args(app='bakery', branch_name='nope')
+            )
+        self.assertIn("no branch named 'nope'", str(cm.exception))
+        self.assertIn('Its branches: main.', str(cm.exception))
+
+    def test_a_branch_name_that_differs_from_the_arn_stops_the_command(self):
+        api = MagicMock()
+        with self.assertRaises(ValidationError) as cm:
+            _auth_admin.resolve_backend(
+                api,
+                self._args(branch_arn=_BRANCH_ARN, branch_name='other'),
+            )
+        self.assertIn('name different branches', str(cm.exception))
+        api.get_branch.assert_not_called()
 
     def test_a_branch_without_a_backend_url_is_not_found(self):
         api = MagicMock()
@@ -425,6 +461,7 @@ def _args(**overrides):
         app=None,
         env='production',
         branch_arn=None,
+        branch_name=None,
         id=None,
         email=None,
         name=None,
@@ -699,6 +736,19 @@ class TestUserDelete(_LeafCase):
         self.assertIn(f"Delete the sign-in user with id '{_ROSIE['id']}'", err)
         self.assertIn("environment 'production'", err)
         self.client.remove_user.assert_called_once_with(_ROSIE['id'])
+
+    def test_the_prompt_names_a_branch_given_by_name(self):
+        with (
+            patch.dict('os.environ', {}, clear=False) as env,
+            patch('builtins.input', return_value='n'),
+        ):
+            env.pop('CI', None)
+            rc, _, err = _run(
+                UserDeleteCommand,
+                _args(email='rosie@example.com', branch_name='main'),
+            )
+        self.assertEqual(rc, 0)
+        self.assertIn("branch 'main' of environment 'production'", err)
 
     def test_declined_prompt_sends_nothing(self):
         with (

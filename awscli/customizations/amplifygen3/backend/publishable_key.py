@@ -135,6 +135,9 @@ def _resolve_target(api, parsed_args):
         parsed = parse_branch_arn(arn)
         return arn, arn, parsed[1:3] if parsed else None
     label = f"environment '{env_name}' of app '{app_name}'"
+    if getattr(parsed_args, 'branch_name', None) is not None:
+        parsed = parse_branch_arn(arn)
+        label = f"branch '{parsed[3] if parsed else arn}' of {label}"
     return arn, label, (app_name, env_name)
 
 
@@ -610,6 +613,9 @@ class PublishableKeyRevokeCommand(AmplifyBaseCommand):
             target = parsed_args.branch_arn
         else:
             target = f"environment '{resolve_target_env(parsed_args)}'"
+            branch_name = getattr(parsed_args, 'branch_name', None)
+            if branch_name is not None:
+                target = f"branch '{branch_name.strip()}' of {target}"
         if not confirm_deletion(
             f"Revoke key '{key_id}' of {target}? Clients using it will be "
             "refused: if the environment's active deployment uses it, "

@@ -1088,7 +1088,7 @@ class TestLogout:
 
 
 class TestLogin:
-    def test_local_sign_in(self, client):
+    def test_local_sign_in(self, fake, client):
         result = login(client)
         # The idToken's sub; its value is Sign-In's, so only its type.
         assert isinstance(result['identity'].pop('sub'), str)
@@ -1107,7 +1107,7 @@ class TestLogin:
         [notification] = client.notifications
         assert notification['type'] == 'authorize_url'
         assert notification['url'].startswith(
-            'https://us-west-2.signin.credential-daemon.invalid/v1/authorize?'
+            fake.sign_in_origin('us-west-2') + 'v1/authorize?'
         )
         result = client.call('credential/get', {'credential': 'dev'})
         assert result['material']['type'] == 'session_credentials'

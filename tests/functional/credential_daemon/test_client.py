@@ -82,6 +82,9 @@ BOB = f'arn:aws:sts::{DEFAULT_ACCOUNT_ID}:assumed-role/ReadOnly/bob'
 ACCESS_KEY = 'AKIAIOSFODNN7EXAMPLE'
 SECRET_KEY = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
 REGION = 'us-west-2'
+# Late-answer tests give the call this deadline and answer after it.
+TEST_DEADLINE = 0.3
+PAST_TEST_DEADLINE = TEST_DEADLINE + 0.05
 
 
 @pytest.fixture
@@ -118,7 +121,7 @@ def scripted_daemon(path, *replies, hang_up=False, received=None):
     """A daemon that answers each request with the next reply, then hangs
     up. With ``hang_up``, it hangs up right after the last reply, without
     waiting for another request. Each line it reads is added to the
-    ``received`` list, if given."""
+    ``received`` list, if given. Returns the daemon's thread."""
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     server.bind(path)
     server.listen(1)
@@ -140,7 +143,9 @@ def scripted_daemon(path, *replies, hang_up=False, received=None):
                     received.append(line)
         server.close()
 
-    threading.Thread(target=run, daemon=True).start()
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    return thread
 
 
 LIST = b'{"jsonrpc":"2.0","id":1,"result":{"credentials":[]}}\n'
@@ -569,6 +574,40 @@ class TestConnecting:
                 f'{timeout} s deadline, before any notification was read.'
             )
         assert len(answers) == 1
+
+    def test_an_error_read_with_a_step_shows_after_the_timeout(self, sock_dir):
+        # The step and AUTH_TIMEOUT arrive in one read; the answer is late.
+        path = str(sock_dir / 'credsd.sock')
+        timed_out = reply_line(
+            error={
+                'code': -32000,
+                'message': 'The sign-in timed out',
+                'data': {'code': 'AUTH_TIMEOUT'},
+            }
+        )
+        received = []
+        daemon = scripted_daemon(path, PROGRESS + timed_out, received=received)
+        client = CredentialDaemonClient(socket_path=path, timeout=1)
+
+        def answer(progress):
+            time.sleep(PAST_TEST_DEADLINE)
+            return {'selection': 'x'}
+
+        error, _ = finishes_within(
+            SCRIPTED_CALL_TIMEOUT,
+            lambda: client._call(
+                'credential/bootstrap',
+                {'name': 'dev'},
+                on_progress=answer,
+                timeout=TEST_DEADLINE,
+            ),
+        )
+        assert isinstance(error, CredentialDaemonError)
+        assert error.code == 'AUTH_TIMEOUT'
+        # The client closed the connection, so the daemon's reader is done.
+        daemon.join(SCRIPTED_CALL_TIMEOUT)
+        assert not daemon.is_alive()
+        assert len(received) == 1
 
     @skip_if_windows('The link is for Linux and macOS.')
     def test_socket_is_looked_up_on_each_call(self, short_home):
@@ -1949,11 +1988,10 @@ class TestBootstrap:
 
         def slow_paste(progress):
             if progress['type'] == 'authorize_code':
-                # Paste only after the credential daemon has sent its
-                # AUTH_TIMEOUT and the CLI's 0.3-second deadline has
-                # passed, however slow the runner.
+                # Paste only after AUTH_TIMEOUT was sent and the deadline
+                # has passed.
                 assert gave_up.wait(SCRIPTED_CALL_TIMEOUT)
-                time.sleep(max(0, started + 0.3 - time.monotonic()) + 0.05)
+                time.sleep(PAST_TEST_DEADLINE)
                 return {'selection': 'abc123'}
 
         with (
@@ -1966,9 +2004,8 @@ class TestBootstrap:
             with mock.patch(
                 'awscli.customizations.credential_daemon.client.'
                 'SIGN_IN_TIMEOUT',
-                0.3,
+                TEST_DEADLINE,
             ):
-                started = time.monotonic()
                 with pytest.raises(CredentialDaemonError) as e:
                     client.bootstrap(
                         aws_login(remote=True),

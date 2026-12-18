@@ -345,6 +345,21 @@ class TestEnteredValues:
         )
         configure._prompts.get_value.assert_not_called()
 
+    def test_no_terminal_names_no_account_the_daemon_picked(self, capsys):
+        configure = part(tty=False)
+        with pytest.raises(ConfigurationError):
+            configure._answer_step(
+                {
+                    'type': 'enter_role_name',
+                    'reason': 'listing_refused',
+                    'account_id': '555555555555',
+                },
+                {},
+                {},
+            )
+        configure._prompts.choose_account.assert_not_called()
+        assert capsys.readouterr().out == ''
+
     @pytest.mark.parametrize('key', ['account_id', 'role_name'])
     def test_a_value_of_the_wrong_form_is_refused_after_the_prompt(self, key):
         step, prompt, label, _, (bad, problem) = ENTER[key]

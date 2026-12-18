@@ -1797,6 +1797,22 @@ class TestListingFailures:
         assert 'sso_role_name = Ops' in config
 
     @pytest.mark.fake_only
+    def test_no_terminal_names_no_account_before_refusing(
+        self, fake, aws_dir, browser, capsys
+    ):
+        write_config(aws_dir, ACME, 'credential_storage = daemon\n')
+        before = read_config(aws_dir)
+        fake.roles = [{'account_id': '555555555555', 'role_name': 'Admin'}]
+        fake.fail_listing('roles', 'listing_refused')
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(fake, tty=False)
+        assert "There's no terminal to enter the role name in." in str(
+            e.value
+        )
+        assert 'The only AWS account' not in capsys.readouterr().out
+        assert read_config(aws_dir) == before
+
+    @pytest.mark.fake_only
     def test_a_malformed_answer_isnt_sent(self, fake, aws_dir, browser):
         fake.fail_listing('accounts', 'listing_refused')
         with pytest.raises(ParamValidationError) as e:

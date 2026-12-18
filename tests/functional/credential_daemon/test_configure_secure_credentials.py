@@ -1141,6 +1141,46 @@ class TestNotMoved:
             'command again.'
         )
 
+    @pytest.mark.parametrize(
+        'config, credentials',
+        [
+            (f'[profile ci]\nregion = us-west-2\n  [profile y]\n{PAIR}', ''),
+            (
+                '[profile ci]\nregion = us-west-2\n  [profile y]\n',
+                f'[ci]\n{PAIR}',
+            ),
+        ],
+        ids=['keys-in-config', 'keys-in-credentials'],
+    )
+    def test_a_setting_that_wouldnt_read_back(
+        self, fake, home, capsys, config, credentials
+    ):
+        # The writer adds credential_daemon above the indented header,
+        # which botocore reads as the setting's next line.
+        write(home, config, credentials)
+        assert self.check(fake, home, capsys) == (
+            "The AWS CLI can't add credential_daemon to profile 'ci' in "
+            "~/.aws/config: it wouldn't read back as written, as when an "
+            "indented line follows the profile's settings. Fix the file, "
+            'then run this command again.'
+        )
+
+    @skip_if_root('root ignores file permissions')
+    def test_a_config_file_the_cli_cant_read(self, fake, home, capsys):
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        rows = credential_rows(fake)
+        (home / 'config').chmod(0o000)
+        try:
+            run = secure_credentials(capsys, '--yes', profile='ci')
+        finally:
+            (home / 'config').chmod(0o600)
+        assert run.rc == 253, run.err
+        assert 'Permission denied' in run.error
+        assert run.error.endswith('Nothing was moved.')
+        assert read(home, 'config') == '[profile ci]\n'
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}'
+        assert credential_rows(fake) == rows
+
     def test_two_config_sections(self, fake, home, capsys):
         write(
             home,
@@ -1934,6 +1974,27 @@ class TestAll:
         )
         assert run.out.endswith('Moved 2 profiles.\n')
         assert moved(home, 'ci', 'ci2', 'bad') == ['ci', 'ci2']
+
+    def test_a_setting_that_wouldnt_read_back_fails_only_its_profile(
+        self, fake, home, capsys
+    ):
+        two_profiles(
+            home,
+            '[profile bad]\nregion = us-west-2\n  [profile y]\n',
+            f'[bad]\n{OTHER_PAIR}',
+        )
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert run.err.endswith(
+            "Not moved: The AWS CLI can't add credential_daemon to profile "
+            "'bad' in ~/.aws/config: it wouldn't read back as written, as "
+            "when an indented line follows the profile's settings. Fix the "
+            'file, then run this command again.\n'
+        )
+        assert run.out.endswith('Moved 2 profiles.\n')
+        assert moved(home, 'ci', 'ci2', 'bad') == ['ci', 'ci2']
+        assert fake.credential('keys.bad') is None
+        assert f'[bad]\n{OTHER_PAIR}' in read(home, 'credentials')
 
     def test_profiles_to_fix_come_first(self, fake, home, capsys, monkeypatch):
         two_profiles(

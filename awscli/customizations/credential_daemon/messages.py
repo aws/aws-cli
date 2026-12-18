@@ -1110,6 +1110,8 @@ class SecureErrorCode(enum.Enum):
     NOT_ONE_VALUE = 'not_one_value'
     # args: (profile, config_file, section)
     SECTION_UNREADABLE = 'section_unreadable'
+    # args: (profile, config_file)
+    SETTING_UNREADABLE = 'setting_unreadable'
     # args: (profile,)
     FILE_STORAGE = 'file_storage'
     # args: (profile, setting)
@@ -1246,6 +1248,16 @@ def _secure_section_unreadable(nothing, profile_name, config_file, section):
         f'{strip_control_characters(config_file)} for profile '
         f"'{strip_control_characters(profile_name)}'. Rename the profile, "
         'then run this command again.'
+    )
+
+
+def _secure_setting_unreadable(nothing, profile_name, config_file):
+    return (
+        "The AWS CLI can't add credential_daemon to profile "
+        f"'{strip_control_characters(profile_name)}' in "
+        f"{strip_control_characters(config_file)}: it wouldn't read back as "
+        "written, as when an indented line follows the profile's settings. "
+        'Fix the file, then run this command again.'
     )
 
 
@@ -1398,6 +1410,7 @@ _SECURE_ERROR_TEXTS = {
     SecureErrorCode.EMPTY_KEY: _secure_empty_key,
     SecureErrorCode.NOT_ONE_VALUE: _secure_not_one_value,
     SecureErrorCode.SECTION_UNREADABLE: _secure_section_unreadable,
+    SecureErrorCode.SETTING_UNREADABLE: _secure_setting_unreadable,
     SecureErrorCode.FILE_STORAGE: _secure_file_storage,
     SecureErrorCode.OTHER_SOURCE: _secure_other_source,
     SecureErrorCode.TEMPORARY: _secure_temporary,

@@ -2,6 +2,13 @@
 CHANGELOG
 =========
 
+2.44.5
+======
+
+* bugfix:s3: Fixed a bug where `aws s3 cp`/`mv`/`sync` could silently exit 0 after an upload failed with an exception that lacked `response` attribute, fixes `#10743 <https://github.com/aws/aws-cli/issues/10743>`__
+* bugfix:``credentials``: Fix an ``AttributeError``, introduced in 2.44.0, when a successful service response contains a non-structured ``Error`` member, such as ``redshift-data describe-statement`` for a failed statement. Fixes `#11187 <https://github.com/aws/aws-cli/issues/11187>`__
+
+
 2.44.4
 ======
 

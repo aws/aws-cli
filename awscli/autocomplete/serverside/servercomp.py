@@ -11,7 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 import logging
-import shlex
+import re
 
 from awscli.autocomplete import LazyClientCreator
 from awscli.autocomplete.completer import BaseCompleter, CompletionResult
@@ -20,45 +20,34 @@ from awscli.autocomplete.filters import startswith_filter
 LOG = logging.getLogger(__name__)
 
 
-# Values the CLI would not treat as a literal parameter value, even when
-# quoted: a leading "-" is parsed as an option, and these prefixes make the
-# CLI load the value from a local file. The prefixes must stay in sync with
-# awscli.paramfile.LOCAL_PREFIX_MAP, which is not imported here to keep
-# tab completion start-up fast.
-_UNSAFE_VALUE_PREFIXES = ('-', 'file://', 'fileb://')
+# Resource names may be set by other people, and the shell parses them again
+# after completion. We can't tell which shell is in use, so only offer names
+# that no supported shell needs quoted. A leading "-" would be read as an
+# option, and some shells treat other leading characters specially.
+_SAFE_VALUE = re.compile(r'[A-Za-z0-9_./][A-Za-z0-9_./:=+@-]*')
+# zsh may expand "=word" after "=" or ":".
+_UNSAFE_SEQUENCES = ('==', ':=')
+# Mirrors awscli.paramfile.LOCAL_PREFIX_MAP, which isn't imported to keep
+# completion fast.
+_LOCAL_FILE_PREFIXES = ('file://', 'fileb://')
 
 
 def _is_safe_completion_value(value):
-    return not value.startswith(_UNSAFE_VALUE_PREFIXES)
+    if value.startswith(_LOCAL_FILE_PREFIXES):
+        return False
+    if any(sequence in value for sequence in _UNSAFE_SEQUENCES):
+        return False
+    return _SAFE_VALUE.fullmatch(value) is not None
 
 
-def sanitize_completion_results(completion_results):
-    """Make server-side completion results safe to insert.
-
-    Server-side completion values come from resource names returned by
-    AWS APIs, which other principals in the account may control. Both the
-    shell completer and auto-prompt insert the completion name into a
-    command line that is later split into arguments and parsed by the CLI.
-
-    * Values the CLI would interpret as something other than a literal
-      value (an option, or a file to load) are dropped. Quoting cannot
-      prevent this, because the quotes are removed before parsing.
-    * The remaining values are shell-quoted so that whitespace or other
-      shell metacharacters cannot split them into multiple arguments.
-      Values without special characters are left unchanged.
-
-    Filtering by the current fragment must happen before this, so that
-    prefix matching is done against the raw value.
-    """
-    sanitized = []
+def drop_unsafe_completion_results(completion_results):
+    safe_results = []
     for result in completion_results:
-        value = str(result.name)
-        if not _is_safe_completion_value(value):
-            LOG.debug('Skipping unsafe completion value: %r', value)
-            continue
-        result.name = shlex.quote(value)
-        sanitized.append(result)
-    return sanitized
+        if _is_safe_completion_value(result.name):
+            safe_results.append(result)
+        else:
+            LOG.debug('Skipping unsafe completion value: %r', result.name)
+    return safe_results
 
 
 class ServerSideCompleter(BaseCompleter):
@@ -114,7 +103,7 @@ class ServerSideCompleter(BaseCompleter):
             parsed.current_fragment,
             self._convert_to_completion_data(raw_results, parsed),
         )
-        return sanitize_completion_results(filtered)
+        return drop_unsafe_completion_results(filtered)
 
     def _convert_to_completion_data(self, raw_results, parsed):
         index = -len(parsed.current_fragment)
@@ -189,7 +178,7 @@ class BaseCustomServerSideCompleter(ServerSideCompleter):
                         remote_result, -len(parsed.current_fragment)
                     )
                 )
-        return sanitize_completion_results(completion_results)
+        return drop_unsafe_completion_results(completion_results)
 
     def _is_value_for_param(self, parsed):
         return (

@@ -106,7 +106,7 @@ class TestGroupNameCompleter(unittest.TestCase):
         results = self.completer.complete(parsed)
         self.assertEqual(results, [CompletionResult('mygroup', -2)])
 
-    def test_complete_group_name_quotes_shell_metacharacters(self):
+    def test_complete_group_name_skips_values_that_would_need_quoting(self):
         self.mock_client.describe_log_groups.return_value = {
             'logGroups': [
                 {'logGroupName': 'my group --debug'},
@@ -115,13 +115,7 @@ class TestGroupNameCompleter(unittest.TestCase):
         }
         parsed = self.parser.parse('aws logs tail my')
         results = self.completer.complete(parsed)
-        self.assertEqual(
-            results,
-            [
-                CompletionResult("'my group --debug'", -2),
-                CompletionResult('mygroup', -2),
-            ],
-        )
+        self.assertEqual(results, [CompletionResult('mygroup', -2)])
 
     def test_complete_group_name_skips_unsafe_values(self):
         self.mock_client.describe_log_groups.return_value = {

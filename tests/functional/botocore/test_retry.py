@@ -663,6 +663,34 @@ class TestInvalidCredentialRetry(BaseRetryTest):
             refresh_using.assert_not_called()
             self.assertTrue(credentials.refresh_needed())
 
+    def test_modeled_string_error_member_is_returned(self):
+        # redshift-data DescribeStatement models a top-level "Error" string
+        # member that isn't the error structure.
+        for retry_mode in RETRY_MODES:
+            client, credentials, refresh_using = (
+                self.create_client_with_resilient_credentials(
+                    retry_mode,
+                    total_max_attempts=2,
+                    service_name='redshift-data',
+                )
+            )
+            body = {
+                'Id': 'statement-1',
+                'Status': 'FAILED',
+                'Error': 'ERROR: column "nme" does not exist',
+            }
+            with ClientHTTPStubber(client) as http_stubber:
+                http_stubber.add_response(
+                    status=200, body=json.dumps(body).encode()
+                )
+                response = client.describe_statement(Id='statement-1')
+
+            self.assertEqual(response['Status'], 'FAILED')
+            self.assertEqual(response['Error'], body['Error'])
+            self.assertEqual(len(http_stubber.requests), 1)
+            refresh_using.assert_not_called()
+            self.assertFalse(credentials.refresh_needed())
+
 
 LIST_TABLES_BODY = b'{"TableNames": ["foo"]}'
 

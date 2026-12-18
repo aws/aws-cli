@@ -173,6 +173,18 @@ def ensure_boolean(val):
         return False
 
 
+def get_parsed_error_code(parsed_response):
+    """Return the error code from a parsed response, or ``None``.
+
+    Some operations model an ``Error`` output member that isn't the error
+    structure (e.g. a string), so anything but a dict is ignored.
+    """
+    error = (parsed_response or {}).get('Error')
+    if not isinstance(error, dict):
+        return None
+    return error.get('Code')
+
+
 def resolve_imds_endpoint_mode(session):
     """Resolving IMDS endpoint mode to either IPv6 or IPv4.
 

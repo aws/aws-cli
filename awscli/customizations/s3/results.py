@@ -150,10 +150,14 @@ class DoneResultSubscriber(BaseResultSubscriber, OnDoneFilteredSubscriber):
 
     def _is_existing_object_skipped(self, future, exception):
         # --no-overwrite sends IfNoneMatch, which fails if the object exists.
+        response = getattr(exception, 'response', None)
+        if not isinstance(response, dict):
+            return False
+        error = response.get('Error', {})
+        if not isinstance(error, dict):
+            return False
         return (
-            hasattr(exception, 'response')
-            and exception.response.get('Error', {}).get('Code')
-            == 'PreconditionFailed'
+            error.get('Code') == 'PreconditionFailed'
             and 'IfNoneMatch' in future.meta.call_args.extra_args
         )
 

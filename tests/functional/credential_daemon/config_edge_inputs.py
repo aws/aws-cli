@@ -248,7 +248,7 @@ EDGE_INPUTS = (
         paths=ENV_VAR,
     ),
     EdgeInput(
-        'paths-with-env-var-pointer-in-credentials',
+        'paths-with-env-var-daemon-setting-in-credentials',
         config='[profile dev]\nregion = us-west-2\n',
         credentials='[dev]\ncredential_daemon = keys.dev\n',
         paths=ENV_VAR,
@@ -279,37 +279,37 @@ EDGE_INPUTS = (
     ),
     # credential_daemon, as the provider reads it.
     EdgeInput(
-        'pointer-in-config',
+        'daemon-setting-in-config',
         config='[profile dev]\ncredential_daemon = keys.dev\n',
     ),
     EdgeInput(
-        'pointer-in-credentials',
+        'daemon-setting-in-credentials',
         credentials='[dev]\ncredential_daemon = keys.dev\n',
     ),
     EdgeInput(
-        'pointer-in-both-files',
+        'daemon-setting-in-both-files',
         config='[profile dev]\ncredential_daemon = keys.config\n',
         credentials='[dev]\ncredential_daemon = keys.credentials\n',
     ),
     EdgeInput(
-        'pointer-and-role-arn-split',
+        'daemon-setting-and-role-arn-split',
         config='[profile dev]\nrole_arn = arn:aws:iam::111122223333:role/R\n'
         'source_profile = base\n',
         credentials='[dev]\ncredential_daemon = keys.dev\n',
     ),
     EdgeInput(
-        'pointer-upper-case-key',
+        'daemon-setting-upper-case-key',
         config='[profile dev]\nCREDENTIAL_DAEMON = keys.dev\n',
     ),
     EdgeInput(
-        'pointer-in-decoy-section',
+        'daemon-setting-in-decoy-section',
         config=(
             '[profile dev]x]\ncredential_daemon = keys.decoy\n'
             '[profile dev]\nregion = us-west-2\n'
         ),
     ),
     EdgeInput(
-        'pointer-on-sso-profile-without-role',
+        'daemon-setting-on-sso-profile-without-role',
         config=(
             '[profile dev]\nsso_session = acme\n'
             'credential_daemon = sso.acme\n'
@@ -320,7 +320,7 @@ EDGE_INPUTS = (
         targets=((PROFILE, 'dev'), (SSO_SESSION, 'acme')),
     ),
     EdgeInput(
-        'pointer-on-sso-profile',
+        'daemon-setting-on-sso-profile',
         config=(
             '[profile dev]\nsso_session = acme\n'
             'sso_account_id = 111122223333\nsso_role_name = Admin\n'
@@ -447,7 +447,7 @@ EDGE_INPUTS = (
         ),
     ),
     EdgeInput(
-        'pointer-in-profile-default-only',
+        'daemon-setting-in-profile-default-only',
         config=(
             '[profile default]\nregion = us-west-2\n'
             'credential_daemon = keys.default\n'
@@ -455,11 +455,11 @@ EDGE_INPUTS = (
         targets=((PROFILE, 'default'),),
     ),
     EdgeInput(
-        'pointer-in-quoted-header',
+        'daemon-setting-in-quoted-header',
         config='[profile "dev"]\nregion = us-west-2\ncredential_daemon = keys.dev\n',
     ),
     EdgeInput(
-        'pointer-in-two-space-header',
+        'daemon-setting-in-two-space-header',
         config='[profile  dev]\nregion = us-west-2\ncredential_daemon = keys.dev\n',
     ),
     EdgeInput(

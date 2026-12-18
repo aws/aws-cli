@@ -36,10 +36,10 @@ from awscli.customizations.credential_daemon.storage.profiles import (
     sso_session_profiles,
 )
 from awscli.customizations.credential_daemon.storage.values import (
-    Section,
-    SectionKind,
+    ConfigSection,
+    ConfigSectionKind,
+    CredentialLocation,
     SessionGroup,
-    Storage,
 )
 from awscli.customizations.login.credential_daemon import (
     SessionMove,
@@ -66,7 +66,10 @@ from tests.functional.credential_daemon.config_edge_inputs import (
 )
 from tests.utils.credential_daemon.skips import HEADER_ENDS_AT_FIRST_BRACKET
 
-KINDS = {PROFILE: SectionKind.PROFILE, SSO_SESSION: SectionKind.SSO_SESSION}
+KINDS = {
+    PROFILE: ConfigSectionKind.PROFILE,
+    SSO_SESSION: ConfigSectionKind.SSO_SESSION,
+}
 
 # Whether configparser ends a header at its last "]" (Python 3.10+), so
 # botocore reads [profile dev]x] as profile 'dev]x'.
@@ -112,13 +115,13 @@ DIVERGES = {
     ('sso_flow_write', 'paths-with-env-var', 'dev'): _TILDE_ONLY,
     (
         'sso_flow_write',
-        'paths-with-env-var-pointer-in-credentials',
+        'paths-with-env-var-daemon-setting-in-credentials',
         'dev',
     ): _TILDE_ONLY,
     ('credentials_file_profile', 'paths-with-env-var', 'dev'): _TILDE_ONLY,
     (
         'credentials_file_profile',
-        'paths-with-env-var-pointer-in-credentials',
+        'paths-with-env-var-daemon-setting-in-credentials',
         'dev',
     ): _TILDE_ONLY,
     ('other_source', 'keys-and-credential-process-in-credentials', 'dev'): (
@@ -136,8 +139,8 @@ _CANONICAL_SHAPES = (
     ('space-before-bracket', 'dev'),
     ('profiles-prefix', 'dev'),
     ('keys-in-default-only-profile-default', 'default'),
-    ('pointer-in-profile-default-only', 'default'),
-    ('pointer-in-two-space-header', 'dev'),
+    ('daemon-setting-in-profile-default-only', 'default'),
+    ('daemon-setting-in-two-space-header', 'dev'),
     ('login-session-in-profile-default', 'default'),
     ('login-session-in-two-space-header', 'dev'),
 )
@@ -161,7 +164,7 @@ for _site in ('sso_flow_own_write', 'login_write'):
             (_site, 'paths-with-env-var', 'dev'): _TILDE_ONLY,
             (
                 _site,
-                'paths-with-env-var-pointer-in-credentials',
+                'paths-with-env-var-daemon-setting-in-credentials',
                 'dev',
             ): _TILDE_ONLY,
         }
@@ -193,12 +196,12 @@ DIVERGES.update(
         ),
         (
             'keys_move_back',
-            'paths-with-env-var-pointer-in-credentials',
+            'paths-with-env-var-daemon-setting-in-credentials',
             'dev',
         ): (
             _TILDE_ONLY
-            + "; the credentials file's pointer isn't seen, so aws configure "
-            "doesn't refuse first, and it exits 1 when the pointer stays"
+            + "; the credentials file's daemon setting isn't seen, so aws configure "
+            "doesn't refuse first, and it exits 1 when the daemon setting stays"
         ),
     }
 )
@@ -210,7 +213,7 @@ if HEADER_TO_LAST_BRACKET:
             for shape, name in (
                 ('bracket-in-name', 'dev'),
                 ('bracket-decoy-first', 'dev'),
-                ('pointer-in-decoy-section', 'dev'),
+                ('daemon-setting-in-decoy-section', 'dev'),
                 ('sso-member-name-with-bracket', 'dev]x'),
             )
         }
@@ -227,14 +230,14 @@ if HEADER_TO_LAST_BRACKET:
             for site, shape, name in (
                 ('sso_flow_write', 'bracket-in-name', 'dev'),
                 ('sso_flow_write', 'bracket-decoy-first', 'dev'),
-                ('sso_flow_write', 'pointer-in-decoy-section', 'dev'),
+                ('sso_flow_write', 'daemon-setting-in-decoy-section', 'dev'),
                 ('sso_flow_write', 'sso-session-bracket-decoy-first', 'acme'),
                 ('keys_store', 'bracket-in-name', 'dev]x'),
                 ('keys_store', 'bracket-in-name', 'dev'),
                 ('login_write', 'bracket-in-name', 'dev]x'),
                 ('sso_flow_own_write', 'bracket-in-name', 'dev]x'),
                 ('keys_store', 'bracket-decoy-first', 'dev'),
-                ('keys_store', 'pointer-in-decoy-section', 'dev'),
+                ('keys_store', 'daemon-setting-in-decoy-section', 'dev'),
             )
         }
     )
@@ -251,7 +254,7 @@ DELIBERATE = {
         'sign-in skips badaccount.',
         ['dev', 'my p'],
     ),
-    ('keys_move_back', 'pointer-upper-case-key', 'dev'): (
+    ('keys_move_back', 'daemon-setting-upper-case-key', 'dev'): (
         'The writer matches names with case, so CREDENTIAL_DAEMON stays; '
         'aws configure reads the files again and says to remove the line.',
         {
@@ -310,8 +313,8 @@ _UNREACHED_AT = (
             'login-session-in-profile-default',
             'login-session-in-quoted-header',
             'login-session-in-two-space-header',
-            'pointer-and-role-arn-split',
-            'pointer-on-sso-profile',
+            'daemon-setting-and-role-arn-split',
+            'daemon-setting-on-sso-profile',
             'sso-group-members',
             'sso-legacy-members',
             'sso-member-name-with-bracket',
@@ -332,7 +335,7 @@ _UNREACHED_AT = (
             'login-session-in-profile-default',
             'login-session-in-quoted-header',
             'login-session-in-two-space-header',
-            'pointer-on-sso-profile',
+            'daemon-setting-on-sso-profile',
             'profile-default',
             'profile-default-then-default',
             'profiles-prefix',
@@ -354,11 +357,11 @@ _UNREACHED_AT = (
         (
             'env-keys-and-aws-profile',
             'env-keys-set',
-            'paths-with-env-var-pointer-in-credentials',
-            'pointer-in-both-files',
-            'pointer-in-config',
-            'pointer-in-credentials',
-            'pointer-upper-case-key',
+            'paths-with-env-var-daemon-setting-in-credentials',
+            'daemon-setting-in-both-files',
+            'daemon-setting-in-config',
+            'daemon-setting-in-credentials',
+            'daemon-setting-upper-case-key',
         ),
     ),
     (
@@ -366,22 +369,22 @@ _UNREACHED_AT = (
         'aws configure refuses to store the keys',
         (
             'keys-in-default-only-profile-default',
-            'pointer-and-role-arn-split',
-            'pointer-in-profile-default-only',
-            'pointer-in-quoted-header',
-            'pointer-in-two-space-header',
+            'daemon-setting-and-role-arn-split',
+            'daemon-setting-in-profile-default-only',
+            'daemon-setting-in-quoted-header',
+            'daemon-setting-in-two-space-header',
         ),
     ),
     (
         'keys_move_back',
-        '~/.aws/credentials overrides the pointer, so aws configure refuses '
+        '~/.aws/credentials overrides the daemon setting, so aws configure refuses '
         'the move',
-        ('pointer-in-both-files', 'pointer-in-credentials'),
+        ('daemon-setting-in-both-files', 'daemon-setting-in-credentials'),
     ),
     (
         'keys_move_back',
         'aws configure refuses to move the keys back',
-        ('pointer-and-role-arn-split',),
+        ('daemon-setting-and-role-arn-split',),
     ),
     (
         'sso_group_members',
@@ -424,16 +427,16 @@ _ONLY_REACHED_BY = (
     ),
     (
         'keys_move_back',
-        'aws configure has no daemon pointer to move back to the files',
+        'aws configure has no daemon setting to move back to the files',
         (
             'env-keys-and-aws-profile',
             'env-keys-set',
-            'paths-with-env-var-pointer-in-credentials',
-            'pointer-in-config',
-            'pointer-in-profile-default-only',
-            'pointer-in-quoted-header',
-            'pointer-in-two-space-header',
-            'pointer-upper-case-key',
+            'paths-with-env-var-daemon-setting-in-credentials',
+            'daemon-setting-in-config',
+            'daemon-setting-in-profile-default-only',
+            'daemon-setting-in-quoted-header',
+            'daemon-setting-in-two-space-header',
+            'daemon-setting-upper-case-key',
         ),
     ),
     (
@@ -483,15 +486,15 @@ _ONLY_REACHED_BY = (
             (
                 'env-keys-and-aws-profile',
                 'env-keys-set',
-                'paths-with-env-var-pointer-in-credentials',
-                'pointer-in-both-files',
-                'pointer-in-config',
-                'pointer-in-credentials',
-                'pointer-in-profile-default-only',
-                'pointer-in-quoted-header',
-                'pointer-in-two-space-header',
-                'pointer-on-sso-profile',
-                'pointer-upper-case-key',
+                'paths-with-env-var-daemon-setting-in-credentials',
+                'daemon-setting-in-both-files',
+                'daemon-setting-in-config',
+                'daemon-setting-in-credentials',
+                'daemon-setting-in-profile-default-only',
+                'daemon-setting-in-quoted-header',
+                'daemon-setting-in-two-space-header',
+                'daemon-setting-on-sso-profile',
+                'daemon-setting-upper-case-key',
             ),
         )
         for site in ('profiles_naming_in_use', 'profiles_naming')
@@ -501,8 +504,8 @@ _ONLY_REACHED_BY = (
         'no profile is in an sso-session or start URL group',
         (
             'keys-and-sso-profile-without-role',
-            'pointer-on-sso-profile',
-            'pointer-on-sso-profile-without-role',
+            'daemon-setting-on-sso-profile',
+            'daemon-setting-on-sso-profile-without-role',
             'sso-group-members',
             'sso-legacy-members',
             'sso-member-name-with-bracket',
@@ -532,7 +535,7 @@ if not HEADER_TO_LAST_BRACKET:
     UNREADABLE |= {
         'bracket-decoy-first',
         'credentials-bracket-decoy-first',
-        'pointer-in-decoy-section',
+        'daemon-setting-in-decoy-section',
         'sso-member-name-with-bracket',
         'sso-session-bracket-decoy-first',
     }
@@ -706,7 +709,7 @@ def _sso_write(edge, own):
                 edge.session(), storage=object(), sign_in=object()
             )
             flow._write(
-                Section(KINDS[kind], name),
+                ConfigSection(KINDS[kind], name),
                 {'credential_storage': 'daemon'},
                 own=own,
             )
@@ -734,8 +737,8 @@ def test_sso_flow_own_write_lands_in_the_section_botocore_reads(edge):
 NEW_PAIR = Typed(
     TypedKind.PAIR, key_id='AKIANEW', secret='newsecret', files_complete=True
 )
-TO_DAEMON = SimpleNamespace(storage=Storage.DAEMON, decision=None)
-TO_FILES = SimpleNamespace(storage=Storage.FILE, decision=None)
+TO_DAEMON = SimpleNamespace(storage=CredentialLocation.DAEMON, decision=None)
+TO_FILES = SimpleNamespace(storage=CredentialLocation.FILE, decision=None)
 # A credential daemon with no credentials.
 NO_CREDENTIALS = profile_keys.CredentialNames(lambda: (), lambda name: ())
 
@@ -753,12 +756,12 @@ class StoredKeys:
         pass
 
 
-def _shadowed(edge, name, pointer):
-    # aws configure refuses a pointer write that ~/.aws/credentials
+def _shadowed(edge, name, credential_name):
+    # aws configure refuses a daemon setting write that ~/.aws/credentials
     # overrides, before it writes anything.
     try:
         refuse_shadowed_write(
-            edge.session(), name, {'credential_daemon': pointer}
+            edge.session(), name, {'credential_daemon': credential_name}
         )
     except ShadowedWriteError:
         return True
@@ -780,10 +783,10 @@ def test_keys_store_points_the_section_botocore_reads(edge):
             if not isinstance(action, actions.Store) or _shadowed(
                 edge, name, action.name
             ):
-                # Files as before, a refusal or a replace: no pointer.
+                # Files as before, a refusal or a replace: no daemon setting.
                 continue
             before = botocore_section(edge.config_path, PROFILE, name) or {}
-            applied = apply.store_then_point(
+            applied = apply.store_then_set(
                 StoredKeys(), ConfigFileWriter(), facts, action, NEW_PAIR
             )
             assert applied.ok
@@ -798,7 +801,7 @@ def test_keys_store_points_the_section_botocore_reads(edge):
 
 
 @edge_params(cases_with(PROFILE))
-def test_keys_move_back_removes_the_pointer_botocore_reads(edge):
+def test_keys_move_back_removes_the_daemon_setting_botocore_reads(edge):
     _skip_unreadable(edge, _files_unreadable(edge))
     with parity(edge.case, 'keys_move_back') as p:
         for name in _profile_names(edge.case):
@@ -997,17 +1000,17 @@ def test_login_session_removal_clears_what_botocore_reads(edge):
             )
 
 
-def _pointer_answer(session, name):
+def _daemon_setting_answer(session, name):
     try:
-        pointer = credential_daemon_name(name, session.full_config)
+        setting = credential_daemon_name(name, session.full_config)
     except BotoCoreError as e:
         return Failed(e)
-    if pointer.error is not None:
+    if setting.error is not None:
         return Failed(InvalidConfigError(error_msg=''))
-    return pointer.name
+    return setting.name
 
 
-def _botocore_pointer(resolved, edge, name):
+def _botocore_daemon_setting(resolved, edge, name):
     if isinstance(resolved, Failed):
         # An InvalidConfigError from another provider (an sso-session it
         # can't find, say) isn't about credential_daemon.
@@ -1021,16 +1024,21 @@ def _botocore_pointer(resolved, edge, name):
 
 
 @edge_params(cases_with(PROFILE))
-def test_pointer_names_the_credential_botocore_asks_for(edge):
-    with parity(edge.case, 'pointer') as p:
+def test_daemon_setting_names_the_credential_botocore_asks_for(edge):
+    with parity(edge.case, 'daemon_setting') as p:
         for name in _profile_names(edge.case):
-            ours = _pointer_answer(edge.session(), name)
+            ours = _daemon_setting_answer(edge.session(), name)
             resolved = botocore_resolves(edge.session(profile=name))
             if isinstance(ours, Failed) and ours.kind != 'InvalidConfigError':
-                p.check('pointer', name, ours, _resolved_failure(resolved))
+                p.check(
+                    'daemon_setting', name, ours, _resolved_failure(resolved)
+                )
                 continue
             p.check(
-                'pointer', name, ours, _botocore_pointer(resolved, edge, name)
+                'daemon_setting',
+                name,
+                ours,
+                _botocore_daemon_setting(resolved, edge, name),
             )
 
 
@@ -1063,25 +1071,25 @@ def test_mfa_login_uses_the_daemon_when_botocore_does(edge):
             if isinstance(ours, Failed) and ours.kind != 'InvalidConfigError':
                 botocore = _resolved_failure(resolved)
             else:
-                botocore = _botocore_pointer(resolved, edge, name)
+                botocore = _botocore_daemon_setting(resolved, edge, name)
             p.check('mfa_login', name, ours, botocore)
 
 
 @edge_params(cases_with(PROFILE))
-def test_pointer_users_are_the_profiles_botocore_sends_there(edge):
+def test_daemon_setting_users_are_the_profiles_botocore_sends_there(edge):
     session = edge.session()
     profiles = outcome(lambda: session.full_config['profiles'])
     _skip_unreadable(edge, isinstance(profiles, Failed))
     with parity(edge.case, 'profiles_naming_in_use', 'profiles_naming') as p:
         for name in _profile_names(edge.case):
-            target = _pointer_answer(session, name)
+            target = _daemon_setting_answer(session, name)
             if not isinstance(target, str):
                 continue
             botocore = sorted(
                 other
                 for other in profiles
                 if other != name
-                and _botocore_pointer(
+                and _botocore_daemon_setting(
                     botocore_resolves(edge.session(profile=other)), edge, other
                 )
                 == target
@@ -1201,9 +1209,9 @@ def test_sso_sign_in_points_the_profiles_botocore_sends_a_role_for(edge):
 
 
 def _daemon_role_for(loaded, name, credential_name):
-    # Whether botocore, with the profile pointed at the group's credential,
+    # Whether botocore, with the profile's daemon setting naming the group's credential,
     # asks the daemon for it with an account and a role.
-    pointed = {
+    with_setting = {
         **loaded,
         'profiles': {
             **loaded['profiles'],
@@ -1215,7 +1223,7 @@ def _daemon_role_for(loaded, name, credential_name):
     }
     asked = []
     provider = CredentialDaemonProvider(
-        load_config=lambda: pointed, profile_name=name
+        load_config=lambda: with_setting, profile_name=name
     )
     with answered_daemon_fetch(asked):
         try:

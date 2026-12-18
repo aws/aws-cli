@@ -45,6 +45,14 @@ class Args:
 class TestLocalReset(unittest.TestCase):
     def setUp(self):
         self.out = Output(json_mode=True)
+        # The reset reads the migration ledger back after its SQL. Default it to
+        # empty (the reset cleared it) so a test that is not about the ledger
+        # does not reach the network; the ledger tests patch it themselves.
+        patcher = patch.object(
+            reset_mod._apply, '_get_remote_migrations', return_value=[]
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     @contextlib.contextmanager
     def _run_in(self):
@@ -140,6 +148,84 @@ class TestLocalReset(unittest.TestCase):
             self.assertEqual(
                 applied[1:], ['20260101000000_a', '20260101000001_b']
             )
+
+    def _reset_with_ledger(self, ledger, post_apply=None):
+        """Run a reset whose ledger read returns ``ledger`` (or raises it).
+
+        Returns the posted migration ids and the JSON error, if the command
+        raised one.
+        """
+        posted = []
+        stderr = io.StringIO()
+        ledger_patch = (
+            patch.object(
+                reset_mod._apply, '_get_remote_migrations', side_effect=ledger
+            )
+            if isinstance(ledger, BaseException)
+            else patch.object(
+                reset_mod._apply, '_get_remote_migrations', return_value=ledger
+            )
+        )
+        with self._run_in() as d:
+            self._write_migrations(d, ['20260101000000_a.sql'])
+            with (
+                patch.object(reset_mod, 'load_config', return_value=_RUNNING),
+                patch.object(
+                    reset_mod, 'container_running', return_value=True
+                ),
+                patch.object(reset_mod, 'clear_mailpit_messages'),
+                patch.object(
+                    reset_mod._apply,
+                    '_post_apply',
+                    side_effect=post_apply
+                    or (lambda url, sql, mid: posted.append(mid) or {}),
+                ),
+                ledger_patch,
+                contextlib.redirect_stderr(stderr),
+            ):
+                try:
+                    reset_mod.cmd_reset(Args(), self.out)
+                except LocalCommandExit as e:
+                    return (
+                        posted,
+                        e,
+                        json.loads(stderr.getvalue().strip().splitlines()[-1])[
+                            'error'
+                        ],
+                    )
+        return posted, None, None
+
+    def test_a_kept_ledger_row_stops_the_reset_before_the_replay(self):
+        # /mgmt/apply answers success for a migration_id it already holds without running the
+        # SQL, so a ledger row that survived the reset means the replay would do nothing. The
+        # command must say the reset did not take instead of reporting the replay.
+        posted, exc, error = self._reset_with_ledger(
+            [{'name': '20260101000000_a', 'applied_at': '2026-01-01 00:00:00'}]
+        )
+        self.assertIsNotNone(exc)
+        self.assertEqual(error['kind'], 'reset_failed')
+        self.assertIn('20260101000000_a', error['message'])
+        self.assertIn('kept 1 applied migration', error['message'])
+        # Only the reset SQL ran: no migration file was posted.
+        self.assertEqual(len(posted), 1)
+        self.assertTrue(posted[0].startswith('__reset_'))
+
+    def test_the_ledgers_own_rows_do_not_stop_the_reset(self):
+        # The reset's own __reset_...__ id and the gateway's mig-... are in the ledger by
+        # design; neither names a migration file, so the replay still runs.
+        posted, exc, error = self._reset_with_ledger(
+            [{'name': '__reset_20260101000000__'}, {'name': 'mig-1234'}]
+        )
+        self.assertIsNone(exc)
+        self.assertEqual(posted[1:], ['20260101000000_a'])
+
+    def test_an_unreadable_ledger_warns_and_still_replays(self):
+        # A check that could not run is not a reset that failed: warn and replay.
+        posted, exc, _ = self._reset_with_ledger(
+            urllib.error.URLError('connection refused')
+        )
+        self.assertIsNone(exc)
+        self.assertEqual(posted[1:], ['20260101000000_a'])
 
     def _next_steps(self, seed_file):
         with self._run_in() as d:

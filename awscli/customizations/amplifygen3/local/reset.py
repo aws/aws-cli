@@ -46,6 +46,7 @@ from awscli.customizations.amplifygen3.local._shared import (
     container_running,
     stack_container_name,
 )
+from awscli.customizations.amplifygen3.migration_core import MIGRATION_PATTERN
 
 
 __all__ = ['LocalResetCommand']
@@ -137,6 +138,33 @@ def _reset_migration_id():
     migration filename (which is a bare 14-digit timestamp + description).
     """
     return f"__reset_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}__"
+
+
+def _surviving_migration_ids(base_url):
+    """Migration ids the ledger still holds after the reset SQL, sorted.
+
+    The ledger also holds rows for SQL no file names (the reset's own
+    ``__reset_<UTC stamp>__``, the gateway's ``mig-<secs>``), which are
+    expected. Anything else is a migration the reset did not clear, and
+    ``/mgmt/apply`` answers success for an id it already holds without running
+    the SQL, so the replay below would report a replay that never happened.
+
+    Returns ``None`` when the ledger cannot be read: a reset whose check could
+    not run is not a reset that failed.
+    """
+    try:
+        rows = _apply._get_remote_migrations(base_url)
+    except Exception:
+        return None
+    if not isinstance(rows, list):
+        return None
+    return sorted(
+        row["name"]
+        for row in rows
+        if isinstance(row, dict)
+        and isinstance(row.get("name"), str)
+        and MIGRATION_PATTERN.match(f"{row['name']}.sql")
+    )
 
 
 def _apply_or_error(out, base_url, sql, migration_id, *, on_failure):
@@ -250,6 +278,31 @@ def cmd_reset(args, out):
         _reset_migration_id(),
         on_failure="Reset SQL failed; nothing was changed.",
     )
+
+    # 1b. The reset SQL clears the migration ledger. If rows a migration file
+    # can name survived it, /mgmt/apply treats the replay below as already
+    # applied and runs nothing, so the command must say the reset did not take
+    # instead of reporting a replay that did not happen.
+    surviving = _surviving_migration_ids(base_url)
+    if surviving is None:
+        out.warn(
+            "Could not read the migration ledger after the reset, so the "
+            "replay below cannot be checked."
+        )
+    elif surviving:
+        out.error(
+            "reset_failed",
+            f"The local backend kept {plural(len(surviving), 'applied migration')} "
+            f"after the reset ({', '.join(surviving)}), so replaying the "
+            "migration files would not run them.",
+            resolution=(
+                "Run 'aws amplifygen3 local reset' again. If the reset keeps "
+                "reporting this, the local backend image is not clearing its "
+                "migration ledger: please open an issue with the ids above."
+            ),
+            # The image answered a success it did not carry out.
+            category=CLI_ERROR,
+        )
 
     # 2. Clear captured local email so a reset also starts with an empty mailbox
     # (best-effort; a running Mailpit is not required for reset to succeed).

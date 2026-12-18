@@ -1682,6 +1682,7 @@ class TestLoginByIdentity:
         result = login_by_identity(client)
         assert result['credential'] == 'login.111111111111-role-Admin'
         assert result['identity']['arn'] == fake.next_principal
+        assert isinstance(result['identity']['sub'], str)
         assert 'expires_at' not in result
         cred = fake.credential('login.111111111111-role-Admin')
         assert cred.kind == KIND_LOGIN

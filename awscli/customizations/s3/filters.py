@@ -13,6 +13,7 @@
 import fnmatch
 import logging
 import os
+import re
 
 from awscli.customizations.s3.utils import split_s3_bucket_key
 
@@ -94,6 +95,29 @@ class Filter:
         self._original_patterns = patterns
         self.patterns = self._full_path_patterns(patterns, rootdir)
         self.dst_patterns = self._full_path_patterns(patterns, dst_rootdir)
+        # The patterns are evaluated in reverse order, so that the first
+        # matching pattern decides the status of the file. For each of the
+        # original patterns, the destination pattern is evaluated after the
+        # source pattern, so it comes first in reverse order.
+        ordered = []
+        for pattern, dst_pattern in zip(self.patterns, self.dst_patterns):
+            ordered.append(pattern)
+            ordered.append(dst_pattern)
+        ordered.reverse()
+        self._compiled_patterns = {
+            'local': self._compile_patterns(ordered, '/', os.sep),
+            's3': self._compile_patterns(ordered, os.sep, '/'),
+        }
+
+    def _compile_patterns(self, patterns, old_sep, new_sep):
+        # The patterns are compiled once in the same way as
+        # ``fnmatch.fnmatch``, instead of for every file.
+        compiled = []
+        for pattern_type, pattern in patterns:
+            pattern = pattern.replace(old_sep, new_sep)
+            regex = re.compile(fnmatch.translate(os.path.normcase(pattern)))
+            compiled.append((pattern_type, pattern, regex.match))
+        return compiled
 
     def _full_path_patterns(self, original_patterns, rootdir):
         # We need to transform the patterns into patterns that have
@@ -119,45 +143,31 @@ class Filter:
         before it.
         """
         for file_info in file_infos:
-            file_path = file_info.src
-            file_status = (file_info, True)
-            for pattern, dst_pattern in zip(self.patterns, self.dst_patterns):
-                current_file_status = self._match_pattern(pattern, file_info)
-                if current_file_status is not None:
-                    file_status = current_file_status
-                dst_current_file_status = self._match_pattern(
-                    dst_pattern, file_info
-                )
-                if dst_current_file_status is not None:
-                    file_status = dst_current_file_status
+            should_include = self._should_include(file_info)
             LOG.debug(
                 "=%s final filtered status, should_include: %s",
-                file_path,
-                file_status[1],
+                file_info.src,
+                should_include,
             )
-            if file_status[1]:
+            if should_include:
                 yield file_info
 
-    def _match_pattern(self, pattern, file_info):
-        file_status = None
-        file_path = file_info.src
-        pattern_type = pattern[0]
+    def _should_include(self, file_info):
         if file_info.src_type == 'local':
-            path_pattern = pattern[1].replace('/', os.sep)
+            patterns = self._compiled_patterns['local']
         else:
-            path_pattern = pattern[1].replace(os.sep, '/')
-        is_match = fnmatch.fnmatch(file_path, path_pattern)
-        if is_match and pattern_type == 'include':
-            file_status = (file_info, True)
-            LOG.debug("%s matched include filter: %s", file_path, path_pattern)
-        elif is_match and pattern_type == 'exclude':
-            file_status = (file_info, False)
-            LOG.debug("%s matched exclude filter: %s", file_path, path_pattern)
-        else:
-            LOG.debug(
-                "%s did not match %s filter: %s",
-                file_path,
-                pattern_type,
-                path_pattern,
-            )
-        return file_status
+            patterns = self._compiled_patterns['s3']
+        if not patterns:
+            return True
+        # This is the same normalization as ``fnmatch.fnmatch``.
+        file_path = os.path.normcase(file_info.src)
+        for pattern_type, path_pattern, match in patterns:
+            if match(file_path):
+                LOG.debug(
+                    "%s matched %s filter: %s",
+                    file_info.src,
+                    pattern_type,
+                    path_pattern,
+                )
+                return pattern_type == 'include'
+        return True

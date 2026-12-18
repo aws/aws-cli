@@ -19,11 +19,8 @@ from tests.utils.credential_daemon._protocol import (
 from tests.utils.credential_daemon.rawclient import RawClient, RawRpcError
 
 # CREDSD_TEST_TARGET=real runs the tests against a real credential daemon:
-# a fresh one per test from the harness fixture when a plugin provides it,
-# else the one on CREDSD_TEST_SOCKET. That one is shared and never reset, so
-# run it in one process against an empty daemon.
+# a fresh one per test from the harness fixture, which a plugin provides.
 TARGET_ENV = 'CREDSD_TEST_TARGET'
-SOCKET_ENV = 'CREDSD_TEST_SOCKET'
 # What a real credential daemon needs from outside it, and the fake does
 # itself. The plugin's fixture of this name returns an object with:
 # - daemon(): a context manager that starts a credential daemon with no
@@ -145,13 +142,12 @@ class RealCredentialDaemon:
         'iam_user_principal',
     }
 
-    def __init__(self, socket_path, harness=None):
+    def __init__(self, socket_path, harness):
         self._socket_path = socket_path
         self._harness = harness
         self._principal = DEFAULT_PRINCIPAL
         self._threads = []
-        if harness is not None:
-            harness.set_principal(DEFAULT_PRINCIPAL)
+        harness.set_principal(DEFAULT_PRINCIPAL)
 
     def __getattr__(self, name):
         if name in self.FAKE_ONLY:
@@ -175,13 +171,8 @@ class RealCredentialDaemon:
 
     @next_principal.setter
     def next_principal(self, arn):
-        self._need_harness('setting who signs in')
         self._principal = arn
         self._harness.set_principal(arn)
-
-    def _need_harness(self, what):
-        if self._harness is None:
-            pytest.skip(f'{what} needs the {HARNESS_FIXTURE} fixture')
 
     def _call(self, method, params=None, on_notification=None):
         with RawClient(self._socket_path, timeout=60) as client:
@@ -215,11 +206,10 @@ class RealCredentialDaemon:
 
     def sign_in_origin(self, region):
         """Where the sign-in pages start: the harness's stub, any region."""
-        self._need_harness('a sign-in page')
         return self._harness.sign_in_origin
 
     def identity(self, access_key_id):
-        if self._harness is None or not access_key_id:
+        if not access_key_id:
             return None
         return self._harness.identity(access_key_id)
 
@@ -238,7 +228,6 @@ class RealCredentialDaemon:
 
     def follow(self, url):
         """Finish a sign-in's browser step on a thread, as $BROWSER does."""
-        self._need_harness('finishing a sign-in')
         thread = threading.Thread(
             target=self._harness.follow, args=(url,), daemon=True
         )
@@ -279,7 +268,6 @@ class RealCredentialDaemon:
         """Create a credential the way a customer would, through the real
         credential daemon: a sign-in or stored keys, then tags, then a
         sign-out for ``NO_SESSION``."""
-        self._need_harness('seeding a credential')
         if mfa_serial is not None or account_id is not None:
             pytest.skip('seeding mfa_serial or account_id is fake-only')
         if not principal or not principal.startswith('arn:'):

@@ -115,12 +115,14 @@ def home_socket_path(environ=None):
 
 
 def check_home_socket(path):
-    """Raise if nothing is at the home socket path or its link target is gone."""
+    """Raise if nothing is at the home socket path, its link target is gone,
+    or it can't be looked at."""
     shown = strip_control_characters(path)
+    # Only a missing link or folder is no socket (_unchecked).
     try:
         os.lstat(path)
     except OSError as e:
-        raise _not_running(shown, _os_error(e)) from e
+        raise _unchecked(shown, e) from e
     if os.path.islink(path):
         # A dangling link gets its own message, naming the link the customer
         # set up and can fix.
@@ -129,7 +131,7 @@ def check_home_socket(path):
         except (FileNotFoundError, NotADirectoryError) as e:
             raise _dangling_link(path) from e
         except OSError:
-            # The dial reports it.
+            # check_socket reports it, such as a link loop.
             pass
 
 
@@ -190,3 +192,21 @@ def _not_running(shown, reason):
             f'{shown}: {reason}. {START_REMEDY}'
         )
     )
+
+
+def _unchecked(shown, error, what='it'):
+    """The error for an OSError or ValueError that kept ``what``, on the
+    way to the socket, from being resolved or looked at.
+
+    Only a missing file or folder (``ENOENT``, ``ENOTDIR``) or a NUL in the
+    path (``ValueError``, which can name no file) is no socket, so
+    NOT_RUNNING. Any other error is UNTRUSTED_SOCKET: for example
+    ``EACCES`` from ~/.aws mode 700 owned by another user, or ``ELOOP`` from
+    a link loop in a folder on the way. "Start the daemon" is the wrong
+    remedy there, and a check that can't finish isn't trusted.
+    """
+    if isinstance(error, ValueError):
+        return _not_running(shown, str(error))
+    if isinstance(error, (FileNotFoundError, NotADirectoryError)):
+        return _not_running(shown, _os_error(error))
+    return _untrusted(shown, f'{what} can\'t be checked: {_os_error(error)}')

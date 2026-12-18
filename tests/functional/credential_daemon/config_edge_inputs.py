@@ -223,6 +223,72 @@ EDGE_INPUTS = (
         'AWS_SECRET_ACCESS_KEY = edgesecret\n',
     ),
     EdgeInput(
+        'keys-in-default-before-profile-default',
+        config='[default]\n' + _KEYS + '[profile default]\nregion = a\n',
+        targets=((PROFILE, 'default'),),
+    ),
+    EdgeInput(
+        'keys-in-profile-default-after-default',
+        config='[default]\nregion = a\n[profile default]\n' + _KEYS,
+        targets=((PROFILE, 'default'),),
+    ),
+    EdgeInput(
+        'keys-hidden-by-two-space-header',
+        config='[profile dev]\n' + _KEYS + '[profile  dev]\nregion = a\n',
+    ),
+    EdgeInput(
+        'keys-hidden-by-quoted-header',
+        config='[profile dev]\n' + _KEYS + '[profile "dev"]\nregion = a\n',
+    ),
+    EdgeInput(
+        'two-sections-keys-in-credentials',
+        config='[default]\nregion = a\n[profile default]\nregion = b\n',
+        credentials='[default]\n' + _KEYS,
+        targets=((PROFILE, 'default'),),
+    ),
+    EdgeInput(
+        'lone-key-id-in-hidden-section',
+        config='[profile dev]\naws_access_key_id = AKIAEDGE\n'
+        '[profile  dev]\nregion = a\n',
+    ),
+    EdgeInput(
+        'lone-secret-in-hidden-section',
+        config='[profile dev]\naws_secret_access_key = edgesecret\n'
+        '[profile  dev]\nregion = a\n',
+    ),
+    EdgeInput(
+        'key-id-only-in-credentials',
+        credentials='[dev]\naws_access_key_id = AKIAEDGE\n',
+    ),
+    EdgeInput(
+        'secret-in-both-files',
+        config='[profile dev]\naws_secret_access_key = configsecret\n',
+        credentials='[dev]\naws_secret_access_key = edgesecret\n',
+    ),
+    EdgeInput(
+        'key-id-before-whole-pair',
+        config='[profile dev]\n' + _KEYS,
+        credentials='[dev]\naws_access_key_id = AKIAHALF\n',
+    ),
+    EdgeInput(
+        'secret-only-in-credentials',
+        credentials='[dev]\naws_secret_access_key = edgesecret\n',
+    ),
+    EdgeInput(
+        'nested-key-id',
+        credentials='[dev]\naws_access_key_id =\n    x = y\n'
+        'aws_secret_access_key = edgesecret\n',
+    ),
+    EdgeInput(
+        'nested-session-token',
+        credentials='[dev]\n' + _KEYS + 'aws_session_token =\n    x = y\n',
+    ),
+    EdgeInput(
+        'empty-secret',
+        credentials='[dev]\naws_access_key_id = AKIAEDGE\n'
+        'aws_secret_access_key =\n',
+    ),
+    EdgeInput(
         'keys-in-default-only-profile-default',
         config='[profile default]\nregion = us-west-2\n' + _KEYS,
         targets=((PROFILE, 'default'),),

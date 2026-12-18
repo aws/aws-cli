@@ -1,17 +1,15 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 import pytest
-from botocore.credential_daemon.transport import _Connection
 
 from awscli.compat import is_windows
 from tests import mock
 from tests.functional.credential_daemon.login_helpers import HANDLER
-from tests.utils.credential_daemon import FakeCredentialDaemon, RawClient
+from tests.utils.credential_daemon import FakeCredentialDaemon
 from tests.utils.credential_daemon.pauses import PauseWatch
 from tests.utils.credential_daemon.real import (
-    HARNESS_FIXTURE,
-    RealCredentialDaemon,
     keeps_default_timeouts,
+    real_daemon,
     real_target,
 )
 from tests.utils.credential_daemon.timeouts import scripted_client_timeouts
@@ -115,45 +113,10 @@ def fake(request, monkeypatch):
     if is_windows:
         pytest.skip('The fake credential daemon needs Unix sockets')
     if real_target():
-        yield from _real_daemon(request, monkeypatch)
+        yield from real_daemon(request, monkeypatch)
         return
     with FakeCredentialDaemon(**getattr(request, 'param', {})) as fake:
         yield fake
-
-
-def _real_daemon(request, monkeypatch):
-    if getattr(request, 'param', None):
-        pytest.skip('FakeCredentialDaemon options are fake-only')
-    try:
-        harness = request.getfixturevalue(HARNESS_FIXTURE)
-    except pytest.FixtureLookupError:
-        pytest.fail(
-            f'CREDSD_TEST_TARGET=real needs the {HARNESS_FIXTURE} fixture, '
-            'from a pytest plugin (-p)'
-        )
-    for name, value in harness.env.items():
-        monkeypatch.setenv(name, value)
-    with harness.daemon() as path:
-        daemon = RealCredentialDaemon(path, harness)
-        # Each sign-in page the daemon sends is followed as a person would,
-        # as the fake finishes its own sign-ins: on the CLI's connections
-        # and on a test's RawClient, whether or not a browser opens. No
-        # real browser opens.
-        monkeypatch.setattr(
-            _Connection, '_receive', daemon.following(_Connection._receive)
-        )
-        monkeypatch.setattr(
-            RawClient, 'read', daemon.following(RawClient.read)
-        )
-        monkeypatch.setattr(
-            RawClient, 'call', daemon.reconnecting(RawClient.call)
-        )
-        monkeypatch.setattr('webbrowser.open_new_tab', mock.Mock())
-        monkeypatch.setattr('webbrowser.open', mock.Mock())
-        yield daemon
-        daemon.join()
-    if harness.errors:
-        pytest.fail(f'A sign-in page failed: {harness.errors}')
 
 
 @pytest.fixture

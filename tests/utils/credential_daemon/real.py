@@ -5,7 +5,9 @@ import os
 import threading
 
 import pytest
+from botocore.credential_daemon.transport import _Connection
 
+from tests import mock
 from tests.utils.credential_daemon._protocol import (
     ACTIVE,
     DEFAULT_PRINCIPAL,
@@ -337,3 +339,38 @@ class RealCredentialDaemon:
             thread.join(timeout)
             if thread.is_alive():
                 self._harness.errors.append('a sign-in page never finished')
+
+
+def real_daemon(request, monkeypatch):
+    """The ``fake`` fixture's body on the real target: a fresh credential
+    daemon from the harness fixture, as a RealCredentialDaemon."""
+    if getattr(request, 'param', None):
+        pytest.skip('FakeCredentialDaemon options are fake-only')
+    try:
+        harness = request.getfixturevalue(HARNESS_FIXTURE)
+    except pytest.FixtureLookupError:
+        pytest.fail(
+            f'CREDSD_TEST_TARGET=real needs the {HARNESS_FIXTURE} fixture, '
+            'from a pytest plugin (-p)'
+        )
+    for name, value in harness.env.items():
+        monkeypatch.setenv(name, value)
+    with harness.daemon() as path:
+        daemon = RealCredentialDaemon(path, harness)
+        # Follow each sign-in page, as a person would, on the CLI's
+        # connections and a test's RawClient. No real browser opens.
+        monkeypatch.setattr(
+            _Connection, '_receive', daemon.following(_Connection._receive)
+        )
+        monkeypatch.setattr(
+            RawClient, 'read', daemon.following(RawClient.read)
+        )
+        monkeypatch.setattr(
+            RawClient, 'call', daemon.reconnecting(RawClient.call)
+        )
+        monkeypatch.setattr('webbrowser.open_new_tab', mock.Mock())
+        monkeypatch.setattr('webbrowser.open', mock.Mock())
+        yield daemon
+        daemon.join()
+    if harness.errors:
+        pytest.fail(f'A sign-in page failed: {harness.errors}')

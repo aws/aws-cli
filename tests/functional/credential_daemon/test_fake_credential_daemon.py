@@ -1120,6 +1120,33 @@ class TestLogin:
         assert 'name' not in result
         assert result['provenance'] == 'cached_shared'
 
+    @pytest.mark.parametrize('status', [ACTIVE, NO_SESSION])
+    def test_get_refuses_an_sso_pair(self, fake, client, status):
+        # As credsd: before the session is checked.
+        fake.seed('dev', status=status)
+        error = domain_error(
+            client.call,
+            'credential/get',
+            {
+                'credential': 'dev',
+                'account_id': '111111111111',
+                'role_name': 'Admin',
+            },
+        )
+        assert error.data_code == 'ROLE_SELECTION_UNSUPPORTED'
+        assert str(error) == (
+            'account_id and role_name apply only to an aws-idc-sso credential'
+        )
+
+    def test_get_serves_a_null_sso_pair(self, fake, client):
+        # As credsd: a null pair is no pair.
+        fake.seed('dev')
+        result = client.call(
+            'credential/get',
+            {'credential': 'dev', 'account_id': None, 'role_name': None},
+        )
+        assert result['material']['type'] == 'session_credentials'
+
     @pytest.mark.fake_only
     def test_listens_on_the_callback_port(self):
         port = free_port()

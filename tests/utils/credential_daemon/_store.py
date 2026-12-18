@@ -147,6 +147,16 @@ class StoreMixin:
         now = self._now()
         with self._lock:
             credential = self._lookup(name)
+            # As credsd: the pair is checked before the session.
+            if credential.kind != KIND_SSO and (
+                params.get('account_id') is not None
+                and params.get('role_name') is not None
+            ):
+                raise DomainError(
+                    'ROLE_SELECTION_UNSUPPORTED',
+                    'account_id and role_name apply only to an aws-idc-sso '
+                    'credential',
+                )
             self._ensure_signed_in(credential, now)
             if credential.kind == KIND_SSO:
                 _require_str(params, 'account_id')

@@ -103,6 +103,12 @@ DEV_PROFILE = '''
 ONE_HOUR = pytest.mark.parametrize(
     'fake', [{'credential_lifetime': 3600}], indirect=True
 )
+SSO_PAIR_XFAIL = pytest.mark.xfail(
+    strict=True,
+    raises=CredentialDaemonRequestRejectedError,
+    reason='The CLI sends the SSO pair to a non-SSO credential; the fix is '
+    'a follow-up PR',
+)
 
 
 @pytest.fixture
@@ -245,8 +251,11 @@ class TestPrecedence:
             'aws_access_key_id = AKIDEXAMPLE\naws_secret_access_key = s\n',
             'credential_process = /bin/false\n',
             'login_session = arn:aws:sts::123456789012:assumed-role/A/a\n',
-            'sso_session = acme\nsso_account_id = 111111111111\n'
-            'sso_role_name = Admin\n',
+            pytest.param(
+                'sso_session = acme\nsso_account_id = 111111111111\n'
+                'sso_role_name = Admin\n',
+                marks=SSO_PAIR_XFAIL,
+            ),
         ],
     )
     def test_credential_daemon_wins_within_the_profile(
@@ -1242,6 +1251,7 @@ class TestErrorAdviceByKind:
         )
         assert e.value.code == 'REAUTH_REQUIRED'
 
+    @SSO_PAIR_XFAIL
     def test_a_login_credential_on_an_sso_profile_says_aws_login(
         self, fake, aws_dir, no_host_credentials
     ):

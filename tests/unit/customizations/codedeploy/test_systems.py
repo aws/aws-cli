@@ -35,6 +35,7 @@ class TestWindows(unittest.TestCase):
         self.open = self.open_patcher.start()
 
         self.config_dir = r'C:\ProgramData\Amazon\CodeDeploy'
+        self.parent_dir = r'C:\ProgramData\Amazon'
         self.config_file = 'conf.onpremises.yml'
         self.config_path = rf'{self.config_dir}\{self.config_file}'
         self.installer = 'codedeploy-agent.msi'
@@ -82,6 +83,7 @@ class TestWindows(unittest.TestCase):
     def _patch_create(self):
         module = 'awscli.customizations.codedeploy.systems.'
         patchers = {
+            'secure': mock.patch.object(Windows, '_secure_config_dir'),
             'chmod': mock.patch(module + 'os.chmod'),
             'remove': mock.patch(module + 'os.remove'),
             'create': mock.patch(
@@ -103,6 +105,7 @@ class TestWindows(unittest.TestCase):
         self.assertEqual(
             calls.mock_calls,
             [
+                mock.call.secure(),
                 mock.call.chmod(self.config_path, stat.S_IWRITE),
                 mock.call.remove(self.config_path),
                 mock.call.create(
@@ -134,6 +137,113 @@ class TestWindows(unittest.TestCase):
         mocks['create'].side_effect = OSError(80, 'The file exists')
         with self.assertRaisesRegex(RuntimeError, 'Failed to create'):
             self.windows.create_config_file()
+
+    def _patch_secure(self, created=False, reparse_tag=0, owners=None):
+        module = 'awscli.customizations.codedeploy.systems.'
+        # The user running install, as returned by _get_windows_user_sid.
+        self.user_sid = 'S-1-5-21-1-2-3-500'
+        owners = owners or {}
+        patchers = {
+            'makedirs': mock.patch(module + 'os.makedirs'),
+            'lstat': mock.patch(
+                module + 'os.lstat',
+                return_value=mock.Mock(st_reparse_tag=reparse_tag),
+            ),
+            'owner': mock.patch(
+                module + '_get_windows_owner_sid',
+                side_effect=lambda path: owners.get(path, 'S-1-5-32-544'),
+            ),
+            'user': mock.patch(
+                module + '_get_windows_user_sid', return_value=self.user_sid
+            ),
+            'create': mock.patch(
+                module + '_create_windows_directory', return_value=created
+            ),
+            'set': mock.patch(module + '_set_windows_security_descriptor'),
+        }
+        mocks = {}
+        for name, patcher in patchers.items():
+            mocks[name] = patcher.start()
+            self.addCleanup(patcher.stop)
+        return mocks
+
+    def test_secure_config_dir_creates_a_new_dir_with_its_acl(self):
+        mocks = self._patch_secure(created=True)
+        self.windows._secure_config_dir()
+        mocks['makedirs'].assert_called_with(self.parent_dir, exist_ok=True)
+        mocks['owner'].assert_called_once_with(self.parent_dir)
+        mocks['create'].assert_called_with(
+            self.config_dir, 'O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
+        )
+        # A new directory already has the descriptor, so it is not set again.
+        self.assertFalse(mocks['set'].called)
+
+    def test_secure_config_dir_restricts_an_existing_dir(self):
+        mocks = self._patch_secure()
+        self.windows._secure_config_dir()
+        mocks['owner'].assert_called_with(self.config_dir)
+        mocks['set'].assert_called_with(
+            self.config_dir, 'O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
+        )
+
+    def test_secure_config_dir_accepts_trusted_owners(self):
+        for owner in ('S-1-5-18', 'S-1-5-32-544', 'S-1-5-21-1-2-3-500'):
+            with self.subTest(owner=owner):
+                mocks = self._patch_secure(
+                    owners={self.parent_dir: owner, self.config_dir: owner}
+                )
+                self.windows._secure_config_dir()
+                self.assertTrue(mocks['set'].called)
+
+    def test_secure_config_dir_rejects_a_dir_another_user_owns(self):
+        # A user who created the directory keeps a handle's access after its
+        # owner and ACL change, so it is not restricted in place.
+        mocks = self._patch_secure(
+            owners={self.config_dir: 'S-1-5-21-1-2-3-1001'}
+        )
+        with self.assertRaisesRegex(
+            RuntimeError, 'is owned by S-1-5-21-1-2-3-1001'
+        ):
+            self.windows._secure_config_dir()
+        self.assertFalse(mocks['set'].called)
+
+    def test_secure_config_dir_rejects_a_parent_another_user_owns(self):
+        mocks = self._patch_secure(
+            owners={self.parent_dir: 'S-1-5-21-1-2-3-1001'}
+        )
+        with self.assertRaisesRegex(
+            RuntimeError, 'is owned by S-1-5-21-1-2-3-1001'
+        ):
+            self.windows._secure_config_dir()
+        self.assertFalse(mocks['create'].called)
+        self.assertFalse(mocks['set'].called)
+
+    def test_secure_config_dir_rejects_a_link(self):
+        # IO_REPARSE_TAG_MOUNT_POINT, the tag of a directory junction.
+        mocks = self._patch_secure(reparse_tag=0xA0000003)
+        with self.assertRaisesRegex(
+            RuntimeError, 'is a link to another location'
+        ):
+            self.windows._secure_config_dir()
+        self.assertFalse(mocks['create'].called)
+        self.assertFalse(mocks['set'].called)
+
+    def test_secure_config_dir_raises_on_failure(self):
+        mocks = self._patch_secure()
+        mocks['set'].side_effect = OSError(5, 'Access is denied')
+        with self.assertRaisesRegex(
+            RuntimeError, 'Failed to restrict permissions'
+        ):
+            self.windows._secure_config_dir()
+
+    def test_secure_config_dir_raises_if_dir_cannot_be_created(self):
+        mocks = self._patch_secure()
+        mocks['create'].side_effect = OSError(5, 'Access is denied')
+        with self.assertRaisesRegex(
+            RuntimeError, 'Failed to restrict permissions'
+        ):
+            self.windows._secure_config_dir()
+        self.assertFalse(mocks['set'].called)
 
     def test_install(self):
         process = mock.MagicMock()

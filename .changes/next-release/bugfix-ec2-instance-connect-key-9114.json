@@ -1,0 +1,5 @@
+{
+  "type": "bugfix",
+  "category": "ec2-instance-connect",
+  "description": "Fix `aws ec2-instance connect ssh` failing on Windows with \"UNPROTECTED PRIVATE KEY FILE\" by creating the generated temporary key file with `tempfile.mkstemp()` instead of inside a `TemporaryDirectory`, whose directory permissions may be too open for OpenSSH on Windows."
+}

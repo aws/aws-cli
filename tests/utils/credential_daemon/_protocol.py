@@ -44,10 +44,10 @@ SIGN_IN_METHODS = ('credential/bootstrap', LOGIN_METHOD)
 DEFAULT_MFA_DURATION = 12 * 3600
 # Real credsd's CALLBACK_PORT_MIN (oauth/callback.rs).
 AWS_LOGIN_MIN_CALLBACK_PORT = 1024
-# credsd's text for STS's refusal of an MFA code (iam_user.rs, error.rs).
+# STS's refusal of an MFA code, in its own words: credsd sends the
+# provider's text without its category (dispatch.rs provider_failure).
 WRONG_MFA_CODE_MESSAGE = (
-    'provider error: MultiFactorAuthentication failed with invalid MFA one '
-    'time pass code.'
+    'MultiFactorAuthentication failed with invalid MFA one time pass code.'
 )
 # The kind credential/list sends for every credential the CLI uses.
 MATERIAL_KIND = 'session_credentials'

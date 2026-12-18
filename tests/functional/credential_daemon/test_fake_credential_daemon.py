@@ -428,8 +428,8 @@ class TestStaticKeys:
             error = domain_error(mfa_login, client, code=code)
             assert error.data_code == 'PROVIDER_REFUSED'
             assert error.message == (
-                'provider error: MultiFactorAuthentication failed with '
-                'invalid MFA one time pass code.'
+                'MultiFactorAuthentication failed with invalid MFA one time '
+                'pass code.'
             )
         error = domain_error(
             client.call, 'credential/get', {'credential': 'ci'}

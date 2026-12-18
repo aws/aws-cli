@@ -65,6 +65,7 @@ class Outcome(enum.Enum):
     OTHER_SOURCE = 'other-source'
     TEMPORARY = 'temporary'
     KEYS_REFUSED = 'keys-refused'
+    NAME_IN_USE = 'name-in-use'
     MFA_NOT_YET = 'mfa-not-yet'
     REPLACE_MISSING_NOT_YET = 'replace-missing-not-yet'
     CANT_MOVE = 'cant-move'
@@ -305,6 +306,11 @@ def outcome_of(facts, action):
     if isinstance(action, Refuse):
         if action.code is KeysErrorCode.TEMP_TO_DAEMON:
             return Done(Outcome.TEMPORARY, (profile,))
+        if action.code is KeysErrorCode.NAME_IN_USE:
+            # Keys' text names only the profiles that use the name; a run
+            # over every profile must also say which one isn't moved.
+            name, users, _device, stored = action.args
+            return Done(Outcome.NAME_IN_USE, (profile, name, users, stored))
         return Done(Outcome.KEYS_REFUSED, (action, profile))
     if isinstance(action, Upstream) and facts.other_source is not None:
         return Done(Outcome.OTHER_SOURCE, (profile, facts.other_source))

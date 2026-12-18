@@ -593,6 +593,7 @@ _ERROR_CODES = {
     Outcome.SECTION_UNREADABLE: SecureErrorCode.SECTION_UNREADABLE,
     Outcome.SETTING_UNREADABLE: SecureErrorCode.SETTING_UNREADABLE,
     Outcome.FILE_STORAGE: SecureErrorCode.FILE_STORAGE,
+    Outcome.NAME_IN_USE: SecureErrorCode.NAME_IN_USE,
     Outcome.POINTS_AT_NOTHING: SecureErrorCode.POINTS_AT_NOTHING,
     Outcome.OTHER_SOURCE: SecureErrorCode.OTHER_SOURCE,
     Outcome.TEMPORARY: SecureErrorCode.TEMPORARY,

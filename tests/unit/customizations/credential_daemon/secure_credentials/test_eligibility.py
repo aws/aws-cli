@@ -312,9 +312,17 @@ class TestOutcomeOf:
         )
 
     def test_a_keys_refusal(self):
-        refuse = Refuse(KeysErrorCode.NAME_IN_USE, ('keys.ci',))
+        refuse = Refuse(KeysErrorCode.MOVE_BOTH_KEYS, ('ci',))
         assert eligibility.outcome_of(facts({}, PAIR), refuse) == Done(
             Outcome.KEYS_REFUSED, (refuse, 'ci')
+        )
+
+    def test_a_name_in_use_names_the_profile(self):
+        refuse = Refuse(
+            KeysErrorCode.NAME_IN_USE, ('keys.ci', ('other',), None, False)
+        )
+        assert eligibility.outcome_of(facts({}, PAIR), refuse) == Done(
+            Outcome.NAME_IN_USE, ('ci', 'keys.ci', ('other',), False)
         )
 
     def test_another_source(self):
@@ -377,6 +385,7 @@ NEEDS_FIXING = [
     Outcome.NOT_ONE_VALUE,
     Outcome.SECTION_UNREADABLE,
     Outcome.SETTING_UNREADABLE,
+    Outcome.NAME_IN_USE,
     Outcome.REFUSED,
     Outcome.POINTS_AT_NOTHING,
     Outcome.REPLACE_MISSING_NOT_YET,
@@ -411,8 +420,8 @@ class TestFailsARun:
         assert not refused(code).fails_a_run
         assert refused(code).fails
 
-    def test_a_name_in_use_needs_fixing(self):
-        assert refused(KeysErrorCode.NAME_IN_USE).fails_a_run
+    def test_another_keys_refusal_needs_fixing(self):
+        assert refused(KeysErrorCode.MOVE_BOTH_KEYS).fails_a_run
 
     def test_only_no_keys_is_quiet(self):
         assert Done(Outcome.NO_KEYS).quiet

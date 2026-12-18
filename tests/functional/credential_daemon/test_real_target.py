@@ -10,6 +10,7 @@ from botocore.credential_daemon.client import (
 from awscli.customizations.credential_daemon.client import (
     CredentialDaemonClient,
 )
+from tests import mock
 from tests.utils.credential_daemon import FakeCredentialDaemon
 from tests.utils.credential_daemon.real import (
     TARGET_ENV,
@@ -31,7 +32,7 @@ def test_every_fake_only_name_is_the_fakes():
 
 
 def test_a_fake_only_name_says_to_mark_the_test():
-    daemon = RealCredentialDaemon('/nowhere')
+    daemon = RealCredentialDaemon('/nowhere', mock.Mock())
     with pytest.raises(AttributeError, match='mark the test'):
         daemon.calls
     with pytest.raises(AttributeError, match='mark the test'):

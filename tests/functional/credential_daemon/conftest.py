@@ -2,8 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Fixtures shared by the credential daemon functional tests."""
 
-import os
-
 import pytest
 from botocore.credential_daemon.transport import _Connection
 
@@ -14,7 +12,6 @@ from tests.utils.credential_daemon import FakeCredentialDaemon, RawClient
 from tests.utils.credential_daemon.pauses import PauseWatch
 from tests.utils.credential_daemon.real import (
     HARNESS_FIXTURE,
-    SOCKET_ENV,
     RealCredentialDaemon,
     keeps_default_timeouts,
     real_target,
@@ -110,9 +107,9 @@ def fake(request, monkeypatch):
     it.
 
     With CREDSD_TEST_TARGET=real it's a RealCredentialDaemon instead: a
-    fresh real credential daemon from the credential_daemon_harness fixture
-    when a plugin provides one, else the one on CREDSD_TEST_SOCKET. Tests
-    that pass FakeCredentialDaemon options are fake_only.
+    fresh real credential daemon from the credential_daemon_harness fixture,
+    which a plugin provides. Tests that pass FakeCredentialDaemon options
+    are fake_only.
 
     Windows has no Unix sockets, so every test that uses the fake skips
     there; the tests that don't need it still run.
@@ -132,13 +129,10 @@ def _real_daemon(request, monkeypatch):
     try:
         harness = request.getfixturevalue(HARNESS_FIXTURE)
     except pytest.FixtureLookupError:
-        harness = None
-    if harness is None:
-        path = os.environ.get(SOCKET_ENV)
-        if not path:
-            pytest.fail(f'CREDSD_TEST_TARGET=real needs {SOCKET_ENV}')
-        yield RealCredentialDaemon(path)
-        return
+        pytest.fail(
+            f'CREDSD_TEST_TARGET=real needs the {HARNESS_FIXTURE} fixture, '
+            'from a pytest plugin (-p)'
+        )
     for name, value in harness.env.items():
         monkeypatch.setenv(name, value)
     with harness.daemon() as path:

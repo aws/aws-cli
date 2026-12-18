@@ -350,6 +350,8 @@ class CredentialDaemonConfigureSSO:
         if kind in _ENTER_STEPS:
             key = _ENTER_STEPS[kind]
             if key == 'role_name':
+                # Without a terminal, fail before naming the account.
+                self._refuse_without_terminal(progress, key)
                 self._role_step_account(progress, answers)
             value = self._entered_value(progress, key, answers, current)
             answers[key] = value
@@ -405,12 +407,16 @@ class CredentialDaemonConfigureSSO:
             )
         answers[key] = value
 
-    def _entered_value(self, progress, key, answers, current):
-        # The reason is keyed on its value, never on IAM Identity Center's
-        # text. The daemon asks once, so the prompt checks first.
+    def _refuse_without_terminal(self, progress, key):
         reason = _listing_failed(progress, key)
         if not self._flow.storage.in_a_terminal():
             raise ConfigurationError(_NO_TERMINAL[key].format(reason=reason))
+        return reason
+
+    def _entered_value(self, progress, key, answers, current):
+        # The reason is keyed on its value, never on IAM Identity Center's
+        # text. The daemon asks once, so the prompt checks first.
+        reason = self._refuse_without_terminal(progress, key)
         intro = _ENTER_INTROS[key]
         if key == 'role_name' and answers.get(_ACCOUNT_TYPED):
             # No roles listing was tried, so don't say it refused roles.

@@ -878,10 +878,18 @@ class CredentialDaemonConnectionError(CredentialDaemonError):
 
 
 class CredentialDaemonUnsupportedPlatformError(
-    CredentialDaemonConnectionError
+    CredentialDaemonConnectionError, RefreshNonRecoverableError
 ):
     """The credential daemon doesn't run on this platform, such as Windows,
     so the client can't connect to it."""
+
+
+class CredentialDaemonInvalidConfigError(
+    InvalidConfigError, RefreshNonRecoverableError
+):
+    """A bad ``credential_daemon`` setting (the SEP's INVALID_CONFIG)."""
+
+    code = 'INVALID_CONFIG'
 
 
 class CredentialDaemonNotRunningError(CredentialDaemonConnectionError):
@@ -937,7 +945,9 @@ class CredentialDaemonProtocolError(CredentialDaemonError):
     )
 
 
-class CredentialDaemonUnsupportedMaterialError(CredentialDaemonError):
+class CredentialDaemonUnsupportedMaterialError(
+    CredentialDaemonError, RefreshNonRecoverableError
+):
     """The credential daemon sent a type of credential this client can't
     use, such as a bearer token (the SEP's UNSUPPORTED_MATERIAL).
 
@@ -952,7 +962,9 @@ class CredentialDaemonUnsupportedMaterialError(CredentialDaemonError):
     )
 
 
-class CredentialDaemonReauthRequiredError(CredentialDaemonError):
+class CredentialDaemonReauthRequiredError(
+    CredentialDaemonError, RefreshNonRecoverableError
+):
     """The credential was signed out, or its session ended.
 
     ``advice`` says what ended and how to sign in again.
@@ -961,7 +973,9 @@ class CredentialDaemonReauthRequiredError(CredentialDaemonError):
     fmt = '{advice}{daemon_said}'
 
 
-class CredentialDaemonCredentialNotFoundError(CredentialDaemonError):
+class CredentialDaemonCredentialNotFoundError(
+    CredentialDaemonError, RefreshNonRecoverableError
+):
     """The credential daemon has no credential with the name the client
     asked for.
 

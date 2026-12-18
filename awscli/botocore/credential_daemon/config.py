@@ -5,7 +5,7 @@
 import re
 
 from botocore.credential_daemon.text import strip_control_characters
-from botocore.exceptions import InvalidConfigError
+from botocore.exceptions import CredentialDaemonInvalidConfigError
 from botocore.utils import SSO_ROLE_CONFIG_VARS
 
 CREDENTIAL_DAEMON_KEY = 'credential_daemon'
@@ -34,7 +34,7 @@ def credential_daemon_value(profile_name, profile_config):
     # An error, not a fall-through to other credentials. An indented line
     # after the key makes the value a dict.
     if not isinstance(name, str):
-        raise InvalidConfigError(
+        raise CredentialDaemonInvalidConfigError(
             error_msg=(
                 f'The {CREDENTIAL_DAEMON_KEY} in profile '
                 f'"{strip_control_characters(profile_name)}" is '
@@ -43,7 +43,7 @@ def credential_daemon_value(profile_name, profile_config):
             )
         )
     if not is_valid_credential_name(name):
-        raise InvalidConfigError(
+        raise CredentialDaemonInvalidConfigError(
             error_msg=(
                 f'The {CREDENTIAL_DAEMON_KEY} '
                 f'"{strip_control_characters(name)}" in profile '
@@ -80,7 +80,7 @@ def get_credential_daemon_name(profile_name, profile_config):
     # web_identity_token_file is checked first: it's a second credential
     # source, even next to role_arn.
     if 'web_identity_token_file' in profile_config:
-        raise InvalidConfigError(
+        raise CredentialDaemonInvalidConfigError(
             error_msg=(
                 f'The profile "{shown}" has two credential sources, '
                 f'{CREDENTIAL_DAEMON_KEY} and web_identity_token_file. Remove '
@@ -88,7 +88,7 @@ def get_credential_daemon_name(profile_name, profile_config):
             )
         )
     if 'role_arn' in profile_config:
-        raise InvalidConfigError(
+        raise CredentialDaemonInvalidConfigError(
             error_msg=(
                 f'The profile "{shown}" contains both '
                 f'{CREDENTIAL_DAEMON_KEY} and role_arn. To assume a role with '

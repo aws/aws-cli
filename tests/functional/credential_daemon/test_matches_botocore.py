@@ -6,7 +6,11 @@ from types import SimpleNamespace
 
 import pytest
 from botocore.credentials import CredentialDaemonProvider
-from botocore.exceptions import BotoCoreError, InvalidConfigError
+from botocore.exceptions import (
+    BotoCoreError,
+    CredentialDaemonInvalidConfigError,
+    InvalidConfigError,
+)
 
 from awscli.customizations.configure.credential_daemon_keys import TypedKeys
 from awscli.customizations.configure.credential_daemon_mfa import (
@@ -1015,10 +1019,12 @@ def _botocore_daemon_setting(resolved, edge, name):
         # An InvalidConfigError from another provider (an sso-session it
         # can't find, say) isn't about credential_daemon.
         profile = edge.session().full_config['profiles'].get(name, {})
-        if resolved.kind == 'InvalidConfigError' and (
-            'credential_daemon' in profile
-        ):
-            return resolved
+        # The daemon's own subclass counts as an InvalidConfigError.
+        if resolved.kind in (
+            'InvalidConfigError',
+            CredentialDaemonInvalidConfigError.__name__,
+        ) and ('credential_daemon' in profile):
+            return Failed(InvalidConfigError(error_msg=''))
         return None
     return resolved.daemon_name
 

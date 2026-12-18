@@ -4,8 +4,7 @@
 chain.
 
 ``credential-daemon-provider-test-cases.json`` is copied from the SEP's
-test cases, including the change that has SDKs read ``credential_daemon``
-from the shared credentials file too (pending). Replace the file to pick up
+test cases. Replace the file to pick up
 a newer SEP revision; ``test_the_copy_has_the_seps_60_cases`` counts every
 case, so one that is added or dropped shows up. Tests of CLI behavior the
 SEP doesn't model, such as which file wins when the two files differ, stay
@@ -22,9 +21,6 @@ As the SEP's notes on implementation say:
 
 * ``appliesTo`` cases that don't list botocore (the JVM system property
   ones) are skipped.
-* ``requiresCredentialRefresh`` cases run and are expected failures until
-  the CLI adopts the Credential Refresh SEP: botocore refreshes expired
-  credentials before use, and has no way to mark credentials rejected.
 * After a failed credential/get the CLI also calls credential/list, to
   advise how to sign in again; that call is allowed after the case's one
   request.
@@ -57,14 +53,19 @@ import botocore.credentials
 import botocore.useragent
 from botocore.context import get_context, start_as_current_context
 from botocore.credentials import (
+    CredentialDaemonFetcher,
     CredentialProvider,
     Credentials,
     DeferredRefreshableCredentials,
     RefreshableCredentials,
+    _DeferredResilientRefreshableCredentials,
+    _ResilientRefreshableCredentials,
+    invalidate_rejected_credentials,
 )
 from botocore.exceptions import (
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonError,
+    CredentialDaemonInvalidConfigError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
     CredentialDaemonReauthRequiredError,
@@ -99,11 +100,16 @@ ERRORS = {
     'REAUTH_REQUIRED': CredentialDaemonReauthRequiredError,
     'CREDENTIAL_NOT_FOUND': CredentialDaemonCredentialNotFoundError,
     'REQUEST_REJECTED': CredentialDaemonRequestRejectedError,
-    'INVALID_CONFIG': InvalidConfigError,
+    'INVALID_CONFIG': CredentialDaemonInvalidConfigError,
 }
-# Errors that carry the credential daemon's code, as in the SEP's Errors
-# table. A request-rejected error keeps the daemon's own code.
-CODES = {'REAUTH_REQUIRED', 'CREDENTIAL_NOT_FOUND', 'UNSUPPORTED_MATERIAL'}
+# Errors that carry the SEP's code, as in its Errors table. A
+# request-rejected error keeps the daemon's own code.
+CODES = {
+    'REAUTH_REQUIRED',
+    'CREDENTIAL_NOT_FOUND',
+    'UNSUPPORTED_MATERIAL',
+    'INVALID_CONFIG',
+}
 PLATFORMS = {'linux': 'linux', 'macos': 'darwin'}
 # What the CLI may send after a failed credential/get, for its advice.
 ADVICE_METHODS = {'credential/list'}
@@ -357,7 +363,12 @@ def frozen_clock():
         )
 
     with contextlib.ExitStack() as stack:
-        for cls in (RefreshableCredentials, DeferredRefreshableCredentials):
+        for cls in (
+            RefreshableCredentials,
+            DeferredRefreshableCredentials,
+            _ResilientRefreshableCredentials,
+            _DeferredResilientRefreshableCredentials,
+        ):
             stack.enter_context(
                 mock.patch.object(
                     cls.__init__, '__defaults__', frozen(cls.__init__)
@@ -417,11 +428,11 @@ class Resolution:
                 )
             try:
                 credentials = session.get_credentials()
-                frozen = (
-                    None
-                    if credentials is None
-                    else credentials.get_frozen_credentials()
-                )
+                # What the provider returned: an eager provider's first
+                # fetch, without the refresh a first use may start.
+                frozen = getattr(credentials, '_frozen_credentials', None)
+                if frozen is None and credentials is not None:
+                    frozen = credentials.get_frozen_credentials()
             finally:
                 self.features = set(get_context().features)
         return credentials, frozen
@@ -431,13 +442,36 @@ def _has_module(name):
     return importlib.util.find_spec(name) is not None
 
 
-def invalidate(*_):
-    # The Credential Refresh SEP's invalidation: botocore has no way to
-    # mark credentials a service rejected.
-    raise NotImplementedError(
-        'botocore has no credential invalidation until the Credential '
-        'Refresh SEP'
+def invalidate(credentials, access_key):
+    # What the client does when a service replies ExpiredToken.
+    invalidate_rejected_credentials(
+        credentials, 'ExpiredToken', None, access_key
     )
+
+
+@contextlib.contextmanager
+def seeded_first_fetch(access_key):
+    """The first fetch returns cached credentials with ``access_key``
+    without calling the daemon; later fetches call it."""
+    fetch = CredentialDaemonFetcher.fetch_credentials
+    seeded = []
+
+    def fetch_after_the_seed(self):
+        if seeded:
+            return fetch(self)
+        seeded.append(access_key)
+        return {
+            'access_key': access_key,
+            'secret_key': 'seed-secret',
+            'token': 'seed-token',
+            'expiry_time': (NOW + datetime.timedelta(hours=1)).isoformat(),
+            'account_id': None,
+        }
+
+    with mock.patch.object(
+        CredentialDaemonFetcher, 'fetch_credentials', fetch_after_the_seed
+    ):
+        yield
 
 
 def _marks(case):
@@ -450,14 +484,6 @@ def _marks(case):
         ]
     if case['id'] in DIFFERENCES:
         return [pytest.mark.xfail(strict=True, reason=DIFFERENCES[case['id']])]
-    if case.get('requiresCredentialRefresh'):
-        return [
-            pytest.mark.xfail(
-                strict=True,
-                reason='Needs the Credential Refresh SEP, which the CLI '
-                "hasn't adopted",
-            )
-        ]
     return []
 
 
@@ -477,18 +503,23 @@ def test_sep_provider_case(case, short_root, monkeypatch):
 def _check(case, setup):
     outcome = case['outcome']
     resolution = Resolution(case)
-    if outcome['result'] == 'error':
+    if 'invalidatedAccessKeyId' in case:
+        rejected = case['invalidatedAccessKeyId']
+        with seeded_first_fetch(rejected):
+            credentials, seeded = resolution.resolve()
+            assert seeded.access_key == rejected
+            invalidate(credentials, rejected)
+            with frozen_clock(), start_as_current_context():
+                frozen = credentials.get_frozen_credentials()
+        _check_credentials(case, resolution, credentials, frozen)
+    elif outcome['result'] == 'error':
         with pytest.raises(Exception) as e:
-            credentials, _ = resolution.resolve()
-            if 'invalidatedAccessKeyId' in case:
-                invalidate(credentials, case['invalidatedAccessKeyId'])
+            resolution.resolve()
         _check_error(outcome, e.value)
         if outcome.get('terminal'):
             assert not resolution.next_provider.called
     else:
         credentials, frozen = resolution.resolve()
-        if 'invalidatedAccessKeyId' in case:
-            invalidate(credentials, case['invalidatedAccessKeyId'])
         _check_credentials(case, resolution, credentials, frozen)
     _check_requests(case, setup)
     _check_dialed(outcome, setup)
@@ -573,7 +604,17 @@ def _check_requests(case, setup):
     ]
     sent = [(r['method'], r.get('params')) for r in requests]
     assert sent[: len(expected)] == expected
-    assert {method for method, _ in sent[len(expected) :]} <= ADVICE_METHODS
+    _check_advice_requests(case, expected, sent[len(expected) :])
+
+
+def _check_advice_requests(case, expected, extra):
+    # At most one credential/list, and only after a credential/get the
+    # case answers with an error.
+    assert {method for method, _ in extra} <= ADVICE_METHODS
+    assert len(extra) <= 1
+    if extra:
+        assert case['outcome']['result'] == 'error'
+        assert expected and expected[-1][0] == 'credential/get'
 
 
 def _check_dialed(outcome, setup):
@@ -586,6 +627,33 @@ def _check_dialed(outcome, setup):
     else:
         # A stale or missing target: nothing else was dialed.
         assert dialed == []
+
+
+GET = ('credential/get', {'credential': 'dev'})
+LIST = ('credential/list', None)
+
+
+@pytest.mark.parametrize(
+    'result, expected, extra, accepted',
+    [
+        ('error', [GET], [], True),
+        ('error', [GET], [LIST], True),
+        ('error', [GET], [LIST, LIST], False),
+        ('credentials', [GET], [LIST], False),
+        ('error', [GET], [GET], False),
+        ('error', [], [LIST], False),
+        ('error', [LIST], [LIST], False),
+    ],
+)
+def test_the_runner_accepts_at_most_one_credential_list(
+    result, expected, extra, accepted
+):
+    case = {'outcome': {'result': result}}
+    if accepted:
+        _check_advice_requests(case, expected, extra)
+    else:
+        with pytest.raises(AssertionError):
+            _check_advice_requests(case, expected, extra)
 
 
 def test_the_copy_has_the_seps_60_cases():

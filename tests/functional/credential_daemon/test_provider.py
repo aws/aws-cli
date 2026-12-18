@@ -22,6 +22,8 @@ if not hasattr(socket, 'AF_UNIX'):
         'The credential daemon uses Unix sockets', allow_module_level=True
     )
 
+import botocore.credentials
+import botocore.endpoint
 import botocore.session
 from botocore.context import get_context, start_as_current_context
 from botocore.credential_daemon import trust
@@ -40,11 +42,14 @@ from botocore.credentials import (
     CredentialDaemonProvider,
     InstanceMetadataProvider,
     RefreshableCredentials,
+    _ResilientRefreshableCredentials,
+    invalidate_rejected_credentials,
 )
 from botocore.exceptions import (
     CredentialDaemonCredentialNotFoundError,
     CredentialDaemonCredentialUnusableError,
     CredentialDaemonError,
+    CredentialDaemonInvalidConfigError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
     CredentialDaemonProviderUnavailableError,
@@ -55,6 +60,7 @@ from botocore.exceptions import (
     CredentialDaemonUnsupportedPlatformError,
     CredentialDaemonUntrustedSocketError,
     InvalidConfigError,
+    RefreshNonRecoverableError,
 )
 from botocore.stub import ANY
 
@@ -97,9 +103,8 @@ DEV_PROFILE = '''
     [profile dev]
     credential_daemon = dev
 '''
-# The fake's credentials last 15 minutes, as aws login's do, so they start
-# inside botocore's 15 minute advisory window and every use asks the
-# credential daemon again. Tests that count calls use an hour.
+# The fake's credentials last 15 minutes, as aws login's do. Tests that
+# count calls use an hour.
 ONE_HOUR = pytest.mark.parametrize(
     'fake', [{'credential_lifetime': 3600}], indirect=True
 )
@@ -276,6 +281,27 @@ class TestPrecedence:
             'credential-daemon'
         )
 
+    @pytest.mark.fake_only
+    @pytest.mark.parametrize('in_file', ['config', 'credentials'])
+    def test_the_old_daemon_credential_key_is_ignored(
+        self, fake, aws_dir, in_file
+    ):
+        # Renamed to credential_daemon with no alias.
+        fake.seed('dev')
+        profile = (
+            'daemon_credential = dev\n'
+            'aws_access_key_id = AKIDFILE\n'
+            'aws_secret_access_key = secret\n'
+        )
+        if in_file == 'config':
+            write_config(aws_dir, '[profile dev]\n' + profile)
+        else:
+            write_config(aws_dir, '', credentials='[dev]\n' + profile)
+        credentials = cli_session(profile='dev').get_credentials()
+        assert credentials.access_key == 'AKIDFILE'
+        assert fake.calls == []
+
+    @pytest.mark.fake_only
     def test_credential_daemon_in_the_credentials_file_is_used(
         self, fake, aws_dir
     ):
@@ -2018,7 +2044,10 @@ class TestResponsesTheFakeDoesNotSend:
             'expires_at is missing.'
         )
 
-    def test_refresh_refuses_credentials_of_unknown_lifetime(self):
+    def test_a_reply_of_unknown_lifetime_on_a_refresh_keeps_the_credentials(
+        self, caplog
+    ):
+        # PROTOCOL_ERROR is recoverable: a failed refresh, not an error.
         client = mock.Mock()
         client.get_credentials.return_value = {
             'material': {
@@ -2041,8 +2070,12 @@ class TestResponsesTheFakeDoesNotSend:
             },
             'expires_at': None,
         }
-        with pytest.raises(CredentialDaemonProtocolError):
-            credentials.get_frozen_credentials()
+        with caplog.at_level('WARNING', logger='botocore.credentials'):
+            frozen = credentials.get_frozen_credentials()
+        assert frozen.access_key == 'AKID'
+        assert 'expires_at is missing' in caplog.text
+        assert 'secret2' not in caplog.text
+        assert client.get_credentials.call_count == 2
 
     @pytest.mark.parametrize(
         'result',
@@ -2632,10 +2665,27 @@ class TestErrorFields:
 
 
 class TestRefresh:
-    # Until the CLI adopts the newer refresh rules, the provider uses
-    # botocore's existing refresh, unchanged: the default 15 minute advisory
-    # and 10 minute mandatory windows, as for LoginProvider.
     PROFILE = {'profiles': {'dev': {'credential_daemon': 'dev'}}}
+    START = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    NON_RECOVERABLE = [
+        CredentialDaemonReauthRequiredError,
+        CredentialDaemonCredentialNotFoundError,
+        CredentialDaemonUnsupportedMaterialError,
+        CredentialDaemonUnsupportedPlatformError,
+    ]
+    # Time left on the credentials when they're next used.
+    WINDOWS = {
+        'advisory': timedelta(minutes=12),
+        'mandatory': timedelta(seconds=30),
+        'expired': timedelta(seconds=-30),
+    }
+
+    @pytest.fixture(autouse=True)
+    def clock(self, monkeypatch):
+        self.now = self.START
+        monkeypatch.setattr(
+            botocore.credentials, '_local_now', lambda: self.now
+        )
 
     def client(self, expires_at, access_key='AKID'):
         client = mock.Mock()
@@ -2656,109 +2706,283 @@ class TestRefresh:
             'expires_at': expires_at.strftime('%Y-%m-%dT%H:%M:%SZ'),
         }
 
-    def load(self, client):
+    def provider(self, client):
         return CredentialDaemonProvider(
             load_config=lambda: self.PROFILE,
             profile_name='dev',
             credential_daemon_client=client,
-        ).load()
+        )
 
-    def advance_to(self, credentials, now):
-        credentials._time_fetcher = lambda: now
+    def load(self, client):
+        return self.provider(client).load()
+
+    def loaded_for(self, window):
+        # Credentials for an hour, then the clock moved to the window.
+        expires_at = self.START + timedelta(hours=1)
+        client = self.client(expires_at)
+        credentials = self.load(client)
+        self.now = expires_at - self.WINDOWS[window]
+        return client, credentials
 
     @pytest.mark.parametrize(
-        'lifetime', [timedelta(minutes=15), timedelta(hours=12)]
+        'lifetime, advisory',
+        [
+            (timedelta(minutes=15), 5 * 60),
+            (timedelta(hours=1), 15 * 60),
+            (timedelta(hours=12), 60 * 60),
+        ],
     )
-    def test_default_refresh_windows(self, lifetime):
-        expires_at = datetime.now(timezone.utc) + lifetime
-        credentials = self.load(self.client(expires_at))
-        assert type(credentials) is RefreshableCredentials
+    def test_refresh_windows_scale_with_the_lifetime(self, lifetime, advisory):
+        credentials = self.load(self.client(self.START + lifetime))
+        assert type(credentials) is _ResilientRefreshableCredentials
         assert credentials.method == 'credential-daemon'
-        assert credentials._advisory_refresh_timeout == 15 * 60
-        assert credentials._mandatory_refresh_timeout == 10 * 60
+        assert credentials._advisory_refresh_timeout == advisory
+        assert credentials._mandatory_refresh_timeout == 60
 
     def test_no_refresh_outside_the_advisory_window(self):
-        client = self.client(datetime.now(timezone.utc) + timedelta(hours=1))
+        client = self.client(self.START + timedelta(hours=1))
         credentials = self.load(client)
         for _ in range(5):
             credentials.get_frozen_credentials()
         assert client.get_credentials.call_count == 1
 
-    def test_refresh_in_the_advisory_window(self):
-        expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
-        client = self.client(expires_at)
-        credentials = self.load(client)
-        later = expires_at - timedelta(minutes=12)
-        self.advance_to(credentials, later)
+    @pytest.mark.parametrize('window', sorted(WINDOWS))
+    def test_refresh_gets_new_credentials(self, window):
+        client, credentials = self.loaded_for(window)
         client.get_credentials.return_value = self.result(
-            later + timedelta(hours=1), access_key='AKID2'
+            self.now + timedelta(hours=1), access_key='AKID2'
         )
         assert credentials.get_frozen_credentials().access_key == 'AKID2'
         assert client.get_credentials.call_count == 2
 
-    @pytest.mark.parametrize(
-        'error',
-        [
-            CredentialDaemonReauthRequiredError(error_msg='ended'),
-            CredentialDaemonNotRunningError(error_msg='not running'),
-        ],
-    )
-    def test_failure_in_the_advisory_window_keeps_the_credentials(
-        self, error, caplog
+    @pytest.mark.parametrize('window', sorted(WINDOWS))
+    def test_not_running_keeps_the_credentials_and_backs_off(
+        self, window, caplog
     ):
-        # 12 minutes left: in the advisory window. botocore logs the failure
-        # and keeps the credentials it has, REAUTH_REQUIRED included.
-        expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
-        client = self.client(expires_at)
-        credentials = self.load(client)
-        self.advance_to(credentials, expires_at - timedelta(minutes=12))
-        client.get_credentials.side_effect = error
+        client, credentials = self.loaded_for(window)
+        client.get_credentials.side_effect = CredentialDaemonNotRunningError(
+            error_msg='not running'
+        )
         with caplog.at_level('WARNING', logger='botocore.credentials'):
             frozen = credentials.get_frozen_credentials()
-        assert frozen.access_key == 'AKID'
-        assert frozen.token == 'token'
+        assert (frozen.access_key, frozen.token) == ('AKID', 'token')
+        assert 'Credential refresh failed: not running' in caplog.text
+        # No new daemon call until the backoff (at least a minute) ends.
+        self.now += timedelta(seconds=59)
+        assert credentials.get_frozen_credentials().access_key == 'AKID'
         assert client.get_credentials.call_count == 2
-        assert 'during advisory refresh period' in caplog.text
 
-    @pytest.mark.parametrize(
-        'error_class',
-        [CredentialDaemonReauthRequiredError, CredentialDaemonNotRunningError],
-    )
-    def test_failure_in_the_mandatory_window_raises(self, error_class):
-        # 5 minutes left: in the mandatory window.
-        expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
-        client = self.client(expires_at)
-        credentials = self.load(client)
-        self.advance_to(credentials, expires_at - timedelta(minutes=5))
+    @pytest.mark.parametrize('error_class', NON_RECOVERABLE)
+    @pytest.mark.parametrize('window', sorted(WINDOWS))
+    def test_non_recoverable_errors_raise_and_are_cached(
+        self, window, error_class
+    ):
+        client, credentials = self.loaded_for(window)
         client.get_credentials.side_effect = error_class(error_msg='no')
         with pytest.raises(error_class):
             credentials.get_frozen_credentials()
+        # Cached for 1 to 5 seconds, so a retry doesn't call the daemon.
+        self.now += timedelta(milliseconds=500)
+        with pytest.raises(error_class):
+            credentials.get_frozen_credentials()
+        assert client.get_credentials.call_count == 2
+        # Then the daemon is asked again, and a sign-in is picked up.
+        self.now += timedelta(seconds=5)
+        client.get_credentials.side_effect = None
+        client.get_credentials.return_value = self.result(
+            self.now + timedelta(hours=1), access_key='AKID2'
+        )
+        assert credentials.get_frozen_credentials().access_key == 'AKID2'
+        assert client.get_credentials.call_count == 3
+
+    @pytest.mark.parametrize('error_class', NON_RECOVERABLE)
+    def test_a_non_recoverable_first_fetch_error_is_cached(self, error_class):
+        client = mock.Mock()
+        client.get_credentials.side_effect = error_class(error_msg='no')
+        provider = self.provider(client)
+        for _ in range(2):
+            with pytest.raises(error_class):
+                provider.load()
+        assert client.get_credentials.call_count == 1
+        self.now += timedelta(seconds=5)
+        client.get_credentials.side_effect = None
+        client.get_credentials.return_value = self.result(
+            self.now + timedelta(hours=1)
+        )
+        assert provider.load().access_key == 'AKID'
+        assert client.get_credentials.call_count == 2
+
+    @pytest.mark.parametrize(
+        'profile',
+        [
+            {'credential_daemon': 'me@corp'},
+            {'credential_daemon': 'dev', 'role_arn': 'arn:aws:iam::1:role/A'},
+        ],
+    )
+    def test_an_invalid_config_error_is_non_recoverable_and_cached(
+        self, profile
+    ):
+        load_config = mock.Mock(return_value={'profiles': {'dev': profile}})
+        client = self.client(self.START + timedelta(hours=1))
+        provider = CredentialDaemonProvider(
+            load_config=load_config,
+            profile_name='dev',
+            credential_daemon_client=client,
+        )
+        for _ in range(2):
+            with pytest.raises(CredentialDaemonInvalidConfigError) as e:
+                provider.load()
+        assert e.value.code == 'INVALID_CONFIG'
+        assert isinstance(e.value, RefreshNonRecoverableError)
+        assert load_config.call_count == 1
+        # Once the cache ends, the fixed profile is read again.
+        self.now += timedelta(seconds=5)
+        load_config.return_value = self.PROFILE
+        assert provider.load().access_key == 'AKID'
+        assert client.get_credentials.call_count == 1
+
+    def test_a_recoverable_first_fetch_error_isnt_cached(self):
+        client = mock.Mock()
+        client.get_credentials.side_effect = CredentialDaemonNotRunningError(
+            error_msg='not running'
+        )
+        provider = self.provider(client)
+        for _ in range(2):
+            with pytest.raises(CredentialDaemonNotRunningError):
+                provider.load()
+        assert client.get_credentials.call_count == 2
 
     def test_expired_credentials_on_the_first_fetch_are_returned(self):
-        # Returned as received; the first use refreshes them, as for any
-        # other provider's expired credentials.
-        expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        # Returned as received; the first use tries a refresh, and keeps
+        # them if the daemon sends the same expired credentials again.
+        expires_at = self.START - timedelta(minutes=1)
         client = self.client(expires_at)
         credentials = self.load(client)
         assert credentials._access_key == 'AKID'
-        assert credentials._expiry_time == expires_at.replace(microsecond=0)
+        assert credentials._expiry_time == expires_at
         assert client.get_credentials.call_count == 1
-        with pytest.raises(RuntimeError, match='still expired'):
-            credentials.get_frozen_credentials()
+        assert credentials.get_frozen_credentials().access_key == 'AKID'
         assert client.get_credentials.call_count == 2
 
-    def test_expired_credentials_on_a_refresh_raise(self):
-        # botocore's existing check after a refresh.
-        expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
-        client = self.client(expires_at)
-        credentials = self.load(client)
-        later = expires_at - timedelta(minutes=5)
-        self.advance_to(credentials, later)
+    @pytest.mark.parametrize('window', sorted(WINDOWS))
+    def test_a_stale_reply_on_a_refresh_is_a_failed_refresh(
+        self, window, caplog
+    ):
+        client, credentials = self.loaded_for(window)
         client.get_credentials.return_value = self.result(
-            later - timedelta(minutes=1)
+            self.now, access_key='AKID2'
         )
-        with pytest.raises(RuntimeError, match='still expired'):
+        with caplog.at_level('WARNING', logger='botocore.credentials'):
+            frozen = credentials.get_frozen_credentials()
+        assert frozen.access_key == 'AKID'
+        assert 'returned expired credentials' in caplog.text
+        assert credentials.get_frozen_credentials().access_key == 'AKID'
+        assert client.get_credentials.call_count == 2
+
+    def unusable(self):
+        return CredentialDaemonCredentialUnusableError(
+            credential_name='dev', profile='dev'
+        )
+
+    @pytest.mark.parametrize('window', ['advisory', 'mandatory'])
+    def test_unusable_keeps_valid_cached_credentials(self, window):
+        client, credentials = self.loaded_for(window)
+        client.get_credentials.side_effect = self.unusable()
+        assert credentials.get_frozen_credentials().access_key == 'AKID'
+
+    # Pending a decision: whether CREDENTIAL_UNUSABLE raises once the cached
+    # credentials can't be used. strict, so the change that decides it fails.
+    @pytest.mark.xfail(
+        strict=True, reason='CREDENTIAL_UNUSABLE is recoverable'
+    )
+    @pytest.mark.parametrize('rejected', [False, True])
+    def test_unusable_raises_once_the_cached_credentials_cant_be_used(
+        self, rejected
+    ):
+        window = 'mandatory' if rejected else 'expired'
+        client, credentials = self.loaded_for(window)
+        if rejected:
+            invalidate_rejected_credentials(
+                credentials, 'ExpiredToken', None, 'AKID'
+            )
+        client.get_credentials.side_effect = self.unusable()
+        with pytest.raises(
+            CredentialDaemonCredentialUnusableError, match='settings changed'
+        ):
             credentials.get_frozen_credentials()
+
+    @ONE_HOUR
+    @pytest.mark.parametrize('window', sorted(WINDOWS))
+    def test_a_refresh_from_an_untrusted_socket_keeps_the_credentials(
+        self, window, fake, daemon_env, caplog
+    ):
+        fake.seed('dev')
+        self.now = datetime.now(timezone.utc)
+        provider = CredentialDaemonProvider(
+            load_config=lambda: self.PROFILE, profile_name='dev'
+        )
+        credentials = provider.load()
+        access_key = credentials.get_frozen_credentials().access_key
+        self.now = credentials._expiry_time - self.WINDOWS[window]
+        with (
+            mock.patch(
+                'botocore.credential_daemon.trust._peer_uid',
+                return_value=os.geteuid() + 4242,
+            ),
+            caplog.at_level('WARNING', logger='botocore.credentials'),
+        ):
+            frozen = credentials.get_frozen_credentials()
+        assert frozen.access_key == access_key
+        assert [m for m, _ in fake.calls] == ['credential/get']
+        assert 'Credential refresh failed' in caplog.text
+
+    @pytest.mark.parametrize('error_class', NON_RECOVERABLE)
+    def test_a_role_with_a_daemon_source_profile_raises_the_daemon_error(
+        self, error_class, tmp_path, monkeypatch
+    ):
+        # After both expire, the daemon's error reaches the caller, not an
+        # ExpiredToken from AssumeRole with the expired daemon credentials.
+        config = tmp_path / 'config'
+        config.write_text(
+            '[profile dev]\ncredential_daemon = dev\n'
+            '[profile role]\n'
+            'role_arn = arn:aws:iam::123456789012:role/Admin\n'
+            'source_profile = dev\n'
+        )
+        monkeypatch.setenv('AWS_CONFIG_FILE', str(config))
+        monkeypatch.setenv(
+            'AWS_SHARED_CREDENTIALS_FILE', str(tmp_path / 'credentials')
+        )
+        client = self.client(self.START + timedelta(hours=1))
+        sts = mock.Mock()
+        sts.assume_role.return_value = {
+            'Credentials': {
+                'AccessKeyId': 'ASIAROLE',
+                'SecretAccessKey': 'secret',
+                'SessionToken': 'token',
+                'Expiration': self.START + timedelta(hours=1),
+            },
+            'AssumedRoleUser': {
+                'Arn': 'arn:aws:sts::123456789012:assumed-role/Admin/x'
+            },
+        }
+        with mock.patch.object(
+            botocore.credentials, 'CredentialDaemonClient', return_value=client
+        ):
+            session = botocore.session.Session(profile='role')
+            session.get_component('credential_provider').get_provider(
+                'assume-role'
+            )._client_creator = lambda *args, **kwargs: sts
+            credentials = session.get_credentials()
+            credentials._time_fetcher = lambda: self.now
+            assert credentials.get_frozen_credentials().access_key == (
+                'ASIAROLE'
+            )
+            client.get_credentials.side_effect = error_class(error_msg='no')
+            self.now = self.START + timedelta(hours=1, minutes=1)
+            with pytest.raises(error_class):
+                credentials.get_frozen_credentials()
+        assert sts.assume_role.call_count == 1
 
 
 class TestCommands(BaseAWSCommandParamsTest):
@@ -2789,6 +3013,20 @@ class TestCommands(BaseAWSCommandParamsTest):
         self.fake.fail_next('credential/get', 'PROVIDER_UNAVAILABLE')
         self.run_cmd('sts get-caller-identity --profile dev', expected_rc=255)
         self.assertEqual(credential_gets(self.fake), [{'credential': 'dev'}])
+
+    def test_not_running_fails_the_command_and_sends_no_request(self):
+        # The SEP: with no other credentials, a command fails with the
+        # provider's error and sends nothing, signed or unsigned.
+        del self.environ['AWS_ACCESS_KEY_ID']
+        del self.environ['AWS_SECRET_ACCESS_KEY']
+        socket_path = self.fake.socket_path
+        self.fake.stop()
+        _, stderr, _ = self.run_cmd(
+            'sts get-caller-identity --profile dev', expected_rc=255
+        )
+        self.assertIn(f"isn't running: can't connect to {socket_path}", stderr)
+        self.assertIn(START_HINT, stderr)
+        self.assertFalse(botocore.endpoint.Endpoint.make_request.called)
 
     def test_debug_output_of_a_reply_that_isnt_json_has_no_secret(self):
         # The decode error holds the whole reply line, with its secrets.

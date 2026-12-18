@@ -714,7 +714,7 @@
         },
         "Acknowledgments":{
           "shape":"DelegationAcknowledgmentList",
-          "documentation":"<p>The acknowledgments that you make when accepting the delegation. The list must contain <code>POLICY_AND_SCOPE_REVIEWED</code>; otherwise, the request fails. By providing this value, you confirm that you have reviewed the request description and the underlying policies, and that you understand the scope of access being granted. You understand that you are responsible for all actions taken by the delegated party using credentials issued under this delegation.</p>"
+          "documentation":"<p>The acknowledgments that you make when accepting the delegation. The list must contain <code>POLICY_AND_SCOPE_REVIEWED</code>; otherwise, the request fails. By providing this value, you confirm that you have reviewed the delegation and the underlying policies, and that you understand the scope of access being granted. You understand that you are responsible for all actions taken by the delegated party using credentials issued under this delegation.</p>"
         },
         "CapabilityParameters":{
           "shape":"DelegationCapabilityParameterList",
@@ -1014,7 +1014,6 @@
         "LinkedAccountArn",
         "Type",
         "Status",
-        "ExpiresAt",
         "CreatedAt",
         "UpdatedAt"
       ],
@@ -1042,10 +1041,6 @@
         "Status":{
           "shape":"GrantStatus",
           "documentation":"<p>The status of the grant.</p>"
-        },
-        "ExpiresAt":{
-          "shape":"Timestamp",
-          "documentation":"<p>The delegation's expiration date and time when the grant was created. A renewal does not update this value; for the current expiration, see the delegation's <code>ExpiresAt</code>.</p>"
         },
         "CreatedAt":{
           "shape":"Timestamp",
@@ -1079,7 +1074,6 @@
         "LinkedAccountArn",
         "Type",
         "Status",
-        "ExpiresAt",
         "CreatedAt",
         "UpdatedAt"
       ],
@@ -1107,10 +1101,6 @@
         "Status":{
           "shape":"GrantStatus",
           "documentation":"<p>The status of the grant.</p>"
-        },
-        "ExpiresAt":{
-          "shape":"Timestamp",
-          "documentation":"<p>The delegation's expiration date and time when the grant was created. A renewal does not update this value; for the current expiration, see the delegation's <code>ExpiresAt</code>.</p>"
         },
         "CreatedAt":{
           "shape":"Timestamp",
@@ -1347,7 +1337,7 @@
         },
         "Description":{
           "shape":"Description",
-          "documentation":"<p>A description of the capability, shown to the customer in each delegation that includes the capability.</p>"
+          "documentation":"<p>A description of the capability. In a delegation that includes the capability, it is returned only to the service provider that created the delegation.</p>"
         },
         "DefaultRoleName":{
           "shape":"RoleName",
@@ -1415,13 +1405,9 @@
           "shape":"Timestamp",
           "documentation":"<p>The date and time when the delegation and its grants expire. The value must be at least 8 days after the request and no later than 23:59:59 UTC on the date 3 calendar years after the UTC date of the request (February 28 for a request on February 29). Both bounds are inclusive.</p>"
         },
-        "Message":{
-          "shape":"DelegationMessage",
-          "documentation":"<p>A message delivered to the customer with the offer.</p>"
-        },
         "Description":{
           "shape":"Description",
-          "documentation":"<p>A description of the delegation, shown to the customer.</p>"
+          "documentation":"<p>A description of the delegation. It is returned only to you, the service provider that created the delegation, and cannot be changed after creation.</p>"
         },
         "CapabilityParameters":{
           "shape":"DelegationCapabilityParameterList",
@@ -1466,10 +1452,6 @@
         "ProposedExpiresAt":{
           "shape":"Timestamp",
           "documentation":"<p>The proposed expiration date and time. The value must be in the future, after the delegation's current <code>ExpiresAt</code>, and no later than 23:59:59 UTC (inclusive) on the date 3 calendar years after the UTC date of the request (February 28 for a request on February 29).</p>"
-        },
-        "Message":{
-          "shape":"DelegationMessage",
-          "documentation":"<p>A message delivered to the customer with the renewal proposal.</p>"
         }
       }
     },
@@ -1556,7 +1538,7 @@
         },
         "Description":{
           "shape":"Description",
-          "documentation":"<p>A description of the capability, shown to the customer before acceptance.</p>"
+          "documentation":"<p>A description of the capability as it was when the delegation was created. It is returned only to the service provider that created the delegation.</p>"
         },
         "GrantType":{
           "shape":"GrantType",
@@ -1579,7 +1561,7 @@
           "documentation":"<p>The inline IAM policy template of the capability as it was when the delegation was created. Variables are not substituted.</p>"
         }
       },
-      "documentation":"<p>The permissions that a delegation provisions for one capability, shown to the customer before acceptance.</p>"
+      "documentation":"<p>The permissions that a delegation provisions for one capability.</p>"
     },
     "DelegationCapabilityList":{
       "type":"list",
@@ -1643,14 +1625,6 @@
           "shape":"DelegationStatus",
           "documentation":"<p>The status of the delegation.</p>"
         },
-        "StatusReason":{
-          "shape":"DelegationStatusReason",
-          "documentation":"<p>The reason most recently given when the delegation was rejected or revoked, or when a renewal was rejected.</p>"
-        },
-        "Description":{
-          "shape":"Description",
-          "documentation":"<p>A description of the delegation, set by the service provider and shown to the customer. It cannot be changed after creation.</p>"
-        },
         "ExpiresAt":{
           "shape":"Timestamp",
           "documentation":"<p>The date and time when the delegation and its grants expire.</p>"
@@ -1687,13 +1661,13 @@
           "shape":"DelegationTarget",
           "documentation":"<p>The target as the delegation was created: a single account, an entire organization, or specific organizational units (OUs).</p>"
         },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the delegation, set by the service provider. It is returned only to the service provider that created the delegation and cannot be changed after creation.</p>"
+        },
         "TargetName":{
           "shape":"TargetName",
           "documentation":"<p>A label that the service provider assigns to the delegation's target, such as the customer's name. It is returned only to the service provider that created the delegation and cannot be changed after creation.</p>"
-        },
-        "Message":{
-          "shape":"DelegationMessage",
-          "documentation":"<p>The message most recently delivered to the customer: from the original offer, or the latest renewal proposal.</p>"
         },
         "Tags":{
           "shape":"TagMap",
@@ -1717,14 +1691,6 @@
         "INCOMING",
         "OUTGOING"
       ]
-    },
-    "DelegationMessage":{
-      "type":"string",
-      "documentation":"<p>A message that the service provider delivers to the customer with a delegation. Tabs and line breaks are allowed; other control characters are not.</p>",
-      "max":4096,
-      "min":0,
-      "pattern":"[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F]*",
-      "sensitive":true
     },
     "DelegationStatus":{
       "type":"string",
@@ -1762,14 +1728,6 @@
       "max":1,
       "min":1
     },
-    "DelegationStatusReason":{
-      "type":"string",
-      "documentation":"<p>The reason that a party gives when it rejects or revokes a delegation or rejects a renewal. Tabs and line breaks are allowed; other control characters are not.</p>",
-      "max":1024,
-      "min":0,
-      "pattern":"[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F]*",
-      "sensitive":true
-    },
     "DelegationSummary":{
       "type":"structure",
       "required":[
@@ -1798,14 +1756,6 @@
           "shape":"DelegationStatus",
           "documentation":"<p>The status of the delegation.</p>"
         },
-        "StatusReason":{
-          "shape":"DelegationStatusReason",
-          "documentation":"<p>The reason most recently given when the delegation was rejected or revoked, or when a renewal was rejected.</p>"
-        },
-        "Description":{
-          "shape":"Description",
-          "documentation":"<p>A description of the delegation, set by the service provider and shown to the customer. It cannot be changed after creation.</p>"
-        },
         "ExpiresAt":{
           "shape":"Timestamp",
           "documentation":"<p>The date and time when the delegation and its grants expire.</p>"
@@ -1829,6 +1779,10 @@
         "RenewalStatus":{
           "shape":"RenewalStatus",
           "documentation":"<p>The status of the delegation's most recent renewal. <code>Status</code> remains <code>ACCEPTED</code> throughout a renewal.</p>"
+        },
+        "Description":{
+          "shape":"Description",
+          "documentation":"<p>A description of the delegation, set by the service provider. It is returned only to the service provider that created the delegation and cannot be changed after creation.</p>"
         },
         "TargetName":{
           "shape":"TargetName",
@@ -1894,14 +1848,6 @@
         "Status":{
           "shape":"DelegationStatus",
           "documentation":"<p>The status of the delegation.</p>"
-        },
-        "StatusReason":{
-          "shape":"DelegationStatusReason",
-          "documentation":"<p>The reason most recently given when the delegation was rejected or revoked, or when a renewal was rejected.</p>"
-        },
-        "Description":{
-          "shape":"Description",
-          "documentation":"<p>A description of the delegation, set by the service provider and shown to the customer. It cannot be changed after creation.</p>"
         },
         "ExpiresAt":{
           "shape":"Timestamp",
@@ -2150,7 +2096,7 @@
         },
         "Capabilities":{
           "shape":"DelegationCapabilityList",
-          "documentation":"<p>The permissions that each capability of the delegation provisions, shown to the customer before acceptance.</p>"
+          "documentation":"<p>The permissions that each capability of the delegation provisions.</p>"
         }
       }
     },
@@ -2914,10 +2860,6 @@
         "DelegationArn":{
           "shape":"DelegationArn",
           "documentation":"<p>The ARN of the delegation to reject.</p>"
-        },
-        "StatusReason":{
-          "shape":"DelegationStatusReason",
-          "documentation":"<p>The reason for rejecting the delegation.</p>"
         }
       }
     },
@@ -2943,10 +2885,6 @@
         "DelegationArn":{
           "shape":"DelegationArn",
           "documentation":"<p>The ARN of the delegation whose pending renewal to reject.</p>"
-        },
-        "StatusReason":{
-          "shape":"DelegationStatusReason",
-          "documentation":"<p>The reason for rejecting the renewal.</p>"
         }
       }
     },
@@ -3037,10 +2975,6 @@
         "DelegationArn":{
           "shape":"DelegationArn",
           "documentation":"<p>The ARN of the delegation to revoke.</p>"
-        },
-        "StatusReason":{
-          "shape":"DelegationStatusReason",
-          "documentation":"<p>The reason for revoking the delegation.</p>"
         }
       }
     },

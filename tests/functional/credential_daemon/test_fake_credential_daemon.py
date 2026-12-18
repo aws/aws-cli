@@ -234,7 +234,7 @@ class TestProtocol:
             client.call('credential/get', {'credential': name})
         assert e.value.code == -32602
 
-    # credsd answers a message with no id too; the fake drops it.
+    # credsd refuses a message with no id (-32600); the fake drops it.
     @pytest.mark.fake_only
     def test_notifications_get_no_response(self, client):
         client.send({'jsonrpc': '2.0', 'method': 'system/health'})
@@ -843,10 +843,11 @@ class TestTags:
             {'k' * 64: 'y'},
             {'x': 'tab\there'},
             {'x': 'v' * 257},
-            # credsd refuses these two in serde's words, without "tag".
+            # credsd refuses it in serde's words, without "tag".
             pytest.param({'x': 1}, marks=pytest.mark.fake_only),
             {'Env': 'a', 'env': 'b'},
             {f'k{i}': 'v' for i in range(33)},
+            # credsd refuses it in serde's words, without "tag".
             pytest.param(['created-by'], marks=pytest.mark.fake_only),
         ],
     )

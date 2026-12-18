@@ -118,10 +118,10 @@ CHANGED_DURING = (
 )
 
 
-def _login_result(name, principal):
+def _aws_login_bootstrap_result(name, principal):
     """An aws login bootstrap's result, as credsd sends it."""
-    # credsd adds the idToken's sub (aws_login.rs:852); the fake's Sign-In
-    # names the principal there, as the gate's stub does.
+    # credsd adds the idToken's sub (aws_login.rs exchange_code); the fake
+    # puts the principal there, as the real-target harness's Sign-In does.
     identity = dict(identity_record(principal), sub=principal)
     return {'credential': name, 'identity': identity}
 
@@ -345,8 +345,8 @@ class SignInMixin:
             or not re.fullmatch(r'\d{6}', code)
             or code == '000000'
         ):
-            # credsd: STS's refusal is PROVIDER_REFUSED (iam_user.rs:152,
-            # providers/mod.rs:47).
+            # credsd: STS's refusal is PROVIDER_REFUSED (iam_user.rs
+            # get_session_token, providers/mod.rs sdk_failure).
             raise DomainError('PROVIDER_REFUSED', WRONG_MFA_CODE_MESSAGE)
         with self._lock:
             credential.mfa_expires_at = self._now() + datetime.timedelta(
@@ -445,7 +445,7 @@ class SignInMixin:
                 {'region': region},
                 params,
             )
-        return _login_result(name, principal)
+        return _aws_login_bootstrap_result(name, principal)
 
     def _bootstrap_login_by_identity(self, params, provider, interaction):
         if 'credential' in params:
@@ -473,7 +473,7 @@ class SignInMixin:
                 {'region': region},
                 params,
             )
-        return _login_result(name, principal)
+        return _aws_login_bootstrap_result(name, principal)
 
     def _commit_login(self, name, region, principal, params, approved):
         """Decide, after the sign-in, whether it may replace what ``name``

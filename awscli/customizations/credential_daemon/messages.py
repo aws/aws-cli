@@ -1120,6 +1120,8 @@ class SecureErrorCode(enum.Enum):
     TEMPORARY = 'temporary'
     # args: (profile,)
     MFA_NOT_YET = 'mfa_not_yet'
+    # args: (profile, name, users, stored)
+    NAME_IN_USE = 'name_in_use'
     # args: (profile, name)
     POINTS_AT_NOTHING = 'points_at_nothing'
     # args: (profile, name)
@@ -1258,6 +1260,36 @@ def _secure_setting_unreadable(nothing, profile_name, config_file):
         f"{strip_control_characters(config_file)}: it wouldn't read back as "
         "written, as when an indented line follows the profile's settings. "
         'Fix the file, then run this command again.'
+    )
+
+
+def _secure_name_in_use(nothing, profile_name, name, users, stored):
+    # With ``users`` and ``stored``, they get credentials with the name,
+    # so only a rename helps; with no users, another tool's credential has it.
+    shown = strip_control_characters(profile_name)
+    stores = (
+        f"Profile '{shown}' would store its keys as "
+        f"'{strip_control_characters(name)}'"
+    )
+    rename = f"Rename profile '{shown}', then run this command again."
+    if not users:
+        return _sentences(
+            f'{stores}, but the {CREDENTIAL_DAEMON} already has a '
+            'credential with that name.',
+            nothing,
+            rename,
+        )
+    noun = 'profile' if len(users) == 1 else 'profiles'
+    verb = 'uses' if len(users) == 1 else 'use'
+    if not stored:
+        rename = (
+            f"Rename profile '{shown}', or remove credential_daemon from "
+            f'{noun} {join_names(users)}, then run this command again.'
+        )
+    return _sentences(
+        f'{stores}, which {noun} {join_names(users)} already {verb}.',
+        nothing,
+        rename,
     )
 
 
@@ -1415,6 +1447,7 @@ _SECURE_ERROR_TEXTS = {
     SecureErrorCode.OTHER_SOURCE: _secure_other_source,
     SecureErrorCode.TEMPORARY: _secure_temporary,
     SecureErrorCode.MFA_NOT_YET: _secure_mfa_not_yet,
+    SecureErrorCode.NAME_IN_USE: _secure_name_in_use,
     SecureErrorCode.POINTS_AT_NOTHING: _secure_points_at_nothing,
     SecureErrorCode.REPLACE_MISSING_NOT_YET: _secure_replace_missing_not_yet,
     SecureErrorCode.KEYS_CHANGED: _secure_keys_changed,

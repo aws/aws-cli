@@ -666,9 +666,7 @@ for _site, _why, _shapes in _ONLY_REACHED_BY:
 for (_site, _shape), _why in list(UNREACHED.items()):
     if _site == 'keys_store':
         UNREACHED[('secure_credentials_reads_back', _shape)] = _why
-        _FIX[('secure_credentials_reads_back', _shape)] = _FIX[
-            (_site, _shape)
-        ]
+        _FIX[('secure_credentials_reads_back', _shape)] = _FIX[(_site, _shape)]
 
 # Shapes botocore can't read: tests that write or name profiles skip them.
 UNREADABLE = {'bom', 'duplicate-header', 'duplicate-option'}

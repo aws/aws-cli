@@ -1307,11 +1307,41 @@ class TestNotMoved:
     def test_name_held_by_another_tool(self, fake, home, capsys):
         fake.seed('keys.ci', kind=KIND_IAM_USER)
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
-        error = self.check(fake, home, capsys)
-        assert error.startswith(
-            "The credential daemon already has a credential named 'keys.ci'."
+        assert self.check(fake, home, capsys) == (
+            "Profile 'ci' would store its keys as 'keys.ci', but the "
+            'credential daemon already has a credential with that name. '
+            "Nothing was moved. Rename profile 'ci', then run this command "
+            'again.'
         )
-        assert error.endswith('Nothing was moved.')
+
+    def test_name_used_by_another_profile(self, fake, home, capsys):
+        write(
+            home,
+            '[profile ci]\n[profile other]\ncredential_daemon = keys.ci\n',
+            f'[ci]\n{PAIR}',
+        )
+        assert self.check(fake, home, capsys) == (
+            "Profile 'ci' would store its keys as 'keys.ci', which profile "
+            "'other' already uses. Nothing was moved. Rename profile 'ci', "
+            "or remove credential_daemon from profile 'other', then run this "
+            'command again.'
+        )
+
+    def test_name_stored_and_used_by_other_profiles(self, fake, home, capsys):
+        # Their credential_daemon gets credentials with it, so the advice
+        # is only to rename.
+        fake.seed('keys.ci', kind=KIND_IAM_USER)
+        write(
+            home,
+            '[profile ci]\n[profile a]\ncredential_daemon = keys.ci\n'
+            '[profile b]\ncredential_daemon = keys.ci\n',
+            f'[ci]\n{PAIR}',
+        )
+        assert self.check(fake, home, capsys) == (
+            "Profile 'ci' would store its keys as 'keys.ci', which profiles "
+            "'a' and 'b' already use. Nothing was moved. Rename profile 'ci', "
+            'then run this command again.'
+        )
 
     def test_no_profile_named(self, fake, home, capsys):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
@@ -1995,6 +2025,23 @@ class TestAll:
         assert moved(home, 'ci', 'ci2', 'bad') == ['ci', 'ci2']
         assert fake.credential('keys.bad') is None
         assert f'[bad]\n{OTHER_PAIR}' in read(home, 'credentials')
+
+    def test_a_name_in_use_names_both_profiles(self, fake, home, capsys):
+        # ci2's keys would go to the name profile 'other' already uses.
+        two_profiles(home, '[profile other]\ncredential_daemon = keys.ci2\n')
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert run.err.endswith(
+            "Not moved: Profile 'ci2' would store its keys as 'keys.ci2', "
+            "which profile 'other' already uses. Rename profile 'ci2', or "
+            "remove credential_daemon from profile 'other', then run this "
+            'command again.\n'
+        )
+        assert run.out.endswith('Moved 1 profile.\n')
+        # 'other' keeps the only credential_daemon = keys.ci2.
+        assert read(home, 'config').count('keys.ci2') == 1
+        assert fake.credential('keys.ci2') is None
+        assert f'[ci2]\n{CI2_PAIR}' in read(home, 'credentials')
 
     def test_profiles_to_fix_come_first(self, fake, home, capsys, monkeypatch):
         two_profiles(

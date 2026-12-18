@@ -2406,19 +2406,20 @@ class TestRedirectPort:
                 f'{PRESENCE}.unavailable_error', wraps=unavailable_error
             )
             with check as checked:
-                start = time.monotonic()
                 ask, err, _ = self.files_login(
                     types.SimpleNamespace(socket_path=path), capsys
                 )
-                elapsed = time.monotonic() - start
+            if hung:
+                # Nothing connected, so nothing waited on the hung daemon.
+                server.setblocking(False)
+                with pytest.raises(BlockingIOError):
+                    server.accept()
         finally:
             server.close()
             shutil.rmtree(folder, ignore_errors=True)
         assert not ask.called
         assert err == self.PORT_NOTE
         checked.assert_not_called()
-        # Under the 5-second call timeout, with room for a slow machine.
-        assert elapsed < 4
 
     def test_no_port_note_for_a_remote_sign_in(self, fake, aws_dir, capsys):
         # A remote sign-in listens on no port, so it's asked as usual.

@@ -687,5 +687,67 @@ class TestParseFailuresAreConfigFailures(unittest.TestCase):
         self.assertEqual(ctx.exception.exit_code, GENERAL_ERROR_RC)
 
 
+class TestLineSeparatorsInsideValues(_TempfileMixin, unittest.TestCase):
+    """Characters ``str.splitlines()`` treats as line breaks, but a dotenv file does not."""
+
+    # What ``splitlines()`` splits on, beyond \n, \r and \r\n.
+    SEPARATORS = {
+        'U+2028 line separator': '\u2028',
+        'U+2029 paragraph separator': '\u2029',
+        'U+0085 next line': '\x85',
+        'vertical tab': '\x0b',
+        'form feed': '\x0c',
+        'file separator': '\x1c',
+        'group separator': '\x1d',
+        'record separator': '\x1e',
+    }
+
+    def test_each_separator_round_trips_through_write_and_parse(self):
+        for name, char in self.SEPARATORS.items():
+            with self.subTest(name):
+                value = 'a' + char + 'b'
+                write_dotenv(self._path(), {'K': value, 'AFTER': 'x'})
+                self.assertEqual(
+                    parse_dotenv(self._path()), {'K': value, 'AFTER': 'x'}
+                )
+
+    def test_a_value_made_only_of_separators_round_trips(self):
+        value = ''.join(self.SEPARATORS.values())
+        write_dotenv(self._path(), {'K': value})
+        self.assertEqual(parse_dotenv(self._path()), {'K': value})
+
+    def test_the_file_var_download_wrote_for_a_u2028_value_parses(self):
+        path = self._write(
+            'test.env', 'ADV66_LS="a\u2028b"\nCMT_VAR=VAR_VALUE1\n'
+        )
+        self.assertEqual(
+            parse_dotenv(path), {'ADV66_LS': 'a\u2028b', 'CMT_VAR': 'VAR_VALUE1'}
+        )
+
+    def test_a_separator_inside_single_quotes_or_a_bare_value_is_kept(self):
+        path = self._write('.env', "S='a\u2029b'\nB=a\u2028b\n")
+        self.assertEqual(
+            parse_dotenv(path), {'S': 'a\u2029b', 'B': 'a\u2028b'}
+        )
+
+    def test_a_comment_is_not_cut_at_a_separator(self):
+        path = self._write('.env', '# note\u2028HIDDEN=1\nK=1\n')
+        self.assertEqual(parse_dotenv(path), {'K': '1'})
+
+    def test_error_line_numbers_count_newlines_only(self):
+        path = self._write(
+            '.env', 'A="x\u2028y"\nB=ok\nthis is not an assignment\n'
+        )
+        with self.assertRaises(AmplifyError) as cm:
+            parse_dotenv(path)
+        self.assertIn(':3:', str(cm.exception))
+
+    def test_carriage_returns_still_end_a_line(self):
+        path = self._write('.env', 'A=1\rB=2\r\nC=3\n')
+        with open(path, 'w', encoding='utf-8', newline='') as f:
+            f.write('A=1\rB=2\r\nC=3\n')
+        self.assertEqual(parse_dotenv(path), {'A': '1', 'B': '2', 'C': '3'})
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -3,12 +3,15 @@
 """Whether aws configure secure-credentials moves a profile's access
 keys, and what happens to the plaintext copy."""
 
+import configparser
 import enum
 from dataclasses import dataclass
 
 from botocore.configloader import build_profile_map
+from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
 
 from awscli.customizations.configure import profile_to_section
+from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.keys import deletion
 from awscli.customizations.credential_daemon.keys.actions import (
     KeepFiles,
@@ -51,6 +54,7 @@ class Outcome(enum.Enum):
     EMPTY_KEY = 'empty-key'
     NOT_ONE_VALUE = 'not-one-value'
     SECTION_UNREADABLE = 'section-unreadable'
+    SETTING_UNREADABLE = 'setting-unreadable'
     REFUSED = 'refused'
     SSO_WITHOUT_ROLE = 'sso-without-role'
     FILE_STORAGE = 'file-storage'
@@ -282,6 +286,13 @@ def outcome_of(facts, action):
                 Outcome.SECTION_UNREADABLE,
                 (profile, facts.files[CONFIG_FILE], section),
             )
+        if not _reads_back(facts, action.name):
+            # Such as an indented line after the section's last setting:
+            # botocore reads it as part of credential_daemon.
+            return Done(
+                Outcome.SETTING_UNREADABLE,
+                (profile, facts.files[CONFIG_FILE]),
+            )
         return KeysMove(action, _removals_for(facts, action), section)
     if isinstance(action, Replace) and action.missing:
         # Not handled yet: which keys a pointer to nothing meant isn't
@@ -359,6 +370,26 @@ def _half_pair(keyed):
         # it reads first.
         return keyed[0]
     return None
+
+
+def _reads_back(facts, name):
+    # Whether botocore would read credential_daemon = name back after the
+    # move's write, tried on the config file's text in memory.
+    values = {
+        '__section__': profile_to_section(facts.profile),
+        CREDENTIAL_DAEMON_KEY: name,
+    }
+    text = ConfigFileWriter().updated_contents(
+        values, facts.paths[CONFIG_FILE]
+    )
+    parser = configparser.RawConfigParser()
+    try:
+        parser.read_string(text)
+    except configparser.Error:
+        return False
+    sections = {name: dict(parser.items(name)) for name in parser.sections()}
+    profile = build_profile_map(sections)['profiles'].get(facts.profile, {})
+    return profile.get(CREDENTIAL_DAEMON_KEY) == name
 
 
 def _profiles_in(section):

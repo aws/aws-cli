@@ -697,3 +697,48 @@ class TestRemoveOptions:
             {'__section__': 'dev', **dict.fromkeys(KEYS)}, str(other)
         )
         assert self.remove(tmp_path, text) == other.read_text()
+
+
+class TestUpdatedContents:
+    VALUES = {'__section__': 'profile dev', 'credential_daemon': 'keys.dev'}
+
+    @pytest.mark.parametrize(
+        'text',
+        [
+            '[profile dev]\nregion = x\n[next]\nregion = y\n',
+            '[profile dev]\ncredential_daemon = old\n',
+            '[profile dev]\nregion = x\n  [profile y]\n',
+            '[other]\nregion = x',
+            '',
+            None,
+        ],
+        ids=[
+            'in-the-section',
+            'replaces-the-value',
+            'above-an-indented-header',
+            'adds-the-section-after-no-newline',
+            'empty-file',
+            'no-file',
+        ],
+    )
+    def test_is_what_update_config_writes(self, tmp_path, text):
+        path = tmp_path / 'config'
+        written = tmp_path / 'written'
+        if text is not None:
+            path.write_text(text)
+            written.write_text(text)
+        contents = ConfigFileWriter().updated_contents(
+            dict(self.VALUES), str(path)
+        )
+        ConfigFileWriter().update_config(dict(self.VALUES), str(written))
+        assert contents == written.read_text()
+        # Nothing is written, and no file is created.
+        if text is None:
+            assert not path.exists()
+        else:
+            assert path.read_text() == text
+
+    def test_leaves_the_values_as_they_were(self, tmp_path):
+        values = dict(self.VALUES)
+        ConfigFileWriter().updated_contents(values, str(tmp_path / 'config'))
+        assert values == self.VALUES

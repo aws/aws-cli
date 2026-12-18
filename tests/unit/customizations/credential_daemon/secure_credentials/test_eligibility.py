@@ -1,6 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -48,6 +48,8 @@ FILES = {
 }
 PAIR = {'aws_access_key_id': 'AKIAEXAMPLE', 'aws_secret_access_key': 's'}
 POINTER = {'credential_daemon': 'keys.ci'}
+# No file there: the trial write adds the profile's section.
+NO_CONFIG = {CONFIG_FILE: os.path.join(os.path.dirname(__file__), 'no-config')}
 CLI_KEYS = SimpleNamespace(source='aws_iam_user', tags=dict(CLI_TAGS))
 UNTAGGED_KEYS = SimpleNamespace(source='aws_iam_user', tags={})
 SIGN_IN = SimpleNamespace(source='aws_login', tags=dict(CLI_TAGS))
@@ -75,6 +77,7 @@ def facts(config=None, credentials=None, rows=None, **kwargs):
     kwargs.setdefault(
         'config_section', None if config is None else 'profile ci'
     )
+    kwargs.setdefault('paths', NO_CONFIG)
     return KeyFacts(
         'ci',
         config=config,
@@ -256,6 +259,42 @@ class TestOutcomeOf:
         assert done == Done(Outcome.MFA_NOT_YET, ('ci',))
         assert done.fails
 
+    @pytest.mark.parametrize(
+        'text',
+        [
+            '[profile ci]\nregion = us-west-2\n',
+            '[profile ci]\nregion = us-west-2\n[profile y]\n',
+            '[default]\nregion = us-west-2',
+        ],
+        ids=['last-section', 'before-a-header', 'adds-a-section'],
+    )
+    def test_a_store_whose_setting_reads_back_moves(self, tmp_path, text):
+        config = tmp_path / 'config'
+        config.write_text(text)
+        f = facts({}, PAIR, paths={CONFIG_FILE: str(config)})
+        move = eligibility.outcome_of(f, Store('keys.ci'))
+        assert isinstance(move, KeysMove)
+        assert config.read_text() == text
+
+    @pytest.mark.parametrize(
+        'text',
+        [
+            '[profile ci]\nregion = us-west-2\n  [profile y]\n',
+            # The writer's line would repeat an option in another case,
+            # which the parser refuses.
+            '[profile ci]\nCREDENTIAL_DAEMON = \n',
+        ],
+        ids=['indented-header', 'unparseable'],
+    )
+    def test_a_store_whose_setting_wouldnt_read_back(self, tmp_path, text):
+        config = tmp_path / 'config'
+        config.write_text(text)
+        f = facts({}, PAIR, paths={CONFIG_FILE: str(config)})
+        assert eligibility.outcome_of(f, Store('keys.ci')) == Done(
+            Outcome.SETTING_UNREADABLE, ('ci', '~/.aws/config')
+        )
+        assert config.read_text() == text
+
     def test_a_replace_of_a_missing_name_isnt_done_yet(self):
         done = eligibility.outcome_of(
             facts(POINTER, PAIR), Replace('keys.ci', missing=True)
@@ -337,6 +376,7 @@ NEEDS_FIXING = [
     Outcome.EMPTY_KEY,
     Outcome.NOT_ONE_VALUE,
     Outcome.SECTION_UNREADABLE,
+    Outcome.SETTING_UNREADABLE,
     Outcome.REFUSED,
     Outcome.POINTS_AT_NOTHING,
     Outcome.REPLACE_MISSING_NOT_YET,

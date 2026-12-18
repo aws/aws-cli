@@ -661,6 +661,15 @@ for _site, _why, _shapes in _ONLY_REACHED_BY:
                 f'add it to the {_site} shapes in _ONLY_REACHED_BY'
             )
 
+# The secure-credentials read-back runs only where keys' store writes the
+# daemon setting, so it compares no name where keys_store compares none.
+for (_site, _shape), _why in list(UNREACHED.items()):
+    if _site == 'keys_store':
+        UNREACHED[('secure_credentials_reads_back', _shape)] = _why
+        _FIX[('secure_credentials_reads_back', _shape)] = _FIX[
+            (_site, _shape)
+        ]
+
 # Shapes botocore can't read: tests that write or name profiles skip them.
 UNREADABLE = {'bom', 'duplicate-header', 'duplicate-option'}
 if not HEADER_TO_LAST_BRACKET:
@@ -929,6 +938,40 @@ def test_keys_store_points_the_section_botocore_reads(edge):
                     lambda: botocore_section(edge.config_path, PROFILE, name)
                 ),
                 {**before, 'credential_daemon': action.name},
+            )
+
+
+@edge_params(cases_with(PROFILE))
+def test_secure_credentials_moves_only_a_setting_botocore_reads_back(edge):
+    _skip_unreadable(edge, _files_unreadable(edge))
+    with parity(edge.case, 'secure_credentials_reads_back') as p:
+        for name in _profile_names(edge.case):
+            edge.reset()
+            facts = _facts(edge, name)
+            action = actions.keys_action(facts, NEW_PAIR, TO_DAEMON)
+            if not isinstance(action, actions.Store):
+                continue
+            moved = eligibility.outcome_of(facts, action)
+            if (
+                isinstance(moved, eligibility.Done)
+                and moved.outcome is not eligibility.Outcome.SETTING_UNREADABLE
+            ):
+                # Refused for another reason first.
+                continue
+            # The write the move would do, read back by botocore.
+            apply.store_then_set(
+                StoredKeys(), ConfigFileWriter(), facts, action, NEW_PAIR
+            )
+            read = outcome(
+                lambda: (
+                    botocore_section(edge.config_path, PROFILE, name) or {}
+                ).get('credential_daemon')
+            )
+            p.check(
+                'secure_credentials_reads_back',
+                name,
+                isinstance(moved, eligibility.KeysMove),
+                read == action.name,
             )
 
 

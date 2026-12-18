@@ -147,9 +147,9 @@ class KeysSecureCredentials(TypedKeys):
         the credential daemon doesn't answer."""
         try:
             return self._plan(profiles, named)
-        except (ConfigParseError, UnicodeDecodeError) as e:
-            # Such as a config file the session can't parse: nothing is
-            # read from the credential daemon or written.
+        except (ConfigParseError, UnicodeDecodeError, OSError) as e:
+            # Such as a config file that can't be parsed or read: nothing is
+            # stored or written.
             raise ConfigurationError(
                 secure_error(SecureErrorCode.FILES_UNREADABLE, e)
             ) from e
@@ -591,6 +591,7 @@ _ERROR_CODES = {
     Outcome.EMPTY_KEY: SecureErrorCode.EMPTY_KEY,
     Outcome.NOT_ONE_VALUE: SecureErrorCode.NOT_ONE_VALUE,
     Outcome.SECTION_UNREADABLE: SecureErrorCode.SECTION_UNREADABLE,
+    Outcome.SETTING_UNREADABLE: SecureErrorCode.SETTING_UNREADABLE,
     Outcome.FILE_STORAGE: SecureErrorCode.FILE_STORAGE,
     Outcome.POINTS_AT_NOTHING: SecureErrorCode.POINTS_AT_NOTHING,
     Outcome.OTHER_SOURCE: SecureErrorCode.OTHER_SOURCE,

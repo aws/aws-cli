@@ -72,6 +72,12 @@ class TestInstall(unittest.TestCase):
         self.makedirs_patcher = mock.patch('os.makedirs')
         self.makedirs = self.makedirs_patcher.start()
 
+        self.os_stat_patcher = mock.patch(
+            'awscli.customizations.codedeploy.install.os.stat',
+            return_value=mock.Mock(st_mode=stat.S_IFDIR | 0o755),
+        )
+        self.os_stat = self.os_stat_patcher.start()
+
         self.config_open_patcher = mock.patch(
             'awscli.customizations.codedeploy.install.open',
             mock.mock_open(read_data=b'config-contents'),
@@ -133,6 +139,7 @@ class TestInstall(unittest.TestCase):
         self.geteuid_patcher.stop()
         self.isfile_patcher.stop()
         self.makedirs_patcher.stop()
+        self.os_stat_patcher.stop()
         self.config_open_patcher.stop()
         self.os_open_patcher.stop()
         self.os_fdopen_patcher.stop()
@@ -213,7 +220,12 @@ class TestInstall(unittest.TestCase):
         self.assertEqual('latest/install', self.args.key)
         self.assertIn('installer', self.args)
         self.assertEqual('install', self.args.installer)
-        self.makedirs.assert_called_with('/etc/codedeploy-agent/conf')
+        self.makedirs.assert_has_calls(
+            [
+                mock.call('/etc/codedeploy-agent', 0o755, exist_ok=True),
+                mock.call('/etc/codedeploy-agent/conf', 0o755, exist_ok=True),
+            ]
+        )
         self.config_open.assert_called_with(self.config_file, 'rb')
         self.os_open.assert_called_with(
             '/etc/codedeploy-agent/conf/codedeploy.onpremises.yml',
@@ -234,7 +246,8 @@ class TestInstall(unittest.TestCase):
         self.assertEqual('latest/codedeploy-agent.msi', self.args.key)
         self.assertIn('installer', self.args)
         self.assertEqual('codedeploy-agent.msi', self.args.installer)
-        self.makedirs.assert_called_with(r'C:\ProgramData\Amazon\CodeDeploy')
+        # create_config_file creates the directory, with its own ACL.
+        self.assertFalse(self.makedirs.called)
         self.config_open.assert_called_with(self.config_file, 'rb')
         self.create_config_file.assert_called_with()
         self.assertFalse(self.os_open.called)
@@ -314,13 +327,18 @@ class TestInstall(unittest.TestCase):
         self.install._run_main(self.args, self.globals)
         self.assertFalse(self.config_open.called)
         self.assertFalse(self.os_open.called)
+        # The file is not rewritten, but its mode is still tightened.
+        self.os_chmod.assert_called_with(
+            '/etc/codedeploy-agent/conf/codedeploy.onpremises.yml', 0o600
+        )
 
 
 @unittest.skipIf(os.name != 'posix', 'POSIX file modes only')
 class TestInstallConfigFileMode(unittest.TestCase):
     def setUp(self):
         self.tempdir = tempfile.mkdtemp()
-        self.config_dir = os.path.join(self.tempdir, 'conf')
+        self.agent_dir = os.path.join(self.tempdir, 'codedeploy-agent')
+        self.config_dir = os.path.join(self.agent_dir, 'conf')
         self.config_path = os.path.join(
             self.config_dir, 'codedeploy.onpremises.yml'
         )
@@ -348,14 +366,37 @@ class TestInstallConfigFileMode(unittest.TestCase):
                 os.rmdir(os.path.join(root, name))
         os.rmdir(self.tempdir)
 
-    def _mode(self):
-        return stat.S_IMODE(os.stat(self.config_path).st_mode)
+    def _mode(self, path=None):
+        return stat.S_IMODE(os.stat(path or self.config_path).st_mode)
 
     def test_new_config_file_is_owner_only(self):
         self.install._create_config(self.params)
         self.assertEqual(self._mode(), 0o600)
         with open(self.config_path) as f:
             self.assertEqual(f.read(), 'aws_secret_access_key: secret\n')
+
+    def test_new_config_dirs_are_not_writable_by_others(self):
+        # A umask of 000 would otherwise leave both directories 0777, so
+        # any user could move the config file aside and put theirs there.
+        os.umask(0)
+        self.install._create_config(self.params)
+        self.assertEqual(self._mode(self.agent_dir), 0o755)
+        self.assertEqual(self._mode(self.config_dir), 0o755)
+        self.assertEqual(self._mode(), 0o600)
+
+    def test_existing_config_dirs_are_tightened(self):
+        os.makedirs(self.config_dir)
+        os.chmod(self.agent_dir, 0o777)
+        os.chmod(self.config_dir, 0o777)
+        self.install._create_config(self.params)
+        self.assertEqual(self._mode(self.agent_dir), 0o755)
+        self.assertEqual(self._mode(self.config_dir), 0o755)
+
+    def test_existing_config_dir_is_not_loosened(self):
+        os.makedirs(self.config_dir)
+        os.chmod(self.config_dir, 0o700)
+        self.install._create_config(self.params)
+        self.assertEqual(self._mode(self.config_dir), 0o700)
 
     def test_existing_config_file_is_tightened(self):
         os.makedirs(self.config_dir)
@@ -374,6 +415,16 @@ def _is_windows_admin():
 
 def _get_windows_dacl(path):
     """Return the DACL of ``path`` as an SDDL string, such as 'D:P(...)'."""
+    return _get_windows_sddl(path, 0x4)
+
+
+def _get_windows_owner(path):
+    """Return the owner of ``path`` as an SDDL string, such as 'O:BA'."""
+    return _get_windows_sddl(path, 0x1)
+
+
+def _get_windows_sddl(path, information):
+    """Return the part of the descriptor of ``path`` named by information."""
     from ctypes import wintypes
 
     advapi32 = ctypes.WinDLL('advapi32', use_last_error=True)
@@ -403,12 +454,11 @@ def _get_windows_dacl(path):
     kernel32.LocalFree.restype = ctypes.c_void_p
 
     se_file_object = 1
-    dacl_security_information = 0x4
     descriptor = ctypes.c_void_p()
     result = get_info(
         path,
         se_file_object,
-        dacl_security_information,
+        information,
         None,
         None,
         None,
@@ -419,9 +469,7 @@ def _get_windows_dacl(path):
         raise ctypes.WinError(result)
     try:
         sddl = ctypes.c_void_p()
-        if not to_string(
-            descriptor, 1, dacl_security_information, ctypes.byref(sddl), None
-        ):
+        if not to_string(descriptor, 1, information, ctypes.byref(sddl), None):
             raise ctypes.WinError(ctypes.get_last_error())
         try:
             return ctypes.wstring_at(sddl.value)
@@ -444,8 +492,10 @@ class TestInstallConfigFileWindowsAcl(unittest.TestCase):
         self.config_dir = os.path.join(self.tempdir, 'CodeDeploy')
         self.config_path = os.path.join(self.config_dir, 'conf.onpremises.yml')
         self.source = os.path.join(self.tempdir, 'codedeploy.onpremises.yml')
-        with open(self.source, 'w') as f:
-            f.write('aws_secret_access_key: secret\n')
+        # Written as bytes, and read back as bytes below, so the file is
+        # checked to be a byte-for-byte copy with no newline translation.
+        with open(self.source, 'wb') as f:
+            f.write(b'aws_secret_access_key: secret\n')
         system = Windows(Namespace(session=mock.MagicMock(), region=None))
         system.CONFIG_DIR = self.config_dir
         system.CONFIG_PATH = self.config_path
@@ -462,7 +512,7 @@ class TestInstallConfigFileWindowsAcl(unittest.TestCase):
         fd = _create_windows_file(
             self.config_path, 'D:(A;;FA;;;BA)(A;;FR;;;WD)'
         )
-        with os.fdopen(fd, 'w') as f:
+        with os.fdopen(fd, 'wb') as f:
             f.write(contents)
         self.assertIn(
             'WD', _dacl_trustees(_get_windows_dacl(self.config_path))
@@ -473,20 +523,38 @@ class TestInstallConfigFileWindowsAcl(unittest.TestCase):
         # Protected, so nothing is inherited from the directory.
         self.assertTrue(dacl.startswith('D:P'), dacl)
         self.assertEqual(_dacl_trustees(dacl), {'SY', 'BA'})
-        with open(self.config_path) as f:
-            self.assertEqual(f.read(), 'aws_secret_access_key: secret\n')
+        with open(self.config_path, 'rb') as f:
+            self.assertEqual(f.read(), b'aws_secret_access_key: secret\n')
 
     def test_new_config_file_is_admin_only(self):
         self.install._create_config(self.params)
         self.assert_admin_only_config()
 
     def test_existing_config_file_with_explicit_access_is_replaced(self):
-        self.create_world_readable_config('old\n')
+        self.create_world_readable_config(b'old\n')
         self.install._create_config(self.params)
         self.assert_admin_only_config()
 
+    def test_config_dir_is_admin_only(self):
+        self.install._create_config(self.params)
+        dacl = _get_windows_dacl(self.config_dir)
+        # Protected, so the entries inherited from C:\ProgramData that let
+        # every local user create folders are gone.
+        self.assertTrue(dacl.startswith('D:P'), dacl)
+        self.assertEqual(_dacl_trustees(dacl), {'SY', 'BA'})
+
+    def test_config_dir_owner_is_administrators(self):
+        # A directory a non-administrator created is owned by them, and an
+        # owner keeps WRITE_DAC whatever the DACL says, so the owner is
+        # replaced too. Here the directory starts out owned by whoever runs
+        # the test.
+        os.makedirs(self.config_dir)
+        self.install._create_config(self.params)
+        owner = _get_windows_owner(self.config_dir)
+        self.assertEqual(owner, 'O:BA', owner)
+
     def test_installed_config_as_source_is_replaced(self):
-        self.create_world_readable_config('aws_secret_access_key: secret\n')
+        self.create_world_readable_config(b'aws_secret_access_key: secret\n')
         self.params.config_file = self.config_path
         self.install._create_config(self.params)
         self.assert_admin_only_config()

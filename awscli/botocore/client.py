@@ -89,7 +89,12 @@ class AuthErrorInvalidationHandler:
     def invalidate_on_auth_error(
         self, parsed_response, context, response_dict, **kwargs
     ):
-        error_code = (parsed_response or {}).get('Error', {}).get('Code')
+        error = (parsed_response or {}).get('Error')
+        # Some operations model a top-level string member named "Error"
+        # (e.g. redshift-data DescribeStatement), so it is not always a dict.
+        if not isinstance(error, dict):
+            return
+        error_code = error.get('Code')
         if error_code not in INVALID_CREDENTIAL_ERROR_CODES:
             return
         operation_name = response_dict['context']['operation_name']

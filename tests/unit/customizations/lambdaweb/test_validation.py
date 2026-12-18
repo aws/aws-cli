@@ -285,7 +285,7 @@ def _hello_world_args(**overrides):
 
 @pytest.mark.parametrize(
     'runtime',
-    [None, 'nodejs24.x', 'node', 'nodejs', 'python', 'python3.15'],
+    [None, 'nodejs26.x', 'node', 'nodejs', 'python', 'python3.15'],
 )
 def test_validate_hello_world_args_accepts_latest_runtimes(runtime):
     validation.validate_hello_world_args(_hello_world_args(runtime=runtime))
@@ -298,7 +298,7 @@ def test_validate_hello_world_args_rejects_older_runtime():
         )
     message = str(excinfo.value)
     assert '--runtime nodejs22.x' in message
-    assert 'nodejs24.x, node, nodejs, python3.15, python' in message
+    assert 'nodejs26.x, node, nodejs, python3.15, python' in message
 
 
 def test_validate_hello_world_args_rejects_unknown_runtime():
@@ -308,7 +308,7 @@ def test_validate_hello_world_args_rejects_unknown_runtime():
         )
     message = str(excinfo.value)
     assert '--runtime ruby3.4' in message
-    assert 'nodejs24.x, node, nodejs, python3.15, python' in message
+    assert 'nodejs26.x, node, nodejs, python3.15, python' in message
 
 
 @pytest.mark.parametrize(

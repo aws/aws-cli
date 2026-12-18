@@ -67,6 +67,7 @@ from botocore.utils import (
     S3ExpressIdentityResolver,
     S3RegionRedirectorv2,
     ensure_boolean,
+    get_parsed_error_code,
     get_service_module_name,
 )
 
@@ -89,7 +90,7 @@ class AuthErrorInvalidationHandler:
     def invalidate_on_auth_error(
         self, parsed_response, context, response_dict, **kwargs
     ):
-        error_code = (parsed_response or {}).get('Error', {}).get('Code')
+        error_code = get_parsed_error_code(parsed_response)
         if error_code not in INVALID_CREDENTIAL_ERROR_CODES:
             return
         operation_name = response_dict['context']['operation_name']

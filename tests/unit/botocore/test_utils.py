@@ -84,6 +84,7 @@ from botocore.utils import (
     ensure_boolean,
     fix_s3_host,
     get_encoding_from_headers,
+    get_parsed_error_code,
     get_service_module_name,
     get_token_from_environment,
     has_header,
@@ -137,6 +138,24 @@ class TestEnsureBoolean(unittest.TestCase):
 
     def test_invalid_type_false(self):
         self.assertEqual(ensure_boolean({'foo': 'bar'}), False)
+
+
+class TestGetParsedErrorCode(unittest.TestCase):
+    def test_error_structure(self):
+        parsed = {'Error': {'Code': 'ExpiredToken', 'Message': 'expired'}}
+        self.assertEqual(get_parsed_error_code(parsed), 'ExpiredToken')
+
+    def test_error_structure_without_code(self):
+        self.assertIsNone(get_parsed_error_code({'Error': {}}))
+
+    def test_no_error_member(self):
+        self.assertIsNone(get_parsed_error_code({'Status': 'FINISHED'}))
+
+    def test_non_structure_error_member(self):
+        self.assertIsNone(get_parsed_error_code({'Error': 'string member'}))
+
+    def test_none_parsed_response(self):
+        self.assertIsNone(get_parsed_error_code(None))
 
 
 class TestResolveIMDSEndpointMode(unittest.TestCase):

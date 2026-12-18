@@ -379,8 +379,9 @@ class CredentialDaemonConfigureSSO:
         if account_id is None:
             raise CredentialDaemonProtocolError(
                 error_msg=(
-                    "The credential daemon didn't say which account the "
-                    'roles are in.'
+                    "This version of the credential daemon doesn't say "
+                    'which account the roles are in. Update it, then run '
+                    'aws configure sso again.'
                 )
             )
         account_id = _checked_from_daemon(account_id, 'account_id')

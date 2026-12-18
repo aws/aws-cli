@@ -100,13 +100,18 @@ class TestPickers:
         with pytest.raises(CredentialDaemonProtocolError):
             part()._answer_step(progress, {}, {})
 
-    def test_a_role_step_without_its_account_is_refused(self):
+    @pytest.mark.parametrize('answers', [{}, {'account_id': '555555555555'}])
+    def test_a_role_step_without_its_account_is_refused(self, answers):
+        # Also when the account was picked: an older daemon is to update.
         with pytest.raises(CredentialDaemonProtocolError) as e:
             part()._answer_step(
-                {'type': 'select_role', 'roles': ['Admin', 'ReadOnly']}, {}, {}
+                {'type': 'select_role', 'roles': ['Admin', 'ReadOnly']},
+                answers,
+                {},
             )
         assert str(e.value) == (
-            "The credential daemon didn't say which account the roles are in."
+            "This version of the credential daemon doesn't say which account "
+            'the roles are in. Update it, then run aws configure sso again.'
         )
 
     def test_no_roles_for_a_picked_account_name_it(self):

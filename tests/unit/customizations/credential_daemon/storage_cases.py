@@ -40,7 +40,7 @@ DAEMON = 'daemon'
 FILE = 'file'
 
 # No stream is a terminal, as in a script.
-NO_TERMINAL = {'stdin': False, 'stdout': False, 'stderr': False}
+NO_TERMINAL = {'stdin': False, 'stderr': False}
 
 # Where a decision came from.
 ENV = 'ENV'
@@ -81,10 +81,9 @@ class Inputs:
     credentials: str = ''
     # The environment, such as AWS_CREDENTIAL_STORAGE.
     env: dict = field(default_factory=dict)
-    # Which streams are terminals. The question and the storage lines need
-    # stdin and stdout; the install hint needs stdin and stderr.
+    # Which streams are terminals. stdout never is in these rows, so the
+    # question, storage lines and install hint follow stdin and stderr.
     stdin: bool = True
-    stdout: bool = True
     stderr: bool = True
     daemon: str = ABSENT
     command: str = LOGIN
@@ -276,6 +275,13 @@ SAVED_STORAGE_LINES = (
     'Credentials are stored in ~/.aws, in plaintext '
     '(credential_storage = file).\n'
     f'To use the credential daemon from the next sign-in: {SWITCH}\n'
+)
+# The note before aws login --redirect-port 80 with files, when the port
+# is the only reason the storage question isn't asked.
+PORT_NOTE_LINE = (
+    "Note: The credential daemon can't listen on port 80, so this sign-in "
+    'uses files. To store it in the credential daemon, use a port from 1024 '
+    'to 65535.\n'
 )
 # What aws configure prints first for a profile with nothing set.
 CONFIGURE_TIP = (
@@ -677,7 +683,47 @@ T2_CASES = [
     Case(
         'T2-9',
         Inputs(command=LOGIN_PORT_REFUSED, daemon=RUNNING),
+        Expected(
+            storage=FILE,
+            source=DEFAULT,
+            stderr=PORT_NOTE_LINE,
+            daemon_called=False,
+        ),
+        note=(
+            'The port is why nothing is asked, so a note says so. The note '
+            'checks the socket file only; only the storage question calls '
+            'the credential daemon.'
+        ),
+    ),
+    Case(
+        'T2-9b',
+        Inputs(command=LOGIN_PORT_REFUSED, daemon=RUNNING, **NO_TERMINAL),
         Expected(storage=FILE, source=DEFAULT, daemon_called=False),
+        note='Nothing would be asked, so no note.',
+    ),
+    Case(
+        'T2-9c',
+        Inputs(command=LOGIN_PORT_REFUSED, daemon=STOPPED),
+        Expected(storage=FILE, source=DEFAULT, stderr=PORT_NOTE_LINE),
+        note=(
+            "The note checks the socket file only, and a stopped credential "
+            "daemon's socket is still there."
+        ),
+    ),
+    Case(
+        'T2-9d',
+        Inputs(command=LOGIN_PORT_REFUSED, daemon=NOT_ANSWERING),
+        Expected(storage=FILE, source=DEFAULT, stderr=PORT_NOTE_LINE),
+        note=(
+            'A hung credential daemon gets the note at once, with no call '
+            'that would wait for the timeout.'
+        ),
+    ),
+    Case(
+        'T2-9e',
+        Inputs(command=LOGIN_PORT_REFUSED, daemon=ABSENT),
+        Expected(storage=FILE, source=DEFAULT),
+        note='No socket, so nothing would be asked, and no note.',
     ),
     Case(
         'T2-9a',
@@ -695,10 +741,10 @@ T2_CASES = [
         Expected(storage=FILE, source=DEFAULT, daemon_called=False),
     ),
     Case(
-        'T2-10b',
-        Inputs(stdout=False, daemon=RUNNING),
+        'T2-10d',
+        Inputs(stderr=False, daemon=RUNNING, command=CONFIGURE_NEW),
         Expected(storage=FILE, source=DEFAULT, daemon_called=False),
-        note='Output redirected, such as aws login > out.txt: no question.',
+        note='stdout and stderr redirected: nobody sees the question.',
     ),
     Case(
         'T2-10c',
@@ -800,14 +846,8 @@ T2_CASES = [
     Case(
         'T2-14f',
         Inputs(stderr=False, daemon=RUNNING, answer=True),
-        Expected(
-            storage=DAEMON,
-            source=NEW_ANSWER,
-            question=SESSION_QUESTION,
-            stderr=PREVIEW_LINE,
-            daemon_called=True,
-        ),
-        note='The question needs stdin and stdout only.',
+        Expected(storage=FILE, source=DEFAULT, daemon_called=False),
+        note='stdout and stderr redirected: nobody sees the question.',
     ),
     Case(
         'T2-14g',
@@ -1419,10 +1459,15 @@ T4_CASES = [
         Expected(stdout=UPDATED_LINE),
     ),
     Case(
-        'T4-3c',
-        Inputs(storage=FILE, source=SAVED, daemon=STOPPED, stdout=False),
+        'T4-3d',
+        Inputs(storage=FILE, source=SAVED, daemon=STOPPED, stdin=False),
         Expected(stdout=UPDATED_LINE),
-        note='Storage lines need stdin and stdout.',
+    ),
+    Case(
+        'T4-3e',
+        Inputs(storage=FILE, source=SAVED, daemon=STOPPED, stderr=False),
+        Expected(stdout=UPDATED_LINE),
+        note='aws login &> log: stdin is a terminal, nothing else is.',
     ),
     Case(
         'T4-4',
@@ -1557,12 +1602,6 @@ T5_CASES = [
         'T5-3',
         Inputs(storage=FILE, source=DEFAULT, **NO_TERMINAL),
         Expected(),
-    ),
-    Case(
-        'T5-3a',
-        Inputs(storage=FILE, source=DEFAULT, stdout=False),
-        Expected(stderr=SESSION_HINT),
-        note='The hint needs stdin and stderr only.',
     ),
     Case(
         'T5-3b',

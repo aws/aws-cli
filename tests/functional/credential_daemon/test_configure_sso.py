@@ -59,6 +59,7 @@ from tests.utils.credential_daemon.skips import (
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 SSO_UTILS = 'awscli.customizations.sso.utils'
+ASK_MODULE = 'awscli.customizations.credential_daemon.storage.ask'
 
 ARGS = Namespace(no_browser=False, use_device_code=False, redirect_port=None)
 GLOBALS = Namespace(
@@ -168,12 +169,14 @@ def configure_sso(
     prompter.get_value.side_effect = get_value
     if ask is None:
         ask = mock.Mock(return_value=answer)
+    # tty=None: the CLI's own terminal check.
+    terminal = {} if tty is None else {'is_tty': lambda: tty}
     storage = CredentialStorage(
         session,
         credential_daemon_client=client,
         environ=environ if environ is not None else {},
-        is_tty=lambda: tty,
         ask=ask,
+        **terminal,
     )
     writer = SpyWriter()
     flow = SSOStorageFlow(
@@ -1042,19 +1045,25 @@ class TestForcedFilesReplace:
 
     @pytest.mark.parametrize('case', list(FORCED_FILES_NOTES))
     @pytest.mark.parametrize('profile', ['admin', None])
+    # With stdout redirected, the question is asked on stderr, so the note
+    # goes there too.
+    @pytest.mark.parametrize('stdout_tty', [True, False])
     def test_the_files_note_comes_before_the_question(
-        self, fake, aws_dir, browser, capsys, case, profile
+        self, fake, aws_dir, browser, capsys, case, profile, stdout_tty
     ):
         self.write(fake, aws_dir, case)
         order = []
 
         def ask(prompt):
-            order.extend([capsys.readouterr().out, prompt])
+            out, err = capsys.readouterr()
+            order.extend([out if stdout_tty else err, prompt])
+            assert 'with files' not in (err if stdout_tty else out)
             return True
 
-        _, rc, _, _, _ = configure_sso(
-            fake, ask=mock.Mock(side_effect=ask), profile=profile
-        )
+        with mock.patch(f'{ASK_MODULE}.is_a_tty', return_value=stdout_tty):
+            _, rc, _, _, _ = configure_sso(
+                fake, ask=mock.Mock(side_effect=ask), profile=profile
+            )
         assert rc == 0
         note = FORCED_FILES_NOTES[case]
         if profile is not None:
@@ -1765,6 +1774,44 @@ class TestListingFailures:
         assert 'credential/bootstrap/respond' not in [m for m, _ in fake.calls]
         assert fake.credential('sso.acme') is None
         assert read_config(aws_dir) == before
+
+    @pytest.mark.parametrize(
+        'stdin,stdout,stderr,typed',
+        [
+            # aws configure sso > out.txt: typed, as upstream prompts.
+            (True, False, True, True),
+            (True, True, False, True),
+            # aws configure sso &> out.txt: nobody sees the prompt.
+            (True, False, False, False),
+            # stdin not a terminal.
+            (False, True, True, False),
+        ],
+    )
+    def test_the_pair_is_typed_when_a_person_can_answer(
+        self, fake, aws_dir, browser, stdin, stdout, stderr, typed
+    ):
+        # The same terminal check as the storage question.
+        write_config(aws_dir, ACME, 'credential_storage = daemon\n')
+        fake.fail_listing('accounts', 'listing_refused')
+        answers = {'SSO account ID': '111111111111', 'SSO role name': 'Dev'}
+        before = read_config(aws_dir)
+        with (
+            mock.patch(f'{ASK_MODULE}.is_stdin_a_tty', return_value=stdin),
+            mock.patch(f'{ASK_MODULE}.is_a_tty', return_value=stdout),
+            mock.patch(f'{ASK_MODULE}.is_stderr_a_tty', return_value=stderr),
+        ):
+            if not typed:
+                with pytest.raises(ConfigurationError, match='no terminal'):
+                    configure_sso(fake, tty=None, answers=answers)
+                assert fake.credential('sso.acme') is None
+                assert read_config(aws_dir) == before
+                return
+            _, rc, _, prompter, _ = configure_sso(
+                fake, tty=None, answers=answers
+            )
+        assert rc == 0
+        asked = [c.args[1] for c in prompter.get_value.call_args_list]
+        assert 'SSO account ID' in asked
 
 
 class TestExistingSessionListings:

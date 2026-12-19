@@ -76,6 +76,7 @@ LOGIN = 'awscli.customizations.sso.login'
 PRESENCE = 'awscli.customizations.credential_daemon.storage.presence'
 SSO_DAEMON = 'awscli.customizations.sso.credential_daemon'
 SSO_UTILS = 'awscli.customizations.sso.utils'
+ASK_MODULE = 'awscli.customizations.credential_daemon.storage.ask'
 
 ACME = '''
     [sso-session acme]
@@ -191,12 +192,14 @@ def sso_login(
             socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
         )
     ask = mock.Mock(return_value=answer)
+    # tty=None: the CLI's own terminal check.
+    terminal = {} if tty is None else {'is_tty': lambda: tty}
     storage = CredentialStorage(
         session,
         credential_daemon_client=client,
         environ=environ if environ is not None else {},
-        is_tty=lambda: tty,
         ask=ask,
+        **terminal,
     )
     flow = SSOStorageFlow(
         session,
@@ -310,6 +313,37 @@ class TestFirstSignIn:
         file_login.assert_called_once()
         assert read_config(aws_dir) == before
         assert 'credential daemon' not in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        'stdin,stdout,stderr,asks',
+        [
+            # aws sso login > out.txt and aws sso login 2> err.txt.
+            (True, False, True, True),
+            (True, True, False, True),
+            # aws sso login &> login.log: nobody sees the question.
+            (True, False, False, False),
+            (False, True, True, False),
+        ],
+    )
+    def test_asks_only_where_a_person_sees_the_question(
+        self, fake, aws_dir, browser, file_login, stdin, stdout, stderr, asks
+    ):
+        write_config(aws_dir, DEV, PROD, ACME)
+        before = read_config(aws_dir)
+        with (
+            mock.patch(f'{ASK_MODULE}.is_stdin_a_tty', return_value=stdin),
+            mock.patch(f'{ASK_MODULE}.is_a_tty', return_value=stdout),
+            mock.patch(f'{ASK_MODULE}.is_stderr_a_tty', return_value=stderr),
+        ):
+            ask, rc = sso_login(fake, tty=None, answer=True)
+        assert rc == 0
+        assert ask.called is asks
+        if asks:
+            assert 'credential_storage = daemon' in read_config(aws_dir)
+            return
+        file_login.assert_called_once()
+        assert bootstraps(fake) == []
+        assert read_config(aws_dir) == before
 
     def test_a_long_list_is_cut_short(
         self, fake, aws_dir, browser, file_login, capsys
@@ -3505,10 +3539,12 @@ class TestForcedFilesReplaceAnotherCredential:
         assert captured.err.endswith(kept)
 
     @pytest.mark.parametrize('case', list(FORCED_FILES))
+    @pytest.mark.parametrize('stdout_tty', [True, False])
     def test_the_files_note_comes_before_the_question(
-        self, fake, aws_dir, capsys, case
+        self, fake, aws_dir, capsys, case, stdout_tty
     ):
-        # The note prints first, and not again after the sign-in.
+        # The note prints first, on the question's stream (stderr when
+        # stdout is redirected), and not again after the sign-in.
         signer, _ = self.seed_case(fake, aws_dir, case)
         question, removed, note = (
             FORCED_FILES[case][3],
@@ -3518,10 +3554,15 @@ class TestForcedFilesReplaceAnotherCredential:
         order = []
 
         def ask(prompt):
-            order.extend([capsys.readouterr().out, prompt])
+            out, err = capsys.readouterr()
+            order.extend([out if stdout_tty else err, prompt])
+            assert 'with files' not in (err if stdout_tty else out)
             return True
 
-        with mock.patch(f'{LOGIN}.do_sso_login'):
+        with (
+            mock.patch(f'{LOGIN}.do_sso_login'),
+            mock.patch(f'{ASK_MODULE}.is_a_tty', return_value=stdout_tty),
+        ):
             session = Session(profile=signer)
             client = CredentialDaemonClient(
                 socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
@@ -3627,7 +3668,8 @@ class TestForcedFilesReplaceSavedAnswers:
         # The session's daemon still changes to file; only dev's daemon
         # setting stays.
         self.seed(fake, aws_dir, 'credential_storage = daemon\n')
-        ask, rc = sso_login(fake, answer=False)
+        with mock.patch(f'{ASK_MODULE}.is_a_tty', return_value=True):
+            ask, rc = sso_login(fake, answer=False)
         assert rc == 0
         ask.assert_called_once_with(REMOVE_DAEMON_SETTING_QUESTION)
         config = read_config(aws_dir)

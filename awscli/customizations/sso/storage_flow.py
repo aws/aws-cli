@@ -405,12 +405,7 @@ class SSOStorageFlow:
         )
         target = decision.target
         self.sign_in_backend.refuse_redirect_port(decision, port_refused)
-        if port_refused and self.storage.would_ask(decision):
-            # The port is the only reason the question isn't asked.
-            uni_print(
-                f'{lines.redirect_port_files_note(redirect_port)}\n',
-                sys.stderr,
-            )
+        self.storage.print_port_note(decision, port_refused, redirect_port)
         if not port_refused:
             # Fails before the question if the credential daemon isn't there.
             self.sign_in_backend.check_ready(decision)
@@ -448,7 +443,7 @@ class SSOStorageFlow:
                 choice, before_sign_in=before_sign_in
             )
             if note is not None:
-                uni_print(f'{note}\n')
+                self.storage.print_with_question(f'{note}\n')
                 self._files_note_printed = True
         elif choice.source is not StorageDecisionSource.DEFAULT:
             return

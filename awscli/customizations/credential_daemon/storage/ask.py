@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Asks where a profile's credentials go."""
 
+import contextlib
 import sys
 from dataclasses import dataclass
 
@@ -31,7 +32,7 @@ from awscli.customizations.credential_daemon.storage.values import (
 )
 from awscli.customizations.prompts import yes_no_choice
 from awscli.customizations.utils import uni_print
-from awscli.utils import is_a_tty, is_stdin_a_tty
+from awscli.utils import is_a_tty, is_stderr_a_tty, is_stdin_a_tty
 
 
 @dataclass(frozen=True)
@@ -61,8 +62,22 @@ class Choice:
 
 
 def _in_a_terminal():
-    """Whether the question is written to a terminal and read from one."""
-    return is_stdin_a_tty() and is_a_tty()
+    """Whether a person can answer a question: stdin is a terminal, and
+    so is stdout or stderr."""
+    return is_stdin_a_tty() and (is_a_tty() or is_stderr_a_tty())
+
+
+def _ask_storage_question(prompt, default=None):
+    """``yes_no_choice``, on stderr when stdout isn't a terminal."""
+    # The question and its re-prompt go where the person answering sees
+    # them.
+    with contextlib.redirect_stdout(_question_stream()):
+        return yes_no_choice(prompt, default=default)
+
+
+def _question_stream():
+    """stdout in a terminal, else stderr."""
+    return sys.stdout if is_a_tty() else sys.stderr
 
 
 class CredentialStorage:
@@ -74,7 +89,7 @@ class CredentialStorage:
         credential_daemon_client=None,
         environ=None,
         is_tty=_in_a_terminal,
-        ask=yes_no_choice,
+        ask=_ask_storage_question,
     ):
         self._session = session
         self._environ = environ
@@ -128,7 +143,7 @@ class CredentialStorage:
         )
         return Choice(decision, storage, StorageDecisionSource.NEW_ANSWER)
 
-    def would_ask(self, decision):
+    def _would_ask(self, decision):
         """Whether ``choose`` could ask, checking only the socket file."""
         return (
             decision.storage is None
@@ -136,9 +151,23 @@ class CredentialStorage:
             and self._availability.socket_present()
         )
 
+    def print_port_note(self, decision, port_refused, redirect_port):
+        """Say why the sign-in uses files when ``--redirect-port`` is the
+        only reason the question isn't asked."""
+        if port_refused and self._would_ask(decision):
+            uni_print(
+                f'{lines.redirect_port_files_note(redirect_port)}\n',
+                sys.stderr,
+            )
+
     def in_a_terminal(self):
-        """Whether a person can see a question and answer it."""
+        """Whether a person can answer a question (``_in_a_terminal``)."""
         return self._is_tty()
+
+    def print_with_question(self, text):
+        """Print ``text``, a note that leads into a question, on the
+        question's stream."""
+        uni_print(text, _question_stream())
 
     def confirm(self, prompt):
         """Ask the yes/no ``prompt``; Ctrl-D stops the command."""

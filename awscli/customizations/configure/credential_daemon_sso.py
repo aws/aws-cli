@@ -487,11 +487,11 @@ _ACCOUNT_TYPED = 'account_typed'
 _NO_TERMINAL = {
     'account_id': (
         "{reason} There's no terminal to enter the account ID in. Run aws "
-        'configure sso in a terminal.'
+        'configure sso in a terminal, with its output on the screen.'
     ),
     'role_name': (
         "{reason} There's no terminal to enter the role name in. Run aws "
-        'configure sso in a terminal.'
+        'configure sso in a terminal, with its output on the screen.'
     ),
 }
 # The shapes AWS gives, so untrusted values can't alter ~/.aws/config.

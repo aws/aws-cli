@@ -23,8 +23,10 @@ class TestConfigFileWriter(unittest.TestCase):
         self.dirname = tempfile.mkdtemp()
         self.config_filename = os.path.join(self.dirname, 'config')
         self.writer = ConfigFileWriter()
+        self.original_cwd = os.getcwd()
 
     def tearDown(self):
+        os.chdir(self.original_cwd)
         shutil.rmtree(self.dirname)
 
     def assert_update_config(
@@ -45,6 +47,34 @@ class TestConfigFileWriter(unittest.TestCase):
                 "Actual Contents:\n"
                 "%s\n" % (updated_config_contents, new_contents)
             )
+
+    def run_in_dirname(self):
+        # Run from the temp dir so a write to the literal, unexpanded
+        # filename would land there instead of in the current directory.
+        # tearDown changes back before removing the temp dir, since
+        # Windows can't remove the current directory.
+        os.chdir(self.dirname)
+
+    def test_expands_environment_variables_in_filename(self):
+        self.run_in_dirname()
+        filename = os.path.join('$AWS_TEST_CONFIG_DIR', 'config')
+        with mock.patch.dict(
+            os.environ, {'AWS_TEST_CONFIG_DIR': self.dirname}
+        ):
+            self.writer.update_config({'foo': 'value'}, filename)
+        with open(self.config_filename) as f:
+            self.assertEqual(f.read(), '[default]\nfoo = value\n')
+
+    @skip_if_windows("Windows expands ~ from USERPROFILE, not HOME.")
+    def test_expands_user_after_environment_variables(self):
+        self.run_in_dirname()
+        filename = os.path.join('$AWS_TEST_CONFIG_DIR', 'config')
+        with mock.patch.dict(
+            os.environ, {'AWS_TEST_CONFIG_DIR': '~', 'HOME': self.dirname}
+        ):
+            self.writer.update_config({'foo': 'value'}, filename)
+        with open(self.config_filename) as f:
+            self.assertEqual(f.read(), '[default]\nfoo = value\n')
 
     def test_update_single_existing_value(self):
         original = '[default]\nfoo = 1\nbar = 1'

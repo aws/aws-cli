@@ -50,6 +50,10 @@ class ServiceClientError(ECSError):
     fmt = "Failed to {action}:\n{error}"
 
 
+class InvalidTrafficRoutingConfigurationError(ECSError):
+    fmt = "Invalid CodeDeploy traffic routing configuration: {reason}"
+
+
 class MonitoringError(ECSError):
     """Custom exception for monitoring-specific errors."""
 

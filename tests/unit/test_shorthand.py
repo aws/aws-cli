@@ -32,6 +32,11 @@ PARSING_TEST_CASES = (
     # Unicode is allowed.
     ('foo=\u2713', {'foo': '\u2713'}),
     ('foo=\u2713,\u2713', {'foo': ['\u2713', '\u2713']}),
+    # Including characters outside the Basic Multilingual Plane.
+    ('foo=web-\U0001f680', {'foo': 'web-\U0001f680'}),
+    ('foo=\U0001f680,\U00020bb7', {'foo': ['\U0001f680', '\U00020bb7']}),
+    ('foo=[\U0001f680]', {'foo': ['\U0001f680']}),
+    ('foo={bar=\U0001f680}', {'foo': {'bar': '\U0001f680'}}),
     # Key val pairs with csv values.
     ('foo=a,b', {'foo': ['a', 'b']}),
     ('foo=a,b,c', {'foo': ['a', 'b', 'c']}),

@@ -1,0 +1,149 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+import pytest
+
+from awscli.customizations.credential_daemon.messages import (
+    UNEDITABLE_SECTION_REASON,
+)
+from awscli.customizations.credential_daemon.storage import lines
+from awscli.customizations.credential_daemon.storage.lines import KeysNote
+
+
+class TestKeptUneditable:
+    def test_note(self):
+        assert lines.keys_note(
+            KeysNote.KEPT_UNEDITABLE, ('~/.aws/credentials [ci]',)
+        ) == (
+            'Note: The old keys stay in ~/.aws/credentials [ci]: the AWS CLI '
+            "can't edit that section as it's written. Remove them yourself "
+            "once you've checked the profile works."
+        )
+
+
+class TestPlanLines:
+    def test_removed(self):
+        assert lines.secure_keys_line(
+            'ci', '~/.aws/credentials [ci]', removed=True
+        ) == (
+            '  ci: keys move into the credential daemon and are removed from '
+            '~/.aws/credentials [ci].'
+        )
+
+    def test_kept_uneditable(self):
+        assert lines.secure_keys_line(
+            'ci',
+            '~/.aws/credentials [ci]',
+            removed=False,
+            kept_because=UNEDITABLE_SECTION_REASON,
+        ) == (
+            '  ci: keys move into the credential daemon; they stay in '
+            "~/.aws/credentials [ci]: the AWS CLI can't edit that section as "
+            "it's written."
+        )
+
+    @pytest.mark.parametrize(
+        'users, text',
+        [
+            (
+                ('dev',),
+                "Profile 'dev' uses these keys through source_profile "
+                'and will get them',
+            ),
+            (
+                ('dev', 'ops'),
+                "Profiles 'dev' and 'ops' use these keys "
+                'through source_profile and will get them',
+            ),
+        ],
+    )
+    def test_source_users(self, users, text):
+        assert lines.secure_source_users_line(users) == (
+            f'  {text} from the credential daemon too.'
+        )
+
+    @pytest.mark.parametrize(
+        'count, subject', [(1, 'this profile'), (2, 'these profiles')]
+    )
+    def test_warning_as_the_storage_question_says_it(self, count, subject):
+        assert lines.secure_warning(count) == (
+            'Programs will get temporary credentials, so some things stop '
+            'working (IAM calls without MFA, long presigned URLs).\n'
+            f"Older AWS SDKs can't use {subject} (see docs for a workaround)."
+        )
+
+    def test_control_characters_are_removed(self):
+        assert lines.secure_moved_line('c\x1bi', '~/.aws/config') == (
+            "Moved profile 'ci' to the credential daemon."
+        )
+
+
+class TestManyProfiles:
+    def test_question_for_one(self):
+        assert lines.secure_question(['ci']) == (
+            "Move profile 'ci' into the credential daemon?"
+        )
+
+    def test_question_for_many(self):
+        assert lines.secure_question(['ci', 'ci2']) == (
+            'Move 2 profiles into the credential daemon?'
+        )
+
+    def test_picker_row_is_padded(self):
+        assert lines.secure_picker_row(
+            'ci', '~/.aws/credentials [ci]', ['ci', 'legacy']
+        ) == ('ci       ~/.aws/credentials [ci]')
+
+    def test_not_moved(self):
+        assert lines.secure_not_moved_line('Why.') == 'Not moved: Why.'
+
+    def test_stopped_one(self):
+        assert lines.secure_stopped_line(['ci'], lines.SECURE_DAEMON_GONE) == (
+            "Not moved: Profile 'ci' (the credential daemon stopped "
+            'answering).'
+        )
+
+    def test_stopped_many(self):
+        assert lines.secure_stopped_line(
+            ['ci', 'ci2'], lines.SECURE_DAEMON_GONE
+        ) == (
+            "Not moved: Profiles 'ci', 'ci2' (the credential daemon stopped "
+            'answering).'
+        )
+
+    @pytest.mark.parametrize(
+        'moved,line',
+        [
+            (1, 'Moved 1 profile.'),
+            (2, 'Moved 2 profiles.'),
+        ],
+    )
+    def test_summary(self, moved, line):
+        assert lines.secure_summary(moved) == line
+
+    def test_nothing_to_move(self):
+        assert lines.secure_nothing_to_move_line(
+            '~/.aws/config', '~/.aws/credentials'
+        ) == (
+            'No profile has access keys in ~/.aws/config or '
+            '~/.aws/credentials to move.'
+        )
+
+    def test_names_are_shown_without_control_characters(self):
+        assert lines.secure_stopped_line(['c\x1bi'], 'why') == (
+            "Not moved: Profile 'ci' (why)."
+        )
+        # Padded to the names as shown.
+        assert lines.secure_picker_row('c\x1bi', 'w', ['c\x1bi', 'ab']) == (
+            'ci   w'
+        )
+
+    def test_move_failed_names_the_profile(self):
+        assert lines.secure_move_failed_line('ci', 'Why.') == (
+            "Not moved: Profile 'ci': Why."
+        )
+
+    def test_config_unwritable(self):
+        assert lines.secure_unwritable('~/.aws/config') == (
+            "~/.aws/config couldn't be written"
+        )

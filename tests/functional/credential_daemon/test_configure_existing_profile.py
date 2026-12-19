@@ -1350,6 +1350,19 @@ class TestOtherSources:
         assert NEW_SECRET in read(home, 'credentials')
         assert read(home, 'config') == config
 
+    def test_two_sections_with_the_keys_in_the_second(
+        self, fake, home, capsys
+    ):
+        config = (
+            f'[default]\nregion = us-west-2\n[profile default]\n{OLD_PAIR}'
+        )
+        write(home, 'config', config)
+        run = configure(fake, capsys, profile=None, answer=True, **new_pair())
+        assert run.rc == 0, run.err
+        assert run.question is None
+        assert fake.calls == []
+        assert NEW_SECRET in read(home, 'credentials')
+
     def test_an_sso_profile_without_a_role(self, fake, home, capsys):
         config = (
             '[profile dev]\nsso_session = acme\n'

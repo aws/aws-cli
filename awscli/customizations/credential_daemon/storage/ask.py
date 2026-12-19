@@ -60,9 +60,18 @@ class Choice:
         return self.decision.context.kind
 
 
-def _in_a_terminal():
+def in_a_terminal():
     """Whether the question is written to a terminal and read from one."""
     return is_stdin_a_tty() and is_a_tty()
+
+
+def ask_or_stop(ask, *args, **options):
+    """``ask(*args, **options)``, such as a yes/no question or a list to
+    pick from; input that ends (EOFError) stops the command as Ctrl-C does."""
+    try:
+        return ask(*args, **options)
+    except EOFError:
+        raise KeyboardInterrupt from None
 
 
 class CredentialStorage:
@@ -73,7 +82,7 @@ class CredentialStorage:
         session,
         credential_daemon_client=None,
         environ=None,
-        is_tty=_in_a_terminal,
+        is_tty=in_a_terminal,
         ask=yes_no_choice,
     ):
         self._session = session
@@ -122,7 +131,7 @@ class CredentialStorage:
             )
         # Said before each question, not once per command.
         print_preview_notice()
-        answer = self._ask_or_stop(self._question(decision), default=True)
+        answer = ask_or_stop(self._ask, self._question(decision), default=True)
         storage = (
             CredentialLocation.DAEMON if answer else CredentialLocation.FILE
         )
@@ -140,16 +149,9 @@ class CredentialStorage:
         """Whether a person can see a question and answer it."""
         return self._is_tty()
 
-    def confirm(self, prompt):
+    def confirm(self, prompt, **options):
         """Ask the yes/no ``prompt``; Ctrl-D stops the command."""
-        return self._ask_or_stop(prompt)
-
-    def _ask_or_stop(self, prompt, **options):
-        try:
-            return self._ask(prompt, **options)
-        except EOFError:
-            # Ctrl-D stops the command as Ctrl-C does.
-            raise KeyboardInterrupt from None
+        return ask_or_stop(self._ask, prompt, **options)
 
     def files_choice(self, profile_name):
         """Files for ``profile_name``, without reading the setting."""

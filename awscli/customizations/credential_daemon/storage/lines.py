@@ -18,6 +18,8 @@ from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     INSTALL_COMMAND,
     LINK_COMMAND,
+    UNEDITABLE_SECTION_REASON,
+    and_list,
     command_arg,
     join_names,
     quoted_names,
@@ -39,6 +41,17 @@ _LISTED_NAMES = 3
 
 _NEW_PROFILE = 'the new profile'
 
+# What changes for programs once a profile's keys are in the daemon.
+_STATIC_KEYS_CHANGE = (
+    'Programs will get temporary credentials, so some things stop '
+    'working (IAM calls without MFA, long presigned URLs).'
+)
+
+
+def _older_sdks_line(subject):
+    return f"Older AWS SDKs can't use {subject} (see docs for a workaround)."
+
+
 _QUESTIONS = {
     StorageQuestionKind.SESSION: (
         f'The {CREDENTIAL_DAEMON} is installed on this machine. Store this '
@@ -49,12 +62,10 @@ _QUESTIONS = {
     StorageQuestionKind.STATIC_KEYS: (
         f'Store these keys in the {CREDENTIAL_DAEMON} instead of '
         '{credentials_file}?\n'
-        f'Programs will get temporary credentials, so some things stop '
-        f'working (IAM calls without MFA, long presigned URLs).\n'
+        f'{_STATIC_KEYS_CHANGE}\n'
         '{removal_line}'
         '{mfa_line}'
-        f'Older AWS SDKs can\'t use this profile (see docs for a '
-        f'workaround). [Y/n] '
+        f'{_older_sdks_line("this profile")} [Y/n] '
     ),
 }
 
@@ -594,6 +605,8 @@ class KeysNote(enum.Enum):
     STAYS_NOT_CLI_KEYS = 'stays-not-cli-keys'
     # args: (name, other profiles that name it)
     SHARED_WITH = 'shared-with'
+    # args: (where,)
+    KEPT_UNEDITABLE = 'kept-uneditable'
 
 
 def keys_where(file, section):
@@ -641,7 +654,7 @@ def _unused_left(where, names):
     # Pieces botocore doesn't read for the profile aren't removed.
     pronoun = 'it' if len(names) == 1 else 'them'
     return (
-        f'Note: {where} still has {_and_list(names)}, which the CLI '
+        f'Note: {where} still has {and_list(names)}, which the CLI '
         f"doesn't use. Remove {pronoun} if nothing else uses {pronoun}."
     )
 
@@ -682,10 +695,11 @@ def _shared_with(name, users):
     )
 
 
-def _and_list(words):
-    if len(words) == 1:
-        return words[0]
-    return f'{", ".join(words[:-1])} and {words[-1]}'
+def _kept_uneditable(where):
+    return (
+        f'Note: The old keys stay in {where}: {UNEDITABLE_SECTION_REASON}. '
+        "Remove them yourself once you've checked the profile works."
+    )
 
 
 _KEYS_NOTES = {
@@ -698,9 +712,173 @@ _KEYS_NOTES = {
     KeysNote.STAYS_FOR_USERS: _stays_for_users,
     KeysNote.STAYS_NOT_CLI_KEYS: _stays_not_cli_keys,
     KeysNote.SHARED_WITH: _shared_with,
+    KeysNote.KEPT_UNEDITABLE: _kept_uneditable,
 }
 
 
 def _shown(name):
     """A config file name without control characters."""
     return strip_control_characters(name)
+
+
+def secure_question(profiles):
+    """The first line of the aws configure secure-credentials plan for
+    ``profiles``, the names of the profiles it moves."""
+    if len(profiles) == 1:
+        (profile,) = profiles
+        return (
+            f"Move profile '{_shown(profile)}' into the {CREDENTIAL_DAEMON}?"
+        )
+    return f'Move {len(profiles)} profiles into the {CREDENTIAL_DAEMON}?'
+
+
+SECURE_PICKER_MESSAGE = 'These profiles have access keys in plaintext files'
+
+
+def secure_picker_row(profile, where, profiles):
+    """A row of the list the customer picks profiles from: ``profile``,
+    padded to the longest of ``profiles`` as shown, and ``where`` its keys
+    are (such as ``~/.aws/credentials [ci]``)."""
+    width = max(len(_shown(name)) for name in profiles)
+    return f'{_shown(profile).ljust(width)}   {where}'
+
+
+def secure_not_moved_line(text):
+    """The line for a profile a run over every profile didn't move, with
+    the ``text`` that says why."""
+    return f'Not moved: {text}'
+
+
+def secure_move_failed_line(profile, text):
+    """The line for ``profile``, whose move failed in a run over every
+    profile, with the ``text`` that says why."""
+    return f"Not moved: Profile '{_shown(profile)}': {text}"
+
+
+SECURE_DAEMON_GONE = f'the {CREDENTIAL_DAEMON} stopped answering'
+
+
+def secure_unwritable(path):
+    """Why a run stops after a write to ``path``, a pointer write or a
+    removal, failed."""
+    return f"{_shown(path)} couldn't be written"
+
+
+def secure_stopped_line(profiles, why):
+    """The line for ``profiles`` a run didn't try, and ``why`` (a phrase,
+    such as ``SECURE_DAEMON_GONE``)."""
+    noun = 'Profile' if len(profiles) == 1 else 'Profiles'
+    return f'Not moved: {noun} {quoted_names(profiles)} ({why}).'
+
+
+def secure_shared_name_reason(profile, name, first):
+    """Why ``profile`` isn't moved: its keys would go to ``name``, which
+    profile ``first`` of the same run moves to."""
+    return (
+        f"Profile '{_shown(profile)}' would store its keys as "
+        f"{_shown(name)}, which profile '{_shown(first)}' uses in this run"
+    )
+
+
+def secure_summary(moved):
+    """The last line of a run over every profile, ``moved`` of which
+    moved."""
+    if moved == 1:
+        return 'Moved 1 profile.'
+    return f'Moved {moved} profiles.'
+
+
+def secure_nothing_to_move_line(config_file, credentials_file):
+    """No profile has access keys in the files."""
+    return (
+        f'No profile has access keys in {_shown(config_file)} or '
+        f'{_shown(credentials_file)} to move.'
+    )
+
+
+def secure_keys_line(profile, where, removed, kept_because=None):
+    """The plan's line for ``profile``'s keys in ``where`` (such as
+    ``~/.aws/credentials [ci]``): ``removed`` after the move, or they stay
+    ``kept_because`` (a phrase)."""
+    start = f'  {_shown(profile)}: keys move into the {CREDENTIAL_DAEMON}'
+    if removed:
+        return f'{start} and are removed from {where}.'
+    return f'{start}; they stay in {where}: {kept_because}.'
+
+
+def secure_source_users_line(users):
+    """The plan's line after the removal line, naming the other profiles
+    that use the keys through source_profile, as the storage question
+    names them."""
+    return f'  {_source_users_line(users, will=True)}'
+
+
+def secure_section_line(profile, config_file, section):
+    """The plan's line when the pointer goes in a new section."""
+    return (
+        f'  {_shown(profile)}: a [{_shown(section)}] section is added to '
+        f'{_shown(config_file)} to point it at the {CREDENTIAL_DAEMON}.'
+    )
+
+
+def secure_replace_line(name):
+    """The plan's line when the store replaces keys the CLI stored before
+    that no profile names."""
+    return (
+        f'  {_shown(name)} is already in the {CREDENTIAL_DAEMON}, and no '
+        'profile names it; it will be replaced, and the keys in it now are '
+        f'discarded (the {CREDENTIAL_DAEMON} may ask you to approve).'
+    )
+
+
+def secure_warning(count):
+    """The plan's last lines, as the storage question for static keys
+    says them, for the ``count`` profiles that move."""
+    subject = 'this profile' if count == 1 else 'these profiles'
+    return f'{_STATIC_KEYS_CHANGE}\n{_older_sdks_line(subject)}'
+
+
+def secure_moved_line(profile, config_file, added_section=None):
+    """The line after ``profile`` moved; ``added_section`` is the section
+    added to ``config_file`` for the pointer, if any."""
+    line = f"Moved profile '{_shown(profile)}' to the {CREDENTIAL_DAEMON}"
+    if added_section is None:
+        return f'{line}.'
+    return (
+        f'{line} (added [{_shown(added_section)}] to '
+        f'{_shown(config_file)}).'
+    )
+
+
+def secure_no_keys_line(profile, config_file, credentials_file):
+    """``profile`` has no access keys in the files."""
+    return (
+        f"Profile '{_shown(profile)}' has no access keys in "
+        f'{_shown(config_file)} or {_shown(credentials_file)}.'
+    )
+
+
+def secure_already_line(profile, name):
+    """``profile`` already uses the CLI's keys ``name``."""
+    return (
+        f"Profile '{_shown(profile)}' already uses the {CREDENTIAL_DAEMON} "
+        f'({_shown(name)}).'
+    )
+
+
+def secure_signs_in_line(profile, name):
+    """``profile`` names a sign-in, ``name``, and has no keys in the
+    files."""
+    return (
+        f"Profile '{_shown(profile)}' signs in through the "
+        f'{CREDENTIAL_DAEMON} ({_shown(name)}); it has no keys to move.'
+    )
+
+
+def secure_other_keys_line(profile, name):
+    """``profile`` names keys another tool stored, ``name``, and has no
+    keys in the files."""
+    return (
+        f"Profile '{_shown(profile)}' uses keys another tool stored in the "
+        f'{CREDENTIAL_DAEMON} ({_shown(name)}); it has no keys to move.'
+    )

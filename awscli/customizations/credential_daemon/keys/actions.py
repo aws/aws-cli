@@ -245,7 +245,7 @@ def _daemon_setting(facts, typed):
             return Refuse(KeysErrorCode.MOVE_BOTH_KEYS, (facts.profile,))
         if _other_section(facts):
             # A second section would hide the daemon setting: refuse first.
-            return _refuse_other_section(facts)
+            return section_refusal(facts)
         kind = facts.named_credential_kind
         if kind is NamedCredentialKind.SIGN_IN:
             # Keys never replace a sign-in.
@@ -327,7 +327,10 @@ def _refuse_hidden(facts):
     )
 
 
-def _refuse_other_section(facts):
+def section_refusal(facts):
+    """The refusal for a profile whose one config section isn't the one
+    aws configure writes to: it names that section and the one to rename
+    it to."""
     return Refuse(
         KeysErrorCode.DAEMON_SETTING_SECTION_HIDDEN,
         (

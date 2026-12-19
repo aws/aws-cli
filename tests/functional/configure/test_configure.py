@@ -243,6 +243,76 @@ class TestConfigureCommand(BaseAWSCommandParamsTest):
             self.get_config_file_contents(),
         )
 
+    def test_set_with_profile_spaces_updates_double_quoted_section(self):
+        self.set_config_file_contents(
+            '[profile "test with spaces"]\nregion = us-west-2\n'
+        )
+        self.run_cmd(
+            [
+                "configure",
+                "set",
+                "region",
+                "us-west-1",
+                "--profile",
+                "test with spaces",
+            ]
+        )
+        self.assertEqual(
+            '[profile "test with spaces"]\nregion = us-west-1\n',
+            self.get_config_file_contents(),
+        )
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        stdout, _, _ = self.run_cmd(
+            ["configure", "get", "region", "--profile", "test with spaces"]
+        )
+        self.assertEqual(stdout.strip(), "us-west-1")
+
+    def test_set_with_profile_spaces_updates_section_that_is_read(self):
+        self.set_config_file_contents(
+            '[profile "test with spaces"]\n'
+            "region = us-west-2\n"
+            "[profile 'test with spaces']\n"
+            "region = us-east-2\n"
+        )
+        self.run_cmd(
+            [
+                "configure",
+                "set",
+                "region",
+                "us-west-1",
+                "--profile",
+                "test with spaces",
+            ]
+        )
+        self.assertEqual(
+            '[profile "test with spaces"]\n'
+            "region = us-west-2\n"
+            "[profile 'test with spaces']\n"
+            "region = us-west-1\n",
+            self.get_config_file_contents(),
+        )
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        stdout, _, _ = self.run_cmd(
+            ["configure", "get", "region", "--profile", "test with spaces"]
+        )
+        self.assertEqual(stdout.strip(), "us-west-1")
+
+    @mock.patch("awscli.customizations.configure.configure.compat_input")
+    def test_configure_with_profile_spaces_updates_double_quoted_section(
+        self, mock_input
+    ):
+        self.set_config_file_contents(
+            '[profile "test with spaces"]\nregion = us-west-2\n'
+        )
+        mock_input.side_effect = ["", "", "us-west-1", ""]
+        self.run_cmd(["configure", "--profile", "test with spaces"])
+        self.assertEqual(
+            '[profile "test with spaces"]\nregion = us-west-1\n',
+            self.get_config_file_contents(),
+        )
+
     def test_set_with_profile_unknown_nested_key(self):
         self.run_cmd(
             [

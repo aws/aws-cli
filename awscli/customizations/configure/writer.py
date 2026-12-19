@@ -12,12 +12,15 @@
 # language governing permissions and limitations under the License.
 import os
 import re
+import shlex
 
 from . import SectionNotFoundError, warn_if_permissive
 
 
 class ConfigFileWriter:
     SECTION_REGEX = re.compile(r'^\s*\[(?P<header>[^]]+)\]')
+    _CONFIGPARSER_SECTION_REGEX = re.compile(r'\[(?P<header>.+)\]')
+    _TYPED_SECTIONS = ('profile', 'sso-session', 'services')
     OPTION_REGEX = re.compile(
         r'(?P<option>[^:=][^:=]*)'
         r'\s*(?P<vi>[:=])\s*'
@@ -152,17 +155,28 @@ class ConfigFileWriter:
             f.write(''.join(contents))
 
     def _find_section_start(self, contents, section_name):
+        typed_section = self._split_typed_section(section_name)
+        section_start = None
         for i in range(len(contents)):
             line = contents[i]
             if line.strip().startswith(('#', ';')):
                 # This is a comment, so we can safely ignore this line.
                 continue
             match = self.SECTION_REGEX.search(line)
-            if match is not None and self._matches_section(
-                match, section_name
-            ):
-                return i
-        raise SectionNotFoundError(section_name)
+            if match is None:
+                continue
+            if typed_section is None:
+                if self._matches_section(match, section_name):
+                    return i
+            elif self._split_header(match, typed_section[0]) == typed_section:
+                # When a file has more than one header for the same
+                # profile, such as [profile "my dev"] and
+                # [profile 'my dev'], botocore uses the last one, so
+                # update that one.
+                section_start = i
+        if section_start is None:
+            raise SectionNotFoundError(section_name)
+        return section_start
 
     def _update_section_contents(self, contents, section_name, new_values):
         # First, find the line where the section_name is defined.
@@ -279,3 +293,44 @@ class ConfigFileWriter:
             )
             return unquoted_match or quoted_match
         return unquoted_match
+
+    def _split_typed_section(self, section_name):
+        # botocore splits the headers of typed sections with shlex, so
+        # [profile "my dev"], [profile 'my dev'] and [profile my\ dev]
+        # all name the profile "my dev". For a section name such as
+        # "profile 'my dev'" from get_section_header(), compare the split
+        # parts instead of the header text so any of those forms match.
+        try:
+            parts = shlex.split(section_name)
+        except ValueError:
+            return None
+        if len(parts) != 2 or parts[0] not in self._TYPED_SECTIONS:
+            return None
+        # Only use the split parts when they name the same section as
+        # the given text. "profile a\b" splits to "ab", a different
+        # profile from the one named a\b, so it keeps the old matching.
+        section_type, name = parts
+        if section_name not in (
+            f'{section_type} {name}',
+            f'{section_type} {shlex.quote(name)}',
+        ):
+            return None
+        return parts
+
+    def _split_header(self, match, section_type):
+        # Match only unindented headers, as before. Read the header the
+        # way configparser does, up to the last "]" on the line, so that
+        # [profile dev]x] is the profile "dev]x", not "dev".
+        if not match.group(0).startswith('['):
+            return None
+        header = self._CONFIGPARSER_SECTION_REGEX.match(
+            match.string.strip()
+        ).group('header')
+        # botocore only reads a header as a typed section if it starts
+        # with the section type.
+        if not header.startswith(section_type):
+            return None
+        try:
+            return shlex.split(header)
+        except ValueError:
+            return None

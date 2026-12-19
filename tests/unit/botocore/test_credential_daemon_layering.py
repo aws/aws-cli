@@ -1,10 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""botocore's credential daemon code stays free of the CLI, so it can move
-to botocore as it is: nothing under awscli/botocore imports the CLI, and
-the credential daemon code names no CLI command. The CLI adds its commands
-to the provider's errors (awscli.customizations.credential_daemon.advice)."""
-
 import ast
 import os
 import re

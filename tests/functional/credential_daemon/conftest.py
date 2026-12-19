@@ -1,7 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Fixtures shared by the credential daemon functional tests."""
-
 import pytest
 
 from awscli.compat import is_windows

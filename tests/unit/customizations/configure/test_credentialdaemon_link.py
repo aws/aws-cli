@@ -1,8 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""``~/.aws/credential-daemon.sock``: how ``aws configure credential-daemon
-install`` links it as the user, and ``aws configure credential-daemon link``."""
-
 import os
 import socket
 import stat

@@ -1,16 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Every command that sends the credential daemon a secret, or starts a
-sign-in, checks the daemon first: the socket behind any link, the folders
-on the way to it, and the process serving it. ~/.aws and the link itself
-aren't checked, by these commands or the credential provider: ~/.aws has
-the same trust as the config file next to it. With a peer the CLI doesn't
-trust (another user's process, or on macOS a process that isn't the signed
-credential daemon), each fails as if the daemon were unavailable, without
-the start-the-daemon hint: the daemon gets no request, no file changes and
-no browser opens.
-"""
-
 import os
 import socket
 import stat

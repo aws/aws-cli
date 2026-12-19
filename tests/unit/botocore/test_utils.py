@@ -3700,6 +3700,26 @@ class TestSSOTokenFetcher(unittest.TestCase):
         }
         self.assertEqual(self.cache[self.token_cache_key], expected_token)
 
+    def test_fetch_token_with_session_name_writes_cache_by_session_name(self):
+        session_cache_key = 'd033e22ae348aeb5660fc2140aec35850c4da997'
+        self.register_expected_params['clientName'] = 'botocore-client-admin'
+        self._add_basic_device_auth_flow_responses()
+
+        with self.stubber:
+            token = self.sso_token_fetcher.fetch_token(
+                self.start_url, session_name='admin'
+            )
+        self.assertEqual(token.get('accessToken'), 'foo.token.string')
+        self.stubber.assert_no_pending_responses()
+        self.assertEqual(self.cache[session_cache_key], token)
+        self.assertNotIn(self.token_cache_key, self.cache)
+        # The registration is cached under its own key, not the start url key.
+        registration_cache_key = '6c3e9adb2ef585febfde34a5e6e90cf2774c6636'
+        self.assertEqual(
+            self.cache[registration_cache_key]['clientId'], 'foo-client-id'
+        )
+        self.assertNotIn(self.client_id_key, self.cache)
+
     def test_fetch_token_respects_cached_client_id(self):
         expected_client_id = {
             'clientId': 'bar-client-id',

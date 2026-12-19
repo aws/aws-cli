@@ -5011,6 +5011,100 @@ class TestSSOProvider(unittest.TestCase):
             self.assertEqual(credentials.token, 'baz')
             self.assertEqual(credentials.account_id, '1234567890')
 
+    def _use_sso_session(self, session_config=None):
+        self.config = {
+            'sso_session': 'admin',
+            'sso_role_name': self.role_name,
+            'sso_account_id': self.account_id,
+        }
+        self.sso_sessions = {
+            'admin': {
+                'sso_region': self.sso_region,
+                'sso_start_url': self.start_url,
+            }
+        }
+        if session_config is not None:
+            self.sso_sessions['admin'] = session_config
+        token = mock.Mock()
+        token.get_frozen_token.return_value.token = self.access_token
+        self.token_provider = mock.Mock()
+        self.token_provider.load_token.return_value = token
+        self.provider = SSOProvider(
+            load_config=self._mock_load_config_with_sso_sessions,
+            client_creator=self.mock_session.create_client,
+            profile_name=self.profile_name,
+            cache=self.cache,
+            token_cache={},
+            token_provider=self.token_provider,
+        )
+
+    def _mock_load_config_with_sso_sessions(self):
+        return {
+            'profiles': {self.profile_name: self.config},
+            'sso_sessions': self.sso_sessions,
+        }
+
+    def test_load_sso_credentials_with_sso_session(self):
+        self._use_sso_session()
+        self._add_get_role_credentials_response()
+        with self.stubber:
+            credentials = self.provider.load()
+            self.assertEqual(credentials.access_key, 'foo')
+            self.assertEqual(credentials.secret_key, 'bar')
+            self.assertEqual(credentials.token, 'baz')
+
+    def test_sso_session_credentials_cached_under_session_name_key(self):
+        self._use_sso_session()
+        # sha1 of the role, account and session name rather than start url
+        session_creds_key = '7568f0b6f39ebd7da2245b2b8c4f93e29a051f33'
+        self.cache[session_creds_key] = {
+            'Credentials': {
+                'AccessKeyId': 'cached-akid',
+                'SecretAccessKey': 'cached-sak',
+                'SessionToken': 'cached-st',
+                'Expiration': self.expires_at.strftime('%Y-%m-%dT%H:%M:%S%Z'),
+            }
+        }
+        # Nothing is queued, so a cache miss fails offline instead of
+        # reaching the network.
+        with self.stubber:
+            credentials = self.provider.load()
+            self.assertEqual(credentials.access_key, 'cached-akid')
+            self.assertEqual(credentials.token, 'cached-st')
+
+    def test_sso_session_does_not_exist(self):
+        self._use_sso_session()
+        self.sso_sessions = {}
+        with self.assertRaisesRegex(
+            botocore.exceptions.InvalidConfigError,
+            'The specified sso-session does not exist: "admin"',
+        ):
+            self.provider.load()
+
+    def test_sso_session_value_conflicts_with_profile(self):
+        self._use_sso_session()
+        self.config['sso_region'] = 'us-west-2'
+        with self.assertRaisesRegex(
+            botocore.exceptions.InvalidConfigError,
+            r'sso_region is inconsistent between profile \(us-west-2\) '
+            r'and sso-session \(us-east-1\)',
+        ):
+            self.provider.load()
+
+    def test_sso_session_missing_required_config(self):
+        self._use_sso_session({'sso_region': self.sso_region})
+        with self.assertRaisesRegex(
+            botocore.exceptions.InvalidConfigError,
+            'missing required configuration: sso_start_url',
+        ):
+            self.provider.load()
+
+    def test_profile_with_only_sso_session_is_not_sso_credentials(self):
+        self._use_sso_session()
+        del self.config['sso_role_name']
+        del self.config['sso_account_id']
+        self.assertIsNone(self.provider.load())
+
 
 @pytest.mark.parametrize(
     "account_id, expected", [("123456789012", "123456789012"), (None, None)]

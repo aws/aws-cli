@@ -31,6 +31,7 @@ from awscli.customizations.amplifygen3.deploy.list import (
 from awscli.customizations.amplifygen3.exceptions import AmplifyError
 from awscli.customizations.amplifygen3.exit_codes import (
     GENERAL_ERROR_RC,
+    PARAM_VALIDATION_ERROR_RC,
 )
 from tests.unit.customizations.amplifygen3.local_tz import (
     local_tz,
@@ -38,10 +39,13 @@ from tests.unit.customizations.amplifygen3.local_tz import (
 )
 
 
-def _make_parsed_args(app=None, env=None, config='amplify.jsonc'):
+def _make_parsed_args(
+    app=None, env=None, config='amplify.jsonc', max_results=None
+):
     args = MagicMock()
     args.app = app
     args.env = env
+    args.max_results = max_results
     args.config = config
     return args
 
@@ -440,6 +444,7 @@ class TestDeploymentListAppResolution(unittest.TestCase):
         api.list_deployments.assert_called_once_with(
             'resolved-app',
             environment=None,
+            max_results=None,
         )
 
     def test_env_filter_passed_to_list_deployments(self):
@@ -449,6 +454,7 @@ class TestDeploymentListAppResolution(unittest.TestCase):
         api.list_deployments.assert_called_once_with(
             'my-app',
             environment='production',
+            max_results=None,
         )
 
 
@@ -531,6 +537,87 @@ class TestDeploymentListErrors(unittest.TestCase):
         self.assertEqual(rc, GENERAL_ERROR_RC)
         self.assertIn('Authentication failed', stderr)
         self.assertEqual(stdout, '')
+
+
+class TestMaxResults(unittest.TestCase):
+    """``--max-results`` caps how many deployments are listed."""
+
+    def _list(self, value, **kwargs):
+        return _run(parsed_args=_make_parsed_args(max_results=value), **kwargs)
+
+    def test_the_number_is_passed_to_the_client_as_an_int(self):
+        # An integer argument arrives as the text the user typed.
+        _, _, _, mock_client_cls, _ = self._list('10')
+        api = mock_client_cls.return_value
+        api.list_deployments.assert_called_once_with(
+            'my-app', environment=None, max_results=10
+        )
+
+    def test_it_combines_with_env(self):
+        _, _, _, mock_client_cls, _ = _run(
+            parsed_args=_make_parsed_args(env='preview', max_results='3')
+        )
+        mock_client_cls.return_value.list_deployments.assert_called_once_with(
+            'my-app', environment='preview', max_results=3
+        )
+
+    def test_left_out_it_is_no_cap(self):
+        _, _, _, mock_client_cls, _ = self._list(None)
+        _, kwargs = mock_client_cls.return_value.list_deployments.call_args
+        self.assertIsNone(kwargs['max_results'])
+
+    def test_what_the_client_returns_is_what_prints(self):
+        rc, stdout, _, _, _ = self._list(
+            '2', deployments=[_DEPLOYMENT, _DEPLOYMENT_2]
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(stdout.splitlines()), 3)  # header + 2 rows
+        self.assertIn('dep-123', stdout)
+        self.assertIn('dep-456', stdout)
+
+    def test_json_output_carries_the_capped_list(self):
+        rc, stdout, _, _, _ = _run(
+            deployments=[_DEPLOYMENT],
+            parsed_args=_make_parsed_args(max_results='1'),
+            parsed_globals=_make_parsed_globals(output='json'),
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            [d['DeploymentId'] for d in json.loads(stdout)['deployments']],
+            ['dep-123'],
+        )
+
+    def test_a_bad_value_is_refused_before_anything_is_called(self):
+        for value, message in (
+            ('0', '--max-results must be 1 or more.'),
+            ('-3', '--max-results must be 1 or more.'),
+            ('ten', '--max-results must be an integer.'),
+            ('2.5', '--max-results must be an integer.'),
+            ('', '--max-results must be an integer.'),
+        ):
+            with self.subTest(value):
+                rc, stdout, stderr, mock_client_cls, mock_resolve = self._list(
+                    value
+                )
+                self.assertEqual(rc, PARAM_VALIDATION_ERROR_RC)
+                self.assertIn(message, stderr)
+                self.assertEqual(stdout, '')
+                mock_resolve.assert_not_called()
+                mock_client_cls.assert_not_called()
+
+    def test_the_help_describes_the_option(self):
+        entry = next(
+            e
+            for e in DeploymentListCommand.ARG_TABLE
+            if e['name'] == 'max-results'
+        )
+        self.assertFalse(entry['required'])
+        self.assertIsNone(entry['default'])
+        # Not 'integer': the CLI would turn a non-number into a Python error
+        # and exit 255 before _parse_max_results could name the option.
+        self.assertEqual(entry['cli_type_name'], 'string')
+        self.assertIn('newest first', entry['help_text'])
+        self.assertIn('--max-results', DeploymentListCommand.DESCRIPTION)
 
 
 class TestFlagShortForms(unittest.TestCase):

@@ -3272,6 +3272,99 @@ class TestListDeployments(unittest.TestCase):
             client.list_deployments('p')
 
 
+class TestListDeploymentsMaxResults(unittest.TestCase):
+    """``max_results`` caps the list and stops the paging early."""
+
+    @staticmethod
+    def _pages(*pages):
+        """A ``list_deployments_for_app`` returning each page in turn:
+        ``(count, next_token)`` pairs, ids numbered across the pages."""
+        counter = iter(range(1000))
+        responses = []
+        for count, token in pages:
+            page = {
+                'Deployments': [
+                    {'DeploymentId': f'd{next(counter)}'} for _ in range(count)
+                ]
+            }
+            if token:
+                page['NextToken'] = token
+            responses.append(page)
+        return MagicMock(side_effect=responses)
+
+    def _client_with(self, *pages):
+        client, _ = _make_client()
+        client._client.list_deployments_for_app = self._pages(*pages)
+        return client
+
+    def test_asks_for_no_more_than_it_needs_and_makes_one_call(self):
+        client = self._client_with((10, 'more'))
+        result = client.list_deployments('p', max_results=10)
+        self.assertEqual(len(result), 10)
+        operation = client._client.list_deployments_for_app
+        operation.assert_called_once_with(AppName='p', MaxResults=10)
+
+    def test_the_first_ids_are_kept_in_the_order_returned(self):
+        client = self._client_with((5, 'more'))
+        result = client.list_deployments('p', max_results=3)
+        self.assertEqual(
+            [d['DeploymentId'] for d in result], ['d0', 'd1', 'd2']
+        )
+
+    def test_the_page_size_is_the_service_limit_of_50(self):
+        client = self._client_with((50, 'more'), (20, None))
+        result = client.list_deployments('p', max_results=70)
+        self.assertEqual(len(result), 70)
+        calls = client._client.list_deployments_for_app.call_args_list
+        self.assertEqual(
+            [c.kwargs for c in calls],
+            [
+                {'AppName': 'p', 'MaxResults': 50},
+                {'AppName': 'p', 'MaxResults': 20, 'NextToken': 'more'},
+            ],
+        )
+
+    def test_a_short_page_with_a_token_is_followed_for_the_rest(self):
+        client = self._client_with((4, 't1'), (4, 't2'), (4, None))
+        result = client.list_deployments('p', max_results=10)
+        self.assertEqual(len(result), 10)
+        calls = client._client.list_deployments_for_app.call_args_list
+        self.assertEqual([c.kwargs['MaxResults'] for c in calls], [10, 6, 2])
+
+    def test_fewer_than_the_cap_returns_them_all_and_stops_at_the_end(self):
+        client = self._client_with((3, None))
+        result = client.list_deployments('p', max_results=10)
+        self.assertEqual(len(result), 3)
+        self.assertEqual(client._client.list_deployments_for_app.call_count, 1)
+
+    def test_the_cap_applies_to_an_environment_list_too(self):
+        client, _ = _make_client()
+        # One page only: a second call (the cap ignored) raises instead of
+        # looping on the same token.
+        client._client.list_deployments_for_environment = MagicMock(
+            side_effect=[
+                {
+                    'Deployments': [{'DeploymentId': 'd1'}],
+                    'NextToken': 'more',
+                }
+            ]
+        )
+        result = client.list_deployments('p', 'prod', max_results=1)
+        self.assertEqual(result, [{'DeploymentId': 'd1'}])
+        client._client.list_deployments_for_environment.assert_called_once_with(
+            AppName='p', EnvironmentName='prod', MaxResults=1
+        )
+
+    def test_without_a_cap_it_sends_no_max_results_and_follows_every_page(
+        self,
+    ):
+        client = self._client_with((2, 't1'), (2, None))
+        result = client.list_deployments('p')
+        self.assertEqual(len(result), 4)
+        for call in client._client.list_deployments_for_app.call_args_list:
+            self.assertNotIn('MaxResults', call.kwargs)
+
+
 class TestCreateDeployment(unittest.TestCase):
     def test_passes_args(self):
         client, _ = _make_client()

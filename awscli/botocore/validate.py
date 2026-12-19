@@ -102,6 +102,11 @@ class ValidationErrors:
             error_messages.append(self._format_error(error))
         return '\n'.join(error_messages)
 
+    def _format_type_error_value(self, value):
+        if isinstance(value, (bytes, bytearray)):
+            return f'<{len(value)} bytes>'
+        return value
+
     def _format_error(self, error):
         error_type, name, additional = error
         name = self._get_name(name)
@@ -121,7 +126,7 @@ class ValidationErrors:
                 'Invalid type for parameter {}, value: {}, type: {}, '
                 'valid types: {}'.format(
                     name,
-                    additional['param'],
+                    self._format_type_error_value(additional['param']),
                     str(type(additional['param'])),
                     ', '.join(additional['valid_types']),
                 )
@@ -152,7 +157,7 @@ class ValidationErrors:
                 'Invalid type for document parameter {}, value: {}, type: {}, '
                 'valid types: {}'.format(
                     name,
-                    additional['param'],
+                    self._format_type_error_value(additional['param']),
                     str(type(additional['param'])),
                     ', '.join(additional['valid_types']),
                 )

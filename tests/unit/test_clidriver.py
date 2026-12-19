@@ -17,6 +17,7 @@ import logging
 import os
 import platform
 import re
+import subprocess
 import sys
 from collections import namedtuple
 
@@ -1315,6 +1316,43 @@ class TestGetDistributionSource:
         )
 
         assert get_distribution_source() == 'update-exe'
+
+    def test_install_json_with_non_ascii_path_is_read_as_utf8(
+        self, data_dir, tmp_path
+    ):
+        (data_dir / 'install.json').write_bytes(
+            json.dumps(
+                {
+                    'distribution_source': 'script-exe',
+                    'install_dir': 'C:\\Users\\\u9078\u624b\\AWSCLIV2',
+                },
+                ensure_ascii=False,
+            ).encode('utf-8')
+        )
+        # Read the file in a process whose default text encoding cannot
+        # decode these bytes, as on a non-UTF-8 Windows code page.
+        env = {
+            **os.environ,
+            'PYTHONUTF8': '0',
+            'PYTHONCOERCECLOCALE': '0',
+            'LC_ALL': 'C',
+        }
+        result = subprocess.run(
+            [
+                sys.executable,
+                '-c',
+                'import sys, awscli.clidriver as c;'
+                ' c.__file__ = sys.argv[1];'
+                ' print(c.get_distribution_source())',
+                str(tmp_path / 'clidriver.py'),
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == 'script-exe'
 
     def test_falls_back_to_metadata_when_install_json_lacks_source(
         self, data_dir

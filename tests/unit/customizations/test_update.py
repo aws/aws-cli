@@ -1,9 +1,11 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
+import json
 import ntpath
 import os
 import re
 import subprocess
+import sys
 from argparse import Namespace
 from types import SimpleNamespace
 from unittest import mock
@@ -43,6 +45,47 @@ def mock_session():
     # A real session returns None when no plugin overrides an arg value.
     session.emit_first_non_none_response.return_value = None
     return session
+
+
+class TestReadInstallJson:
+    def test_non_ascii_install_dir_is_read_as_utf8(self, tmp_path):
+        data_dir = tmp_path / 'data'
+        data_dir.mkdir()
+        (data_dir / 'install.json').write_bytes(
+            json.dumps(
+                {
+                    'install_dir': 'C:\\Users\\\u9078\u624b\\AWSCLIV2',
+                    'script_install': {'system': False},
+                },
+                ensure_ascii=False,
+            ).encode('utf-8')
+        )
+        # Read the file in a process whose default text encoding cannot
+        # decode these bytes, as on a non-UTF-8 Windows code page.
+        env = {
+            **os.environ,
+            'PYTHONUTF8': '0',
+            'PYTHONCOERCECLOCALE': '0',
+            'LC_ALL': 'C',
+        }
+        result = subprocess.run(
+            [
+                sys.executable,
+                '-c',
+                'import sys, awscli;'
+                ' from awscli.customizations.update import BaseUpdateCommand;'
+                ' awscli.__file__ = sys.argv[1];'
+                ' meta = BaseUpdateCommand._read_install_json(None);'
+                ' print(meta["script_install"]["system"])',
+                str(tmp_path / '__init__.py'),
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == 'False'
 
 
 class TestUnixUpdateCommand:

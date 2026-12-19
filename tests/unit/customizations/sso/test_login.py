@@ -118,8 +118,8 @@ def token_cache_dir(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def config_file(tmp_path):
-    return tmp_path / 'config'
+def config_file(isolated_aws_env):
+    return isolated_aws_env / 'config'
 
 
 @pytest.fixture
@@ -127,7 +127,6 @@ def make_command(config_file, token_cache_dir):
     def _make(config_content, profile=None):
         config_file.write_text(config_content)
         session = StubbedOIDCSession()
-        session.set_config_variable('config_file', str(config_file))
         if profile:
             session.set_config_variable('profile', profile)
         return LoginCommand(session)
@@ -261,9 +260,7 @@ def test_login_without_profile_updates_sso_region_in_default(
     command = make_command(LEGACY_CONFIG)
     run(command)
     assert '[profile default]' not in config_file.read_text()
-    session = Session()
-    session.set_config_variable('config_file', str(config_file))
-    config = session.get_scoped_config()
+    config = Session().get_scoped_config()
     assert config['sso_region'] == 'eu-west-1'
     assert config['sso_start_url'] == START_URL
 

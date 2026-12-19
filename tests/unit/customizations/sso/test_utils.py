@@ -1049,18 +1049,17 @@ class _ResettingRequest(MockRequest):
         return BytesIO()
 
 
-@pytest.mark.usefixtures('isolated_aws_env')
 class TestBaseSSOCommandConfig:
-    def make_command(self, tmp_path, content):
-        config_file = tmp_path / 'config'
-        config_file.write_text(content)
-        session = Session()
-        session.set_config_variable('config_file', str(config_file))
-        return BaseSSOCommand(session)
+    @pytest.fixture(autouse=True)
+    def _home(self, isolated_aws_env):
+        self.home = isolated_aws_env
 
-    def test_legacy_profile_returns_start_url_and_region(self, tmp_path):
+    def make_command(self, content):
+        (self.home / 'config').write_text(content)
+        return BaseSSOCommand(Session())
+
+    def test_legacy_profile_returns_start_url_and_region(self):
         command = self.make_command(
-            tmp_path,
             '[default]\nsso_start_url = https://a.awsapps.com/start\n'
             'sso_region = us-east-1\nregion = us-west-2\n',
         )
@@ -1069,10 +1068,8 @@ class TestBaseSSOCommandConfig:
             'sso_region': 'us-east-1',
         }
 
-    def test_legacy_profile_lists_every_missing_value(self, tmp_path):
-        command = self.make_command(
-            tmp_path, '[default]\nregion = us-east-1\n'
-        )
+    def test_legacy_profile_lists_every_missing_value(self):
+        command = self.make_command('[default]\nregion = us-east-1\n')
         with pytest.raises(InvalidSSOConfigError) as excinfo:
             command._get_sso_config()
         assert str(excinfo.value) == (
@@ -1081,9 +1078,8 @@ class TestBaseSSOCommandConfig:
             'properly configured to use SSO, please run: aws configure sso'
         )
 
-    def test_legacy_profile_lists_only_the_missing_value(self, tmp_path):
+    def test_legacy_profile_lists_only_the_missing_value(self):
         command = self.make_command(
-            tmp_path,
             '[default]\nsso_start_url = https://a.awsapps.com/start\n',
         )
         with pytest.raises(
@@ -1091,9 +1087,8 @@ class TestBaseSSOCommandConfig:
         ):
             command._get_sso_config()
 
-    def test_sso_session_of_profile_is_used(self, tmp_path):
+    def test_sso_session_of_profile_is_used(self):
         command = self.make_command(
-            tmp_path,
             '[default]\nsso_session = s\n\n'
             '[sso-session s]\nsso_start_url = https://a.awsapps.com/start\n'
             'sso_region = us-east-1\n'
@@ -1106,11 +1101,8 @@ class TestBaseSSOCommandConfig:
             'registration_scopes': ['a:b', 'c:d'],
         }
 
-    def test_explicit_sso_session_overrides_the_profile_session(
-        self, tmp_path
-    ):
+    def test_explicit_sso_session_overrides_the_profile_session(self):
         command = self.make_command(
-            tmp_path,
             '[default]\nsso_session = s\n\n'
             '[sso-session s]\nsso_start_url = https://a.awsapps.com/start\n'
             'sso_region = us-east-1\n\n'
@@ -1122,37 +1114,29 @@ class TestBaseSSOCommandConfig:
         assert config['sso_start_url'] == 'https://t.awsapps.com/start'
         assert 'registration_scopes' not in config
 
-    def test_explicit_sso_session_is_used_for_a_legacy_profile(self, tmp_path):
+    def test_explicit_sso_session_is_used_for_a_legacy_profile(self):
         command = self.make_command(
-            tmp_path,
             '[default]\nregion = us-east-1\n\n'
             '[sso-session t]\nsso_start_url = https://t.awsapps.com/start\n'
             'sso_region = eu-west-1\n',
         )
         assert command._get_sso_config(sso_session='t')['session_name'] == 't'
 
-    def test_unknown_sso_session_is_an_error(self, tmp_path):
-        command = self.make_command(
-            tmp_path, '[default]\nsso_session = nope\n'
-        )
+    def test_unknown_sso_session_is_an_error(self):
+        command = self.make_command('[default]\nsso_session = nope\n')
         with pytest.raises(InvalidSSOConfigError) as excinfo:
             command._get_sso_config()
         assert str(excinfo.value) == (
             'The specified sso-session does not exist: "nope"'
         )
 
-    def test_unknown_sso_session_is_an_error_when_none_are_configured(
-        self, tmp_path
-    ):
-        command = self.make_command(
-            tmp_path, '[default]\nregion = us-east-1\n'
-        )
+    def test_unknown_sso_session_is_an_error_when_none_are_configured(self):
+        command = self.make_command('[default]\nregion = us-east-1\n')
         with pytest.raises(InvalidSSOConfigError, match='"missing"'):
             command._get_sso_config(sso_session='missing')
 
-    def test_sso_session_lists_missing_values(self, tmp_path):
+    def test_sso_session_lists_missing_values(self):
         command = self.make_command(
-            tmp_path,
             '[default]\nsso_session = s\n\n'
             '[sso-session s]\nsso_registration_scopes = a:b\n',
         )

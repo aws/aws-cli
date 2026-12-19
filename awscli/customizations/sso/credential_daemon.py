@@ -11,6 +11,10 @@ from botocore.exceptions import (
     CredentialDaemonProtocolError,
 )
 
+from awscli.customizations.credential_daemon.client import (
+    checked_https_url,
+    required_https_url,
+)
 from awscli.customizations.credential_daemon.command import (
     RUN_AGAIN,
     CredentialDaemonCommandSupport,
@@ -152,12 +156,10 @@ class CredentialDaemonSSOSignInHandler:
         return None
 
     def _show_authorize_url(self, progress):
-        url = _https_url(
-            required_progress_text(
-                progress,
-                'url',
-                'The credential daemon sent a URL sign-in without a URL.',
-            )
+        url = required_https_url(
+            progress,
+            'url',
+            'The credential daemon sent a URL sign-in without a URL.',
         )
         self._on_pending_authorization(
             userCode=None,
@@ -172,17 +174,14 @@ class CredentialDaemonSSOSignInHandler:
             'user_code',
             'The credential daemon sent a device code sign-in without a code.',
         )
-        uri = _https_url(
-            required_progress_text(
-                progress,
-                'verification_uri',
-                'The credential daemon sent a device code sign-in without a '
-                'URL.',
-            )
+        uri = required_https_url(
+            progress,
+            'verification_uri',
+            'The credential daemon sent a device code sign-in without a URL.',
         )
         complete = progress.get('verification_uri_complete')
         if isinstance(complete, str) and strip_control_characters(complete):
-            complete = _https_url(strip_control_characters(complete))
+            complete = checked_https_url(strip_control_characters(complete))
         else:
             complete = None
         # Without the complete URL, the code is typed at the bare one.
@@ -196,18 +195,6 @@ class CredentialDaemonSSOSignInHandler:
     def _refuse_selection(self, kind):
         # Raising closes the connection, which cancels the sign-in.
         raise ConfigurationError(_SELECTION_STEPS[kind])
-
-
-def _https_url(url):
-    """``url`` if it's https, else the sign-in fails."""
-    if not url.lower().startswith('https://'):
-        raise CredentialDaemonProtocolError(
-            error_msg=(
-                "The credential daemon sent a sign-in URL that isn't https, "
-                'so it wasn\'t opened.'
-            )
-        )
-    return url
 
 
 def default_authorization_handler():

@@ -550,7 +550,10 @@ class SignInMixin:
 
     def _sign_in(self, name, region, provider, interaction):
         query = f'response_type=code&client_id=mock&state={_nonce()}'
-        url = f'https://{region}.signin.{MOCK_DOMAIN}/v1/authorize?{query}'
+        url = (
+            f'{self._signin_url_scheme}://{region}.signin.{MOCK_DOMAIN}'
+            f'/v1/authorize?{query}'
+        )
         if provider.get('remote'):
             if provider.get('callback_port') is not None:
                 raise DomainError(

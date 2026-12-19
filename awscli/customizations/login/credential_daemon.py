@@ -30,6 +30,7 @@ from botocore.utils import get_login_token_cache_directory
 from awscli.compat import compat_input
 from awscli.customizations.configure import profile_to_section
 from awscli.customizations.configure.writer import ConfigFileWriter
+from awscli.customizations.credential_daemon.client import required_https_url
 from awscli.customizations.credential_daemon.command import (
     CredentialDaemonCommandSupport,
     refuses_redirect_port,
@@ -50,7 +51,6 @@ from awscli.customizations.credential_daemon.messages import (
     print_notice,
     profile_subject,
     redirect_port_refused_error,
-    required_progress_text,
     uses_phrase,
     warn_copy_left_on_unsupported_platform,
     warn_ignored_next_to_daemon,
@@ -141,7 +141,7 @@ class CredentialDaemonSignInHandler:
         return None
 
     def _show_url(self, progress):
-        url = required_progress_text(
+        url = required_https_url(
             progress,
             'url',
             'The credential daemon sent a URL sign-in without a URL.',

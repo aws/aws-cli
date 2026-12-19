@@ -13,6 +13,7 @@
 import os
 
 import pytest
+from botocore.configloader import load_config
 from botocore.paginate import Paginator
 from botocore.session import Session
 from ruamel.yaml import YAML
@@ -1167,6 +1168,23 @@ class TestSharedConfigAPI(unittest.TestCase):
         self.config_writer.update_config.assert_called_with(
             {'foo': 'bar', '__section__': 'profile bar'}, self.config_filename
         )
+
+    def test_quotes_profile_name_with_spaces(self):
+        self.config_api.set_values({'foo': 'bar'}, profile='my dev')
+        self.config_writer.update_config.assert_called_with(
+            {'foo': 'bar', '__section__': "profile 'my dev'"},
+            self.config_filename,
+        )
+
+    def test_profile_name_with_spaces_round_trips(self):
+        with temporary_file('w') as f:
+            self.mock_session.get_config_variable.return_value = f.name
+            config_api = core.SharedConfigAPI(
+                self.mock_session, ConfigFileWriter()
+            )
+            config_api.set_values({'foo': 'bar'}, profile='my dev')
+            profiles = load_config(f.name)['profiles']
+        self.assertEqual(profiles, {'my dev': {'foo': 'bar'}})
 
     def test_can_get_config_values(self):
         self.mock_session.get_config_variable.return_value = 'bar'

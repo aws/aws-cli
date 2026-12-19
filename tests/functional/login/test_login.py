@@ -8,7 +8,9 @@ from argparse import Namespace
 from unittest import mock
 
 import pytest
+from botocore.configloader import load_config
 
+from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.exceptions import (
     ConfigurationError,
     ParamValidationError,
@@ -793,3 +795,35 @@ def test_login_completes_when_region_prompt_is_declined(
     mock_config_file_writer.update_config.assert_called_once_with(
         _expected_profile(), 'configfile'
     )
+
+
+@pytest.mark.parametrize(
+    'existing_config',
+    [
+        '',
+        "[profile 'my dev']\noutput = json\n",
+    ],
+)
+def test_login_session_written_for_profile_name_with_spaces(
+    tmp_path, mock_session, mock_token_loader, existing_config
+):
+    # botocore reads [profile my dev] as three words, not the profile
+    # "my dev", so the header has to be quoted the way aws configure
+    # writes it.
+    config_file = tmp_path / 'config'
+    config_file.write_text(existing_config)
+    mock_session.get_config_variable.side_effect = lambda key: (
+        str(config_file) if key == 'config_file' else None
+    )
+    command = LoginCommand(mock_session, mock_token_loader, ConfigFileWriter())
+
+    command._update_profile_with_login_session(
+        'my dev', 'arn:aws:iam::0123456789012:user/Admin', 'us-east-1'
+    )
+
+    profiles = load_config(str(config_file))['profiles']
+    assert list(profiles) == ['my dev']
+    assert profiles['my dev']['login_session'] == (
+        'arn:aws:iam::0123456789012:user/Admin'
+    )
+    assert profiles['my dev']['region'] == 'us-east-1'

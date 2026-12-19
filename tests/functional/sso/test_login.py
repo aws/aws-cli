@@ -15,6 +15,7 @@ import json
 import os
 import re
 
+from botocore.configloader import load_config
 from botocore.context import start_as_current_context
 
 from awscli.testutils import mock
@@ -698,3 +699,63 @@ class TestLoginWithDirectUrl(BaseSSOTest):
             self.run_cmd('sso login')
         user_agent = self.last_request_dict['headers']['User-Agent']
         self.assertNotIn('AM', user_agent.split('m/')[-1])
+
+
+class TestLoginRewritesRegionForQuotedSections(BaseSSOTest):
+    # The vanity URL resolves to a different region, so sso login writes
+    # sso_region back to the section it read the configuration from.
+    def setUp(self):
+        super().setUp()
+        self.start_url = 'https://aws.mycompany.com'
+        self._resolve_patch.stop()
+        self.resolve_patch = mock.patch(
+            'awscli.customizations.sso.login.resolve_start_url',
+            return_value=(
+                'https://ssoins-abc.portal.us-east-1.app.aws',
+                'us-east-1',
+            ),
+        )
+        self.resolve_patch.start()
+
+    def tearDown(self):
+        super().tearDown()
+        self.resolve_patch.stop()
+
+    def load_config(self):
+        with open(self.config_file) as f:
+            content = f.read()
+        return content, load_config(self.config_file)
+
+    def test_sso_session_name_with_spaces(self):
+        self.set_config_file_content(
+            f'[default]\n'
+            f'sso_session = my sso\n'
+            f'sso_role_name = {self.role_name}\n'
+            f'sso_account_id = {self.account}\n'
+            f"[sso-session 'my sso']\n"
+            f'sso_start_url = {self.start_url}\n'
+            f'sso_region = {self.sso_region}\n'
+        )
+        self.add_oidc_auth_code_responses(self.access_token)
+        self.run_cmd('sso login')
+        content, config = self.load_config()
+        self.assertEqual(content.count('[sso-session'), 1)
+        self.assertEqual(
+            config['sso_sessions']['my sso']['sso_region'], 'us-east-1'
+        )
+
+    def test_legacy_profile_name_with_spaces(self):
+        self.set_config_file_content(
+            f"[profile 'my dev']\n"
+            f'sso_start_url = {self.start_url}\n'
+            f'sso_region = {self.sso_region}\n'
+            f'sso_role_name = {self.role_name}\n'
+            f'sso_account_id = {self.account}\n'
+        )
+        self.add_oidc_device_responses(self.access_token)
+        self.run_cmd(['sso', 'login', '--profile', 'my dev'])
+        content, config = self.load_config()
+        self.assertEqual(content.count('[profile'), 1)
+        self.assertEqual(
+            config['profiles']['my dev']['sso_region'], 'us-east-1'
+        )

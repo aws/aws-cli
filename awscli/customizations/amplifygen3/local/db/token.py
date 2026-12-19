@@ -17,8 +17,8 @@ branch database's Postgres relay, over TLS ``verify-full``. The local dev stack 
 no IAM: it is a throwaway single-user Postgres in a Docker container, reachable
 on a loopback-published port with the STATIC password ``run`` generated in
 ``.secrets/db_password``. So this leaf prints a static local connection string
-(a psql command on a terminal, the connection record under ``--output``/
-``--query`` or a pipe) rather than minting a token -- there is nothing to mint
+(a psql command, or the connection record under ``--output``/``--query``)
+rather than minting a token -- there is nothing to mint
 and nothing that expires.
 
 The login is the one a deployed app connects as, ``amplify_admin``, as for every
@@ -72,8 +72,8 @@ class LocalDbTokenCommand(RuntimeHelpMixin, LocalBaseCommand):
         'running stack hands out, so the stack must be running. Unlike a cloud '
         'backend, the local stack uses a static password (generated in '
         '.secrets/db_password), so there is no short-lived token to mint and '
-        'nothing expires. On a terminal it prints a ready-to-run psql '
-        'command; with --output or --query, or when the output is piped, the '
+        'nothing expires. It prints a ready-to-run psql '
+        'command; with --output or --query, the '
         'connection record (--output text --query data.uri prints the '
         'connection URL alone). It runs no client, so it does not need '
         '{runtime}.'

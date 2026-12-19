@@ -17,9 +17,10 @@ Opens the shell with the ``psql`` in the running local stack's container
 interactive session lives in :func:`amplifygen3.local._db.psql_interactive`; this leaf is only the
 preflight + exit-code plumbing.
 
-Interactive-only: with the Output engine in json_mode (piped / non-TTY) there is
-no shell to attach, so it errors and points at ``db query`` to run SQL and
-``db token`` for scriptable connection info.
+Interactive-only: with the Output engine in json_mode (``--output`` / ``--query``)
+or with stdout not a terminal there is no shell to attach, so it errors and
+points at ``db query`` to run SQL and ``db token --output json`` for scriptable
+connection info.
 
 The target-agnostic flow (shared with ``aws amplifygen3 db connect``)
 lives in :mod:`amplifygen3.db_commands_core`; this module is the local edge.

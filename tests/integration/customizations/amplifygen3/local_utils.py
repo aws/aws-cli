@@ -173,8 +173,10 @@ def in_terminal(argv):
 def run_amplifygen3(
     cwd, args, timeout=COMMAND_TIMEOUT_SECS, input=None, terminal=False
 ):
-    """Run ``aws amplifygen3 <args>`` in ``cwd``. stdout is a pipe, so the
-    CLI prints JSON, unless ``terminal`` (``in_terminal``). ``input`` is its
+    """Run ``aws amplifygen3 <args>`` in ``cwd``. stdout is a pipe, and a
+    ``local`` command prints text there, as it does to a person: pass
+    ``--output json`` (or ``--query``) to get JSON. ``terminal``
+    (``in_terminal``) runs it under a pseudo-terminal. ``input`` is its
     stdin (a password, psql's script); without it stdin is inherited."""
     argv = amplifygen3_command() + list(args)
     proc = subprocess.run(
@@ -300,7 +302,9 @@ class LocalProject:
         index = self.dir / 'index.html'
         if not index.exists():
             index.write_text('<!doctype html><title>test</title>\n')
-        return self.cli_ok('run', timeout=STACK_TIMEOUT_SECS)
+        return self.cli_ok(
+            'run', '--output', 'json', timeout=STACK_TIMEOUT_SECS
+        )
 
     def write(self, relative, text):
         path = self.dir / relative

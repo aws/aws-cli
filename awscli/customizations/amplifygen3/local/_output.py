@@ -12,8 +12,8 @@
 # language governing permissions and limitations under the License.
 """Output engine for ``aws amplifygen3 local`` commands.
 
-Dual-mode output: JSON for agents/pipes, human-friendly for a TTY, with
-structured errors (kind/resolution) and next-step hints.
+Dual-mode output: human-friendly by default, JSON for ``--output`` and
+``--query``, with structured errors (kind/resolution) and next-step hints.
 
 On an error this raises :class:`LocalCommandExit` rather than calling
 ``sys.exit``, so the failure rides through the awscli command envelope rather
@@ -29,9 +29,12 @@ The global ``--output`` and ``--query`` apply as they do to every other
 Amplify command (:mod:`amplifygen3.output`). A leaf passes its
 ``parsed_globals`` and session in, and then:
 
-* without ``--output`` or ``--query``, JSON mode follows the TTY as before;
-* ``--output json`` turns JSON mode on, on a terminal too, and prints what a
-  pipe gets: the same documents and progress lines;
+* without ``--output`` or ``--query``, the output is for a person, whatever
+  stdout is: a pipe or a redirect gets the same text a terminal does, as it
+  does from the cloud commands (the terminal still decides whether progress is
+  animated and whether a prompt may be asked);
+* ``--output json`` turns JSON mode on: the documents and progress lines a
+  script reads;
 * ``--query``, or an ``--output`` other than ``json``, renders the result
   document (``success``, and ``db`` rows) through
   :func:`amplifygen3.output.write_structured`, so the query filters it and the
@@ -135,7 +138,9 @@ class Output:
         elif wants_structured_output(parsed_globals):
             self.json_mode = True
         else:
-            self.json_mode = not sys.stdout.isatty()
+            # Only --output and --query ask for JSON. Whether stdout is a
+            # terminal is not a request, so a pipe gets what a terminal gets.
+            self.json_mode = False
         # The result document goes through the AWS CLI formatter: --query
         # filters it, or --output names a format other than json.
         self._formatted = self.json_mode and (
@@ -224,8 +229,8 @@ class Output:
         rather than an action that finished. JSON mode ignores all three.
         ``footer`` is text a terminal prints last, after the next steps, in a
         block of its own. In JSON mode it goes to stderr after the document,
-        so stdout still holds only that document: an agent, which reads a
-        command off a pipe and so gets JSON, still sees it."""
+        so stdout still holds only that document: an agent that asked for
+        ``--output json`` still sees it."""
         if self.json_mode:
             payload: Dict[str, Any] = {"ok": True}
             if data:

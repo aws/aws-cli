@@ -65,6 +65,7 @@ from botocore.utils import (
     SSOTokenLoader,
     build_add_dpop_header_handler,
     get_login_token_cache_directory,
+    login_refresh_lock,
     original_ld_library_path,
     parse_key_val_file,
     resolve_imds_endpoint_mode,
@@ -3128,18 +3129,20 @@ class LoginCredentialFetcher:
         """Refreshes login credentials, including saving them to the cache"""
         if self.feature_ids:
             register_feature_ids(self.feature_ids)
-        # Reload the token from disk, we need the refresh info
+
+        with login_refresh_lock(self._token_loader, self._session_name):
+            return self._refresh_credentials_locked()
+
+    def _refresh_credentials_locked(self):
+        # Reload the token from disk under the lock so concurrent refreshers
+        # reuse a newly rotated token rather than re-submitting a stale one.
         token = self._load_token(LoginInvalidCachedTokenError)
         private_key = self._load_private_key(
             token, LoginInvalidCachedTokenError
         )
 
         # Check if token has already been refreshed and is still valid
-        if (
-            token
-            and 'accessToken' in token
-            and 'expiresAt' in token['accessToken']
-        ):
+        if 'accessToken' in token and 'expiresAt' in token['accessToken']:
             expiry_time = _parse_if_needed(token['accessToken']['expiresAt'])
             remaining_time = total_seconds(expiry_time - self._time_fetcher())
             # Reuse the cached token unless it holds invalidated credentials.

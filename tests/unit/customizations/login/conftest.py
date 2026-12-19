@@ -18,37 +18,12 @@ from tests.unit.customizations.login.helpers import (
     make_access_token,
 )
 
-CONFIG_ENV_VARS = [
-    'AWS_PROFILE',
-    'AWS_DEFAULT_PROFILE',
-    'AWS_REGION',
-    'AWS_DEFAULT_REGION',
-    'AWS_ENDPOINT_URL',
-    'AWS_ENDPOINT_URL_SIGNIN',
-    'AWS_IGNORE_CONFIGURED_ENDPOINT_URLS',
-    'AWS_CA_BUNDLE',
-    'AWS_ACCESS_KEY_ID',
-    'AWS_SECRET_ACCESS_KEY',
-    'AWS_SESSION_TOKEN',
-]
-
 
 @pytest.fixture
-def aws_dir(tmp_path, monkeypatch):
-    for name in CONFIG_ENV_VARS:
-        monkeypatch.delenv(name, raising=False)
+def aws_dir(isolated_aws_env, monkeypatch):
     # The agent toolkit hint runs after a successful login
     monkeypatch.setenv('AWS_CLI_AGENT_TOOLKIT_HINT_DISABLED', 'true')
-    # Never reach IMDS if a test resolves the credential chain
-    monkeypatch.setenv('AWS_EC2_METADATA_DISABLED', 'true')
-    monkeypatch.setenv('HOME', str(tmp_path))
-    # Windows expands ~ from USERPROFILE instead of HOME
-    monkeypatch.setenv('USERPROFILE', str(tmp_path))
-    monkeypatch.setenv('AWS_CONFIG_FILE', str(tmp_path / 'config'))
-    monkeypatch.setenv(
-        'AWS_SHARED_CREDENTIALS_FILE', str(tmp_path / 'credentials')
-    )
-    return tmp_path
+    return isolated_aws_env
 
 
 @pytest.fixture

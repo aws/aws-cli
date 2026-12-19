@@ -21,6 +21,7 @@ _CLEARED_VARIABLES = (
     'AWS_CA_BUNDLE',
     'AWS_REGION',
     'AWS_DEFAULT_REGION',
+    'AWS_IGNORE_CONFIGURED_ENDPOINT_URLS',
     'AWS_ACCESS_KEY_ID',
     'AWS_SECRET_ACCESS_KEY',
     'AWS_SESSION_TOKEN',
@@ -47,7 +48,10 @@ def isolated_aws_env(tmp_path, monkeypatch):
     home = tmp_path / 'home'
     home.mkdir()
     monkeypatch.setenv('HOME', str(home))
+    # Windows expands ~ from USERPROFILE instead of HOME
     monkeypatch.setenv('USERPROFILE', str(home))
-    monkeypatch.setenv('AWS_CONFIG_FILE', str(home / 'aws-config'))
-    monkeypatch.setenv('AWS_SHARED_CREDENTIALS_FILE', str(home / 'aws-creds'))
+    monkeypatch.setenv('AWS_CONFIG_FILE', str(home / 'config'))
+    monkeypatch.setenv(
+        'AWS_SHARED_CREDENTIALS_FILE', str(home / 'credentials')
+    )
     return home

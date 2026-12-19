@@ -354,6 +354,23 @@ class Object:
         self.query = None
 
 
+SCALAR_THEN_DICT = ["ACTIVE", {"minSize": 1, "maxSize": 3, "desiredSize": 2}]
+
+SCALAR_THEN_DICT_TABLE = """\
+-----------------------------------------
+|             OperationName             |
++---------------------------------------+
+|  ACTIVE                               |
++---------------------------------------+
+||            OperationName            ||
+|+-------------+-----------+-----------+|
+|| desiredSize |  maxSize  |  minSize  ||
+|+-------------+-----------+-----------+|
+||  2          |  3        |  1        ||
+|+-------------+-----------+-----------+|
+"""
+
+
 class TestTableFormatter(unittest.TestCase):
     maxDiff = None
 
@@ -420,4 +437,9 @@ class TestTableFormatter(unittest.TestCase):
         self.assert_data_renders_to(
             data=JMESPATH_FILTERED_RESPONSE_DICT,
             table=JMESPATH_FILTERED_RESPONSE_DICT_TABLE,
+        )
+
+    def test_list_starting_with_scalar_followed_by_dict(self):
+        self.assert_data_renders_to(
+            data=SCALAR_THEN_DICT, table=SCALAR_THEN_DICT_TABLE
         )

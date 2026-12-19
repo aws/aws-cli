@@ -8,21 +8,13 @@ from tests.unit.customizations.login.helpers import (
     OTHER_SESSION_ARN,
     SESSION_ARN,
     login_token_path,
+    make_access_token,
 )
-
-LOGIN_TOKEN = {
-    'accessToken': {
-        'accessKeyId': 'ASIATESTACCESSKEY',
-        'secretAccessKey': 'secret',
-        'sessionToken': 'token',
-    },
-    'refreshToken': 'refresh',
-}
 
 
 def write_token(cache_dir, session_arn):
     path = login_token_path(cache_dir, session_arn)
-    path.write_text(json.dumps(LOGIN_TOKEN))
+    path.write_text(json.dumps(make_access_token()))
     return path
 
 

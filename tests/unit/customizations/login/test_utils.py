@@ -8,15 +8,16 @@ import pytest
 from botocore.utils import LoginCredentialsLoader
 from dateutil.tz import tzutc
 
-import awscli.customizations.login.utils as login_utils
 from awscli.botocore.exceptions import (
     ClientError,
     LoginAuthorizationCodeError,
     LoginInsufficientPermissions,
 )
 from awscli.customizations.login.utils import (
+    BaseLoginTokenFetcher,
     CrossDeviceLoginTokenFetcher,
     SameDeviceLoginTokenFetcher,
+    decode_id_token_payload,
 )
 
 ID_TOKEN = (
@@ -253,7 +254,7 @@ def test_cross_device_fetch_token_state_mismatch(
 def test_base_fetcher_requires_subclass_to_implement_fetch_token(
     mock_client, mock_on_pending_auth
 ):
-    fetcher = login_utils.BaseLoginTokenFetcher(
+    fetcher = BaseLoginTokenFetcher(
         mock_client,
         mock_on_pending_auth,
         base_uri_builder=fake_get_base_sign_in_uri,
@@ -359,15 +360,13 @@ def test_extract_login_session_requires_sub_claim():
     )
 
     with pytest.raises(ValueError, match='missing sub'):
-        login_utils.BaseLoginTokenFetcher._extract_login_session_from_id_token(
-            id_token
-        )
+        BaseLoginTokenFetcher._extract_login_session_from_id_token(id_token)
 
 
 @pytest.mark.parametrize('id_token', ['', 'only.two', 'a.b.c.d'])
 def test_decode_id_token_payload_rejects_malformed_token(id_token):
     with pytest.raises(ValueError, match='cannot extract payload'):
-        login_utils.decode_id_token_payload(id_token)
+        decode_id_token_payload(id_token)
 
 
 def test_parse_verification_code_rejects_undecodable_code():

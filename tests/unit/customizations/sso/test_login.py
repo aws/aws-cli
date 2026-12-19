@@ -13,7 +13,6 @@
 import argparse
 import hashlib
 import json
-import os
 import re
 
 import pytest
@@ -167,10 +166,14 @@ def run(command, verify_ssl=None, **overrides):
     return command._run_main(parsed_args, parsed_globals)
 
 
+def token_cache_path(cache_dir, key):
+    return cache_dir / (
+        hashlib.sha1(key.encode('utf-8')).hexdigest() + '.json'
+    )
+
+
 def read_cached_token(cache_dir, key):
-    cache_name = hashlib.sha1(key.encode('utf-8')).hexdigest() + '.json'
-    with open(os.path.join(str(cache_dir), cache_name)) as f:
-        return json.load(f)
+    return json.loads(token_cache_path(cache_dir, key).read_text())
 
 
 def test_login_caches_token_under_start_url_for_legacy_profile(
@@ -198,12 +201,7 @@ def test_login_caches_token_under_session_name_for_sso_session(
     assert token['accessToken'] == ACCESS_TOKEN
     assert token['startUrl'] == START_URL
     assert token['region'] == SSO_REGION
-    assert not os.path.exists(
-        os.path.join(
-            str(token_cache_dir),
-            hashlib.sha1(START_URL.encode('utf-8')).hexdigest() + '.json',
-        )
-    )
+    assert not token_cache_path(token_cache_dir, START_URL).exists()
 
 
 def test_login_with_explicit_sso_session_ignores_profile_session(

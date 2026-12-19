@@ -15,7 +15,10 @@ from tests.utils.credential_daemon._protocol import (
     KIND_IAM_USER,
     KIND_LOGIN,
     KIND_SSO,
+    LOGIN_HOME_REGION,
     LOGIN_METHOD,
+    LOGIN_PROMPT,
+    LOGIN_PROMPTS,
     NO_SESSION,
     PROVIDER_KINDS,
     SIGN_IN_REQUIRED,
@@ -47,10 +50,12 @@ from tests.utils.credential_daemon._protocol import (
     _same_login_source,
     _sso_flow,
     _sso_port_in_use,
+    after_account_creation,
     approval_data,
     identity_credential_name,
     identity_record,
     principal_of,
+    prompt_over_existing_error,
 )
 
 # The fake's sign-in pages live under a reserved domain that never resolves:
@@ -152,6 +157,9 @@ class SignInMixin:
         return self._bootstrap_sso(params, provider, interaction)
 
     def _bootstrap_login_kind(self, params, provider, interaction):
+        prompt = provider.get(LOGIN_PROMPT)
+        if prompt is not None and prompt not in LOGIN_PROMPTS:
+            raise InvalidParams(f'Unknown prompt {prompt!r}')
         if provider.get('multi_role'):
             if 'name_prefix' in params:
                 raise InvalidParams(
@@ -341,12 +349,18 @@ class SignInMixin:
         name = _require_name(params, 'credential')
         region = provider.get('region') or 'us-east-1'
         with self._lock:
+            if (
+                provider.get(LOGIN_PROMPT) is not None
+                and name in self._credentials
+            ):
+                raise prompt_over_existing_error(name)
             # Before the sign-in, as credsd's admit: anything of that name
             # but an aws login session in this region needs approval.
             approved = self._check_replace(name, KIND_LOGIN, params, region)
         self._sign_in(name, region, provider, interaction)
         principal, account_id = self._identity()
-        with self._lock:
+        with self._lock, after_account_creation(provider, account_id):
+            self._fail_after_sign_in()
             # The state can change while the customer is in the browser.
             self._commit_login(name, region, principal, params, approved)
             self._store_session(
@@ -357,7 +371,7 @@ class SignInMixin:
                 {'region': region},
                 params,
             )
-        return {'credential': name, 'identity': identity_record(principal)}
+        return self._login_result(name, principal)
 
     def _bootstrap_login_by_identity(self, params, provider, interaction):
         if 'credential' in params:
@@ -374,7 +388,8 @@ class SignInMixin:
         self._sign_in(prefix, region, provider, interaction)
         principal, account_id = self._identity()
         name = identity_credential_name(prefix, principal)
-        with self._lock:
+        with self._lock, after_account_creation(provider, account_id):
+            self._fail_after_sign_in()
             approved = self._check_replace(name, KIND_LOGIN, params, region)
             self._commit_login(name, region, principal, params, approved)
             self._store_session(
@@ -385,7 +400,7 @@ class SignInMixin:
                 {'region': region},
                 params,
             )
-        return {'credential': name, 'identity': identity_record(principal)}
+        return self._login_result(name, principal)
 
     def _commit_login(self, name, region, principal, params, approved):
         """Decide, after the sign-in, whether it may replace what ``name``
@@ -550,6 +565,9 @@ class SignInMixin:
 
     def _sign_in(self, name, region, provider, interaction):
         query = f'response_type=code&client_id=mock&state={_nonce()}'
+        if provider.get(LOGIN_PROMPT) is not None:
+            # Passed on to Sign-In as the OIDC prompt.
+            query += f'&prompt={provider[LOGIN_PROMPT]}'
         url = f'https://{region}.signin.{MOCK_DOMAIN}/v1/authorize?{query}'
         if provider.get('remote'):
             if provider.get('callback_port') is not None:
@@ -567,18 +585,30 @@ class SignInMixin:
             interaction.notify(
                 'authorize_code', url=f'{url}&redirect_uri={redirect_uri}'
             )
-            self._read_authorization_code(interaction)
+            with after_account_creation(provider):
+                self._read_authorization_code(interaction)
             return
         with _redirect_listener(_aws_login_callback_port(provider)) as port:
             redirect_uri = urllib.parse.quote(
                 f'http://127.0.0.1:{port}/oauth/callback', safe=''
             )
-            self._browser_step(
-                name,
-                interaction,
-                'authorize_url',
-                url=f'{url}&redirect_uri={redirect_uri}',
-            )
+            with after_account_creation(provider):
+                self._browser_step(
+                    name,
+                    interaction,
+                    'authorize_url',
+                    url=f'{url}&redirect_uri={redirect_uri}',
+                )
+
+    def _fail_after_sign_in(self):
+        """Raise the refusal fail_after_sign_in set, if any. Call it under
+        the lock."""
+        failure, self._after_sign_in_failure = (
+            self._after_sign_in_failure,
+            None,
+        )
+        if failure is not None:
+            raise DomainError(*failure)
 
     def _read_authorization_code(self, interaction):
         # One code, as the credential daemon takes. Like the credential
@@ -621,6 +651,16 @@ class SignInMixin:
                     waiting.remove(event)
                 if not waiting:
                     self._signins.pop(name, None)
+
+    def _login_result(self, name, principal):
+        """What an aws login sign-in's ``credential/bootstrap`` returns, with
+        the home region when there is one."""
+        result = {'credential': name, 'identity': identity_record(principal)}
+        with self._lock:
+            home_region = self.next_home_region
+        if home_region is not None:
+            result[LOGIN_HOME_REGION] = home_region
+        return result
 
     def _identity(self):
         if self._backing is not None:

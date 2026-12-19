@@ -133,6 +133,8 @@ def login(
     command_class=LoginCommand,
     parsed_globals=GLOBALS,
     discover=False,
+    config_file_writer=None,
+    client_class=CredentialDaemonClient,
 ):
     """Run aws login against the fake, answering prompts as given.
 
@@ -145,7 +147,7 @@ def login(
     session = Session(profile=profile)
     client = None
     if not discover:
-        client = CredentialDaemonClient(
+        client = client_class(
             socket_path=fake.socket_path, timeout=SCRIPTED_CALL_TIMEOUT
         )
     ask_storage = mock.Mock(return_value=storage_answer)
@@ -157,9 +159,15 @@ def login(
         ask=ask_storage,
     )
     command = command_class(
-        session, storage=storage, credential_daemon_client=client
+        session,
+        config_file_writer=config_file_writer,
+        storage=storage,
+        credential_daemon_client=client,
     )
-    ask_replace = mock.Mock(return_value=replace)
+    if isinstance(replace, BaseException):
+        ask_replace = mock.Mock(side_effect=replace)
+    else:
+        ask_replace = mock.Mock(return_value=replace)
     with (
         mock.patch(f'{HANDLER}.is_stdin_a_tty', return_value=tty),
         mock.patch(f'{HANDLER}.yes_no_choice', ask_replace),

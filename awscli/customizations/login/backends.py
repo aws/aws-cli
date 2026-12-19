@@ -4,10 +4,11 @@
 
 from collections import namedtuple
 
-# What the command resolved before the sign-in starts. ``choice`` is where
-# the session goes (a storage ``Choice``). ``leaving`` is what the profile
-# leaves in the backend that held its session until now (see
-# ``SignInBackend.leave``), or None.
+# The OIDC prompt that opens account creation instead of sign-in.
+CREATE_ACCOUNT_PROMPT = 'create'
+
+# What the command resolved before the sign-in: where the session goes
+# (``choice``), what it leaves (``leaving``) and its OIDC prompt, or None.
 SignInRequest = namedtuple(
     'SignInRequest',
     [
@@ -19,18 +20,23 @@ SignInRequest = namedtuple(
         'parsed_globals',
         'choice',
         'leaving',
+        'authorize_prompt',
     ],
-    defaults=(None, None),
+    defaults=(None, None, None),
 )
 
-# What a backend's sign-in returns. ``ok`` is False when the sign-in
-# stopped without signing in; the command then exits with ``exit_code``
-# (None is 0) and writes nothing. Otherwise ``profile_values`` are the
-# keys to save to the profile, and ``access_token`` is the token the
-# sign-in returned, or None if the backend doesn't hand it out.
+
+def creates_account(request):
+    """Whether ``request`` asks Sign-In to create an account (aws
+    signup)."""
+    return request.authorize_prompt == CREATE_ACCOUNT_PROMPT
+
+
+# A backend's sign-in: not ``ok`` exits with ``exit_code``, writing nothing;
+# else ``profile_values`` are saved. ``home_region`` may be None.
 SignInResult = namedtuple(
     'SignInResult',
-    ['ok', 'exit_code', 'profile_values', 'access_token'],
+    ['ok', 'exit_code', 'profile_values', 'home_region'],
     defaults=(None, None),
 )
 
@@ -70,10 +76,9 @@ class SignInBackend:
         """
         raise NotImplementedError('sign_in')
 
-    def write_failed(self, request):
-        """Called when the profile write fails after a sign-in that
-        returned ok. Undo anything that is no use without the write; the
-        command re-raises the error after it."""
+    def write_failed(self, request, error):
+        """The profile write after an ok sign-in raised ``error``, which the
+        command re-raises after this. Undo what's no use without the write."""
 
     def after_write(self, request, result):
         """Called after the profile is written. Say what changed.

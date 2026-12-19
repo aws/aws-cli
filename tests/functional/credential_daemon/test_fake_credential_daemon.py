@@ -1550,6 +1550,104 @@ class TestLoginByIdentity:
                 )
 
 
+class TestLoginPrompt:
+    # prompt "create" (aws signup) opens account creation, so the account
+    # exists from the sign-in on: refusals after it name the account.
+    def paste(self, code):
+        def answer(client, notification):
+            if notification['type'] == 'authorize_code':
+                client.respond(notification['request_id'], selection=code)
+
+        return answer
+
+    def test_an_existing_credential_is_refused_before_the_sign_in(
+        self, fake, client
+    ):
+        old = fake.seed('dev')
+        error = domain_error(login, client, prompt='create')
+        assert error.data_code == 'VALIDATION_ERROR'
+        assert error.data['reason'] == 'prompt_over_existing_credential'
+        assert "credential 'dev' already exists" in str(error)
+        assert 'account_created' not in error.data
+        assert client.notifications == []
+        assert fake.credential('dev') == old
+
+    @pytest.mark.parametrize('by_identity', [False, True])
+    def test_a_refusal_after_the_sign_in_names_the_account(
+        self, fake, client, by_identity
+    ):
+        fake.fail_after_sign_in('PROVIDER_UNAVAILABLE', 'sealing failed')
+        call = login_by_identity if by_identity else login
+        error = domain_error(call, client, prompt='create')
+        assert error.data_code == 'PROVIDER_UNAVAILABLE'
+        assert error.data['account_created'] == DEFAULT_ACCOUNT_ID
+        assert str(error) == (
+            f'sealing failed. AWS account {DEFAULT_ACCOUNT_ID} was created '
+            'by this sign-in and credsd stored nothing for it; re-running '
+            'this bootstrap creates another account. Re-run without prompt '
+            'to store the account that now exists.'
+        )
+        assert client.call('credential/list')['credentials'] == []
+
+    def test_an_approval_after_the_sign_in_names_the_account(
+        self, fake, client
+    ):
+        name = f'login.{DEFAULT_ACCOUNT_ID}-role-Admin'
+        fake.seed(name, kind=KIND_SSO)
+        error = domain_error(login_by_identity, client, prompt='create')
+        assert error.data_code == 'APPROVAL_REQUIRED'
+        assert error.data['account_created'] == DEFAULT_ACCOUNT_ID
+        assert error.data['challenge']['id']
+        assert 'creates another account' in str(error)
+
+    def test_a_failed_sign_in_says_an_account_may_exist(self, fake, client):
+        error = domain_error(
+            login_by_identity,
+            client,
+            prompt='create',
+            remote=True,
+            on_notification=self.paste('invalid-1'),
+        )
+        assert error.data_code == 'PROVIDER_UNAVAILABLE'
+        assert 'account_created' not in error.data
+        assert str(error).startswith('that is not the value Sign-In displayed')
+        assert str(error).endswith(
+            'credsd cannot tell whether an account was created; credsd '
+            'stored nothing. Check for a new AWS account before re-running '
+            'with prompt, which asks for another.'
+        )
+
+    def test_a_browser_sign_in_that_times_out_says_an_account_may_exist(
+        self,
+    ):
+        with FakeCredentialDaemon(signin='manual', auth_timeout=0.2) as fake:
+            with RawClient(fake.socket_path) as client:
+                error = domain_error(login, client, prompt='create')
+        assert error.data_code == 'AUTH_TIMEOUT'
+        assert 'cannot tell whether an account was created' in str(error)
+        assert 'account_created' not in error.data
+
+    def test_a_refusal_before_the_url_says_nothing_new(self, client):
+        error = domain_error(
+            login, client, prompt='create', remote=True, callback_port=8400
+        )
+        assert 'account' not in str(error)
+        assert client.notifications == []
+
+    def test_without_prompt_nothing_is_added(self, fake, client):
+        fake.fail_after_sign_in('PROVIDER_UNAVAILABLE', 'sealing failed')
+        error = domain_error(login_by_identity, client)
+        assert str(error) == 'sealing failed'
+        assert 'account_created' not in error.data
+        error = domain_error(
+            login_by_identity,
+            client,
+            remote=True,
+            on_notification=self.paste('invalid-1'),
+        )
+        assert 'account' not in str(error)
+
+
 class TestMultiRole:
     def sign_in(self, client, roles):
         def pick(client, notification):

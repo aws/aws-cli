@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import base64
 import json
+from argparse import Namespace
 
 from botocore.utils import generate_login_cache_key
 
@@ -43,3 +44,17 @@ def login_token_path(cache_dir, session_arn=SESSION_ARN):
 
 def saved_token(cache_dir, session_arn=SESSION_ARN):
     return json.loads(login_token_path(cache_dir, session_arn).read_text())
+
+
+def run_login_command(
+    command,
+    region='us-west-2',
+    endpoint_url=None,
+    remote=False,
+    redirect_port=None,
+):
+    parsed_args = Namespace(remote=remote, redirect_port=redirect_port)
+    parsed_globals = Namespace(
+        region=region, endpoint_url=endpoint_url, verify_ssl=None
+    )
+    return command._run_main(parsed_args, parsed_globals)

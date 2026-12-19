@@ -16,6 +16,7 @@ from tests.unit.customizations.login.helpers import (
     LOGIN_MODULE,
     SESSION_ARN,
     make_access_token,
+    run_login_command,
 )
 
 
@@ -112,10 +113,8 @@ def run_login(make_session, cache_dir):
     ):
         token_loader = LoginCredentialsLoader(JSONFileCache(str(cache_dir)))
         command = command_class(make_session(profile), token_loader)
-        parsed_args = Namespace(remote=remote, redirect_port=redirect_port)
-        parsed_globals = Namespace(
-            region=region, endpoint_url=endpoint_url, verify_ssl=None
+        return run_login_command(
+            command, region, endpoint_url, remote, redirect_port
         )
-        return command._run_main(parsed_args, parsed_globals)
 
     return run

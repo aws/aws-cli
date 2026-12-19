@@ -69,7 +69,7 @@ def write_json(path, contents):
     return path
 
 
-def token_contents(region='us-west-2', **extra):
+def token_contents(region='us-west-2'):
     contents = {
         'startUrl': 'https://example.awsapps.com/start',
         'expiresAt': '2030-01-01T00:00:00Z',
@@ -77,7 +77,6 @@ def token_contents(region='us-west-2', **extra):
     }
     if region:
         contents['region'] = region
-    contents.update(extra)
     return contents
 
 

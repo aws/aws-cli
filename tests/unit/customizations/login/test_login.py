@@ -1,6 +1,5 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-from argparse import Namespace
 from unittest import mock
 
 import pytest
@@ -20,6 +19,7 @@ from tests.unit.customizations.login.helpers import (
     PROMPT_INPUT,
     REGION_PROMPT,
     SESSION_ARN,
+    run_login_command,
     saved_token,
 )
 
@@ -460,10 +460,7 @@ def test_login_defaults_to_cache_directory_and_config_file_from_environment(
     monkeypatch.setenv('AWS_LOGIN_CACHE_DIRECTORY', str(cache_dir))
     command = LoginCommand(make_session('mine'))
 
-    command._run_main(
-        Namespace(remote=False, redirect_port=None),
-        Namespace(region='us-west-2', endpoint_url=None, verify_ssl=None),
-    )
+    run_login_command(command)
 
     assert saved_token(cache_dir)['signInRegion'] == 'us-west-2'
     assert config_path.read_text() == (
@@ -501,10 +498,7 @@ def test_login_writes_profile_through_the_given_config_file_writer(
         config_file_writer=writer,
     )
 
-    command._run_main(
-        Namespace(remote=False, redirect_port=None),
-        Namespace(region='us-west-2', endpoint_url=None, verify_ssl=None),
-    )
+    run_login_command(command)
 
     writer.update_config.assert_called_once_with(
         {'__section__': 'profile mine', 'login_session': SESSION_ARN},

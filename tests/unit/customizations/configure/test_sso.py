@@ -2513,7 +2513,7 @@ class TestConfigureSSOWithVanityUrl:
         )
 
 
-def test_account_without_any_identifying_field_sorts_after_named_accounts():
+def test_account_without_any_identifying_field_gets_the_last_sorting_key():
     assert get_account_sorting_key({}) == (True, None)
 
 
@@ -2524,6 +2524,16 @@ class _RecordingConfigFileWriter(ConfigFileWriter):
     def update_config(self, new_values, config_filename):
         self.updates.append((dict(new_values), config_filename))
         super().update_config(new_values, config_filename)
+
+
+RESOLVED_START_URL = "https://ssoins-abc.portal.us-east-1.app.aws"
+
+
+@pytest.fixture
+def vanity_url_resolves(mock_resolve_start_url):
+    mock_resolve_start_url.side_effect = None
+    mock_resolve_start_url.return_value = (RESOLVED_START_URL, "us-east-1")
+    return mock_resolve_start_url
 
 
 class TestConfigureSSODefaults:
@@ -2618,7 +2628,7 @@ class TestConfigureSSOLegacyStartUrls:
         aws_config,
         stub_simple_single_item_sso_responses,
         mock_do_sso_login,
-        mock_resolve_start_url,
+        vanity_url_resolves,
         args,
         parsed_globals,
         legacy_inputs,
@@ -2629,21 +2639,13 @@ class TestConfigureSSOLegacyStartUrls:
         legacy_inputs.sso_region_prompt = None
         ptk_stubber.user_inputs = legacy_inputs
         stub_simple_single_item_sso_responses(account_id, role_name)
-        mock_resolve_start_url.side_effect = None
-        mock_resolve_start_url.return_value = (
-            "https://ssoins-abc.portal.us-east-1.app.aws",
-            "us-east-1",
-        )
 
         sso_cmd(args, parsed_globals)
 
         _, kwargs = mock_do_sso_login.call_args
         assert kwargs["start_url"] == "https://aws.mycompany.com"
         assert kwargs["sso_region"] == "us-east-1"
-        assert (
-            kwargs["resolved_start_url"]
-            == "https://ssoins-abc.portal.us-east-1.app.aws"
-        )
+        assert kwargs["resolved_start_url"] == RESOLVED_START_URL
         assert "sso_region = us-east-1" in aws_config.read_text().splitlines()
 
     def test_verify_ssl_setting_is_used_to_resolve_vanity_url(
@@ -2651,7 +2653,7 @@ class TestConfigureSSOLegacyStartUrls:
         sso_cmd,
         ptk_stubber,
         stub_simple_single_item_sso_responses,
-        mock_resolve_start_url,
+        vanity_url_resolves,
         args,
         legacy_inputs,
         account_id,
@@ -2661,15 +2663,10 @@ class TestConfigureSSOLegacyStartUrls:
         legacy_inputs.sso_region_prompt = None
         ptk_stubber.user_inputs = legacy_inputs
         stub_simple_single_item_sso_responses(account_id, role_name)
-        mock_resolve_start_url.side_effect = None
-        mock_resolve_start_url.return_value = (
-            "https://ssoins-abc.portal.us-east-1.app.aws",
-            "us-east-1",
-        )
 
         sso_cmd(args, argparse.Namespace(verify_ssl=False))
 
-        assert mock_resolve_start_url.call_args.kwargs["verify"] is False
+        assert vanity_url_resolves.call_args.kwargs["verify"] is False
 
 
 class TestConfigureSSOSessionStartUrls:
@@ -2703,22 +2700,15 @@ class TestConfigureSSOSessionStartUrls:
         sso_session_cmd,
         ptk_stubber,
         aws_config,
-        mock_resolve_start_url,
+        vanity_url_resolves,
         args,
         inputs,
     ):
         inputs.start_url_prompt.answer = "https://aws.mycompany.com"
         inputs.sso_region_prompt = None
         ptk_stubber.user_inputs = inputs
-        mock_resolve_start_url.side_effect = None
-        mock_resolve_start_url.return_value = (
-            "https://ssoins-abc.portal.us-east-1.app.aws",
-            "us-east-1",
-        )
 
         sso_session_cmd(args, argparse.Namespace(verify_ssl="/tmp/ca.pem"))
 
-        assert (
-            mock_resolve_start_url.call_args.kwargs["verify"] == "/tmp/ca.pem"
-        )
+        assert vanity_url_resolves.call_args.kwargs["verify"] == "/tmp/ca.pem"
         assert "sso_region = us-east-1" in aws_config.read_text().splitlines()

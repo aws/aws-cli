@@ -19,6 +19,7 @@ from awscli.customizations.login.utils import (
     SameDeviceLoginTokenFetcher,
     decode_id_token_payload,
 )
+from tests.unit.customizations.login.helpers import make_id_token
 
 ID_TOKEN = (
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhcm46YXdzOnN0czo6MDEyMzQ1'
@@ -355,9 +356,7 @@ def test_exchange_raises_when_response_has_no_token_output(
 
 
 def test_extract_login_session_requires_sub_claim():
-    id_token = (
-        'e30.' + base64.urlsafe_b64encode(b'{"aud": "x"}').decode() + '.sig'
-    )
+    id_token = make_id_token(aud='x')
 
     with pytest.raises(ValueError, match='missing sub'):
         BaseLoginTokenFetcher._extract_login_session_from_id_token(id_token)

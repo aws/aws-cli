@@ -10,10 +10,12 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import base64
 import itertools
 import os
 import select
 import socket
+import subprocess
 import threading
 import time
 import webbrowser
@@ -25,6 +27,7 @@ from botocore.session import Session
 
 from awscli.compat import BytesIO, StringIO
 from awscli.customizations.exceptions import ParamValidationError
+from awscli.customizations.sso import utils as sso_utils
 from awscli.customizations.sso.utils import (
     AuthCodeFetcher,
     OAuthCallbackHandler,
@@ -292,6 +295,105 @@ class TestOpenBrowserWithPatchedEnv(unittest.TestCase):
                 )
                 open_browser_with_original_ld_path('http://example.com')
         self.assertIsNone(captured_env.get('LD_LIBRARY_PATH'))
+
+    def _open_in_wsl(self, url, env, which_map=None, run_side_effect=None):
+        which_fn = (
+            (lambda name: which_map.get(name))
+            if which_map is not None
+            else (lambda _name: None)
+        )
+        with (
+            mock.patch('sys.platform', 'linux'),
+            mock.patch.dict('os.environ', env, clear=True),
+            mock.patch(
+                'awscli.customizations.sso.utils.shutil.which',
+                side_effect=which_fn,
+            ),
+            mock.patch(
+                'awscli.customizations.sso.utils.subprocess.run',
+                side_effect=run_side_effect,
+            ) as run_mock,
+            mock.patch('webbrowser.open_new_tab') as open_new_tab,
+        ):
+            open_browser_with_original_ld_path(url)
+        return run_mock, open_new_tab
+
+    def test_is_wsl_detection(self):
+        for plat, env, rel, expected in [
+            ('darwin', {'WSL_DISTRO_NAME': 'Ubuntu'}, '6.8.0-generic', False),
+            ('linux', {}, '6.8.0-generic', False),
+            ('linux', {}, '5.15.153.1-microsoft-standard-WSL2', True),
+            ('linux', {'WSL_INTEROP': '/run/WSL/1_interop'}, '6.8.0', True),
+        ]:
+            with (
+                mock.patch('sys.platform', plat),
+                mock.patch.dict('os.environ', env, clear=True),
+                mock.patch('platform.release', return_value=rel),
+            ):
+                self.assertIs(sso_utils._is_wsl(), expected)
+
+    def test_open_browser_in_wsl_paths_and_fallbacks(self):
+        url = (
+            'https://oidc.us-east-1.amazonaws.com/authorize'
+            "?response_type=code&client_id=abc&state=a'b"
+        )
+        # BROWSER or non-HTTP(S) bypasses WSL interop.
+        for test_url, env in [
+            (url, {'WSL_DISTRO_NAME': 'Ubuntu', 'BROWSER': '/bin/firefox'}),
+            ('file:///tmp/a.html', {'WSL_DISTRO_NAME': 'Ubuntu'}),
+        ]:
+            run_mock, tab = self._open_in_wsl(test_url, env)
+            run_mock.assert_not_called()
+            tab.assert_called_once_with(test_url)
+
+        # wslview restores original LD_LIBRARY_PATH.
+        captured_env = {}
+        run_mock, tab = self._open_in_wsl(
+            url,
+            {'LD_LIBRARY_PATH': '/bundled', 'WSL_DISTRO_NAME': 'Ubuntu'},
+            {'wslview': '/usr/bin/wslview'},
+            lambda *_a, **_k: captured_env.update(os.environ),
+        )
+        self.assertIsNone(captured_env.get('LD_LIBRARY_PATH'))
+        run_mock.assert_called_once_with(['/usr/bin/wslview', url], check=True)
+        tab.assert_not_called()
+
+        # Failing wslview falls back to encoded PowerShell Start-Process.
+        def fail_wslview(cmd, check=False):
+            if cmd[0] == '/usr/bin/wslview':
+                raise subprocess.CalledProcessError(1, cmd)
+
+        ps = '/mnt/c/Windows/System32/powershell.exe'
+        run_mock, tab = self._open_in_wsl(
+            url,
+            {'WSL_DISTRO_NAME': 'Ubuntu'},
+            {'wslview': '/usr/bin/wslview', 'powershell.exe': ps},
+            fail_wslview,
+        )
+        ps_cmd = run_mock.call_args_list[1][0][0]
+        self.assertEqual(
+            ps_cmd[:4],
+            [ps, '-NoProfile', '-NonInteractive', '-EncodedCommand'],
+        )
+        self.assertEqual(
+            base64.b64decode(ps_cmd[4]).decode('utf-16-le'),
+            f"Start-Process -FilePath '{url.replace(chr(39), chr(39) * 2)}'",
+        )
+        tab.assert_not_called()
+
+        # rundll32 fallback, then webbrowser.open_new_tab when no interop tool exists.
+        rundll = '/mnt/c/Windows/System32/rundll32.exe'
+        run_mock, tab = self._open_in_wsl(
+            url, {'WSL_DISTRO_NAME': 'Ubuntu'}, {'rundll32.exe': rundll}
+        )
+        run_mock.assert_called_once_with(
+            [rundll, 'url.dll,FileProtocolHandler', url], check=True
+        )
+        tab.assert_not_called()
+
+        run_mock, tab = self._open_in_wsl(url, {'WSL_DISTRO_NAME': 'Ubuntu'})
+        run_mock.assert_not_called()
+        tab.assert_called_once_with(url)
 
 
 class MockRequest:

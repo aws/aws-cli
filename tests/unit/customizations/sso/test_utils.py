@@ -186,6 +186,34 @@ class TestDoSSOLogin(unittest.TestCase):
             resolved_start_url=None,
         )
 
+    def test_do_sso_login_dualstack_endpoint_selection(self):
+        cases = [
+            (None, 'https://ssoins-abc.portal.us-west-2.app.aws', None, True),
+            (
+                None,
+                'https://aws.mycompany.com',
+                'https://ssoins-abc.portal.us-east-1.app.aws',
+                True,
+            ),
+            (False, 'https://ssoins-abc.portal.us-west-2.app.aws', None, None),
+            (None, 'https://d-abc123.awsapps.com/start', None, None),
+        ]
+        for cfg_val, start_url, resolved, expected in cases:
+            self.setUp()
+            self.session.get_config_variable.return_value = cfg_val
+            kwargs = {'resolved_start_url': resolved} if resolved else {}
+            do_sso_login(
+                session=self.session,
+                sso_region=self.region,
+                parsed_globals=mock.Mock(),
+                start_url=start_url,
+                token_cache=self.token_cache,
+                on_pending_authorization=self.on_pending_authorization_mock,
+                **kwargs,
+            )
+            config = self.session.create_client.call_args[1]['config']
+            self.assertIs(config.use_dualstack_endpoint, expected)
+
 
 class BaseHandlerTest(unittest.TestCase):
     def setUp(self):

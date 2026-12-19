@@ -450,7 +450,7 @@ class TestLoginCommand(BaseSSOTest):
         self.assertEqual(params.get('scopes'), self.registration_scopes)
 
     def test_login_sso_session_missing_config(self):
-        content = '[default]\n' 'sso_session=test\n' '[sso-session test]\n'
+        content = '[default]\nsso_session=test\n[sso-session test]\n'
         self.set_config_file_content(content=content)
         _, stderr, _ = self.run_cmd('sso login', expected_rc=253)
         self.assertIn(
@@ -458,7 +458,7 @@ class TestLoginCommand(BaseSSOTest):
         )
 
     def test_login_sso_session_missing(self):
-        content = '[default]\n' 'sso_session=test\n'
+        content = '[default]\nsso_session=test\n'
         self.set_config_file_content(content=content)
         _, stderr, _ = self.run_cmd('sso login', expected_rc=253)
         self.assertIn('sso-session does not exist: "test"', stderr)
@@ -661,6 +661,11 @@ class TestLoginWithVanityUrlLegacy(BaseSSOTest):
         self.assertEqual(device_auth_call[0].name, 'StartDeviceAuthorization')
         self.assertEqual(device_auth_call[1]['startUrl'], self.resolved_url)
 
+    def test_legacy_resolved_dualstack_url_uses_dualstack_oidc_endpoint(self):
+        self.add_oidc_device_responses(self.access_token)
+        self.run_cmd('sso login')
+        self.assertIn('oidc.us-east-1.api.aws', self.last_request_dict['url'])
+
 
 class TestLoginWithDirectUrl(BaseSSOTest):
     def setUp(self):
@@ -698,3 +703,60 @@ class TestLoginWithDirectUrl(BaseSSOTest):
             self.run_cmd('sso login')
         user_agent = self.last_request_dict['headers']['User-Agent']
         self.assertNotIn('AM', user_agent.split('m/')[-1])
+
+    def _run_device_login_and_get_url(self):
+        self.add_oidc_device_responses(self.access_token)
+        self.run_cmd('sso login --use-device-code')
+        return self.last_request_dict['url']
+
+    def test_direct_dualstack_url_uses_dualstack_oidc_for_pkce_and_device(
+        self,
+    ):
+        self.add_oidc_auth_code_responses(self.access_token)
+        self.run_cmd('sso login')
+        self.assertIn('oidc.us-west-2.api.aws', self.last_request_dict['url'])
+        _, kwargs = self.open_browser_mock.return_value.call_args
+        self.assertTrue(
+            kwargs['verificationUri'].startswith(
+                'https://oidc.us-west-2.api.aws/authorize?'
+            )
+        )
+        self.tearDown()
+        self.setUp()
+        self.assertIn(
+            'oidc.us-west-2.api.aws', self._run_device_login_and_get_url()
+        )
+
+    def test_explicit_use_dualstack_false_overrides_app_aws_url(self):
+        content = self.get_sso_session_config('direct-session').replace(
+            '[default]\n', '[default]\nuse_dualstack_endpoint=false\n'
+        )
+        self.set_config_file_content(content)
+        self.assertIn(
+            'oidc.us-west-2.amazonaws.com',
+            self._run_device_login_and_get_url(),
+        )
+
+    def test_explicit_endpoint_url_takes_precedence_over_dualstack(self):
+        self.environ['AWS_ENDPOINT_URL_SSO_OIDC'] = (
+            'https://custom-oidc.example.com'
+        )
+        self.assertTrue(
+            self._run_device_login_and_get_url().startswith(
+                'https://custom-oidc.example.com'
+            )
+        )
+
+    def test_legacy_awsapps_url_uses_standard_oidc_endpoint(self):
+        self.start_url = 'https://d-abc123.awsapps.com/start'
+        self.resolve_patch.stop()
+        self.resolve_patch = mock.patch(
+            'awscli.customizations.sso.login.resolve_start_url',
+            return_value=(self.start_url, 'us-west-2'),
+        )
+        self.resolve_patch.start()
+        self.set_config_file_content(self.get_legacy_config())
+        self.assertIn(
+            'oidc.us-west-2.amazonaws.com',
+            self._run_device_login_and_get_url(),
+        )

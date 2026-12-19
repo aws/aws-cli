@@ -250,17 +250,24 @@ def test_login_updates_sso_region_of_the_named_legacy_profile(
     )
 
 
-def test_login_without_profile_writes_region_to_a_new_profile_default(
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason='aws sso login writes sso_region to a new [profile default] that '
+    'hides [default]; see https://github.com/aws/aws-cli/issues/11195',
+)
+def test_login_without_profile_updates_sso_region_in_default(
     make_command, config_file, resolve_to
 ):
     resolve_to('eu-west-1')
     command = make_command(LEGACY_CONFIG)
     run(command)
-    # Pins today's behavior: the region goes to a new [profile default],
-    # which botocore then reads in place of [default]
-    assert config_file.read_text() == (
-        LEGACY_CONFIG + '[profile default]\nsso_region = eu-west-1\n'
-    )
+    assert '[profile default]' not in config_file.read_text()
+    session = Session()
+    session.set_config_variable('config_file', str(config_file))
+    config = session.get_scoped_config()
+    assert config['sso_region'] == 'eu-west-1'
+    assert config['sso_start_url'] == START_URL
 
 
 def test_login_updates_sso_region_of_the_sso_session_section(

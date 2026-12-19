@@ -728,6 +728,121 @@ class TestNamesWithABracket:
         sso_login.assert_called_once()
         assert bootstraps(fake) == []
 
+    @pytest.mark.fake_only
+    @skip_if_header_ends_at_first_bracket
+    @pytest.mark.parametrize(
+        'profile, signs_in',
+        [
+            pytest.param('admin', False, id='--profile'),
+            pytest.param(None, True, id='typed'),
+        ],
+    )
+    def test_a_profile_with_a_daemon_setting_is_refused(
+        self, fake, aws_dir, browser, profile, signs_in
+    ):
+        # With files as before, nothing asks about admin's login.admin.
+        write_config(aws_dir, ADMIN_ON_LOGIN)
+        before = read_config(aws_dir)
+        file_login = mock.Mock(return_value={'accessToken': 'token'})
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(
+                fake,
+                answers={'SSO session name': 'a]b'},
+                profile=profile,
+                sso_login=file_login,
+            )
+        assert str(e.value) == ADMIN_DAEMON_SETTING_REFUSAL
+        assert file_login.called is signs_in
+        assert read_config(aws_dir) == before
+
+    @pytest.mark.fake_only
+    @skip_if_header_ends_at_first_bracket
+    def test_the_refusal_names_the_credentials_file(
+        self, fake, aws_dir, browser
+    ):
+        write_config(aws_dir, '[profile admin]\nregion = us-east-1\n')
+        (aws_dir / 'credentials').write_text(
+            '[admin]\ncredential_daemon = login.admin\n'
+        )
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(
+                fake, answers={'SSO session name': 'a]b'}, profile='admin'
+            )
+        path = os.environ['AWS_SHARED_CREDENTIALS_FILE']
+        assert str(e.value) == ADMIN_DAEMON_SETTING_REFUSAL.replace(
+            '(login.admin)',
+            f'(login.admin) (set by credential_daemon in {path} [admin])',
+        )
+
+    @pytest.mark.fake_only
+    @skip_if_header_ends_at_first_bracket
+    @pytest.mark.parametrize('value', ['a b', ''])
+    def test_an_invalid_daemon_setting_gets_the_botocore_error(
+        self, fake, aws_dir, browser, value
+    ):
+        write_config(
+            aws_dir, f'[profile admin]\ncredential_daemon = {value}\n'
+        )
+        before = read_config(aws_dir)
+        file_login = mock.Mock(return_value={'accessToken': 'token'})
+        with pytest.raises(ConfigurationError, match='is not valid'):
+            configure_sso(
+                fake,
+                answers={'SSO session name': 'a]b'},
+                profile='admin',
+                sso_login=file_login,
+            )
+        file_login.assert_not_called()
+        assert read_config(aws_dir) == before
+
+    @pytest.mark.fake_only
+    @skip_if_header_ends_at_first_bracket
+    @pytest.mark.parametrize('role_less', ['', 'sso_session = other\n'])
+    def test_a_daemon_setting_next_to_role_arn_gets_the_botocore_error(
+        self, fake, aws_dir, browser, role_less
+    ):
+        # Tools skip a role-less SSO profile's checks, but not with the pair.
+        write_config(
+            aws_dir,
+            ADMIN_ON_LOGIN,
+            role_less,
+            'role_arn = arn:aws:iam::111122223333:role/R\n',
+        )
+        before = read_config(aws_dir)
+        file_login = mock.Mock(return_value={'accessToken': 'token'})
+        with pytest.raises(ConfigurationError, match='both credential_daemon'):
+            configure_sso(
+                fake,
+                answers={'SSO session name': 'a]b'},
+                profile='admin',
+                sso_login=file_login,
+            )
+        file_login.assert_not_called()
+        assert read_config(aws_dir) == before
+
+    @pytest.mark.fake_only
+    @skip_if_header_ends_at_first_bracket
+    def test_a_role_less_profile_is_refused_too(self, fake, aws_dir, browser):
+        # Tools skip credential_daemon now, but not once the pair is written.
+        write_config(aws_dir, ADMIN_ON_LOGIN, 'sso_session = other\n', ACME)
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(
+                fake, answers={'SSO session name': 'a]b'}, profile='admin'
+            )
+        assert str(e.value) == ADMIN_DAEMON_SETTING_REFUSAL
+
+    @pytest.mark.fake_only
+    @skip_if_header_ends_at_first_bracket
+    def test_a_profile_without_a_daemon_setting_is_written(
+        self, fake, aws_dir, browser
+    ):
+        write_config(aws_dir, '[profile admin]\nregion = us-east-1\n')
+        _, rc, _, _, _ = configure_sso(
+            fake, answers={'SSO session name': 'a]b'}, profile='admin'
+        )
+        assert rc == 0
+        assert 'sso_account_id = 111111111111' in read_config(aws_dir)
+
     @skip_if_header_ends_at_first_bracket
     def test_a_new_profile_named_with_a_bracket_gets_the_daemon_setting(
         self, fake, aws_dir, browser
@@ -810,11 +925,18 @@ REMOVE_ADMIN_DAEMON_SETTING_QUESTION = (
     "(login.admin). Remove credential_daemon so 'admin' uses this SSO "
     'sign-in? (y/n): '
 )
-KEPT_ADMIN_DAEMON_SETTING_WARNING = (
-    "warning: Profile 'admin' still gets its credentials from the "
-    'credential daemon (login.admin), not from this SSO sign-in. To use the '
-    "SSO sign-in, remove credential_daemon from profile 'admin', or run "
-    'this command again and choose to remove it.\n'
+KEPT_ADMIN_DAEMON_SETTING_REFUSAL = (
+    "Profile 'admin' still gets its credentials from the credential daemon "
+    "(login.admin), so aws configure sso didn't add this SSO sign-in to it. "
+    'No profile was changed. To use the SSO sign-in, run this command again '
+    'and choose to remove credential_daemon, or use another profile name.'
+)
+ADMIN_DAEMON_SETTING_REFUSAL = (
+    "Profile 'admin' gets its credentials from the credential daemon "
+    "(login.admin), so aws configure sso didn't add this SSO sign-in to it. "
+    "No profile was changed. To use the SSO sign-in, remove credential_daemon "
+    "from profile 'admin' and run this command again, or use another profile "
+    'name.'
 )
 REMOVED_ADMIN_DAEMON_SETTING = (
     "Removed credential_daemon from profile 'admin'; it now uses the SSO "
@@ -882,38 +1004,74 @@ class TestNotAskedReplace:
         assert capsys.readouterr().out.count(REMOVED_ADMIN_DAEMON_SETTING) == 1
 
     @pytest.mark.parametrize('how', ['stopped', 'port'])
-    def test_with_profile_a_no_keeps_it(
-        self, fake, aws_dir, browser, capsys, how
+    def test_with_profile_a_no_is_refused_before_the_browser(
+        self, fake, aws_dir, browser, how
     ):
+        # The SSO pair next to login.admin would make admin fail.
+        fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
         write_config(aws_dir, ADMIN_ON_LOGIN, ACME)
-        ask, rc, writer, _, asked_before = self.run(
-            fake, capsys, False, how, 'admin'
-        )
-        assert rc == 0
+        before = read_config(aws_dir)
+        args = ('--redirect-port', '80') if how == 'port' else ()
+        client = stopped_client() if how == 'stopped' else None
+        ask = mock.Mock(return_value=False)
+        file_login = mock.Mock(return_value={'accessToken': 'token'})
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(
+                fake,
+                ask=ask,
+                profile='admin',
+                args=args,
+                client=client,
+                sso_login=file_login,
+            )
+        assert str(e.value) == KEPT_ADMIN_DAEMON_SETTING_REFUSAL
         ask.assert_called_once_with(REMOVE_ADMIN_DAEMON_SETTING_QUESTION)
-        assert asked_before == 1
-        assert 'credential_daemon' not in profile_write(writer)[0]
-        config = read_config(aws_dir)
-        assert config.count('credential_daemon = login.admin') == 1
-        assert 'sso_session = acme' in config
+        file_login.assert_not_called()
+        assert read_config(aws_dir) == before
         assert fake.credential('login.admin').status == ACTIVE
-        captured = capsys.readouterr()
-        assert 'Removed credential_daemon' not in captured.out
-        assert KEPT_ADMIN_DAEMON_SETTING_WARNING in captured.err
 
-    @pytest.mark.parametrize('answer', [True, False])
+    def test_a_no_names_the_credentials_file(self, fake, aws_dir, browser):
+        write_config(aws_dir, '[profile admin]\nregion = us-east-1\n', ACME)
+        (aws_dir / 'credentials').write_text(
+            '[admin]\ncredential_daemon = login.admin\n'
+        )
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(
+                fake, answer=False, profile='admin', client=stopped_client()
+            )
+        path = os.environ['AWS_SHARED_CREDENTIALS_FILE']
+        assert str(e.value) == KEPT_ADMIN_DAEMON_SETTING_REFUSAL.replace(
+            '(login.admin)',
+            f'(login.admin) (set by credential_daemon in {path} [admin])',
+        )
+
     def test_a_typed_profile_is_asked_once_it_is_named(
-        self, fake, aws_dir, browser, capsys, answer
+        self, fake, aws_dir, browser, capsys
     ):
         write_config(aws_dir, ADMIN_ON_LOGIN, ACME)
         ask, rc, _, _, asked_before = self.run(
-            fake, capsys, answer, 'stopped', None
+            fake, capsys, True, 'stopped', None
         )
         assert rc == 0
         assert asked_before == 0
         ask.assert_called_once_with(REMOVE_ADMIN_DAEMON_SETTING_QUESTION)
-        config = read_config(aws_dir)
-        assert ('credential_daemon = login.admin' in config) is not answer
+        assert 'credential_daemon' not in read_config(aws_dir)
+
+    def test_a_no_for_a_typed_profile_writes_nothing(
+        self, fake, aws_dir, browser
+    ):
+        write_config(aws_dir, ADMIN_ON_LOGIN, ACME)
+        before = read_config(aws_dir)
+        ask = mock.Mock(return_value=False)
+        file_login = mock.Mock(return_value={'accessToken': 'token'})
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(
+                fake, ask=ask, client=stopped_client(), sso_login=file_login
+            )
+        assert str(e.value) == KEPT_ADMIN_DAEMON_SETTING_REFUSAL
+        ask.assert_called_once_with(REMOVE_ADMIN_DAEMON_SETTING_QUESTION)
+        file_login.assert_called_once()
+        assert read_config(aws_dir) == before
 
     def test_with_profile_on_another_session_is_asked_before_the_browser(
         self, fake, aws_dir, browser, capsys
@@ -1040,23 +1198,28 @@ class TestForcedFilesReplace:
 
     @pytest.mark.fake_only
     @pytest.mark.parametrize('case', list(FORCED_FILES_NOTES))
-    @pytest.mark.parametrize('profile', ['admin', None])
-    def test_a_no_keeps_it(
-        self, fake, aws_dir, browser, capsys, case, profile
+    @pytest.mark.parametrize(
+        'profile, signs_in',
+        [
+            pytest.param('admin', False, id='--profile'),
+            pytest.param(None, True, id='typed'),
+        ],
+    )
+    def test_a_no_is_refused(
+        self, fake, aws_dir, browser, case, profile, signs_in
     ):
         self.write(fake, aws_dir, case)
-        ask, rc, writer, _ = self.run(fake, capsys, False, profile)
-        assert rc == 0
+        before = read_config(aws_dir)
+        ask = mock.Mock(return_value=False)
+        file_login = mock.Mock(return_value={'accessToken': 'token'})
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(fake, ask=ask, profile=profile, sso_login=file_login)
+        assert str(e.value) == KEPT_ADMIN_DAEMON_SETTING_REFUSAL
         ask.assert_called_once_with(REMOVE_ADMIN_DAEMON_SETTING_QUESTION)
-        assert 'credential_daemon' not in profile_write(writer)[0]
-        assert (
-            read_config(aws_dir).count('credential_daemon = login.admin') == 1
-        )
+        assert file_login.called is signs_in
+        assert read_config(aws_dir) == before
         assert fake.credential('login.admin').status == ACTIVE
         assert [m for m, _ in fake.calls if m == 'credential/logout'] == []
-        captured = capsys.readouterr()
-        assert 'Removed credential_daemon' not in captured.out
-        assert KEPT_ADMIN_DAEMON_SETTING_WARNING in captured.err
 
     @pytest.mark.parametrize('case', list(FORCED_FILES_NOTES))
     @pytest.mark.parametrize('profile', ['admin', None])

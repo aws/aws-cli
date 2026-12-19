@@ -12,6 +12,9 @@ from awscli.customizations.configure.credential_daemon_keys import TypedKeys
 from awscli.customizations.configure.credential_daemon_mfa import (
     CredentialDaemonMFALogin,
 )
+from awscli.customizations.configure.credential_daemon_sso import (
+    credential_daemon_with_pair,
+)
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.credential_daemon.keys import (
     actions,
@@ -221,6 +224,11 @@ if HEADER_TO_LAST_BRACKET:
     DIVERGES[
         ('sso_flow_own_write', 'sso-session-bracket-decoy-first', 'acme')
     ] = _WRITER_FIRST_BRACKET
+    # The pair is written by upstream's writer, as the files sign-in does.
+    for _shape in ('bracket-in-name', 'sso-member-name-with-bracket'):
+        DIVERGES[('sso_files_refusal', _shape, 'dev]x')] = (
+            _WRITER_FIRST_BRACKET
+        )
     DIVERGES[
         ('sso_flow_own_write', 'sso-session-bracket-decoy-first', 'acme]x')
     ] = _WRITER_FIRST_BRACKET
@@ -1039,6 +1047,39 @@ def test_daemon_setting_names_the_credential_botocore_asks_for(edge):
                 name,
                 ours,
                 _botocore_daemon_setting(resolved, edge, name),
+            )
+
+
+SSO_PAIR = {'sso_account_id': '111111111111', 'sso_role_name': 'Files'}
+
+
+def _botocore_with_pair(edge, name, ours):
+    resolved = botocore_resolves(edge.session(profile=name))
+    if isinstance(ours, Failed) and ours.kind != 'InvalidConfigError':
+        return _resolved_failure(resolved)
+    return _botocore_daemon_setting(resolved, edge, name)
+
+
+@edge_params(cases_with(PROFILE))
+def test_sso_files_refusal_names_what_botocore_asks_for_with_the_pair(edge):
+    # aws configure sso refuses with files when the pair would go next to
+    # the credential_daemon botocore then asks for.
+    _skip_unreadable(edge, _files_unreadable(edge))
+    with parity(edge.case, 'sso_files_refusal') as p:
+        for name in _profile_names(edge.case):
+            edge.reset()
+            ours = outcome(
+                lambda: credential_daemon_with_pair(edge.session(), name)
+            )
+            flow = SSOStorageFlow(
+                edge.session(), storage=object(), sign_in=object()
+            )
+            flow._write(ConfigSection(KINDS[PROFILE], name), SSO_PAIR)
+            p.check(
+                'sso_files_refusal',
+                name,
+                ours,
+                outcome(lambda: _botocore_with_pair(edge, name, ours)),
             )
 
 

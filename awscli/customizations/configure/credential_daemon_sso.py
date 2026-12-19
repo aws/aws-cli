@@ -6,7 +6,10 @@ import sys
 from collections import namedtuple
 from urllib.parse import urlparse
 
-from botocore.credential_daemon.config import CREDENTIAL_DAEMON_KEY
+from botocore.credential_daemon.config import (
+    CREDENTIAL_DAEMON_KEY,
+    get_credential_daemon_name,
+)
 from botocore.credential_daemon.text import (
     end_sentence,
     strip_control_characters,
@@ -15,15 +18,18 @@ from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonProtocolError,
     CredentialDaemonReauthRequiredError,
+    InvalidConfigError,
 )
 
 from awscli.customizations.credential_daemon.messages import (
     CREDENTIAL_DAEMON,
     daemon_down_is_configuration_error,
 )
+from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.profiles import (
     ACCOUNT_ID_FORM,
     ROLE_NAME_FORM,
+    credentials_file_origin,
     is_role_pair,
     profile_config,
     refuse_shadowed_write,
@@ -109,6 +115,7 @@ class CredentialDaemonConfigureSSO:
                 profile_name,
                 preview.target.session_profiles.signer_replaces,
             )
+            self._refuse_kept_daemon_setting(preview, profile_name)
         # A write the credentials file would override is refused now.
         self._flow.plan(choice)
         if profile_name is not None:
@@ -117,6 +124,39 @@ class CredentialDaemonConfigureSSO:
                 self._session, profile_name, _profile_keys(choice)
             )
         return choice
+
+    def _refuse_kept_daemon_setting(self, choice, profile):
+        # A no keeps the setting, and the SSO pair can't go next to it.
+        if self._flow.keeps_daemon_setting(profile):
+            raise ConfigurationError(
+                lines.daemon_setting_refusal(
+                    profile,
+                    choice.target.session_profiles.signer_replaces,
+                    asked=True,
+                    origin=credentials_file_origin(self._session, profile),
+                )
+            )
+
+    def refuse_daemon_setting(self, choice, profile_name):
+        """With no ``choice`` (files, as before), refuse to write SSO to a
+        profile with a credential_daemon."""
+        if choice is not None:
+            return
+        try:
+            name = credential_daemon_with_pair(self._session, profile_name)
+        except InvalidConfigError as e:
+            raise ConfigurationError(str(e)) from e
+        if name is not None:
+            raise ConfigurationError(
+                lines.daemon_setting_refusal(
+                    profile_name,
+                    name,
+                    asked=False,
+                    origin=credentials_file_origin(
+                        self._session, profile_name
+                    ),
+                )
+            )
 
     def uses_daemon(self, choice):
         """Whether ``choice`` signs in through the credential daemon."""
@@ -219,6 +259,7 @@ class CredentialDaemonConfigureSSO:
             choice.target.session_profiles.signer_replaces,
             before_sign_in=False,
         )
+        self._refuse_kept_daemon_setting(choice, name)
         # Added first, in the files order, unless a planner moves one last;
         # the plan's values go over them.
         own = SSOWrites()
@@ -507,6 +548,18 @@ _PROBLEMS = {
 }
 
 
+def credential_daemon_with_pair(session, profile_name):
+    """The credential_daemon tools use for ``profile_name`` once the SSO
+    pair is written, or None; botocore's error if they refuse it."""
+    config = dict(profile_config(session, profile_name))
+    config['sso_account_id'], config['sso_role_name'] = _STAND_IN_PAIR
+    return get_credential_daemon_name(profile_name, config)
+
+
+# Any valid pair: only whether the profile has one matters.
+_STAND_IN_PAIR = ('000000000000', 'not-picked-yet')
+
+
 def _as_written(session, profile_name, registration_args):
     """The keys that decide whether the sign-in replaces the profile's
     credential_daemon, with a stand-in account and role if none yet."""
@@ -521,7 +574,7 @@ def _as_written(session, profile_name, registration_args):
     current = profile_config(session, profile_name)
     pair = (current.get('sso_account_id'), current.get('sso_role_name'))
     if not is_role_pair(pair):
-        pair = ('000000000000', 'not-picked-yet')
+        pair = _STAND_IN_PAIR
     values['sso_account_id'], values['sso_role_name'] = pair
     return values
 

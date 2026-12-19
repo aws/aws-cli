@@ -2513,7 +2513,7 @@ class TestConfigureSSOWithVanityUrl:
         )
 
 
-def test_account_without_any_identifying_field_gets_the_last_sorting_key():
+def test_account_without_any_identifying_field_sorting_key():
     assert get_account_sorting_key({}) == (True, None)
 
 

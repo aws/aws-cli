@@ -103,18 +103,9 @@ def home_region_token(fetch_token):
 
 @pytest.fixture
 def run_login(make_session, cache_dir):
-    def run(
-        profile='mine',
-        region='us-west-2',
-        endpoint_url=None,
-        remote=False,
-        redirect_port=None,
-        command_class=LoginCommand,
-    ):
+    def run(profile='mine', command_class=LoginCommand, **kwargs):
         token_loader = LoginCredentialsLoader(JSONFileCache(str(cache_dir)))
         command = command_class(make_session(profile), token_loader)
-        return run_login_command(
-            command, region, endpoint_url, remote, redirect_port
-        )
+        return run_login_command(command, **kwargs)
 
     return run

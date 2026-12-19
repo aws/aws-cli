@@ -618,6 +618,63 @@ class TestCPCommand:
         assert len(server.requests) == 1, format_requests(server)
         assert_list_objects_v2(server.requests[0], Bucket="bucket")
 
+    async def test_recursive_download_exclude_under_prefix_with_brackets(
+        self, aws_cli, tmp_path
+    ):
+        """cp --recursive --exclude skips matching keys under a prefix with brackets."""
+        async with mock_server(on_headers_received=handle_expect_header) as (
+            server,
+            proxy,
+        ):
+            setup_responses(
+                server,
+                [
+                    xml_response(
+                        list_objects_xml(
+                            contents=[
+                                {
+                                    "Key": "reports [2024]/draft.tmp",
+                                    "Size": 3,
+                                    "LastModified": "2023-01-01T00:00:00.000Z",
+                                },
+                                {
+                                    "Key": "reports [2024]/summary.pdf",
+                                    "Size": 3,
+                                    "LastModified": "2023-01-01T00:00:00.000Z",
+                                },
+                            ],
+                        )
+                    ),
+                    get_object_response(b"foo"),
+                ],
+            )
+            stdout, stderr, rc = await run_cli(
+                aws_cli,
+                [
+                    "s3",
+                    "cp",
+                    "s3://bucket/reports [2024]/",
+                    str(tmp_path),
+                    "--recursive",
+                    "--exclude",
+                    "*.tmp",
+                ],
+                cli_env(proxy),
+            )
+
+        assert rc == 0, stderr.decode()
+        assert len(server.requests) == 2, format_requests(server)
+        assert_list_objects_v2(
+            server.requests[0], Bucket="bucket", Prefix="reports [2024]/"
+        )
+        assert_get_object(
+            server.requests[1],
+            Bucket="bucket",
+            Key="reports%20%5B2024%5D/summary.pdf",
+        )
+        assert not (tmp_path / "draft.tmp").exists()
+        assert (tmp_path / "summary.pdf").read_bytes() == b"foo"
+
     async def test_no_overwrite_flag_when_object_not_exists_on_target(
         self, aws_cli, tmp_path
     ):

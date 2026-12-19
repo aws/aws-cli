@@ -951,3 +951,31 @@ def test_build_zip_appends_runtime_symlink_hint(tmp_path, capsys):
     err = capsys.readouterr().err
     assert 'Reinstall with pip.' in err
     assert 'npm' not in err
+
+
+def _prebuilt(tmp_path, names):
+    path = tmp_path / 'app.zip'
+    with zipfile.ZipFile(path, 'w') as zf:
+        for name in names:
+            zf.writestr(name, '')
+    return bundle.PrebuiltPackage.open(str(path))
+
+
+def test_prebuilt_package_lists_files_and_parent_dirs(tmp_path):
+    package = _prebuilt(tmp_path, ['./index.js', 'src/app/main.py', 'empty/'])
+
+    assert package.isfile('index.js')
+    assert package.isfile('src/app/main.py')
+    assert not package.isfile('src')
+    assert package.isdir('src')
+    assert package.isdir('src/app')
+    assert package.isdir('empty')
+    assert package.size == os.path.getsize(package.path)
+
+
+def test_prebuilt_package_rejects_non_zip_file(tmp_path):
+    path = tmp_path / 'app.zip'
+    path.write_text('not a zip')
+
+    with pytest.raises(InvalidSourceError, match='not a .zip file'):
+        bundle.PrebuiltPackage.open(str(path))

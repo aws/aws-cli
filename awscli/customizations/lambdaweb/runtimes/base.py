@@ -77,6 +77,8 @@ class Runtime:
     # explicit ``--entry-point`` replaces an inherited value instead of
     # conflicting with it.
     entry_point_uses_env = False
+    # Files at the project root that identify this runtime's application.
+    marker_files = ()
     exclude_patterns = ()
     docs = None
     # Appended to the bundler's skipped-symlink warning; says how this
@@ -95,7 +97,15 @@ class Runtime:
 
     def detect(self, source_dir):
         """Return True when ``source_dir`` looks like this runtime's app."""
-        raise NotImplementedError
+        return any(
+            os.path.isfile(os.path.join(source_dir, name))
+            for name in self.marker_files
+        )
+
+    def detect_package(self, package):
+        """Return True when a prebuilt package looks like this runtime's
+        app."""
+        return any(package.isfile(name) for name in self.marker_files)
 
     def resolve_entry(self, source_dir, explicit=None):
         """Return the :class:`EntrySelection` for the source tree."""
@@ -103,6 +113,19 @@ class Runtime:
 
     def customer_entry(self, value, source_dir):
         """Return the selection for a customer-set ``entry_env_var`` value."""
+        raise NotImplementedError
+
+    def resolve_package_entry(self, package, explicit=None):
+        """Return the :class:`EntrySelection` for a prebuilt package.
+
+        The package is uploaded as built, so the selection never adds a
+        wrapper; a non-default entry is applied through ``entry_env_var``.
+        """
+        raise NotImplementedError
+
+    def customer_package_entry(self, value, package):
+        """Return the selection for a customer-set ``entry_env_var`` value
+        in a prebuilt package."""
         raise NotImplementedError
 
     def inspect_dependencies(self, source_dir, runtime_id):

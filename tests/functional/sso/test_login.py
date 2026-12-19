@@ -463,6 +463,23 @@ class TestLoginCommand(BaseSSOTest):
         _, stderr, _ = self.run_cmd('sso login', expected_rc=253)
         self.assertIn('sso-session does not exist: "test"', stderr)
 
+    def test_login_sso_session_nested_value(self):
+        # An indented line under "sso_session =" is parsed as a dict.
+        content = (
+            '[default]\n'
+            'sso_session =\n'
+            '  sso_region = us-east-1\n'
+            '[sso-session test]\n'
+            'sso_region = us-east-1\n'
+        )
+        self.set_config_file_content(content=content)
+        _, stderr, _ = self.run_cmd('sso login', expected_rc=253)
+        self.assertIn(
+            'The sso_session in profile "default" must be the name of an '
+            'sso-session section, not a nested value.',
+            stderr,
+        )
+
     def test_login_auth_sso_no_authorization_code_throws_error(self):
         self.fetcher_mock.return_value.get_auth_code_and_state.return_value = (
             None,

@@ -50,6 +50,7 @@ from awscli.customizations.sso.resolve import (
 from awscli.customizations.sso.utils import (
     LOGIN_ARGS,
     BaseSSOCommand,
+    InvalidSSOConfigError,
     PrintOnlyHandler,
     do_sso_login,
     validate_redirect_port,
@@ -203,9 +204,16 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
 
     def _set_sso_session_if_configured_in_profile(self):
         if 'sso_session' in self._profile_config:
-            self._sso_session_prompter.sso_session = self._profile_config[
-                'sso_session'
-            ]
+            sso_session = self._profile_config['sso_session']
+            if isinstance(sso_session, dict):
+                # An indented line under "sso_session =" is parsed as a
+                # nested section, e.g. {'sso_region': 'us-east-1'}.
+                profile = self._original_profile_name or 'default'
+                raise InvalidSSOConfigError(
+                    f'The sso_session in profile "{profile}" must be the '
+                    'name of an sso-session section, not a nested value.'
+                )
+            self._sso_session_prompter.sso_session = sso_session
 
     def _handle_single_account(self, accounts):
         sso_account_id = accounts[0]['accountId']

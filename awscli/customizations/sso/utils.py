@@ -555,6 +555,14 @@ class BaseSSOCommand(BasicCommand):
         scoped_config = self._session.get_scoped_config()
         if sso_session is None:
             sso_session = scoped_config.get('sso_session')
+            if isinstance(sso_session, dict):
+                # An indented line under "sso_session =" is parsed as a
+                # nested section, e.g. {'sso_region': 'us-east-1'}.
+                profile = self._session.profile or 'default'
+                raise InvalidSSOConfigError(
+                    f'The sso_session in profile "{profile}" must be the '
+                    'name of an sso-session section, not a nested value.'
+                )
         if sso_session:
             return self._get_sso_session_config(sso_session)
         else:

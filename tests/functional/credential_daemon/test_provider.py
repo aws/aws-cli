@@ -48,6 +48,7 @@ from botocore.exceptions import (
     CredentialDaemonProviderUnavailableError,
     CredentialDaemonReauthRequiredError,
     CredentialDaemonRequestRejectedError,
+    CredentialDaemonRoleSelectionUnsupportedError,
     CredentialDaemonTimeoutError,
     CredentialDaemonUnsupportedMaterialError,
     CredentialDaemonUnsupportedPlatformError,
@@ -90,6 +91,7 @@ from tests.utils.credential_daemon import (
     UNRECOGNIZED_KEY_PREFIX,
     FakeCredentialDaemon,
 )
+from tests.utils.credential_daemon.real import real_target
 from tests.utils.credential_daemon.timeouts import SCRIPTED_CALL_TIMEOUT
 
 DEV_PROFILE = '''
@@ -102,11 +104,14 @@ DEV_PROFILE = '''
 ONE_HOUR = pytest.mark.parametrize(
     'fake', [{'credential_lifetime': 3600}], indirect=True
 )
-SSO_PAIR_XFAIL = pytest.mark.xfail(
-    strict=True,
-    raises=CredentialDaemonRequestRejectedError,
-    reason='The CLI sends the SSO pair to a non-SSO credential; the fix is '
-    'a follow-up PR',
+# For profile 'admin' in the SSO_CONFIGs below, whose credential 'acme'
+# isn't an SSO one.
+PAIR_REFUSED = (
+    "Profile 'admin' sets sso_account_id and sso_role_name, but "
+    "credential_daemon = acme isn't an SSO session. Remove every setting "
+    'that starts with sso_ from the profile, or point credential_daemon at '
+    'an SSO session. The credential daemon said: account_id and role_name '
+    'apply only to an aws-idc-sso credential (ROLE_SELECTION_UNSUPPORTED)'
 )
 
 
@@ -250,11 +255,6 @@ class TestPrecedence:
             'aws_access_key_id = AKIDEXAMPLE\naws_secret_access_key = s\n',
             'credential_process = /bin/false\n',
             'login_session = arn:aws:sts::123456789012:assumed-role/A/a\n',
-            pytest.param(
-                'sso_session = acme\nsso_account_id = 111111111111\n'
-                'sso_role_name = Admin\n',
-                marks=SSO_PAIR_XFAIL,
-            ),
         ],
     )
     def test_credential_daemon_wins_within_the_profile(
@@ -263,10 +263,7 @@ class TestPrecedence:
         fake.seed('dev')
         write_config(
             aws_dir,
-            '[profile dev]\ncredential_daemon = dev\n'
-            + other_settings
-            + '[sso-session acme]\nsso_start_url = https://a.awsapps.com/start'
-            '\nsso_region = us-east-1\n',
+            '[profile dev]\ncredential_daemon = dev\n' + other_settings,
         )
         assert cli_session(profile='dev').get_credentials().method == (
             'credential-daemon'
@@ -1289,21 +1286,18 @@ class TestErrorAdviceByKind:
         )
         assert e.value.code == 'REAUTH_REQUIRED'
 
-    @SSO_PAIR_XFAIL
-    def test_a_login_credential_on_an_sso_profile_says_aws_login(
+    def test_a_signed_out_login_credential_on_an_sso_profile_names_the_pair(
         self, fake, aws_dir, no_host_credentials
     ):
-        # The source wins over the profile's SSO settings too.
-        fake.seed('acme', kind='aws_login', status=NO_SESSION)
+        # The pair is refused before the session is checked, so the advice
+        # is to fix the profile, not an aws login that can't help.
+        fake.seed('acme', kind=KIND_LOGIN, status=NO_SESSION)
         write_config(aws_dir, self.SSO_CONFIG)
-        with pytest.raises(CredentialDaemonReauthRequiredError) as e:
+        with pytest.raises(CredentialDaemonRequestRejectedError) as e:
             cli_session(profile='admin').get_credentials()
-        assert str(e.value) == (
-            "Session for profile 'admin' has ended. Run aws login "
-            "--profile admin to sign in again. The credential daemon said: "
-            "credential 'acme' "
-            'requires re-authentication (complete SSO sign-in in a browser)'
-        )
+        assert str(e.value) == PAIR_REFUSED
+        if not real_target():
+            assert [method for method, _ in fake.calls] == ['credential/get']
 
     def test_sso_reauth_names_the_tool_that_stored_it(
         self, fake, aws_dir, no_host_credentials
@@ -1694,6 +1688,91 @@ class TestSso:
         assert credential_gets(fake) == [
             {'credential': 'acme', 'account_id': '', 'role_name': 'Admin'}
         ]
+
+    @pytest.mark.parametrize('kind', [KIND_LOGIN, KIND_IAM_USER])
+    def test_a_non_sso_credential_refuses_the_pair(self, fake, aws_dir, kind):
+        # One get, with the pair: the CLI doesn't try again without it.
+        fake.seed('acme', kind=kind)
+        write_config(aws_dir, self.SSO_CONFIG)
+        with pytest.raises(CredentialDaemonRoleSelectionUnsupportedError) as e:
+            cli_session(profile='admin').get_credentials()
+        assert str(e.value) == PAIR_REFUSED
+        assert e.value.code == 'ROLE_SELECTION_UNSUPPORTED'
+        if not real_target():
+            assert credential_gets(fake) == [
+                {
+                    'credential': 'acme',
+                    'account_id': '111111111111',
+                    'role_name': 'Admin',
+                }
+            ]
+
+    def test_a_legacy_sso_profile_names_the_pair_too(self, fake, aws_dir):
+        fake.seed('legacy', kind=KIND_LOGIN)
+        write_config(aws_dir, TestErrorAdviceByKind.LEGACY_SSO_CONFIG)
+        with pytest.raises(CredentialDaemonRoleSelectionUnsupportedError) as e:
+            cli_session(profile='legacy').get_credentials()
+        assert str(e.value).startswith(
+            "Profile 'legacy' sets sso_account_id and sso_role_name, but "
+            'credential_daemon = legacy isn\'t an SSO session. Remove every '
+            'setting that starts with sso_'
+        )
+
+    @pytest.mark.parametrize(
+        'config, profile, name',
+        [
+            (SSO_CONFIG, 'admin', 'acme'),
+            (TestErrorAdviceByKind.LEGACY_SSO_CONFIG, 'legacy', 'legacy'),
+        ],
+    )
+    def test_following_the_advice_gets_the_credential(
+        self, fake, aws_dir, no_host_credentials, config, profile, name
+    ):
+        # With no sso_ settings left, credential_daemon is used as is.
+        fake.seed(name, kind=KIND_LOGIN)
+        # Only the profile's own lines go; an [sso-session] stays.
+        profile_text, _, rest = textwrap.dedent(config).partition(
+            '[sso-session'
+        )
+        kept = [
+            line
+            for line in profile_text.splitlines()
+            if not line.startswith('sso_')
+        ]
+        write_config(
+            aws_dir,
+            '\n'.join(kept) + ('\n[sso-session' + rest if rest else '\n'),
+        )
+        credentials = cli_session(profile=profile).get_credentials()
+        assert credentials.method == 'credential-daemon'
+        if not real_target():
+            assert credential_gets(fake) == [{'credential': name}]
+
+    @pytest.mark.fake_only
+    def test_a_role_the_sso_credential_refuses_keeps_the_daemons_error(
+        self, fake, aws_dir
+    ):
+        fake.seed('acme', kind=KIND_SSO, principal=None)
+        fake.fail_next('credential/get', 'ROLE_NOT_ALLOWED', 'Not allowed')
+        write_config(aws_dir, self.SSO_CONFIG)
+        with pytest.raises(CredentialDaemonRequestRejectedError) as e:
+            cli_session(profile='admin').get_credentials()
+        assert str(e.value) == 'Not allowed (ROLE_NOT_ALLOWED)'
+        assert len(credential_gets(fake)) == 1
+
+    @pytest.mark.fake_only
+    def test_the_refusal_without_a_pair_keeps_the_daemons_error(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        # The profile sets no pair, so the message can't blame one.
+        fake.seed('dev')
+        fake.fail_next(
+            'credential/get', 'ROLE_SELECTION_UNSUPPORTED', 'Not for this'
+        )
+        write_config(aws_dir, DEV_PROFILE)
+        with pytest.raises(CredentialDaemonRequestRejectedError) as e:
+            cli_session(profile='dev').get_credentials()
+        assert str(e.value) == 'Not for this (ROLE_SELECTION_UNSUPPORTED)'
 
     def test_reauth_names_the_tool_that_stored_it(self, fake, aws_dir):
         fake.seed('acme', kind=KIND_SSO, principal=None, status=NO_SESSION)
@@ -2538,6 +2617,32 @@ class TestProfileNamesInMessages:
         )
         assert self.explain(error, rows) == expected
 
+    def test_refused_pair(self):
+        # No daemon message: nothing is said for it, the code still is.
+        client = mock.Mock()
+        client.get_credentials.side_effect = (
+            CredentialDaemonRequestRejectedError(
+                error_msg='refused', code='ROLE_SELECTION_UNSUPPORTED'
+            )
+        )
+        fetcher = CredentialDaemonFetcher(
+            client,
+            self.PROFILE,
+            'dev',
+            account_id='111111111111',
+            role_name='Admin',
+            event_emitter=cli_event_emitter(),
+        )
+        with pytest.raises(CredentialDaemonError) as e:
+            fetcher.fetch_credentials()
+        assert str(e.value) == (
+            f"Profile '{self.SHOWN}' sets sso_account_id and sso_role_name, "
+            "but credential_daemon = dev isn't an SSO session. Remove every "
+            'setting that starts with sso_ from the profile, or point '
+            'credential_daemon at an SSO session. '
+            '(ROLE_SELECTION_UNSUPPORTED)'
+        )
+
     def test_the_mfa_login_command_quotes_the_name_for_the_shell(self):
         # Pasted as printed, the command names the same profile.
         client = mock.Mock()
@@ -3146,6 +3251,15 @@ class TestBotocoreAlone:
         )
         assert e.value.code == 'PROVIDER_REFUSED'
         assert [method for method, _ in fake.calls] == ['credential/get']
+
+    def test_the_refused_pair_names_the_profiles_settings(
+        self, fake, aws_dir, no_host_credentials
+    ):
+        fake.seed('acme', kind=KIND_LOGIN)
+        write_config(aws_dir, TestSso.SSO_CONFIG)
+        with pytest.raises(CredentialDaemonRequestRejectedError) as e:
+            botocore.session.Session(profile='admin').get_credentials()
+        assert str(e.value) == PAIR_REFUSED
 
     def test_not_found_names_no_command(
         self, fake, aws_dir, no_host_credentials

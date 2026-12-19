@@ -54,6 +54,8 @@ from botocore.exceptions import (
     CredentialDaemonProviderRefusedError,
     CredentialDaemonProviderUnavailableError,
     CredentialDaemonReauthRequiredError,
+    CredentialDaemonRequestRejectedError,
+    CredentialDaemonRoleSelectionUnsupportedError,
     CredentialDaemonUnsupportedMaterialError,
     CredentialDaemonUnsupportedPlatformError,
     CredentialRetrievalError,
@@ -3686,6 +3688,18 @@ class CredentialDaemonFetcher:
                     if origin
                     else f"Create it again for profile '{profile}'."
                 ),
+                **reply,
+            )
+        if (
+            isinstance(error, CredentialDaemonRequestRejectedError)
+            and error.code == 'ROLE_SELECTION_UNSUPPORTED'
+            and self._account_id is not None
+        ):
+            # Only an SSO credential has roles to pick from. The CLI doesn't
+            # retry without the pair: the profile's settings disagree.
+            return CredentialDaemonRoleSelectionUnsupportedError(
+                credential_name=self._credential_name,
+                profile=profile,
                 **reply,
             )
         if isinstance(error, CredentialDaemonProviderUnavailableError):

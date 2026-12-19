@@ -28,8 +28,8 @@ from tests.integration.customizations.amplifygen3.local_utils import (
     LocalProject,
     container_state,
     http_get,
+    network_exists,
     require_prerequisites,
-    stop_removes_the_container,
     volume_exists,
 )
 
@@ -267,9 +267,10 @@ def test_stop_keeps_the_data_and_run_brings_it_back(stack):
     container = stack.container
     before = ports(stack)
     stack.cli_ok('stop')
-    assert container_state(container) == (
-        None if stop_removes_the_container() else 'exited'
-    )
+    # A stopped stack holds no container and no network, so stopped projects do
+    # not use up the runtime's address pools; its data stays in the volume.
+    assert container_state(container) is None
+    assert not network_exists(f'{container}_net')
     assert volume_exists(stack.data_volume)
     assert status_data(stack)['local'] == 'exited'
     assert stack.cli_ok('logs', '--tail', '5').stdout.strip()

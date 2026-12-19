@@ -1218,11 +1218,13 @@ def removed_on_stop(container_name):
 class NetworkCreateError(RuntimeError):
     """The container runtime could not create a stack's network; the message is its
     own error. `pools_exhausted` is set when the daemon has no free address pool for
-    a new network, which `prune` or the daemon's `default-address-pools` fixes."""
+    a new network, even after `reclaim_stack_networks`; `held` then names the other
+    projects whose running stacks still hold one."""
 
-    def __init__(self, message, pools_exhausted=False):
+    def __init__(self, message, pools_exhausted=False, held=()):
         super().__init__(message)
         self.pools_exhausted = pools_exhausted
+        self.held = tuple(held)
 
 
 # How a runtime reports that it has no address range left for a new network: Docker's
@@ -1236,23 +1238,101 @@ _POOLS_EXHAUSTED = re.compile(
 
 
 def network_create_resolution(error):
-    """What to do about a NetworkCreateError, for an error's resolution."""
+    """What to do about a NetworkCreateError, for an error's resolution.
+
+    Never a blanket `network prune`: the networks are not all this CLI's, and on
+    Finch a pruned network strands the stopped container that references it (see
+    `_remove_network`). `local run` has already freed every network a stopped or
+    removed local backend held (`reclaim_stack_networks`)."""
     rerun = "then run 'aws amplifygen3 local run' again"
     if not error.pools_exhausted:
         return f"Fix the {runtime_name()} error in the message, {rerun}"
-    if runtime_cli() == "docker":
-        return (
-            "Docker has no free address range for a new network. Remove networks no "
-            "container uses with 'docker network prune', or add default-address-pools to "
-            f"the Docker daemon's config, {rerun}"
+    held = ""
+    if error.held:
+        held = (
+            " These running local backends each hold one: "
+            + ", ".join(error.held)
+            + ". Run 'aws amplifygen3 local stop' in a project you are not using"
+            " (its data stays) to free its network."
         )
-    # Not `prune`: Finch removes a network a stopped container still references, and
-    # that container's host ports then stay reserved (see `_remove_network`).
-    return (
-        f"{runtime_name()} has no free address range for a new network. List its networks "
-        f"with '{runtime_cli()} network ls' and remove ones you no longer need with "
-        f"'{runtime_cli()} network rm <name>', {rerun}"
+    pools = (
+        " or add default-address-pools to the Docker daemon's config"
+        if runtime_cli() == "docker"
+        else ""
     )
+    return (
+        f"{runtime_name()} has no free address range for a new network.{held} "
+        f"Remove networks you no longer need with '{runtime_cli()} network rm <name>'"
+        f"{pools}, {rerun}"
+    )
+
+
+#: A stack's network (`mailpit_network_name`) and the project it is named for.
+_STACK_NETWORK = re.compile(
+    rf"^{re.escape(STACK_NAME_PREFIX)}(?P<project>.+)_net$"
+)
+
+
+def remove_stack_network(project_name):
+    """Remove `project_name`'s stack network once neither of its containers is left
+    (`_remove_network`). `run` creates it again on the next cold start."""
+    if not runtime_path():
+        return
+    _remove_network(
+        mailpit_network_name(project_name), stack_containers(project_name)
+    )
+
+
+def reclaim_stack_networks(keep):
+    """Free the networks of local backends that are not running, when the runtime
+    has no address range left for `keep`. Returns the projects whose running stacks
+    still hold one.
+
+    A stopped stack's containers are removed first, as `local stop` does (its output
+    saved for `local logs` and `local status`, its data kept in its volume), and a
+    network with neither container is a leftover: `run` recreates both. A running
+    stack, and any network the runtime cannot account for, is left alone."""
+    networks = _listing(
+        [
+            runtime_cli(),
+            "network",
+            "ls",
+            "--filter",
+            f"name={STACK_NAME_PREFIX}",
+            "--format",
+            "{{.Name}}",
+        ]
+    )
+    held = []
+    for network in sorted(networks or ()):
+        match = _STACK_NETWORK.match(network)
+        if match is None or network == keep:
+            continue
+        project = match.group("project")
+        containers = stack_containers(project)
+        running = _listing(
+            [
+                runtime_cli(),
+                "ps",
+                "--filter",
+                f"name={os.path.commonprefix(list(containers))}",
+                "--format",
+                "{{.Names}}",
+            ]
+        )
+        if running is None or running & set(containers):
+            held.append(project)
+            continue
+        stack = stack_container_name(project)
+        if container_exists(stack) is True and save_stopped_logs(stack) is not None:
+            # Its output could not be kept, so it stays, as `local stop` keeps it.
+            continue
+        for container in containers:
+            subprocess.run(
+                [runtime_cli(), "rm", "-f", container], capture_output=True
+            )
+        _remove_network(network, containers)
+    return held
 
 
 def ensure_mailpit_network(network):
@@ -1281,9 +1361,22 @@ def ensure_mailpit_network(network):
     if again.returncode == 0:
         return
     reason = _runtime_error(created)
+    held = ()
+    if _POOLS_EXHAUSTED.search(reason):
+        # Stopped local backends left from before `local stop` removed theirs.
+        held = reclaim_stack_networks(keep=network)
+        created = subprocess.run(
+            [runtime_cli(), "network", "create", network],
+            capture_output=True,
+            text=True,
+        )
+        if created.returncode == 0:
+            return
+        reason = _runtime_error(created)
     raise NetworkCreateError(
         f"could not create the {runtime_name()} network {network}: {reason}",
         pools_exhausted=bool(_POOLS_EXHAUSTED.search(reason)),
+        held=held,
     )
 
 

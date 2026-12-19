@@ -10,6 +10,7 @@ from tests.utils.credential_daemon._protocol import (
     _PROVIDER_PARAMS,
     ACTIVE,
     AUTH_CODE_REFUSED,
+    CALLER_UNCONFIRMED,
     CROSS_DEVICE,
     DEFAULT_MFA_DURATION,
     KIND_IAM_USER,
@@ -57,6 +58,50 @@ from tests.utils.credential_daemon._protocol import (
 # a test that opens a real browser on a CI runner must not reach AWS Sign-In
 # or IAM Identity Center (requests with client_id=mock set off their alarms).
 MOCK_DOMAIN = 'credential-daemon.invalid'
+
+
+# credsd's aws-login partitions, by region prefix, first match wins. After
+# the prefix a region is exactly <name>-<number> (aws_login.rs PARTITIONS,
+# valid_region and signin_base_url, 210249d).
+_LOGIN_PARTITION_PREFIXES = (
+    'us-gov-',
+    'us-isob-',
+    'us-isof-',
+    'us-iso-',
+    'eu-isoe-',
+    'eusc-de-',
+    'cn-',
+    'us-',
+    'eu-',
+    'ap-',
+    'sa-',
+    'ca-',
+    'me-',
+    'af-',
+    'il-',
+    'mx-',
+)
+_LOGIN_REGION_RE = re.compile(r'[a-z0-9-]{1,32}\Z')
+_LOGIN_REGION_REST_RE = re.compile(r'[a-z0-9]+-[0-9]+\Z')
+
+
+def _refuse_login_region(region):
+    """Refuse an aws-login region as credsd does before any sign-in step:
+    PROVIDER_REFUSED, naming a well-formed region and not a malformed one.
+    For example, xx-east-1 is in no partition."""
+    if not isinstance(region, str):
+        return
+    if not _LOGIN_REGION_RE.match(region):
+        raise DomainError('PROVIDER_REFUSED', 'invalid aws-login region')
+    for prefix in _LOGIN_PARTITION_PREFIXES:
+        if region.startswith(prefix):
+            if _LOGIN_REGION_REST_RE.match(region[len(prefix) :]):
+                return
+            break
+    raise DomainError(
+        'PROVIDER_REFUSED',
+        f"aws-login region '{region}' is not in a known AWS partition",
+    )
 
 
 class SignInMixin:
@@ -152,6 +197,7 @@ class SignInMixin:
         return self._bootstrap_sso(params, provider, interaction)
 
     def _bootstrap_login_kind(self, params, provider, interaction):
+        _refuse_login_region(provider.get('region') or 'us-east-1')
         if provider.get('multi_role'):
             if 'name_prefix' in params:
                 raise InvalidParams(
@@ -554,7 +600,7 @@ class SignInMixin:
         if provider.get('remote'):
             if provider.get('callback_port') is not None:
                 raise DomainError(
-                    'PROVIDER_UNAVAILABLE',
+                    'PROVIDER_REFUSED',
                     'aws-login cannot set both callback_port and remote: a '
                     'remote login binds no loopback listener',
                 )
@@ -623,6 +669,10 @@ class SignInMixin:
                     self._signins.pop(name, None)
 
     def _identity(self):
+        with self._lock:
+            refusal, self._caller_refusal = self._caller_refusal, None
+        if refusal is not None:
+            raise DomainError('PROVIDER_REFUSED', CALLER_UNCONFIRMED + refusal)
         if self._backing is not None:
             return self._backing.identity()
         with self._lock:

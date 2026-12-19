@@ -37,6 +37,11 @@ class FaultsMixin:
         with self._lock:
             self._auth_code_failure = reason
 
+    def refuse_caller_identity(self, message):
+        """Make STS refuse the next aws login sign-in after its URL."""
+        with self._lock:
+            self._caller_refusal = message
+
     def fail_sso_renewal(self, message='Injected renewal failure'):
         """Fail the next unattended SSO renewal with PROVIDER_UNAVAILABLE."""
         with self._lock:

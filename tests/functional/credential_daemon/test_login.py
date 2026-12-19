@@ -19,6 +19,7 @@ from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
+    CredentialDaemonProviderRefusedError,
     CredentialDaemonTimeoutError,
     CredentialDaemonUntrustedSocketError,
     InvalidConfigError,
@@ -2470,6 +2471,19 @@ class TestIdentityRecordedByCredentialDaemon:
         assert read_config(aws_dir) == config
         assert fake.credential('work').principal == recorded
 
+    def test_a_held_replace_strips_control_characters_from_the_profile(
+        self, fake, aws_dir, browser
+    ):
+        fake.seed('work', principal=None)
+        profile = 'd\x1b[31mev'
+        write_config(
+            aws_dir, f'[profile {profile}]\ncredential_daemon = work\n'
+        )
+        with pytest.raises(ConfigurationError) as e:
+            login(fake, profile=profile, replace=True)
+        assert '\x1b' not in str(e.value)
+        assert str(e.value).endswith("Profile 'd[31mev' wasn't changed.")
+
     def test_an_approved_re_run_signs_in(self, fake, aws_dir, browser):
         fake.seed('work', principal=None)
         write_config(aws_dir, '[profile dev]\ncredential_daemon = work\n')
@@ -3909,6 +3923,73 @@ class TestRegionThroughTheDaemon:
         assert not rc
         assert prompt.return_value.get_value.call_count == 1
         assert 'region = eu-west-1' in read_config(aws_dir)
+
+    @pytest.mark.parametrize(
+        'region, said',
+        [
+            # In no AWS partition: the credential daemon names the region.
+            (
+                'xx-east-1',
+                "aws-login region 'xx-east-1' is not in a known AWS "
+                'partition',
+            ),
+            # Not a region at all: it isn't echoed.
+            ('US_EAST_1', 'invalid aws-login region'),
+        ],
+    )
+    def test_a_refused_region_says_to_check_it(
+        self, fake, aws_dir, region, said
+    ):
+        write_config(aws_dir, '[profile dev]\nregion = us-west-2\n')
+        before = read_config(aws_dir)
+        with pytest.raises(CredentialDaemonProviderRefusedError) as e:
+            login(
+                fake,
+                storage_answer=True,
+                parsed_globals=Namespace(
+                    region=region, endpoint_url=None, verify_ssl=None
+                ),
+            )
+        assert str(e.value) == (
+            f"AWS refused the sign-in. Check the AWS Region '{region}' and "
+            "run this command again. Profile 'dev' wasn't changed. The "
+            f'credential daemon said: {said}'
+        )
+        assert e.value.code == 'PROVIDER_REFUSED'
+        # Refused before the sign-in: no browser step, nothing stored and
+        # nothing written.
+        assert fake.waiting_signins() == []
+        assert fake.list_rows() == []
+        assert read_config(aws_dir) == before
+
+    @pytest.mark.parametrize(
+        'args, codes', [((), ()), (('--remote',), ('abc',))]
+    )
+    def test_a_refusal_after_the_sign_in_keeps_the_daemon_text(
+        self, fake, aws_dir, args, codes
+    ):
+        # The region was fine: the URL or code went out, and then STS
+        # refused to say who signed in, as when a policy denies it.
+        write_config(aws_dir, '[profile dev]\nregion = us-west-2\n')
+        before = read_config(aws_dir)
+        denied = (
+            'User: arn:aws:sts::123456789012:assumed-role/Admin/dev is not '
+            'authorized to perform: sts:GetCallerIdentity with an explicit '
+            'deny in a service control policy'
+        )
+        fake.refuse_caller_identity(denied)
+        with pytest.raises(CredentialDaemonProviderRefusedError) as e:
+            login(
+                fake, args=list(args), codes=list(codes), storage_answer=True
+            )
+        assert str(e.value) == (
+            "AWS refused the sign-in. Profile 'dev' wasn't changed. The "
+            'credential daemon said: sign-in completed but STS could not '
+            f'confirm who signed in; nothing was saved: {denied}'
+        )
+        assert e.value.code == 'PROVIDER_REFUSED'
+        assert fake.list_rows() == []
+        assert read_config(aws_dir) == before
 
 
 class TestHelp:

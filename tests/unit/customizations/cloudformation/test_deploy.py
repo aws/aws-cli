@@ -56,6 +56,7 @@ class TestDeployCommand(BaseYAMLTest):
             role_arn=None,
             notification_arns=[],
             fail_on_empty_changeset=True,
+            delete_empty_changeset=True,
             s3_bucket=None,
             s3_prefix="some prefix",
             kms_key_id="some kms key id",
@@ -124,6 +125,7 @@ class TestDeployCommand(BaseYAMLTest):
                     [],
                     None,
                     fake_tags,
+                    True,
                     True,
                     True,
                 )
@@ -250,6 +252,7 @@ class TestDeployCommand(BaseYAMLTest):
                 [{"Key": "tagkey1", "Value": "tagvalue1"}],
                 True,
                 True,
+                True,
             )
 
             s3UploaderMock.assert_called_once_with(
@@ -305,6 +308,7 @@ class TestDeployCommand(BaseYAMLTest):
             notification_arns=notification_arns,
             s3_uploader=s3_uploader,
             tags=tags,
+            delete_empty_changeset=False,
         )
 
         # since execute_changeset is set to True, deploy() will execute changeset
@@ -353,6 +357,7 @@ class TestDeployCommand(BaseYAMLTest):
             notification_arns=notification_arns,
             s3_uploader=s3_uploader,
             tags=tags,
+            delete_empty_changeset=False,
         )
 
         # since execute_changeset is set to True, deploy() will execute changeset

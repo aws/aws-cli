@@ -56,6 +56,7 @@ class TestDeployCommand(BaseAWSCommandParamsTest):
 
     def test_does_return_zero_exit_code_on_empty_changeset_by_default(self):
         self.run_cmd(self.command, expected_rc=0)
+        self.assertEqual(len(self.operations_called), 3)
 
     def test_does_return_zero_exit_code_on_empty_changeset(self):
         self.command += ' --no-fail-on-empty-changeset'
@@ -64,6 +65,60 @@ class TestDeployCommand(BaseAWSCommandParamsTest):
     def test_does_return_non_zero_exit_code_on_empty_changeset(self):
         self.command += ' --fail-on-empty-changeset'
         self.run_cmd(self.command, expected_rc=255)
+
+    def _assert_delete_changeset_called(self):
+        self.assertEqual(
+            [model.name for model, _ in self.operations_called],
+            [
+                'DescribeStacks',
+                'CreateChangeSet',
+                'DescribeChangeSet',
+                'DeleteChangeSet',
+            ],
+        )
+        self.assertEqual(
+            self.operations_called[-1][1],
+            {'ChangeSetName': 'FakeChangeSetId', 'StackName': 'Stack'},
+        )
+
+    def test_deletes_empty_changeset_on_request(self):
+        self.parsed_responses.append({})
+        self.command += (
+            ' --delete-empty-changeset --no-fail-on-empty-changeset'
+        )
+        self.run_cmd(self.command, expected_rc=0)
+        self._assert_delete_changeset_called()
+
+    def test_deletes_empty_changeset_and_preserves_failure_exit_code(self):
+        self.parsed_responses.append({})
+        self.command += ' --delete-empty-changeset --fail-on-empty-changeset'
+        self.run_cmd(self.command, expected_rc=255)
+        self._assert_delete_changeset_called()
+
+    def test_delete_empty_changeset_surfaces_delete_failure(self):
+        self.parsed_responses.append(
+            {'Error': {'Code': 'AccessDenied', 'Message': 'Not authorized'}}
+        )
+        self.command += ' --delete-empty-changeset'
+        _, stderr, _ = self.run_cmd(self.command, expected_rc=254)
+        self.assertIn('AccessDenied', stderr)
+        self._assert_delete_changeset_called()
+
+    def test_does_not_delete_changeset_with_changes(self):
+        self.parsed_responses[-1] = {
+            'Status': 'CREATE_COMPLETE',
+            'ExecutionStatus': 'AVAILABLE',
+        }
+        self.command += ' --delete-empty-changeset --no-execute-changeset'
+        self.run_cmd(self.command, expected_rc=0)
+        self.assertEqual(len(self.operations_called), 3)
+
+    def test_does_not_delete_changeset_with_unrelated_failure(self):
+        self.parsed_responses[-1]['StatusReason'] = 'Invalid parameters'
+        self.command += ' --delete-empty-changeset'
+        _, stderr, _ = self.run_cmd(self.command, expected_rc=255)
+        self.assertIn('Invalid parameters', stderr)
+        self.assertEqual(len(self.operations_called), 3)
 
 
 class TestDeployCommandParameterOverrides(TestDeployCommand):

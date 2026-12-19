@@ -107,6 +107,7 @@ class TestDeployCommand(BaseYAMLTest):
                 )
 
                 self.parsed_args.template_file = file_path
+                self.parsed_args.import_existing_resources = True
                 result = self.deploy_command._run_main(
                     self.parsed_args, parsed_globals=self.parsed_globals
                 )
@@ -124,6 +125,7 @@ class TestDeployCommand(BaseYAMLTest):
                     [],
                     None,
                     fake_tags,
+                    True,
                     True,
                     True,
                 )
@@ -250,6 +252,7 @@ class TestDeployCommand(BaseYAMLTest):
                 [{"Key": "tagkey1", "Value": "tagvalue1"}],
                 True,
                 True,
+                False,
             )
 
             s3UploaderMock.assert_called_once_with(
@@ -305,6 +308,7 @@ class TestDeployCommand(BaseYAMLTest):
             notification_arns=notification_arns,
             s3_uploader=s3_uploader,
             tags=tags,
+            import_existing_resources=False,
         )
 
         # since execute_changeset is set to True, deploy() will execute changeset
@@ -353,6 +357,7 @@ class TestDeployCommand(BaseYAMLTest):
             notification_arns=notification_arns,
             s3_uploader=s3_uploader,
             tags=tags,
+            import_existing_resources=False,
         )
 
         # since execute_changeset is set to True, deploy() will execute changeset

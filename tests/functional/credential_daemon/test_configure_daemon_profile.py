@@ -28,6 +28,11 @@ from awscli.customizations.credential_daemon.client import (
 from awscli.customizations.credential_daemon.keys import profile_keys
 from awscli.customizations.credential_daemon.names import CLI_TAGS
 from tests import mock
+from tests.functional.credential_daemon.keys_helpers import (
+    assert_keys_not_stored,
+    assert_keys_stored,
+    stored_keys,
+)
 from tests.functional.credential_daemon.test_configure_existing_profile import (  # noqa: E501
     DAEMON_SETTING,
     DEVICE,
@@ -79,14 +84,6 @@ NEW_KEYS_IN_FILES = (
 )
 
 
-def stored_keys(fake, name='keys.dev'):
-    credential = fake.credential(name)
-    return (
-        credential.secrets['access_key_id'],
-        credential.secrets['secret_access_key'],
-    )
-
-
 def removal_waits(fake, name='keys.dev'):
     # What aws configure prints when the credential daemon holds the remove
     # of name for approval, as it holds every remove.
@@ -134,6 +131,7 @@ class TestDaemonSettingInASectionAwsConfigureDoesNotWrite:
     replace is refused before anything is sent, as the config write would
     add aws configure's section after it and hide the daemon setting."""
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'header, profile, target', DAEMON_SETTING_SECTIONS
     )
@@ -202,10 +200,13 @@ class TestReplace:
         assert run.rc == 253
         assert run.question is None
         assert run.err.startswith(
-            error('Replacing keys.dev needs approval.\n  ')[:-1]
+            error(
+                "approval required: replace existing credential 'keys.dev' "
+            )[:-1]
         )
+        assert f'iam-user (access key {NEW_ID})' in run.err
         assert run.err.endswith(f'\n{AGAIN.format("us-west-2")}\n')
-        assert stored_keys(fake) != (NEW_ID, NEW_SECRET)
+        assert_keys_not_stored(fake, (NEW_ID, NEW_SECRET))
         assert read(home, 'config') == self.CONFIG
         assert read(home, 'credentials') == ''
 
@@ -223,10 +224,10 @@ class TestReplace:
         run = configure(fake, capsys, **new_pair())
         assert run.rc == 253
         assert run.err.endswith(f'\n{AGAIN.format("us-west-2")}\n')
-        assert stored_keys(fake) != (NEW_ID, NEW_SECRET)
+        assert_keys_not_stored(fake, (NEW_ID, NEW_SECRET))
         run = configure(fake, capsys, **new_pair(region='eu-west-1'))
         assert run.rc == 0
-        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert_keys_stored(fake, (NEW_ID, NEW_SECRET))
 
     def test_the_same_keys_after_approval_replace_them(
         self, fake, home, capsys
@@ -235,46 +236,12 @@ class TestReplace:
         fake.approve()
         run = configure(fake, capsys, **new_pair())
         assert (run.rc, run.out) == (0, REPLACED)
-        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert_keys_stored(fake, (NEW_ID, NEW_SECRET))
         assert fake.credential('keys.dev').tags == CLI_TAGS
         assert read(home, 'config') == self.CONFIG
         assert read(home, 'credentials') == ''
 
-    def test_the_same_users_new_keys_replace_them_with_no_approval(
-        self, fake, home, capsys
-    ):
-        # Rotation: STS names the user keys.dev records for the new keys.
-        fake.seed(
-            'keys.dev',
-            kind=KIND_IAM_USER,
-            tags=CLI_TAGS,
-            principal=DEFAULT_IAM_USER_PRINCIPAL,
-        )
-        run = configure(fake, capsys, **new_pair())
-        assert (run.rc, run.out) == (0, REPLACED)
-        assert not fake.approval_requests()
-        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
-        assert fake.credential('keys.dev').tags == CLI_TAGS
-        assert read(home, 'config') == self.CONFIG
-        assert read(home, 'credentials') == ''
-
-    def test_the_same_users_keys_with_another_region_wait_for_approval(
-        self, fake, home, capsys
-    ):
-        fake.seed(
-            'keys.dev',
-            kind=KIND_IAM_USER,
-            tags=CLI_TAGS,
-            principal=DEFAULT_IAM_USER_PRINCIPAL,
-        )
-        # Stored with us-west-2, so its settings are on record.
-        assert configure(fake, capsys, **new_pair()).rc == 0
-        run = configure(fake, capsys, **new_pair(region='eu-west-1'))
-        assert run.rc == 253
-        assert run.err.endswith(f'\n{AGAIN.format("eu-west-1")}\n')
-        assert len(fake.approval_requests()) == 1
-        assert read(home, 'config') == self.CONFIG
-
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'recorded, new_user',
         [
@@ -305,6 +272,7 @@ class TestReplace:
             'an MFA device with them, set mfa_serial first.'
         )
 
+    @pytest.mark.fake_only
     def test_temporary_keys_are_refused(self, fake, home, capsys):
         run = configure(
             fake,
@@ -388,6 +356,7 @@ class TestReplace:
         )
         assert read(home, 'credentials') == ''
 
+    @pytest.mark.fake_only
     def test_daemon_down_writes_nothing(self, fake, home, capsys):
         fake.stop()
         run = configure(fake, capsys, **new_pair())
@@ -419,6 +388,47 @@ class TestReplace:
         assert read(home, 'credentials') == ''
 
 
+class TestReplaceTheSameUsersKeys:
+    """keys.dev records the IAM user STS names for the new keys, and its
+    settings are the profile's."""
+
+    # us-west-2 is also the region a real credential daemon's seed stores.
+    CONFIG = TestReplace.CONFIG
+
+    @pytest.fixture(autouse=True)
+    def given(self, fake, home):
+        fake.seed(
+            'keys.dev',
+            kind=KIND_IAM_USER,
+            tags=CLI_TAGS,
+            principal=DEFAULT_IAM_USER_PRINCIPAL,
+        )
+        write(home, 'config', self.CONFIG)
+
+    def test_the_same_users_new_keys_replace_them_with_no_approval(
+        self, fake, home, capsys
+    ):
+        # Rotation: STS names the user keys.dev records for the new keys.
+        run = configure(fake, capsys, **new_pair())
+        assert (run.rc, run.out) == (0, REPLACED)
+        assert_keys_stored(fake, (NEW_ID, NEW_SECRET))
+        assert fake.credential('keys.dev').tags == CLI_TAGS
+        assert read(home, 'config') == self.CONFIG
+        assert read(home, 'credentials') == ''
+
+    def test_the_same_users_keys_with_another_region_wait_for_approval(
+        self, fake, home, capsys
+    ):
+        # Stored with us-west-2, so its settings are on record.
+        assert configure(fake, capsys, **new_pair()).rc == 0
+        run = configure(fake, capsys, **new_pair(region='eu-west-1'))
+        assert run.rc == 253
+        assert run.err.endswith(f'\n{AGAIN.format("eu-west-1")}\n')
+        assert len(fake.approval_requests()) == 1
+        assert read(home, 'config') == self.CONFIG
+
+
+@pytest.mark.fake_only
 class TestReplaceWithDevice:
     def test_a_device_set_after_the_store_is_stored_with_new_keys(
         self, fake, home, capsys
@@ -446,7 +456,7 @@ class TestDaemonSettingToAMissingName:
         write(home, 'config', '[profile dev]\n' + DAEMON_SETTING)
         run = configure(fake, capsys, **new_pair())
         assert (run.rc, run.out) == (0, STORED)
-        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert_keys_stored(fake, (NEW_ID, NEW_SECRET))
         assert fake.credential('keys.dev').tags == CLI_TAGS
         assert read(home, 'config') == '[profile dev]\n' + DAEMON_SETTING
         assert read(home, 'credentials') == ''
@@ -470,6 +480,7 @@ class TestDaemonSettingToAMissingName:
         )
 
 
+@pytest.mark.fake_only
 class TestNotTheCLIsKeys:
     def test_a_sign_in_is_refused(self, fake, home, capsys):
         fake.seed('login.dev', kind=KIND_LOGIN, tags=CLI_TAGS)
@@ -540,6 +551,7 @@ class TestMoveBackToFiles:
         assert 'aws_session_token = token' in read(home, 'credentials')
         assert DAEMON_SETTING not in read(home, 'config')
 
+    @pytest.mark.fake_only
     def test_a_failed_removal_exits_1(self, fake, home, capsys):
         fake.fail_next('credential/remove', 'INTERNAL', 'busy')
         run = configure(fake, capsys, **new_pair())
@@ -551,6 +563,7 @@ class TestMoveBackToFiles:
             'still there, and no profile uses it.\n'
         )
 
+    @pytest.mark.fake_only
     def test_another_profile_that_names_it_keeps_it(self, fake, home, capsys):
         write(
             home,
@@ -570,6 +583,7 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/list') == []
 
+    @pytest.mark.fake_only
     def test_an_uninstalled_credential_daemon_keeps_it_and_exits_0(
         self, fake, home, capsys
     ):
@@ -601,6 +615,7 @@ class TestMoveBackToFiles:
         )
         assert fake.credential('keys.dev') is not None
 
+    @pytest.mark.fake_only
     def test_keys_written_where_the_session_doesnt_read_keep_the_copy(
         self, fake, home, capsys, monkeypatch, tmp_path
     ):
@@ -632,6 +647,7 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
+    @pytest.mark.fake_only
     def test_an_old_token_next_to_the_new_keys_keeps_the_copy(
         self, fake, home, capsys
     ):
@@ -652,6 +668,7 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
+    @pytest.mark.fake_only
     def test_an_old_token_ahead_of_a_new_one_keeps_the_copy(
         self, fake, home, capsys
     ):
@@ -674,6 +691,7 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
+    @pytest.mark.fake_only
     def test_an_old_token_ahead_of_the_kept_one_keeps_the_copy(
         self, fake, home, capsys
     ):
@@ -718,6 +736,7 @@ class TestMoveBackToFiles:
         assert DAEMON_SETTING in read(home, 'config')
         assert fake.credential('keys.dev') is not None
 
+    @pytest.mark.fake_only
     def test_a_config_file_that_cant_be_written_keeps_the_copy(
         self, fake, home, capsys
     ):
@@ -738,6 +757,7 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
+    @pytest.mark.fake_only
     @skip_if_root('root writes read-only files')
     def test_a_read_only_config_file_keeps_the_copy_and_exits_1(
         self, fake, home, capsys
@@ -766,6 +786,7 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
+    @pytest.mark.fake_only
     @skip_if_root('root writes read-only files')
     def test_a_read_only_config_file_names_a_token_left_too(
         self, fake, home, capsys
@@ -806,6 +827,7 @@ class TestMoveBackToFiles:
         assert 'credential_daemon' not in read(home, 'config')
         assert fake.credential('keys.default') is not None
 
+    @pytest.mark.fake_only
     def test_a_credentials_file_daemon_setting_is_refused_first(
         self, fake, home, capsys
     ):
@@ -817,6 +839,7 @@ class TestMoveBackToFiles:
         assert read(home, 'credentials') == '[dev]\n' + DAEMON_SETTING
         assert fake.calls == []
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'values',
         [
@@ -835,6 +858,7 @@ class TestMoveBackToFiles:
         assert read(home, 'credentials') == ''
         assert fake.calls == []
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'config',
         [
@@ -866,6 +890,7 @@ class TestMoveBackToFiles:
         assert fake.credential('keys.dev') is not None
         assert calls(fake, 'credential/remove') == []
 
+    @pytest.mark.fake_only
     def test_a_refused_daemon_setting_the_write_leaves_keeps_the_credential(
         self, fake, home, capsys
     ):
@@ -940,11 +965,12 @@ class TestTakenName:
         fake.approve()
         run = configure(fake, capsys, **new_pair())
         assert (run.rc, run.out) == (0, REPLACED)
-        assert stored_keys(fake) == (NEW_ID, NEW_SECRET)
+        assert_keys_stored(fake, (NEW_ID, NEW_SECRET))
         assert read(home, 'config') == (
             '[profile dev]\ncredential_storage = daemon\n' + DAEMON_SETTING
         )
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('stored', [True, False])
     def test_a_name_another_profile_uses_is_refused(
         self, fake, home, capsys, stored
@@ -974,6 +1000,7 @@ class TestTakenName:
         assert run.err == error(f'{taken} Use another profile name.')
         assert bootstraps(fake) == []
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'kind, tags',
         [(KIND_IAM_USER, None), (KIND_LOGIN, CLI_TAGS)],

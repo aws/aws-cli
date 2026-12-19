@@ -38,13 +38,12 @@ SIGN_IN_METHODS = ('credential/bootstrap', LOGIN_METHOD)
 DEFAULT_MFA_DURATION = 12 * 3600
 # Real credsd's CALLBACK_PORT_MIN (oauth/callback.rs).
 AWS_LOGIN_MIN_CALLBACK_PORT = 1024
-# The credential daemon's text for STS's error (iam_user.rs, error.rs).
+# STS's refusal of an MFA code, in its own words: credsd sends the
+# provider's text without its category (dispatch.rs provider_failure).
 WRONG_MFA_CODE_MESSAGE = (
-    'provider error: MultiFactorAuthentication failed with invalid MFA one '
-    'time pass code.'
+    'MultiFactorAuthentication failed with invalid MFA one time pass code.'
 )
-# The credential daemon's material kind, its credential/list and
-# credential/get kind, for every credential the CLI uses.
+# The kind credential/list sends for every credential the CLI uses.
 MATERIAL_KIND = 'session_credentials'
 
 # credential/import's statuses and skip reason, in credsd's words
@@ -61,7 +60,6 @@ PROVIDER_KINDS = {
     'aws_iam_user': KIND_IAM_USER,
     'aws_login': KIND_LOGIN,
     'aws_idc_sso': KIND_SSO,
-    'sso': KIND_SSO,
 }
 
 # credsd's SessionStatus values, as credential/list sends them. Only an active
@@ -159,7 +157,6 @@ _PARAMS = {
         'credential',
         'account_id',
         'role_name',
-        'material',
         'request_id',
     ),
     'credential/import': (
@@ -167,10 +164,6 @@ _PARAMS = {
         'access_key_id',
         'secret_access_key',
         'region',
-        'session_token',
-        'mfa_serial',
-        'duration_seconds',
-        'creator',
     ),
     'credential/logout': ('credential',),
     'credential/remove': ('credential',),
@@ -184,20 +177,15 @@ _PARAMS = {
     'credential/tag': ('credential', 'set', 'unset'),
     'credential/accounts': ('credential',),
     'credential/roles': ('credential', 'account_id'),
-    'credential/bootstrap/respond': (
-        'request_id',
-        'roles',
-        'selection',
-    ),
+    'credential/bootstrap/respond': ('selection',),
     LOGIN_METHOD: ('credential',),
 }
 _PROVIDER_PARAMS = {
-    KIND_LOGIN: ('type', 'region', 'remote', 'multi_role', 'callback_port'),
+    KIND_LOGIN: ('type', 'region', 'remote', 'callback_port'),
     KIND_SSO: (
         'type',
         'start_url',
         'sso_region',
-        'scopes',
         'remote',
         'callback_port',
         'account_id',
@@ -365,6 +353,14 @@ def _require_str(params, key):
     return value
 
 
+def _require_region(params):
+    # credsd's words for a missing region; any string is a region to it.
+    if 'region' not in params:
+        raise InvalidParams('missing field `region`')
+    if not isinstance(params['region'], str):
+        raise InvalidParams('region must be a string')
+
+
 def _callback_port(provider):
     port = provider.get('callback_port', 0)
     if isinstance(port, bool) or not isinstance(port, int):
@@ -527,14 +523,8 @@ def _is_base64(text):
 
 
 def _port_in_use(port, error):
-    return DomainError(
-        'REDIRECT_PORT_IN_USE',
-        f'Can\'t listen on port {port}: {error.strerror}',
-    )
-
-
-def _sso_port_in_use(port, error):
-    # An SSO sign-in reports this as PROVIDER_UNAVAILABLE with no data.reason.
+    # credsd's words for both sign-ins (oauth/callback.rs), with no
+    # data.reason.
     return DomainError(
         'PROVIDER_UNAVAILABLE',
         f'could not bind callback port {port}: {error.strerror}',
@@ -542,14 +532,14 @@ def _sso_port_in_use(port, error):
 
 
 @contextlib.contextmanager
-def _redirect_listener(port, in_use=_port_in_use):
+def _redirect_listener(port):
     """Listen on 127.0.0.1 for the browser's redirect, and yield the port."""
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         try:
             listener.bind(('127.0.0.1', port))
         except OSError as e:
-            raise in_use(port, e)
+            raise _port_in_use(port, e)
         listener.listen(1)
         yield listener.getsockname()[1]
     finally:
@@ -574,6 +564,11 @@ def _reauth_required(name, detail):
         credential=name,
         remediation=f'creds login --credential {name}',
     )
+
+
+def _not_found():
+    """credsd's CREDENTIAL_NOT_FOUND: the same message whatever the name."""
+    return DomainError('CREDENTIAL_NOT_FOUND', 'credential not found')
 
 
 def _require_name(params, key='name'):
@@ -677,18 +672,16 @@ def _iam_user_settings(fields):
     }
 
 
-def _same_iam_user(credential, principal, settings):
-    """Whether replacing ``credential`` with keys STS names ``principal``
-    needs no approval, as credsd's aws-identity-replace: an aws_iam_user
-    credential that records the same principal, with the same settings.
-    One with no record (in the fake, no principal) is gated. A seeded one
-    has no settings, and counts as any."""
-    if credential.kind != KIND_IAM_USER:
-        return False
+def _same_iam_user_settings(credential, settings):
+    """credsd's ``same_provider_source`` for aws_iam_user."""
+    return credential.kind == KIND_IAM_USER and credential.provider == settings
+
+
+def _same_principal(credential, principal):
+    """Whether STS names the principal ``credential`` records. One with no
+    record (in the fake, no principal) never matches."""
     recorded = principal_of(credential.principal)
-    if recorded is None or recorded != principal_of(principal):
-        return False
-    return not credential.provider or credential.provider == settings
+    return recorded is not None and recorded == principal_of(principal)
 
 
 def _same_login_source(credential, region):
@@ -720,16 +713,116 @@ def _who(principal):
     )
 
 
-def _describe_identity_change(name, region, recorded, principal):
-    """credsd's ``describe_identity_change`` challenge text."""
-    was = (
-        _who(recorded)
-        if principal_of(recorded) is not None
-        else 'no recorded sign-in'
+# credsd's remediation for a bootstrap its gate holds; {id} is the request.
+# The region both targets seed a credential with.
+SEED_REGION = 'us-west-2'
+RERUN_AFTER_APPROVAL = (
+    'sudo creds request approve {id}, then re-run the same bootstrap'
+)
+
+
+def _describe_identity_change(name, kind, recorded, principal):
+    """credsd's ``describe_identity_change`` challenge text. ``kind`` is
+    the provider as ``_provider_kind`` names it."""
+    if principal_of(recorded) is None:
+        was = 'it has no identity on record'
+    else:
+        was = f'it was for {_who(recorded)}'
+    return (
+        f"replace existing credential '{name}' with a new {kind} for "
+        f'{_who(principal)}; {was}'
+    )
+
+
+def _identity_change_remediation(recorded):
+    """credsd's remediation for a held identity change: why nothing was
+    saved, then how to approve it."""
+    if principal_of(recorded) is None:
+        return (
+            'the credential has no identity on record yet, so nothing was '
+            f'saved. {RERUN_AFTER_APPROVAL}'
+        )
+    return (
+        'the new credential is for a different account, user or role than '
+        f'the one on record, so nothing was saved. {RERUN_AFTER_APPROVAL} '
+        'with a credential for the same account, user or role'
+    )
+
+
+def _describe_overwrite(name, kind, sso_change=''):
+    """credsd's ``describe_overwrite`` challenge text."""
+    return (
+        f"replace existing credential '{name}' (source and sealed "
+        f'material) with a new {kind}{sso_change}'
+    )
+
+
+def _provider_kind(kind, provider, settings=None):
+    """The provider as credsd's ``provider_kind`` names it in a challenge.
+    ``settings`` are the SSO settings the sign-in runs on."""
+    if kind == KIND_IAM_USER:
+        return f'iam-user (access key {provider["access_key_id"]})'
+    if kind == KIND_LOGIN:
+        return f'aws-login (region {provider["region"]})'
+
+    def chosen(value):
+        return value or 'chosen at sign-in'
+
+    also = ''.join(
+        f'; also allowing account {pair["account_id"]}, role '
+        f'{pair["role_name"]}'
+        for pair in settings['allowed_roles']
     )
     return (
-        f"replace existing credential '{name}' with a new aws-login (region "
-        f'{region}) signed in as {_who(principal)}; it was {was}'
+        f'aws-idc-sso ({settings["start_url"]} \u2192 account '
+        f'{chosen(settings["account_id"])}, role '
+        f'{chosen(settings["role_name"])}{also})'
+    )
+
+
+def _describe_sso_change(old, new):
+    """credsd's ``describe_sso_change``: what an SSO sign-in over an SSO
+    credential changes, and what it keeps."""
+    clauses = [
+        f'change {key} from {old[key] or ""} to {new[key] or ""}'
+        for key in ('start_url', 'sso_region', 'account_id', 'role_name')
+        if old[key] != new[key]
+    ]
+    if old['allowed_roles'] != new['allowed_roles']:
+        clauses.append(
+            'change allowed_roles from '
+            f'{_role_pairs(old["allowed_roles"])} to '
+            f'{_role_pairs(new["allowed_roles"])}'
+        )
+    if not clauses:
+        return ''
+    kept = []
+    if (
+        old['start_url'] != new['start_url']
+        or old['sso_region'] != new['sso_region']
+    ):
+        same_account = old['account_id'] == new['account_id']
+        same_role = old['role_name'] == new['role_name']
+        if same_account and same_role:
+            kept.append(f'account {old["account_id"]} role {old["role_name"]}')
+        elif same_account:
+            kept.append(f'account {old["account_id"]}')
+        elif same_role:
+            kept.append(f'role {old["role_name"]}')
+        if (
+            old['allowed_roles']
+            and old['allowed_roles'] == new['allowed_roles']
+        ):
+            kept.append(f'allowed_roles {_role_pairs(old["allowed_roles"])}')
+    kept = f' (kept on the new sign-in: {", ".join(kept)})' if kept else ''
+    return f'; {"; ".join(clauses)}{kept}'
+
+
+def _role_pairs(pairs):
+    if not pairs:
+        return 'none'
+    return ' and '.join(
+        f'{pair["account_id"]}/{pair["role_name"]}' for pair in pairs
     )
 
 
@@ -755,15 +848,6 @@ def _identity_mismatch(name, recorded, principal):
     )
 
 
-def _role_name(role):
-    name = re.sub(
-        r'[^A-Za-z0-9._-]',
-        '-',
-        f'{role["role_name"]}-' f'{role["account_id"]}',
-    )
-    return name.lstrip('.')[:64]
-
-
 def _account_from_arn(arn):
     parts = arn.split(':') if isinstance(arn, str) else []
     if len(parts) > 4 and parts[4]:
@@ -771,13 +855,12 @@ def _account_from_arn(arn):
     return DEFAULT_ACCOUNT_ID
 
 
-def _session_credentials(account_id):
+def _session_credentials():
     return {
         'type': 'session_credentials',
         'access_key_id': 'ASIA' + secrets.token_hex(8).upper(),
         'secret_access_key': secrets.token_urlsafe(30),
         'session_token': 'FakeSessionToken/' + secrets.token_urlsafe(48),
-        'account_id': account_id,
     }
 
 

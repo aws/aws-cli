@@ -58,12 +58,6 @@ LOGIN = 'awscli.customizations.login.login'
 UTILS = 'awscli.customizations.login.utils'
 
 
-@pytest.fixture
-def browser():
-    with mock.patch(f'{HANDLER}.open_browser_with_original_ld_path') as open_:
-        yield open_
-
-
 def write_config(aws_dir, config):
     (aws_dir / 'config').write_text(textwrap.dedent(config))
 
@@ -313,6 +307,7 @@ class TestFirstMoveOntoAnotherProfilesCredential:
             .get('credential_daemon')
         )
 
+    @pytest.mark.fake_only
     def test_no_keeps_alias_signed_in(self, fake, aws_dir, browser, capsys):
         # The question is about prod's session file only; alias's
         # credential is in use, so a no never signs it out.
@@ -331,6 +326,7 @@ class TestFirstMoveOntoAnotherProfilesCredential:
         assert f'Kept \'prod\' signed in as {PROD_ADMIN}.' in captured.out
         assert captured.err == PREVIEW_LINE
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('status', ['no_session', 'expired'])
     def test_no_doesnt_sign_a_signed_out_credential_back_in(
         self, fake, aws_dir, browser, status
@@ -351,6 +347,7 @@ class TestFirstMoveOntoAnotherProfilesCredential:
         assert fake.credential(OTHER_NAME).status == 'no_session'
         assert self.alias_name(aws_dir) == OTHER_NAME
 
+    @pytest.mark.fake_only
     def test_without_a_terminal_doesnt_sign_alias_back_in(
         self, fake, aws_dir, browser
     ):
@@ -367,6 +364,7 @@ class TestFirstMoveOntoAnotherProfilesCredential:
             not in read_config(aws_dir).split('[profile alias]')[0]
         )
 
+    @pytest.mark.fake_only
     def test_interrupt_doesnt_sign_alias_back_in(self, fake, aws_dir, browser):
         self.setup_prod(fake, aws_dir, OTHER_NAME, OTHER_DEV)
         fake.credential(OTHER_NAME).status = 'no_session'
@@ -375,6 +373,7 @@ class TestFirstMoveOntoAnotherProfilesCredential:
             login(fake, storage_answer=True, answers=[KeyboardInterrupt])
         assert fake.credential(OTHER_NAME).status == 'no_session'
 
+    @pytest.mark.fake_only
     def test_failed_sign_out_names_alias(self, fake, aws_dir, browser, capsys):
         # What was left behind, and that alias names it.
         self.setup_prod(fake, aws_dir, OTHER_NAME, OTHER_DEV)
@@ -425,6 +424,7 @@ class TestFirstMoveOntoAnotherProfilesCredential:
         assert config.count(f'credential_daemon = {PROD_NAME}\n') == 2
         assert not session_file.exists()
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('status', ['no_session', 'expired'])
     def test_same_identity_signs_alias_back_in(
         self, fake, aws_dir, browser, status
@@ -552,6 +552,7 @@ def test_the_shared_credential_name_is_printed_without_control_characters():
         assert '\x1b' not in text
 
 
+@pytest.mark.fake_only
 class TestExpiredSharedCredential:
     """prod and alias are on work, signed in as Dev, now expired. An
     expired credential still has an identity."""
@@ -758,6 +759,7 @@ class TestDifferentIdentityOnSignIn:
         fake.seed('work', principal=PROD_ADMIN)
         fake.next_principal = OTHER_DEV
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize('shared', [True, False])
     @pytest.mark.parametrize('tty', [True, False])
     def test_needs_the_credential_daemons_approval(
@@ -771,14 +773,15 @@ class TestDifferentIdentityOnSignIn:
         with pytest.raises(ConfigurationError) as e:
             login(fake, tty=tty, replace=True)
         [request_id] = fake.approval_requests()
-        assert str(e.value) == (
-            'Replacing work needs approval.\n'
-            '  this sign-in is for a different '
-            'account or role than the credential records, so nothing was '
-            f'saved. sudo creds request approve {request_id}, then re-run '
-            'the same bootstrap and sign in as the same account and role '
-            "again\nOnce it's approved, run this command again. Profile "
-            "'prod' wasn't changed."
+        message = str(e.value)
+        assert message.startswith(
+            "approval required: replace existing credential 'work'"
+        )
+        assert 'aws-login (region us-west-2)' in message
+        assert f'sudo creds request approve {request_id}' in message
+        assert message.endswith(
+            "\nOnce it's approved, run this command again. Profile 'prod' "
+            "wasn't changed."
         )
         assert browser.call_count == 1
         assert read_config(aws_dir) == before
@@ -843,6 +846,7 @@ class TestDifferentIdentityOnSignIn:
         fake.next_principal = OTHER_DEV
         return read_config(aws_dir)
 
+    @pytest.mark.fake_only
     def test_shared_with_no_row_asks_before_alias_gets_an_identity(
         self, fake, aws_dir, browser, capsys
     ):
@@ -860,6 +864,7 @@ class TestDifferentIdentityOnSignIn:
         assert fake.credential('work-2') is None
         assert f'Signed in as {OTHER_DEV}' in capsys.readouterr().out
 
+    @pytest.mark.fake_only
     def test_shared_with_no_row_no_changes_nothing(
         self, fake, aws_dir, browser, capsys
     ):
@@ -877,6 +882,7 @@ class TestDifferentIdentityOnSignIn:
         assert "Profile 'prod' wasn't changed." in captured.out
         assert captured.err == ''
 
+    @pytest.mark.fake_only
     def test_shared_with_no_row_names_every_other_profile(
         self, fake, aws_dir, browser
     ):
@@ -897,6 +903,7 @@ class TestDifferentIdentityOnSignIn:
             )
         ]
 
+    @pytest.mark.fake_only
     def test_shared_with_no_row_interrupted_question_signs_it_out(
         self, fake, aws_dir, browser
     ):
@@ -908,6 +915,7 @@ class TestDifferentIdentityOnSignIn:
         assert (cred.status, cred.secrets) == ('no_session', {})
         assert read_config(aws_dir) == before
 
+    @pytest.mark.fake_only
     def test_shared_with_no_row_without_a_terminal_signs_in_in_place(
         self, fake, aws_dir, browser, capsys
     ):
@@ -923,6 +931,7 @@ class TestDifferentIdentityOnSignIn:
         assert fake.credential('work').principal == OTHER_DEV
         assert fake.credential('work-2') is None
 
+    @pytest.mark.fake_only
     def test_unshared_with_no_row_asks_nothing(self, fake, aws_dir, browser):
         self.setup_prod(fake, aws_dir, shared=False)
         fake.reset()

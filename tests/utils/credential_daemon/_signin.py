@@ -18,6 +18,7 @@ from tests.utils.credential_daemon._protocol import (
     LOGIN_METHOD,
     NO_SESSION,
     PROVIDER_KINDS,
+    RERUN_AFTER_APPROVAL,
     SIGN_IN_REQUIRED,
     WRONG_MFA_CODE_MESSAGE,
     Credential,
@@ -30,23 +31,29 @@ from tests.utils.credential_daemon._protocol import (
     _check_params,
     _checked_tags,
     _describe_identity_change,
+    _describe_overwrite,
+    _describe_sso_change,
     _fake_secrets,
     _iam_user_settings,
+    _identity_change_remediation,
     _identity_digest,
     _identity_mismatch,
     _is_base64,
     _is_sso_reauth,
     _kept_allowed_roles,
     _nonce,
+    _not_found,
     _params_digest,
+    _provider_kind,
     _redirect_listener,
     _requested_sso_settings,
     _require_name,
+    _require_region,
     _require_str,
-    _same_iam_user,
+    _same_iam_user_settings,
     _same_login_source,
+    _same_principal,
     _sso_flow,
-    _sso_port_in_use,
     approval_data,
     identity_credential_name,
     identity_record,
@@ -59,14 +66,33 @@ from tests.utils.credential_daemon._protocol import (
 MOCK_DOMAIN = 'credential-daemon.invalid'
 
 
+# credsd's remediation when the credential changed during the sign-in.
+CHANGED_DURING = (
+    'the credential changed while you were signing in, so that sign-in was '
+    f'discarded. {RERUN_AFTER_APPROVAL}'
+)
+
+
+def _aws_login_bootstrap_result(name, principal):
+    """An aws login bootstrap's result, as credsd sends it."""
+    # credsd adds the idToken's sub (aws_login.rs exchange_code); the fake
+    # puts the principal there, as the real-target harness's Sign-In does.
+    identity = dict(identity_record(principal), sub=principal)
+    return {'credential': name, 'identity': identity}
+
+
 class SignInMixin:
     # Sign-in flows. They run on their own thread, so they take the lock
     # only around state changes, never while waiting on the customer.
 
+    def sign_in_origin(self, region):
+        """Where the sign-in pages for ``region`` start."""
+        return f'https://{region}.signin.{MOCK_DOMAIN}/'
+
     def waiting_signins(self):
-        """Names of sign-ins waiting on the browser ('' for multi-role)."""
+        """Names of sign-ins waiting on the browser."""
         with self._lock:
-            return sorted('' if key is None else key for key in self._signins)
+            return sorted(self._signins)
 
     def complete_signin(self, name=None):
         """Finish waiting browser sign-ins: one name, or all of them."""
@@ -152,12 +178,7 @@ class SignInMixin:
         return self._bootstrap_sso(params, provider, interaction)
 
     def _bootstrap_login_kind(self, params, provider, interaction):
-        if provider.get('multi_role'):
-            if 'name_prefix' in params:
-                raise InvalidParams(
-                    'Only an aws-login sign-in takes name_prefix'
-                )
-            return self._bootstrap_roles(params, provider, interaction)
+        _require_region(provider)
         if 'name_prefix' in params:
             return self._bootstrap_login_by_identity(
                 params, provider, interaction
@@ -173,11 +194,7 @@ class SignInMixin:
             'access_key_id': _require_str(provider, 'access_key_id'),
             'secret_access_key': _require_str(provider, 'secret_access_key'),
         }
-        # credsd's words for a provider without a region.
-        if 'region' not in provider:
-            raise InvalidParams('missing field `region`')
-        if not isinstance(provider['region'], str):
-            raise InvalidParams('region must be a string')
+        _require_region(provider)
         mfa_serial = None
         if provider.get('mfa_serial') is not None:
             mfa_serial = _require_str(provider, 'mfa_serial')
@@ -189,10 +206,10 @@ class SignInMixin:
             # The principal STS names for the new keys.
             principal = self.iam_user_principal
             existing = self._credentials.get(name)
-            if existing is not None and not _same_iam_user(
-                existing, principal, settings
-            ):
-                self._spend_approval(name, _params_digest(params))
+            if existing is not None:
+                self._check_iam_user_replace(
+                    existing, principal, settings, params
+                )
             self._credentials[name] = Credential(
                 name=name,
                 kind=KIND_IAM_USER,
@@ -206,6 +223,18 @@ class SignInMixin:
             )
         return {}
 
+    def _check_iam_user_replace(self, existing, principal, settings, params):
+        """As credsd: other settings need approval, and so do the same
+        settings unless STS names the user on record."""
+        kind = _provider_kind(KIND_IAM_USER, params['provider'])
+        if not _same_iam_user_settings(existing, settings):
+            self._spend_approval(
+                _params_digest(params),
+                _describe_overwrite(existing.name, kind),
+            )
+        elif not _same_principal(existing, principal):
+            self._spend_identity_change(existing, kind, principal, params)
+
     def _use_approval(self, digest):
         """Use an approved request for exactly ``digest``, once. Returns
         whether there was one."""
@@ -217,18 +246,33 @@ class SignInMixin:
                 return True
         return False
 
-    def _spend_approval(self, name, digest):
-        """Use an approval of exactly these params, or ask for one, as
-        credsd's gate does for a bootstrap that replaces a credential."""
+    def _spend_approval(
+        self, digest, description, remediation=RERUN_AFTER_APPROVAL
+    ):
+        """Use an approval of exactly ``digest``, or ask for one with
+        credsd's text (``{id}`` in ``remediation`` is the request)."""
         if self._use_approval(digest):
             return
-        data = approval_data(f'replace credential {name!r}')
+        data = approval_data(description)
         data['challenge']['digest'] = digest
-        self._approvals[data['challenge']['id']] = [digest, False]
+        request_id = data['challenge']['id']
+        data['remediation'] = remediation.format(id=request_id)
+        self._approvals[request_id] = [digest, False]
         raise DomainError(
-            'APPROVAL_REQUIRED',
-            f'Replacing {name} needs approval',
-            **data,
+            'APPROVAL_REQUIRED', f'approval required: {description}', **data
+        )
+
+    def _spend_identity_change(self, existing, kind, principal, params):
+        """Use or ask for an approval to replace ``existing`` with
+        material for another principal, under the same provider source."""
+        recorded = principal_of(existing.principal)
+        current = principal_of(principal)
+        self._spend_approval(
+            _identity_digest(_params_digest(params), recorded, current),
+            _describe_identity_change(
+                existing.name, kind, existing.principal, principal
+            ),
+            _identity_change_remediation(existing.principal),
         )
 
     def login(self, params, interaction):
@@ -243,22 +287,21 @@ class SignInMixin:
             kind = credential.kind
             if kind == KIND_IAM_USER and credential.status == NO_SESSION:
                 # As for keys credential/remove deleted.
-                raise DomainError(
-                    'CREDENTIAL_NOT_FOUND', f'No credential named {name}'
-                )
+                raise _not_found()
             serial = credential.mfa_serial
         if kind != KIND_IAM_USER:
             return self._login_session(credential, interaction)
         if serial is None:
             return {}
-        interaction.notify('mfa_required', serial=serial)
-        code = interaction.answer().get('selection')
+        code = interaction.ask('mfa_required', serial=serial).get('selection')
         if (
             not isinstance(code, str)
             or not re.fullmatch(r'\d{6}', code)
             or code == '000000'
         ):
-            raise DomainError('INTERNAL', WRONG_MFA_CODE_MESSAGE)
+            # credsd: STS's refusal is PROVIDER_REFUSED (iam_user.rs
+            # get_session_token, providers/mod.rs sdk_failure).
+            raise DomainError('PROVIDER_REFUSED', WRONG_MFA_CODE_MESSAGE)
         with self._lock:
             credential.mfa_expires_at = self._now() + datetime.timedelta(
                 seconds=credential.mfa_duration
@@ -301,11 +344,10 @@ class SignInMixin:
             self._sign_in(name, region, {}, interaction)
             principal, _ = self._identity()
             with self._lock:
-                recorded = credential.principal
-                if principal_of(recorded) is None or (
-                    principal_of(recorded) != principal_of(principal)
-                ):
-                    raise _identity_mismatch(name, recorded, principal)
+                if not _same_principal(credential, principal):
+                    raise _identity_mismatch(
+                        name, credential.principal, principal
+                    )
                 # The same principal, with the new session.
                 credential.principal = principal
         with self._lock:
@@ -339,7 +381,7 @@ class SignInMixin:
 
     def _bootstrap_login(self, params, provider, interaction):
         name = _require_name(params, 'credential')
-        region = provider.get('region') or 'us-east-1'
+        region = provider['region']
         with self._lock:
             # Before the sign-in, as credsd's admit: anything of that name
             # but an aws login session in this region needs approval.
@@ -357,7 +399,7 @@ class SignInMixin:
                 {'region': region},
                 params,
             )
-        return {'credential': name, 'identity': identity_record(principal)}
+        return _aws_login_bootstrap_result(name, principal)
 
     def _bootstrap_login_by_identity(self, params, provider, interaction):
         if 'credential' in params:
@@ -368,7 +410,7 @@ class SignInMixin:
                 f'Invalid name_prefix {prefix!r}: use up to 32 of '
                 f'A-Z a-z 0-9 . _ - and don\'t start with "."'
             )
-        region = provider.get('region') or 'us-east-1'
+        region = provider['region']
         # The name isn't known until the sign-in, so mock/complete_signin
         # takes the prefix.
         self._sign_in(prefix, region, provider, interaction)
@@ -385,7 +427,7 @@ class SignInMixin:
                 {'region': region},
                 params,
             )
-        return {'credential': name, 'identity': identity_record(principal)}
+        return _aws_login_bootstrap_result(name, principal)
 
     def _commit_login(self, name, region, principal, params, approved):
         """Decide, after the sign-in, whether it may replace what ``name``
@@ -397,34 +439,14 @@ class SignInMixin:
             return
         if not _same_login_source(existing, region):
             # Something else took the name during the sign-in.
-            self._check_replace(name, KIND_LOGIN, params, region, approved)
-            return
-        recorded = principal_of(existing.principal)
-        current = principal_of(principal)
-        if recorded is not None and recorded == current:
-            return
-        digest = _identity_digest(_params_digest(params), recorded, current)
-        if self._use_approval(digest):
-            return
-        data = approval_data(
-            _describe_identity_change(
-                name, region, existing.principal, principal
+            self._check_replace(
+                name, KIND_LOGIN, params, region, approved, CHANGED_DURING
             )
-        )
-        data['challenge']['digest'] = digest
-        request_id = data['challenge']['id']
-        data['remediation'] = (
-            'this sign-in is for a different account or role than the '
-            'credential records, so nothing was saved. sudo creds request '
-            f'approve {request_id}, then re-run the same bootstrap and sign '
-            'in as the same account and role again'
-        )
-        self._approvals[request_id] = [digest, False]
-        raise DomainError(
-            'APPROVAL_REQUIRED',
-            f'Replacing {name} needs approval',
-            **data,
-        )
+            return
+        if _same_principal(existing, principal):
+            return
+        kind = _provider_kind(KIND_LOGIN, params['provider'])
+        self._spend_identity_change(existing, kind, principal, params)
 
     def _bootstrap_sso(self, params, provider, interaction):
         name = _require_name(params, 'credential')
@@ -461,8 +483,12 @@ class SignInMixin:
                 and (settings['account_id'], settings['role_name']) != picked
             ):
                 # A pair chosen at sign-in that differs is a change.
-                self._spend_approval(name, _params_digest(params))
-            stored = dict(settings, scopes=provider.get('scopes') or [])
+                self._spend_approval(
+                    _params_digest(params),
+                    self._describe_sso_overwrite(before, settings),
+                    CHANGED_DURING,
+                )
+            stored = dict(settings)
             # A pair the sign-in resolved itself leaves the list too.
             stored['allowed_roles'] = _kept_allowed_roles(
                 settings['allowed_roles'],
@@ -499,7 +525,7 @@ class SignInMixin:
         with self._lock:
             failure, self._auth_code_failure = self._auth_code_failure, None
         # Bind first, so a port in use fails before a registration refusal.
-        with _redirect_listener(port, in_use=_sso_port_in_use) as port:
+        with _redirect_listener(port) as port:
             if failure == AUTH_CODE_REFUSED:
                 raise DomainError(
                     'PROVIDER_UNAVAILABLE',
@@ -545,8 +571,23 @@ class SignInMixin:
             and _is_sso_reauth(settings, _requested_sso_settings({}, stored))
         ):
             return settings, False
-        self._spend_approval(name, _params_digest(params))
+        self._spend_approval(
+            _params_digest(params),
+            self._describe_sso_overwrite(existing, settings),
+        )
         return settings, True
+
+    @staticmethod
+    def _describe_sso_overwrite(existing, settings):
+        # As credsd's challenge_kind: an SSO sign-in over an SSO
+        # credential names only what changes.
+        if existing.kind != KIND_SSO:
+            kind = _provider_kind(KIND_SSO, None, settings)
+            return _describe_overwrite(existing.name, kind)
+        old = _requested_sso_settings({}, existing.provider)
+        return _describe_overwrite(
+            existing.name, 'aws-idc-sso', _describe_sso_change(old, settings)
+        )
 
     def _sign_in(self, name, region, provider, interaction):
         query = f'response_type=code&client_id=mock&state={_nonce()}'
@@ -564,10 +605,9 @@ class SignInMixin:
                 safe='',
             )
             url = url.replace('client_id=mock', f'client_id={CROSS_DEVICE}')
-            interaction.notify(
-                'authorize_code', url=f'{url}&redirect_uri={redirect_uri}'
+            self._read_authorization_code(
+                interaction, f'{url}&redirect_uri={redirect_uri}'
             )
-            self._read_authorization_code(interaction)
             return
         with _redirect_listener(_aws_login_callback_port(provider)) as port:
             redirect_uri = urllib.parse.quote(
@@ -580,12 +620,12 @@ class SignInMixin:
                 url=f'{url}&redirect_uri={redirect_uri}',
             )
 
-    def _read_authorization_code(self, interaction):
+    def _read_authorization_code(self, interaction, url):
         # One code, as the credential daemon takes. Like the credential
         # daemon, the fake strips all whitespace and decodes it first. Codes
         # that start with "invalid" and decode fail the state check, to test
         # that error.
-        code = interaction.answer().get('selection')
+        code = interaction.ask('authorize_code', url=url).get('selection')
         code = re.sub(r'\s', '', code) if isinstance(code, str) else None
         if code is None or not _is_base64(code):
             raise DomainError(
@@ -629,7 +669,15 @@ class SignInMixin:
             principal = self.next_principal
         return principal, _account_from_arn(principal)
 
-    def _check_replace(self, name, kind, params, region=None, approved=False):
+    def _check_replace(
+        self,
+        name,
+        kind,
+        params,
+        region=None,
+        approved=False,
+        remediation=RERUN_AFTER_APPROVAL,
+    ):
         """Ask for approval before a sign-in replaces a credential, as
         credsd's gate does: anything that exists, except an aws login
         session in ``region`` replaced by an aws login sign-in, which
@@ -644,5 +692,11 @@ class SignInMixin:
             return approved
         if kind == KIND_LOGIN and _same_login_source(existing, region):
             return False
-        self._spend_approval(name, _params_digest(params))
+        self._spend_approval(
+            _params_digest(params),
+            _describe_overwrite(
+                name, _provider_kind(kind, params['provider'])
+            ),
+            remediation,
+        )
         return True

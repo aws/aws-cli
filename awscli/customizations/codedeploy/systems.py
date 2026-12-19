@@ -12,6 +12,7 @@
 # language governing permissions and limitations under the License.
 
 import ctypes
+import ntpath
 import os
 import stat
 import subprocess
@@ -22,6 +23,296 @@ DEFAULT_CONFIG_FILE = 'codedeploy.onpremises.yml'
 # (nothing inherited from the directory) granting full control only to
 # LocalSystem and Administrators.
 _WINDOWS_CONFIG_FILE_SDDL = 'D:P(A;;FA;;;SY)(A;;FA;;;BA)'
+
+# Security descriptor for the Windows configuration directory: owned by
+# Administrators, with a protected DACL (nothing inherited from
+# C:\ProgramData, where every local user may create folders) granting full
+# control only to LocalSystem and Administrators. Both entries are inherited
+# by the contents of the directory. This matches the ACL the CodeDeploy agent
+# MSI sets on the same directory.
+_WINDOWS_CONFIG_DIR_SDDL = 'O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
+
+# LocalSystem and Administrators, the owners install accepts for an existing
+# configuration directory and its parent, besides the user running install.
+_WINDOWS_TRUSTED_OWNER_SIDS = ('S-1-5-18', 'S-1-5-32-544')
+
+
+def _windows_sid_to_string(sid):
+    """Return the SID at address ``sid`` as a string, such as 'S-1-5-18'."""
+    advapi32 = ctypes.WinDLL('advapi32', use_last_error=True)
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+
+    to_string = advapi32.ConvertSidToStringSidW
+    to_string.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+    to_string.restype = ctypes.c_int
+
+    local_free = kernel32.LocalFree
+    local_free.argtypes = [ctypes.c_void_p]
+    local_free.restype = ctypes.c_void_p
+
+    string_sid = ctypes.c_void_p()
+    if not to_string(sid, ctypes.byref(string_sid)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        return ctypes.wstring_at(string_sid.value)
+    finally:
+        local_free(string_sid)
+
+
+def _get_windows_owner_sid(path):
+    """Return the owner of ``path`` as a string SID."""
+    from ctypes import wintypes
+
+    advapi32 = ctypes.WinDLL('advapi32', use_last_error=True)
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+
+    get_info = advapi32.GetNamedSecurityInfoW
+    get_info.argtypes = [
+        wintypes.LPCWSTR,
+        ctypes.c_int,
+        wintypes.DWORD,
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    get_info.restype = wintypes.DWORD
+
+    local_free = kernel32.LocalFree
+    local_free.argtypes = [ctypes.c_void_p]
+    local_free.restype = ctypes.c_void_p
+
+    se_file_object = 1
+    owner_security_information = 0x00000001
+
+    owner = ctypes.c_void_p()
+    descriptor = ctypes.c_void_p()
+    result = get_info(
+        path,
+        se_file_object,
+        owner_security_information,
+        ctypes.byref(owner),
+        None,
+        None,
+        None,
+        ctypes.byref(descriptor),
+    )
+    if result != 0:
+        raise ctypes.WinError(result)
+    try:
+        return _windows_sid_to_string(owner)
+    finally:
+        local_free(descriptor)
+
+
+def _get_windows_user_sid():
+    """Return the SID of the user running this process, as a string."""
+    from ctypes import wintypes
+
+    advapi32 = ctypes.WinDLL('advapi32', use_last_error=True)
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+
+    get_current_process = kernel32.GetCurrentProcess
+    get_current_process.argtypes = []
+    get_current_process.restype = wintypes.HANDLE
+
+    open_token = advapi32.OpenProcessToken
+    open_token.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.HANDLE),
+    ]
+    open_token.restype = wintypes.BOOL
+
+    get_token_info = advapi32.GetTokenInformation
+    get_token_info.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    get_token_info.restype = wintypes.BOOL
+
+    close_handle = kernel32.CloseHandle
+    close_handle.argtypes = [wintypes.HANDLE]
+    close_handle.restype = wintypes.BOOL
+
+    token_query = 0x0008
+    token_user = 1
+
+    token = wintypes.HANDLE()
+    if not open_token(get_current_process(), token_query, ctypes.byref(token)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        size = wintypes.DWORD()
+        # The first call fails and returns the size the TOKEN_USER needs.
+        get_token_info(token, token_user, None, 0, ctypes.byref(size))
+        if not size.value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        buffer = ctypes.create_string_buffer(size.value)
+        if not get_token_info(
+            token, token_user, buffer, size, ctypes.byref(size)
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        # TOKEN_USER starts with a SID_AND_ATTRIBUTES, which starts with a
+        # pointer to the SID.
+        return _windows_sid_to_string(ctypes.c_void_p.from_buffer(buffer))
+    finally:
+        close_handle(token)
+
+
+def _create_windows_directory(path, sddl):
+    """Create the directory ``path`` with the descriptor in ``sddl``.
+
+    The owner and DACL are set when the directory is created, so it never
+    has any other. Return False, and change nothing, if ``path`` exists.
+    """
+    from ctypes import wintypes
+
+    class SecurityAttributes(ctypes.Structure):
+        _fields_ = [
+            ('nLength', wintypes.DWORD),
+            ('lpSecurityDescriptor', ctypes.c_void_p),
+            ('bInheritHandle', wintypes.BOOL),
+        ]
+
+    advapi32 = ctypes.WinDLL('advapi32', use_last_error=True)
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+
+    convert = advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW
+    convert.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(wintypes.ULONG),
+    ]
+    convert.restype = wintypes.BOOL
+
+    create_directory = kernel32.CreateDirectoryW
+    create_directory.argtypes = [wintypes.LPCWSTR, ctypes.c_void_p]
+    create_directory.restype = wintypes.BOOL
+
+    local_free = kernel32.LocalFree
+    local_free.argtypes = [ctypes.c_void_p]
+    local_free.restype = ctypes.c_void_p
+
+    sddl_revision_1 = 1
+    error_already_exists = 183
+
+    descriptor = ctypes.c_void_p()
+    if not convert(sddl, sddl_revision_1, ctypes.byref(descriptor), None):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        attributes = SecurityAttributes(
+            ctypes.sizeof(SecurityAttributes), descriptor.value, False
+        )
+        if create_directory(path, ctypes.byref(attributes)):
+            return True
+        error = ctypes.get_last_error()
+        if error == error_already_exists:
+            return False
+        raise ctypes.WinError(error)
+    finally:
+        local_free(descriptor)
+
+
+def _set_windows_security_descriptor(path, sddl):
+    """Replace the owner and DACL of ``path`` with those in ``sddl``.
+
+    Both are applied in a single SetNamedSecurityInfoW call, so ``path`` is
+    never left with a partially updated ACL. Inheritable entries propagate to
+    the existing children that inherit from ``path``.
+    """
+    from ctypes import wintypes
+
+    advapi32 = ctypes.WinDLL('advapi32', use_last_error=True)
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+
+    convert = advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW
+    convert.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(wintypes.ULONG),
+    ]
+    convert.restype = wintypes.BOOL
+
+    get_owner = advapi32.GetSecurityDescriptorOwner
+    get_owner.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(wintypes.BOOL),
+    ]
+    get_owner.restype = wintypes.BOOL
+
+    get_dacl = advapi32.GetSecurityDescriptorDacl
+    get_dacl.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(wintypes.BOOL),
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(wintypes.BOOL),
+    ]
+    get_dacl.restype = wintypes.BOOL
+
+    set_info = advapi32.SetNamedSecurityInfoW
+    set_info.argtypes = [
+        wintypes.LPWSTR,
+        ctypes.c_int,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+    ]
+    set_info.restype = wintypes.DWORD
+
+    local_free = kernel32.LocalFree
+    local_free.argtypes = [ctypes.c_void_p]
+    local_free.restype = ctypes.c_void_p
+
+    sddl_revision_1 = 1
+    se_file_object = 1
+    owner_security_information = 0x00000001
+    dacl_security_information = 0x00000004
+    protected_dacl_security_information = 0x80000000
+
+    descriptor = ctypes.c_void_p()
+    if not convert(sddl, sddl_revision_1, ctypes.byref(descriptor), None):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        owner = ctypes.c_void_p()
+        owner_defaulted = wintypes.BOOL()
+        if not get_owner(
+            descriptor, ctypes.byref(owner), ctypes.byref(owner_defaulted)
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        dacl_present = wintypes.BOOL()
+        dacl = ctypes.c_void_p()
+        dacl_defaulted = wintypes.BOOL()
+        if not get_dacl(
+            descriptor,
+            ctypes.byref(dacl_present),
+            ctypes.byref(dacl),
+            ctypes.byref(dacl_defaulted),
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        result = set_info(
+            path,
+            se_file_object,
+            owner_security_information
+            | dacl_security_information
+            | protected_dacl_security_information,
+            owner,
+            None,
+            dacl,
+            None,
+        )
+        if result != 0:
+            raise ctypes.WinError(result)
+    finally:
+        local_free(descriptor)
 
 
 def _create_windows_file(path, sddl):
@@ -115,8 +406,9 @@ class System:
         'Windows Server operating systems are supported.'
     )
 
-    # Whether install replaces an existing configuration file with one from
-    # create_config_file, rather than truncating it in place.
+    # Whether install leaves creating the configuration directory and file to
+    # create_config_file, which replaces an existing file rather than
+    # truncating it in place.
     RECREATE_CONFIG_FILE = False
 
     def __init__(self, params):
@@ -148,12 +440,62 @@ class Windows(System):
                 'You must run this command as an Administrator.'
             )
 
+    def _secure_config_dir(self):
+        r"""Create CONFIG_DIR, or restrict it if it already exists.
+
+        Every local user may create folders under C:\ProgramData. A user who
+        owns CONFIG_DIR, or the folder that holds it, could delete the
+        configuration file and put their own in its place, whatever the ACL
+        of the file itself. Changing the owner and ACL afterwards does not
+        stop them, since a handle they opened before keeps the access it was
+        opened with. So install stops if either folder already exists and is
+        owned by anyone but LocalSystem, Administrators or the user running
+        install.
+        """
+        parent = ntpath.dirname(self.CONFIG_DIR)
+        try:
+            os.makedirs(parent, exist_ok=True)
+            self._validate_config_dir(parent)
+            if _create_windows_directory(
+                self.CONFIG_DIR, _WINDOWS_CONFIG_DIR_SDDL
+            ):
+                return
+            self._validate_config_dir(self.CONFIG_DIR)
+            _set_windows_security_descriptor(
+                self.CONFIG_DIR, _WINDOWS_CONFIG_DIR_SDDL
+            )
+        except OSError as e:
+            raise RuntimeError(
+                f'Failed to restrict permissions on {self.CONFIG_DIR}: {e}'
+            )
+
+    def _validate_config_dir(self, path):
+        """Raise RuntimeError unless a trusted account controls ``path``."""
+        # A directory the user controls could point somewhere else, and
+        # the new ACL would be applied there instead.
+        if os.lstat(path).st_reparse_tag != 0:
+            raise RuntimeError(
+                f'{path} is a link to another location. Remove it, '
+                'then run install again.'
+            )
+        owner = _get_windows_owner_sid(path)
+        trusted = _WINDOWS_TRUSTED_OWNER_SIDS + (_get_windows_user_sid(),)
+        if owner not in trusted:
+            raise RuntimeError(
+                f'{path} is owned by {owner}, not by LocalSystem, '
+                'Administrators or the current user. Its owner could '
+                'replace the on-premises instance configuration file. If '
+                'you trust the owner, make Administrators the owner of '
+                f'{path}. Otherwise, remove it. Then run install again.'
+            )
+
     def create_config_file(self):
         """Replace CONFIG_PATH with a new, empty file and return its fd.
 
         The new file grants access only to LocalSystem and Administrators,
         whatever the ACL of CONFIG_DIR.
         """
+        self._secure_config_dir()
         try:
             # os.remove fails on read-only files, so clear the attribute.
             os.chmod(self.CONFIG_PATH, stat.S_IWRITE)

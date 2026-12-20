@@ -15,8 +15,10 @@ import json
 import os
 import re
 
+from botocore.configloader import load_config
 from botocore.context import start_as_current_context
 
+from awscli.customizations.sso.login import LoginCommand
 from awscli.testutils import mock
 from tests.functional.sso import BaseSSOTest
 
@@ -647,12 +649,157 @@ class TestLoginWithVanityUrlLegacy(BaseSSOTest):
         self.run_cmd('sso login')
         self.assert_used_expected_sso_region('us-east-1')
 
+    def _assert_default_sso_config(self, expected_region='us-east-1'):
+        profiles = load_config(self.config_file)['profiles']
+        self.assertEqual(
+            profiles['default'],
+            {
+                'sso_start_url': self.start_url,
+                'sso_region': expected_region,
+                'sso_role_name': self.role_name,
+                'sso_account_id': self.account,
+            },
+        )
+
     def test_legacy_config_rewritten_after_successful_login(self):
         self.add_oidc_device_responses(self.access_token)
         self.run_cmd('sso login')
         with open(self.config_file) as f:
             config_content = f.read()
         self.assertIn('sso_region = us-east-1', config_content)
+        self.assertNotIn('[profile default]', config_content)
+        self._assert_default_sso_config()
+
+    def test_legacy_default_with_explicit_profile_flag(self):
+        self.add_oidc_device_responses(self.access_token)
+        self.run_cmd('sso login --profile default')
+        with open(self.config_file) as f:
+            config_content = f.read()
+        self.assertIn('[default]', config_content)
+        self.assertNotIn('[profile default]', config_content)
+        self._assert_default_sso_config()
+
+    def test_legacy_profile_default_only_updated_in_place(self):
+        content = self.get_legacy_config().replace(
+            '[default]', '[profile default]'
+        )
+        self.set_config_file_content(content)
+        self.add_oidc_device_responses(self.access_token)
+        self.run_cmd('sso login')
+        with open(self.config_file) as f:
+            config_content = f.read()
+        self.assertNotIn('[default]', config_content)
+        self.assertEqual(config_content.count('[profile default]'), 1)
+        self._assert_default_sso_config()
+
+    def _assert_quoted_profile_default_updated_in_place(self, header):
+        content = self.get_legacy_config().replace('[default]', header)
+        self.set_config_file_content(content)
+        self.add_oidc_device_responses(self.access_token)
+        self.run_cmd('sso login')
+        with open(self.config_file) as f:
+            config_content = f.read()
+        self.assertNotIn('[default]', config_content)
+        self.assertNotIn('[profile default]', config_content)
+        self.assertEqual(config_content.count(header), 1)
+        self._assert_default_sso_config()
+
+    def test_legacy_single_quoted_profile_default_updated_in_place(self):
+        self._assert_quoted_profile_default_updated_in_place(
+            "[profile 'default']"
+        )
+
+    def test_legacy_double_quoted_profile_default_updated_in_place(self):
+        self._assert_quoted_profile_default_updated_in_place(
+            '[profile "default"]'
+        )
+
+    def _assert_both_default_sections_updates_last(
+        self, first_header, second_header
+    ):
+        inactive = (
+            'sso_start_url=https://inactive.example.com\n'
+            'sso_region=ap-southeast-1\n'
+            'sso_role_name=InactiveRole\n'
+            'sso_account_id=999999999999\n'
+        )
+        active = (
+            f'sso_start_url={self.start_url}\n'
+            f'sso_region={self.sso_region}\n'
+            f'sso_role_name={self.role_name}\n'
+            f'sso_account_id={self.account}\n'
+        )
+        content = f'{first_header}\n{inactive}\n{second_header}\n{active}'
+        self.set_config_file_content(content)
+        self.add_oidc_device_responses(self.access_token)
+        self.run_cmd('sso login')
+        with open(self.config_file) as f:
+            config_content = f.read()
+        self.assertEqual(config_content.count(first_header), 1)
+        self.assertEqual(config_content.count(second_header), 1)
+        first_block, second_block = config_content.split(second_header, 1)
+        self.assertIn('sso_region=ap-southeast-1', first_block)
+        self.assertIn('sso_region = us-east-1', second_block)
+        self._assert_default_sso_config()
+
+    def test_legacy_default_then_profile_default_updates_last(self):
+        self._assert_both_default_sections_updates_last(
+            '[default]', '[profile default]'
+        )
+
+    def test_legacy_profile_default_then_default_updates_last(self):
+        self._assert_both_default_sections_updates_last(
+            '[profile default]', '[default]'
+        )
+
+    def test_legacy_named_profile_updated_in_place(self):
+        content = self.get_legacy_config().replace(
+            '[default]', '[profile legacy]'
+        )
+        self.set_config_file_content(content)
+        self.add_oidc_device_responses(self.access_token)
+        self.run_cmd('sso login --profile legacy')
+        with open(self.config_file) as f:
+            config_content = f.read()
+        self.assertEqual(config_content.count('[profile legacy]'), 1)
+        self.assertNotIn('[default]', config_content)
+        self.assertNotIn('[profile default]', config_content)
+        profiles = load_config(self.config_file)['profiles']
+        self.assertEqual(
+            profiles['legacy'],
+            {
+                'sso_start_url': self.start_url,
+                'sso_region': 'us-east-1',
+                'sso_role_name': self.role_name,
+                'sso_account_id': self.account,
+            },
+        )
+
+    def test_legacy_ignores_unparseable_profile_header_when_updating_default(
+        self,
+    ):
+        content = (
+            '[profile "unterminated]\n'
+            'region=us-west-2\n\n'
+            f'{self.get_legacy_config()}'
+        )
+        self.set_config_file_content(content)
+        self.add_oidc_device_responses(self.access_token)
+        self.run_cmd('sso login')
+        with open(self.config_file) as f:
+            config_content = f.read()
+        self.assertNotIn('[profile default]', config_content)
+        self._assert_default_sso_config()
+
+    def test_write_sso_region_falls_back_to_default_when_config_missing(self):
+        os.remove(self.config_file)
+        command = LoginCommand(self.driver.session)
+        command._write_sso_region({}, 'us-east-1')
+        with open(self.config_file) as f:
+            config_content = f.read()
+        self.assertIn('[default]\n', config_content)
+        self.assertIn('sso_region = us-east-1', config_content)
+        self.assertNotIn('[profile default]', config_content)
 
     def test_legacy_passes_resolved_url_to_device_authorization(self):
         self.add_oidc_device_responses(self.access_token)

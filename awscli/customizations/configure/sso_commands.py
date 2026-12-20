@@ -51,6 +51,7 @@ from awscli.customizations.sso.utils import (
     LOGIN_ARGS,
     BaseSSOCommand,
     PrintOnlyHandler,
+    check_sso_session_name,
     do_sso_login,
     validate_redirect_port,
 )
@@ -203,9 +204,11 @@ class ConfigureSSOCommand(BaseSSOConfigurationCommand):
 
     def _set_sso_session_if_configured_in_profile(self):
         if 'sso_session' in self._profile_config:
-            self._sso_session_prompter.sso_session = self._profile_config[
-                'sso_session'
-            ]
+            sso_session = self._profile_config['sso_session']
+            check_sso_session_name(
+                sso_session, self._original_profile_name or 'default'
+            )
+            self._sso_session_prompter.sso_session = sso_session
 
     def _handle_single_account(self, accounts):
         sso_account_id = accounts[0]['accountId']

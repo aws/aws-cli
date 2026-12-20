@@ -226,6 +226,14 @@ class SSOTokenProvider:
             return
 
         sso_session_name = profile_config["sso_session"]
+        if isinstance(sso_session_name, dict):
+            # An empty "sso_session =" followed by indented lines reads as
+            # a dict.
+            error_msg = (
+                f'The sso_session in profile "{self._profile_name}" must be '
+                'the name of an sso-session section, not a nested value.'
+            )
+            raise InvalidConfigError(error_msg=error_msg)
         sso_config = sso_sessions.get(sso_session_name, None)
 
         if not sso_config:

@@ -371,3 +371,95 @@ class TestConfigFileWriter(unittest.TestCase):
             self.config_filename,
         )
         mock_warn.assert_not_called()
+
+    def test_indented_bracket_line_in_multiline_value_at_eof(self):
+        from awscli.botocore.configloader import raw_config_parse
+
+        original = (
+            '[profile dev]\n'
+            'region = us-east-1\n'
+            'description = first line\n'
+            '  [second line]\n'
+        )
+        expected = (
+            '[profile dev]\n'
+            'region = us-east-1\n'
+            'description = first line\n'
+            '  [second line]\n'
+            'output = json\n'
+        )
+        self.assert_update_config(
+            original,
+            {'__section__': 'profile dev', 'output': 'json'},
+            expected,
+        )
+        parsed = raw_config_parse(self.config_filename)
+        self.assertEqual(
+            parsed['profile dev']['description'], 'first line\n[second line]'
+        )
+        self.assertEqual(parsed['profile dev']['output'], 'json')
+
+    def test_indented_bracket_line_in_multiline_value_before_next_section(self):
+        original = (
+            '[profile dev]\n'
+            'region = us-east-1\n'
+            'description = first line\n'
+            '  [second line]\n'
+            '  third line\n'
+            '\n'
+            '[profile prod]\n'
+            'region = us-west-2\n'
+        )
+        expected = (
+            '[profile dev]\n'
+            'region = us-east-1\n'
+            'description = first line\n'
+            '  [second line]\n'
+            '  third line\n'
+            'output = json\n'
+            '\n'
+            '[profile prod]\n'
+            'region = us-west-2\n'
+        )
+        self.assert_update_config(
+            original,
+            {'__section__': 'profile dev', 'output': 'json'},
+            expected,
+        )
+
+    def test_update_existing_key_after_indented_bracket_line(self):
+        original = (
+            '[profile dev]\n'
+            'description = first line\n'
+            '  [second line]\n'
+            'region = us-east-1\n'
+        )
+        expected = (
+            '[profile dev]\n'
+            'description = first line\n'
+            '  [second line]\n'
+            'region = us-west-2\n'
+        )
+        self.assert_update_config(
+            original,
+            {'__section__': 'profile dev', 'region': 'us-west-2'},
+            expected,
+        )
+
+    def test_indented_line_with_equals_not_treated_as_top_level_option(self):
+        original = (
+            '[default]\n'
+            's3 =\n'
+            '    other = foo\n'
+        )
+        expected = (
+            '[default]\n'
+            's3 =\n'
+            '    other = foo\n'
+            'other = bar\n'
+        )
+        self.assert_update_config(
+            original,
+            {'__section__': 'default', 'other': 'bar'},
+            expected,
+        )

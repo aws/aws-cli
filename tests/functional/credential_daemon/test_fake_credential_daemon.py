@@ -327,6 +327,9 @@ class TestStaticKeys:
         assert 'EXAMPLE' not in json.dumps(material)
         assert result['expires_at'].endswith('Z')
 
+    # credsd refuses these too, but the real target's STS stub accepts
+    # every key it doesn't know.
+    @pytest.mark.fake_only
     def test_get_refuses_keys_sts_does_not_recognize(self, client):
         # Stored without trying them, as credsd does; refused when used.
         import_keys(client, access_key_id=UNRECOGNIZED_KEY_PREFIX + 'EXAMPLE1')

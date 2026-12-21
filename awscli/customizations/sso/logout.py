@@ -14,7 +14,7 @@ import json
 import logging
 import os
 
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from awscli.customizations.commands import BasicCommand
 from awscli.customizations.sso.utils import AWS_CREDS_CACHE_DIR, SSO_TOKEN_DIR
@@ -85,16 +85,17 @@ class SSOTokenSweeper(BaseCredentialSweeper):
         # and invoke the logout api to invalidate the token before deleting it.
         sso_region = contents.get('region')
         if sso_region:
-            sso = self._session.create_client(
-                'sso',
-                region_name=sso_region,
-                verify=self._parsed_globals.verify_ssl,
-            )
             try:
+                sso = self._session.create_client(
+                    'sso',
+                    region_name=sso_region,
+                    verify=self._parsed_globals.verify_ssl,
+                )
                 sso.logout(accessToken=contents['accessToken'])
-            except ClientError:
-                # The token may already be expired or otherwise invalid. If we
-                # get a client error on logout just log and continue on
+            except (ClientError, BotoCoreError):
+                # The token may already be expired or invalid, or the portal
+                # may be unreachable. Log the failure and continue deleting
+                # local cached tokens and credentials.
                 LOG.debug('Failed to call logout API:', exc_info=True)
 
 

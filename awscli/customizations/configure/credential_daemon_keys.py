@@ -413,8 +413,13 @@ class TypedKeys(CredentialDaemonCommandSupport):
             facts.used_pair,
             facts.source_users,
         ):
-            return KEYS_CHANGED_REASON
+            return self.keys_changed_reason(facts, now)
         return None
+
+    def keys_changed_reason(self, facts, now):
+        """Hook: why the keys stay when the files read ``now`` changed since
+        ``facts``; subclasses may reword it."""
+        return KEYS_CHANGED_REASON
 
 
 def _config_section(facts):

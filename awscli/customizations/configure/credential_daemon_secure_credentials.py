@@ -26,7 +26,6 @@ from awscli.customizations.credential_daemon.keys.store import (
     ReplaceApprovalNeeded,
 )
 from awscli.customizations.credential_daemon.messages import (
-    KEYS_CHANGED_REASON,
     SECURE_KEYS_CHANGED_REASON,
     SECURE_NOTHING_MOVED,
     UNEDITABLE_SECTION_REASON,
@@ -34,7 +33,6 @@ from awscli.customizations.credential_daemon.messages import (
     keys_error,
     print_preview_notice,
     refusal_error,
-    reread_failed_reason,
     secure_error,
     secure_pair_changed_reason,
     sso_without_role_reason,
@@ -492,18 +490,15 @@ class KeysSecureCredentials(TypedKeys):
             self._unwritable.add(facts.files[delete.file])
         return super().removal_failed(facts, delete, error)
 
-    def why_keep(self, facts, action, delete):
-        # Keys' own re-read before the removal, with its reason worded
-        # for this command: a pair edited since the plan stays.
-        why = super().why_keep(facts, action, delete)
-        if why != KEYS_CHANGED_REASON:
-            return why
-        try:
-            now = profile_keys.reread(facts)
-        except ConfigParseError as e:
-            return reread_failed_reason(e)
-        if now.used_pair != facts.used_pair:
-            # The files hold other keys than the ones stored.
+    def keys_changed_reason(self, facts, now):
+        # Only other values in the same section are keys the profile could
+        # use instead; a pair deleted or moved gets the plain reason.
+        pair, planned = now.used_pair, facts.used_pair
+        if (
+            pair is not None
+            and (pair.file, pair.section) == (planned.file, planned.section)
+            and pair.values != planned.values
+        ):
             return secure_pair_changed_reason(facts.profile)
         return SECURE_KEYS_CHANGED_REASON
 

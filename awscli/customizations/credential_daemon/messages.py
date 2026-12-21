@@ -751,7 +751,7 @@ def keys_kept_error(where, why):
 
 
 def daemon_setting_not_read_reason(config_file, name, profile_name):
-    """Why the old keys were kept when the config file the CLI reads
+    """Why the keys were kept when the config file the CLI reads
     doesn't name the stored credential."""
     return (
         f'{strip_control_characters(config_file)} doesn\'t have '
@@ -768,7 +768,7 @@ UNEDITABLE_SECTION_REASON = (
 
 
 def reread_failed_reason(error):
-    """Why the old keys were kept when the files couldn't be read again."""
+    """Why the keys were kept when the files couldn't be read again."""
     return (
         "the AWS CLI couldn't read the files again "
         f'({strip_control_characters(str(error))})'

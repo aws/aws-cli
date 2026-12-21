@@ -1915,6 +1915,30 @@ class TestFilesAndInterrupts:
         assert read(home, 'credentials') == edited
         assert_stored(fake, (CI_ID, CI_SECRET))
 
+    def test_a_pair_deleted_during_the_read_back_gets_no_advice(
+        self, fake, home, capsys
+    ):
+        # No keys are left in the section, so there's nothing to use
+        # instead of the stored ones.
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+
+        def edit(*args, **kwargs):
+            write(home, credentials='[ci]\n')
+
+        with mock.patch(
+            'botocore.credential_daemon.client.CredentialDaemonClient.'
+            'get_credentials',
+            side_effect=edit,
+        ):
+            run = secure_credentials(capsys, '--yes')
+        assert run.rc == 1
+        assert (
+            'Kept the keys in ~/.aws/credentials [ci]: the files changed '
+            'while this command ran, and the profile uses the keys this '
+            'command stored.'
+        ) in run.err
+        assert 'remove credential_daemon' not in run.err
+
     def test_a_source_profile_added_during_the_read_back_keeps_the_pair(
         self, fake, home, capsys
     ):

@@ -1114,8 +1114,10 @@ class TestNotAskedReplace:
                 fake, answer=False, profile='admin', client=stopped_client()
             )
         path = os.environ['AWS_SHARED_CREDENTIALS_FILE']
-        assert str(e.value) == KEPT_ADMIN_DAEMON_SETTING_REFUSAL.replace(
-            '(login.admin)',
+        # A yes would be refused, so the way out is to remove it by hand.
+        assert str(e.value) == ADMIN_DAEMON_SETTING_REFUSAL.replace(
+            'gets its credentials from the credential daemon (login.admin)',
+            'still gets its credentials from the credential daemon '
             f'(login.admin) (set by credential_daemon in {path} [admin])',
         )
 

@@ -244,9 +244,10 @@ class KeysSecureCredentials(TypedKeys):
         both a terminal."""
         return self.storage.in_a_terminal()
 
-    def print_plan(self, plan, notice=True):
+    def print_plan(self, plan, notice=True, warning=True):
         """The preview notice, unless already printed (``notice`` False),
-        then what the moves will do. Nothing when no profile moves: a
+        then what the moves will do, then the warnings, unless already
+        printed (``warning`` False). Nothing when no profile moves: a
         profile that's refused, or fine as it is, prints only its own
         line."""
         moves = plan.moves
@@ -259,7 +260,8 @@ class KeysSecureCredentials(TypedKeys):
         out = [lines.secure_question([row.profile for row in moves])]
         for row in moves:
             out.extend(_plan_lines(row))
-        out.append(lines.secure_warning(len(moves)))
+        if warning:
+            out.append(lines.secure_warning(len(moves)))
         uni_print('\n'.join(out) + '\n')
 
     def confirm(self, plan, yes):

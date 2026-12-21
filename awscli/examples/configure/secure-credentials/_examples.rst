@@ -65,13 +65,15 @@ Output::
 
 **Example 4: To pick the profiles to move**
 
-The following ``secure-credentials`` example lists the profiles that have access keys in the files, all checked. Here ``legacy`` is unchecked with space before enter; the list then closes and the plan names the profiles that move. ::
+The following ``secure-credentials`` example lists the profiles that have access keys in the files, all checked, after the two warnings about what changes. Here ``legacy`` is unchecked with space before enter; the list then closes and the plan names the profiles that move, without the warnings again. ::
 
     aws configure secure-credentials
 
 Output::
 
     Note: The credential daemon support in this build is a developer preview under active development. Don't use it in production environments. For more information, see https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html
+    Programs will get temporary credentials instead of these keys, so IAM calls without MFA fail and presigned URLs expire with the temporary credentials.
+    Older AWS SDKs can't use these profiles: they don't read the credential daemon. For a workaround, see https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html#cli-authentication-credsd-older-sdks
     These profiles have access keys in plaintext files (space to toggle, up/down arrows to navigate, enter to confirm):
       [ ] legacy    ~/.aws/config [profile legacy]
       [x] default   ~/.aws/credentials [default]
@@ -84,8 +86,6 @@ After enter::
       default: a [default] section is added to ~/.aws/config to point it at the credential daemon.
       ci: keys move into the credential daemon and are removed from ~/.aws/credentials [ci].
       ci: a [profile ci] section is added to ~/.aws/config to point it at the credential daemon.
-    Programs will get temporary credentials instead of these keys, so IAM calls without MFA fail and presigned URLs expire with the temporary credentials.
-    Older AWS SDKs can't use these profiles: they don't read the credential daemon. For a workaround, see https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html#cli-authentication-credsd-older-sdks
     Continue? [Y/n] y
     Moved profile 'default' to the credential daemon (added [default] to ~/.aws/config).
     Removed the old keys for profile 'default' from ~/.aws/credentials [default].

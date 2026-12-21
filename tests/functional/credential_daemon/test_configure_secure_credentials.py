@@ -215,17 +215,21 @@ class Tee:
 
 class Picker:
     """Stands in for the list the customer picks profiles from: records
-    the rows it shows, then unchecks ``uncheck`` (or raises ``raises``)."""
+    the rows it shows, and logs ``('list', rows)`` to ``writes`` if given,
+    then unchecks ``uncheck`` (or raises ``raises``)."""
 
-    def __init__(self, uncheck=(), raises=None):
+    def __init__(self, uncheck=(), raises=None, writes=None):
         self.uncheck = set(uncheck)
         self.raises = raises
+        self.writes = writes
         self.shown = None
         self.message = None
 
     def __call__(self, message, items, display_format=None):
         self.message = message
         self.shown = [display_format(item) for item in items]
+        if self.writes is not None:
+            self.writes.append(('list', self.shown))
         if self.raises is not None:
             raise self.raises
         return [item for item in items if item.profile not in self.uncheck]
@@ -2793,7 +2797,7 @@ class TestPicker:
             'ci       ~/.aws/credentials [ci]',
             'ci2      ~/.aws/credentials [ci2]',
         ]
-        assert run.out.startswith(TWO + CI_REMOVE)
+        assert run.out.startswith(WARNING_MANY + TWO + CI_REMOVE)
         assert run.out.endswith('Moved 2 profiles.\n')
         # The notice goes before the list, once.
         assert run.err.count(PREVIEW) == 1
@@ -2808,7 +2812,7 @@ class TestPicker:
         picker = Picker(uncheck={'legacy', 'ci', 'ci2'})
         run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
         assert run.rc == 0
-        assert run.out == 'Nothing was moved.\n'
+        assert run.out == WARNING_MANY + 'Nothing was moved.\n'
         assert run.asked == []
         assert snapshot(home) == before
         assert fake.credential('keys.ci') is None
@@ -2819,6 +2823,8 @@ class TestPicker:
         picker = Picker(raises=KeyboardInterrupt)
         run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
         assert run.rc == 130
+        # The warnings already showed, before the list.
+        assert run.out.startswith(WARNING_MANY)
         assert snapshot(home) == before
 
     def test_input_that_ends_in_the_list_is_ctrl_c(self, fake, home, capsys):
@@ -2864,7 +2870,9 @@ class TestPicker:
         ]
         # The reason prints after the list, before the plan.
         assert run.out.startswith(
-            DEV_ROLE + "Move 3 profiles into the credential daemon?\n"
+            WARNING_MANY
+            + DEV_ROLE
+            + "Move 3 profiles into the credential daemon?\n"
         )
         assert moved(home, 'ci', 'ci2', 'legacy', 'dev') == [
             'ci',
@@ -2884,7 +2892,7 @@ class TestPicker:
         run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
         assert run.rc == 253
         assert "Not moved: Profile 'split'" in run.err
-        assert run.out == 'Nothing was moved.\n'
+        assert run.out == WARNING_MANY + 'Nothing was moved.\n'
 
     def test_a_profile_to_fix_fails_after_answering_no(
         self, fake, home, capsys
@@ -2899,7 +2907,9 @@ class TestPicker:
             capsys, profile=None, tty=True, picker=Picker(), answer=False
         )
         assert run.rc == 253
-        assert run.out.endswith(WARNING_MANY + 'Nothing was moved.\n')
+        assert run.out.startswith(WARNING_MANY)
+        assert run.out.count(CHANGE) == 1
+        assert run.out.endswith('Nothing was moved.\n')
         assert snapshot(home) == before
 
     def test_nothing_movable_opens_no_list(self, fake, home, capsys):
@@ -2941,7 +2951,33 @@ class TestPicker:
         run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
         assert run.rc == 0
         assert picker.shown == ['ci   ~/.aws/credentials [ci]']
+        # The list's one profile is "this profile".
         assert run.out == (
-            PLAN_REMOVE + WARNING + MOVED + REMOVED + 'Moved 1 profile.\n'
+            WARNING + PLAN_REMOVE + MOVED + REMOVED + 'Moved 1 profile.\n'
         )
         assert moved(home, 'ci') == ['ci']
+
+    def test_the_warnings_come_before_the_list(
+        self, fake, home, capsys, monkeypatch
+    ):
+        self.setup_three(home)
+        # The writes to stdout and the list, in the order a terminal shows
+        # them.
+        writes = []
+        monkeypatch.setattr(sys, 'stdout', Tee('out', sys.stdout, writes))
+        picker = Picker(uncheck={'legacy'}, writes=writes)
+        run = secure_credentials(capsys, profile=None, tty=True, picker=picker)
+        assert run.rc == 0
+        listed = [kind for kind, _ in writes].index('list')
+        assert ''.join(text for _, text in writes[:listed]) == WARNING_MANY
+        # The plan doesn't say them again.
+        assert run.out.count(CHANGE) == 1
+
+    def test_without_the_list_the_plan_has_the_warnings(
+        self, fake, home, capsys
+    ):
+        self.setup_three(home)
+        run = secure_credentials(capsys, tty=True)
+        assert run.rc == 0
+        assert run.out.count(CHANGE) == 1
+        assert run.out.index(PLAN_REMOVE) < run.out.index(WARNING)

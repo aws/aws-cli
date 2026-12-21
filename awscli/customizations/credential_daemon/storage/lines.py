@@ -844,8 +844,9 @@ def secure_replace_line(name):
 
 
 def secure_warning(count):
-    """The plan's last lines, as the storage question for static keys
-    says them, for the ``count`` profiles that move."""
+    """The two warnings, as the storage question for static keys says
+    them, for ``count`` profiles: the plan's last lines, or the lines
+    before the list."""
     subject = 'this profile' if count == 1 else 'these profiles'
     return f'{_STATIC_KEYS_CHANGE}\n{_older_sdks_line(subject)}'
 

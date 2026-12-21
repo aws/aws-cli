@@ -129,7 +129,8 @@ class ConfigureSecureCredentialsCommand(BasicCommand):
             if picked or any(done.fails for done in plan.done):
                 uni_print(f'{SECURE_NOTHING_MOVED}\n')
             return eligibility.exit_for(plan.done, [])
-        keys.print_plan(plan, notice=False)
+        # With the list, the warnings came before it.
+        keys.print_plan(plan, notice=False, warning=not picked)
         if not keys.confirm(plan, yes):
             uni_print(f'{SECURE_NOTHING_MOVED}\n')
             # A profile that needs fixing still fails the run, as it does
@@ -142,6 +143,10 @@ class ConfigureSecureCredentialsCommand(BasicCommand):
         # isn't part of the run and gets no line.
         moves = plan.moves
         names = [row.profile for row in moves]
+        # Read before choosing, on the list's stream. A list left with
+        # Ctrl-C has shown them too.
+        uni_print(lines.secure_warning(len(moves)) + '\n')
+        sys.stdout.flush()
         # Input that ends while the list is open stops the command, before
         # anything is stored.
         checked = ask_or_stop(

@@ -833,8 +833,8 @@ class LinuxInstall:
         return ''.join(lines)
 
     def _earlier_install_report(self, tmp=None, problem=None):
-        """What a failed reinstall left; with ``tmp`` and why it's kept
-        (``problem``), how to check it."""
+        """What a failed reinstall left; with ``tmp``, the folder kept and
+        why (``problem``)."""
         lines = [
             f'The earlier install of {CREDENTIAL_DAEMON_PRODUCT} is still '
             f'there: its service runs /{_LINUX_STAGED_CREDENTIAL_DAEMON}.\n'
@@ -843,26 +843,8 @@ class LinuxInstall:
             lines.extend(
                 [
                     f'{problem}. Kept on this machine: {tmp}\n',
-                    f'A reboot or /tmp cleanup deletes {tmp}, and then anyone '
-                    f'can put a program at a path {_LINUX_SERVICE} may run. '
-                    'Do this now.\n',
-                    'Reload systemd and check that the service runs nothing '
-                    'from that folder:\n',
-                    # `;`, so a reload that failed shows NeedDaemonReload=yes.
-                    # Match tmp's name alone, as _runs_from does.
-                    '  sudo systemctl daemon-reload; '
-                    f'systemctl show {_LINUX_SERVICE} | grep -F '
-                    '-e NeedDaemonReload=yes '
-                    f'-e {shlex.quote(os.path.basename(tmp))}\n',
-                    'If that prints nothing, remove the folder:\n',
-                    f'  sudo rm -r {shlex.quote(tmp)}\n',
-                    'If it prints NeedDaemonReload=yes, systemd didn\'t '
-                    'reload: keep the folder, fix the reload and check '
-                    'again.\n',
-                    'Otherwise, remove the service that runs from it:\n',
-                    f'  {sudo_command("uninstall")}\n',
-                    'If the folder is still there after that, remove it with:\n',
-                    f'  sudo rm -r {shlex.quote(tmp)}\n',
+                    'A reboot or /tmp cleanup deletes it, and then anyone '
+                    f'can put a program at a path {_LINUX_SERVICE} may run.\n',
                 ]
             )
         lines.append(f'To try again, run: {sudo_command("install")}\n')

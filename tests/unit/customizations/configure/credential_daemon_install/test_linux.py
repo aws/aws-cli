@@ -1310,20 +1310,8 @@ class TestLinuxInstallerFails:
             'its service runs /usr/local/libexec/credsd/credsd.\n'
             "systemd hasn't loaded the current "
             f'{units}/credsd.service. Kept on this machine: {tmp}\n'
-            f'A reboot or /tmp cleanup deletes {tmp}, and then anyone can '
-            'put a program at a path credsd.service may run. Do this now.\n'
-            'Reload systemd and check that the service runs nothing from '
-            'that folder:\n'
-            '  sudo systemctl daemon-reload; systemctl show credsd.service '
-            f'| grep -F -e NeedDaemonReload=yes -e {os.path.basename(tmp)}\n'
-            'If that prints nothing, remove the folder:\n'
-            f'  sudo rm -r {tmp}\n'
-            "If it prints NeedDaemonReload=yes, systemd didn't reload: keep "
-            'the folder, fix the reload and check again.\n'
-            'Otherwise, remove the service that runs from it:\n'
-            '  sudo aws configure credential-daemon uninstall\n'
-            'If the folder is still there after that, remove it with:\n'
-            f'  sudo rm -r {tmp}\n'
+            'A reboot or /tmp cleanup deletes it, and then anyone can put '
+            'a program at a path credsd.service may run.\n'
             'To try again, run: sudo aws configure credential-daemon install'
         )
 
@@ -1362,8 +1350,8 @@ class TestLinuxInstallerFails:
     def test_a_reload_pending_before_the_reinstall_still_keeps_it(
         self, pinned_key, tmp_path, capsys
     ):
-        # The install was run again without the daemon-reload the last
-        # report asked for, and stopped again.
+        # The install was run again without a daemon-reload, and stopped
+        # again.
         runner = self.reinstall_that_stops_before_reload(
             tmp_path, KeyboardInterrupt(), pending_before=True
         )

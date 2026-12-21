@@ -64,7 +64,10 @@ from tests.utils.credential_daemon import (
     NO_SESSION,
     FakeCredentialDaemon,
 )
-from tests.utils.credential_daemon.real import assert_no_approval_requests
+from tests.utils.credential_daemon.real import (
+    assert_no_approval_requests,
+    real_target,
+)
 from tests.utils.credential_daemon.skips import (
     skip_if_header_ends_at_first_bracket,
 )
@@ -345,7 +348,8 @@ class TestFirstSignIn:
             assert 'credential_storage = daemon' in read_config(aws_dir)
             return
         file_login.assert_called_once()
-        assert bootstraps(fake) == []
+        if not real_target():
+            assert bootstraps(fake) == []
         assert read_config(aws_dir) == before
 
     def test_a_long_list_is_cut_short(

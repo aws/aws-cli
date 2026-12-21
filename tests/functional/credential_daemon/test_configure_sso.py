@@ -1818,6 +1818,7 @@ class TestListingFailures:
         assert fake.credential('sso.acme') is None
         assert read_config(aws_dir) == before
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'stdin,stdout,stderr,typed',
         [

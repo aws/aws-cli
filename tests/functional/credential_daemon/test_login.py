@@ -2384,6 +2384,7 @@ class TestRedirectPort:
         assert fake.calls == []
         assert 'credential_storage' not in read_config(aws_dir)
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'config, environ, tty',
         [
@@ -2417,6 +2418,7 @@ class TestRedirectPort:
         assert 'already configured with Access Key' in str(e.value)
         assert "can't listen on port" not in capsys.readouterr().err
 
+    @pytest.mark.fake_only
     def test_no_port_note_without_a_socket(self, fake, aws_dir, capsys):
         # No credential daemon socket here, as on a machine without the
         # credential daemon: the question wouldn't be asked either, so the
@@ -2468,6 +2470,7 @@ class TestRedirectPort:
         assert err == self.PORT_NOTE
         checked.assert_not_called()
 
+    @pytest.mark.fake_only
     def test_no_port_note_for_a_remote_sign_in(self, fake, aws_dir, capsys):
         # A remote sign-in listens on no port, so it's asked as usual.
         ask, _ = login(

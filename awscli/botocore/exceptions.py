@@ -937,6 +937,12 @@ class CredentialDaemonProtocolError(CredentialDaemonError):
     )
 
 
+class CredentialDaemonConnectionLostError(
+    CredentialDaemonConnectionError, CredentialDaemonProtocolError
+):
+    """The connection broke mid-call (the SEP's PROTOCOL_ERROR)."""
+
+
 class CredentialDaemonUnsupportedMaterialError(CredentialDaemonError):
     """The credential daemon sent a type of credential this client can't
     use, such as a bearer token (the SEP's UNSUPPORTED_MATERIAL).
@@ -981,13 +987,21 @@ class CredentialDaemonCredentialNotFoundError(CredentialDaemonError):
         super().__init__(**kwargs)
 
 
-class CredentialDaemonProviderUnavailableError(CredentialDaemonError):
+class CredentialDaemonRequestRejectedError(CredentialDaemonError):
+    """The daemon refused the request (the SEP's REQUEST_REJECTED)."""
+
+
+class CredentialDaemonProviderUnavailableError(
+    CredentialDaemonRequestRejectedError
+):
     """The credential daemon couldn't get credentials from AWS: it couldn't
     reach AWS, or AWS refused the request.
 
-    The credential daemon uses this code for both, so the message doesn't
-    say which. It runs as a service and calls AWS with its own settings,
-    never the caller's, so the message says where proxy settings go.
+    A refusal the credential daemon can tell apart is ``PROVIDER_REFUSED``
+    (``CredentialDaemonProviderRefusedError``). Others still come with this
+    code, so the message doesn't say which. It runs as a service and calls
+    AWS with its own settings, never the caller's, so the message says where
+    proxy settings go.
     """
 
     fmt = (
@@ -1008,7 +1022,23 @@ class CredentialDaemonProviderUnavailableError(CredentialDaemonError):
         return said
 
 
-class CredentialDaemonCredentialUnusableError(CredentialDaemonError):
+class CredentialDaemonProviderRefusedError(
+    CredentialDaemonRequestRejectedError
+):
+    """AWS refused what the credential daemon sent for a sign-in or a
+    credential, such as a sign-in region in no AWS partition or access keys
+    AWS doesn't recognize (``PROVIDER_REFUSED``). The same request
+    fails again, so the message says what to change, never to try again.
+
+    ``advice`` says what was refused and what to change.
+    """
+
+    fmt = '{advice}{daemon_said}'
+
+
+class CredentialDaemonCredentialUnusableError(
+    CredentialDaemonRequestRejectedError
+):
     """The credential daemon can't use the credential: its settings changed
     since they were approved, the caller's credential daemon configuration
     doesn't validate, or its stored data can't be checked
@@ -1026,7 +1056,9 @@ class CredentialDaemonCredentialUnusableError(CredentialDaemonError):
     )
 
 
-class CredentialDaemonIdentityMismatchError(CredentialDaemonError):
+class CredentialDaemonIdentityMismatchError(
+    CredentialDaemonRequestRejectedError
+):
     """A sign-in to a credential the credential daemon holds signed in as
     another account or role than the credential records, or the credential
     has no record of one, so nothing was saved (``IDENTITY_MISMATCH``).
@@ -1034,13 +1066,9 @@ class CredentialDaemonIdentityMismatchError(CredentialDaemonError):
     approval."""
 
 
-class CredentialDaemonRequestRejectedError(CredentialDaemonError):
-    """The credential daemon refused the request with an error the client
-    has no name for (the SEP's REQUEST_REJECTED). ``code`` is the credential
-    daemon's own code."""
-
-
-class CredentialDaemonApprovalRequiredError(CredentialDaemonError):
+class CredentialDaemonApprovalRequiredError(
+    CredentialDaemonRequestRejectedError
+):
     """The credential daemon needs approval first, for example to replace a
     credential another tool created."""
 

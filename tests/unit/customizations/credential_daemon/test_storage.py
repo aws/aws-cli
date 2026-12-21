@@ -27,6 +27,7 @@ from awscli.customizations.credential_daemon.messages import (
 from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
+    stdin_and_stdout_are_terminals,
 )
 from awscli.customizations.credential_daemon.storage.decide import (
     StorageDecision,
@@ -1044,6 +1045,26 @@ class TestQuestionAndShownNames:
         )
         assert storage.values_for_write(choice) == WritePlan('dev', {})
         assert config_file.read_text() == ''
+
+    @pytest.mark.parametrize(
+        'stdin,stdout,stderr,expected',
+        [
+            (True, True, False, True),
+            # Such as aws configure secure-credentials > out.txt: the
+            # question would go into out.txt.
+            (True, False, True, False),
+            (False, True, True, False),
+        ],
+    )
+    def test_a_question_on_stdout_needs_stdout_a_terminal(
+        self, stdin, stdout, stderr, expected
+    ):
+        with (
+            mock.patch(f'{ASK}.is_stdin_a_tty', return_value=stdin),
+            mock.patch(f'{ASK}.is_a_tty', return_value=stdout),
+            mock.patch(f'{ASK}.is_stderr_a_tty', return_value=stderr),
+        ):
+            assert stdin_and_stdout_are_terminals() is expected
 
     def real_question_storage(self, config_file):
         """A ``CredentialStorage`` that asks with its own question, as for

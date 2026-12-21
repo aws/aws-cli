@@ -53,7 +53,7 @@ from awscli.customizations.credential_daemon.storage import lines
 from awscli.customizations.credential_daemon.storage.ask import (
     Choice,
     CredentialStorage,
-    in_a_terminal,
+    stdin_and_stdout_are_terminals,
 )
 from awscli.customizations.credential_daemon.storage.profiles import (
     decide_profile,
@@ -135,7 +135,7 @@ class KeysSecureCredentials(TypedKeys):
             CredentialStorage(
                 session,
                 environ=self._environ,
-                is_tty=in_terminal or in_a_terminal,
+                is_tty=in_terminal or stdin_and_stdout_are_terminals,
                 ask=ask or yes_no_choice,
             ),
             client=client,

@@ -80,7 +80,7 @@ def _question_stream():
     return sys.stdout if is_a_tty() else sys.stderr
 
 
-def in_a_terminal():
+def stdin_and_stdout_are_terminals():
     """Whether a question asked on stdout is written to a terminal and
     read from one."""
     return is_stdin_a_tty() and is_a_tty()
@@ -176,7 +176,7 @@ class CredentialStorage:
             )
 
     def in_a_terminal(self):
-        """Whether a person can answer a question (``_in_a_terminal``)."""
+        """Whether a person can answer a question (the ``is_tty`` check)."""
         return self._is_tty()
 
     def print_with_question(self, text):

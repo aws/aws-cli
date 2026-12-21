@@ -1076,6 +1076,7 @@ class TestErrorAdviceByKind:
             'arn:aws:iam::111122223333:mfa/ci)'
         )
 
+    @pytest.mark.fake_only
     def test_refused_keys_say_to_check_them(
         self, fake, aws_dir, no_host_credentials
     ):
@@ -1097,6 +1098,7 @@ class TestErrorAdviceByKind:
         )
         assert e.value.code == 'PROVIDER_REFUSED'
 
+    @pytest.mark.fake_only
     def test_a_refused_login_credential_keeps_botocores_message(
         self, fake, aws_dir, no_host_credentials
     ):
@@ -3126,6 +3128,7 @@ class TestBotocoreAlone:
         # Only the CLI's advice asks credential/list for the source.
         assert [method for method, _ in fake.calls] == ['credential/get']
 
+    @pytest.mark.fake_only
     def test_a_refusal_says_trying_again_wont_help(
         self, fake, aws_dir, no_host_credentials
     ):

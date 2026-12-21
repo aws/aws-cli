@@ -130,6 +130,7 @@ class RealCredentialDaemon:
     FAKE_ONLY = {
         'calls',
         'fail_next',
+        'refuse_caller_identity',
         'set_config_invalid',
         'need_approval_next',
         'expire',

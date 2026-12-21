@@ -86,7 +86,10 @@ from tests.utils.credential_daemon import (
     FakeCredentialDaemon,
     identity_credential_name,
 )
-from tests.utils.credential_daemon.real import assert_no_approval_requests
+from tests.utils.credential_daemon.real import (
+    assert_no_approval_requests,
+    real_target,
+)
 from tests.utils.credential_daemon.skips import skip_if_root
 
 # The developer preview notice, as printed on its own line.
@@ -4263,10 +4266,12 @@ class TestRegionThroughTheDaemon:
         assert e.value.code == 'PROVIDER_REFUSED'
         # Refused before the sign-in: no browser step, nothing stored and
         # nothing written.
-        assert fake.waiting_signins() == []
+        if not real_target():
+            assert fake.waiting_signins() == []
         assert fake.list_rows() == []
         assert read_config(aws_dir) == before
 
+    @pytest.mark.fake_only
     @pytest.mark.parametrize(
         'args, codes', [((), ()), (('--remote',), ('abc',))]
     )

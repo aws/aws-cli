@@ -314,11 +314,10 @@ class KeysSecureCredentials(TypedKeys):
                 uni_print(f'{lines.keys_note(*note)}\n', sys.stderr)
 
     def run_all(self, plan):
-        """Move each profile of a run over every profile, carrying on past
-        a profile that doesn't move, then say how many moved. Returns the
-        exit code."""
+        """Move each profile of a run over every profile until something
+        stops the run, then say how many moved. Returns the exit code."""
         # Replaces first, as aws configure import does: a run stops at the
-        # first that waits for approval, before anything else is stored.
+        # first that waits for approval.
         rows = sorted(plan.moves, key=lambda row: not row.move.action.replaces)
         moves = []
         skipped = {}

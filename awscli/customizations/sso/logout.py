@@ -60,7 +60,12 @@ class BaseCredentialSweeper:
     def _get_json_contents(self, filename):
         try:
             with open(filename) as f:
-                return json.load(f)
+                data = json.load(f)
+            # Skip files that are valid JSON but not objects (e.g., [], 0, "string")
+            if not isinstance(data, dict):
+                LOG.debug('Skipping non-object JSON in: %s', filename)
+                return None
+            return data
         except Exception:
             # We do not want to include the traceback in the exception
             # so that we do not accidentally log sensitive contents because

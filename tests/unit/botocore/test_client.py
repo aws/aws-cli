@@ -14,6 +14,7 @@ import io
 
 import botocore
 import botocore.config
+import pytest
 from botocore import client, exceptions, hooks, utils
 from botocore.auth import AUTH_TYPE_MAPS, BaseSigner
 from botocore.client import ClientEndpointBridge
@@ -2371,3 +2372,144 @@ class TestClientEndpointBridge(unittest.TestCase):
             use_dualstack_endpoint=True,
             use_fips_endpoint=True,
         )
+
+
+class TestClientEndpointBridgeSTSGlobalEndpointFallback:
+    STS_GLOBAL_RESPONSE = {
+        'endpointName': 'aws-global',
+        'hostname': 'sts.amazonaws.com',
+        'partition': 'aws',
+        'protocols': ['https'],
+        'dnsSuffix': 'amazonaws.com',
+        'signatureVersions': ['v4'],
+        'credentialScope': {'region': 'us-east-1'},
+    }
+
+    @pytest.fixture(autouse=True)
+    def reset_warning(self, monkeypatch):
+        monkeypatch.setattr(
+            client, '_sts_global_endpoint_fallback_warned', False
+        )
+
+    @pytest.fixture
+    def resolver(self):
+        resolver = mock.Mock()
+        resolver.construct_endpoint.return_value = dict(
+            self.STS_GLOBAL_RESPONSE
+        )
+        return resolver
+
+    def create_config_store(self, disallow_global_endpoint):
+        config_store = mock.Mock()
+
+        def get_config_variable(name):
+            if name == 'sts_disallow_global_endpoint':
+                return disallow_global_endpoint
+            return None
+
+        config_store.get_config_variable.side_effect = get_config_variable
+        return config_store
+
+    def test_raises_no_region_error_when_global_endpoint_disallowed(
+        self, resolver, capsys
+    ):
+        bridge = ClientEndpointBridge(
+            resolver, config_store=self.create_config_store(True)
+        )
+        with pytest.raises(exceptions.NoRegionError):
+            bridge.resolve('sts')
+        resolver.construct_endpoint.assert_not_called()
+        assert capsys.readouterr().err == ''
+
+    def test_string_config_value_is_treated_as_boolean(self, resolver):
+        bridge = ClientEndpointBridge(
+            resolver, config_store=self.create_config_store('true')
+        )
+        with pytest.raises(exceptions.NoRegionError):
+            bridge.resolve('sts')
+
+    def test_warns_once_when_falling_back_to_global_endpoint(
+        self, resolver, capsys
+    ):
+        bridge = ClientEndpointBridge(
+            resolver, config_store=self.create_config_store(False)
+        )
+        resolved = bridge.resolve('sts')
+        assert resolved['endpoint_url'] == 'https://sts.amazonaws.com'
+        assert resolved['region_name'] == 'aws-global'
+        assert resolved['signing_region'] == 'us-east-1'
+        # A second client, e.g. for assume role credentials, must not
+        # print the warning again.
+        other_bridge = ClientEndpointBridge(
+            resolver, config_store=self.create_config_store(False)
+        )
+        other_bridge.resolve('sts')
+        stderr = capsys.readouterr().err
+        assert stderr.count('warning:') == 1
+        assert 'global endpoint (sts.amazonaws.com)' in stderr
+        assert 'sts_disallow_global_endpoint' in stderr
+        assert 'AWS_STS_DISALLOW_GLOBAL_ENDPOINT' in stderr
+
+    def test_warns_without_config_store(self, resolver, capsys):
+        bridge = ClientEndpointBridge(resolver)
+        bridge.resolve('sts')
+        assert 'warning:' in capsys.readouterr().err
+
+    def test_no_warning_if_endpoint_cannot_be_resolved(self, capsys):
+        resolver = mock.Mock()
+        resolver.construct_endpoint.side_effect = exceptions.NoRegionError()
+        bridge = ClientEndpointBridge(
+            resolver, config_store=self.create_config_store(False)
+        )
+        with pytest.raises(exceptions.NoRegionError):
+            bridge.resolve('sts')
+        assert capsys.readouterr().err == ''
+
+    @pytest.mark.parametrize('disallow_global_endpoint', [True, False])
+    @pytest.mark.parametrize('region_name', ['us-west-2', 'aws-global'])
+    def test_no_warning_or_error_when_region_set(
+        self, resolver, capsys, region_name, disallow_global_endpoint
+    ):
+        bridge = ClientEndpointBridge(
+            resolver,
+            config_store=self.create_config_store(disallow_global_endpoint),
+        )
+        bridge.resolve('sts', region_name=region_name)
+        assert resolver.construct_endpoint.call_args[0][1] == region_name
+        assert capsys.readouterr().err == ''
+
+    @pytest.mark.parametrize('disallow_global_endpoint', [True, False])
+    def test_no_warning_or_error_when_client_config_region_set(
+        self, resolver, capsys, disallow_global_endpoint
+    ):
+        bridge = ClientEndpointBridge(
+            resolver,
+            client_config=botocore.config.Config(region_name='us-west-2'),
+            config_store=self.create_config_store(disallow_global_endpoint),
+        )
+        bridge.resolve('sts')
+        assert capsys.readouterr().err == ''
+
+    @pytest.mark.parametrize('disallow_global_endpoint', [True, False])
+    def test_no_warning_or_error_when_endpoint_url_set(
+        self, resolver, capsys, disallow_global_endpoint
+    ):
+        bridge = ClientEndpointBridge(
+            resolver,
+            config_store=self.create_config_store(disallow_global_endpoint),
+        )
+        resolved = bridge.resolve(
+            'sts', endpoint_url='https://custom.endpoint.aws'
+        )
+        assert resolved['endpoint_url'] == 'https://custom.endpoint.aws'
+        assert capsys.readouterr().err == ''
+
+    @pytest.mark.parametrize('service_name', ['iam', 'route53', 's3'])
+    def test_other_global_services_are_unaffected(
+        self, resolver, capsys, service_name
+    ):
+        bridge = ClientEndpointBridge(
+            resolver, config_store=self.create_config_store(True)
+        )
+        bridge.resolve(service_name)
+        assert capsys.readouterr().err == ''

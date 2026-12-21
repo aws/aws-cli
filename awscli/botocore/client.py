@@ -12,6 +12,8 @@
 # language governing permissions and limitations under the License.
 import functools
 import logging
+import sys
+import threading
 
 from botocore import (
     UNSIGNED,  # noqa
@@ -45,6 +47,7 @@ from botocore.exceptions import (
     ClientError,  # noqa
     DataNotFoundError,
     InvalidEndpointDiscoveryConfigurationError,
+    NoRegionError,
     OperationNotPageableError,
     UnknownServiceError,
     UnknownSignatureVersionError,
@@ -73,6 +76,36 @@ from botocore.utils import (
 
 logger = logging.getLogger(__name__)
 history_recorder = get_global_history_recorder()
+
+_STS_GLOBAL_ENDPOINT_FALLBACK_WARNING = (
+    'warning: No AWS Region is configured, so AWS STS requests are being '
+    'sent to the global endpoint ({hostname}). A future version of '
+    'the AWS CLI will no longer fall back to the global endpoint and will '
+    'instead fail with "You must specify a region." To avoid disruption, '
+    'configure a Region (for example, with the --region option, the '
+    'AWS_REGION environment variable, or the region setting in your '
+    'config file). To opt in to the new behavior now, set the '
+    'sts_disallow_global_endpoint configuration value or the '
+    'AWS_STS_DISALLOW_GLOBAL_ENDPOINT environment variable to true.\n'
+)
+_sts_global_endpoint_fallback_warned = False
+_sts_global_endpoint_fallback_lock = threading.Lock()
+
+
+def _warn_sts_global_endpoint_fallback(hostname):
+    # Botocore loggers have no handler unless --debug is used, so the
+    # warning is written directly to stderr. It is only emitted once per
+    # process because a single command can create several STS clients
+    # (for example, one for the command and one for assume role
+    # credentials).
+    global _sts_global_endpoint_fallback_warned
+    with _sts_global_endpoint_fallback_lock:
+        if _sts_global_endpoint_fallback_warned:
+            return
+        _sts_global_endpoint_fallback_warned = True
+    sys.stderr.write(
+        _STS_GLOBAL_ENDPOINT_FALLBACK_WARNING.format(hostname=hostname)
+    )
 
 
 class AuthErrorInvalidationHandler:
@@ -549,6 +582,14 @@ class ClientEndpointBridge:
         self, service_name, region_name=None, endpoint_url=None, is_secure=True
     ):
         region_name = self._check_default_region(service_name, region_name)
+        is_sts_global_fallback = self._is_sts_global_endpoint_fallback(
+            service_name, region_name, endpoint_url
+        )
+        if (
+            is_sts_global_fallback
+            and self._is_sts_global_endpoint_disallowed()
+        ):
+            raise NoRegionError()
         use_dualstack_endpoint = self._resolve_use_dualstack_endpoint(
             service_name
         )
@@ -561,6 +602,12 @@ class ClientEndpointBridge:
             use_dualstack_endpoint=use_dualstack_endpoint,
             use_fips_endpoint=use_fips_endpoint,
         )
+        if is_sts_global_fallback and resolved:
+            logger.debug(
+                'No region configured for sts, falling back to the '
+                'global endpoint.'
+            )
+            _warn_sts_global_endpoint_fallback(resolved['hostname'])
 
         # If we can't resolve the region, we'll attempt to get a global
         # endpoint for non-regionalized services (iam, route53, etc)
@@ -586,6 +633,27 @@ class ClientEndpointBridge:
 
     def resolver_uses_builtin_data(self):
         return self.endpoint_resolver.uses_builtin_data
+
+    def _is_sts_global_endpoint_fallback(
+        self, service_name, region_name, endpoint_url
+    ):
+        # With no region and no endpoint URL (explicit or configured), the
+        # endpoint resolver falls back to the partition endpoint for STS,
+        # which is the global endpoint (sts.amazonaws.com).
+        return (
+            service_name == 'sts'
+            and region_name is None
+            and endpoint_url is None
+        )
+
+    def _is_sts_global_endpoint_disallowed(self):
+        if self.config_store is None:
+            return False
+        return ensure_boolean(
+            self.config_store.get_config_variable(
+                'sts_disallow_global_endpoint'
+            )
+        )
 
     def _check_default_region(self, service_name, region_name):
         if region_name is not None:

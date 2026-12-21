@@ -2039,9 +2039,10 @@ class TestFilesAndInterrupts:
         assert run.rc == 130
         assert read(home, 'config') == '[profile ci]\n' + POINTER
         assert read(home, 'credentials') == f'[ci]\n{PAIR}'
-        # Running it again keeps the pair, with a note.
+        # Running it again keeps the pair and adds no note.
         run = secure_credentials(capsys, '--yes')
         assert run.rc == 0
+        assert run.err == ''
         assert run.out == (
             "Profile 'ci' already uses the credential daemon (keys.ci).\n"
         )
@@ -2358,14 +2359,20 @@ class TestAll:
         two_profiles(home)
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         if same_user_replace_waits(fake):
-            # ci2 waits for the approval; ci moves.
+            # ci2's replace waits for the approval, so the run stops there
+            # and ci isn't tried.
             assert run.rc == 253
-            assert run.out.endswith(MOVED + REMOVED + 'Moved 1 profile.\n')
-            assert run.err.rstrip().endswith(
-                'After you approve, run this command again.'
+            assert run.out.endswith('Nothing was moved.\n')
+            assert "Not moved: Profile 'ci2': " in run.err
+            assert run.err.endswith(
+                "Not moved: Profile 'ci': Not tried while the replace above "
+                'waits for approval. After you approve, run this command '
+                'again.\n'
             )
-            assert moved(home, 'ci', 'ci2') == ['ci']
-            assert f'[ci2]\n{CI2_PAIR}' == read(home, 'credentials')
+            assert moved(home, 'ci', 'ci2') == []
+            assert (
+                read(home, 'credentials') == f'[ci]\n{PAIR}[ci2]\n{CI2_PAIR}'
+            )
             return
         assert run.rc == 0
         assert run.out.endswith('Moved 2 profiles.\n')

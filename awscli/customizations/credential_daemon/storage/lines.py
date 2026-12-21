@@ -269,9 +269,9 @@ def chose_files(target):
     return any(isinstance(raw, str) and normalize(raw) == FILE for raw in raws)
 
 
-def daemon_setting_refusal(profile, credential, asked, origin):
-    """The error that aws configure sso won't add SSO to ``profile``, which
-    keeps ``credential``; ``asked``: after a no to removing it."""
+def daemon_setting_refusal(profile, credential, asked, origin, unpaired=False):
+    """Why aws configure sso won't add SSO to ``profile``; ``asked``: after a
+    no; ``unpaired``: tools use ``credential`` only once the pair is added."""
     shown = _shown(profile)
     if asked:
         start = 'still gets'
@@ -280,14 +280,17 @@ def daemon_setting_refusal(profile, credential, asked, origin):
             f'{CREDENTIAL_DAEMON_KEY}'
         )
     else:
-        start = 'gets'
+        start = 'would get' if unpaired else 'gets'
         fix = (
             f"remove {CREDENTIAL_DAEMON_KEY} from profile '{shown}' and run "
             'this command again'
         )
+    once = (
+        " once this sign-in's account and role are added" if unpaired else ''
+    )
     return (
         f"Profile '{shown}' {start} its credentials from the "
-        f'{CREDENTIAL_DAEMON} ({_shown(credential)}){origin}, so aws '
+        f'{CREDENTIAL_DAEMON} ({_shown(credential)}){origin}{once}, so aws '
         "configure sso didn't add this SSO sign-in to it. No profile was "
         f'changed. To use the SSO sign-in, {fix}, or use another profile '
         'name.'

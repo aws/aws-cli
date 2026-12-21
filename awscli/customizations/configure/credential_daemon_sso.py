@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 from botocore.credential_daemon.config import (
     CREDENTIAL_DAEMON_KEY,
     get_credential_daemon_name,
+    is_sso_profile_without_role,
 )
 from botocore.credential_daemon.text import (
     end_sentence,
@@ -154,6 +155,9 @@ class CredentialDaemonConfigureSSO:
                     asked=False,
                     origin=credentials_file_origin(
                         self._session, profile_name
+                    ),
+                    unpaired=is_sso_profile_without_role(
+                        profile_config(self._session, profile_name)
                     ),
                 )
             )

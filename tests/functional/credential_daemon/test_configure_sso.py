@@ -833,7 +833,11 @@ class TestNamesWithABracket:
             configure_sso(
                 fake, answers={'SSO session name': 'a]b'}, profile='admin'
             )
-        assert str(e.value) == ADMIN_DAEMON_SETTING_REFUSAL
+        assert str(e.value) == ADMIN_DAEMON_SETTING_REFUSAL.replace(
+            'gets its credentials from the credential daemon (login.admin)',
+            'would get its credentials from the credential daemon '
+            "(login.admin) once this sign-in's account and role are added",
+        )
 
     @pytest.mark.fake_only
     @skip_if_header_ends_at_first_bracket

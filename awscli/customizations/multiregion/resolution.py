@@ -91,8 +91,8 @@ def resolve_regions(session, spec, service_name, verify=None):
     current_region = session.get_config_variable('region')
     if not current_region:
         raise ConfigurationError(
-            '--multi-regions all needs a default region to find the '
-            'partition and the regions enabled for the account. Set '
+            '--multi-regions all needs a region to find the partition and '
+            'the regions enabled for the account. Pass --region, set '
             'AWS_REGION or the region setting of your profile, or list the '
             'regions explicitly.'
         )
@@ -136,7 +136,10 @@ def _uses_endpoint_variant(session):
 def _get_enabled_regions(session, region, verify=None):
     """account list-regions, falling back to ec2 describe-regions."""
     errors = []
-    for lister in (_list_regions_with_account, _list_regions_with_ec2):
+    for lister, label in (
+        (_list_regions_with_account, 'account list-regions'),
+        (_list_regions_with_ec2, 'ec2 describe-regions'),
+    ):
         try:
             regions = lister(session, region, verify)
         except (ClientError, BotoCoreError) as e:
@@ -148,8 +151,8 @@ def _get_enabled_regions(session, region, verify=None):
         if regions:
             return regions
         # An account always has an enabled region; try the next source.
-        LOG.debug('%s returned no regions.', lister.__name__)
-        errors.append(f'{lister.__name__} returned no regions')
+        LOG.debug('%s returned no regions.', label)
+        errors.append(f'{label} returned no regions')
     raise ConfigurationError(
         '--multi-regions all could not determine which regions are '
         'enabled for this account. Specify the regions explicitly with '

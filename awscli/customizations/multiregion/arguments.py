@@ -30,11 +30,11 @@ MULTI_REGIONS_HELP = (
     '<code>us-east-1,eu-west-1</code>), or <code>all</code> for every '
     'enabled region that offers the service. Each returned object has a '
     '<code>_CliScope</code> member naming its region. If any region '
-    'fails, the command stops and reports the error. Cannot be used '
-    'with <code>--region</code> or <code>--endpoint-url</code>. Through '
-    'an HTTPS proxy, <code>all</code> cannot tell a region without the '
-    'service from a failure, so list the regions explicitly when it '
-    'reports one.</p>'
+    'fails, the command stops and reports the error. With '
+    '<code>all</code>, the partition and the enabled regions are found '
+    'from <code>--region</code>, or from the default region when it is '
+    'not given; with a list of regions, <code>--region</code> cannot be '
+    'used. Cannot be used with <code>--endpoint-url</code>.'
 )
 
 

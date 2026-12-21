@@ -11,6 +11,7 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
+from botocore import xform_name
 from botocore.exceptions import UnknownRegionError
 
 from awscli.customizations.exceptions import ParamValidationError
@@ -51,14 +52,18 @@ def parse_multi_regions(value):
 
 def validate_options(spec, parsed_globals, session):
     """Reject an invalid ``--multi-regions`` value or conflicting options."""
-    for option, used in (
-        ('--region', getattr(parsed_globals, 'region', None)),
-        ('--endpoint-url', getattr(parsed_globals, 'endpoint_url', None)),
-    ):
-        if used:
-            raise ParamValidationError(
-                f'{option} cannot be used together with --multi-regions.'
-            )
+    if getattr(parsed_globals, 'region', None) and not spec.is_all:
+        # With ``all``, --region is the region that finds the partition
+        # and lists the enabled regions, as the default region would be.
+        raise ParamValidationError(
+            '--region can only be used with --multi-regions all, where it '
+            'chooses the partition and the region that lists the enabled '
+            'regions.'
+        )
+    if getattr(parsed_globals, 'endpoint_url', None):
+        raise ParamValidationError(
+            '--endpoint-url cannot be used together with --multi-regions.'
+        )
     if '' in spec.regions:
         raise ParamValidationError(
             '--multi-regions: the region list has an empty entry. Specify '
@@ -94,7 +99,10 @@ def validate_call_parameters(parameters, input_tokens):
     """Reject manually supplied, region specific pagination tokens."""
     for name in sorted(parameters):
         if name in input_tokens:
+            # Named as the option, and as the member a --cli-input-json
+            # document would set.
             raise ParamValidationError(
-                f'{name} cannot be used together with --multi-regions '
-                'because pagination tokens are specific to one region.'
+                f'--{xform_name(name, "-")} ({name}) cannot be used together '
+                'with --multi-regions because pagination tokens are '
+                'specific to one region.'
             )

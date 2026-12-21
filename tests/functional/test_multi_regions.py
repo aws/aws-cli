@@ -420,7 +420,7 @@ class TestMultiRegionValidation(BaseMultiRegionTest):
         self.assert_rejected(
             'ec2 describe-vpcs --region us-east-1 '
             '--multi-regions eu-west-1,eu-central-1',
-            '--region cannot be used together with --multi-regions.',
+            '--region can only be used with --multi-regions all',
         )
 
     def test_endpoint_url_cannot_be_combined(self):
@@ -457,7 +457,8 @@ class TestMultiRegionValidation(BaseMultiRegionTest):
         self.assert_rejected(
             'ec2 describe-vpcs --next-token abc123 '
             '--multi-regions us-east-1,eu-west-1',
-            'cannot be used together with --multi-regions',
+            '--next-token (NextToken) cannot be used together with '
+            '--multi-regions',
         )
 
     def output_skeleton(self, regions, *args):
@@ -682,6 +683,59 @@ class TestMultiRegionAll(BaseMultiRegionTest):
         )
         self.assertIn('[eu-west-1]', stderr)
 
+    def test_region_chooses_where_the_enabled_regions_are_listed(self):
+        # account is a global service, so its call goes to the partition's
+        # endpoint; the ec2 fallback is called in --region.
+        self.parsed_responses = [
+            {'Error': {'Code': 'AccessDeniedException', 'Message': 'denied'}},
+            {
+                'Regions': [
+                    {'RegionName': 'eu-west-1'},
+                    {'RegionName': 'us-east-1'},
+                ]
+            },
+            vpc_response('vpc-eu-west-1'),
+            vpc_response('vpc-us-east-1'),
+        ]
+        stdout, _, _ = self.run_cmd(
+            'ec2 describe-vpcs --multi-regions all --region eu-west-1'
+        )
+        self.assertEqual(
+            [op.name for op, _ in self.operations_called[:2]],
+            ['ListRegions', 'DescribeRegions'],
+        )
+        self.assertEqual(self.called_regions[1], 'eu-west-1')
+        # --region does not limit the regions the command runs in.
+        self.assertEqual(self.called_regions[2:], ['eu-west-1', 'us-east-1'])
+        self.assertEqual(
+            [vpc['_CliScope']['Region'] for vpc in json.loads(stdout)['Vpcs']],
+            ['eu-west-1', 'us-east-1'],
+        )
+
+    def test_region_chooses_the_partition(self):
+        self.parsed_responses = [
+            {
+                'Regions': [
+                    {'RegionName': 'cn-north-1'},
+                    {'RegionName': 'cn-northwest-1'},
+                ]
+            },
+            vpc_response('vpc-cn-north-1'),
+            vpc_response('vpc-cn-northwest-1'),
+        ]
+        self.run_cmd(
+            'ec2 describe-vpcs --multi-regions all --region cn-north-1'
+        )
+        # ListRegions goes to the aws-cn account endpoint, then each
+        # enabled region of that partition is called.
+        self.assertEqual(self.operations_called[0][0].name, 'ListRegions')
+        self.assertEqual(
+            self.called_regions[1:], ['cn-north-1', 'cn-northwest-1']
+        )
+        self.assertTrue(
+            all('.amazonaws.com.cn' in url for url in self.request_urls)
+        )
+
     def test_falls_back_to_ec2_describe_regions(self):
         self.parsed_responses = [
             {'Error': {'Code': 'AccessDeniedException', 'Message': 'denied'}},
@@ -851,7 +905,7 @@ class TestMultiRegionAliases(BaseMultiRegionTest):
             'myvpcs --region us-west-2', expected_rc=PARAM_VALIDATION_ERROR_RC
         )
         self.assertIn(
-            '--region cannot be used together with --multi-regions', stderr
+            '--region can only be used with --multi-regions all', stderr
         )
         self.assertEqual(self.request_urls, [])
 
@@ -1535,7 +1589,8 @@ class TestOtherOptions(BaseMultiRegionTest):
             expected_rc=PARAM_VALIDATION_ERROR_RC,
         )
         self.assertIn(
-            'NextToken cannot be used together with --multi-regions', stderr
+            '(NextToken) cannot be used together with --multi-regions',
+            stderr,
         )
         self.assertEqual(self.request_urls, [])
 

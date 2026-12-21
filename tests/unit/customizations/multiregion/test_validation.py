@@ -205,21 +205,29 @@ class TestValidateOptions:
             validate(value, session)
         assert f'--multi-regions: {message}' in str(excinfo.value)
 
-    @pytest.mark.parametrize(
-        'parsed_globals, option',
-        [
-            (globals_with(region='us-east-1'), '--region'),
-            (globals_with(endpoint_url='https://localhost'), '--endpoint-url'),
-        ],
-    )
-    def test_conflicting_option_is_rejected(
-        self, session, parsed_globals, option
-    ):
+    @pytest.mark.parametrize('value', ['us-east-1', 'all'])
+    def test_endpoint_url_is_rejected(self, session, value):
         with pytest.raises(ParamValidationError) as excinfo:
-            validate('us-east-1', session, parsed_globals)
+            validate(
+                value, session, globals_with(endpoint_url='https://localhost')
+            )
         assert str(excinfo.value) == (
-            f'{option} cannot be used together with --multi-regions.'
+            '--endpoint-url cannot be used together with --multi-regions.'
         )
+
+    def test_region_is_rejected_with_a_list_of_regions(self, session):
+        with pytest.raises(ParamValidationError) as excinfo:
+            validate('us-east-1', session, globals_with(region='us-east-1'))
+        assert str(excinfo.value) == (
+            '--region can only be used with --multi-regions all, where it '
+            'chooses the partition and the region that lists the enabled '
+            'regions.'
+        )
+
+    def test_region_is_accepted_with_all(self, session):
+        # It finds the partition and lists the enabled regions, like the
+        # default region would.
+        validate('all', session, globals_with(region='eu-west-1'))
 
 
 class TestValidateCallParameters:
@@ -229,8 +237,9 @@ class TestValidateCallParameters:
         with pytest.raises(ParamValidationError) as excinfo:
             validate_call_parameters({'NextToken': 'token'}, input_tokens)
         assert str(excinfo.value) == (
-            'NextToken cannot be used together with --multi-regions '
-            'because pagination tokens are specific to one region.'
+            '--next-token (NextToken) cannot be used together with '
+            '--multi-regions because pagination tokens are specific to one '
+            'region.'
         )
 
     def test_modeled_input_token_is_rejected_among_other_parameters(
@@ -243,8 +252,9 @@ class TestValidateCallParameters:
                 {'Limit': 5, 'ExclusiveStartTableName': 'widgets'},
                 input_tokens,
             )
-        assert 'ExclusiveStartTableName cannot be used together with ' in str(
-            excinfo.value
+        assert str(excinfo.value).startswith(
+            '--exclusive-start-table-name (ExclusiveStartTableName) cannot be '
+            'used together with '
         )
 
     def test_ordinary_parameters_pass(self, session):
@@ -366,8 +376,8 @@ class TestMultiRegionsArgumentResolve:
                 args_with(multi_regions='not-a-region'),
                 globals_with(region='us-west-2'),
             )
-        assert str(excinfo.value) == (
-            '--region cannot be used together with --multi-regions.'
+        assert str(excinfo.value).startswith(
+            '--region can only be used with --multi-regions all'
         )
 
 

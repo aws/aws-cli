@@ -26,7 +26,6 @@ from urllib3.exceptions import NewConnectionError
 
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.multiregion.caller import (
-    _NO_SUCH_HOST_ERRNOS,
     _is_dns_failure,
 )
 from awscli.customizations.multiregion.resolution import resolve_regions
@@ -398,8 +397,23 @@ def connection_error(resolver_error, chained='cause'):
         )
 
 
+# The getaddrinfo errors for a hostname that does not exist, listed here
+# rather than taken from caller.py so that dropping one fails a test.
+# EAI_NODATA is not defined on every platform.
+NO_SUCH_HOST_ERRNOS = sorted(
+    {
+        errno
+        for errno in (
+            getattr(socket, 'EAI_NONAME', None),
+            getattr(socket, 'EAI_NODATA', None),
+        )
+        if errno is not None
+    }
+)
+
+
 class TestIsDnsFailure:
-    @pytest.mark.parametrize('errno', sorted(_NO_SUCH_HOST_ERRNOS))
+    @pytest.mark.parametrize('errno', NO_SUCH_HOST_ERRNOS)
     @pytest.mark.parametrize('chained', ['cause', 'context'])
     def test_missing_hostname_is_dns_failure(self, errno, chained):
         error = connection_error(socket.gaierror(errno, 'not known'), chained)
@@ -511,5 +525,8 @@ class TestEmptyEnabledRegionList:
             resolve_regions(session, all_regions_spec(), 'ec2')
 
         message = str(excinfo.value)
-        assert message.count('returned no regions') == 2
+        # Named by the API called, not by the CLI's own helpers.
+        assert 'account list-regions returned no regions' in message
+        assert 'ec2 describe-regions returned no regions' in message
+        assert '_list_regions' not in message
         assert '--multi-regions <region>,<region>' in message

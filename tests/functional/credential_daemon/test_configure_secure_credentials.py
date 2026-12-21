@@ -115,9 +115,11 @@ NOT_USED_IN_A_RUN = (
     'them: '
 )
 FIX = 'Fix that, then run this command again.'
-CHECK_KEYS = (
-    'Check that the keys are active and typed correctly, then run this '
-    'command again.'
+# The advice aws s3 ls --profile ci would give for keys AWS refuses.
+REFUSED_KEYS = (
+    "AWS refused the access keys for profile 'ci'. Check the access key ID "
+    'and secret access key. Run aws configure --profile ci to enter its keys '
+    'again. To use an MFA device with them, set mfa_serial first. '
 )
 NO_TERMINAL = (
     "The command asks before it moves keys, and it can't ask unless both "
@@ -1561,12 +1563,14 @@ class TestDaemon:
     def test_read_back_fails(self, fake, home, capsys):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
         before = snapshot(home)
-        fake.fail_next('credential/get', 'STS_ERROR', 'InvalidClientTokenId')
+        fake.fail_next(
+            'credential/get', 'PROVIDER_REFUSED', 'InvalidClientTokenId'
+        )
         run = secure_credentials(capsys, '--yes')
         assert run.rc == 253
         assert run.error == (
-            f"{NOT_USED}the credential daemon couldn't get credentials with "
-            f'them (InvalidClientTokenId (STS_ERROR)). {CHECK_KEYS}'
+            f'{NOT_USED}{REFUSED_KEYS}The credential daemon said: '
+            'InvalidClientTokenId.'
         )
         assert snapshot(home) == before
         assert_no_approval_asked(fake)
@@ -1575,11 +1579,35 @@ class TestDaemon:
 
     # Fake-only: it makes the fake fail the read-back.
     @pytest.mark.fake_only
+    def test_read_back_that_cant_reach_aws_names_the_proxy(
+        self, fake, home, capsys
+    ):
+        # The keys may be fine: the credential daemon's service can't reach
+        # STS, such as behind a proxy only the shell knows.
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        before = snapshot(home)
+        fake.fail_next('credential/get', 'PROVIDER_UNAVAILABLE', 'timed out')
+        run = secure_credentials(capsys, '--yes')
+        assert run.rc == 253
+        assert run.error == (
+            f"{NOT_USED}The credential daemon couldn't get credentials from "
+            'AWS. The credential daemon said: timed out. If you use a proxy, '
+            'set HTTPS_PROXY (and AWS_CA_BUNDLE, if the proxy inspects TLS) '
+            "in the credential daemon's service settings. Settings in your "
+            f"shell don't reach it. {FIX}"
+        )
+        assert snapshot(home) == before
+        assert_stored(fake, (CI_ID, CI_SECRET))
+
+    # Fake-only: it makes the fake fail the read-back.
+    @pytest.mark.fake_only
     def test_read_back_fails_then_a_rerun_replaces_the_leftover(
         self, fake, home, capsys
     ):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
-        fake.fail_next('credential/get', 'STS_ERROR', 'InvalidClientTokenId')
+        fake.fail_next(
+            'credential/get', 'PROVIDER_REFUSED', 'InvalidClientTokenId'
+        )
         assert secure_credentials(capsys, '--yes').rc == 253
         # The customer fixes the secret in the file and runs it again.
         write(home, credentials=f'[ci]\n{PAIR.replace(CI_SECRET, "fixed")}')
@@ -2463,13 +2491,14 @@ class TestAll:
         self, fake, home, capsys
     ):
         two_profiles(home)
-        fake.fail_next('credential/get', 'STS_ERROR', 'InvalidClientTokenId')
+        fake.fail_next(
+            'credential/get', 'PROVIDER_REFUSED', 'InvalidClientTokenId'
+        )
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 253
         assert (
-            f"Not moved: Profile 'ci': {NOT_USED_IN_A_RUN}the credential "
-            "daemon couldn't get credentials with them (InvalidClientTokenId "
-            f'(STS_ERROR)). {CHECK_KEYS}\n'
+            f"Not moved: Profile 'ci': {NOT_USED_IN_A_RUN}{REFUSED_KEYS}The "
+            'credential daemon said: InvalidClientTokenId.\n'
         ) in run.err
         assert run.out.endswith(MOVED_CI2 + REMOVED_CI2 + 'Moved 1 profile.\n')
         assert moved(home, 'ci', 'ci2') == ['ci2']
@@ -2529,6 +2558,12 @@ class TestAll:
             run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 253
         assert 'stopped answering' not in run.err
+        # The daemon-down advice, as for a failed store, not key advice.
+        assert (
+            f"Not moved: Profile 'ci': {NOT_USED_IN_A_RUN}no socket Start "
+            'the credential daemon'
+        ) in run.err
+        assert 'Then try again.\n' in run.err
         assert run.out.endswith(MOVED_CI2 + REMOVED_CI2 + 'Moved 1 profile.\n')
         assert_no_approval_asked(fake)
         assert_stored(fake, (CI_ID, CI_SECRET))

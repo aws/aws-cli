@@ -11,10 +11,13 @@ from botocore.credential_daemon.text import strip_control_characters
 from botocore.exceptions import (
     ConfigParseError,
     CredentialDaemonError,
+    CredentialDaemonProviderRefusedError,
+    CredentialDaemonProviderUnavailableError,
     ProfileNotFound,
 )
 
 from awscli.customizations.configure.credential_daemon_keys import TypedKeys
+from awscli.customizations.credential_daemon.advice import explain_error
 from awscli.customizations.credential_daemon.keys import apply, profile_keys
 from awscli.customizations.credential_daemon.keys.actions import keys_action
 from awscli.customizations.credential_daemon.keys.profile_keys import (
@@ -387,7 +390,7 @@ class KeysSecureCredentials(TypedKeys):
                 row.facts,
                 action,
                 row.typed,
-                check=self._read_back(action.name),
+                check=self._read_back(row.profile, action.name),
             )
         except UnicodeDecodeError as e:
             # A config file edited into bytes that aren't UTF-8 since the
@@ -418,14 +421,17 @@ class KeysSecureCredentials(TypedKeys):
         if _planned_from(now) != _planned_from(row.facts):
             raise _move_failed(SecureErrorCode.KEYS_CHANGED, row.profile)
 
-    def _read_back(self, name):
+    def _read_back(self, profile, name):
         # Unlike aws configure, the keys weren't just typed, and the
         # credential daemon doesn't check keys with AWS when it stores them.
         def check():
+            client = self.client()
             try:
-                self.client().get_credentials(name)
+                client.get_credentials(name)
             except CredentialDaemonError as e:
-                raise apply.CheckFailed(e) from e
+                raise apply.CheckFailed(
+                    _read_back_error(e, client, profile, name)
+                ) from e
 
         return check
 
@@ -528,6 +534,21 @@ def _planned_from(facts):
         facts.config_section,
         facts.source_users,
     )
+
+
+def _read_back_error(error, client, profile, name):
+    """``error`` as the profile's commands word it, such as with proxy advice."""
+    if isinstance(error, CredentialDaemonProviderUnavailableError):
+        # Its fmt holds the proxy advice, which the client's message lacks,
+        # as CredentialDaemonFetcher rebuilds it.
+        return type(error)(
+            code=error.code,
+            data=error.data,
+            daemon_message=error.daemon_message,
+        )
+    if isinstance(error, CredentialDaemonProviderRefusedError):
+        return explain_error(error, client, profile, name) or error
+    return error
 
 
 def _move_failed(code, *args, stopped=None):

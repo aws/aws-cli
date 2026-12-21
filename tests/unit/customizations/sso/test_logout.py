@@ -189,6 +189,8 @@ def test_token_sweeper_deletes_token_when_logout_api_fails(
     session = RecordingSession(token_dir, logout_error='UnauthorizedException')
     SSOTokenSweeper(session, parsed_globals).delete_credentials(str(token_dir))
     assert not token.exists()
+    assert len(session.logout_calls) == 1
+    session.clients[0][2].assert_no_pending_responses()
 
 
 def test_token_sweeper_keeps_files_that_are_not_sso_tokens(

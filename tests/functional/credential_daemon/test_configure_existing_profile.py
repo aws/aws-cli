@@ -735,8 +735,8 @@ class TestInterrupted:
         assert run.out == STORED
         assert run.err == PREVIEW_LINE + (
             "The old keys in ~/.aws/credentials [dev] couldn't be removed: "
-            '[Errno 13] Permission denied. Remove them from that section '
-            'yourself.\n'
+            "~/.aws/credentials couldn't be written (Permission denied). "
+            'Remove them from that section yourself.\n'
         )
         assert_stored(fake)
         assert DAEMON_SETTING in read(home, 'config')

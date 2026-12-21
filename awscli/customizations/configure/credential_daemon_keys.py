@@ -388,7 +388,11 @@ class TypedKeys(CredentialDaemonCommandSupport):
     def removal_failed(self, facts, delete, error):
         """Hook: print why ``delete`` failed and return the exit code; subclasses may extend it."""
         where = keys_where(facts.files[delete.file], delete.section)
-        _print_error(keys_not_removed_error(where, _not_removed(error)))
+        _print_error(
+            keys_not_removed_error(
+                where, _not_removed(error), facts.files[delete.file]
+            )
+        )
         return 1
 
     def why_keep(self, facts, action, delete):

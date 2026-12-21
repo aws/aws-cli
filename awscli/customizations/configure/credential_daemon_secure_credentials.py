@@ -3,6 +3,7 @@
 """Moves profiles' access keys from the files into the credential daemon."""
 
 import dataclasses
+import errno
 import os
 import sys
 
@@ -34,6 +35,7 @@ from awscli.customizations.credential_daemon.messages import (
     print_preview_notice,
     refusal_error,
     secure_error,
+    secure_keys_error,
     secure_pair_changed_reason,
     sso_without_role_reason,
 )
@@ -187,7 +189,6 @@ class KeysSecureCredentials(TypedKeys):
             )
             if named:
                 raise error from e
-            error.__cause__ = e
             plan.daemon_down = error
             return plan
         for row in listed:
@@ -443,7 +444,7 @@ class KeysSecureCredentials(TypedKeys):
             stopped = None
             if isinstance(error, KeysDaemonDown):
                 stopped = lines.SECURE_DAEMON_GONE
-            return MoveFailed(keys_error(error, row.profile), stopped)
+            return MoveFailed(secure_keys_error(error, row.profile), stopped)
         # From here the keys stay stored, as aws configure leaves them
         # when its pointer write fails; the next run replaces them.
         if applied.failed is apply.Step.CHECK:
@@ -451,7 +452,7 @@ class KeysSecureCredentials(TypedKeys):
                 SecureErrorCode.READ_BACK_FAILED, row.profile, error
             )
         config_file = row.facts.files[CONFIG_FILE]
-        if isinstance(error, OSError) and self._partly_written(row):
+        if isinstance(error, OSError) and self._partly_written(row, error):
             # The writer empties the file before writing it, so the keys
             # just stored may be the only copy.
             return _move_failed(
@@ -473,9 +474,11 @@ class KeysSecureCredentials(TypedKeys):
             stopped=lines.secure_unwritable(config_file),
         )
 
-    def _partly_written(self, row):
-        # The pair or the section is gone, or the profile already names the
-        # stored keys, as a write that failed on close leaves it.
+    def _partly_written(self, row, error):
+        # A rewrite of an existing section that failed after opening the
+        # file, or a re-read that shows the write got partway.
+        if row.move.added_section is None and error.errno not in _NOT_OPENED:
+            return True
         try:
             now = profile_keys.reread(row.facts)
         except (ConfigParseError, UnicodeDecodeError):
@@ -577,6 +580,12 @@ def _keep_line(profile, note):
 
 def _not_found(profile):
     return str(ProfileNotFound(profile=strip_control_characters(profile)))
+
+
+# Errors the writer's open raises before it empties the file.
+_NOT_OPENED = frozenset(
+    {errno.EACCES, errno.EPERM, errno.EROFS, errno.ENOENT, errno.EISDIR}
+)
 
 
 def _cant_move(profile, why=None):

@@ -736,11 +736,27 @@ def _import_rest(imported, not_imported):
     return ' '.join(parts)
 
 
-def keys_not_removed_error(where, why):
-    """The keys are in the daemon, but the old ones in ``where`` couldn't be removed."""
+def file_error_text(path, error, verb):
+    """``path`` couldn't be ``verb`` (read, written), with ``error``'s reason
+    and not Python's [Errno N] form, as one sentence."""
+    if isinstance(error, OSError) and error.strerror:
+        return (
+            f"{strip_control_characters(path)} couldn't be {verb} "
+            f'({strip_control_characters(error.strerror)}).'
+        )
+    return end_sentence(strip_control_characters(str(error)))
+
+
+def keys_not_removed_error(where, why, path=None):
+    """The keys are in the daemon, but the ones in ``where`` (in file
+    ``path``) couldn't be removed."""
+    shown = (
+        file_error_text(path, why, 'written')
+        if isinstance(why, OSError) and path is not None
+        else end_sentence(strip_control_characters(str(why)))
+    )
     return (
-        f'The old keys in {where} couldn\'t be removed: '
-        f'{end_sentence(strip_control_characters(str(why)))} Remove them '
+        f"The old keys in {where} couldn't be removed: {shown} Remove them "
         'from that section yourself.'
     )
 
@@ -1184,14 +1200,11 @@ def _secure_daemon_down(nothing, error):
 
 
 def _secure_files_unreadable(nothing, error):
-    if isinstance(error, OSError) and error.strerror and error.filename:
-        # As the write errors say it, not Python's [Errno N] form.
-        shown = (
-            f"{strip_control_characters(display_path(str(error.filename)))} "
-            f"couldn't be read ({strip_control_characters(error.strerror)})."
-        )
-    else:
+    path = getattr(error, 'filename', None)
+    if path is None:
         shown = end_sentence(strip_control_characters(str(error)))
+    else:
+        shown = file_error_text(display_path(str(path)), error, 'read')
     return _sentences(shown, nothing)
 
 
@@ -1408,14 +1421,7 @@ def _secure_read_back_failed(nothing, profile_name, error):
 
 
 def _secure_pointer_not_written(nothing, profile_name, config_file, error):
-    if isinstance(error, OSError) and error.strerror:
-        # The shown path, as every other line has it, not the absolute one.
-        shown = (
-            f"{strip_control_characters(config_file)} couldn't be written "
-            f'({strip_control_characters(error.strerror)}).'
-        )
-    else:
-        shown = end_sentence(strip_control_characters(str(error)))
+    shown = file_error_text(config_file, error, 'written')
     return _secure_not_used(
         nothing,
         profile_name,
@@ -1428,11 +1434,10 @@ def _secure_pointer_partly_written(
 ):
     # The writer rewrites the whole file, so other profiles' settings may
     # be gone too.
-    reason = strip_control_characters(error.strerror or str(error))
     shown = strip_control_characters(config_file)
     return (
-        f"{shown} couldn't be written ({reason}), so it may be empty or "
-        f'partly written: check its other settings. '
+        f'{file_error_text(config_file, error, "written")} It may now be '
+        'empty or partly written: check its other settings. '
         f'{strip_control_characters(name)} keeps the keys of profile '
         f"'{strip_control_characters(profile_name)}'. To use them, make sure "
         f'{shown} has {CREDENTIAL_DAEMON_KEY} = '
@@ -1457,6 +1462,22 @@ def _secure_no_terminal(nothing):
         'both input and output are a terminal. To move without a question, '
         'add --yes.',
     )
+
+
+def secure_keys_error(error, profile_name):
+    """A failed store of ``profile_name``'s keys, worded for this command:
+    no file is changed before the store, and the name can't change."""
+    tail = (
+        f"The files for profile '{strip_control_characters(profile_name)}' "
+        "weren't changed."
+    )
+    if error.code in (KeysErrorCode.NAME_TAKEN, KeysErrorCode.APPROVAL_NEEDED):
+        return (
+            f'The {CREDENTIAL_DAEMON} already has a credential named '
+            f"'{strip_control_characters(error.name)}'. {tail} Rename the "
+            f'profile, then run this command again.{_device_hint(error.device)}'
+        )
+    return _KEYS_ERROR_TEXTS[error.code](error, tail)
 
 
 def _secure_not_moved(nothing, message):

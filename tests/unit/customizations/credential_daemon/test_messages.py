@@ -16,6 +16,11 @@ from botocore.exceptions import (
 
 from awscli.compat import compat_shell_quote
 from awscli.customizations.credential_daemon import messages
+from awscli.customizations.credential_daemon.keys.store import (
+    ApprovalNeeded,
+    NameTaken,
+    StoreFailed,
+)
 from awscli.customizations.credential_daemon.messages import (
     LINK_REMOVE_COMMAND,
     NO_SOCKET_HINT,
@@ -445,3 +450,33 @@ def test_confirm_delete_leftover_quotes_a_profile_name_with_a_space(capsys):
     assert f'aws logout --profile {quoted} to sign out' in (
         capsys.readouterr().err
     )
+
+
+class TestSecureKeysError:
+    @pytest.mark.parametrize('error_type', [NameTaken, ApprovalNeeded])
+    def test_a_name_taken_says_to_rename_the_profile(self, error_type):
+        assert messages.secure_keys_error(error_type('keys.ci'), 'ci') == (
+            "The credential daemon already has a credential named 'keys.ci'. "
+            "The files for profile 'ci' weren't changed. Rename the profile, "
+            'then run this command again.'
+        )
+
+    def test_a_refused_store_doesnt_mention_another_name(self):
+        error = StoreFailed('keys.ci', Exception('Refused (PROVIDER_REFUSED)'))
+        assert messages.secure_keys_error(error, 'ci') == (
+            "Refused (PROVIDER_REFUSED). The files for profile 'ci' weren't "
+            'changed.'
+        )
+
+
+class TestFileErrorText:
+    def test_an_os_error_shows_its_reason(self):
+        error = OSError(13, 'Permission denied', '/home/me/.aws/config')
+        assert messages.file_error_text('~/.aws/config', error, 'read') == (
+            "~/.aws/config couldn't be read (Permission denied)."
+        )
+
+    def test_another_error_is_one_sentence(self):
+        assert messages.file_error_text('x', ValueError('bad'), 'written') == (
+            'bad.'
+        )

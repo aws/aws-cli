@@ -1657,8 +1657,9 @@ class TestFilesAndInterrupts:
         run = self.secure_credentials_with_a_full_disk(capsys)
         assert run.rc == 253
         assert run.error == (
-            "~/.aws/config couldn't be written (No space left on device), so it may be "
-            'empty or partly written: check its other settings. keys.ci '
+            "~/.aws/config couldn't be written (No space left on device). "
+            'It may now be empty or partly written: check its other '
+            'settings. keys.ci '
             "keeps the keys of profile 'ci'. To use them, make sure "
             '~/.aws/config has credential_daemon = keys.ci under '
             '[profile ci].'
@@ -1700,8 +1701,9 @@ class TestFilesAndInterrupts:
         run = secure_credentials(capsys, '--yes', writer=Writer(fail))
         assert run.rc == 253
         assert run.error == (
-            "~/.aws/config couldn't be written (Input/output error), so it may be "
-            'empty or partly written: check its other settings. keys.ci '
+            "~/.aws/config couldn't be written (Input/output error). "
+            'It may now be empty or partly written: check its other '
+            'settings. keys.ci '
             "keeps the keys of profile 'ci'. To use them, make sure "
             '~/.aws/config has credential_daemon = keys.ci under '
             '[profile ci].'
@@ -1725,14 +1727,33 @@ class TestFilesAndInterrupts:
         run = secure_credentials(capsys, '--yes', writer=Writer(fail))
         assert run.rc == 253
         assert run.error == (
-            "~/.aws/config couldn't be written (Input/output error), so it may be "
-            'empty or partly written: check its other settings. keys.ci '
+            "~/.aws/config couldn't be written (Input/output error). "
+            'It may now be empty or partly written: check its other '
+            'settings. keys.ci '
             "keeps the keys of profile 'ci'. To use them, make sure "
             '~/.aws/config has credential_daemon = keys.ci under '
             '[profile ci].'
         )
         assert read(home, 'credentials') == f'[ci]\n{PAIR}'
         assert_stored(fake, (CI_ID, CI_SECRET))
+
+    def test_config_cut_after_the_profile_section(self, fake, home, capsys):
+        # The write stops after the profile's own section, so a re-read
+        # can't tell; the error after opening the file says it.
+        write(
+            home,
+            '[profile ci]\nregion = us-west-2\n[default]\nregion = a\n',
+            f'[ci]\n{PAIR}',
+        )
+
+        def fail(writer, values, filename, *args, **kwargs):
+            with open(filename, 'w') as f:
+                f.write('[profile ci]\nregion = us-west-2\n')
+            raise OSError(errno.EFBIG, 'File too large', filename)
+
+        run = secure_credentials(capsys, '--yes', writer=Writer(fail))
+        assert run.rc == 253
+        assert 'It may now be empty or partly written' in run.error
 
     def test_config_partly_written_with_the_keys_in_credentials(
         self, fake, home, capsys
@@ -1747,8 +1768,9 @@ class TestFilesAndInterrupts:
         run = self.secure_credentials_with_a_full_disk(capsys)
         assert run.rc == 253
         assert run.error == (
-            "~/.aws/config couldn't be written (No space left on device), so it may be "
-            'empty or partly written: check its other settings. keys.ci '
+            "~/.aws/config couldn't be written (No space left on device). "
+            'It may now be empty or partly written: check its other '
+            'settings. keys.ci '
             "keeps the keys of profile 'ci'. To use them, make sure "
             '~/.aws/config has credential_daemon = keys.ci under '
             '[profile ci].'

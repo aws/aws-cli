@@ -66,13 +66,12 @@ def temp_dir(runner, temp_root=None):
     return os.path.join(temp_root, relative.split(os.sep)[0])
 
 
-def kept_report(tmp, root=None, runs_from=True):
-    """What install prints when it keeps tmp, with root's units in it if
-    they don't run the staged copy, and the warning if they run from tmp."""
+def kept_report(tmp, root=None, runs_from=True, others=False):
+    """What install prints when it keeps tmp, with root's units if they
+    don't run the staged copy; ``others`` if uninstall can't show they're ours."""
     if root is None:
         return (
-            f'Kept on this machine:\n  {tmp}\nRemove it with:\n'
-            f'  sudo rm -r {tmp}\n'
+            f'Kept on this machine:\n  {tmp}\nUninstall doesn\'t remove it.\n'
         )
     socket = os.path.join(root, 'etc/systemd/system/credsd.socket')
     service = os.path.join(root, 'etc/systemd/system/credsd.service')
@@ -82,15 +81,23 @@ def kept_report(tmp, root=None, runs_from=True):
             'put a program at the path credsd.service runs. Remove them '
             'now:\n'
         )
+        after = (
+            f'Uninstall may leave {tmp}. Once the units are gone, nothing '
+            'runs from it.\n'
+        )
     else:
         warning = 'Remove them with:\n'
+        after = f'Uninstall leaves {tmp}.\n'
+    if others:
+        after = (
+            'Uninstall can\'t show credsd.socket and credsd.service are from '
+            'this install, so it leaves them and says so.\n' + after
+        )
     return (
         f'Kept on this machine:\n  {tmp}\n  {socket}\n  {service}\n'
         + warning
-        + '  sudo systemctl disable --now credsd.socket credsd.service\n'
-        f'  sudo rm {socket} {service}\n'
-        '  sudo systemctl daemon-reload\n'
-        f'  sudo rm -r {tmp}\n'
+        + '  sudo aws configure credential-daemon uninstall\n'
+        + after
     )
 
 
@@ -275,7 +282,9 @@ class TestLinux:
                 ),
             },
         )
-        rc = install_cli(http=linux_http(), runner=runner)
+        rc = install_cli(
+            http=linux_http(), runner=runner, trusted_uid=os.getuid()
+        )
         assert rc == 253
         credential_daemon = runner.commands[2][0]
         units = os.path.join(runner.root, 'etc/systemd/system')
@@ -402,15 +411,19 @@ class TestLinux:
                 return subprocess.CompletedProcess(command, 0, '', '')
 
         runner = KeepsUnits(exec_start='self')
-        assert install_cli(http=linux_http(), runner=runner) == 253
+        assert (
+            install_cli(
+                http=linux_http(), runner=runner, trusted_uid=os.getuid()
+            )
+            == 253
+        )
         units = os.path.join(runner.root, 'etc/systemd/system')
         err = capsys.readouterr().err
         assert 'The CLI couldn\'t undo the install. Still there:\n' in err
         assert f'  {units}/credsd.service\n' in err
         assert err.endswith(kept_report(temp_dir(runner), runner.root))
-        # Uninstalling wouldn't remove units that don't run the staged
-        # copy, so it isn't suggested.
-        assert 'credential-daemon uninstall' not in err
+        # Uninstall is the one command given.
+        assert err.count('sudo ') == 1
         assert err.count('Kept on this machine') == 1
 
     @pytest.mark.parametrize(
@@ -931,15 +944,15 @@ class TestLinuxHostCheck:
 
 
 class TestLinuxKeptTempDir:
-    """Every path that keeps the temp folder says what's left, and how
-    to remove it."""
+    """Every path that keeps the temp folder says what's left, and what
+    uninstall removes."""
 
     def test_an_interrupted_rollback_names_the_folder_and_units(
         self, pinned_key, capsys
     ):
         runner = InterruptedRollbackRunner(exec_start='self')
         with pytest.raises(KeyboardInterrupt):
-            install(http=linux_http(), runner=runner)
+            install(http=linux_http(), runner=runner, trusted_uid=os.getuid())
         units = os.path.join(runner.root, 'etc/systemd/system')
         # Why it rolled back is printed before the rollback starts, and
         # the interrupt report names the units and how to remove them.
@@ -954,8 +967,8 @@ class TestLinuxKeptTempDir:
             'them, run:\n'
             '  sudo aws configure credential-daemon uninstall\n'
             f'Kept on this machine: {temp_dir(runner)}\n'
-            'If it\'s still there after that, remove it with:\n'
-            f'  sudo rm -r {temp_dir(runner)}\n'
+            f'Uninstall may leave {temp_dir(runner)}. Once the units are '
+            'gone, nothing runs from it.\n'
         )
 
     def test_an_interrupted_staging_check_names_the_folder_and_units(
@@ -968,7 +981,9 @@ class TestLinuxKeptTempDir:
             side_effect=KeyboardInterrupt,
         ):
             with pytest.raises(KeyboardInterrupt):
-                install(http=linux_http(), runner=runner)
+                install(
+                    http=linux_http(), runner=runner, trusted_uid=os.getuid()
+                )
         assert capsys.readouterr().err == PREVIEW_LINE + kept_report(
             temp_dir(runner), runner.root
         )
@@ -1010,9 +1025,11 @@ class TestLinuxKeptTempDir:
             side_effect=interrupt,
         ):
             with pytest.raises(KeyboardInterrupt):
-                install(http=linux_http(), runner=runner)
+                install(
+                    http=linux_http(), runner=runner, trusted_uid=os.getuid()
+                )
         assert capsys.readouterr().err == PREVIEW_LINE + kept_report(
-            temp_dir(runner), runner.root
+            temp_dir(runner), runner.root, others=True
         )
 
     def test_an_interrupted_install_with_a_failed_rollback_says_it_once(
@@ -1024,7 +1041,7 @@ class TestLinuxKeptTempDir:
             uninstall_error='boom',
         )
         with pytest.raises(KeyboardInterrupt):
-            install(http=linux_http(), runner=runner)
+            install(http=linux_http(), runner=runner, trusted_uid=os.getuid())
         err = capsys.readouterr().err
         assert err.endswith(kept_report(temp_dir(runner), runner.root))
         assert err.count('Kept on this machine') == 1
@@ -1037,12 +1054,88 @@ class TestLinuxKeptTempDir:
         assert install_cli(http=linux_http(), runner=runner) == 253
         assert 'Kept on this machine' not in capsys.readouterr().err
 
-    def test_a_path_with_a_space_is_quoted_in_the_commands(self, tmp_path):
+    @pytest.mark.parametrize(
+        'exec_start, staged, says, refused, removed',
+        [
+            ('"COPY" serve', False, 'Uninstall may leave', False, True),
+            # credsd's own uninstaller removes the units first.
+            ('"COPY" serve', True, 'Uninstall may leave', False, False),
+            # Uninstall can't show a shell line is this install's.
+            ('/bin/sh -c "COPY serve"', False, 'can\'t show', True, False),
+            ('/usr/local/bin/x serve', False, 'can\'t show', True, False),
+            # credsd's own uninstaller removes units that run anything.
+            ('/usr/local/bin/x serve', True, 'Uninstall leaves', False, False),
+            (f'{STAGED} serve', False, 'doesn\'t remove it', False, False),
+        ],
+    )
+    def test_what_the_report_says_uninstall_removes(
+        self, tmp_path, exec_start, staged, says, refused, removed
+    ):
+        temp_root = tmp_path / 'tmp'
+        tmp = temp_root / 'tmpab12cd'
+        tmp.mkdir(parents=True, mode=0o700)
+        copy = write(tmp / 'release/credsd-linux-x64-tpm/credsd')
+        root = tmp_path / 'root'
+        units = root / 'etc/systemd/system'
+        service = write(
+            units / 'credsd.service',
+            f'[Service]\nExecStart={exec_start.replace("COPY", str(copy))}\n',
+        )
+        socket = write(units / 'credsd.socket', '[Socket]\n')
+        if staged:
+            write(root / STAGED.lstrip('/'))
+        command = InstallCredentialDaemonCommand(
+            mock.Mock(),
+            InstallHost(
+                root=str(root),
+                temp_root=str(temp_root),
+                trusted_uid=os.getuid(),
+            ),
+        )
+        report = LinuxInstall(command.host)._kept_temp_dir_report(str(tmp))
+        assert says in report
+        assert ('can\'t show' in report) is refused
+        runner = UninstallRunner(removes=[str(service), str(socket)])
+        if refused:
+            with pytest.raises(ConfigurationError):
+                uninstall(
+                    tmp_path,
+                    ['--yes'],
+                    runner=runner,
+                    temp_root=str(temp_root),
+                )
+        else:
+            rc, _ = uninstall(
+                tmp_path, ['--yes'], runner=runner, temp_root=str(temp_root)
+            )
+            assert rc == 0
+        assert tmp.exists() is not removed
+
+    def test_one_unit_uninstall_cant_show_is_named_alone(self, tmp_path):
+        write(
+            tmp_path / 'etc/systemd/system/credsd.service',
+            '[Service]\nExecStart=/usr/local/bin/x serve\n',
+        )
         command = InstallCredentialDaemonCommand(
             mock.Mock(), InstallHost(root=str(tmp_path))
         )
-        report = LinuxInstall(command.host)._kept_temp_dir_report('/tmp/a b')
-        assert report.endswith("  sudo rm -r '/tmp/a b'\n")
+        report = LinuxInstall(command.host)._kept_temp_dir_report('/tmp/t')
+        assert (
+            'Uninstall can\'t show credsd.service is from this install, so '
+            'it leaves it and says so.\n'
+        ) in report
+
+    def test_an_interrupted_rollback_names_units_uninstall_leaves(
+        self, pinned_key, capsys
+    ):
+        # The fake writes units as this user, not root.
+        runner = InterruptedRollbackRunner(exec_start='/usr/local/bin/x')
+        with pytest.raises(KeyboardInterrupt):
+            install(http=linux_http(), runner=runner)
+        assert (
+            'Uninstall can\'t show credsd.socket and credsd.service are from '
+            'this install, so it leaves them and says so.\n'
+        ) in capsys.readouterr().err
 
     @pytest.mark.parametrize(
         'service, runs_from',
@@ -1074,7 +1167,7 @@ class TestLinuxKeptTempDir:
         tmp = '/tmp/tmpab12cd'
         assert LinuxInstall(command.host)._kept_temp_dir_report(
             tmp
-        ) == kept_report(tmp, str(tmp_path), runs_from=runs_from)
+        ) == kept_report(tmp, str(tmp_path), runs_from=runs_from, others=True)
 
     def test_units_that_run_the_staged_copy_arent_named(self, tmp_path):
         units = tmp_path / 'etc/systemd/system'
@@ -1101,11 +1194,15 @@ class TestLinuxKeptTempDir:
             disable_error='denied',
             uninstall_error='boom',
         )
-        rc = install_cli(http=linux_http(), runner=runner)
+        rc = install_cli(
+            http=linux_http(), runner=runner, trusted_uid=os.getuid()
+        )
         assert rc == 253
         assert capsys.readouterr().err.endswith(
             '  (aws-credential-daemon\'s uninstaller failed: boom)\n'
-            + kept_report(temp_dir(runner), runner.root, runs_from=False)
+            + kept_report(
+                temp_dir(runner), runner.root, runs_from=False, others=True
+            )
         )
 
 
@@ -1204,7 +1301,7 @@ class TestLinuxInstallerFails:
             exec_start='self', uninstall_error='boom'
         )
         with pytest.raises(ConfigurationError) as e:
-            install(http=linux_http(), runner=runner)
+            install(http=linux_http(), runner=runner, trusted_uid=os.getuid())
         message = str(e.value)
         assert message.startswith(
             'aws-credential-daemon\'s installer failed:\n'
@@ -1471,6 +1568,31 @@ class TestLinuxInstallerFails:
         err = capsys.readouterr().err
         assert err.endswith('/var/log/credsd.\n')
         assert 'The earlier install' not in err
+
+    def test_a_failed_rollback_of_a_staged_unit_still_gives_uninstall(
+        self, pinned_key, tmp_path, capsys
+    ):
+        # The unit file runs the staged copy, but systemd hasn't loaded it,
+        # and the rollback's uninstaller failed.
+        runner = lasting_runner(
+            tmp_path,
+            FailsAfterWritingService,
+            uninstall_error='boom',
+            service_properties=lambda root: (
+                shown_service(root) + 'NeedDaemonReload=yes\n'
+            ),
+        )
+        with pytest.raises(ConfigurationError) as e:
+            install(
+                http=linux_http(),
+                runner=runner,
+                temp_root=runner.temp_root,
+                trusted_uid=os.getuid(),
+            )
+        tmp = temp_dir(runner, runner.temp_root)
+        assert str(e.value).endswith(
+            kept_report(tmp, runner.root, runs_from=False).rstrip()
+        )
 
     def test_a_failed_reinstall_over_an_unstaged_unit_is_partly_installed(
         self, pinned_key, tmp_path

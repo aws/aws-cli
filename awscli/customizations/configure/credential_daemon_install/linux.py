@@ -900,58 +900,85 @@ class LinuxInstall:
         lines.extend(f'  {what}\n' for what in left)
         lines.extend(f'  ({error})\n' for error in errors)
         self._rolling_back = False
-        lines.append(self._kept_temp_dir_report(tmp))
+        lines.append(self._kept_temp_dir_report(tmp, units_left=True))
         self._kept_temp_dir_reported = True
         return ''.join(lines)
 
-    def _kept_temp_dir_report(self, tmp):
-        """What's left, and the commands that remove it."""
+    def _kept_temp_dir_report(self, tmp, units_left=False):
+        """What's left, and what uninstall removes; ``units_left`` after a
+        rollback that couldn't finish."""
         service, socket = (
             os.path.join(self.host.root, unit) for unit in _LINUX_UNITS
         )
         units = []
         # Not self._staging_problem(), which the caller may be inside of.
         if (
-            os.path.lexists(service)
-            and _service_staging_problem(service) is not None
-        ) or self._rolling_back:
+            (
+                os.path.lexists(service)
+                and _service_staging_problem(service) is not None
+            )
+            or self._rolling_back
+            or units_left
+        ):
             units = [
                 path for path in (socket, service) if os.path.lexists(path)
             ]
-        if self._rolling_back and units:
-            # Units stopped but still on disk: uninstall removes them and the
-            # folder, so it's the one command given.
-            return (
-                'The rollback was interrupted. '
-                f'{_LINUX_SOCKET} and {_LINUX_SERVICE} may be stopped and '
-                'disabled, but are still there. To remove them, run:\n'
-                f'  {sudo_command("uninstall")}\n'
-                f'Kept on this machine: {tmp}\n'
-                'If it\'s still there after that, remove it with:\n'
-                f'  sudo rm -r {shlex.quote(tmp)}\n'
+        if not units:
+            return f'Kept on this machine:\n  {tmp}\nUninstall doesn\'t remove it.\n'
+        # As check_uninstaller, which runs credsd's uninstaller when the
+        # staged copy is there. A fresh instance keeps uninstall's state out.
+        others = []
+        if not os.path.lexists(self._credential_daemon):
+            _, others = type(self)(self.host)._classify_units()
+        after = []
+        if others:
+            names = ' and '.join(
+                os.path.basename(path) for path, _, _ in others
+            )
+            one = len(others) == 1
+            after.append(
+                f'Uninstall can\'t show {names} {"is" if one else "are"} from '
+                f'this install, so it leaves {"it" if one else "them"} '
+                'and says so.\n'
+            )
+        # credsd's own uninstaller may remove the units before uninstall
+        # looks for the folder.
+        may_leave = (
+            f'Uninstall may leave {tmp}. Once the units are gone, nothing '
+            'runs from it.\n'
+        )
+        if self._rolling_back:
+            return ''.join(
+                [
+                    'The rollback was interrupted. '
+                    f'{_LINUX_SOCKET} and {_LINUX_SERVICE} may be stopped and '
+                    'disabled, but are still there. To remove them, run:\n'
+                    f'  {sudo_command("uninstall")}\n',
+                    f'Kept on this machine: {tmp}\n',
+                    *after,
+                    may_leave,
+                ]
             )
         lines = ['Kept on this machine:\n', f'  {tmp}\n']
         lines.extend(f'  {unit}\n' for unit in units)
-        commands = []
-        if units:
-            if self._runs_from(service, tmp):
-                lines.append(
-                    f'A reboot or /tmp cleanup deletes {tmp}, and then anyone '
-                    f'can put a program at the path {_LINUX_SERVICE} runs. '
-                    'Remove them now:\n'
-                )
-            else:
-                lines.append('Remove them with:\n')
-            names = ' '.join(os.path.basename(unit) for unit in units)
-            commands = [
-                f'sudo systemctl disable --now {names}',
-                'sudo rm ' + ' '.join(shlex.quote(unit) for unit in units),
-                'sudo systemctl daemon-reload',
-            ]
+        if self._runs_from(service, tmp):
+            lines.append(
+                f'A reboot or /tmp cleanup deletes {tmp}, and then anyone '
+                f'can put a program at the path {_LINUX_SERVICE} runs. '
+                'Remove them now:\n'
+            )
+            lines.extend(
+                [f'  {sudo_command("uninstall")}\n', *after, may_leave]
+            )
         else:
-            lines.append('Remove it with:\n')
-        commands.append(f'sudo rm -r {shlex.quote(tmp)}')
-        lines.extend(f'  {command}\n' for command in commands)
+            lines.extend(
+                [
+                    'Remove them with:\n',
+                    f'  {sudo_command("uninstall")}\n',
+                    *after,
+                    f'Uninstall leaves {tmp}.\n',
+                ]
+            )
         return ''.join(lines)
 
     def _runs_from(self, service, tmp):

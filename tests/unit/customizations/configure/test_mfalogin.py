@@ -10,6 +10,7 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import argparse
 import datetime
 import os
 from unittest import mock
@@ -22,6 +23,8 @@ from awscli.customizations.configure.mfalogin import (
     InteractiveMFAPrompter,
 )
 from awscli.testutils import unittest
+
+from . import FakeSession
 
 
 class TestInteractiveMFAPrompter(unittest.TestCase):
@@ -602,3 +605,145 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
         self.config_writer.update_config.assert_called_once_with(
             mock.ANY, '/tmp/credentials', check_permissions=True
         )
+
+
+class _FakeSTS:
+    def __init__(self, expiration):
+        self._expiration = expiration
+        self.requests = []
+
+    def get_session_token(self, **kwargs):
+        self.requests.append(kwargs)
+        return {
+            'Credentials': {
+                'AccessKeyId': 'ASIATEMP',
+                'SecretAccessKey': 'tempsecret',
+                'SessionToken': 'temptoken',
+                'Expiration': self._expiration,
+            }
+        }
+
+
+class _FakeSession(FakeSession):
+    def __init__(self, credentials_file, scoped_config, sts):
+        super().__init__(
+            {}, credentials=object(), credentials_file=credentials_file
+        )
+        self.config = scoped_config
+        self._sts = sts
+
+    def create_client(self, service_name):
+        assert service_name == 'sts', service_name
+        return self._sts
+
+
+class _FakePrompter:
+    def __init__(self, profile=None, credential_values=()):
+        self._profile = profile
+        self._credential_values = list(credential_values)
+        self.profile_defaults = []
+
+    def get_value(self, current_value, prompt_text=''):
+        self.profile_defaults.append(current_value)
+        return self._profile or current_value
+
+    def get_credential_value(self, current_value, config_name, prompt_text=''):
+        return self._credential_values.pop(0)
+
+
+def _mfa_login(
+    tmp_path,
+    scoped_config,
+    prompter=None,
+    expiration=datetime.datetime(2030, 1, 2, 3, 4, 5),
+    update_profile=None,
+    serial_number=None,
+):
+    credentials = tmp_path / 'credentials'
+    sts = _FakeSTS(expiration)
+    session = _FakeSession(str(credentials), scoped_config, sts)
+    command = ConfigureMFALoginCommand(
+        session,
+        prompter=prompter or _FakePrompter(credential_values=['123456']),
+    )
+    args = argparse.Namespace(
+        duration_seconds=3600,
+        update_profile=update_profile,
+        serial_number=serial_number,
+    )
+    rc = command._run_main(args, None)
+    return rc, credentials, sts
+
+
+def test_prompter_returns_none_for_empty_credential_response():
+    # compat_input is imported directly; the prompter has no input hook.
+    with mock.patch(
+        'awscli.customizations.configure.mfalogin.compat_input',
+        return_value='',
+    ):
+        assert (
+            InteractiveMFAPrompter().get_credential_value(
+                'None', 'mfa_token', 'MFA token code'
+            )
+            is None
+        )
+
+
+def test_arn_serial_names_profile_after_account_and_device(tmp_path, capsys):
+    serial = 'arn:aws:iam::123456789012:mfa/my-device'
+    rc, credentials, sts = _mfa_login(tmp_path, {'mfa_serial': serial})
+    assert rc == 0
+    assert sts.requests == [
+        {
+            'DurationSeconds': 3600,
+            'SerialNumber': serial,
+            'TokenCode': '123456',
+        }
+    ]
+    assert credentials.read_text() == (
+        '[123456789012-my-device]\n'
+        'aws_access_key_id = ASIATEMP\n'
+        'aws_secret_access_key = tempsecret\n'
+        'aws_session_token = temptoken\n'
+    )
+    out = capsys.readouterr().out
+    assert "written to profile '123456789012-my-device'" in out
+    assert 'will expire at 2030-01-02 03:04:05 UTC' in out
+
+
+def test_plain_serial_names_profile_with_session_prefix(tmp_path):
+    # A serial from --serial-number still needs the token prompt first.
+    rc, credentials, _ = _mfa_login(tmp_path, {}, serial_number='GAHT12345678')
+    assert rc == 0
+    assert credentials.read_text().startswith('[session-GAHT12345678]\n')
+
+
+def test_update_profile_argument_skips_profile_prompt(tmp_path):
+    prompter = _FakePrompter(credential_values=['123456'])
+    rc, credentials, _ = _mfa_login(
+        tmp_path, {'mfa_serial': 'SERIAL'}, prompter, update_profile='mine'
+    )
+    assert rc == 0
+    assert prompter.profile_defaults == []
+    assert credentials.read_text().startswith('[mine]\n')
+
+
+def test_expiration_without_strftime_is_written_as_text(tmp_path, capsys):
+    _mfa_login(tmp_path, {'mfa_serial': 'SERIAL'}, expiration='tomorrow')
+    assert 'will expire at tomorrow' in capsys.readouterr().out
+
+
+def test_interactive_prompting_uses_serial_number_argument(capsys):
+    # The serial is not prompted for, so the third prompt is the token.
+    prompter = _FakePrompter(credential_values=['AKID', 'SECRET', None])
+    command = ConfigureMFALoginCommand(
+        _FakeSession('unused', {}, None), prompter=prompter
+    )
+    args = argparse.Namespace(serial_number='SERIAL')
+    assert command._handle_interactive_prompting(args, 3600) == 1
+    assert 'MFA token code is required' in capsys.readouterr().err
+
+
+def test_command_prompts_on_the_terminal_by_default():
+    command = ConfigureMFALoginCommand(_FakeSession('unused', {}, None))
+    assert isinstance(command._prompter, InteractiveMFAPrompter)

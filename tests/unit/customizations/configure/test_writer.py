@@ -74,6 +74,19 @@ class TestConfigFileWriter(unittest.TestCase):
         with open(self.config_filename) as f:
             self.assertEqual(f.read(), '[default]\nfoo = value\n')
 
+    def test_expands_environment_variables_once(self):
+        self.run_in_dirname()
+        dirname = os.path.join(self.dirname, 'a$AWS_TEST_OTHER')
+        os.makedirs(dirname)
+        filename = os.path.join('$AWS_TEST_CONFIG_DIR', 'config')
+        with mock.patch.dict(
+            os.environ,
+            {'AWS_TEST_CONFIG_DIR': dirname, 'AWS_TEST_OTHER': 'other'},
+        ):
+            self.writer.update_config({'foo': 'value'}, filename)
+        with open(os.path.join(dirname, 'config')) as f:
+            self.assertEqual(f.read(), '[default]\nfoo = value\n')
+
     def test_update_single_existing_value(self):
         original = '[default]\nfoo = 1\nbar = 1'
         updated = '[default]\nfoo = newvalue\nbar = 1'

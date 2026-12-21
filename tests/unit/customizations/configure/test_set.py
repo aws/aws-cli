@@ -10,7 +10,6 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import os
 
 from awscli.customizations.configure.set import ConfigureSetCommand
 from awscli.testutils import mock, unittest
@@ -21,9 +20,7 @@ from . import FakeSession
 class TestConfigureSetCommand(unittest.TestCase):
     def setUp(self):
         self.session = FakeSession({'config_file': 'myconfigfile'})
-        self.fake_credentials_filename = os.path.expanduser(
-            '~/fake_credentials_filename'
-        )
+        self.fake_credentials_filename = '~/fake_credentials_filename'
         self.session.profile = None
         self.config_writer = mock.Mock()
 

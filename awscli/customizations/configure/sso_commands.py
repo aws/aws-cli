@@ -25,7 +25,6 @@ is actually needed, improving execution time across most commands.
 """
 
 import logging
-import os
 from urllib.parse import urlparse
 
 import colorama
@@ -140,7 +139,6 @@ class BaseSSOConfigurationCommand(BaseSSOCommand):
 
     def _update_section(self, section_header, new_values):
         config_path = self._session.get_config_variable('config_file')
-        config_path = os.path.expanduser(config_path)
         new_values['__section__'] = section_header
         self._config_writer.update_config(new_values, config_path)
 

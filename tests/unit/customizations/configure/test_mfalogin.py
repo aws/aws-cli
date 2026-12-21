@@ -53,6 +53,7 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
         self.session = mock.Mock()
         self.session.get_scoped_config.return_value = {}
         self.session.get_credentials.return_value = mock.Mock()
+        self.session.get_config_variable.return_value = '/tmp/credentials'
         # Add available_profiles to the session mock
         self.session.available_profiles = ['default', 'test']
         self.prompter = mock.Mock()
@@ -103,12 +104,11 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
             with mock.patch(
                 'sys.stdin.isatty', return_value=False
             ):  # Non-interactive
-                with mock.patch('os.path.expanduser', return_value='/tmp/credentials'):
-                    with mock.patch('sys.stdout'):
-                        rc = self.command._run_main(
-                            self.parsed_args, self.parsed_globals
-                        )
-                        self.assertEqual(rc, 0)  # Should succeed via interactive prompting
+                with mock.patch('sys.stdout'):
+                    rc = self.command._run_main(
+                        self.parsed_args, self.parsed_globals
+                    )
+                    self.assertEqual(rc, 0)  # Should succeed via interactive prompting
 
     def test_profile_not_found(self):
         # Set profile to a non-existent profile
@@ -143,13 +143,12 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
             mock_session_instance.create_client.return_value = sts_client
             mock_session_class.return_value = mock_session_instance
             
-            with mock.patch('os.path.expanduser', return_value='/tmp/credentials'):
-                with mock.patch('sys.stdout'):
-                    rc = self.command._run_main(
-                        self.parsed_args, self.parsed_globals
-                    )
-                    # Should succeed via interactive prompting
-                    self.assertEqual(rc, 0)
+            with mock.patch('sys.stdout'):
+                rc = self.command._run_main(
+                    self.parsed_args, self.parsed_globals
+                )
+                # Should succeed via interactive prompting
+                self.assertEqual(rc, 0)
 
     def test_no_mfa_serial_provided(self):
         # Mock botocore.session.Session
@@ -244,13 +243,10 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
         self.session.create_client.return_value = sts_client
 
         with mock.patch('sys.stdin.isatty', return_value=True):
-            with mock.patch(
-                'os.path.expanduser', return_value='/tmp/credentials'
-            ):
-                with mock.patch('sys.stdout'):
-                    rc = self.command._run_main(
-                        self.parsed_args, self.parsed_globals
-                    )
+            with mock.patch('sys.stdout'):
+                rc = self.command._run_main(
+                    self.parsed_args, self.parsed_globals
+                )
 
         # Verify
         self.assertEqual(rc, 0)
@@ -301,13 +297,10 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
         with mock.patch('sys.stdin.isatty', return_value=True):
             self.prompter.get_credential_value.return_value = '123456'
             self.prompter.get_value.return_value = 'session-test'
-            with mock.patch(
-                'os.path.expanduser', return_value='/tmp/credentials'
-            ):
-                with mock.patch('sys.stdout'):
-                    rc = self.command._run_main(
-                        self.parsed_args, self.parsed_globals
-                    )
+            with mock.patch('sys.stdout'):
+                rc = self.command._run_main(
+                    self.parsed_args, self.parsed_globals
+                )
 
         # Verify
         self.assertEqual(rc, 0)
@@ -376,13 +369,12 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
             mock_session_class.return_value = mock_session_instance
             
             with mock.patch('sys.stdin.isatty', return_value=False):
-                with mock.patch('os.path.expanduser', return_value='/tmp/credentials'):
-                    with mock.patch('sys.stdout'):
-                        rc = self.command._run_main(
-                            self.parsed_args, self.parsed_globals
-                        )
+                with mock.patch('sys.stdout'):
+                    rc = self.command._run_main(
+                        self.parsed_args, self.parsed_globals
+                    )
 
-                        self.assertEqual(rc, 0)  # Should succeed via interactive prompting
+                    self.assertEqual(rc, 0)  # Should succeed via interactive prompting
 
     def test_handle_missing_default_profile_success(self):
         """Test successful credential prompting and MFA login when no default profile exists."""
@@ -413,13 +405,10 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
         mock_session.create_client.return_value = sts_client
 
         with mock.patch('botocore.session.Session', return_value=mock_session):
-            with mock.patch(
-                'os.path.expanduser', return_value='/tmp/credentials'
-            ):
-                with mock.patch('sys.stdout'):
-                    rc = self.command._handle_interactive_prompting(
-                        self.parsed_args, 43200
-                    )
+            with mock.patch('sys.stdout'):
+                rc = self.command._handle_interactive_prompting(
+                    self.parsed_args, 43200
+                )
 
         # Verify success
         self.assertEqual(rc, 0)
@@ -590,13 +579,10 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
         self.session.create_client.return_value = sts_client
 
         with mock.patch('sys.stdin.isatty', return_value=True):
-            with mock.patch(
-                'os.path.expanduser', return_value='/tmp/credentials'
-            ):
-                with mock.patch('sys.stdout'):
-                    rc = self.command._run_main(
-                        self.parsed_args, self.parsed_globals
-                    )
+            with mock.patch('sys.stdout'):
+                rc = self.command._run_main(
+                    self.parsed_args, self.parsed_globals
+                )
 
         self.assertEqual(rc, 0)
         self.config_writer.update_config.assert_called_once_with(

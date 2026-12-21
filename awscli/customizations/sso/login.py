@@ -10,7 +10,6 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import os
 
 from botocore.useragent import register_feature_id
 
@@ -97,9 +96,7 @@ class LoginCommand(BaseSSOCommand):
 
     def _write_sso_region(self, sso_config, new_region):
         session_name = sso_config.get('session_name')
-        config_path = os.path.expanduser(
-            self._session.get_config_variable('config_file')
-        )
+        config_path = self._session.get_config_variable('config_file')
         writer = ConfigFileWriter()
         if session_name:
             section = f'sso-session {session_name}'

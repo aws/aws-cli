@@ -16,6 +16,11 @@ import re
 from . import SectionNotFoundError, warn_if_permissive
 
 
+def expand_config_path(path):
+    # The same expansion botocore applies when it reads the file.
+    return os.path.expanduser(os.path.expandvars(path))
+
+
 class ConfigFileWriter:
     SECTION_REGEX = re.compile(r'^\s*\[(?P<header>[^]]+)\]')
     OPTION_REGEX = re.compile(
@@ -68,11 +73,7 @@ class ConfigFileWriter:
             permissions more permissive than 0o600.
 
         """
-        # Expand as botocore does when it reads, so $HOME/.aws/config is
-        # written to the file the CLI reads.
-        config_filename = os.path.expanduser(
-            os.path.expandvars(config_filename)
-        )
+        config_filename = expand_config_path(config_filename)
         section_name = new_values.pop('__section__', 'default')
         self._validate_no_newlines_or_carriage_returns(
             section_name,

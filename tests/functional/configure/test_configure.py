@@ -553,6 +553,10 @@ class TestConfigureWithVariablesInFilePaths(BaseAWSCommandParamsTest):
             "[default]\naws_access_key_id = foo\n",
             self.get_file_contents(self.credentials_filename),
         )
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        stdout, _, _ = self.run_cmd("configure get aws_access_key_id")
+        self.assertEqual(stdout.strip(), "foo")
         self.assert_nothing_written_to_cwd()
 
     @mock.patch("awscli.customizations.configure.configure.compat_input")
@@ -590,6 +594,50 @@ class TestConfigureWithVariablesInFilePaths(BaseAWSCommandParamsTest):
             self.get_file_contents(self.credentials_filename),
         )
         self.assert_nothing_written_to_cwd()
+
+    def use_dir_with_dollar_in_its_name(self):
+        # Botocore expands once, so this reads the literal a$AWS_TEST_OTHER.
+        dirname = self.files.full_path("a$AWS_TEST_OTHER")
+        os.makedirs(dirname)
+        self.environ["AWS_TEST_OTHER"] = "other"
+        self.environ["AWS_TEST_CONFIG_DIR"] = dirname
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        return dirname
+
+    def test_import_expands_variables_once(self):
+        dirname = self.use_dir_with_dollar_in_its_name()
+        content = (
+            "User name,Password,Access key ID,Secret access key,"
+            "Console login link\n"
+            "PROF1,PW,AKID1,SAK1,https://console.link\n"
+        )
+        self.run_cmd(["configure", "import", "--csv", content])
+        self.assertIn(
+            "[PROF1]\naws_access_key_id = AKID1\n",
+            self.get_file_contents(os.path.join(dirname, "credentials")),
+        )
+        self.assertFalse(os.path.exists(self.files.full_path("aother")))
+
+    @skip_if_windows("Windows expands ~ from USERPROFILE, not HOME.")
+    def test_set_with_dollar_in_home_uses_the_file_botocore_reads(self):
+        home = self.files.full_path("a$AWS_TEST_OTHER")
+        os.makedirs(home)
+        self.environ["AWS_TEST_OTHER"] = "other"
+        self.environ["HOME"] = home
+        del self.environ["AWS_CONFIG_FILE"]
+        del self.environ["AWS_SHARED_CREDENTIALS_FILE"]
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        self.run_cmd("configure set region us-west-1")
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        stdout, _, _ = self.run_cmd("configure get region")
+        self.assertEqual(stdout.strip(), "us-west-1")
+        self.assertEqual(
+            "[default]\nregion = us-west-1\n",
+            self.get_file_contents(os.path.join(home, ".aws", "config")),
+        )
 
 
 class TestConfigureHasArgTable(unittest.TestCase):

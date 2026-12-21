@@ -23,6 +23,7 @@ from awscli.formatter import (
     JSONFormatter,
     OffFormatter,
     StreamedYAMLFormatter,
+    TextFormatter,
     YAMLDumper,
 )
 from awscli.testutils import mock, unittest
@@ -119,6 +120,37 @@ class TestStreamedYAMLFormatter:
         assert len(io_error_dumper.dump.call_args_list) == 1
         assert mock_output.flush.called
 
+    def test_format_response_stream(self):
+        # A generator yields several responses, one document each.
+        def responses():
+            yield {'TableNames': ['MyTable']}
+            yield {'TableNames': ['MyTable2']}
+
+        self.formatter('list-tables', responses(), self.output)
+        assert self.output.getvalue() == (
+            '- TableNames:\n'
+            '  - MyTable\n'
+            '- TableNames:\n'
+            '  - MyTable2\n'
+        )
+
+    def test_stops_consuming_response_stream_after_io_error(self):
+        io_error_dumper = mock.Mock(YAMLDumper)
+        mock_output = mock.Mock()
+        io_error_dumper.dump.side_effect = OSError()
+        consumed = []
+
+        def responses():
+            for name in ['MyTable', 'MyTable2']:
+                consumed.append(name)
+                yield {'TableNames': [name]}
+
+        formatter = StreamedYAMLFormatter(self.args, io_error_dumper)
+        formatter('list-tables', responses(), mock_output)
+        # The next response is not produced once output has failed.
+        assert consumed == ['MyTable']
+        assert mock_output.flush.called
+
     @pytest.mark.parametrize(
         'env_vars',
         [
@@ -142,6 +174,32 @@ class TestStreamedYAMLFormatter:
                 stdout.flush()
 
         assert stdout_b.getvalue() == ('- TableNames:\n' '  - 桌子\n').encode()
+
+
+class TestTextFormatter:
+    def setup_method(self):
+        self.formatter = TextFormatter(Namespace(query=None))
+        self.output = StringIO()
+
+    def test_format_response_stream(self):
+        def responses():
+            yield {'TableNames': ['MyTable']}
+            yield {'TableNames': ['MyTable2']}
+
+        self.formatter('list-tables', responses(), self.output)
+        assert self.output.getvalue() == (
+            'TABLENAMES\tMyTable\nTABLENAMES\tMyTable2\n'
+        )
+
+    def test_format_response_stream_with_next_token(self):
+        def responses():
+            yield {'TableNames': ['MyTable']}
+            yield {'NextToken': {'NextToken': 'token'}}
+
+        self.formatter('list-tables', responses(), self.output)
+        assert self.output.getvalue() == (
+            'TABLENAMES\tMyTable\nNEXTTOKEN\ttoken\n'
+        )
 
 
 class TestJSONFormatter:

@@ -11,9 +11,25 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
+from awscli.customizations.multiregion.pagination import (
+    pop_pagination_tokens,
+)
+
 # Each object gets ``{"_CliScope": {"Region": "<region>"}}``.
 SCOPE_KEY = '_CliScope'
 REGION_SCOPE_KEY = 'Region'
+
+
+def label_region_response(response, region, response_tokens):
+    """One region's response, ready to be merged with the others.
+
+    Removes the response metadata and the pagination tokens, and labels
+    each object with ``region``.  Returns the labelled response and
+    whether any of the pagination tokens had a value.
+    """
+    response.pop('ResponseMetadata', None)
+    had_token = pop_pagination_tokens(response, response_tokens)
+    return annotate_response(response, region), had_token
 
 
 def annotate_response(response, region):

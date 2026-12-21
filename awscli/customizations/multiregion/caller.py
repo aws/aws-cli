@@ -22,6 +22,7 @@ from botocore.exceptions import (
     NoRegionError,
     ParamValidationError,
     ProfileNotFound,
+    ProxyConnectionError,
 )
 from botocore.utils import ensure_boolean
 
@@ -30,8 +31,8 @@ from awscli.customizations.exceptions import (
     ParamValidationError as CLIParamValidationError,
 )
 from awscli.customizations.multiregion.merge import (
-    annotate_response,
     empty_response,
+    label_region_response,
     merge_responses,
 )
 from awscli.customizations.multiregion.pagination import (
@@ -39,7 +40,6 @@ from awscli.customizations.multiregion.pagination import (
     decode_token,
     encode_token,
     get_pagination_tokens,
-    pop_pagination_tokens,
     region_parameters,
 )
 from awscli.customizations.multiregion.resolution import resolve_regions
@@ -54,6 +54,11 @@ _NO_ENDPOINT_MESSAGE = 'could not resolve any endpoint; check network or DNS'
 _NO_VARIANT_ENDPOINT_MESSAGE = (
     'could not resolve any endpoint; the service may have no FIPS or '
     'dual-stack endpoint in these regions, or check network or DNS'
+)
+_PROXY_MESSAGE = (
+    'could not tell through the proxy whether the service has an endpoint '
+    'in this region; list the regions explicitly with --multi-regions '
+    '<region>,<region>'
 )
 
 # Failures that are the same in every region, so they are reported once.
@@ -204,6 +209,11 @@ class MultiRegionOperationCaller:
             start_index, region_token = decode_token(
                 starting_token, resolved.regions
             )
+        # A token that resumes inside a region was returned by that
+        # region, so the service is known to be there.
+        resumed_region = (
+            resolved.regions[start_index] if region_token is not None else None
+        )
         last_dns_error = None
         # --max-items limits the whole command, not each region.
         remaining = pagination_config.get('MaxItems')
@@ -238,7 +248,10 @@ class MultiRegionOperationCaller:
                 # Reported once by the CLI's error handlers.
                 raise
             except Exception as e:
-                if resolved.skip_missing_hosts and _is_dns_failure(e):
+                may_be_missing = (
+                    region in resolved.skippable and region != resumed_region
+                )
+                if may_be_missing and _is_dns_failure(e):
                     # The service, or its endpoint variant, does not exist
                     # in this region.
                     LOG.debug(
@@ -256,16 +269,19 @@ class MultiRegionOperationCaller:
                     region,
                     exc_info=True,
                 )
+                if may_be_missing and isinstance(e, ProxyConnectionError):
+                    # The proxy resolves the hostname, so a region without
+                    # the service cannot be told apart from a failure.
+                    raise _add_context(e, f'[{region}] {_PROXY_MESSAGE}:')
                 # Any other failure stops the command.
                 raise _add_context(e, f'[{region}]')
-            response.pop('ResponseMetadata', None)
+            labelled, had_token = label_region_response(
+                response, region, response_tokens
+            )
             # Only a paginated listing can be resumed (see below).
-            if (
-                pop_pagination_tokens(response, response_tokens)
-                and page_iterator is None
-            ):
+            if had_token and page_iterator is None:
                 self._truncated.append(region)
-            yield annotate_response(response, region)
+            yield labelled
             if page_iterator is not None and page_iterator.resume_token:
                 self._next_token = encode_token(
                     region, page_iterator.resume_token
@@ -297,7 +313,7 @@ class MultiRegionOperationCaller:
             return
         stderr = get_stderr_text_writer()
         stderr.write(
-            f'[{", ".join(self._skipped)}] skipped: no FIPS or dual-stack '
+            f'warning: [{", ".join(self._skipped)}] skipped: no FIPS or dual-stack '
             f'endpoint for {service_name} there, so the results leave '
             'these regions out.\n'
         )
@@ -309,7 +325,7 @@ class MultiRegionOperationCaller:
         stderr = get_stderr_text_writer()
         for region in self._truncated:
             stderr.write(
-                f'[{region}] the results are incomplete: this region '
+                f'warning: [{region}] the results are incomplete: this region '
                 'returned a pagination token, which cannot be used with '
                 '--multi-regions. Re-run the command for this region on '
                 'its own to page through the rest.\n'

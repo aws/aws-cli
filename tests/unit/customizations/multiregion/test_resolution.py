@@ -103,7 +103,7 @@ class TestResolveExplicitRegions:
         resolved = resolve_regions(session, spec, 'ec2')
 
         assert resolved.regions == ['us-west-2', 'eu-west-1']
-        assert resolved.skip_missing_hosts is False
+        assert resolved.skippable == frozenset()
 
     def test_keeps_region_where_service_has_no_endpoint(self):
         # The service only exists in us-east-1, but the user asked for
@@ -117,7 +117,7 @@ class TestResolveExplicitRegions:
         resolved = resolve_regions(session, spec, 'cloudfront')
 
         assert resolved.regions == ['us-east-1', 'eu-west-1']
-        assert resolved.skip_missing_hosts is False
+        assert resolved.skippable == frozenset()
 
     def test_does_not_call_any_region_lister(self):
         session = make_session()
@@ -129,7 +129,10 @@ class TestResolveExplicitRegions:
 
 
 class TestResolveAllRegions:
-    def test_intersects_enabled_and_service_regions(self):
+    def test_lets_dns_decide_for_regions_missing_from_endpoint_data(self):
+        # The endpoint data shipped with the CLI does not list regions
+        # launched after it, so ap-south-1 is still called, and left out
+        # only if the hostname does not resolve.
         session = make_session(
             clients={
                 'account': account_client(
@@ -145,8 +148,8 @@ class TestResolveAllRegions:
 
         resolved = resolve_regions(session, all_regions_spec(), 'ec2')
 
-        assert resolved.regions == ['eu-west-1', 'us-east-1']
-        assert resolved.skip_missing_hosts is False
+        assert resolved.regions == ['ap-south-1', 'eu-west-1', 'us-east-1']
+        assert resolved.skippable == {'ap-south-1'}
 
     def test_sorts_regions_alphabetically(self):
         enabled = ['us-west-2', 'ap-south-1', 'eu-west-1', 'us-east-1']
@@ -191,7 +194,7 @@ class TestResolveAllRegions:
         resolved = resolve_regions(session, all_regions_spec(), 'ec2')
 
         assert resolved.regions == ['eu-west-1', 'us-east-1']
-        assert resolved.skip_missing_hosts is True
+        assert resolved.skippable == {'eu-west-1', 'us-east-1'}
         # A region left out for lack of the variant is worth reporting.
         assert resolved.endpoint_variant is True
 
@@ -206,7 +209,7 @@ class TestResolveAllRegions:
         resolved = resolve_regions(session, all_regions_spec(), 'newservice')
 
         assert resolved.regions == ['us-east-1', 'us-west-2']
-        assert resolved.skip_missing_hosts is True
+        assert resolved.skippable == {'us-east-1', 'us-west-2'}
         # The service was never launched in a region left out.
         assert resolved.endpoint_variant is False
 
@@ -218,19 +221,20 @@ class TestResolveAllRegions:
 
         resolved = resolve_regions(session, all_regions_spec(), 'newservice')
 
-        assert resolved.skip_missing_hosts is True
+        assert resolved.skippable == {'us-east-1'}
         assert resolved.endpoint_variant is True
 
-    def test_raises_when_service_in_no_enabled_region(self):
+    def test_calls_enabled_regions_none_of_which_are_listed(self):
+        # The endpoint data may only be out of date, so DNS decides.
         session = make_session(
             clients={'account': account_client(['ap-south-1'])}
         )
         session.get_available_regions.return_value = ['us-east-1']
 
-        with pytest.raises(ConfigurationError) as excinfo:
-            resolve_regions(session, all_regions_spec(), 's3')
+        resolved = resolve_regions(session, all_regions_spec(), 's3')
 
-        assert 's3' in str(excinfo.value)
+        assert resolved.regions == ['ap-south-1']
+        assert resolved.skippable == {'ap-south-1'}
 
     def test_explains_how_to_set_a_region_without_one(self):
         # --region cannot be used with --multi-regions, so the usual

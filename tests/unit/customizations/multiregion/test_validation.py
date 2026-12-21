@@ -15,9 +15,9 @@ from unittest import mock
 
 import botocore.session
 import pytest
+from botocore.hooks import HierarchicalEmitter
 
 from awscli.customizations.exceptions import ParamValidationError
-from awscli.customizations.multiregion import add_multi_regions_argument
 from awscli.customizations.multiregion.arguments import (
     MULTI_REGIONS_DEST,
     MULTI_REGIONS_NAME,
@@ -29,6 +29,7 @@ from awscli.customizations.multiregion.caller import (
 from awscli.customizations.multiregion.pagination import (
     get_pagination_tokens,
 )
+from awscli.customizations.multiregion.register import register_multi_region
 from awscli.customizations.multiregion.validation import (
     MultiRegionSpec,
     parse_multi_regions,
@@ -98,11 +99,14 @@ def build_argument_table(
     cli_operation_name,
     argument_table=None,
 ):
-    """Call the handler with the arguments the real event provides."""
+    """Emit the command's building-argument-table event, as the CLI does."""
     if argument_table is None:
         argument_table = {}
     command = FakeOperationCommand(service_name, cli_operation_name)
-    add_multi_regions_argument(
+    emitter = HierarchicalEmitter()
+    register_multi_region(emitter)
+    emitter.emit(
+        f'building-argument-table.{service_name}.{cli_operation_name}',
         session=session,
         operation_model=operation_model(
             session, service_name, modeled_operation_name
@@ -330,21 +334,19 @@ class TestAddMultiRegionsArgument:
 
 
 class TestMultiRegionsArgumentResolve:
-    def test_stores_the_spec_on_the_global_args(self, session):
-        parsed_globals = globals_with()
-        make_argument(session).resolve(
-            args_with(multi_regions='us-east-1,eu-west-1'), parsed_globals
+    def test_gives_the_caller_the_parsed_spec(self, session):
+        argument = make_argument(session)
+        argument.resolve(
+            args_with(multi_regions='us-east-1,eu-west-1'), globals_with()
         )
-        spec = parsed_globals.multi_regions
+        spec = argument._command._operation_caller._spec
         assert isinstance(spec, MultiRegionSpec)
         assert spec.regions == ('us-east-1', 'eu-west-1')
 
-    def test_stores_all(self, session):
-        parsed_globals = globals_with()
-        make_argument(session).resolve(
-            args_with(multi_regions='all'), parsed_globals
-        )
-        assert parsed_globals.multi_regions.is_all is True
+    def test_gives_the_caller_all(self, session):
+        argument = make_argument(session)
+        argument.resolve(args_with(multi_regions='all'), globals_with())
+        assert argument._command._operation_caller._spec.is_all is True
 
     def test_no_op_when_the_argument_is_absent(self, session):
         parsed_globals = globals_with()
@@ -374,23 +376,26 @@ class TestMultiRegionsArgumentResolve:
 class TestResolveHandlerRegistration:
     def test_resolves_only_for_its_own_command(self):
         session = botocore.session.get_session()
-        make_argument(session)
         other = globals_with()
         own = globals_with()
+
+        command = FakeOperationCommand('ec2', 'describe-vpcs')
+        single_region_caller = command._operation_caller
+        MultiRegionsArgument(session, command)
 
         session.emit(
             'operation-args-parsed.ec2.describe-subnets',
             parsed_args=args_with(multi_regions='us-east-1'),
             parsed_globals=other,
         )
+        assert command._operation_caller is single_region_caller
+
         session.emit(
             'operation-args-parsed.ec2.describe-vpcs',
             parsed_args=args_with(multi_regions='us-east-1'),
             parsed_globals=own,
         )
-
-        assert not hasattr(other, 'multi_regions')
-        assert own.multi_regions.regions == ('us-east-1',)
+        assert command._operation_caller._spec.regions == ('us-east-1',)
 
     def test_replaces_the_operation_caller_of_its_own_command(self):
         session = botocore.session.get_session()

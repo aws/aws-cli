@@ -12,6 +12,10 @@
 # language governing permissions and limitations under the License.
 
 from awscli.arguments import CustomArgument
+from awscli.customizations.multiregion import (
+    MULTI_REGIONS_DEST,
+    MULTI_REGIONS_NAME,
+)
 from awscli.customizations.multiregion.caller import (
     MultiRegionOperationCaller,
 )
@@ -20,9 +24,6 @@ from awscli.customizations.multiregion.validation import (
     validate_options,
 )
 
-MULTI_REGIONS_NAME = 'multi-regions'
-MULTI_REGIONS_DEST = 'multi_regions'
-
 MULTI_REGIONS_HELP = (
     '<p>Runs the operation in several regions and merges the results. '
     'Takes a comma-separated list of regions in one partition (for example '
@@ -30,7 +31,10 @@ MULTI_REGIONS_HELP = (
     'enabled region that offers the service. Each returned object has a '
     '<code>_CliScope</code> member naming its region. If any region '
     'fails, the command stops and reports the error. Cannot be used '
-    'with <code>--region</code> or <code>--endpoint-url</code>.</p>'
+    'with <code>--region</code> or <code>--endpoint-url</code>. Through '
+    'an HTTPS proxy, <code>all</code> cannot tell a region without the '
+    'service from a failure, so list the regions explicitly when it '
+    'reports one.</p>'
 )
 
 
@@ -68,7 +72,6 @@ class MultiRegionsArgument(CustomArgument):
             return
         spec = parse_multi_regions(value)
         validate_options(spec, parsed_globals, self._session)
-        parsed_globals.multi_regions = spec
         # A new caller for every run, since it holds that run's results.
         self._command._operation_caller = MultiRegionOperationCaller(
             self._session, self._single_region_caller, spec

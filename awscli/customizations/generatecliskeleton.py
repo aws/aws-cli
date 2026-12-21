@@ -20,10 +20,10 @@ from ruamel.yaml import YAML
 
 from awscli.clidriver import CLIOperationCaller
 from awscli.customizations.arguments import OverrideRequiredArgsArgument
-from awscli.customizations.multiregion.merge import annotate_response
-from awscli.customizations.multiregion.pagination import (
-    get_pagination_tokens,
-    pop_pagination_tokens,
+from awscli.customizations.multiregion.skeleton import (
+    generate_output_skeleton,
+    get_multi_regions_spec,
+    remove_input_tokens,
 )
 from awscli.customizations.utils import get_shape_doc_overview
 from awscli.utils import json_encoder
@@ -104,9 +104,13 @@ class GenerateCliSkeletonArgument(OverrideRequiredArgsArgument):
         arg_value = parsed_args.generate_cli_skeleton
         return getattr(
             self, '_generate_%s_skeleton' % arg_value.replace('-', '_')
-        )(call_parameters=call_parameters, parsed_globals=parsed_globals)
+        )(
+            call_parameters=call_parameters,
+            parsed_globals=parsed_globals,
+            multi_regions=get_multi_regions_spec(parsed_args),
+        )
 
-    def _generate_yaml_input_skeleton(self, parsed_globals, **kwargs):
+    def _generate_yaml_input_skeleton(self, multi_regions=None, **kwargs):
         input_shape = self._operation_model.input_shape
         yaml = YAML()
         yaml.representer.add_representer(_Bytes, _Bytes.represent)
@@ -114,74 +118,46 @@ class GenerateCliSkeletonArgument(OverrideRequiredArgsArgument):
         if input_shape is not None:
             argument_generator = YAMLArgumentGenerator()
             skeleton = argument_generator.generate_skeleton(input_shape)
-            self._remove_multi_region_input_tokens(skeleton, parsed_globals)
+            self._remove_multi_region_input_tokens(skeleton, multi_regions)
         yaml.dump(skeleton, sys.stdout)
         return 0
 
-    def _generate_input_skeleton(self, parsed_globals, **kwargs):
+    def _generate_input_skeleton(self, multi_regions=None, **kwargs):
         outfile = sys.stdout
         input_shape = self._operation_model.input_shape
         skeleton = {}
         if input_shape is not None:
             argument_generator = ArgumentGenerator()
             skeleton = argument_generator.generate_skeleton(input_shape)
-            self._remove_multi_region_input_tokens(skeleton, parsed_globals)
+            self._remove_multi_region_input_tokens(skeleton, multi_regions)
         json.dump(skeleton, outfile, indent=4, default=json_encoder)
         outfile.write('\n')
         return 0
 
     def _generate_output_skeleton(
-        self, call_parameters, parsed_globals, **kwargs
+        self, call_parameters, parsed_globals, multi_regions=None, **kwargs
     ):
         service_name = self._operation_model.service_model.service_name
         operation_name = self._operation_model.name
         operation_caller = StubbedCLIOperationCaller(self._session)
-        spec = getattr(parsed_globals, 'multi_regions', None)
-        if spec is None:
+        if multi_regions is None:
             return operation_caller.invoke(
                 service_name, operation_name, call_parameters, parsed_globals
             )
-        # One region stands for all of them, so that no API call is
-        # needed to find the regions and the skeleton shows one example
-        # of each list, like a single-region skeleton.
-        region = (
-            spec.regions[0]
-            if spec.regions
-            else self._session.get_config_variable('region') or 'us-east-1'
-        )
-        client = self._session.create_client(
-            service_name, region_name=region, verify=parsed_globals.verify_ssl
-        )
-        response = operation_caller._make_client_call(
-            client, operation_name, call_parameters, parsed_globals
-        )
-        response.pop('ResponseMetadata', None)
-        _, response_tokens = self._get_pagination_tokens()
-        pop_pagination_tokens(response, response_tokens)
-        # Labelled the way --multi-regions labels real responses.
-        skeleton = annotate_response(response, region)
-        if response_tokens:
-            # Where the token that resumes a --max-items listing goes.
-            skeleton['NextToken'] = 'NextToken'
-        operation_caller._display_response(
-            operation_name, skeleton, parsed_globals
-        )
-        return 0
-
-    def _remove_multi_region_input_tokens(self, skeleton, parsed_globals):
-        # --multi-regions rejects them: a token resumes only one region.
-        if getattr(parsed_globals, 'multi_regions', None) is None:
-            return
-        input_tokens, _ = self._get_pagination_tokens()
-        for token in input_tokens:
-            skeleton.pop(token, None)
-
-    def _get_pagination_tokens(self):
-        return get_pagination_tokens(
+        return generate_output_skeleton(
             self._session,
-            self._operation_model.service_model.service_name,
+            operation_caller,
             self._operation_model,
+            call_parameters,
+            parsed_globals,
+            multi_regions,
         )
+
+    def _remove_multi_region_input_tokens(self, skeleton, multi_regions):
+        # --multi-regions rejects them: a token resumes only one region.
+        if multi_regions is None:
+            return
+        remove_input_tokens(self._session, self._operation_model, skeleton)
 
 
 class StubbedCLIOperationCaller(CLIOperationCaller):

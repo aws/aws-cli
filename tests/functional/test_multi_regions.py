@@ -20,6 +20,7 @@ from botocore.exceptions import (
     ConnectionClosedError,
     EndpointConnectionError,
     NoCredentialsError,
+    ProxyConnectionError,
     UnauthorizedSSOTokenError,
 )
 
@@ -591,9 +592,6 @@ class TestMultiRegionAll(BaseMultiRegionTest):
                 'Regions': [
                     {'RegionName': 'us-east-1'},
                     {'RegionName': 'eu-west-1'},
-                    # A region the account has enabled but that is not in
-                    # the endpoint data for ec2.
-                    {'RegionName': 'us-west-42'},
                 ]
             },
             vpc_response('vpc-eu-west-1'),
@@ -610,6 +608,79 @@ class TestMultiRegionAll(BaseMultiRegionTest):
             [vpc['_CliScope']['Region'] for vpc in json.loads(stdout)['Vpcs']],
             ['eu-west-1', 'us-east-1'],
         )
+
+    def test_calls_an_enabled_region_missing_from_the_endpoint_data(self):
+        # The endpoint data shipped with the CLI does not list regions
+        # launched after it.  Such a region is still called.
+        self.parsed_responses = [
+            {
+                'Regions': [
+                    {'RegionName': 'us-east-1'},
+                    {'RegionName': 'me-west-1'},
+                ]
+            },
+            vpc_response('vpc-me-west-1'),
+            vpc_response('vpc-us-east-1'),
+        ]
+        with mock.patch.object(
+            self.driver.session,
+            'get_available_regions',
+            return_value=['us-east-1'],
+        ):
+            stdout, stderr, _ = self.run_cmd(
+                'ec2 describe-vpcs --multi-regions all'
+            )
+        self.assertEqual(self.called_regions[1:], ['me-west-1', 'us-east-1'])
+        self.assertEqual(
+            [vpc['_CliScope']['Region'] for vpc in json.loads(stdout)['Vpcs']],
+            ['me-west-1', 'us-east-1'],
+        )
+        self.assertEqual(stderr, '')
+
+    def test_leaves_out_an_unlisted_region_whose_hostname_does_not_exist(
+        self,
+    ):
+        self.parsed_responses = [
+            {
+                'Regions': [
+                    {'RegionName': 'us-east-1'},
+                    {'RegionName': 'me-west-1'},
+                ]
+            },
+            name_resolution_failure('https://ec2.me-west-1.amazonaws.com/'),
+            vpc_response('vpc-us-east-1'),
+        ]
+        with mock.patch.object(
+            self.driver.session,
+            'get_available_regions',
+            return_value=['us-east-1'],
+        ):
+            stdout, stderr, _ = self.run_cmd(
+                'ec2 describe-vpcs --multi-regions all'
+            )
+        self.assertEqual(
+            [vpc['_CliScope']['Region'] for vpc in json.loads(stdout)['Vpcs']],
+            ['us-east-1'],
+        )
+        # The service was never launched there: nothing worth reporting.
+        self.assertEqual(stderr, '')
+
+    def test_listed_region_whose_hostname_does_not_exist_is_an_error(self):
+        # The endpoint data says ec2 is in eu-west-1, so a hostname that
+        # does not resolve there is a network or DNS problem.
+        self.parsed_responses = [
+            {
+                'Regions': [
+                    {'RegionName': 'us-east-1'},
+                    {'RegionName': 'eu-west-1'},
+                ]
+            },
+            name_resolution_failure('https://ec2.eu-west-1.amazonaws.com/'),
+        ]
+        _, stderr, rc = self.run_cmd(
+            'ec2 describe-vpcs --multi-regions all', expected_rc=255
+        )
+        self.assertIn('[eu-west-1]', stderr)
 
     def test_falls_back_to_ec2_describe_regions(self):
         self.parsed_responses = [
@@ -824,7 +895,9 @@ class TestTruncatedResults(BaseMultiRegionTest):
             [vpc['VpcId'] for vpc in response['Vpcs']], ['vpc-1', 'vpc-2']
         )
         self.assertNotIn('NextToken', response)
-        self.assertIn('[us-east-1] the results are incomplete', stderr)
+        self.assertIn(
+            'warning: [us-east-1] the results are incomplete', stderr
+        )
         self.assertNotIn('[eu-west-1]', stderr)
 
     def test_complete_results_say_nothing(self):
@@ -878,7 +951,9 @@ class TestTruncatedResults(BaseMultiRegionTest):
         self.assertIn('vpc-1', stdout)
         self.assertIn('vpc-2', stdout)
         self.assertNotIn('NextToken', stdout)
-        self.assertIn('[us-east-1] the results are incomplete', stderr)
+        self.assertIn(
+            'warning: [us-east-1] the results are incomplete', stderr
+        )
 
 
 class TestErrorClassification(BaseMultiRegionTest):
@@ -1067,6 +1142,53 @@ class TestRegionsWithoutAnEndpoint(BaseMultiRegionTest):
         )
         self.assertEqual(self.yaml.load(stdout), [{'clusters': []}])
 
+    def test_resumed_region_whose_hostname_does_not_exist_is_an_error(self):
+        # The token resumes inside eu-west-1, which answered the first
+        # page, so a hostname that does not resolve there now is a network
+        # or DNS problem, not a region without the service.
+        self.parsed_responses = [
+            self.enabled_regions('us-east-1', 'eu-west-1'),
+            {
+                'clusters': [
+                    {'identifier': 'cluster-1'},
+                    {'identifier': 'cluster-2'},
+                ]
+            },
+        ]
+        stdout, _, _ = self.run_cmd(
+            'dsql list-clusters --multi-regions all --max-items 1'
+        )
+        token = json.loads(stdout)['NextToken']
+
+        self.parsed_responses = [
+            self.enabled_regions('us-east-1', 'eu-west-1'),
+            name_resolution_failure('https://dsql.eu-west-1.api.aws/cluster'),
+        ]
+        stdout, stderr, _ = self.run_cmd(
+            f'dsql list-clusters --multi-regions all --starting-token {token}',
+            expected_rc=GENERAL_ERROR_RC,
+        )
+        self.assertEqual(stdout, '')
+        self.assertIn('[eu-west-1]', stderr)
+
+    def test_proxy_failure_in_a_region_that_may_lack_the_service(self):
+        # The proxy resolves the hostname, so the CLI cannot tell a region
+        # without the service from a failure, and says how to go on.
+        self.parsed_responses = [
+            self.enabled_regions('us-east-1', 'eu-west-1'),
+            ProxyConnectionError(
+                proxy_url='http://proxy.example.com:3128',
+                error='Tunnel connection failed: 502 Bad Gateway',
+            ),
+        ]
+        stdout, stderr, _ = self.run_cmd(
+            'dsql list-clusters --multi-regions all',
+            expected_rc=GENERAL_ERROR_RC,
+        )
+        self.assertEqual(stdout, '')
+        self.assertIn('[eu-west-1] could not tell through the proxy', stderr)
+        self.assertIn('list the regions explicitly', stderr)
+
     def test_region_named_on_the_command_line_is_never_skipped(self):
         # The user asked for this region by name, so a hostname that does
         # not resolve is reported instead of being passed over.
@@ -1118,7 +1240,7 @@ class TestRegionsWithoutAnEndpointVariant(BaseMultiRegionTest):
         )
         self.assertEqual(
             stderr,
-            '[ap-south-1, eu-west-1] skipped: no FIPS or dual-stack '
+            'warning: [ap-south-1, eu-west-1] skipped: no FIPS or dual-stack '
             'endpoint for ec2 there, so the results leave these regions '
             'out.\n',
         )
@@ -1185,7 +1307,9 @@ class TestPaginationTokensAreStripped(BaseMultiRegionTest):
             ['fs-us-east-1', 'fs-eu-west-1'],
         )
         self.assertEqual(list(response), ['FileSystems'])
-        self.assertIn('[us-east-1] the results are incomplete', stderr)
+        self.assertIn(
+            'warning: [us-east-1] the results are incomplete', stderr
+        )
 
     def test_token_that_is_not_called_next_token_is_stripped(self):
         # apigateway get-rest-apis calls its pagination token "position".
@@ -1203,7 +1327,9 @@ class TestPaginationTokensAreStripped(BaseMultiRegionTest):
             ['api-us-east-1', 'api-eu-west-1'],
         )
         self.assertNotIn('position', response)
-        self.assertIn('[us-east-1] the results are incomplete', stderr)
+        self.assertIn(
+            'warning: [us-east-1] the results are incomplete', stderr
+        )
 
     def test_single_region_still_returns_the_token(self):
         # Without --multi-regions the token is the user's way to resume,

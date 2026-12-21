@@ -11,28 +11,9 @@
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
 
-from awscli.customizations.multiregion.allowlist import is_eligible
-from awscli.customizations.multiregion.arguments import (
-    MULTI_REGIONS_NAME,
-    MultiRegionsArgument,
-)
+# This package is imported on every run, because awscli.handlers_registry
+# reads the allowlist from it, so it imports nothing.  The option is
+# registered by awscli.customizations.multiregion.register.
 
-
-def register_multi_region(event_handlers):
-    event_handlers.register(
-        'building-argument-table', add_multi_regions_argument
-    )
-
-
-def add_multi_regions_argument(session, argument_table, command, **kwargs):
-    """Add ``--multi-regions`` to the commands in the allowlist."""
-    if not is_eligible(command._parent_name, command.name):
-        return
-    if MULTI_REGIONS_NAME in argument_table:
-        raise ValueError(
-            f'aws {command._parent_name} {command.name} already has a '
-            f'--{MULTI_REGIONS_NAME} option; remove the command from '
-            'ALLOWED_OPERATIONS.'
-        )
-    argument = MultiRegionsArgument(session, command)
-    argument.add_to_arg_table(argument_table)
+MULTI_REGIONS_NAME = 'multi-regions'
+MULTI_REGIONS_DEST = 'multi_regions'

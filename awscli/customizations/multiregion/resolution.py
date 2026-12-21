@@ -73,12 +73,11 @@ _AUTH_FAILURE_CODES = frozenset(
 class ResolvedRegions:
     """The regions a command will be run in."""
 
-    def __init__(
-        self, regions, skip_missing_hosts=False, endpoint_variant=False
-    ):
+    def __init__(self, regions, skippable=(), endpoint_variant=False):
         self.regions = list(regions)
-        # Whether a region whose hostname does not exist is left out.
-        self.skip_missing_hosts = skip_missing_hosts
+        # Regions whose hostname may not exist: one that does not resolve
+        # is left out rather than failing the command.
+        self.skippable = frozenset(skippable)
         # Whether a FIPS or dual-stack endpoint is used, which some
         # regions lack, so a region left out is worth reporting.
         self.endpoint_variant = endpoint_variant
@@ -98,38 +97,27 @@ def resolve_regions(session, spec, service_name, verify=None):
             'regions explicitly.'
         )
     partition = get_partition_for_region(session, current_region)
-    service_regions = session.get_available_regions(service_name, partition)
-    enabled_regions = _get_enabled_regions(session, current_region, verify)
+    service_regions = set(
+        session.get_available_regions(service_name, partition)
+    )
+    regions = sorted(_get_enabled_regions(session, current_region, verify))
     endpoint_variant = _uses_endpoint_variant(session)
-    if not service_regions:
-        # No endpoint data for the service: DNS decides.
+    if endpoint_variant:
+        # Not every FIPS or dual-stack endpoint is listed, so DNS decides.
+        skippable = regions
+    else:
+        # The endpoint data shipped with the CLI does not list regions
+        # launched after it, so an enabled region it leaves out is still
+        # called, and DNS decides whether the service is there.
+        skippable = [r for r in regions if r not in service_regions]
+    if skippable:
         LOG.debug(
-            'No endpoint data for service %s in partition %s; calling '
-            'every enabled region.',
+            'Leaving out any of %s where %s has no endpoint.',
+            skippable,
             service_name,
-            partition,
         )
-        return ResolvedRegions(
-            sorted(enabled_regions),
-            skip_missing_hosts=True,
-            endpoint_variant=endpoint_variant,
-        )
-    omitted = sorted(set(enabled_regions) - set(service_regions))
-    if omitted:
-        LOG.debug(
-            'Leaving out %s: %s has no endpoint there.', omitted, service_name
-        )
-    regions = sorted(set(enabled_regions) & set(service_regions))
-    if not regions:
-        raise ConfigurationError(
-            f'{service_name} is not available in any region enabled for '
-            'this account.'
-        )
-    # Not every FIPS or dual-stack endpoint is listed, so DNS decides.
     return ResolvedRegions(
-        regions,
-        skip_missing_hosts=endpoint_variant,
-        endpoint_variant=endpoint_variant,
+        regions, skippable=skippable, endpoint_variant=endpoint_variant
     )
 
 

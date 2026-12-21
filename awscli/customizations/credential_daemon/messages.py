@@ -1132,7 +1132,7 @@ class SecureErrorCode(enum.Enum):
     READ_BACK_FAILED = 'read_back_failed'
     # args: (profile, config_file, error)
     POINTER_NOT_WRITTEN = 'pointer_not_written'
-    # args: (config_file, name, error)
+    # args: (profile, config_file, section, name, error)
     POINTER_PARTLY_WRITTEN = 'pointer_partly_written'
     # args: (error,)
     REPLACE_APPROVAL = 'replace_approval'
@@ -1413,15 +1413,21 @@ def _secure_pointer_not_written(nothing, profile_name, config_file, error):
     )
 
 
-def _secure_pointer_partly_written(nothing, config_file, name, error):
+def _secure_pointer_partly_written(
+    nothing, profile_name, config_file, section, name, error
+):
+    # The writer rewrites the whole file, so other profiles' settings may
+    # be gone too.
     reason = strip_control_characters(error.strerror or str(error))
+    shown = strip_control_characters(config_file)
     return (
-        f"{strip_control_characters(config_file)} couldn't be written "
-        f'({reason}) and may be partly written. '
-        f"{strip_control_characters(name)} keeps this profile's keys. To "
-        f'use them, make sure the profile has {CREDENTIAL_DAEMON_KEY} = '
-        f'{strip_control_characters(name)} in '
-        f'{strip_control_characters(config_file)}.'
+        f"{shown} couldn't be written ({reason}), so it may be empty or "
+        f'partly written: check its other settings. '
+        f'{strip_control_characters(name)} keeps the keys of profile '
+        f"'{strip_control_characters(profile_name)}'. To use them, make sure "
+        f'{shown} has {CREDENTIAL_DAEMON_KEY} = '
+        f'{strip_control_characters(name)} under '
+        f'[{strip_control_characters(section)}].'
     )
 
 

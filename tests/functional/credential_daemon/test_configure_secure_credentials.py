@@ -1632,10 +1632,11 @@ class TestFilesAndInterrupts:
         run = self.secure_credentials_with_a_full_disk(capsys)
         assert run.rc == 253
         assert run.error == (
-            "~/.aws/config couldn't be written (No space left on device) "
-            "and may be partly written. keys.ci keeps this profile's keys. "
-            'To use them, make sure the profile has credential_daemon = '
-            'keys.ci in ~/.aws/config.'
+            "~/.aws/config couldn't be written (No space left on device), so it may be "
+            'empty or partly written: check its other settings. keys.ci '
+            "keeps the keys of profile 'ci'. To use them, make sure "
+            '~/.aws/config has credential_daemon = keys.ci under '
+            '[profile ci].'
         )
         assert read(home, 'config') == ''
         assert_stored(fake, (CI_ID, CI_SECRET))
@@ -1674,10 +1675,11 @@ class TestFilesAndInterrupts:
         run = secure_credentials(capsys, '--yes', writer=Writer(fail))
         assert run.rc == 253
         assert run.error == (
-            "~/.aws/config couldn't be written (Input/output error) and may "
-            "be partly written. keys.ci keeps this profile's keys. To use "
-            'them, make sure the profile has credential_daemon = keys.ci in '
-            '~/.aws/config.'
+            "~/.aws/config couldn't be written (Input/output error), so it may be "
+            'empty or partly written: check its other settings. keys.ci '
+            "keeps the keys of profile 'ci'. To use them, make sure "
+            '~/.aws/config has credential_daemon = keys.ci under '
+            '[profile ci].'
         )
         assert read(home, 'config') == '[profile ci]\n' + POINTER
         assert read(home, 'credentials') == f'[ci]\n{PAIR}'
@@ -1698,10 +1700,11 @@ class TestFilesAndInterrupts:
         run = secure_credentials(capsys, '--yes', writer=Writer(fail))
         assert run.rc == 253
         assert run.error == (
-            "~/.aws/config couldn't be written (Input/output error) and may "
-            "be partly written. keys.ci keeps this profile's keys. To use "
-            'them, make sure the profile has credential_daemon = keys.ci in '
-            '~/.aws/config.'
+            "~/.aws/config couldn't be written (Input/output error), so it may be "
+            'empty or partly written: check its other settings. keys.ci '
+            "keeps the keys of profile 'ci'. To use them, make sure "
+            '~/.aws/config has credential_daemon = keys.ci under '
+            '[profile ci].'
         )
         assert read(home, 'credentials') == f'[ci]\n{PAIR}'
         assert_stored(fake, (CI_ID, CI_SECRET))
@@ -1709,14 +1712,23 @@ class TestFilesAndInterrupts:
     def test_config_partly_written_with_the_keys_in_credentials(
         self, fake, home, capsys
     ):
-        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        # The emptied config file lost the profile's section and every
+        # other profile's settings, so the message says so.
+        write(
+            home,
+            '[default]\nregion = us-west-2\n[profile ci]\n',
+            f'[ci]\n{PAIR}',
+        )
         run = self.secure_credentials_with_a_full_disk(capsys)
         assert run.rc == 253
         assert run.error == (
-            f"{NOT_USED}its credential_daemon setting couldn't be saved. "
-            f"~/.aws/config couldn't be written (No space left on device). "
-            f'{FIX}'
+            "~/.aws/config couldn't be written (No space left on device), so it may be "
+            'empty or partly written: check its other settings. keys.ci '
+            "keeps the keys of profile 'ci'. To use them, make sure "
+            '~/.aws/config has credential_daemon = keys.ci under '
+            '[profile ci].'
         )
+        assert read(home, 'config') == ''
         assert read(home, 'credentials') == f'[ci]\n{PAIR}'
         assert_stored(fake, (CI_ID, CI_SECRET))
         assert_no_approval_asked(fake)

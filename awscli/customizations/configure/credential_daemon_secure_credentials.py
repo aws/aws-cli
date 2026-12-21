@@ -453,7 +453,9 @@ class KeysSecureCredentials(TypedKeys):
             # just stored may be the only copy.
             return _move_failed(
                 SecureErrorCode.POINTER_PARTLY_WRITTEN,
+                row.profile,
                 config_file,
+                row.move.added_section or row.facts.config_section,
                 name,
                 error,
                 stopped=lines.secure_unwritable(config_file),
@@ -469,14 +471,15 @@ class KeysSecureCredentials(TypedKeys):
         )
 
     def _partly_written(self, row):
-        # The pair is gone from the files, or the profile already names
-        # the keys just stored, as a write that failed on close does.
+        # The pair or the section is gone, or the profile already names the
+        # stored keys, as a write that failed on close leaves it.
         try:
             now = profile_keys.reread(row.facts)
         except (ConfigParseError, UnicodeDecodeError):
             return True
         return (
             now.used_pair != row.facts.used_pair
+            or now.config_headers < row.facts.config_headers
             or now.daemon_setting.name == row.move.action.name
         )
 

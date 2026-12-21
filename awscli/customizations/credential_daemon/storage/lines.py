@@ -294,9 +294,19 @@ def daemon_setting_refusal(profile, credential, asked, origin):
     )
 
 
-def kept_daemon_setting_warning(profile, credential):
-    """The warning that ``profile`` still uses ``credential`` after a no."""
+def kept_daemon_setting_warning(profile, credential, fails=False):
+    """The warning that ``profile`` keeps ``credential`` after a no;
+    ``fails``: ``credential`` isn't an SSO session, so the profile fails."""
     shown = _shown(profile)
+    if fails:
+        return (
+            f"warning: Profile '{shown}' will fail until you remove "
+            f'{CREDENTIAL_DAEMON_KEY} or every setting that starts with sso_ '
+            f'from it, because its credential in the {CREDENTIAL_DAEMON} '
+            f"({_shown(credential)}) isn't an SSO session. To use this SSO "
+            f'sign-in, remove {CREDENTIAL_DAEMON_KEY}, or run this command '
+            'again and choose to remove it.'
+        )
     return (
         f"warning: Profile '{shown}' still gets its credentials from the "
         f'{CREDENTIAL_DAEMON} ({_shown(credential)}), not from this SSO '

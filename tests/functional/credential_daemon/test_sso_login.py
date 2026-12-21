@@ -2952,6 +2952,14 @@ KEPT_DAEMON_SETTING_WARNING = (
     "remove credential_daemon from profile 'dev', or run this command again "
     'and choose to remove it.\n'
 )
+# login.dev isn't an SSO session, so dev fails with its SSO pair.
+KEPT_DAEMON_SETTING_FAILS_WARNING = (
+    "warning: Profile 'dev' will fail until you remove credential_daemon or "
+    'every setting that starts with sso_ from it, because its credential in '
+    "the credential daemon (login.dev) isn't an SSO session. To use this SSO "
+    'sign-in, remove credential_daemon, or run this command again and choose '
+    'to remove it.\n'
+)
 
 
 class TestReplaceAnotherCredential:
@@ -3110,7 +3118,31 @@ class TestReplaceAnotherCredential:
         assert [m for m, _ in fake.calls if m == 'credential/logout'] == []
         captured = capsys.readouterr()
         assert 'Removed credential_daemon' not in captured.out
-        assert captured.err.endswith(KEPT_DAEMON_SETTING_WARNING)
+        # A stopped daemon can't list, so the kind is unknown.
+        warning = {
+            'stopped': KEPT_DAEMON_SETTING_WARNING,
+            'port': KEPT_DAEMON_SETTING_FAILS_WARNING,
+        }[how]
+        assert captured.err.endswith(warning)
+
+    @pytest.mark.fake_only
+    def test_a_no_keeps_another_sso_session_with_its_warning(
+        self, fake, aws_dir, capsys
+    ):
+        fake.seed('sso.other', kind=KIND_SSO)
+        write_config(
+            aws_dir,
+            textwrap.dedent(DEV) + 'credential_daemon = sso.other\n',
+            ACME,
+        )
+        ask, rc, _ = self.not_asked(fake, False, 'port', capsys)
+        assert rc == 0
+        ask.assert_called_once_with(
+            REMOVE_DAEMON_SETTING_QUESTION.replace('login.dev', 'sso.other')
+        )
+        assert capsys.readouterr().err.endswith(
+            KEPT_DAEMON_SETTING_WARNING.replace('login.dev', 'sso.other')
+        )
 
     def test_ctrl_d_at_the_question_stops_before_anything(
         self, fake, aws_dir, file_login
@@ -3496,7 +3528,7 @@ OLD_REMOVED_DAEMON_SETTING = (
     "Removed credential_daemon from profile 'old'; it now uses the SSO "
     'sign-in.\n'
 )
-OLD_KEPT_DAEMON_SETTING_WARNING = KEPT_DAEMON_SETTING_WARNING.replace(
+OLD_KEPT_DAEMON_SETTING_WARNING = KEPT_DAEMON_SETTING_FAILS_WARNING.replace(
     "'dev'", "'old'"
 ).replace('login.dev', 'login.old')
 LEGACY_READER_NOTE = (
@@ -3514,7 +3546,7 @@ FORCED_FILES = {
         'login.dev',
         REMOVE_DAEMON_SETTING_QUESTION,
         REMOVED_DAEMON_SETTING,
-        KEPT_DAEMON_SETTING_WARNING,
+        KEPT_DAEMON_SETTING_FAILS_WARNING,
         SCOPES_NOTE,
     ),
     'token reader': (
@@ -3523,7 +3555,7 @@ FORCED_FILES = {
         'login.dev',
         REMOVE_DAEMON_SETTING_QUESTION,
         REMOVED_DAEMON_SETTING,
-        KEPT_DAEMON_SETTING_WARNING,
+        KEPT_DAEMON_SETTING_FAILS_WARNING,
         TOKEN_READER_NOTE,
     ),
     'legacy token reader': (
@@ -3742,7 +3774,7 @@ class TestForcedFilesReplaceSavedAnswers:
         assert captured.out.count(signs_in(SCOPES_NOTE)) == 1
         assert SCOPES_NOTE not in captured.out
         assert SCOPES_CHANGED in captured.out
-        assert captured.err.endswith(KEPT_DAEMON_SETTING_WARNING)
+        assert captured.err.endswith(KEPT_DAEMON_SETTING_FAILS_WARNING)
 
     def test_the_variable_saying_daemon_is_asked_and_saves_nothing(
         self, fake, aws_dir, file_login, capsys

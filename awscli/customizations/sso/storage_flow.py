@@ -193,9 +193,12 @@ def replace_credential(flow, choice, writes):
         choice.profile
     ):
         # A no: nothing is written and dev keeps its credential.
+        replaces = session_profiles.signer_replaces
         writes.warnings.append(
             lines.kept_daemon_setting_warning(
-                choice.profile, session_profiles.signer_replaces
+                choice.profile,
+                replaces,
+                fails=flow.sign_in_backend.lists_other_kind(replaces),
             )
         )
         return None

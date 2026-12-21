@@ -269,14 +269,26 @@ def chose_files(target):
     return any(isinstance(raw, str) and normalize(raw) == FILE for raw in raws)
 
 
-def daemon_setting_refusal(profile, credential, asked, origin, unpaired=False):
-    """Why aws configure sso won't add SSO to ``profile``; ``asked``: after a
-    no; ``unpaired``: tools use ``credential`` only once the pair is added."""
+def daemon_setting_refusal(
+    profile, credential, asked, origin, unpaired=False, fails=False
+):
+    """Why aws configure sso won't add SSO to ``profile``: after a no
+    (``asked``), with no pair yet (``unpaired``) or a non-SSO ``credential``."""
     shown = _shown(profile)
-    if unpaired:
-        start = 'would get'
+    used = f'{CREDENTIAL_DAEMON} ({_shown(credential)}){origin}'
+    if fails:
+        head = (
+            f"Profile '{shown}' would fail with this SSO sign-in, because its "
+            f"credential in the {used} isn't an SSO session"
+        )
+    elif unpaired:
+        head = (
+            f"Profile '{shown}' would get its credentials from the {used} "
+            "once this sign-in's account and role are added"
+        )
     else:
         start = 'still gets' if asked else 'gets'
+        head = f"Profile '{shown}' {start} its credentials from the {used}"
     if asked:
         fix = (
             'run this command again and choose to remove '
@@ -287,15 +299,10 @@ def daemon_setting_refusal(profile, credential, asked, origin, unpaired=False):
             f"remove {CREDENTIAL_DAEMON_KEY} from profile '{shown}' and run "
             'this command again'
         )
-    once = (
-        " once this sign-in's account and role are added" if unpaired else ''
-    )
     return (
-        f"Profile '{shown}' {start} its credentials from the "
-        f'{CREDENTIAL_DAEMON} ({_shown(credential)}){origin}{once}, so aws '
-        "configure sso didn't add this SSO sign-in to it. No profile was "
-        f'changed. To use the SSO sign-in, {fix}, or use another profile '
-        'name.'
+        f"{head}, so aws configure sso didn't add this SSO sign-in to it. No "
+        f'profile was changed. To use the SSO sign-in, {fix}, or use another '
+        'profile name.'
     )
 
 

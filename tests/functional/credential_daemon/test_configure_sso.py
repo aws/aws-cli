@@ -761,6 +761,20 @@ class TestNamesWithABracket:
 
     @pytest.mark.fake_only
     @skip_if_header_ends_at_first_bracket
+    @pytest.mark.parametrize('role_less', ['', 'sso_session = other\n'])
+    def test_a_listed_non_sso_credential_would_fail(
+        self, fake, aws_dir, browser, role_less
+    ):
+        fake.seed('login.admin', kind=KIND_LOGIN, tags=CLI_TAGS)
+        write_config(aws_dir, ADMIN_ON_LOGIN, role_less, ACME)
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(
+                fake, answers={'SSO session name': 'a]b'}, profile='admin'
+            )
+        assert str(e.value) == ADMIN_DAEMON_SETTING_FAILS_REFUSAL
+
+    @pytest.mark.fake_only
+    @skip_if_header_ends_at_first_bracket
     def test_the_refusal_names_the_credentials_file(
         self, fake, aws_dir, browser
     ):
@@ -946,6 +960,21 @@ ADMIN_DAEMON_SETTING_REFUSAL = (
     "from profile 'admin' and run this command again, or use another profile "
     'name.'
 )
+# login.admin isn't an SSO session, so the pair would make admin fail.
+KEPT_ADMIN_DAEMON_SETTING_FAILS_REFUSAL = (
+    "Profile 'admin' would fail with this SSO sign-in, because its credential "
+    "in the credential daemon (login.admin) isn't an SSO session, so aws "
+    "configure sso didn't add this SSO sign-in to it. No profile was changed. "
+    'To use the SSO sign-in, run this command again and choose to remove '
+    'credential_daemon, or use another profile name.'
+)
+ADMIN_DAEMON_SETTING_FAILS_REFUSAL = (
+    "Profile 'admin' would fail with this SSO sign-in, because its credential "
+    "in the credential daemon (login.admin) isn't an SSO session, so aws "
+    "configure sso didn't add this SSO sign-in to it. No profile was changed. "
+    "To use the SSO sign-in, remove credential_daemon from profile 'admin' "
+    'and run this command again, or use another profile name.'
+)
 REMOVED_ADMIN_DAEMON_SETTING = (
     "Removed credential_daemon from profile 'admin'; it now uses the SSO "
     'sign-in.\n'
@@ -1031,7 +1060,12 @@ class TestNotAskedReplace:
                 client=client,
                 sso_login=file_login,
             )
-        assert str(e.value) == KEPT_ADMIN_DAEMON_SETTING_REFUSAL
+        # A stopped daemon can't list, so the kind is unknown.
+        refusal = {
+            'stopped': KEPT_ADMIN_DAEMON_SETTING_REFUSAL,
+            'port': KEPT_ADMIN_DAEMON_SETTING_FAILS_REFUSAL,
+        }[how]
+        assert str(e.value) == refusal
         ask.assert_called_once_with(REMOVE_ADMIN_DAEMON_SETTING_QUESTION)
         file_login.assert_not_called()
         assert read_config(aws_dir) == before
@@ -1253,7 +1287,7 @@ class TestForcedFilesReplace:
         file_login = mock.Mock(return_value={'accessToken': 'token'})
         with pytest.raises(ConfigurationError) as e:
             configure_sso(fake, ask=ask, profile=profile, sso_login=file_login)
-        assert str(e.value) == KEPT_ADMIN_DAEMON_SETTING_REFUSAL
+        assert str(e.value) == KEPT_ADMIN_DAEMON_SETTING_FAILS_REFUSAL
         ask.assert_called_once_with(REMOVE_ADMIN_DAEMON_SETTING_QUESTION)
         assert file_login.called is signs_in
         assert read_config(aws_dir) == before

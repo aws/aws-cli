@@ -129,16 +129,10 @@ class CredentialDaemonConfigureSSO:
     def _refuse_kept_daemon_setting(self, choice, profile):
         # A no keeps the setting, and the SSO pair can't go next to it.
         if self._flow.keeps_daemon_setting(profile):
-            raise ConfigurationError(
-                lines.daemon_setting_refusal(
-                    profile,
-                    choice.target.session_profiles.signer_replaces,
-                    asked=True,
-                    origin=credentials_file_origin(self._session, profile),
-                    unpaired=is_sso_profile_without_role(
-                        profile_config(self._session, profile)
-                    ),
-                )
+            raise self._daemon_setting_refusal(
+                profile,
+                choice.target.session_profiles.signer_replaces,
+                asked=True,
             )
 
     def refuse_daemon_setting(self, choice, profile_name):
@@ -151,19 +145,21 @@ class CredentialDaemonConfigureSSO:
         except InvalidConfigError as e:
             raise ConfigurationError(str(e)) from e
         if name is not None:
-            raise ConfigurationError(
-                lines.daemon_setting_refusal(
-                    profile_name,
-                    name,
-                    asked=False,
-                    origin=credentials_file_origin(
-                        self._session, profile_name
-                    ),
-                    unpaired=is_sso_profile_without_role(
-                        profile_config(self._session, profile_name)
-                    ),
-                )
+            raise self._daemon_setting_refusal(profile_name, name, asked=False)
+
+    def _daemon_setting_refusal(self, profile, credential, asked):
+        return ConfigurationError(
+            lines.daemon_setting_refusal(
+                profile,
+                credential,
+                asked=asked,
+                origin=credentials_file_origin(self._session, profile),
+                unpaired=is_sso_profile_without_role(
+                    profile_config(self._session, profile)
+                ),
+                fails=self._flow.sign_in_backend.lists_other_kind(credential),
             )
+        )
 
     def uses_daemon(self, choice):
         """Whether ``choice`` signs in through the credential daemon."""

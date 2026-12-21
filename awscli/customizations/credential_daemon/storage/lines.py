@@ -788,7 +788,7 @@ def secure_shared_name_reason(profile, name, first):
     profile ``first`` of the same run moves to."""
     return (
         f"Profile '{_shown(profile)}' would store its keys as "
-        f"{_shown(name)}, which profile '{_shown(first)}' uses in this run"
+        f"'{_shown(name)}', which profile '{_shown(first)}' uses in this run"
     )
 
 

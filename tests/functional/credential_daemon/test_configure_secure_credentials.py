@@ -2656,7 +2656,7 @@ class TestAll:
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 253
         assert (
-            f"Not moved: Profile '{other}': It would store its keys as {name}, "
+            f"Not moved: Profile '{other}': It would store its keys as '{name}', "
             "which profile 'me@corp' uses in this run.\n"
         ) in run.err
         assert_stored(fake, (CI_ID, CI_SECRET), name)

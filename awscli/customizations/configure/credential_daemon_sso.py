@@ -135,6 +135,9 @@ class CredentialDaemonConfigureSSO:
                     choice.target.session_profiles.signer_replaces,
                     asked=True,
                     origin=credentials_file_origin(self._session, profile),
+                    unpaired=is_sso_profile_without_role(
+                        profile_config(self._session, profile)
+                    ),
                 )
             )
 

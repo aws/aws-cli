@@ -273,14 +273,16 @@ def daemon_setting_refusal(profile, credential, asked, origin, unpaired=False):
     """Why aws configure sso won't add SSO to ``profile``; ``asked``: after a
     no; ``unpaired``: tools use ``credential`` only once the pair is added."""
     shown = _shown(profile)
+    if unpaired:
+        start = 'would get'
+    else:
+        start = 'still gets' if asked else 'gets'
     if asked:
-        start = 'still gets'
         fix = (
             'run this command again and choose to remove '
             f'{CREDENTIAL_DAEMON_KEY}'
         )
     else:
-        start = 'would get' if unpaired else 'gets'
         fix = (
             f"remove {CREDENTIAL_DAEMON_KEY} from profile '{shown}' and run "
             'this command again'

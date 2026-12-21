@@ -1037,6 +1037,39 @@ class TestNotAskedReplace:
         assert read_config(aws_dir) == before
         assert fake.credential('login.admin').status == ACTIVE
 
+    @pytest.mark.fake_only
+    def test_a_no_for_a_role_less_profile_says_it_would_use_the_daemon(
+        self, fake, aws_dir, browser
+    ):
+        # Tools skip credential_daemon now, but not once the pair is written.
+        fake.seed('sso.other', kind=KIND_SSO)
+        write_config(
+            aws_dir,
+            '[profile admin]\ncredential_daemon = sso.other\n',
+            'sso_session = acme\n',
+            ACME,
+        )
+        ask = mock.Mock(return_value=False)
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(
+                fake,
+                ask=ask,
+                profile='admin',
+                args=('--redirect-port', '80'),
+                sso_login=mock.Mock(return_value={'accessToken': 'token'}),
+            )
+        ask.assert_called_once_with(
+            REMOVE_ADMIN_DAEMON_SETTING_QUESTION.replace(
+                'login.admin', 'sso.other'
+            )
+        )
+        assert str(e.value) == KEPT_ADMIN_DAEMON_SETTING_REFUSAL.replace(
+            'still gets its credentials from the credential daemon '
+            '(login.admin)',
+            'would get its credentials from the credential daemon '
+            "(sso.other) once this sign-in's account and role are added",
+        )
+
     def test_a_no_names_the_credentials_file(self, fake, aws_dir, browser):
         write_config(aws_dir, '[profile admin]\nregion = us-east-1\n', ACME)
         (aws_dir / 'credentials').write_text(

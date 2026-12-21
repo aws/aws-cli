@@ -313,6 +313,19 @@ EDGE_INPUTS = (
         credentials='[ dev ]\n' + _KEYS,
         targets=((PROFILE, 'dev'), (PROFILE, ' dev ')),
     ),
+    # Names only the credentials file has, whose [profile <name>] header
+    # botocore can't parse (a lone quote) or reads as another profile.
+    EdgeInput(
+        'quote-in-name-keys-in-credentials',
+        credentials="[it's]\n" + _KEYS,
+        targets=((PROFILE, "it's"),),
+    ),
+    EdgeInput(
+        'quoted-name-keys-in-credentials',
+        config='[profile dev]\nregion = us-west-2\n',
+        credentials='["dev"]\n' + _KEYS,
+        targets=((PROFILE, '"dev"'),),
+    ),
     EdgeInput(
         'credentials-crlf',
         credentials=('[dev]\r\n' + _KEYS).replace('\n', '\r\n'),

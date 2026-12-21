@@ -116,6 +116,17 @@ _OTHER_SOURCE_FIRST = (
     'botocore reads keys in ~/.aws/credentials before both, so it uses the '
     'keys; aws configure keeps them in the files and asks nothing'
 )
+_UNQUOTED_HEADER = (
+    "the write adds [profile it's] or [profile \"dev\"], quoting only "
+    "whitespace; botocore can't parse the first and reads the second as "
+    "dev, so the value lands in an existing dev's section (upstream writer "
+    'issue: aws configure set builds the same header)'
+)
+_KEYS_STORE_UNQUOTED_HEADER = (
+    _UNQUOTED_HEADER + '; secure-credentials refuses these names '
+    '(SECTION_UNREADABLE), but aws configure stores the keys and writes the '
+    'daemon setting there (not fixed here)'
+)
 
 # (site, shape, name): a difference from botocore, not fixed here. The
 # test xfails while it differs, and fails once it matches.
@@ -140,6 +151,25 @@ DIVERGES = {
     ),
     ('other_source', 'keys-and-login-session', 'dev'): _OTHER_SOURCE_FIRST,
 }
+# Names only ~/.aws/credentials has, which the config file's header for
+# them can't name.
+_UNQUOTED_NAMES = (
+    ('quote-in-name-keys-in-credentials', "it's"),
+    ('quoted-name-keys-in-credentials', '"dev"'),
+)
+DIVERGES.update(
+    {
+        (site, shape, name): _UNQUOTED_HEADER
+        for site in ('sso_flow_write', 'sso_flow_own_write', 'login_write')
+        for shape, name in _UNQUOTED_NAMES
+    }
+)
+DIVERGES.update(
+    {
+        ('keys_store', shape, name): _KEYS_STORE_UNQUOTED_HEADER
+        for shape, name in _UNQUOTED_NAMES
+    }
+)
 # aws configure sso's own profile and sso-session, and aws login's
 # profile, are written to the header the command builds, as upstream does.
 _CANONICAL_SHAPES = (
@@ -546,6 +576,8 @@ _ONLY_REACHED_BY = (
             'credentials-crlf',
             'credentials-profile-prefix',
             'credentials-spaces-in-header',
+            'quote-in-name-keys-in-credentials',
+            'quoted-name-keys-in-credentials',
             'empty-secret',
             'keys-and-credential-process-in-config',
             'keys-and-credential-process-in-credentials',
@@ -597,6 +629,8 @@ _ONLY_REACHED_BY = (
             'credentials-crlf',
             'credentials-profile-prefix',
             'credentials-spaces-in-header',
+            'quote-in-name-keys-in-credentials',
+            'quoted-name-keys-in-credentials',
             'keys-and-credential-process-in-config',
             'keys-and-credential-process-in-credentials',
             'keys-and-login-session',
@@ -953,6 +987,13 @@ def test_keys_store_points_the_section_botocore_reads(edge):
             )
 
 
+# The refusals that say botocore wouldn't read the daemon setting back.
+_READ_BACK_REFUSALS = (
+    eligibility.Outcome.SECTION_UNREADABLE,
+    eligibility.Outcome.SETTING_UNREADABLE,
+)
+
+
 @edge_params(cases_with(PROFILE))
 def test_secure_credentials_moves_only_a_setting_botocore_reads_back(edge):
     _skip_unreadable(edge, _files_unreadable(edge))
@@ -966,7 +1007,7 @@ def test_secure_credentials_moves_only_a_setting_botocore_reads_back(edge):
             moved = eligibility.outcome_of(facts, action)
             if (
                 isinstance(moved, eligibility.Done)
-                and moved.outcome is not eligibility.Outcome.SETTING_UNREADABLE
+                and moved.outcome not in _READ_BACK_REFUSALS
             ):
                 # Refused for another reason first.
                 continue

@@ -768,6 +768,10 @@ def secure_move_failed_line(profile, text):
 
 
 SECURE_DAEMON_GONE = f'the {CREDENTIAL_DAEMON} stopped answering'
+SECURE_WAITS_FOR_APPROVAL = (
+    'not tried while the replace above waits for approval; after you '
+    'approve, run this command again'
+)
 
 
 def secure_unwritable(path):

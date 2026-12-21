@@ -2238,11 +2238,11 @@ class TestAll:
     @pytest.mark.parametrize(
         'recorded', [OTHER_IAM_USER, None], ids=['another-user', 'no-record']
     )
-    def test_a_leftover_waits_and_the_rest_move(
+    def test_a_leftover_that_waits_stops_the_run(
         self, fake, home, capsys, recorded
     ):
-        # keys.ci2 is another IAM user's, or has no record of whose it is,
-        # so its replace waits for approval.
+        # keys.ci2's replace waits for approval, and a later store would
+        # change the daemon's records, so ci isn't tried.
         fake.seed(
             'keys.ci2',
             kind=KIND_IAM_USER,
@@ -2252,28 +2252,26 @@ class TestAll:
         two_profiles(home)
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 253
-        assert run.out.endswith(MOVED + REMOVED + 'Moved 1 profile.\n')
+        assert run.out.endswith('Nothing was moved.\n')
         assert "Not moved: Profile 'ci2': " in run.err
-        assert run.err.rstrip().endswith(
-            'After you approve, run this command again.'
+        assert run.err.endswith(
+            "Not moved: Profile 'ci' (not tried while the replace above "
+            'waits for approval; after you approve, run this command '
+            'again).\n'
         )
-        assert 'Nothing was moved' not in run.err
-        assert moved(home, 'ci', 'ci2') == ['ci']
+        assert moved(home, 'ci', 'ci2') == []
         if on_the_fake(fake):
-            # The replace went first, so ci's store didn't wait for it.
             stores = [
                 p['credential']
                 for m, p in fake.calls
                 if m == 'credential/bootstrap'
             ]
-            assert stores == ['keys.ci2', 'keys.ci']
-        # After the approval, the same run moves ci2 and says nothing
-        # about ci.
+            assert stores == ['keys.ci2']
+        # After the approval, the same run moves both.
         fake.approve()
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 0
-        assert "'ci'" not in run.out
-        assert run.out.endswith(MOVED_CI2 + REMOVED_CI2 + 'Moved 1 profile.\n')
+        assert run.out.endswith('Moved 2 profiles.\n')
         assert moved(home, 'ci', 'ci2') == ['ci', 'ci2']
         assert read(home, 'credentials') == ''
 

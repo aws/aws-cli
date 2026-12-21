@@ -317,8 +317,8 @@ class KeysSecureCredentials(TypedKeys):
         """Move each profile of a run over every profile, carrying on past
         a profile that doesn't move, then say how many moved. Returns the
         exit code."""
-        # Replaces first, as aws configure import does: a run stopped while
-        # one waits for approval has tried them all.
+        # Replaces first, as aws configure import does: a run stops at the
+        # first that waits for approval, before anything else is stored.
         rows = sorted(plan.moves, key=lambda row: not row.move.action.replaces)
         moves = []
         skipped = {}
@@ -434,8 +434,12 @@ class KeysSecureCredentials(TypedKeys):
         error = applied.error
         if applied.failed is apply.Step.STORE:
             if isinstance(error, ReplaceApprovalNeeded):
+                # A later store would change the credential daemon's records,
+                # and the approval would no longer apply.
                 return _move_failed(
-                    SecureErrorCode.REPLACE_APPROVAL, error.error
+                    SecureErrorCode.REPLACE_APPROVAL,
+                    error.error,
+                    stopped=lines.SECURE_WAITS_FOR_APPROVAL,
                 )
             stopped = None
             if isinstance(error, KeysDaemonDown):

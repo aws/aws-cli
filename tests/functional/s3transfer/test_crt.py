@@ -1354,12 +1354,21 @@ class TestCRTTransferManager(unittest.TestCase):
         )
 
     def test_blocks_when_max_requests_processes_reached(self):
-        self.s3_crt_client.make_request.return_value = self.s3_request
+        # MagicMock's call_count is not safe to read while child threads are
+        # still recording calls, so count them under a lock instead.
+        call_lock = threading.Lock()
+        callkwargs = []
+
+        def record_request(*args, **kwargs):
+            with call_lock:
+                callkwargs.append(kwargs)
+            return self.s3_request
+
         # We simulate blocking by not invoking the on_done callbacks for
         # all of the requests we send. The default side effect invokes all
-        # callbacks so we need to unset the side effect to avoid on_done from
-        # being called in the child threads.
-        self.s3_crt_client.make_request.side_effect = None
+        # callbacks so we need to replace it to avoid on_done from being
+        # called in the child threads.
+        self.s3_crt_client.make_request.side_effect = record_request
         futures = []
         callargs = (self.bucket, self.key, self.filename, {}, [])
         max_request_processes = 128  # the hard coded max processes
@@ -1372,19 +1381,16 @@ class TestCRTTransferManager(unittest.TestCase):
         # Sleep until the expected max requests has been reached
         while len(futures) < max_request_processes:
             time.sleep(0.05)
-        self.assertLessEqual(
-            self.s3_crt_client.make_request.call_count, max_request_processes
-        )
+        with call_lock:
+            self.assertLessEqual(len(callkwargs), max_request_processes)
         # Release lock
-        callargs = self.s3_crt_client.make_request.call_args
-        callargs_kwargs = callargs[1]
-        on_done = callargs_kwargs["on_done"]
+        with call_lock:
+            on_done = callkwargs[-1]["on_done"]
         on_done(error=None)
         for thread in threads:
             thread.join()
-        self.assertEqual(
-            self.s3_crt_client.make_request.call_count, all_concurrent
-        )
+        with call_lock:
+            self.assertEqual(len(callkwargs), all_concurrent)
 
     def _cancel_function(self):
         self.cancel_called = True

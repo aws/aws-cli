@@ -1059,6 +1059,35 @@ class TestNotMoved:
     @pytest.mark.parametrize(
         'section, nested',
         [
+            (
+                f'aws_access_key_id = {CI_ID}\n'
+                f'aws_secret_access_key = {CI_SECRET}\n    x = y\n',
+                'aws_secret_access_key',
+            ),
+            (
+                f'aws_access_key_id = {CI_ID}\n    x = y\n'
+                f'aws_secret_access_key = {CI_SECRET}\n',
+                'aws_access_key_id',
+            ),
+        ],
+        ids=['secret', 'key-id'],
+    )
+    def test_indented_lines_under_a_key_with_a_value(
+        self, fake, home, capsys, section, nested
+    ):
+        # botocore reads the indented line as more of the key's value, so
+        # a stored key would have two lines.
+        write(home, '[profile ci]\n', f'[ci]\n{section}')
+        assert self.check(fake, home, capsys) == (
+            f"Profile 'ci' has indented lines under {nested} in "
+            "~/.aws/credentials [ci], so the AWS CLI can't use its keys. "
+            'Remove the indented lines, then run this command again.'
+        )
+        assert_not_called(fake)
+
+    @pytest.mark.parametrize(
+        'section, nested',
+        [
             (f'{PAIR}aws_session_token =\n    x = y\n', 'aws_session_token'),
             (
                 f'{PAIR}aws_security_token =\n    x = y\n'

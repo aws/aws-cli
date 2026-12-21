@@ -210,15 +210,25 @@ def check_files(facts, decision, *, known, named):
         return Done(Outcome.SPLIT_PAIR, (facts.profile, wheres))
     values = facts.used_pair.values
     nested = tuple(
-        n for n in _read_names(values) if isinstance(values[n], dict)
+        n
+        for n in _read_names(values)
+        if isinstance(values[n], dict)
+        or (n in _KEY_NAMES and '\n' in values[n])
     )
     if nested:
-        # Indented lines under an empty key, such as "    x = y": botocore
-        # reads them as a nested section, not a key.
+        # Indented lines under a key: a nested section under an empty key,
+        # or more lines of its value. A wrapped token stays temporary keys.
         token = next((n for n in nested if n not in _KEY_NAMES), None)
+        split = any(isinstance(values[n], dict) for n in nested)
         return Done(
             Outcome.NOT_ONE_VALUE,
-            (facts.profile, where(facts, facts.used_pair), nested, token),
+            (
+                facts.profile,
+                where(facts, facts.used_pair),
+                nested,
+                token,
+                split,
+            ),
         )
     empty = tuple(name for name in _KEY_NAMES if not values[name])
     if empty:

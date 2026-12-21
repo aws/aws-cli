@@ -1106,7 +1106,7 @@ class SecureErrorCode(enum.Enum):
     HALF_PAIR = 'half_pair'
     # args: (profile, where, empty)
     EMPTY_KEY = 'empty_key'
-    # args: (profile, where, nested)
+    # args: (profile, where, nested, token, split)
     NOT_ONE_VALUE = 'not_one_value'
     # args: (profile, config_file, section)
     SECTION_UNREADABLE = 'section_unreadable'
@@ -1226,10 +1226,12 @@ def _secure_empty_key(nothing, profile_name, where, empty):
     )
 
 
-def _secure_not_one_value(nothing, profile_name, where, nested, token):
-    # A token moved onto its name's line would be refused as temporary, so
-    # the advice for ``token`` is only to remove its indented lines.
-    if token is None:
+def _secure_not_one_value(nothing, profile_name, where, nested, token, split):
+    # A token moved onto its line would be refused as temporary; without
+    # ``split`` each key already has its value on its own line.
+    if not split:
+        fix = 'Remove'
+    elif token is None:
         fix = 'Put each key on the same line as its name, remove'
     elif len(nested) > 1:
         fix = f'Put each key other than {token} on the same line as its name, remove'

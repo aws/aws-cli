@@ -14,15 +14,10 @@ import sys
 import threading
 
 STS_GLOBAL_ENDPOINT_FALLBACK_WARNING = (
-    'warning: No AWS Region is configured, so AWS STS requests are being '
-    'sent to the global endpoint ({hostname}). A future version of '
-    'the AWS CLI will no longer fall back to the global endpoint and will '
-    'instead fail with "You must specify a region." To avoid disruption, '
-    'configure a Region (for example, with the --region option, the '
-    'AWS_REGION environment variable, or the region setting in your '
-    'config file). To opt in to the new behavior now, set the '
-    'sts_disallow_global_endpoint configuration value or the '
-    'AWS_STS_DISALLOW_GLOBAL_ENDPOINT environment variable to true.\n'
+    'warning: No AWS Region is configured, so AWS STS is using the global '
+    'endpoint ({hostname}). A future AWS CLI version will require a '
+    'Region. Set one with --region or AWS_REGION, or set '
+    'AWS_STS_DISALLOW_GLOBAL_ENDPOINT=true to opt in now.\n'
 )
 
 

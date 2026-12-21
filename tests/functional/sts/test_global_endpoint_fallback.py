@@ -29,7 +29,7 @@ class TestSTSGlobalEndpointFallback(BaseAWSCommandParamsTest):
         _, stderr, _ = self.run_cmd('sts get-caller-identity')
         self.assertEqual(stderr.count('warning:'), 1)
         self.assertIn('global endpoint (sts.amazonaws.com)', stderr)
-        self.assertIn('sts_disallow_global_endpoint', stderr)
+        self.assertIn('AWS_STS_DISALLOW_GLOBAL_ENDPOINT=true', stderr)
 
     def test_no_warning_when_region_is_set(self):
         _, stderr, _ = self.run_cmd(

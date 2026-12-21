@@ -27,7 +27,6 @@ def test_warns_with_resolved_hostname():
     output = stderr.getvalue()
     assert output.startswith('warning: No AWS Region is configured')
     assert 'global endpoint (sts-fips.aws-global.amazonaws.com)' in output
-    assert 'sts_disallow_global_endpoint' in output
     assert 'AWS_STS_DISALLOW_GLOBAL_ENDPOINT' in output
     assert output.endswith('\n')
 

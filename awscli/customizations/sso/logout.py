@@ -96,6 +96,10 @@ class SSOTokenSweeper(BaseCredentialSweeper):
                 # The token may already be expired or otherwise invalid. If we
                 # get a client error on logout just log and continue on
                 LOG.debug('Failed to call logout API:', exc_info=True)
+            except Exception:
+                # Log any other errors (network issues, etc.) but still delete
+                # the local token file to avoid leaving stale credentials
+                LOG.debug('Failed to call logout API:', exc_info=True)
 
 
 class SSOCredentialSweeper(BaseCredentialSweeper):

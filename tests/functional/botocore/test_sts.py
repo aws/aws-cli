@@ -13,7 +13,6 @@
 import re
 from datetime import datetime
 
-import botocore.client
 import pytest
 from botocore.config import Config
 from botocore.exceptions import NoRegionError
@@ -194,11 +193,30 @@ _GET_CALLER_IDENTITY_RESPONSE = (
 
 
 class TestSTSGlobalEndpointFallback:
+    FALLBACK_EVENT = 'global-endpoint-fallback.sts'
+
     @pytest.fixture(autouse=True)
-    def reset_warning(self, monkeypatch):
-        monkeypatch.setattr(
-            botocore.client, '_sts_global_endpoint_fallback_warned', False
-        )
+    def clean_env(self, monkeypatch):
+        # Settings exported in the developer's shell would change which
+        # endpoint is resolved, so start every test without them.
+        for name in (
+            'AWS_STS_DISALLOW_GLOBAL_ENDPOINT',
+            'AWS_ENDPOINT_URL',
+            'AWS_ENDPOINT_URL_STS',
+            'AWS_USE_FIPS_ENDPOINT',
+            'AWS_USE_DUALSTACK_ENDPOINT',
+            'AWS_IGNORE_CONFIGURED_ENDPOINT_URLS',
+        ):
+            monkeypatch.delenv(name, raising=False)
+
+    def record_fallbacks(self, session):
+        hostnames = []
+
+        def record(hostname, **kwargs):
+            hostnames.append(hostname)
+
+        session.register(self.FALLBACK_EVENT, record)
+        return hostnames
 
     def send_get_caller_identity(self, sts):
         with ClientHTTPStubber(sts) as http_stubber:
@@ -206,16 +224,12 @@ class TestSTSGlobalEndpointFallback:
             sts.get_caller_identity()
         return http_stubber.requests[0]
 
-    def test_no_region_falls_back_to_global_endpoint_and_warns_once(
-        self, patched_session, capsys
-    ):
+    def test_no_region_falls_back_to_global_endpoint(self, patched_session):
+        fallbacks = self.record_fallbacks(patched_session)
         sts = patched_session.create_client('sts')
         request = self.send_get_caller_identity(sts)
         assert request.url == 'https://sts.amazonaws.com/'
-        patched_session.create_client('sts')
-        stderr = capsys.readouterr().err
-        assert stderr.count('warning:') == 1
-        assert 'sts_disallow_global_endpoint' in stderr
+        assert fallbacks == ['sts.amazonaws.com']
 
     @pytest.mark.parametrize(
         'env_var, expected_hostname',
@@ -224,27 +238,27 @@ class TestSTSGlobalEndpointFallback:
             ('AWS_USE_DUALSTACK_ENDPOINT', 'sts.aws-global.api.aws'),
         ],
     )
-    def test_warning_names_resolved_global_hostname(
-        self, patched_session, monkeypatch, capsys, env_var, expected_hostname
+    def test_event_names_resolved_global_hostname(
+        self, patched_session, monkeypatch, env_var, expected_hostname
     ):
         monkeypatch.setenv(env_var, 'true')
+        fallbacks = self.record_fallbacks(patched_session)
         sts = patched_session.create_client('sts')
         assert sts.meta.endpoint_url == f'https://{expected_hostname}'
-        stderr = capsys.readouterr().err
-        assert f'global endpoint ({expected_hostname})' in stderr
-        assert 'sts.amazonaws.com' not in stderr
+        assert fallbacks == [expected_hostname]
 
     @pytest.mark.parametrize('env_value', ['true', 'TRUE'])
     def test_env_var_disallows_global_endpoint(
-        self, patched_session, monkeypatch, capsys, env_value
+        self, patched_session, monkeypatch, env_value
     ):
         monkeypatch.setenv('AWS_STS_DISALLOW_GLOBAL_ENDPOINT', env_value)
+        fallbacks = self.record_fallbacks(patched_session)
         with pytest.raises(NoRegionError):
             patched_session.create_client('sts')
-        assert capsys.readouterr().err == ''
+        assert fallbacks == []
 
     def test_config_file_disallows_global_endpoint(
-        self, monkeypatch, tmp_path, capsys
+        self, monkeypatch, tmp_path
     ):
         config_file = tmp_path / 'config'
         config_file.write_text(
@@ -256,63 +270,65 @@ class TestSTSGlobalEndpointFallback:
         monkeypatch.delenv('AWS_PROFILE', raising=False)
         monkeypatch.delenv('AWS_DEFAULT_REGION', raising=False)
         monkeypatch.delenv('AWS_REGION', raising=False)
-        monkeypatch.delenv('AWS_STS_DISALLOW_GLOBAL_ENDPOINT', raising=False)
         session = create_session()
         with pytest.raises(NoRegionError):
             session.create_client('sts')
-        assert capsys.readouterr().err == ''
 
     @pytest.mark.parametrize('disallow_global_endpoint', ['true', 'false'])
     def test_region_set_uses_regional_endpoint(
-        self, patched_session, monkeypatch, capsys, disallow_global_endpoint
+        self, patched_session, monkeypatch, disallow_global_endpoint
     ):
         monkeypatch.setenv(
             'AWS_STS_DISALLOW_GLOBAL_ENDPOINT', disallow_global_endpoint
         )
+        fallbacks = self.record_fallbacks(patched_session)
         sts = patched_session.create_client('sts', region_name='us-west-2')
         request = self.send_get_caller_identity(sts)
         assert request.url == 'https://sts.us-west-2.amazonaws.com/'
-        assert capsys.readouterr().err == ''
+        assert fallbacks == []
 
     @pytest.mark.parametrize('disallow_global_endpoint', ['true', 'false'])
     def test_explicit_global_region_is_allowed(
-        self, patched_session, monkeypatch, capsys, disallow_global_endpoint
+        self, patched_session, monkeypatch, disallow_global_endpoint
     ):
         monkeypatch.setenv(
             'AWS_STS_DISALLOW_GLOBAL_ENDPOINT', disallow_global_endpoint
         )
+        fallbacks = self.record_fallbacks(patched_session)
         sts = patched_session.create_client('sts', region_name='aws-global')
         request = self.send_get_caller_identity(sts)
         assert request.url == 'https://sts.amazonaws.com/'
-        assert capsys.readouterr().err == ''
+        assert fallbacks == []
 
     @pytest.mark.parametrize('disallow_global_endpoint', ['true', 'false'])
     def test_explicit_endpoint_url_is_allowed(
-        self, patched_session, monkeypatch, capsys, disallow_global_endpoint
+        self, patched_session, monkeypatch, disallow_global_endpoint
     ):
         monkeypatch.setenv(
             'AWS_STS_DISALLOW_GLOBAL_ENDPOINT', disallow_global_endpoint
         )
+        fallbacks = self.record_fallbacks(patched_session)
         sts = patched_session.create_client(
             'sts', endpoint_url='https://custom.endpoint.aws'
         )
         assert sts.meta.endpoint_url == 'https://custom.endpoint.aws'
-        assert capsys.readouterr().err == ''
+        assert fallbacks == []
 
     @pytest.mark.parametrize('disallow_global_endpoint', ['true', 'false'])
     def test_configured_endpoint_url_is_allowed(
-        self, patched_session, monkeypatch, capsys, disallow_global_endpoint
+        self, patched_session, monkeypatch, disallow_global_endpoint
     ):
         monkeypatch.setenv(
             'AWS_STS_DISALLOW_GLOBAL_ENDPOINT', disallow_global_endpoint
         )
         monkeypatch.setenv('AWS_ENDPOINT_URL_STS', 'https://custom.sts.aws')
+        fallbacks = self.record_fallbacks(patched_session)
         sts = patched_session.create_client('sts')
         assert sts.meta.endpoint_url == 'https://custom.sts.aws'
-        assert capsys.readouterr().err == ''
+        assert fallbacks == []
 
     def test_assume_role_credentials_disallow_global_endpoint(
-        self, monkeypatch, tmp_path, capsys
+        self, monkeypatch, tmp_path
     ):
         config_file = tmp_path / 'config'
         config_file.write_text(
@@ -341,4 +357,3 @@ class TestSTSGlobalEndpointFallback:
         credentials = session.get_credentials()
         with pytest.raises(NoRegionError):
             credentials.get_frozen_credentials()
-        assert capsys.readouterr().err == ''

@@ -387,6 +387,47 @@ class TestConfigureMFALoginCommand(unittest.TestCase):
 
                         self.assertEqual(rc, 0)  # Should succeed via interactive prompting
 
+    def test_interactive_prompting_uses_cli_session_region(self):
+        self.prompter.get_credential_value.side_effect = [
+            'AKIAIOSFODNN7EXAMPLE',
+            'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+            'arn:aws:iam::123456789012:mfa/user',
+            '123456',
+        ]
+        self.prompter.get_value.return_value = 'session-test'
+        self.session.get_credentials.return_value = None
+        self.session.get_config_variable.side_effect = lambda name: (
+            'us-west-2' if name == 'region' else None
+        )
+
+        with mock.patch('botocore.session.Session') as mock_session_class:
+            mock_session_instance = mock_session_class.return_value
+            sts_client = mock_session_instance.create_client.return_value
+            sts_client.get_session_token.return_value = {
+                'Credentials': {
+                    'AccessKeyId': 'ASIAIOSFODNN7EXAMPLE',
+                    'SecretAccessKey': 'SECRET',
+                    'SessionToken': 'SESSION_TOKEN',
+                    'Expiration': datetime.datetime(2023, 5, 19, 18, 6, 10),
+                }
+            }
+            with mock.patch('sys.stdin.isatty', return_value=False):
+                with mock.patch(
+                    'os.path.expanduser', return_value='/tmp/credentials'
+                ):
+                    with mock.patch('sys.stdout'):
+                        rc = self.command._run_main(
+                            self.parsed_args, self.parsed_globals
+                        )
+
+        self.assertEqual(rc, 0)
+        mock_session_instance.create_client.assert_called_once_with(
+            'sts',
+            region_name='us-west-2',
+            aws_access_key_id='AKIAIOSFODNN7EXAMPLE',
+            aws_secret_access_key='wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+        )
+
     def test_handle_missing_default_profile_success(self):
         """Test successful credential prompting and MFA login when no default profile exists."""
         # Setup mock responses for prompting - now all via get_credential_value

@@ -262,10 +262,12 @@ class ConfigureMFALoginCommand(BasicCommand):
         # Get the target profile name
         target_profile = self._get_target_profile(parsed_args, values['mfa_serial'])
 
-        # Create STS client with the provided credentials
+        # Create STS client with the provided credentials. The new session
+        # doesn't see --region, so pass the CLI session's region through.
         session = botocore.session.Session()
         sts_client = session.create_client(
             'sts',
+            region_name=self._session.get_config_variable('region'),
             aws_access_key_id=values['aws_access_key_id'],
             aws_secret_access_key=values['aws_secret_access_key'],
         )

@@ -10,9 +10,7 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-from botocore import client
-
-from awscli.testutils import BaseAWSCommandParamsTest, mock
+from awscli.testutils import BaseAWSCommandParamsTest
 
 
 class TestSTSGlobalEndpointFallback(BaseAWSCommandParamsTest):
@@ -21,11 +19,6 @@ class TestSTSGlobalEndpointFallback(BaseAWSCommandParamsTest):
         self.environ.pop('AWS_DEFAULT_REGION', None)
         self.environ.pop('AWS_REGION', None)
         self.environ['AWS_EC2_METADATA_DISABLED'] = 'true'
-        warned_patch = mock.patch.object(
-            client, '_sts_global_endpoint_fallback_warned', False
-        )
-        warned_patch.start()
-        self.addCleanup(warned_patch.stop)
         self.parsed_response = {
             'UserId': 'userid',
             'Account': '123456789012',

@@ -295,3 +295,25 @@ class TestGetTokenCommand(BaseAWSCommandParamsTest):
                 "This is likely due to an outdated AWS CLI. Please update your AWS CLI.\n"
             ),
         )
+
+    def test_no_region_warns_and_keeps_stdout_valid(self):
+        self.environ.pop('AWS_DEFAULT_REGION', None)
+        self.environ.pop('AWS_REGION', None)
+        cmd = f'eks get-token --cluster-name {self.cluster_name}'
+        stdout, stderr, _ = self.run_cmd(cmd)
+        response = json.loads(stdout)
+        self.assertEqual(response['kind'], 'ExecCredential')
+        url = urlparse.urlparse(self._get_url(response))
+        self.assertEqual(url.netloc, 'sts.amazonaws.com')
+        self.assertEqual(stderr.count('warning:'), 1)
+        self.assertIn('global endpoint (sts.amazonaws.com)', stderr)
+
+    def test_no_region_fails_when_global_endpoint_disallowed(self):
+        self.environ.pop('AWS_DEFAULT_REGION', None)
+        self.environ.pop('AWS_REGION', None)
+        self.environ['AWS_STS_DISALLOW_GLOBAL_ENDPOINT'] = 'true'
+        cmd = f'eks get-token --cluster-name {self.cluster_name}'
+        stdout, stderr, _ = self.run_cmd(cmd, expected_rc=253)
+        self.assertEqual(stdout, '')
+        self.assertIn('You must specify a region', stderr)
+        self.assertNotIn('warning:', stderr)

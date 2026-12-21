@@ -58,9 +58,17 @@ class TestPickers:
             {'accountId': '123456789012'},
         ]
         reply = configure._answer_step(
-            {'type': 'select_role', 'roles': ['ReadOnly']}, answers, {}
+            {
+                'type': 'select_role',
+                'roles': ['ReadOnly'],
+                'account_id': '555555555555',
+            },
+            answers,
+            {},
         )
         assert reply == {'selection': 'ReadOnly'}
+        # The picked account was named by its picker, so not again.
+        configure._prompts.choose_account.assert_called_once()
         configure._prompts.choose_role.assert_called_once_with(
             [{'roleName': 'ReadOnly'}], '555555555555'
         )
@@ -75,26 +83,124 @@ class TestPickers:
             {'type': 'select_account', 'accounts': [{'id': '1234'}]},
             {'type': 'select_account', 'accounts': ['555555555555']},
             {'type': 'select_account', 'accounts': 'all'},
-            {'type': 'select_role', 'roles': ['Read Only\n']},
-            {'type': 'select_role', 'roles': []},
+            {
+                'type': 'select_role',
+                'roles': ['Read Only\n'],
+                'account_id': '555555555555',
+            },
+            {'type': 'select_role', 'roles': ['ReadOnly']},
+            {
+                'type': 'select_role',
+                'roles': ['ReadOnly'],
+                'account_id': '1234',
+            },
         ],
     )
     def test_values_aws_never_gives_are_refused(self, progress):
         with pytest.raises(CredentialDaemonProtocolError):
             part()._answer_step(progress, {}, {})
 
+    @pytest.mark.parametrize('answers', [{}, {'account_id': '555555555555'}])
+    def test_a_role_step_without_its_account_is_refused(self, answers):
+        # Also when the account was picked: an older daemon is to update.
+        with pytest.raises(CredentialDaemonProtocolError) as e:
+            part()._answer_step(
+                {'type': 'select_role', 'roles': ['Admin', 'ReadOnly']},
+                answers,
+                {},
+            )
+        assert str(e.value) == (
+            "This version of the credential daemon doesn't say which account "
+            'the roles are in. Update it, then run aws configure sso again.'
+        )
+
     def test_no_roles_for_a_picked_account_name_it(self):
         configure = part()
         configure._prompts.choose_role.side_effect = RuntimeError('No roles')
         with pytest.raises(RuntimeError):
             configure._answer_step(
-                {'type': 'select_role', 'roles': []},
+                {
+                    'type': 'select_role',
+                    'roles': [],
+                    'account_id': '555555555555',
+                },
                 {'account_id': '555555555555'},
                 {},
             )
         configure._prompts.choose_role.assert_called_once_with(
             [], '555555555555'
         )
+
+    def test_no_roles_for_the_only_account_name_it(self):
+        configure = part()
+        configure._prompts.choose_role.side_effect = RuntimeError('No roles')
+        with pytest.raises(RuntimeError):
+            configure._answer_step(
+                {
+                    'type': 'select_role',
+                    'roles': [],
+                    'account_id': '555555555555',
+                },
+                {},
+                {},
+            )
+        configure._prompts.choose_role.assert_called_once_with(
+            [], '555555555555'
+        )
+
+    def test_the_only_account_is_named_before_the_roles(self):
+        configure = part()
+        calls = mock.Mock()
+        calls.attach_mock(configure._prompts.choose_account, 'choose_account')
+        calls.attach_mock(configure._prompts.choose_role, 'choose_role')
+        answers = {}
+        reply = configure._answer_step(
+            {
+                'type': 'select_role',
+                'roles': ['Admin', 'ReadOnly'],
+                'account_id': '555555555555',
+            },
+            answers,
+            {},
+        )
+        assert reply == {'selection': 'ReadOnly'}
+        assert answers == {
+            'account_id': '555555555555',
+            'role_name': 'ReadOnly',
+        }
+        # The files flow's own picker names the only account, then the roles.
+        assert calls.mock_calls == [
+            mock.call.choose_account([{'accountId': '555555555555'}]),
+            mock.call.choose_role(
+                [{'roleName': 'Admin'}, {'roleName': 'ReadOnly'}],
+                '555555555555',
+            ),
+        ]
+
+    @pytest.mark.parametrize(
+        'progress',
+        [
+            {'type': 'select_role', 'roles': ['ReadOnly']},
+            {'type': 'enter_role_name', 'reason': 'listing_refused'},
+        ],
+    )
+    def test_a_role_step_for_another_account_is_refused(
+        self, progress, capsys
+    ):
+        configure = part(typed={'SSO role name': 'Admin'})
+        with pytest.raises(CredentialDaemonProtocolError) as e:
+            configure._answer_step(
+                dict(progress, account_id='123456789012'),
+                {'account_id': '555555555555'},
+                {},
+            )
+        assert str(e.value) == (
+            'The credential daemon asked for a role in an account other '
+            'than the one chosen.'
+        )
+        configure._prompts.choose_role.assert_not_called()
+        configure._prompts.get_value.assert_not_called()
+        assert capsys.readouterr().out == ''
 
 
 # Per key: step, prompt, label, listing text, (bad value, problem).
@@ -118,6 +224,14 @@ ENTER = {
         ),
     ),
 }
+
+
+def step_params(step):
+    # credsd's enter_role_name always names its account.
+    params = {'type': step, 'reason': 'listing_refused'}
+    if step == 'enter_role_name':
+        params['account_id'] = '555555555555'
+    return params
 
 
 class TestEnteredValues:
@@ -146,7 +260,11 @@ class TestEnteredValues:
     def test_an_unavailable_listing_names_the_account(self, capsys):
         configure = part(typed={'SSO role name': 'Admin'})
         reply = configure._answer_step(
-            {'type': 'enter_role_name', 'reason': 'listing_unavailable'},
+            {
+                'type': 'enter_role_name',
+                'reason': 'listing_unavailable',
+                'account_id': '555555555555',
+            },
             {'account_id': '555555555555'},
             {},
         )
@@ -170,9 +288,11 @@ class TestEnteredValues:
             {},
         )
         assert answers['account_id'] == '555555555555'
+        # The files flow's picker names the only account.
+        configure._prompts.choose_account.assert_called_once_with(
+            [{'accountId': '555555555555'}]
+        )
         assert capsys.readouterr().out == (
-            'The only AWS account available to you is: 555555555555\n'
-            'Using the account ID 555555555555\n'
             "IAM Identity Center couldn't list your roles. Enter the role "
             'name in account 555555555555.\n'
             'Using the role name "Admin"\n'
@@ -207,7 +327,7 @@ class TestEnteredValues:
         step, _, label, _, _ = ENTER[key]
         with pytest.raises(ParamValidationError) as e:
             part()._answer_step(
-                {'type': step, 'reason': 'listing_refused'},
+                step_params(step),
                 {'account_id': '555555555555'},
                 {},
             )
@@ -219,7 +339,7 @@ class TestEnteredValues:
         configure = part(tty=False)
         with pytest.raises(ConfigurationError) as e:
             configure._answer_step(
-                {'type': step, 'reason': 'listing_refused'},
+                step_params(step),
                 {'account_id': '555555555555'},
                 {},
             )
@@ -230,13 +350,28 @@ class TestEnteredValues:
         )
         configure._prompts.get_value.assert_not_called()
 
+    def test_no_terminal_names_no_account_the_daemon_picked(self, capsys):
+        configure = part(tty=False)
+        with pytest.raises(ConfigurationError):
+            configure._answer_step(
+                {
+                    'type': 'enter_role_name',
+                    'reason': 'listing_refused',
+                    'account_id': '555555555555',
+                },
+                {},
+                {},
+            )
+        configure._prompts.choose_account.assert_not_called()
+        assert capsys.readouterr().out == ''
+
     @pytest.mark.parametrize('key', ['account_id', 'role_name'])
     def test_a_value_of_the_wrong_form_is_refused_after_the_prompt(self, key):
         step, prompt, label, _, (bad, problem) = ENTER[key]
         configure = part(typed={prompt: bad})
         with pytest.raises(ParamValidationError) as e:
             configure._answer_step(
-                {'type': step, 'reason': 'listing_refused'},
+                step_params(step),
                 {'account_id': '555555555555'},
                 {},
             )
@@ -251,7 +386,7 @@ class TestEnteredValues:
         step, _, _, _, (bad, problem) = ENTER[key]
         with pytest.raises(ConfigurationError) as e:
             part()._answer_step(
-                {'type': step, 'reason': 'listing_refused'},
+                step_params(step),
                 {'account_id': '555555555555'},
                 {f'sso_{key}': bad},
             )
@@ -448,13 +583,17 @@ class TestSignedInPair:
         assert capsys.readouterr().out == ''
 
     def test_a_result_that_disagrees_is_refused(self):
-        with pytest.raises(CredentialDaemonProtocolError):
+        with pytest.raises(CredentialDaemonProtocolError) as e:
             part()._signed_in_pair(
                 {'account_id': '123456789012', 'role_name': 'ReadOnly'},
                 {'account_id': '555555555555', 'role_name': 'ReadOnly'},
             )
+        assert str(e.value) == (
+            "The credential daemon didn't confirm the account and role "
+            'chosen.'
+        )
 
-    def test_one_the_daemon_picked_itself_is_shown_as_for_files(self, capsys):
+    def test_one_the_daemon_picked_itself_is_shown_as_for_files(self):
         configure = part()
         pair = configure._signed_in_pair(
             {'account_id': '555555555555', 'role_name': 'ReadOnly'},
@@ -462,9 +601,21 @@ class TestSignedInPair:
         )
         assert pair == ('555555555555', 'ReadOnly')
         configure._prompts.get_value.assert_not_called()
-        assert capsys.readouterr().out == (
-            'The only AWS account available to you is: 555555555555\n'
-            'Using the account ID 555555555555\n'
+        configure._prompts.choose_account.assert_called_once_with(
+            [{'accountId': '555555555555'}]
+        )
+        configure._prompts.choose_role.assert_not_called()
+
+    def test_both_the_daemon_picked_go_to_the_files_pickers(self):
+        configure = part()
+        configure._signed_in_pair(
+            {'account_id': '555555555555', 'role_name': 'ReadOnly'}, {}
+        )
+        configure._prompts.choose_account.assert_called_once_with(
+            [{'accountId': '555555555555'}]
+        )
+        configure._prompts.choose_role.assert_called_once_with(
+            [{'roleName': 'ReadOnly'}], '555555555555'
         )
 
     @pytest.mark.parametrize(

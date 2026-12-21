@@ -294,17 +294,33 @@ class TestNewSession:
         ]
         _, rc, _, _, _ = configure_sso(fake, selector=pick())
         assert rc == 0
-        # The daemon names the account it picked only in the result, so
-        # the account lines follow the role's.
+        out = capsys.readouterr().out
+        # Named before the roles, as the files flow does, and once.
         assert (
-            'There are 2 roles available to you.\n'
-            'Using the role name "ReadOnly"\n'
             'The only AWS account available to you is: 555555555555\n'
             'Using the account ID 555555555555\n'
-        ) in capsys.readouterr().out
+            'There are 2 roles available to you.\n'
+            'Using the role name "ReadOnly"\n'
+        ) in out
+        assert out.count('The only AWS account') == 1
         config = read_config(aws_dir)
         assert 'sso_account_id = 555555555555' in config
         assert 'sso_role_name = ReadOnly' in config
+
+    def test_a_picked_account_isnt_named_again_for_its_roles(
+        self, fake, aws_dir, browser, capsys
+    ):
+        fake.roles = [
+            {'account_id': '123456789012', 'role_name': 'Admin'},
+            {'account_id': '555555555555', 'role_name': 'Admin'},
+            {'account_id': '555555555555', 'role_name': 'ReadOnly'},
+        ]
+        _, rc, _, _, _ = configure_sso(fake, selector=pick())
+        assert rc == 0
+        out = capsys.readouterr().out
+        assert 'There are 2 roles available to you.\n' in out
+        assert 'The only AWS account' not in out
+        assert out.count('Using the account ID 555555555555\n') == 1
 
     def test_a_pair_the_daemon_picked_itself_isnt_typed(
         self, fake, aws_dir, browser, capsys
@@ -1730,6 +1746,21 @@ class TestListingFailures:
         config = read_config(aws_dir)
         assert 'sso_account_id = 555555555555' in config
         assert 'sso_role_name = Ops' in config
+
+    def test_no_terminal_names_no_account_before_refusing(
+        self, fake, aws_dir, browser, capsys
+    ):
+        write_config(aws_dir, ACME, 'credential_storage = daemon\n')
+        before = read_config(aws_dir)
+        fake.roles = [{'account_id': '555555555555', 'role_name': 'Admin'}]
+        fake.fail_listing('roles', 'listing_refused')
+        with pytest.raises(ConfigurationError) as e:
+            configure_sso(fake, tty=False)
+        assert "There's no terminal to enter the role name in." in str(
+            e.value
+        )
+        assert 'The only AWS account' not in capsys.readouterr().out
+        assert read_config(aws_dir) == before
 
     def test_a_malformed_answer_isnt_sent(self, fake, aws_dir, browser):
         fake.fail_listing('accounts', 'listing_refused')

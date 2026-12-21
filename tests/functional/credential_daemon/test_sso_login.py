@@ -3126,6 +3126,17 @@ class TestReplaceAnotherCredential:
         assert captured.err.endswith(warning)
 
     @pytest.mark.fake_only
+    def test_a_no_for_an_unlisted_credential_keeps_the_warning(
+        self, fake, aws_dir, capsys
+    ):
+        # The daemon doesn't have login.dev, so its kind is unknown.
+        write_config(aws_dir, DEV_ON_LOGIN, ACME)
+        ask, rc, _ = self.not_asked(fake, False, 'port', capsys)
+        assert rc == 0
+        ask.assert_called_once_with(REMOVE_DAEMON_SETTING_QUESTION)
+        assert capsys.readouterr().err.endswith(KEPT_DAEMON_SETTING_WARNING)
+
+    @pytest.mark.fake_only
     def test_a_no_keeps_another_sso_session_with_its_warning(
         self, fake, aws_dir, capsys
     ):

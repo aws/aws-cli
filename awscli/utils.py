@@ -227,9 +227,12 @@ def strip_html_tags(text):
 
 def _split_with_quotes(value):
     try:
-        parts = list(csv.reader(StringIO(value), escapechar='\\'))[0]
+        rows = list(csv.reader(StringIO(value), escapechar='\\'))
     except csv.Error:
         raise ValueError(f"Bad csv value: {value}")
+    if not rows:
+        return []
+    parts = rows[0]
     iter_parts = iter(parts)
     new_parts = []
     for part in iter_parts:

@@ -36,6 +36,7 @@ from awscli.customizations.credential_daemon.messages import (
     refusal_error,
     secure_error,
     secure_keys_error,
+    secure_nothing_moved,
     secure_pair_changed_reason,
     sso_without_role_reason,
 )
@@ -76,15 +77,14 @@ _MODE = StorageContext(kind=StorageQuestionKind.STATIC_KEYS, may_ask=False)
 
 
 class MoveFailed(ConfigurationError):
-    """A move that didn't happen. ``stopped``, when set, says why no later
-    move can work either (a phrase, such as that the credential daemon
-    stopped answering). ``in_a_run`` is the message for a run over every
-    profile, which doesn't say nothing was moved."""
+    """A move that didn't happen. ``in_a_run`` is the message for a run
+    over every profile, which doesn't say nothing was moved. ``stopped``,
+    when set, says why no later move can work either."""
 
-    def __init__(self, message, stopped=None, in_a_run=None):
+    def __init__(self, message, in_a_run, stopped=None):
         super().__init__(message)
+        self.in_a_run = in_a_run
         self.stopped = stopped
-        self.in_a_run = message if in_a_run is None else in_a_run
 
 
 @dataclasses.dataclass
@@ -303,12 +303,13 @@ class KeysSecureCredentials(TypedKeys):
         """A line for each profile of a run over every profile that isn't
         moved, except those with no keys in the files: the ones to fix
         first, on stderr, then the ones fine as they are."""
-        shown = [done for done in plan.done if not done.quiet]
+        shown = [row for row in plan.rows if row.done and not row.done.quiet]
         # sorted() keeps the profile order within each group.
-        for done in sorted(shown, key=lambda done: not done.fails_a_run):
+        for row in sorted(shown, key=lambda row: not row.done.fails_a_run):
+            done = row.done
             text = _done_text(done, nothing_moved=False)
             if done.fails:
-                text = lines.secure_not_moved_line(text)
+                text = lines.secure_not_moved_line([row.profile], text)
             uni_print(f'{text}\n', sys.stderr if done.fails_a_run else None)
             for note in done.notes:
                 uni_print(f'{lines.keys_note(*note)}\n', sys.stderr)
@@ -335,7 +336,7 @@ class KeysSecureCredentials(TypedKeys):
                 moves.append(253)
                 # The profile is named: the error alone may not say which
                 # one, such as a config file that can't be written.
-                text = lines.secure_move_failed_line(row.profile, e.in_a_run)
+                text = lines.secure_not_moved_line([row.profile], e.in_a_run)
                 uni_print(f'{text}\n', sys.stderr)
                 stopped = e.stopped
             if stopped is None:
@@ -345,14 +346,15 @@ class KeysSecureCredentials(TypedKeys):
                 # Every later move would fail the same way, so none is
                 # tried; each is named for the next run.
                 uni_print(
-                    f'{lines.secure_stopped_line(rest, stopped)}\n',
+                    f'{lines.secure_not_moved_line(rest, stopped)}\n',
                     sys.stderr,
                 )
             break
         for path, profiles in skipped.items():
             why = lines.secure_unwritable(path)
             uni_print(
-                f'{lines.secure_stopped_line(profiles, why)}\n', sys.stderr
+                f'{lines.secure_not_moved_line(profiles, why)}\n',
+                sys.stderr,
             )
         moved = sum(1 for rc in moves if rc != 253)
         if moved:
@@ -443,7 +445,8 @@ class KeysSecureCredentials(TypedKeys):
             stopped = None
             if isinstance(error, KeysDaemonDown):
                 stopped = lines.SECURE_DAEMON_GONE
-            return MoveFailed(secure_keys_error(error, row.profile), stopped)
+            text = secure_keys_error(error, row.profile)
+            return MoveFailed(secure_nothing_moved(text), text, stopped)
         # From here the keys stay stored, as aws configure leaves them
         # when its pointer write fails; the next run replaces them.
         if applied.failed is apply.Step.CHECK:
@@ -530,8 +533,8 @@ def _planned_from(facts):
 def _move_failed(code, *args, stopped=None):
     return MoveFailed(
         secure_error(code, *args),
-        stopped,
         secure_error(code, *args, nothing_moved=False),
+        stopped,
     )
 
 
@@ -607,7 +610,10 @@ def _done_text(done, nothing_moved=True):
             reason(*done.args),
             nothing_moved=nothing_moved,
         )
-    return _DONE_TEXTS[done.outcome](*done.args)
+    text = _DONE_TEXTS[done.outcome](*done.args)
+    if nothing_moved and done.fails:
+        return secure_nothing_moved(text)
+    return text
 
 
 # Outcomes whose text is a secure_error with the outcome's own args.

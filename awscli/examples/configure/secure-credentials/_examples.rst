@@ -103,7 +103,7 @@ The following ``secure-credentials`` example moves every profile that has access
 Output::
 
     Note: The credential daemon support in this build is a developer preview under active development. Don't use it in production environments. For more information, see https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html
-    Not moved: Profile 'dev' has role_arn, so this command doesn't move its keys.
+    Not moved: Profile 'dev': It has role_arn, so this command doesn't move its keys.
     Move 2 profiles into the credential daemon?
       default: keys move into the credential daemon and are removed from ~/.aws/credentials [default].
       default: a [default] section is added to ~/.aws/config to point it at the credential daemon.

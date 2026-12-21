@@ -755,36 +755,32 @@ def secure_picker_row(profile, where, profiles):
     return f'{_shown(profile).ljust(width)}   {where}'
 
 
-def secure_not_moved_line(text):
-    """The line for a profile a run over every profile didn't move, with
-    the ``text`` that says why."""
-    return f'Not moved: {text}'
+def secure_not_moved_line(profiles, text):
+    """The line for ``profiles`` a run over every profile didn't move,
+    with the ``text`` that says why. The text doesn't name them again."""
+    noun = 'Profile' if len(profiles) == 1 else 'Profiles'
+    if len(profiles) == 1:
+        shown = _shown(profiles[0])
+        for named, short in (
+            (f"Profile '{shown}' ", 'It '),
+            (f"The keys for profile '{shown}' ", 'Its keys '),
+        ):
+            if text.startswith(named):
+                text = short + text[len(named) :]
+    return f'Not moved: {noun} {join_names(profiles)}: {text}'
 
 
-def secure_move_failed_line(profile, text):
-    """The line for ``profile``, whose move failed in a run over every
-    profile, with the ``text`` that says why."""
-    return f"Not moved: Profile '{_shown(profile)}': {text}"
-
-
-SECURE_DAEMON_GONE = f'the {CREDENTIAL_DAEMON} stopped answering'
+SECURE_DAEMON_GONE = f'The {CREDENTIAL_DAEMON} stopped answering.'
 SECURE_WAITS_FOR_APPROVAL = (
-    'not tried while the replace above waits for approval; after you '
-    'approve, run this command again'
+    'Not tried while the replace above waits for approval. After you '
+    'approve, run this command again.'
 )
 
 
 def secure_unwritable(path):
     """Why a run stops after a write to ``path``, a pointer write or a
     removal, failed."""
-    return f"{_shown(path)} couldn't be written"
-
-
-def secure_stopped_line(profiles, why):
-    """The line for ``profiles`` a run didn't try, and ``why`` (a phrase,
-    such as ``SECURE_DAEMON_GONE``)."""
-    noun = 'Profile' if len(profiles) == 1 else 'Profiles'
-    return f'Not moved: {noun} {join_names(profiles)} ({why}).'
+    return f"{_shown(path)} couldn't be written."
 
 
 def secure_shared_name_reason(profile, name, first):

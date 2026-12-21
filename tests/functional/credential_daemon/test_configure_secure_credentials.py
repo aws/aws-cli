@@ -120,9 +120,9 @@ CHECK_KEYS = (
     'command again.'
 )
 NO_TERMINAL = (
-    "Nothing was moved. The command asks before it moves keys, and it "
-    "can't ask unless both input and output are a terminal. To move "
-    'without a question, add --yes.'
+    "The command asks before it moves keys, and it can't ask unless both "
+    'input and output are a terminal. To move without a question, add '
+    '--yes. Nothing was moved.'
 )
 CI2_ID = 'AKIAIOSFODNN7EXAMPL2'
 TOKEN_ID = 'ASIAIOSFODNN7EXAMPLE'
@@ -141,8 +141,8 @@ REMOVED_CI2 = (
     "Removed the old keys for profile 'ci2' from ~/.aws/credentials [ci2].\n"
 )
 DEV_ROLE = (
-    "Not moved: Profile 'dev' has role_arn, so this command doesn't move "
-    'its keys.\n'
+    "Not moved: Profile 'dev': It has role_arn, so this command doesn't "
+    'move its keys.\n'
 )
 NOTHING_TO_MOVE = (
     'No profile has access keys in ~/.aws/config or ~/.aws/credentials to '
@@ -354,7 +354,7 @@ def assert_replace_waited(run, home, before):
     with the files as they were."""
     assert run.rc == 253
     assert run.err.rstrip().endswith(
-        'Nothing was moved. After you approve, run this command again.'
+        'After you approve, run this command again. Nothing was moved.'
     )
     assert snapshot(home) == before
 
@@ -827,9 +827,10 @@ class TestNotMoved:
     def test_pointer_to_nothing(self, fake, home, capsys):
         write(home, '[profile ci]\n' + POINTER, '')
         assert self.check(fake, home, capsys) == (
-            'credential_daemon = keys.ci names nothing in the credential '
-            'daemon, and there are no keys in files to move. Enter the keys '
-            "with 'aws configure --profile ci'."
+            "Profile 'ci' has credential_daemon = keys.ci, which names "
+            'nothing in the credential daemon, and there are no keys in '
+            "files to move. Enter the keys with 'aws configure --profile "
+            "ci'. Nothing was moved."
         )
 
     def test_pointer_to_a_sign_in_with_keys(self, fake, home, capsys):
@@ -954,7 +955,7 @@ class TestNotMoved:
             "Profile 'ci' has parts of an access key pair in "
             '~/.aws/credentials [ci] and ~/.aws/config [profile ci], so the '
             "AWS CLI can't use them as a pair. Put both keys in one section, "
-            'then run this command again.'
+            'then run this command again. Nothing was moved.'
         )
 
     def test_a_lone_key_id_hides_a_pair_in_the_config(
@@ -971,7 +972,7 @@ class TestNotMoved:
             "Profile 'ci' has no aws_secret_access_key in "
             "~/.aws/credentials [ci], so the AWS CLI can't use its keys. Add "
             'aws_secret_access_key there on a line of its own, not indented, '
-            'then run this command again.'
+            'then run this command again. Nothing was moved.'
         )
 
     def test_two_lone_key_ids(self, fake, home, capsys):
@@ -986,7 +987,7 @@ class TestNotMoved:
             "Profile 'ci' has no aws_secret_access_key in "
             "~/.aws/credentials [ci], so the AWS CLI can't use its keys. Add "
             'aws_secret_access_key there on a line of its own, not indented, '
-            'then run this command again.'
+            'then run this command again. Nothing was moved.'
         )
 
     def test_two_lone_secrets(self, fake, home, capsys):
@@ -1001,7 +1002,7 @@ class TestNotMoved:
             "Profile 'ci' has no aws_access_key_id in "
             "~/.aws/credentials [ci], so the AWS CLI can't use its keys. Add "
             'aws_access_key_id there on a line of its own, not indented, '
-            'then run this command again.'
+            'then run this command again. Nothing was moved.'
         )
 
     @pytest.mark.parametrize(
@@ -1022,7 +1023,8 @@ class TestNotMoved:
         assert self.check(fake, home, capsys) == (
             f"Profile 'ci' has no {missing} in ~/.aws/credentials [ci], so "
             f"the AWS CLI can't use its keys. Add {missing} there on a line "
-            'of its own, not indented, then run this command again.'
+            'of its own, not indented, then run this command again. '
+            'Nothing was moved.'
         )
 
     @pytest.mark.parametrize(
@@ -1043,7 +1045,8 @@ class TestNotMoved:
         write(home, '[profile ci]\n', f'[ci]\n{section}')
         assert self.check(fake, home, capsys) == (
             f"Profile 'ci' has an empty {empty} in ~/.aws/credentials [ci]. "
-            'Enter the keys there, then run this command again.'
+            'Enter the keys there, then run this command again. Nothing was '
+            'moved.'
         )
         assert_not_called(fake)
 
@@ -1076,7 +1079,7 @@ class TestNotMoved:
             f"Profile 'ci' has indented lines under {nested} in "
             "~/.aws/credentials [ci], so the AWS CLI can't use its keys. Put "
             'each key on the same line as its name, remove the indented '
-            'lines, then run this command again.'
+            'lines, then run this command again. Nothing was moved.'
         )
         assert_not_called(fake)
 
@@ -1105,7 +1108,8 @@ class TestNotMoved:
         assert self.check(fake, home, capsys) == (
             f"Profile 'ci' has indented lines under {nested} in "
             "~/.aws/credentials [ci], so the AWS CLI can't use its keys. "
-            'Remove the indented lines, then run this command again.'
+            'Remove the indented lines, then run this command again. '
+            'Nothing was moved.'
         )
         assert_not_called(fake)
 
@@ -1130,7 +1134,8 @@ class TestNotMoved:
         assert self.check(fake, home, capsys) == (
             f"Profile 'ci' has indented lines under {nested} in "
             "~/.aws/credentials [ci], so the AWS CLI can't use its keys. "
-            'Remove the indented lines, then run this command again.'
+            'Remove the indented lines, then run this command again. '
+            'Nothing was moved.'
         )
         assert_not_called(fake)
 
@@ -1163,7 +1168,8 @@ class TestNotMoved:
             f"Profile 'ci' has indented lines under {nested} in "
             "~/.aws/credentials [ci], so the AWS CLI can't use its keys. Put "
             f'each key other than {token} on the same line as its name, '
-            'remove the indented lines, then run this command again.'
+            'remove the indented lines, then run this command again. '
+            'Nothing was moved.'
         )
         assert_not_called(fake)
 
@@ -1188,10 +1194,9 @@ class TestNotMoved:
     def test_a_section_the_cli_cant_read(self, fake, home, capsys, profile):
         write(home, '', f'[{profile}]\n{PAIR}')
         assert self.check(fake, home, capsys, profile=profile) == (
-            "The AWS CLI can't read the section "
-            f'[profile {profile}] this command would add to ~/.aws/config '
-            f"for profile '{profile}'. Rename the profile, then run this "
-            'command again.'
+            f"Profile '{profile}' would get the section [profile {profile}] "
+            "in ~/.aws/config, which the AWS CLI can't read. Rename the "
+            'profile, then run this command again. Nothing was moved.'
         )
 
     @pytest.mark.parametrize(
@@ -1212,10 +1217,10 @@ class TestNotMoved:
         # which botocore reads as the setting's next line.
         write(home, config, credentials)
         assert self.check(fake, home, capsys) == (
-            "The AWS CLI can't add credential_daemon to profile 'ci' in "
-            "~/.aws/config: it wouldn't read back as written, as when an "
-            "indented line follows the profile's settings. Fix the file, "
-            'then run this command again.'
+            "Profile 'ci' can't have credential_daemon added in "
+            "~/.aws/config: the setting wouldn't read back as written, as "
+            "when an indented line follows the profile's settings. Fix the "
+            'file, then run this command again. Nothing was moved.'
         )
 
     @skip_if_root('root ignores file permissions')
@@ -1241,8 +1246,8 @@ class TestNotMoved:
             f'[default]\n{PAIR}',
         )
         assert self.check(fake, home, capsys, profile='default') == (
-            "~/.aws/config has two sections for profile 'default'. Fix the "
-            'file, then run this command again.'
+            "Profile 'default' has two sections in ~/.aws/config. Fix the "
+            'file, then run this command again. Nothing was moved.'
         )
 
     def test_two_config_sections_with_the_keys_in_the_second(
@@ -1252,8 +1257,8 @@ class TestNotMoved:
             home, f'[default]\nregion = us-west-2\n[profile default]\n{PAIR}'
         )
         assert self.check(fake, home, capsys, profile='default') == (
-            "~/.aws/config has two sections for profile 'default'. Fix the "
-            'file, then run this command again.'
+            "Profile 'default' has two sections in ~/.aws/config. Fix the "
+            'file, then run this command again. Nothing was moved.'
         )
 
     @pytest.mark.parametrize(
@@ -1266,9 +1271,12 @@ class TestNotMoved:
         write(home, f'[profile ci]\n{PAIR}{later}\nregion = us-west-2\n')
         profile = None if args else 'ci'
         error = self.check(fake, home, capsys, *args, profile=profile)
-        assert error == ('Not moved: ' if args else '') + (
-            "~/.aws/config has two sections for profile 'ci'. Fix the "
-            'file, then run this command again.'
+        two = 'has two sections in ~/.aws/config. Fix the file, then run '
+        again = 'this command again.'
+        assert error == (
+            f"Not moved: Profile 'ci': It {two}{again}"
+            if args
+            else f"Profile 'ci' {two}{again} Nothing was moved."
         )
 
     def test_credential_storage_file(self, fake, home, capsys):
@@ -1286,7 +1294,7 @@ class TestNotMoved:
         )
         assert self.check(fake, home, capsys) == (
             'Invalid value "daemn" for credential_storage in profile "ci". '
-            'Use "daemon" or "file".'
+            'Use "daemon" or "file". Nothing was moved.'
         )
 
     def test_storage_variable_file(self, fake, home, capsys, monkeypatch):
@@ -1326,7 +1334,8 @@ class TestNotMoved:
         rc = create_clidriver().main([*argv, '--profile', 'ci'])
         assert rc == 253
         assert capsys.readouterr().err.strip() == (
-            'aws: [ERROR]: The config profile (ci) could not be found'
+            'aws: [ERROR]: The config profile (ci) could not be found. '
+            'Nothing was moved.'
         )
         assert snapshot(home) == before
         assert_not_called(fake)
@@ -1336,8 +1345,10 @@ class TestNotMoved:
         # nothing, next to a pair, is refused and nothing is written.
         write(home, '', f'[ci]\ncredential_daemon = keys.x\n{PAIR}')
         assert self.check(fake, home, capsys).startswith(
-            'credential_daemon = keys.x names nothing in the credential '
-            'daemon. Nothing was moved.'
+            "Profile 'ci' has credential_daemon = keys.x, which names "
+            'nothing in the credential daemon. Remove credential_daemon '
+            'from the profile, then run this command again. Nothing was '
+            'moved.'
         )
 
     def test_mfa_profile_isnt_moved_yet(self, fake, home, capsys):
@@ -1350,9 +1361,10 @@ class TestNotMoved:
     def test_replace_missing_isnt_done_yet(self, fake, home, capsys):
         write(home, '[profile ci]\n' + POINTER, f'[ci]\n{PAIR}')
         assert self.check(fake, home, capsys) == (
-            'credential_daemon = keys.ci names nothing in the credential '
-            'daemon. Nothing was moved. Remove credential_daemon from '
-            "profile 'ci', then run this command again."
+            "Profile 'ci' has credential_daemon = keys.ci, which names "
+            'nothing in the credential daemon. Remove credential_daemon '
+            'from the profile, then run this command again. Nothing was '
+            'moved.'
         )
 
     def test_name_held_by_another_tool(self, fake, home, capsys):
@@ -1361,8 +1373,8 @@ class TestNotMoved:
         assert self.check(fake, home, capsys) == (
             "Profile 'ci' would store its keys as 'keys.ci', but the "
             'credential daemon already has a credential with that name. '
-            "Nothing was moved. Rename profile 'ci', then run this command "
-            'again.'
+            'Rename the profile, then run this command again. Nothing was '
+            'moved.'
         )
 
     def test_name_used_by_another_profile(self, fake, home, capsys):
@@ -1373,9 +1385,9 @@ class TestNotMoved:
         )
         assert self.check(fake, home, capsys) == (
             "Profile 'ci' would store its keys as 'keys.ci', which profile "
-            "'other' already uses. Nothing was moved. Rename profile 'ci', "
-            "or remove credential_daemon from profile 'other', then run this "
-            'command again.'
+            "'other' already uses. Rename the profile, or remove "
+            "credential_daemon from profile 'other', then run this command "
+            'again. Nothing was moved.'
         )
 
     def test_name_stored_and_used_by_other_profiles(self, fake, home, capsys):
@@ -1390,8 +1402,8 @@ class TestNotMoved:
         )
         assert self.check(fake, home, capsys) == (
             "Profile 'ci' would store its keys as 'keys.ci', which profiles "
-            "'a' and 'b' already use. Nothing was moved. Rename profile 'ci', "
-            'then run this command again.'
+            "'a' and 'b' already use. Rename the profile, then run this "
+            'command again. Nothing was moved.'
         )
 
     def test_no_profile_named(self, fake, home, capsys):
@@ -1459,7 +1471,7 @@ class TestDaemon:
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 253
         half, error = run.err.split('\n', 1)
-        assert half.startswith("Not moved: Profile 'half' ")
+        assert half.startswith("Not moved: Profile 'half': It ")
         assert error.endswith('Then try again. Nothing was moved.\n')
         assert snapshot(home) == before
 
@@ -1508,7 +1520,7 @@ class TestDaemon:
             'discarded (the credential daemon may ask you to approve).\n'
         ) in run.out
         assert run.err.rstrip().endswith(
-            'Nothing was moved. After you approve, run this command again.'
+            'After you approve, run this command again. Nothing was moved.'
         )
         assert snapshot(home) == before
         assert stored(fake) != (CI_ID, CI_SECRET)
@@ -2083,9 +2095,9 @@ class TestAll:
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 0
         assert run.out.startswith(
-            "Not moved: Profile 'tok' has temporary keys (an ASIA key ID or "
-            'a session token); the credential daemon stores only long-term '
-            'keys.\n'
+            "Not moved: Profile 'tok': It has temporary keys (an ASIA key ID "
+            'or a session token); the credential daemon stores only '
+            'long-term keys.\n'
         )
         assert run.out.endswith('Moved 2 profiles.\n')
         assert moved(home, 'ci', 'ci2', 'tok') == ['ci', 'ci2']
@@ -2100,8 +2112,8 @@ class TestAll:
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 0
         assert (
-            "Not moved: Profile 'mfa' has mfa_serial, and this command can't "
-            'move a profile with an MFA device yet.\n'
+            "Not moved: Profile 'mfa': It has mfa_serial, and this command "
+            "can't move a profile with an MFA device yet.\n"
         ) in run.out
         assert run.out.endswith('Moved 2 profiles.\n')
 
@@ -2116,8 +2128,8 @@ class TestAll:
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 0
         assert (
-            "Not moved: Profile 'nope' has credential_storage = file, so its "
-            'keys stay in files.'
+            "Not moved: Profile 'nope': It has credential_storage = file, so "
+            'its keys stay in files.'
         ) in run.out
         assert moved(home, 'ci', 'ci2', 'nope') == ['ci', 'ci2']
         assert f'[nope]\n{OTHER_PAIR}' in read(home, 'credentials')
@@ -2132,7 +2144,7 @@ class TestAll:
         assert run.rc == 253
         assert run.err.startswith(PREVIEW)
         assert run.err.endswith(
-            "Not moved: Profile 'split' has parts of an access key pair in "
+            "Not moved: Profile 'split': It has parts of an access key pair in "
             '~/.aws/credentials [split] and ~/.aws/config [profile split], so '
             "the AWS CLI can't use them as a pair. Put both keys in one "
             'section, then run this command again.\n'
@@ -2151,7 +2163,7 @@ class TestAll:
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 253
         assert run.err.endswith(
-            "Not moved: Profile 'bad' has indented lines under "
+            "Not moved: Profile 'bad': It has indented lines under "
             "aws_access_key_id in ~/.aws/credentials [bad], so the AWS CLI "
             "can't use its keys. Put each key on the same line as its name, "
             'remove the indented lines, then run this command again.\n'
@@ -2168,7 +2180,7 @@ class TestAll:
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 253
         assert run.err.endswith(
-            "Not moved: Profile 'bad' has indented lines under "
+            "Not moved: Profile 'bad': It has indented lines under "
             "aws_session_token in ~/.aws/credentials [bad], so the AWS CLI "
             "can't use its keys. Remove the indented lines, then run this "
             'command again.\n'
@@ -2187,10 +2199,10 @@ class TestAll:
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 253
         assert run.err.endswith(
-            "Not moved: The AWS CLI can't add credential_daemon to profile "
-            "'bad' in ~/.aws/config: it wouldn't read back as written, as "
-            "when an indented line follows the profile's settings. Fix the "
-            'file, then run this command again.\n'
+            "Not moved: Profile 'bad': It can't have credential_daemon "
+            "added in ~/.aws/config: the setting wouldn't read back as "
+            "written, as when an indented line follows the profile's "
+            'settings. Fix the file, then run this command again.\n'
         )
         assert run.out.endswith('Moved 2 profiles.\n')
         assert moved(home, 'ci', 'ci2', 'bad') == ['ci', 'ci2']
@@ -2203,8 +2215,8 @@ class TestAll:
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 253
         assert run.err.endswith(
-            "Not moved: Profile 'ci2' would store its keys as 'keys.ci2', "
-            "which profile 'other' already uses. Rename profile 'ci2', or "
+            "Not moved: Profile 'ci2': It would store its keys as 'keys.ci2', "
+            "which profile 'other' already uses. Rename the profile, or "
             "remove credential_daemon from profile 'other', then run this "
             'command again.\n'
         )
@@ -2287,7 +2299,8 @@ class TestAll:
         # web works through its pointer, so it doesn't fail the run.
         assert run.rc == 0
         assert run.out.startswith(
-            "Not moved: Profile 'web' signs in through the credential daemon "
+            "Not moved: Profile 'web': It signs in through the credential "
+            "daemon "
             "(credential_daemon = login.ci), and access keys can't replace a "
             'sign-in. To use keys for it, remove credential_daemon from the '
             'profile, then run this command again.\n' + TWO
@@ -2315,9 +2328,9 @@ class TestAll:
         assert run.out.endswith('Nothing was moved.\n')
         assert "Not moved: Profile 'ci2': " in run.err
         assert run.err.endswith(
-            "Not moved: Profile 'ci' (not tried while the replace above "
-            'waits for approval; after you approve, run this command '
-            'again).\n'
+            "Not moved: Profile 'ci': Not tried while the replace above "
+            'waits for approval. After you approve, run this command '
+            'again.\n'
         )
         assert moved(home, 'ci', 'ci2') == []
         if on_the_fake(fake):
@@ -2383,8 +2396,8 @@ class TestAll:
         assert ci2.startswith("Not moved: Profile 'ci2': ")
         assert 'Nothing was moved' not in ci2
         assert ci3 == (
-            "Not moved: Profile 'ci3' (the credential daemon stopped "
-            'answering).'
+            "Not moved: Profile 'ci3': The credential daemon stopped "
+            'answering.'
         )
         assert moved(home, 'ci', 'ci2', 'ci3') == ['ci']
         assert f'[ci2]\n{CI2_PAIR}[ci3]\n{OTHER_PAIR}' == read(
@@ -2524,7 +2537,7 @@ class TestAll:
         lines = run.err.strip().splitlines()
         assert lines[-2].startswith("Not moved: Profile 'ci': ")
         assert lines[-1] == (
-            "Not moved: Profile 'ci2' (~/.aws/config couldn't be written)."
+            "Not moved: Profile 'ci2': ~/.aws/config couldn't be written."
         )
         assert run.out.endswith('Nothing was moved.\n')
         assert read(home, 'credentials') == f'[ci]\n{PAIR}[ci2]\n{CI2_PAIR}'
@@ -2546,8 +2559,8 @@ class TestAll:
             "The old keys in ~/.aws/credentials [ci] couldn't be removed"
         )
         assert lines[-1] == (
-            "Not moved: Profile 'ci2' (~/.aws/credentials couldn't be "
-            'written).'
+            "Not moved: Profile 'ci2': ~/.aws/credentials couldn't be "
+            'written.'
         )
         assert run.out.endswith(MOVED + 'Moved 1 profile.\n')
         assert read(home, 'credentials') == f'[ci]\n{PAIR}[ci2]\n{CI2_PAIR}'
@@ -2594,7 +2607,7 @@ class TestAll:
             run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 253
         assert run.err.strip().splitlines()[-1] == (
-            "Not moved: Profile 'ci2' (~/.aws/config couldn't be written)."
+            "Not moved: Profile 'ci2': ~/.aws/config couldn't be written."
         )
         assert run.out.endswith(MOVED + 'Moved 1 profile.\n')
         assert fake.credential('keys.ci2') is None
@@ -2622,7 +2635,12 @@ class TestAll:
         two_profiles(home, '[profile bad]\ncredential_daemon = my keys\n')
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 253
-        assert run.err.count('Not moved: The credential_daemon "my keys"') == 1
+        assert (
+            run.err.count(
+                "Not moved: Profile 'bad': The credential_daemon \"my keys\""
+            )
+            == 1
+        )
         assert moved(home, 'ci', 'ci2') == ['ci', 'ci2']
 
     def test_two_profiles_with_one_credential_name(self, fake, home, capsys):
@@ -2638,7 +2656,7 @@ class TestAll:
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
         assert run.rc == 253
         assert (
-            f"Not moved: Profile '{other}' would store its keys as {name}, "
+            f"Not moved: Profile '{other}': It would store its keys as {name}, "
             "which profile 'me@corp' uses in this run.\n"
         ) in run.err
         assert_stored(fake, (CI_ID, CI_SECRET), name)

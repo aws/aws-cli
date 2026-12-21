@@ -456,17 +456,60 @@ class TestSecureKeysError:
     @pytest.mark.parametrize('error_type', [NameTaken, ApprovalNeeded])
     def test_a_name_taken_says_to_rename_the_profile(self, error_type):
         assert messages.secure_keys_error(error_type('keys.ci'), 'ci') == (
-            "The credential daemon already has a credential named 'keys.ci'. "
-            "The files for profile 'ci' weren't changed. Rename the profile, "
-            'then run this command again.'
+            "Profile 'ci' would store its keys as 'keys.ci', but the "
+            'credential daemon already has a credential with that name. '
+            'Rename the profile, then run this command again.'
         )
 
     def test_a_refused_store_doesnt_mention_another_name(self):
         error = StoreFailed('keys.ci', Exception('Refused (PROVIDER_REFUSED)'))
         assert messages.secure_keys_error(error, 'ci') == (
-            "Refused (PROVIDER_REFUSED). The files for profile 'ci' weren't "
-            'changed.'
+            'Refused (PROVIDER_REFUSED).'
         )
+
+
+class TestSecureError:
+    @pytest.mark.parametrize(
+        'code,args',
+        [
+            (messages.SecureErrorCode.TWO_SECTIONS, ('~/.aws/config', 'ci')),
+            (
+                messages.SecureErrorCode.NAME_IN_USE,
+                ('ci', 'keys.ci', ('other',), True),
+            ),
+            (messages.SecureErrorCode.NO_TERMINAL, ()),
+        ],
+    )
+    def test_nothing_was_moved_comes_last(self, code, args):
+        text = messages.secure_error(code, *args)
+        assert text.endswith('. Nothing was moved.')
+        assert text.count('Nothing was moved.') == 1
+        assert 'Nothing was moved' not in messages.secure_error(
+            code, *args, nothing_moved=False
+        )
+
+    def test_a_profile_is_named_first(self):
+        assert messages.secure_error(
+            messages.SecureErrorCode.TWO_SECTIONS, '~/.aws/config', 'ci'
+        ).startswith("Profile 'ci' has two sections in ~/.aws/config.")
+
+    def test_daemon_down_with_another_error_shows_its_text(self):
+        text = messages.secure_error(
+            messages.SecureErrorCode.DAEMON_DOWN, ValueError('bad reply')
+        )
+        assert text == 'bad reply. Nothing was moved.'
+
+    def test_a_read_error_without_a_file_names_no_file(self):
+        text = messages.secure_error(
+            messages.SecureErrorCode.FILES_UNREADABLE, OSError(5, 'I/O error')
+        )
+        assert text == '[Errno 5] I/O error. Nothing was moved.'
+
+    def test_stored_keys_arent_said_to_be_not_moved(self):
+        text = messages.secure_error(
+            messages.SecureErrorCode.READ_BACK_FAILED, 'ci', Exception('x')
+        )
+        assert 'Nothing was moved' not in text
 
 
 class TestFileErrorText:

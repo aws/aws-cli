@@ -70,6 +70,16 @@ _REGION_INDEPENDENT_ERRORS = (
     ProfileNotFound,
 )
 
+# EAI_NODATA is not defined on every platform.
+_NO_SUCH_HOST_ERRNOS = frozenset(
+    errno
+    for errno in (
+        getattr(socket, 'EAI_NONAME', None),
+        getattr(socket, 'EAI_NODATA', None),
+    )
+    if errno is not None
+)
+
 
 class MultiRegionOperationCaller:
     """Call an operation in several regions, one after another.
@@ -319,8 +329,6 @@ class MultiRegionOperationCaller:
         )
 
     def _warn_about_truncation(self):
-        if not self._truncated:
-            return
         for region in self._truncated:
             uni_print(
                 f'warning: [{region}] the results are incomplete: this region '
@@ -350,14 +358,3 @@ def _is_dns_failure(exception):
             return cause.errno in _NO_SUCH_HOST_ERRNOS
         cause = cause.__cause__ or cause.__context__
     return False
-
-
-# EAI_NODATA is not defined on every platform.
-_NO_SUCH_HOST_ERRNOS = frozenset(
-    errno
-    for errno in (
-        getattr(socket, 'EAI_NONAME', None),
-        getattr(socket, 'EAI_NODATA', None),
-    )
-    if errno is not None
-)

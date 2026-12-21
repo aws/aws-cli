@@ -40,11 +40,6 @@ from awscli.testutils import (
     mock,
 )
 
-# A service with no endpoint data in the aws partition.  Where such a
-# service exists can only be discovered by calling a region, so a
-# hostname that does not resolve means "not here" rather than an error.
-SERVICE_WITHOUT_ENDPOINTS = 'dsql'
-
 
 def vpc_response(vpc_id):
     return {'Vpcs': [{'VpcId': vpc_id, 'CidrBlock': '10.0.0.0/16'}]}
@@ -1098,14 +1093,13 @@ class TestRegionsWithoutAnEndpoint(BaseMultiRegionTest):
 
     def setUp(self):
         super().setUp()
-        self.assertEqual(
-            self.driver.session.get_available_regions(
-                SERVICE_WITHOUT_ENDPOINTS, 'aws'
-            ),
-            [],
-            f'{SERVICE_WITHOUT_ENDPOINTS} now has endpoint data, so it no '
-            'longer exercises the region skipping behaviour',
+        # Patched rather than relying on dsql having no endpoint data, so
+        # an endpoints.json update does not break these tests.
+        patcher = mock.patch.object(
+            self.driver.session, 'get_available_regions', return_value=[]
         )
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def enabled_regions(self, *names):
         return {'Regions': [{'RegionName': name} for name in names]}
@@ -1679,6 +1673,57 @@ class TestOtherOptions(BaseMultiRegionTest):
         self.assertEqual(items, [('vpc-1', 'us-east-1')])
         self.assertEqual(called, ['us-east-1'])
         self.assertIsNotNone(token)
+
+    def test_max_items_counts_the_first_result_key_across_regions(self):
+        # As with one region, --max-items counts only the paginator's first
+        # result key (MetricAlarms); the other keys come back whole and are
+        # not repeated when the command resumes.
+        cmd = (
+            'cloudwatch describe-alarms --multi-regions us-east-1,eu-west-1 '
+            '--max-items 2'
+        )
+
+        def eu_west():
+            return {
+                'MetricAlarms': [
+                    {'AlarmName': 'm1'},
+                    {'AlarmName': 'm2'},
+                    {'AlarmName': 'm3'},
+                ],
+                'CompositeAlarms': [{'AlarmName': 'c2'}],
+            }
+
+        def names(result, key):
+            return [
+                (alarm['AlarmName'], alarm['_CliScope']['Region'])
+                for alarm in result[key]
+            ]
+
+        self.parsed_responses = [
+            {'CompositeAlarms': [{'AlarmName': 'c1'}]},
+            eu_west(),
+        ]
+        stdout, stderr, _ = self.run_cmd(cmd)
+        self.assertEqual(stderr, '')
+        first = json.loads(stdout)
+        self.assertEqual(
+            names(first, 'MetricAlarms'),
+            [('m1', 'eu-west-1'), ('m2', 'eu-west-1')],
+        )
+        self.assertEqual(
+            names(first, 'CompositeAlarms'),
+            [('c1', 'us-east-1'), ('c2', 'eu-west-1')],
+        )
+
+        self.parsed_responses = [eu_west(), eu_west()]
+        stdout, stderr, _ = self.run_cmd(
+            cmd + f' --starting-token {first["NextToken"]}'
+        )
+        self.assertEqual(stderr, '')
+        second = json.loads(stdout)
+        self.assertEqual(names(second, 'MetricAlarms'), [('m3', 'eu-west-1')])
+        self.assertEqual(second['CompositeAlarms'], [])
+        self.assertNotIn('NextToken', second)
 
     def test_starting_token_pages_through_every_region(self):
         # Paging with the returned token loses nothing, as with a single

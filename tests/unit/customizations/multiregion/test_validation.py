@@ -10,38 +10,22 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
-import argparse
-from unittest import mock
-
-import botocore.session
 import pytest
-from botocore.hooks import HierarchicalEmitter
 
 from awscli.customizations.exceptions import ParamValidationError
-from awscli.customizations.multiregion.arguments import (
-    MULTI_REGIONS_DEST,
-    MULTI_REGIONS_NAME,
-    MultiRegionsArgument,
-)
-from awscli.customizations.multiregion.caller import (
-    MultiRegionOperationCaller,
-)
 from awscli.customizations.multiregion.pagination import (
     get_pagination_tokens,
 )
-from awscli.customizations.multiregion.register import register_multi_region
 from awscli.customizations.multiregion.validation import (
     MultiRegionSpec,
     parse_multi_regions,
     validate_call_parameters,
     validate_options,
 )
-
-
-def operation_model(session, service_name, operation_name):
-    return session.get_service_model(service_name).operation_model(
-        operation_name
-    )
+from tests.unit.customizations.multiregion.utils import (
+    globals_with,
+    operation_model,
+)
 
 
 def input_tokens_for(session, service_name, operation_name):
@@ -55,64 +39,6 @@ def input_tokens_for(session, service_name, operation_name):
         session, operation_model(session, service_name, operation_name)
     )
     return input_tokens
-
-
-def globals_with(**kwargs):
-    defaults = {'region': None, 'endpoint_url': None}
-    defaults.update(kwargs)
-    return argparse.Namespace(**defaults)
-
-
-def args_with(**kwargs):
-    defaults = {'starting_token': None, 'generate_cli_skeleton': None}
-    defaults.update(kwargs)
-    return argparse.Namespace(**defaults)
-
-
-class FakeOperationCommand:
-    """Stand-in for :class:`awscli.clidriver.ServiceOperation`.
-
-    ``building-argument-table`` is emitted with the command object
-    itself; the customization reads the command's name, its parent
-    (service) name, and the operation and caller it runs in every region.
-    """
-
-    def __init__(self, parent_name, name):
-        self.name = name
-        self._parent_name = parent_name
-        self._operation_model = mock.Mock()
-        self._operation_caller = mock.Mock()
-
-
-def make_argument(session):
-    return MultiRegionsArgument(
-        session, FakeOperationCommand('ec2', 'describe-vpcs')
-    )
-
-
-def build_argument_table(
-    session,
-    service_name,
-    modeled_operation_name,
-    cli_operation_name,
-    argument_table=None,
-):
-    """Emit the command's building-argument-table event, as the CLI does."""
-    if argument_table is None:
-        argument_table = {}
-    command = FakeOperationCommand(service_name, cli_operation_name)
-    emitter = HierarchicalEmitter()
-    register_multi_region(emitter)
-    emitter.emit(
-        f'building-argument-table.{service_name}.{cli_operation_name}',
-        session=session,
-        operation_model=operation_model(
-            session, service_name, modeled_operation_name
-        ),
-        argument_table=argument_table,
-        command=command,
-    )
-    return argument_table
 
 
 class TestMultiRegionSpec:
@@ -291,150 +217,3 @@ class TestValidateCallParameters:
         assert validate_call_parameters({'Marker': 'token'}, input_tokens) is (
             None
         )
-
-
-class TestAddMultiRegionsArgument:
-    def test_added_to_an_eligible_command(self, session):
-        argument_table = build_argument_table(
-            session, 'ec2', 'DescribeVpcs', 'describe-vpcs'
-        )
-        assert list(argument_table) == [MULTI_REGIONS_NAME]
-        argument = argument_table[MULTI_REGIONS_NAME]
-        assert isinstance(argument, MultiRegionsArgument)
-        assert argument.cli_name == '--multi-regions'
-        assert argument.py_name == MULTI_REGIONS_DEST
-
-    def test_not_added_to_an_ineligible_command(self, session):
-        argument_table = build_argument_table(
-            session, 'ec2', 'TerminateInstances', 'terminate-instances'
-        )
-        assert argument_table == {}
-
-    def test_command_with_its_own_option_of_that_name_is_an_error(
-        self, session
-    ):
-        # For example a service adding a --multi-regions parameter to an
-        # allowlisted command.  Neither option may silently win.
-        with pytest.raises(ValueError) as excinfo:
-            build_argument_table(
-                session,
-                'ec2',
-                'DescribeVpcs',
-                'describe-vpcs',
-                argument_table={MULTI_REGIONS_NAME: object()},
-            )
-        assert 'aws ec2 describe-vpcs already has a --multi-regions' in str(
-            excinfo.value
-        )
-
-    def test_command_that_is_not_allowlisted_keeps_its_own_option(
-        self, session
-    ):
-        own_option = object()
-        argument_table = build_argument_table(
-            session,
-            'ec2',
-            'TerminateInstances',
-            'terminate-instances',
-            argument_table={MULTI_REGIONS_NAME: own_option},
-        )
-        assert argument_table[MULTI_REGIONS_NAME] is own_option
-
-
-class TestMultiRegionsArgumentResolve:
-    def test_gives_the_caller_the_parsed_spec(self, session):
-        argument = make_argument(session)
-        argument.resolve(
-            args_with(multi_regions='us-east-1,eu-west-1'), globals_with()
-        )
-        spec = argument._command._operation_caller._spec
-        assert isinstance(spec, MultiRegionSpec)
-        assert spec.regions == ('us-east-1', 'eu-west-1')
-
-    def test_gives_the_caller_all(self, session):
-        argument = make_argument(session)
-        argument.resolve(args_with(multi_regions='all'), globals_with())
-        assert argument._command._operation_caller._spec.is_all is True
-
-    def test_no_op_when_the_argument_is_absent(self, session):
-        argument = make_argument(session)
-        single_region_caller = argument._command._operation_caller
-        argument.resolve(args_with(), globals_with())
-        assert argument._command._operation_caller is single_region_caller
-
-    def test_no_op_when_the_argument_is_none(self, session):
-        argument = make_argument(session)
-        single_region_caller = argument._command._operation_caller
-        argument.resolve(args_with(multi_regions=None), globals_with())
-        assert argument._command._operation_caller is single_region_caller
-
-    def test_global_args_are_validated_before_the_region_list(self, session):
-        # The conflicting option is reported even though the region list
-        # would not parse either, so the user is told what to fix first.
-        with pytest.raises(ParamValidationError) as excinfo:
-            make_argument(session).resolve(
-                args_with(multi_regions='not-a-region'),
-                globals_with(region='us-west-2'),
-            )
-        assert str(excinfo.value).startswith(
-            '--region can only be used with --multi-regions all'
-        )
-
-
-class TestResolveHandlerRegistration:
-    def test_resolves_only_for_its_own_command(self):
-        session = botocore.session.get_session()
-        other = globals_with()
-        own = globals_with()
-
-        command = FakeOperationCommand('ec2', 'describe-vpcs')
-        single_region_caller = command._operation_caller
-        MultiRegionsArgument(session, command)
-
-        session.emit(
-            'operation-args-parsed.ec2.describe-subnets',
-            parsed_args=args_with(multi_regions='us-east-1'),
-            parsed_globals=other,
-        )
-        assert command._operation_caller is single_region_caller
-
-        session.emit(
-            'operation-args-parsed.ec2.describe-vpcs',
-            parsed_args=args_with(multi_regions='us-east-1'),
-            parsed_globals=own,
-        )
-        assert command._operation_caller._spec.regions == ('us-east-1',)
-
-    def test_replaces_the_operation_caller_of_its_own_command(self):
-        session = botocore.session.get_session()
-        command = FakeOperationCommand('ec2', 'describe-vpcs')
-        single_region_caller = command._operation_caller
-        MultiRegionsArgument(session, command)
-
-        session.emit(
-            'operation-args-parsed.ec2.describe-vpcs',
-            parsed_args=args_with(multi_regions='us-east-1,eu-west-1'),
-            parsed_globals=globals_with(),
-        )
-
-        # The fan-out happens where the single-region call would be made,
-        # after every calling-command handler has run.
-        caller = command._operation_caller
-        assert isinstance(caller, MultiRegionOperationCaller)
-        assert caller._operation_caller is single_region_caller
-        assert caller._spec.regions == ('us-east-1', 'eu-west-1')
-
-    def test_keeps_the_operation_caller_without_the_option(self):
-        session = botocore.session.get_session()
-        command = FakeOperationCommand('ec2', 'describe-vpcs')
-        single_region_caller = command._operation_caller
-        MultiRegionsArgument(session, command)
-
-        for value in ('us-east-1', None):
-            session.emit(
-                'operation-args-parsed.ec2.describe-vpcs',
-                parsed_args=args_with(multi_regions=value),
-                parsed_globals=globals_with(),
-            )
-
-        assert command._operation_caller is single_region_caller

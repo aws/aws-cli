@@ -34,7 +34,7 @@ MULTI_REGIONS_HELP = (
     '<code>all</code>, the partition and the enabled regions are found '
     'from <code>--region</code>, or from the default region when it is '
     'not given; with a list of regions, <code>--region</code> cannot be '
-    'used. Cannot be used with <code>--endpoint-url</code>.'
+    'used. Cannot be used with <code>--endpoint-url</code>.</p>'
 )
 
 

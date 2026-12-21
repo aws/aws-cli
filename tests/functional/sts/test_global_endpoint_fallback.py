@@ -10,6 +10,8 @@
 # distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF
 # ANY KIND, either express or implied. See the License for the specific
 # language governing permissions and limitations under the License.
+import json
+
 from awscli.testutils import BaseAWSCommandParamsTest
 
 
@@ -26,7 +28,11 @@ class TestSTSGlobalEndpointFallback(BaseAWSCommandParamsTest):
         }
 
     def test_warns_when_falling_back_to_global_endpoint(self):
-        _, stderr, _ = self.run_cmd('sts get-caller-identity')
+        stdout, stderr, _ = self.run_cmd('sts get-caller-identity')
+        self.assertEqual(
+            self.last_request_dict['url'], 'https://sts.amazonaws.com/'
+        )
+        self.assertEqual(json.loads(stdout), self.parsed_response)
         self.assertEqual(stderr.count('warning:'), 1)
         self.assertIn('global endpoint (sts.amazonaws.com)', stderr)
         self.assertIn('AWS_STS_DISALLOW_GLOBAL_ENDPOINT=true', stderr)

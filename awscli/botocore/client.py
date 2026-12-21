@@ -75,6 +75,7 @@ from botocore.utils import (
 logger = logging.getLogger(__name__)
 history_recorder = get_global_history_recorder()
 
+
 class AuthErrorInvalidationHandler:
     """Invalidates cached credentials after auth-failure responses."""
 

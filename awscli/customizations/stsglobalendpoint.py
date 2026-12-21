@@ -16,8 +16,8 @@ import threading
 STS_GLOBAL_ENDPOINT_FALLBACK_WARNING = (
     'warning: No AWS Region is configured, so AWS STS is using the global '
     'endpoint ({hostname}). A future AWS CLI version will require a '
-    'Region. Set one with --region or AWS_REGION, or set '
-    'AWS_STS_DISALLOW_GLOBAL_ENDPOINT=true to opt in now.\n'
+    'Region, set one with --region or AWS_REGION. To opt in to the new '
+    'behavior now, set AWS_STS_DISALLOW_GLOBAL_ENDPOINT=true.\n'
 )
 
 

@@ -17,7 +17,9 @@ from botocore.exceptions import (
 )
 
 from awscli.customizations.configure.credential_daemon_keys import TypedKeys
-from awscli.customizations.credential_daemon.advice import explain_error
+from awscli.customizations.credential_daemon.advice import (
+    refused_keys_advice,
+)
 from awscli.customizations.credential_daemon.keys import apply, profile_keys
 from awscli.customizations.credential_daemon.keys.actions import keys_action
 from awscli.customizations.credential_daemon.keys.profile_keys import (
@@ -425,13 +427,10 @@ class KeysSecureCredentials(TypedKeys):
         # Unlike aws configure, the keys weren't just typed, and the
         # credential daemon doesn't check keys with AWS when it stores them.
         def check():
-            client = self.client()
             try:
-                client.get_credentials(name)
+                self.client().get_credentials(name)
             except CredentialDaemonError as e:
-                raise apply.CheckFailed(
-                    _read_back_error(e, client, profile, name)
-                ) from e
+                raise apply.CheckFailed(_read_back_error(e, profile)) from e
 
         return check
 
@@ -536,18 +535,21 @@ def _planned_from(facts):
     )
 
 
-def _read_back_error(error, client, profile, name):
-    """``error`` as the profile's commands word it, such as with proxy advice."""
+def _read_back_error(error, profile):
+    """``error`` with the proxy or key advice its code calls for, if any."""
+    reply = {
+        'code': error.code,
+        'data': error.data,
+        'daemon_message': error.daemon_message,
+    }
     if isinstance(error, CredentialDaemonProviderUnavailableError):
         # Its fmt holds the proxy advice, which the client's message lacks,
         # as CredentialDaemonFetcher rebuilds it.
-        return type(error)(
-            code=error.code,
-            data=error.data,
-            daemon_message=error.daemon_message,
-        )
+        return type(error)(**reply)
     if isinstance(error, CredentialDaemonProviderRefusedError):
-        return explain_error(error, client, profile, name) or error
+        # Not the sign-in advice other commands add: aws configure would
+        # write the keys to the files, and this run already stored them.
+        return type(error)(advice=refused_keys_advice(profile), **reply)
     return error
 
 

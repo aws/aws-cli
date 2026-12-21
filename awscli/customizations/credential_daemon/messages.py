@@ -29,7 +29,6 @@ from botocore.exceptions import (
     CredentialDaemonError,
     CredentialDaemonNotRunningError,
     CredentialDaemonProtocolError,
-    CredentialDaemonProviderRefusedError,
     CredentialDaemonUnsupportedPlatformError,
     CredentialDaemonUntrustedSocketError,
 )
@@ -1391,15 +1390,10 @@ def _secure_not_used(
 
 
 def _secure_read_back_failed(profile_name, error):
-    # Key advice comes only with keys AWS refused; it, like the daemon-down
-    # text, already says what to do.
+    # The daemon-down text already says what to do.
     if isinstance(error, DAEMON_UNAVAILABLE_ERRORS):
         return _secure_not_used(profile_name, daemon_down_message(error), None)
     why = end_sentence(strip_control_characters(str(error)))
-    if isinstance(error, CredentialDaemonProviderRefusedError) and (
-        error.kwargs.get('advice')
-    ):
-        return _secure_not_used(profile_name, why, None)
     return _secure_not_used(profile_name, why)
 
 

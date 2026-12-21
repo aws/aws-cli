@@ -115,11 +115,10 @@ NOT_USED_IN_A_RUN = (
     'them: '
 )
 FIX = 'Fix that, then run this command again.'
-# The advice aws s3 ls --profile ci would give for keys AWS refuses.
+# The first part of the advice other commands give for keys AWS refuses.
 REFUSED_KEYS = (
     "AWS refused the access keys for profile 'ci'. Check the access key ID "
-    'and secret access key. Run aws configure --profile ci to enter its keys '
-    'again. To use an MFA device with them, set mfa_serial first. '
+    'and secret access key. '
 )
 NO_TERMINAL = (
     "The command asks before it moves keys, and it can't ask unless both "
@@ -1570,7 +1569,7 @@ class TestDaemon:
         assert run.rc == 253
         assert run.error == (
             f'{NOT_USED}{REFUSED_KEYS}The credential daemon said: '
-            'InvalidClientTokenId.'
+            f'InvalidClientTokenId. {FIX}'
         )
         assert snapshot(home) == before
         assert_no_approval_asked(fake)
@@ -2498,7 +2497,7 @@ class TestAll:
         assert run.rc == 253
         assert (
             f"Not moved: Profile 'ci': {NOT_USED_IN_A_RUN}{REFUSED_KEYS}The "
-            'credential daemon said: InvalidClientTokenId.\n'
+            f'credential daemon said: InvalidClientTokenId. {FIX}\n'
         ) in run.err
         assert run.out.endswith(MOVED_CI2 + REMOVED_CI2 + 'Moved 1 profile.\n')
         assert moved(home, 'ci', 'ci2') == ['ci2']

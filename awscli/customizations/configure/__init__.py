@@ -13,7 +13,11 @@
 import os
 import sys
 
-from awscli.compat import is_windows, shlex
+import shlex
+
+from botocore.configloader import raw_config_parse
+from botocore.exceptions import ConfigNotFound, ConfigParseError
+from awscli.compat import is_windows
 from awscli.customizations.utils import uni_print
 
 NOT_SET = '<not set>'
@@ -52,6 +56,32 @@ def mask_value(current_value):
         return 'None'
     else:
         return ('*' * 16) + current_value[-4:]
+
+
+def _get_default_profile_section(config_path):
+    """Returns the section header for the default profile that already exists.
+    
+    For the default profile, checks whether [default] or [profile default]
+    already exists in the config file and returns that one to avoid adding
+    a duplicate section.
+    """
+    try:
+        raw_config = raw_config_parse(config_path, parse_subsections=False)
+    except (ConfigNotFound, ConfigParseError):
+        return 'default'
+    
+    section = 'default'
+    for header in raw_config:
+        if header == 'default':
+            section = header
+        elif header.startswith('profile'):
+            try:
+                parts = shlex.split(header)
+            except ValueError:
+                continue
+            if parts == ['profile', 'default']:
+                section = header
+    return section
 
 
 def profile_to_section(profile_name):

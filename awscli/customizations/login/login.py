@@ -18,6 +18,7 @@ from awscli.customizations.agenttoolkit.hint import (
     maybe_prompt_agent_toolkit,
 )
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.configure import _get_default_profile_section
 from awscli.customizations.configure.writer import ConfigFileWriter
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.customizations.login.utils import (
@@ -391,11 +392,12 @@ class LoginCommand(BasicCommand):
             self._session.get_config_variable('config_file')
         )
 
-        section_name = (
-            'default'
-            if profile_name == 'default'
-            else f'profile {profile_name}'
-        )
+        if profile_name == 'default':
+            # For default profile, check what section already exists
+            # to avoid creating duplicate sections
+            section_name = _get_default_profile_section(config_filename)
+        else:
+            section_name = f'profile {profile_name}' 
 
         new_values = {
             '__section__': section_name,

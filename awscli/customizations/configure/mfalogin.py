@@ -191,7 +191,10 @@ class ConfigureMFALoginCommand(BasicCommand):
             expiration_time = str(temp_credentials['Expiration'])
 
         self._config_writer.update_config(
-            credential_values, credentials_file, check_permissions=True
+            credential_values,
+            credentials_file,
+            check_permissions=True,
+            typed_sections=False,
         )
 
         sys.stdout.write(

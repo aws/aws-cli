@@ -43,7 +43,12 @@ class TestConfigureCommand(unittest.TestCase):
         expected_creds_file = os.path.expanduser('~/fake_credentials_filename')
         self.assertEqual(
             credentials_file_call,
-            mock.call(new_values, expected_creds_file, check_permissions=True),
+            mock.call(
+                new_values,
+                expected_creds_file,
+                check_permissions=True,
+                typed_sections=False,
+            ),
         )
 
     def test_configure_command_sends_values_to_writer(self):
@@ -239,7 +244,10 @@ class TestConfigureCommand(unittest.TestCase):
         self.configure(args=[], parsed_globals=self.global_args)
         expected_creds_file = os.path.expanduser('~/fake_credentials_filename')
         self.writer.update_config.assert_any_call(
-            mock.ANY, expected_creds_file, check_permissions=True
+            mock.ANY,
+            expected_creds_file,
+            check_permissions=True,
+            typed_sections=False,
         )
 
     def test_no_check_permissions_when_no_credential_values_changed(self):

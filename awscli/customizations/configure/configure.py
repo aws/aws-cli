@@ -266,4 +266,5 @@ class ConfigureCommand(BasicCommand):
                 credential_file_values,
                 shared_credentials_filename,
                 check_permissions=True,
+                typed_sections=False,
             )

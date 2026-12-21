@@ -243,6 +243,127 @@ class TestConfigureCommand(BaseAWSCommandParamsTest):
             self.get_config_file_contents(),
         )
 
+    def test_set_with_profile_spaces_updates_double_quoted_section(self):
+        self.set_config_file_contents(
+            '[profile "test with spaces"]\nregion = us-west-2\n'
+        )
+        self.run_cmd(
+            [
+                "configure",
+                "set",
+                "region",
+                "us-west-1",
+                "--profile",
+                "test with spaces",
+            ]
+        )
+        self.assertEqual(
+            '[profile "test with spaces"]\nregion = us-west-1\n',
+            self.get_config_file_contents(),
+        )
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        stdout, _, _ = self.run_cmd(
+            ["configure", "get", "region", "--profile", "test with spaces"]
+        )
+        self.assertEqual(stdout.strip(), "us-west-1")
+
+    def test_set_with_profile_spaces_updates_section_that_is_read(self):
+        self.set_config_file_contents(
+            '[profile "test with spaces"]\n'
+            "region = us-west-2\n"
+            "[profile 'test with spaces']\n"
+            "region = us-east-2\n"
+        )
+        self.run_cmd(
+            [
+                "configure",
+                "set",
+                "region",
+                "us-west-1",
+                "--profile",
+                "test with spaces",
+            ]
+        )
+        self.assertEqual(
+            '[profile "test with spaces"]\n'
+            "region = us-west-2\n"
+            "[profile 'test with spaces']\n"
+            "region = us-west-1\n",
+            self.get_config_file_contents(),
+        )
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        stdout, _, _ = self.run_cmd(
+            ["configure", "get", "region", "--profile", "test with spaces"]
+        )
+        self.assertEqual(stdout.strip(), "us-west-1")
+
+    def test_set_updates_section_read_for_header_with_later_bracket(self):
+        # [profile dev]x] is the profile "dev" on Python 3.9 and "dev]x"
+        # on 3.10 and later. Either way, the value set is the one read.
+        self.set_config_file_contents("[profile dev]x]\nregion = us-west-2\n")
+        self.run_cmd(
+            ["configure", "set", "region", "us-west-1", "--profile", "dev"]
+        )
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        stdout, _, _ = self.run_cmd(
+            ["configure", "get", "region", "--profile", "dev"]
+        )
+        self.assertEqual(stdout.strip(), "us-west-1")
+
+    @mock.patch("awscli.customizations.configure.configure.compat_input")
+    def test_configure_with_profile_spaces_updates_double_quoted_section(
+        self, mock_input
+    ):
+        self.set_config_file_contents(
+            '[profile "test with spaces"]\nregion = us-west-2\n'
+        )
+        mock_input.side_effect = ["", "", "us-west-1", ""]
+        self.run_cmd(["configure", "--profile", "test with spaces"])
+        self.assertEqual(
+            '[profile "test with spaces"]\nregion = us-west-1\n',
+            self.get_config_file_contents(),
+        )
+
+    def test_set_credentials_updates_only_exact_header(self):
+        # In the credentials file, [profile x] is the profile named
+        # "profile x", and [profile 'x'] is another profile.
+        credentials_filename = self.files.create_file(
+            "credentials",
+            "[profile x]\n"
+            "aws_access_key_id = MINE\n"
+            "[profile 'x']\n"
+            "aws_access_key_id = OTHER\n",
+        )
+        self.environ["AWS_SHARED_CREDENTIALS_FILE"] = credentials_filename
+        self.set_config_file_contents("")
+        self.run_cmd(
+            [
+                "configure",
+                "set",
+                "aws_access_key_id",
+                "NEW",
+                "--profile",
+                "profile x",
+            ]
+        )
+        with open(credentials_filename) as f:
+            self.assertEqual(
+                "[profile x]\n"
+                "aws_access_key_id = NEW\n"
+                "[profile 'x']\n"
+                "aws_access_key_id = OTHER\n",
+                f.read(),
+            )
+        self.driver = create_clidriver()
+        profiles = self.driver.session.full_config["profiles"]
+        self.assertEqual(profiles["profile x"]["aws_access_key_id"], "NEW")
+        self.assertEqual(
+            profiles["profile 'x'"]["aws_access_key_id"], "OTHER"
+        )
+
     def test_set_with_profile_unknown_nested_key(self):
         self.run_cmd(
             [

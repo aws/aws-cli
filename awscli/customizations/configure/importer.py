@@ -222,4 +222,6 @@ class CredentialImporter:
             'aws_access_key_id': akid,
             'aws_secret_access_key': sak,
         }
-        self._config_writer.update_config(config_profile, credentials_file)
+        self._config_writer.update_config(
+            config_profile, credentials_file, typed_sections=False
+        )

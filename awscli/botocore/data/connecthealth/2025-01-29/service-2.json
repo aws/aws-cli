@@ -455,6 +455,11 @@
         }
       }
     },
+    "AllBaseSections":{
+      "type":"structure",
+      "members":{},
+      "documentation":"<p>An empty structure. Set <code>allSections</code> to this structure to keep every standard section of the base template without listing the sections by name.</p>"
+    },
     "ArtifactDetails":{
       "type":"structure",
       "members":{
@@ -483,6 +488,45 @@
     "AudioOffset":{
       "type":"double",
       "box":true
+    },
+    "BaseSectionName":{
+      "type":"string",
+      "enum":[
+        "CHIEF_COMPLAINT",
+        "HISTORY_OF_PRESENT_ILLNESS",
+        "REVIEW_OF_SYSTEMS",
+        "PAST_MEDICAL_HISTORY",
+        "PAST_FAMILY_HISTORY",
+        "PAST_SOCIAL_HISTORY",
+        "PHYSICAL_EXAMINATION",
+        "DIAGNOSTIC_TESTING",
+        "ASSESSMENT",
+        "PLAN",
+        "DATA",
+        "GOAL",
+        "PROGRESS",
+        "INTERVENTION",
+        "RESPONSE",
+        "SITUATION",
+        "BEHAVIOR",
+        "SUBJECTIVE",
+        "OBJECTIVE"
+      ]
+    },
+    "BaseSectionSelection":{
+      "type":"structure",
+      "members":{
+        "allSections":{
+          "shape":"AllBaseSections",
+          "documentation":"<p>Specifies that the note keeps every standard section of the base template.</p>"
+        },
+        "sectionNames":{
+          "shape":"SectionNameList",
+          "documentation":"<p>The standard sections of the base template to keep in the note. The note leaves out the standard sections that you don't list. Specify 1 to 50 names, with no duplicates. Names are case sensitive.</p> <p>Each name must be a standard section of <code>HISTORY_AND_PHYSICAL</code>: <code>CHIEF_COMPLAINT</code>, <code>HISTORY_OF_PRESENT_ILLNESS</code>, <code>REVIEW_OF_SYSTEMS</code>, <code>PAST_MEDICAL_HISTORY</code>, <code>PAST_FAMILY_HISTORY</code>, <code>PAST_SOCIAL_HISTORY</code>, <code>PHYSICAL_EXAMINATION</code>, <code>DIAGNOSTIC_TESTING</code>, <code>ASSESSMENT</code>, or <code>PLAN</code>.</p>"
+        }
+      },
+      "documentation":"<p>The standard sections of the base template to keep in the note. Specify exactly one of <code>allSections</code> or <code>sectionNames</code>. Neither member has a default. If you omit <code>baseSectionsToInclude</code>, the note contains only the sections that <code>templateInstructions</code> define.</p>",
+      "union":true
     },
     "Boolean":{
       "type":"boolean",
@@ -848,10 +892,7 @@
     },
     "CustomTemplate":{
       "type":"structure",
-      "required":[
-        "templateType",
-        "templateInstructions"
-      ],
+      "required":["templateType"],
       "members":{
         "templateType":{
           "shape":"CustomTemplateBase",
@@ -859,7 +900,11 @@
         },
         "templateInstructions":{
           "shape":"TemplateInstructions",
-          "documentation":"<p>Custom instructions for each section of the template</p>"
+          "documentation":"<p>Custom instructions for each section of the template. If you provide instructions, specify 1 to 20. If you omit them, you must set <code>baseSectionsToInclude</code>, and the note contains only the standard sections that you keep.</p> <p>Without <code>baseSectionsToInclude</code>, the note contains exactly the sections that these instructions define.</p> <p>With <code>baseSectionsToInclude</code>, an instruction whose <code>sectionHeader</code> is the name of a standard section that you keep rewrites that section. An instruction with any other header adds a section to the note. The service rejects a header that names a standard section that you don't keep. It also rejects a header that matches a standard section name except for case or underscores, for example <code>plan</code> or <code>HistoryOfPresentIllness</code>. Section headers must be unique.</p>"
+        },
+        "baseSectionsToInclude":{
+          "shape":"BaseSectionSelection",
+          "documentation":"<p>Additive template customization is in preview release for Amazon Connect Health and is subject to change. To request access to this feature, contact your AWS account team.</p> <p>The standard sections of the base template (<code>templateType</code>) to keep in the note. The service generates the sections that you keep as it does for the base template, so you only need to provide instructions for the sections that you add or rewrite. You can use this only when <code>templateType</code> is <code>HISTORY_AND_PHYSICAL</code>.</p>"
         }
       },
       "documentation":"<p>Configuration for using a custom note template with specific instructions</p>"
@@ -2769,6 +2814,12 @@
       "min":0,
       "pattern":"s3://[a-z0-9][\\.\\-a-z0-9]{1,61}[a-z0-9](/.*)?"
     },
+    "SectionNameList":{
+      "type":"list",
+      "member":{"shape":"BaseSectionName"},
+      "max":50,
+      "min":1
+    },
     "SensitiveIsoDateString":{
       "type":"string",
       "pattern":"\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])",
@@ -3226,7 +3277,7 @@
       "type":"list",
       "member":{"shape":"TemplateSectionInstruction"},
       "max":20,
-      "min":1
+      "min":0
     },
     "TemplateSectionInstruction":{
       "type":"structure",

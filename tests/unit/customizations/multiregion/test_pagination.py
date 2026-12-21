@@ -41,7 +41,7 @@ def shipped_paginator(session, cli_service_name, operation_name):
 
 
 def get_input_tokens(session, service_name, operation_model):
-    return get_pagination_tokens(session, service_name, operation_model)[0]
+    return get_pagination_tokens(session, operation_model)[0]
 
 
 def as_name_set(value):
@@ -303,7 +303,7 @@ class TestPaginationTokens:
         )
         assert output_members(operation_model)
 
-        assert get_pagination_tokens(session, 'sts', operation_model) == (
+        assert get_pagination_tokens(session, operation_model) == (
             frozenset(),
             frozenset(),
         )

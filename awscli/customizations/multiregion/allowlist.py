@@ -463,11 +463,6 @@ ALLOWED_OPERATIONS = {
 }
 
 
-def is_eligible(service_name, operation_name):
-    """Report whether a command may be run with ``--multi-regions``."""
-    return operation_name in ALLOWED_OPERATIONS.get(service_name, ())
-
-
 def argument_table_events():
     """The building-argument-table events of the allowlisted commands."""
     return [

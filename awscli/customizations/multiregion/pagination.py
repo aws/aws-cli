@@ -43,13 +43,17 @@ def decode_token(token, regions):
     return regions.index(region), region_token
 
 
-def get_pagination_tokens(session, service_name, operation_model):
+def get_pagination_tokens(session, operation_model):
     """The members that carry pagination state rather than data.
 
     Returns the input members that resume pagination in one region, and
     the output members that are pagination state.
     """
-    config = get_paginator_config(session, service_name, operation_model.name)
+    config = get_paginator_config(
+        session,
+        operation_model.service_model.service_name,
+        operation_model.name,
+    )
     if config is None:
         # The allowlist only has unpaginated commands without a model.
         return frozenset(), frozenset()

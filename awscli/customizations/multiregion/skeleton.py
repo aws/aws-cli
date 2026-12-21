@@ -27,7 +27,7 @@ def get_multi_regions_spec(parsed_args):
 
 def remove_input_tokens(session, operation_model, skeleton):
     """Leave out the input tokens, which --multi-regions rejects."""
-    input_tokens, _ = _get_pagination_tokens(session, operation_model)
+    input_tokens, _ = get_pagination_tokens(session, operation_model)
     for token in input_tokens:
         skeleton.pop(token, None)
 
@@ -57,7 +57,7 @@ def generate_output_skeleton(
     response = operation_caller._make_client_call(
         client, operation_model.name, call_parameters, parsed_globals
     )
-    _, response_tokens = _get_pagination_tokens(session, operation_model)
+    _, response_tokens = get_pagination_tokens(session, operation_model)
     skeleton, _ = label_region_response(response, region, response_tokens)
     if response_tokens:
         # Where the token that resumes a --max-items listing goes.
@@ -66,9 +66,3 @@ def generate_output_skeleton(
         operation_model.name, skeleton, parsed_globals
     )
     return 0
-
-
-def _get_pagination_tokens(session, operation_model):
-    return get_pagination_tokens(
-        session, operation_model.service_model.service_name, operation_model
-    )

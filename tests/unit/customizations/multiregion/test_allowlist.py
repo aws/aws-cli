@@ -14,10 +14,7 @@ import re
 
 import pytest
 
-from awscli.customizations.multiregion.allowlist import (
-    ALLOWED_OPERATIONS,
-    is_eligible,
-)
+from awscli.customizations.multiregion.allowlist import ALLOWED_OPERATIONS
 from awscli.customizations.multiregion.arguments import (
     MULTI_REGIONS_NAME,
     MultiRegionsArgument,
@@ -65,9 +62,7 @@ def test_allowlisted_command_can_be_merged(
     command = get_cli_command(cli_service_name, operation_name)
     record_operation(record_property, command)
     operation_model = command._operation_model
-    _, tokens = get_pagination_tokens(
-        session, operation_model.service_model.service_name, operation_model
-    )
+    _, tokens = get_pagination_tokens(session, operation_model)
     assert is_mergeable(operation_model, tokens)
 
 
@@ -170,7 +165,7 @@ def test_allowlisted_command_is_named_like_a_read_only_operation(
 def test_command_that_is_not_allowlisted_is_rejected(
     cli_service_name, operation_name
 ):
-    assert not is_eligible(cli_service_name, operation_name)
+    assert operation_name not in ALLOWED_OPERATIONS.get(cli_service_name, ())
 
 
 @pytest.mark.parametrize(
@@ -206,7 +201,7 @@ def test_command_that_is_not_allowlisted_is_rejected(
 def test_command_returning_the_same_data_everywhere_is_not_eligible(
     cli_service_name, operation_name
 ):
-    assert not is_eligible(cli_service_name, operation_name)
+    assert operation_name not in ALLOWED_OPERATIONS.get(cli_service_name, ())
 
 
 @pytest.mark.parametrize(
@@ -230,4 +225,4 @@ def test_command_returning_the_same_data_everywhere_is_not_eligible(
 def test_command_requiring_one_of_several_identifiers_is_not_eligible(
     cli_service_name, operation_name
 ):
-    assert not is_eligible(cli_service_name, operation_name)
+    assert operation_name not in ALLOWED_OPERATIONS.get(cli_service_name, ())

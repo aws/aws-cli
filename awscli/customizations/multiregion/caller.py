@@ -14,6 +14,7 @@
 import copy
 import logging
 import socket
+import sys
 
 from botocore.exceptions import (
     ClientError,
@@ -26,7 +27,6 @@ from botocore.exceptions import (
 )
 from botocore.utils import ensure_boolean
 
-from awscli.compat import get_stderr_text_writer
 from awscli.customizations.exceptions import (
     ParamValidationError as CLIParamValidationError,
 )
@@ -46,6 +46,7 @@ from awscli.customizations.multiregion.resolution import resolve_regions
 from awscli.customizations.multiregion.validation import (
     validate_call_parameters,
 )
+from awscli.customizations.utils import uni_print
 
 LOG = logging.getLogger(__name__)
 
@@ -94,7 +95,7 @@ class MultiRegionOperationCaller:
             service_name
         ).operation_model(operation_name)
         input_tokens, response_tokens = get_pagination_tokens(
-            self._session, service_name, operation_model
+            self._session, operation_model
         )
         validate_call_parameters(parameters, input_tokens)
         if parsed_globals.sign_request:
@@ -142,8 +143,7 @@ class MultiRegionOperationCaller:
                 self._operation_caller._display_response(
                     operation_name, merged, parsed_globals
                 )
-        if resolved.endpoint_variant:
-            self._warn_about_skipped_regions(service_name)
+        self._warn_about_skipped_regions(service_name, resolved)
         self._warn_about_truncation()
         return 0
 
@@ -306,31 +306,29 @@ class MultiRegionOperationCaller:
                 f'[{", ".join(self._skipped)}] {message}:',
             )
 
-    def _warn_about_skipped_regions(self, service_name):
+    def _warn_about_skipped_regions(self, service_name, resolved):
         # Without an endpoint variant, a region is only left out when the
         # service was never launched there, which is not worth a notice.
-        if not self._skipped:
+        if not self._skipped or not resolved.endpoint_variant:
             return
-        stderr = get_stderr_text_writer()
-        stderr.write(
-            f'warning: [{", ".join(self._skipped)}] skipped: no FIPS or dual-stack '
-            f'endpoint for {service_name} there, so the results leave '
-            'these regions out.\n'
+        uni_print(
+            f'warning: [{", ".join(self._skipped)}] skipped: no FIPS or '
+            f'dual-stack endpoint for {service_name} there, so the results '
+            'leave these regions out.\n',
+            sys.stderr,
         )
-        stderr.flush()
 
     def _warn_about_truncation(self):
         if not self._truncated:
             return
-        stderr = get_stderr_text_writer()
         for region in self._truncated:
-            stderr.write(
+            uni_print(
                 f'warning: [{region}] the results are incomplete: this region '
                 'returned a pagination token, which cannot be used with '
                 '--multi-regions. Re-run the command for this region on '
-                'its own to page through the rest.\n'
+                'its own to page through the rest.\n',
+                sys.stderr,
             )
-        stderr.flush()
 
 
 def _add_context(error, context):

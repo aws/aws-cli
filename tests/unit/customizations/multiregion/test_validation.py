@@ -52,9 +52,7 @@ def input_tokens_for(session, service_name, operation_name):
     in the CLI's own source.
     """
     input_tokens, _ = get_pagination_tokens(
-        session,
-        service_name,
-        operation_model(session, service_name, operation_name),
+        session, operation_model(session, service_name, operation_name)
     )
     return input_tokens
 
@@ -349,16 +347,16 @@ class TestMultiRegionsArgumentResolve:
         assert argument._command._operation_caller._spec.is_all is True
 
     def test_no_op_when_the_argument_is_absent(self, session):
-        parsed_globals = globals_with()
-        make_argument(session).resolve(args_with(), parsed_globals)
-        assert not hasattr(parsed_globals, 'multi_regions')
+        argument = make_argument(session)
+        single_region_caller = argument._command._operation_caller
+        argument.resolve(args_with(), globals_with())
+        assert argument._command._operation_caller is single_region_caller
 
     def test_no_op_when_the_argument_is_none(self, session):
-        parsed_globals = globals_with()
-        make_argument(session).resolve(
-            args_with(multi_regions=None), parsed_globals
-        )
-        assert not hasattr(parsed_globals, 'multi_regions')
+        argument = make_argument(session)
+        single_region_caller = argument._command._operation_caller
+        argument.resolve(args_with(multi_regions=None), globals_with())
+        assert argument._command._operation_caller is single_region_caller
 
     def test_global_args_are_validated_before_the_region_list(self, session):
         # The conflicting option is reported even though the region list

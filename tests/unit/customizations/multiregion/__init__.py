@@ -72,9 +72,7 @@ def _is_structure(shape):
 
 def response_tokens(session, cli_service_name, operation_name):
     _, tokens = get_pagination_tokens(
-        session,
-        botocore_service_name(cli_service_name),
-        get_operation_model(session, cli_service_name, operation_name),
+        session, get_operation_model(session, cli_service_name, operation_name)
     )
     return tokens
 

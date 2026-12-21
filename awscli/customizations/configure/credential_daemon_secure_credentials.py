@@ -420,7 +420,7 @@ class KeysSecureCredentials(TypedKeys):
 
     def _read_back(self, name):
         # Unlike aws configure, the keys weren't just typed, and the
-        # credential daemon doesn't check keys when it stores them.
+        # credential daemon doesn't check keys with AWS when it stores them.
         def check():
             try:
                 self.client().get_credentials(name)

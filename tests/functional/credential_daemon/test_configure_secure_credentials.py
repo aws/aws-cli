@@ -1592,6 +1592,30 @@ class TestDaemon:
         assert read(home, 'config') == '[profile ci]\n' + POINTER
         assert read(home, 'credentials') == ''
 
+    def test_a_key_id_with_a_same_line_comment(self, fake, home, capsys):
+        # botocore keeps a same-line comment in the value, so the key ID
+        # sent has spaces in it.
+        write(
+            home,
+            '',
+            f'[ci]\naws_access_key_id = {CI_ID} # old key\n'
+            f'aws_secret_access_key = {CI_SECRET}\n',
+        )
+        before = snapshot(home)
+        run = secure_credentials(capsys, '--yes')
+        if on_the_fake(fake):
+            # The fake doesn't check the key ID's characters.
+            assert run.rc == 0
+            assert stored(fake) == (f'{CI_ID} # old key', CI_SECRET)
+            return
+        assert run.rc == 253
+        assert run.error.startswith(
+            'The credential daemon rejected the request: access_key_id'
+        )
+        assert run.error.endswith('Nothing was moved.')
+        assert snapshot(home) == before
+        assert credential_names(fake) == []
+
 
 class TestFilesAndInterrupts:
     def test_config_not_utf8_while_asked(self, fake, home, capsys):

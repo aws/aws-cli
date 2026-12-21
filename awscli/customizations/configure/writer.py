@@ -17,7 +17,7 @@ from . import SectionNotFoundError, warn_if_permissive
 
 
 class ConfigFileWriter:
-    SECTION_REGEX = re.compile(r'^\s*\[(?P<header>[^]]+)\]')
+    SECTION_REGEX = re.compile(r'^\s*\[(?P<header>.+)\]')
     OPTION_REGEX = re.compile(
         r'(?P<option>[^:=][^:=]*)'
         r'\s*(?P<vi>[:=])\s*'
@@ -272,7 +272,13 @@ class ConfigFileWriter:
 
     def _matches_section(self, match, section_name):
         parts = section_name.split(' ')
-        unquoted_match = match.group(0) == f'[{section_name}]'
+        # Extract header from file - it might be escaped or not
+        extracted_header = match.group('header')
+        # Unescape both extracted header and search term for comparison
+        # This handles both old files ([a]b]) and new files ([a\]b])
+        normalized_extracted = extracted_header.replace(r'\]', ']')
+        normalized_search = section_name.replace(r'\]', ']')
+        unquoted_match = normalized_extracted == normalized_search
         if len(parts) > 1:
             quoted_match = (
                 match.group(0) == f'[{parts[0]} "{" ".join(parts[1:])}"]'

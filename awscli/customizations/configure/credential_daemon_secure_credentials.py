@@ -34,7 +34,9 @@ from awscli.customizations.credential_daemon.messages import (
     keys_error,
     print_preview_notice,
     refusal_error,
+    reread_failed_reason,
     secure_error,
+    secure_pair_changed_reason,
     sso_without_role_reason,
 )
 from awscli.customizations.credential_daemon.secure_credentials import (
@@ -487,9 +489,16 @@ class KeysSecureCredentials(TypedKeys):
         # Keys' own re-read before the removal, with its reason worded
         # for this command: a pair edited since the plan stays.
         why = super().why_keep(facts, action, delete)
-        if why == KEYS_CHANGED_REASON:
-            return SECURE_KEYS_CHANGED_REASON
-        return why
+        if why != KEYS_CHANGED_REASON:
+            return why
+        try:
+            now = profile_keys.reread(facts)
+        except ConfigParseError as e:
+            return reread_failed_reason(e)
+        if now.used_pair != facts.used_pair:
+            # The files hold other keys than the ones stored.
+            return secure_pair_changed_reason(facts.profile)
+        return SECURE_KEYS_CHANGED_REASON
 
 
 def _daemon_choice(decision):

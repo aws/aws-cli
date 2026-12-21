@@ -747,7 +747,7 @@ def keys_not_removed_error(where, why):
 
 def keys_kept_error(where, why):
     """The keys are in the daemon, but the old ones in ``where`` were kept: ``why``."""
-    return f'Kept the old keys in {where}: {end_sentence(why)}'
+    return f'Kept the keys in {where}: {end_sentence(why)}'
 
 
 def daemon_setting_not_read_reason(config_file, name, profile_name):
@@ -1147,6 +1147,17 @@ SECURE_KEYS_CHANGED_REASON = (
     'the files changed while this command ran, and the profile uses the '
     'keys this command stored'
 )
+
+
+def secure_pair_changed_reason(profile_name):
+    """Why the pair in the files stays when it isn't the one just stored."""
+    shown = strip_control_characters(profile_name)
+    return (
+        'they changed while this command ran, so they aren\'t the keys '
+        f"profile '{shown}' now uses from the {CREDENTIAL_DAEMON}. To use "
+        f"them instead, remove {CREDENTIAL_DAEMON_KEY} from profile "
+        f"'{shown}', then run this command again"
+    )
 
 
 def secure_error(code, *args, nothing_moved=True):

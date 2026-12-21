@@ -1655,7 +1655,7 @@ class TestFilesAndInterrupts:
         run = secure_credentials(capsys, '--yes', writer=Writer(update))
         assert run.rc == 1, run.err
         assert run.error.startswith(
-            'Kept the old keys in ~/.aws/credentials [ci]: the AWS CLI '
+            'Kept the keys in ~/.aws/credentials [ci]: the AWS CLI '
             "couldn't read the files again ("
         )
         assert read(home, 'credentials') == f'[ci]\n{PAIR}'
@@ -1867,14 +1867,41 @@ class TestFilesAndInterrupts:
         ):
             run = secure_credentials(capsys, '--yes')
         assert run.rc == 1
+        # The files hold the edited pair, not the stored one.
         assert (
-            'Kept the old keys in ~/.aws/credentials [ci]: the files changed '
-            'while this command ran, and the profile uses the keys this '
-            'command stored.'
+            "Kept the keys in ~/.aws/credentials [ci]: they changed while "
+            "this command ran, so they aren't the keys profile 'ci' now uses "
+            'from the credential daemon. To use them instead, remove '
+            "credential_daemon from profile 'ci', then run this command again."
         ) in run.err
         assert read(home, 'config') == '[profile ci]\n' + POINTER
         assert read(home, 'credentials') == edited
         assert_stored(fake, (CI_ID, CI_SECRET))
+
+    def test_a_source_profile_added_during_the_read_back_keeps_the_pair(
+        self, fake, home, capsys
+    ):
+        # The pair is the one stored; only who uses the profile changed.
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        role = '[profile role]\nrole_arn = arn:aws:iam::123456789012:role/r\n'
+
+        def edit(*args, **kwargs):
+            config = read(home, 'config')
+            write(home, config + role + 'source_profile = ci\n')
+
+        with mock.patch(
+            'botocore.credential_daemon.client.CredentialDaemonClient.'
+            'get_credentials',
+            side_effect=edit,
+        ):
+            run = secure_credentials(capsys, '--yes')
+        assert run.rc == 1
+        assert (
+            'Kept the keys in ~/.aws/credentials [ci]: the files changed '
+            'while this command ran, and the profile uses the keys this '
+            'command stored.'
+        ) in run.err
+        assert read(home, 'credentials') == f'[ci]\n{PAIR}'
 
     def test_ctrl_c_at_the_read_back(self, fake, home, capsys):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')

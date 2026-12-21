@@ -33,6 +33,9 @@ from awscli.customizations.credential_daemon.storage.decide import (
     StorageTarget,
     decide,
 )
+from awscli.customizations.credential_daemon.storage.lines import (
+    OLDER_SDKS_URL,
+)
 from awscli.customizations.credential_daemon.storage.presence import (
     DaemonAvailability,
     Presence,
@@ -871,12 +874,14 @@ class TestCredentialStorage:
             mfa_device='arn:aws:iam::1:mfa/ci',
         )
         assert (
-            'long presigned URLs).\n'
+            'credentials.\n'
             'This profile has an MFA device (mfa_serial), so programs using '
             'it get no credentials until you run \'aws configure mfa-login\', '
             'and again after each MFA session ends.\n'
-            'Older AWS SDKs can\'t use this profile (see docs for a '
-            'workaround). [Y/n] '
+            'Older AWS SDKs can\'t use this profile: they don\'t read the '
+            'credential daemon. For a workaround, see '
+            + OLDER_SDKS_URL
+            + ' [Y/n] '
         ) in ask.call_args[0][0]
 
     def test_static_keys_question_reads_the_device_from_the_command(

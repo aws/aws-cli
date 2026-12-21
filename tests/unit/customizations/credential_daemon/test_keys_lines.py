@@ -25,6 +25,9 @@ from awscli.customizations.credential_daemon.storage.decide import (
     StorageTarget,
 )
 from awscli.customizations.credential_daemon.storage.lines import (
+    OLDER_SDKS_URL as URL,
+)
+from awscli.customizations.credential_daemon.storage.lines import (
     KeysNote,
     keys_note,
     keys_replaced_line,
@@ -63,12 +66,13 @@ class TestQuestion:
         assert question(replaces_file_keys='~/.aws/credentials [dev]') == (
             'Store these keys in the credential daemon instead of '
             '~/.aws/credentials?\n'
-            'Programs will get temporary credentials, so some things stop '
-            'working (IAM calls without MFA, long presigned URLs).\n'
+            'Programs will get temporary credentials instead of these keys, '
+            'so IAM calls without MFA fail and presigned URLs expire with '
+            'the temporary credentials.\n'
             'The keys for this profile in ~/.aws/credentials [dev] will be '
             'removed.\n'
-            "Older AWS SDKs can't use this profile (see docs for a "
-            'workaround). [Y/n] '
+            "Older AWS SDKs can't use this profile: they don't read the "
+            f'credential daemon. For a workaround, see {URL} [Y/n] '
         )
 
     def test_the_removal_line_goes_before_the_mfa_line(self):
@@ -90,14 +94,15 @@ class TestQuestion:
         ) == (
             'Store these keys in the credential daemon instead of '
             '~/.aws/credentials?\n'
-            'Programs will get temporary credentials, so some things stop '
-            'working (IAM calls without MFA, long presigned URLs).\n'
+            'Programs will get temporary credentials instead of these keys, '
+            'so IAM calls without MFA fail and presigned URLs expire with '
+            'the temporary credentials.\n'
             'The keys for this profile in ~/.aws/credentials [dev] will be '
             'removed.\n'
             f'{text} through source_profile and will get them from the '
             'credential daemon too.\n'
-            "Older AWS SDKs can't use this profile (see docs for a "
-            'workaround). [Y/n] '
+            "Older AWS SDKs can't use this profile: they don't read the "
+            f'credential daemon. For a workaround, see {URL} [Y/n] '
         )
 
     def test_no_source_users_line_without_a_removal(self):

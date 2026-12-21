@@ -31,6 +31,9 @@ from awscli.customizations.credential_daemon.names import CLI_TAGS
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
+from awscli.customizations.credential_daemon.storage.lines import (
+    OLDER_SDKS_URL,
+)
 from awscli.errorhandler import construct_cli_error_handlers_chain
 from tests import StubbedSession, mock
 from tests.functional.credential_daemon.keys_helpers import assert_keys_stored
@@ -53,12 +56,13 @@ PREVIEW_LINE = f'{PREVIEW_NOTICE}\n'
 QUESTION_START = (
     'Store these keys in the credential daemon instead of '
     '~/.aws/credentials?\n'
-    'Programs will get temporary credentials, so some things stop working '
-    '(IAM calls without MFA, long presigned URLs).\n'
+    'Programs will get temporary credentials instead of these keys, so IAM '
+    'calls without MFA fail and presigned URLs expire with the temporary '
+    'credentials.\n'
 )
 QUESTION_END = (
-    "Older AWS SDKs can't use this profile (see docs for a workaround). "
-    '[Y/n] '
+    "Older AWS SDKs can't use this profile: they don't read the credential "
+    f'daemon. For a workaround, see {OLDER_SDKS_URL} [Y/n] '
 )
 REMOVAL_LINE = (
     'The keys for this profile in ~/.aws/credentials [dev] will be removed.\n'

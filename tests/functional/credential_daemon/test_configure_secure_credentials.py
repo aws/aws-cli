@@ -39,6 +39,9 @@ from awscli.customizations.credential_daemon.names import (
     CLI_TAGS,
     tagged_credential_name,
 )
+from awscli.customizations.credential_daemon.storage.lines import (
+    OLDER_SDKS_URL,
+)
 from awscli.errorhandler import construct_cli_error_handlers_chain
 from awscli.testutils import create_clidriver
 from tests import mock
@@ -78,16 +81,17 @@ ADDED_LINE = (
     'the credential daemon.\n'
 )
 CHANGE = (
-    'Programs will get temporary credentials, so some things stop working '
-    '(IAM calls without MFA, long presigned URLs).\n'
+    'Programs will get temporary credentials instead of these keys, so IAM '
+    'calls without MFA fail and presigned URLs expire with the temporary '
+    'credentials.\n'
 )
 WARNING = (
-    f"{CHANGE}Older AWS SDKs can't use this profile (see docs for a "
-    'workaround).\n'
+    f"{CHANGE}Older AWS SDKs can't use this profile: they don't read the "
+    f'credential daemon. For a workaround, see {OLDER_SDKS_URL}\n'
 )
 WARNING_MANY = (
-    f"{CHANGE}Older AWS SDKs can't use these profiles (see docs for a "
-    'workaround).\n'
+    f"{CHANGE}Older AWS SDKs can't use these profiles: they don't read the "
+    f'credential daemon. For a workaround, see {OLDER_SDKS_URL}\n'
 )
 MOVED = "Moved profile 'ci' to the credential daemon.\n"
 MOVED_ADDED = (

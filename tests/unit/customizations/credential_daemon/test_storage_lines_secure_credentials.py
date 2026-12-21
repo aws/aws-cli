@@ -7,7 +7,10 @@ from awscli.customizations.credential_daemon.messages import (
     UNEDITABLE_SECTION_REASON,
 )
 from awscli.customizations.credential_daemon.storage import lines
-from awscli.customizations.credential_daemon.storage.lines import KeysNote
+from awscli.customizations.credential_daemon.storage.lines import (
+    OLDER_SDKS_URL,
+    KeysNote,
+)
 
 
 class TestKeptUneditable:
@@ -67,9 +70,11 @@ class TestPlanLines:
     )
     def test_warning_as_the_storage_question_says_it(self, count, subject):
         assert lines.secure_warning(count) == (
-            'Programs will get temporary credentials, so some things stop '
-            'working (IAM calls without MFA, long presigned URLs).\n'
-            f"Older AWS SDKs can't use {subject} (see docs for a workaround)."
+            'Programs will get temporary credentials instead of these keys, '
+            'so IAM calls without MFA fail and presigned URLs expire with '
+            'the temporary credentials.\n'
+            f"Older AWS SDKs can't use {subject}: they don't read the "
+            f'credential daemon. For a workaround, see {OLDER_SDKS_URL}'
         )
 
     def test_control_characters_are_removed(self):

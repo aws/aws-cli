@@ -35,6 +35,9 @@ from awscli.customizations.credential_daemon.names import (
 from awscli.customizations.credential_daemon.storage.ask import (
     CredentialStorage,
 )
+from awscli.customizations.credential_daemon.storage.lines import (
+    OLDER_SDKS_URL,
+)
 from awscli.customizations.exceptions import ConfigurationError
 from awscli.testutils import create_clidriver
 from tests import mock
@@ -145,10 +148,13 @@ class TestNewProfile:
         assert ask.call_args[0][0] == (
             'Store these keys in the credential daemon instead of '
             '~/.aws/credentials?\n'
-            'Programs will get temporary credentials, so some things stop '
-            'working (IAM calls without MFA, long presigned URLs).\n'
-            'Older AWS SDKs can\'t use this profile (see docs for a '
-            'workaround). [Y/n] '
+            'Programs will get temporary credentials instead of these keys, '
+            'so IAM calls without MFA fail and presigned URLs expire with '
+            'the temporary credentials.\n'
+            'Older AWS SDKs can\'t use this profile: they don\'t read the '
+            'credential daemon. For a workaround, see '
+            + OLDER_SDKS_URL
+            + ' [Y/n] '
         )
         credential = fake.credential('keys.ci')
         assert credential.kind == KIND_IAM_USER
@@ -573,13 +579,16 @@ class TestMFADevice:
         assert ask.call_args[0][0] == (
             'Store these keys in the credential daemon instead of '
             '~/.aws/credentials?\n'
-            'Programs will get temporary credentials, so some things stop '
-            'working (IAM calls without MFA, long presigned URLs).\n'
+            'Programs will get temporary credentials instead of these keys, '
+            'so IAM calls without MFA fail and presigned URLs expire with '
+            'the temporary credentials.\n'
             'This profile has an MFA device (mfa_serial), so programs using '
             'it get no credentials until you run \'aws configure mfa-login\', '
             'and again after each MFA session ends.\n'
-            'Older AWS SDKs can\'t use this profile (see docs for a '
-            'workaround). [Y/n] '
+            'Older AWS SDKs can\'t use this profile: they don\'t read the '
+            'credential daemon. For a workaround, see '
+            + OLDER_SDKS_URL
+            + ' [Y/n] '
         )
         assert provider(fake)['mfa_serial'] == DEVICE
         assert fake.credential('keys.ci').mfa_serial == DEVICE

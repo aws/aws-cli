@@ -11,8 +11,8 @@ Output::
     Move profile 'ci' into the credential daemon?
       ci: keys move into the credential daemon and are removed from ~/.aws/credentials [ci].
       ci: a [profile ci] section is added to ~/.aws/config to point it at the credential daemon.
-    Programs will get temporary credentials, so some things stop working (IAM calls without MFA, long presigned URLs).
-    Older AWS SDKs can't use this profile (see docs for a workaround).
+    Programs will get temporary credentials instead of these keys, so IAM calls without MFA fail and presigned URLs expire with the temporary credentials.
+    Older AWS SDKs can't use this profile: they don't read the credential daemon. For a workaround, see https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html#cli-authentication-credsd-older-sdks
     Continue? [Y/n] y
     Moved profile 'ci' to the credential daemon (added [profile ci] to ~/.aws/config).
     Removed the old keys for profile 'ci' from ~/.aws/credentials [ci].
@@ -31,8 +31,8 @@ Output::
     Move profile 'ci' into the credential daemon?
       ci: keys move into the credential daemon and are removed from ~/.aws/credentials [ci].
       ci: a [profile ci] section is added to ~/.aws/config to point it at the credential daemon.
-    Programs will get temporary credentials, so some things stop working (IAM calls without MFA, long presigned URLs).
-    Older AWS SDKs can't use this profile (see docs for a workaround).
+    Programs will get temporary credentials instead of these keys, so IAM calls without MFA fail and presigned URLs expire with the temporary credentials.
+    Older AWS SDKs can't use this profile: they don't read the credential daemon. For a workaround, see https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html#cli-authentication-credsd-older-sdks
     Moved profile 'ci' to the credential daemon (added [profile ci] to ~/.aws/config).
     Removed the old keys for profile 'ci' from ~/.aws/credentials [ci].
 
@@ -57,8 +57,8 @@ Output::
       ci: keys move into the credential daemon and are removed from ~/.aws/credentials [ci].
       Profile 'admin' uses these keys through source_profile and will get them from the credential daemon too.
       ci: a [profile ci] section is added to ~/.aws/config to point it at the credential daemon.
-    Programs will get temporary credentials, so some things stop working (IAM calls without MFA, long presigned URLs).
-    Older AWS SDKs can't use this profile (see docs for a workaround).
+    Programs will get temporary credentials instead of these keys, so IAM calls without MFA fail and presigned URLs expire with the temporary credentials.
+    Older AWS SDKs can't use this profile: they don't read the credential daemon. For a workaround, see https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html#cli-authentication-credsd-older-sdks
     Moved profile 'ci' to the credential daemon (added [profile ci] to ~/.aws/config).
     Removed the old keys for profile 'ci' from ~/.aws/credentials [ci].
     Profile 'admin' uses these keys through source_profile and now gets them from the credential daemon too.
@@ -84,8 +84,8 @@ After enter::
       default: a [default] section is added to ~/.aws/config to point it at the credential daemon.
       ci: keys move into the credential daemon and are removed from ~/.aws/credentials [ci].
       ci: a [profile ci] section is added to ~/.aws/config to point it at the credential daemon.
-    Programs will get temporary credentials, so some things stop working (IAM calls without MFA, long presigned URLs).
-    Older AWS SDKs can't use these profiles (see docs for a workaround).
+    Programs will get temporary credentials instead of these keys, so IAM calls without MFA fail and presigned URLs expire with the temporary credentials.
+    Older AWS SDKs can't use these profiles: they don't read the credential daemon. For a workaround, see https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html#cli-authentication-credsd-older-sdks
     Continue? [Y/n] y
     Moved profile 'default' to the credential daemon (added [default] to ~/.aws/config).
     Removed the old keys for profile 'default' from ~/.aws/credentials [default].
@@ -109,8 +109,8 @@ Output::
       default: a [default] section is added to ~/.aws/config to point it at the credential daemon.
       ci: keys move into the credential daemon and are removed from ~/.aws/credentials [ci].
       ci: a [profile ci] section is added to ~/.aws/config to point it at the credential daemon.
-    Programs will get temporary credentials, so some things stop working (IAM calls without MFA, long presigned URLs).
-    Older AWS SDKs can't use these profiles (see docs for a workaround).
+    Programs will get temporary credentials instead of these keys, so IAM calls without MFA fail and presigned URLs expire with the temporary credentials.
+    Older AWS SDKs can't use these profiles: they don't read the credential daemon. For a workaround, see https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html#cli-authentication-credsd-older-sdks
     Continue? [Y/n] y
     Moved profile 'default' to the credential daemon (added [default] to ~/.aws/config).
     Removed the old keys for profile 'default' from ~/.aws/credentials [default].

@@ -41,23 +41,32 @@ _LISTED_NAMES = 3
 
 _NEW_PROFILE = 'the new profile'
 
+OLDER_SDKS_URL = (
+    'https://docs.aws.amazon.com/cli/latest/userguide/'
+    'cli-authentication-credsd.html#cli-authentication-credsd-older-sdks'
+)
+
 # What changes for programs once a profile's keys are in the daemon.
 _STATIC_KEYS_CHANGE = (
-    'Programs will get temporary credentials, so some things stop '
-    'working (IAM calls without MFA, long presigned URLs).'
+    'Programs will get temporary credentials instead of these keys, so IAM '
+    'calls without MFA fail and presigned URLs expire with the temporary '
+    'credentials.'
 )
+_WORKAROUND = f'For a workaround, see {OLDER_SDKS_URL}'
 
 
 def _older_sdks_line(subject):
-    return f"Older AWS SDKs can't use {subject} (see docs for a workaround)."
+    return (
+        f"Older AWS SDKs can't use {subject}: they don't read the "
+        f'{CREDENTIAL_DAEMON}. {_WORKAROUND}'
+    )
 
 
 _QUESTIONS = {
     StorageQuestionKind.SESSION: (
         f'The {CREDENTIAL_DAEMON} is installed on this machine. Store this '
         f'profile\'s session there instead of in ~/.aws?\n'
-        f'Tools built on older AWS SDKs won\'t be able to use this profile '
-        f'(see docs for a workaround). [Y/n] '
+        f'{_older_sdks_line("this profile")} [Y/n] '
     ),
     StorageQuestionKind.STATIC_KEYS: (
         f'Store these keys in the {CREDENTIAL_DAEMON} instead of '
@@ -173,8 +182,7 @@ def _sso_question(decision):
     return (
         f'Store {_shown(target.group.label())}{profiles} in the '
         f'{CREDENTIAL_DAEMON} instead of in ~/.aws?\n'
-        f"Tools built on older AWS SDKs won't be able to use {them} (see "
-        'docs for a workaround). [Y/n] '
+        f'{_older_sdks_line(them)} [Y/n] '
     )
 
 

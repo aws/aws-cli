@@ -155,3 +155,29 @@ class TestLogoutCommand(BaseSSOTest):
         )
         self.assert_file_does_not_exist(token)
         self.assert_file_does_not_exist(creds)
+
+    def test_ignores_non_object_json_in_token_cache(self):
+        # Valid JSON that is not an object must be skipped, not abort the
+        # sweep, so tokens that are processed after it are still removed.
+        non_objects = []
+        for i, contents in enumerate(['[]', '0', '"accessToken"', 'null']):
+            path = os.path.join(self.token_cache_dir, f'a-{i}.json')
+            self.files.create_file(path, contents)
+            non_objects.append(path)
+        token = self.add_cached_token('z-token.json')
+        self.run_cmd('sso logout', expected_rc=0)
+        self.assert_file_does_not_exist(token)
+        for path in non_objects:
+            self.assert_file_exists(path)
+
+    def test_ignores_non_object_json_in_aws_creds_cache(self):
+        non_objects = []
+        for i, contents in enumerate(['[]', '0', '"sso"', 'null']):
+            path = os.path.join(self.aws_creds_cache_dir, f'a-{i}.json')
+            self.files.create_file(path, contents)
+            non_objects.append(path)
+        creds = self.add_cached_aws_credentials('z-creds.json')
+        self.run_cmd('sso logout', expected_rc=0)
+        self.assert_file_does_not_exist(creds)
+        for path in non_objects:
+            self.assert_file_exists(path)

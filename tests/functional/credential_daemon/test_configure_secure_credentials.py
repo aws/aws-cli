@@ -702,6 +702,8 @@ class TestNothingToMove:
         )
 
     def test_already_with_a_pair_left(self, fake, home, capsys):
+        # The pair may be newer than the stored one, as after keys changed
+        # mid-run, so there's no advice to remove it.
         fake.seed('keys.ci', kind=KIND_IAM_USER, tags=CLI_TAGS)
         write(home, '[profile ci]\n' + POINTER, f'[ci]\n{PAIR}')
         before = snapshot(home)
@@ -710,12 +712,23 @@ class TestNothingToMove:
         assert run.out == (
             "Profile 'ci' already uses the credential daemon (keys.ci).\n"
         )
-        assert (
-            'Note: ~/.aws/credentials [ci] still has aws_access_key_id and '
-            "aws_secret_access_key, which the CLI doesn't use. Remove them "
-            'if nothing else uses them.'
-        ) in run.err
+        assert run.err == ''
         assert snapshot(home) == before
+
+    def test_already_with_a_second_pair_in_config(self, fake, home, capsys):
+        fake.seed('keys.ci', kind=KIND_IAM_USER, tags=CLI_TAGS)
+        write(
+            home,
+            f'[profile ci]\n{OTHER_PAIR}{POINTER}',
+            f'[ci]\n{PAIR}',
+        )
+        run = secure_credentials(capsys, '--yes')
+        assert run.rc == 0
+        assert run.err == (
+            'Note: ~/.aws/config [profile ci] still has aws_access_key_id '
+            "and aws_secret_access_key, which the CLI doesn't use. Remove "
+            'them if nothing else uses them.\n'
+        )
 
     def test_pointer_to_a_sign_in(self, fake, home, capsys):
         fake.seed('login.ci', kind=KIND_LOGIN)
@@ -2251,7 +2264,8 @@ class TestAll:
         assert run.out == NOTHING_TO_MOVE
         assert_not_called(fake, ['keys.ci'])
 
-    def test_a_pair_left_after_a_move_keeps_its_note(self, fake, home, capsys):
+    def test_a_pair_left_after_a_move_gets_no_note(self, fake, home, capsys):
+        # It may be newer than the stored pair, which the CLI can't read.
         fake.seed('keys.ci', kind=KIND_IAM_USER, tags=CLI_TAGS)
         write(home, '[profile ci]\n' + POINTER, f'[ci]\n{PAIR}')
         run = secure_credentials(capsys, '--all', '--yes', profile=None)
@@ -2259,7 +2273,7 @@ class TestAll:
         assert run.out == (
             "Profile 'ci' already uses the credential daemon (keys.ci).\n"
         )
-        assert '~/.aws/credentials [ci] still has' in run.err
+        assert run.err == ''
         assert read(home, 'credentials') == f'[ci]\n{PAIR}'
 
     def test_a_pointer_to_a_sign_in_with_keys(self, fake, home, capsys):

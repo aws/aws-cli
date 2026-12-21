@@ -263,7 +263,7 @@ def check_listed(facts):
         kind = facts.named_credential_kind
         if kind is NamedCredentialKind.KEYS:
             # A pair still in the files isn't used, and the CLI can't tell
-            # it's the stored one, so it stays with keys' note.
+            # it's the stored one, so the pair stays with no note.
             return Done(
                 Outcome.ALREADY, (facts.profile, name), _unused_notes(facts)
             )
@@ -422,11 +422,8 @@ def _has_key_pieces(facts):
 
 
 def _unused_notes(facts):
-    # Every section with key pieces, as keys' note for pieces the CLI
-    # doesn't use: the pointer already names the keys the profile uses.
-    return tuple(
-        keep.note for keep in deletion.plan_replace_missing(facts).keeps
-    )
+    # Keys' note for pieces botocore doesn't read for the profile.
+    return tuple(keep.note for keep in deletion.plan(facts).keeps)
 
 
 def where(facts, at):

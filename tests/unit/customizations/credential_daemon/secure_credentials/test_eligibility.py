@@ -193,20 +193,13 @@ class TestCheckListed:
         assert done == Done(Outcome.ALREADY, ('ci', 'keys.ci'))
         assert not done.fails
 
-    def test_already_notes_a_pair_left_in_the_files(self):
+    def test_already_has_no_note_for_a_pair_left_in_the_files(self):
+        # The CLI can't tell whether the pair is the stored one.
         done = eligibility.check_listed(
             facts(POINTER, PAIR, rows={'keys.ci': CLI_KEYS})
         )
         assert done.outcome is Outcome.ALREADY
-        assert done.notes == (
-            (
-                KeysNote.UNUSED_LEFT,
-                (
-                    '~/.aws/credentials [ci]',
-                    ('aws_access_key_id', 'aws_secret_access_key'),
-                ),
-            ),
-        )
+        assert done.notes == ()
 
     def test_a_pointer_to_nothing_without_keys_fails(self):
         done = eligibility.check_listed(facts(POINTER))

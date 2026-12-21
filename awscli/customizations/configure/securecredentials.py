@@ -102,6 +102,10 @@ class ConfigureSecureCredentialsCommand(BasicCommand):
     def _move_all(self, keys, yes, pick):
         # In the order aws configure list-profiles lists them.
         plan = keys.plan(self._session.available_profiles, named=False)
+        if plan.daemon_down is not None:
+            # The profiles the files alone decided still get their line.
+            keys.print_not_moved(plan)
+            raise plan.daemon_down
         if not plan.moves and all(done.quiet for done in plan.done):
             uni_print(
                 lines.secure_nothing_to_move_line(

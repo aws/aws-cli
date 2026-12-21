@@ -107,6 +107,9 @@ class SecureCredentialsPlan:
 
     rows: list
     store: KeysStore = None
+    # The error to raise once the rows the files decided are said, when
+    # a run over every profile can't reach the credential daemon.
+    daemon_down: ConfigurationError = None
 
     @property
     def moves(self):
@@ -144,7 +147,7 @@ class KeysSecureCredentials(TypedKeys):
         stored or written: the one profile the customer ``named``, or
         every profile. Raises ``ConfigurationError`` when the run can't
         start: the files can't be read, AWS_CREDENTIAL_STORAGE refuses, or
-        the credential daemon doesn't answer."""
+        the credential daemon doesn't answer for the profile named."""
         try:
             return self._plan(profiles, named)
         except (ConfigParseError, UnicodeDecodeError, OSError) as e:
@@ -179,9 +182,13 @@ class KeysSecureCredentials(TypedKeys):
         try:
             plan.store.rows()
         except KeysStoreError as e:
-            raise ConfigurationError(
+            error = ConfigurationError(
                 secure_error(SecureErrorCode.DAEMON_DOWN, e.error)
-            ) from e
+            )
+            if named:
+                raise error from e
+            plan.daemon_down = error
+            return plan
         for row in listed:
             self._plan_row(plan.store, row)
         return plan

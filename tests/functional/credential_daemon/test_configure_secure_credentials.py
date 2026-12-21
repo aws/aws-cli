@@ -1406,6 +1406,25 @@ class TestDaemon:
         assert run.error.endswith('Then try again. Nothing was moved.')
         assert snapshot(home) == before
 
+    def test_daemon_not_running_with_all(self, home, capsys, monkeypatch):
+        # The files alone decide the half pair, so its line still comes
+        # before the error that stops the run.
+        monkeypatch.setenv(
+            'AWS_CREDENTIAL_DAEMON_SOCKET', str(home / 'missing.sock')
+        )
+        write(
+            home,
+            '[profile ci]\n[profile half]\n',
+            f'[ci]\n{PAIR}[half]\naws_access_key_id = {CI_ID}\n',
+        )
+        before = snapshot(home)
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        half, error = run.err.split('\n', 1)
+        assert half.startswith("Not moved: Profile 'half' ")
+        assert error.endswith('Then try again. Nothing was moved.\n')
+        assert snapshot(home) == before
+
     def test_unsupported_platform(self, fake, home, capsys):
         write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
         before = snapshot(home)

@@ -80,6 +80,12 @@ def _question_stream():
     return sys.stdout if is_a_tty() else sys.stderr
 
 
+def in_a_terminal():
+    """Whether a question asked on stdout is written to a terminal and
+    read from one."""
+    return is_stdin_a_tty() and is_a_tty()
+
+
 class CredentialStorage:
     """Decides whether a profile's new credentials go to the daemon or files."""
 

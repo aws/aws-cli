@@ -24,7 +24,17 @@ class Step(enum.Enum):
     """A step of ``store_then_set``."""
 
     STORE = 'store'
+    CHECK = 'check'
     DAEMON_SETTING_WRITE = 'daemon setting write'
+
+
+class CheckFailed(Exception):
+    """Raised by a ``store_then_set`` check that failed, with the
+    ``error`` that says why."""
+
+    def __init__(self, error):
+        super().__init__(error)
+        self.error = error
 
 
 @dataclass(frozen=True)
@@ -52,7 +62,7 @@ def send(store, action, key_id, secret, region):
         store.replace(action.name, key_id, secret, region, action.device)
 
 
-def store_then_set(store, writer, facts, action, typed):
+def store_then_set(store, writer, facts, action, typed, check=None):
     """Send the typed keys, then for a ``Store`` set the profile to name them."""
     key_id = typed.key_id
     if isinstance(action, Store) and action.key_id is not None:
@@ -62,6 +72,13 @@ def store_then_set(store, writer, facts, action, typed):
         send(store, action, key_id, typed.secret, facts.region)
     except KeysStoreError as e:
         return Applied(Step.STORE, e)
+    if check is not None:
+        # Before the daemon setting write, so a check that fails leaves no
+        # profile naming keys that don't work.
+        try:
+            check()
+        except CheckFailed as e:
+            return Applied(Step.CHECK, e.error)
     if isinstance(action, Store):
         values = {
             '__section__': profile_to_section(facts.profile),

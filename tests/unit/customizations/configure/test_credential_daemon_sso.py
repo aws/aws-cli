@@ -226,7 +226,7 @@ class TestEnteredValues:
         assert str(e.value) == (
             f'IAM Identity Center refused to list {listed}. '
             f"There's no terminal to enter the {label} in. Run aws "
-            'configure sso in a terminal.'
+            'configure sso in a terminal, with its output on the screen.'
         )
         configure._prompts.get_value.assert_not_called()
 

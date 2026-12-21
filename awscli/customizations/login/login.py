@@ -184,7 +184,7 @@ class LoginCommand(BasicCommand):
         # start the credential daemon, which wouldn't help. It reads only
         # the config, and a new profile has none yet.
         self.ensure_profile_does_not_have_existing_credentials(profile_name)
-        decision = self._check_ready_before_prompts(
+        decision, port_refused = self._check_ready_before_prompts(
             profile_name, redirect_port, sign_in_type
         )
         region = self._resolve_region(parsed_globals)
@@ -196,6 +196,7 @@ class LoginCommand(BasicCommand):
         if is_new_profile:
             self._session._profile_map[profile_name] = {}
 
+        self._storage.print_port_note(decision, port_refused, redirect_port)
         choice = self._choose_storage(profile_name, decision)
         request = SignInRequest(
             profile_name=profile_name,
@@ -258,9 +259,9 @@ class LoginCommand(BasicCommand):
     def _check_ready_before_prompts(
         self, profile_name, redirect_port, sign_in_type
     ):
-        """Fail before any prompt if the profile's credential daemon
-        isn't ready, or if its credential there holds access keys. Returns
-        the profile's storage decision, for the storage question."""
+        """Fail before any prompt if the profile's credential daemon isn't
+        ready or holds access keys. Returns the storage decision and
+        whether ``--redirect-port`` keeps the sign-in on files."""
         # A refused port gets its own error first.
         port_refused = refuses_redirect_port(
             redirect_port, sign_in_type is not LoginType.CROSS_DEVICE
@@ -285,7 +286,7 @@ class LoginCommand(BasicCommand):
         self._credential_daemon.refuse_access_keys(
             profile_name, self.NAME, decision, daemon_path=not port_refused
         )
-        return decision
+        return decision, port_refused
 
     def _choose_storage(self, profile_name, decision):
         """Where the sign-in goes: the credential daemon or files, for

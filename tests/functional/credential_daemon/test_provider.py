@@ -2847,6 +2847,11 @@ class TestRefresh:
             credentials.get_frozen_credentials()
 
 
+DAEMON_LIST_HEADER = (
+    'NAME       : VALUE                    : TYPE              : LOCATION\n'
+)
+
+
 class TestCommands(BaseAWSCommandParamsTest):
     def setUp(self):
         super().setUp()
@@ -3022,6 +3027,22 @@ class TestCommands(BaseAWSCommandParamsTest):
         self.fake.seed('dev')
         stdout, _, _ = self.run_cmd('configure list --profile dev')
         self.assertIn('credential-daemon', stdout)
+        self.assertTrue(stdout.startswith(DAEMON_LIST_HEADER))
+
+    def test_configure_list_lines_up_for_aws_profile(self):
+        self.fake.seed('dev')
+        self.environ['AWS_PROFILE'] = 'dev'
+        stdout, _, _ = self.run_cmd('configure list')
+        self.assertTrue(stdout.startswith(DAEMON_LIST_HEADER))
+
+    def test_configure_list_lines_up_for_the_default_profile(self):
+        with open(self.environ['AWS_CONFIG_FILE'], 'w') as f:
+            f.write('[default]\ncredential_daemon = dev\n')
+        self.driver = create_clidriver()
+        self.entry_point = AWSCLIEntryPoint(self.driver)
+        self.fake.seed('dev')
+        stdout, _, _ = self.run_cmd('configure list')
+        self.assertTrue(stdout.startswith(DAEMON_LIST_HEADER))
 
     @skip_if_windows('The link is for Linux and macOS.')
     def test_relative_daemon_socket_uses_the_link(self):

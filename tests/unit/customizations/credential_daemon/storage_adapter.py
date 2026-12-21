@@ -285,7 +285,7 @@ def unsupported_platform_advice(profile):
 
 @contextlib.contextmanager
 def _streams(inputs):
-    """Make stdin, stdout and stderr terminals or not, as ``inputs`` say,
+    """Make stdin and stderr terminals or not, as ``inputs`` say,
     where today's code checks them."""
     stdin = mock.Mock(return_value=inputs.stdin)
     with contextlib.ExitStack() as stack:
@@ -299,16 +299,18 @@ def _streams(inputs):
             stack.enter_context(mock.patch(f'{module}.is_stdin_a_tty', stdin))
         stack.enter_context(
             mock.patch(
-                'awscli.customizations.credential_daemon.storage.ask.'
-                'is_a_tty',
-                return_value=inputs.stdout,
+                'awscli.customizations.credential_daemon.storage.ask.is_a_tty',
+                return_value=False,
             )
         )
-        stack.enter_context(
-            mock.patch.object(
-                hint, 'is_stderr_a_tty', return_value=inputs.stderr
+        stderr = mock.Mock(return_value=inputs.stderr)
+        for module in (
+            'awscli.customizations.credential_daemon.storage.ask',
+            'awscli.customizations.credential_daemon.hint',
+        ):
+            stack.enter_context(
+                mock.patch(f'{module}.is_stderr_a_tty', stderr)
             )
-        )
         # The credential daemon's own socket isn't there, so the install
         # hint names install, not link, even on a host where credsd runs
         # system-wide at /run/credsd/credsd.sock.

@@ -998,7 +998,22 @@ class TestQuestionAndShownNames:
     """The question's gate, Ctrl-D, the default profile, and names in what
     the storage question prints."""
 
-    def test_asks_only_when_stdin_and_stdout_are_terminals(self, config_file):
+    @pytest.mark.parametrize(
+        'stdin,stdout,stderr,asks',
+        [
+            # Such as aws login | tee login.log: asked on stderr.
+            (True, False, True, True),
+            # Such as aws login 2> err.txt: asked on stdout.
+            (True, True, False, True),
+            # Such as aws login &> login.log: nobody sees the question.
+            (True, False, False, False),
+            # Such as cron: nobody can answer.
+            (False, True, True, False),
+        ],
+    )
+    def test_asks_when_a_person_can_see_and_answer(
+        self, config_file, stdin, stdout, stderr, asks
+    ):
         session = make_session({'dev': {}})
         session.get_config_variable.return_value = str(config_file)
         ask = mock.Mock(return_value=True)
@@ -1008,23 +1023,90 @@ class TestQuestionAndShownNames:
             environ={},
             ask=ask,
         )
-        # The question goes to stdout: redirected, nobody sees it.
         with (
-            mock.patch(f'{ASK}.is_stdin_a_tty', return_value=True),
-            mock.patch(f'{ASK}.is_a_tty', return_value=False),
+            mock.patch(f'{ASK}.is_stdin_a_tty', return_value=stdin),
+            mock.patch(f'{ASK}.is_a_tty', return_value=stdout),
+            mock.patch(f'{ASK}.is_stderr_a_tty', return_value=stderr),
         ):
             choice = choose(storage, 'dev')
+        assert ask.called is asks
+        if asks:
+            assert choice.source is DecisionSource.NEW_ANSWER
+            return
         assert (choice.storage, choice.source) == (
             CredentialLocation.FILE,
             DecisionSource.DEFAULT,
         )
-        ask.assert_not_called()
+        assert storage.values_for_write(choice) == WritePlan('dev', {})
         assert config_file.read_text() == ''
+
+    def real_question_storage(self, config_file):
+        """A ``CredentialStorage`` that asks with its own question, as for
+        a customer, in a terminal (stdin)."""
+        session = make_session({'dev': {}})
+        session.get_config_variable.return_value = str(config_file)
+        return CredentialStorage(
+            session,
+            credential_daemon_client=FakeCredentialDaemonClient(),
+            environ={},
+            is_tty=lambda: True,
+        )
+
+    def test_confirm_asks_with_its_own_question(self, config_file, capsys):
+        # aws sso login's "Remove credential_daemon ...?" uses no default.
+        storage = self.real_question_storage(config_file)
+        with mock.patch('awscli.compat.raw_input', side_effect=['', 'n']):
+            assert storage.confirm('Remove it? (y/n): ') is False
+        assert 'Remove it?' in capsys.readouterr().err
+
+    def test_stdout_redirected_asks_on_stderr(self, config_file, capsys):
+        # aws login --profile dev > out.txt: the question and its re-prompt
+        # show on the terminal, and out.txt gets none of it. Enter still
+        # means yes, saved with the sign-in.
+        # Under capsys, stdout isn't a terminal.
+        storage = self.real_question_storage(config_file)
+        with mock.patch('awscli.compat.raw_input', side_effect=['maybe', '']):
+            choice = choose(storage, 'dev')
+        out, err = capsys.readouterr()
+        assert out == ''
+        assert 'Store this profile\'s session there' in err
+        assert 'Invalid response. Please enter "y" or "n"\n' in err
+        assert (choice.storage, choice.source) == (
+            CredentialLocation.DAEMON,
+            DecisionSource.NEW_ANSWER,
+        )
+        assert storage.values_for_write(choice) == WritePlan(
+            'dev', {'credential_storage': 'daemon'}
+        )
+
+    @pytest.mark.parametrize('stdout_tty', [True, False])
+    def test_a_note_goes_where_its_question_is_asked(
+        self, config_file, capsys, stdout_tty
+    ):
+        storage = self.real_question_storage(config_file)
         with (
-            mock.patch(f'{ASK}.is_stdin_a_tty', return_value=True),
-            mock.patch(f'{ASK}.is_a_tty', return_value=True),
+            mock.patch(f'{ASK}.is_a_tty', return_value=stdout_tty),
+            mock.patch('awscli.compat.raw_input', return_value='y'),
         ):
-            assert choose(storage, 'dev').source is DecisionSource.NEW_ANSWER
+            storage.print_with_question('Signs in with files.\n')
+            assert storage.confirm('Remove it? ')
+        out, err = capsys.readouterr()
+        asked, other = (out, err) if stdout_tty else (err, out)
+        assert asked == 'Signs in with files.\nRemove it? '
+        assert other == ''
+
+    def test_stdout_a_terminal_asks_on_stdout(self, config_file, capsys):
+        # A normal terminal: as aws login's other questions, on stdout.
+        storage = self.real_question_storage(config_file)
+        with (
+            mock.patch(f'{ASK}.is_a_tty', return_value=True),
+            mock.patch('awscli.compat.raw_input', return_value='n'),
+        ):
+            choice = choose(storage, 'dev')
+        out, err = capsys.readouterr()
+        assert 'Store this profile\'s session there' in out
+        assert 'Store this profile' not in err
+        assert choice.storage is CredentialLocation.FILE
 
     def test_ctrl_d_stops_like_ctrl_c(self, config_file):
         storage, _, ask = make_storage(config_file, {'dev': {}})

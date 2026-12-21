@@ -124,8 +124,9 @@ class ConfigureSecureCredentialsCommand(BasicCommand):
         keys.one_per_name(plan)
         keys.print_not_moved(plan)
         if not plan.moves:
-            if picked:
-                # Every profile in the list was unchecked.
+            # Every profile in the list was unchecked, or the run printed
+            # only Not moved lines.
+            if picked or any(done.fails for done in plan.done):
                 uni_print(f'{SECURE_NOTHING_MOVED}\n')
             return eligibility.exit_for(plan.done, [])
         keys.print_plan(plan, notice=False)
@@ -145,7 +146,7 @@ class ConfigureSecureCredentialsCommand(BasicCommand):
         # anything is stored.
         checked = ask_or_stop(
             self._picker,
-            lines.SECURE_PICKER_MESSAGE,
+            lines.secure_picker_message(len(moves)),
             moves,
             display_format=lambda row: lines.secure_picker_row(
                 row.profile,

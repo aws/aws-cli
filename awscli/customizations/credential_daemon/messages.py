@@ -1184,7 +1184,14 @@ def _secure_daemon_down(nothing, error):
 
 
 def _secure_files_unreadable(nothing, error):
-    shown = end_sentence(strip_control_characters(str(error)))
+    if isinstance(error, OSError) and error.strerror and error.filename:
+        # As the write errors say it, not Python's [Errno N] form.
+        shown = (
+            f"{strip_control_characters(display_path(str(error.filename)))} "
+            f"couldn't be read ({strip_control_characters(error.strerror)})."
+        )
+    else:
+        shown = end_sentence(strip_control_characters(str(error)))
     return _sentences(shown, nothing)
 
 
@@ -1373,7 +1380,9 @@ def _secure_keys_changed(nothing, profile_name):
     )
 
 
-def _secure_not_used(nothing, profile_name, why):
+def _secure_not_used(
+    nothing, profile_name, why, fix='Fix that, then run this command again.'
+):
     # As aws configure says it when its pointer write fails; a run's line
     # (no ``nothing``) names the profile already.
     subject = (
@@ -1381,10 +1390,7 @@ def _secure_not_used(nothing, profile_name, why):
         if nothing
         else 'Its keys'
     )
-    return (
-        f'{_keys_not_used(subject, why)} Fix that, then run this command '
-        'again.'
-    )
+    return f'{_keys_not_used(subject, why)} {fix}'
 
 
 def _secure_read_back_failed(nothing, profile_name, error):
@@ -1394,6 +1400,8 @@ def _secure_read_back_failed(nothing, profile_name, error):
         profile_name,
         f"the {CREDENTIAL_DAEMON} couldn't get credentials with them "
         f'({reason}).',
+        'Check that the keys are active and typed correctly, then run this '
+        'command again.',
     )
 
 
@@ -1441,7 +1449,12 @@ def _secure_replace_approval(nothing, error):
 
 
 def _secure_no_terminal(nothing):
-    return _sentences(nothing, 'To move without a question, add --yes.')
+    return _sentences(
+        nothing,
+        "The command asks before it moves keys, and it can't ask unless "
+        'both input and output are a terminal. To move without a question, '
+        'add --yes.',
+    )
 
 
 def _secure_not_moved(nothing, message):

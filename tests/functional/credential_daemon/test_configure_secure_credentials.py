@@ -111,6 +111,15 @@ NOT_USED_IN_A_RUN = (
     'them: '
 )
 FIX = 'Fix that, then run this command again.'
+CHECK_KEYS = (
+    'Check that the keys are active and typed correctly, then run this '
+    'command again.'
+)
+NO_TERMINAL = (
+    "Nothing was moved. The command asks before it moves keys, and it "
+    "can't ask unless both input and output are a terminal. To move "
+    'without a question, add --yes.'
+)
 CI2_ID = 'AKIAIOSFODNN7EXAMPL2'
 TOKEN_ID = 'ASIAIOSFODNN7EXAMPLE'
 CI2_PAIR = PAIR.replace(CI_ID, CI2_ID)
@@ -445,9 +454,7 @@ class TestMove:
         run = secure_credentials(capsys)
         assert run.rc == 253
         assert run.out == PLAN_REMOVE + WARNING
-        assert run.error == (
-            'Nothing was moved. To move without a question, add --yes.'
-        )
+        assert run.error == NO_TERMINAL
         assert run.asked == []
         assert snapshot(home) == before
         assert fake.credential('keys.ci') is None
@@ -1290,9 +1297,7 @@ class TestNotMoved:
         before = snapshot(home)
         run = secure_credentials(capsys)
         assert run.rc == 253
-        assert run.error == (
-            'Nothing was moved. To move without a question, add --yes.'
-        )
+        assert run.error == NO_TERMINAL
         assert snapshot(home) == before
 
     def test_no_such_profile(self, fake, home, capsys):
@@ -1392,6 +1397,22 @@ class TestNotMoved:
         assert run.error == NAME_THEM
         assert snapshot(home) == before
         assert_not_called(fake)
+
+
+class TestMessages:
+    @skip_if_root('root ignores file permissions')
+    def test_config_unreadable_says_it_without_errno(self, home, capsys):
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        (home / 'config').chmod(0o200)
+        try:
+            run = secure_credentials(capsys, '--yes')
+        finally:
+            (home / 'config').chmod(0o600)
+        assert run.rc == 253
+        assert run.error == (
+            "~/.aws/config couldn't be read (Permission denied). Nothing was "
+            'moved.'
+        )
 
 
 class TestDaemon:
@@ -1516,7 +1537,7 @@ class TestDaemon:
         assert run.rc == 253
         assert run.error == (
             f"{NOT_USED}the credential daemon couldn't get credentials with "
-            f'them (InvalidClientTokenId (STS_ERROR)). {FIX}'
+            f'them (InvalidClientTokenId (STS_ERROR)). {CHECK_KEYS}'
         )
         assert snapshot(home) == before
         assert_no_approval_asked(fake)
@@ -2342,7 +2363,7 @@ class TestAll:
         assert (
             f"Not moved: Profile 'ci': {NOT_USED_IN_A_RUN}the credential "
             "daemon couldn't get credentials with them (InvalidClientTokenId "
-            f'(STS_ERROR)). {FIX}\n'
+            f'(STS_ERROR)). {CHECK_KEYS}\n'
         ) in run.err
         assert run.out.endswith(MOVED_CI2 + REMOVED_CI2 + 'Moved 1 profile.\n')
         assert moved(home, 'ci', 'ci2') == ['ci2']
@@ -2576,9 +2597,7 @@ class TestAll:
         before = snapshot(home)
         run = secure_credentials(capsys, '--all', profile=None)
         assert run.rc == 253
-        assert run.error == (
-            'Nothing was moved. To move without a question, add --yes.'
-        )
+        assert run.error == NO_TERMINAL
         assert snapshot(home) == before
 
     def test_answering_no(self, fake, home, capsys):
@@ -2747,7 +2766,7 @@ class TestPicker:
         )
         run = secure_credentials(capsys, profile=None, tty=True)
         assert run.rc == 0
-        assert run.out == DEV_ROLE
+        assert run.out == DEV_ROLE + 'Nothing was moved.\n'
 
     def test_one_profile_of_a_shared_name_can_be_picked(
         self, fake, home, capsys

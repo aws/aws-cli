@@ -732,7 +732,11 @@ def secure_question(profiles):
     return f'Move {len(profiles)} profiles into the {CREDENTIAL_DAEMON}?'
 
 
-SECURE_PICKER_MESSAGE = 'These profiles have access keys in plaintext files'
+def secure_picker_message(count):
+    """The list's header for ``count`` profiles."""
+    if count == 1:
+        return 'This profile has access keys in plaintext files'
+    return 'These profiles have access keys in plaintext files'
 
 
 def secure_picker_row(profile, where, profiles):
@@ -768,7 +772,7 @@ def secure_stopped_line(profiles, why):
     """The line for ``profiles`` a run didn't try, and ``why`` (a phrase,
     such as ``SECURE_DAEMON_GONE``)."""
     noun = 'Profile' if len(profiles) == 1 else 'Profiles'
-    return f'Not moved: {noun} {quoted_names(profiles)} ({why}).'
+    return f'Not moved: {noun} {join_names(profiles)} ({why}).'
 
 
 def secure_shared_name_reason(profile, name, first):

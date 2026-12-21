@@ -107,7 +107,7 @@ class TestManyProfiles:
         assert lines.secure_stopped_line(
             ['ci', 'ci2'], lines.SECURE_DAEMON_GONE
         ) == (
-            "Not moved: Profiles 'ci', 'ci2' (the credential daemon stopped "
+            "Not moved: Profiles 'ci' and 'ci2' (the credential daemon stopped "
             'answering).'
         )
 
@@ -147,3 +147,14 @@ class TestManyProfiles:
         assert lines.secure_unwritable('~/.aws/config') == (
             "~/.aws/config couldn't be written"
         )
+
+
+@pytest.mark.parametrize(
+    'count, message',
+    [
+        (1, 'This profile has access keys in plaintext files'),
+        (2, 'These profiles have access keys in plaintext files'),
+    ],
+)
+def test_picker_message(count, message):
+    assert lines.secure_picker_message(count) == message

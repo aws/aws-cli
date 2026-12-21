@@ -270,7 +270,7 @@ def chose_files(target):
 
 
 def daemon_setting_refusal(
-    profile, credential, asked, origin, unpaired=False, fails=False
+    profile, credential, asked, origin, unpaired, fails
 ):
     """Why aws configure sso won't add SSO to ``profile``: after a no
     (``asked``), with no pair yet (``unpaired``) or a non-SSO ``credential``."""
@@ -307,7 +307,7 @@ def daemon_setting_refusal(
     )
 
 
-def kept_daemon_setting_warning(profile, credential, fails=False):
+def kept_daemon_setting_warning(profile, credential, fails):
     """The warning that ``profile`` keeps ``credential`` after a no;
     ``fails``: ``credential`` isn't an SSO session, so the profile fails."""
     shown = _shown(profile)

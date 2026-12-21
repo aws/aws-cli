@@ -187,6 +187,7 @@ class KeysSecureCredentials(TypedKeys):
             )
             if named:
                 raise error from e
+            error.__cause__ = e
             plan.daemon_down = error
             return plan
         for row in listed:

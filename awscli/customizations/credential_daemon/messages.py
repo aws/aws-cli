@@ -746,7 +746,7 @@ def keys_not_removed_error(where, why):
 
 
 def keys_kept_error(where, why):
-    """The keys are in the daemon, but the old ones in ``where`` were kept: ``why``."""
+    """The keys are in the daemon, but the ones in ``where`` were kept: ``why``."""
     return f'Kept the keys in {where}: {end_sentence(why)}'
 
 
@@ -1106,7 +1106,7 @@ class SecureErrorCode(enum.Enum):
     HALF_PAIR = 'half_pair'
     # args: (profile, where, empty)
     EMPTY_KEY = 'empty_key'
-    # args: (profile, where, nested, token, split)
+    # args: (profile, where, nested, token, nested_section)
     NOT_ONE_VALUE = 'not_one_value'
     # args: (profile, config_file, section)
     SECTION_UNREADABLE = 'section_unreadable'
@@ -1244,10 +1244,12 @@ def _secure_empty_key(nothing, profile_name, where, empty):
     )
 
 
-def _secure_not_one_value(nothing, profile_name, where, nested, token, split):
-    # A token moved onto its line would be refused as temporary; without
-    # ``split`` each key already has its value on its own line.
-    if not split:
+def _secure_not_one_value(
+    nothing, profile_name, where, nested, token, nested_section
+):
+    # A token moved onto its name's line would be refused as temporary;
+    # without ``nested_section`` each value already starts on that line.
+    if not nested_section:
         fix = 'Remove'
     elif token is None:
         fix = 'Put each key on the same line as its name, remove'

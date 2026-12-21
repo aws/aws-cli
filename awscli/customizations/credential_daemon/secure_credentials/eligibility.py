@@ -219,7 +219,7 @@ def check_files(facts, decision, *, known, named):
         # Indented lines under a key: a nested section under an empty key,
         # or more lines of its value. A wrapped token stays temporary keys.
         token = next((n for n in nested if n not in _KEY_NAMES), None)
-        split = any(isinstance(values[n], dict) for n in nested)
+        nested_section = any(isinstance(values[n], dict) for n in nested)
         return Done(
             Outcome.NOT_ONE_VALUE,
             (
@@ -227,7 +227,7 @@ def check_files(facts, decision, *, known, named):
                 where(facts, facts.used_pair),
                 nested,
                 token,
-                split,
+                nested_section,
             ),
         )
     empty = tuple(name for name in _KEY_NAMES if not values[name])

@@ -280,6 +280,16 @@ EDGE_INPUTS = (
         'aws_secret_access_key = edgesecret\n',
     ),
     EdgeInput(
+        'wrapped-key-id',
+        credentials='[dev]\naws_access_key_id = AKIAEDGE\n    x = y\n'
+        'aws_secret_access_key = edgesecret\n',
+    ),
+    EdgeInput(
+        'wrapped-secret',
+        credentials='[dev]\naws_access_key_id = AKIAEDGE\n'
+        'aws_secret_access_key = edgesecret\n    x = y\n',
+    ),
+    EdgeInput(
         'nested-session-token',
         credentials='[dev]\n' + _KEYS + 'aws_session_token =\n    x = y\n',
     ),

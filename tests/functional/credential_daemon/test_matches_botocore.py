@@ -359,6 +359,18 @@ DELIBERATE.update(
             "section, which isn't a key; the command refuses (NOT_ONE_VALUE).",
             (('refused', 'not-one-value'), False),
         ),
+        ('secure_credentials_eligibility', 'wrapped-key-id', 'dev'): (
+            'botocore reads an indented line under a key ID with a value as '
+            'more of that value; the command refuses rather than store a '
+            'two-line key (NOT_ONE_VALUE).',
+            (('refused', 'not-one-value'), False),
+        ),
+        ('secure_credentials_eligibility', 'wrapped-secret', 'dev'): (
+            'botocore reads an indented line under a secret with a value as '
+            'more of that value; the command refuses rather than store a '
+            'two-line secret (NOT_ONE_VALUE).',
+            (('refused', 'not-one-value'), False),
+        ),
         ('secure_credentials_eligibility', 'nested-session-token', 'dev'): (
             'botocore reads the nested token as a section; the command '
             'refuses rather than store the pair without it (NOT_ONE_VALUE).',
@@ -597,6 +609,8 @@ _ONLY_REACHED_BY = (
             'keys-in-profile-default-after-default',
             'two-sections-keys-in-credentials',
             'nested-key-id',
+            'wrapped-key-id',
+            'wrapped-secret',
             'nested-session-token',
             'empty-secret',
             'paths-with-env-var',

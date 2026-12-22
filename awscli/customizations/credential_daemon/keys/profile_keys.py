@@ -196,7 +196,7 @@ class KeyFacts:
     def used_pair(self):
         """The ``KeysAt`` botocore gets the profile's access keys from, or None."""
         # A key ID without its secret is a partial credentials error: no pair.
-        at = self._key_id_section()
+        at = self.key_id_at
         if at is not None and SECRET_ACCESS_KEY_KEY in at.values:
             return at
         return None
@@ -205,10 +205,12 @@ class KeyFacts:
     def key_section(self):
         """The key ID and token in the section botocore reads its keys from."""
         # Only that section's token counts.
-        at = self._key_id_section()
+        at = self.key_id_at
         return KeySection.of(at.values if at is not None else {})
 
-    def _key_id_section(self):
+    @property
+    def key_id_at(self):
+        """The ``KeysAt`` with the key ID botocore reads, or None."""
         # The credentials file first, as botocore's providers read them.
         return next(
             (at for at in self._pieces() if ACCESS_KEY_ID_KEY in at.values),

@@ -594,7 +594,28 @@ def _files_once_set(session, profile_name, name, value):
     facts = profile_keys.read(session, profile_name)
     if files_as_before(facts) or section_keeps_files(facts):
         return True
-    return typed_from(CONFIGURE, {name: value}, facts.key_section).temporary
+    section = facts.key_section
+    token = value if name == SESSION_TOKEN_KEY else section.token
+    if (
+        name != ACCESS_KEY_ID_KEY
+        and isinstance(section.key_id, dict)
+        and not token
+    ):
+        # With no token, only the key ID (a nested section here) could tell.
+        at = facts.key_id_at
+        raise ConfigurationError(
+            keys_error(
+                Refuse(
+                    KeysErrorCode.NOT_ONE_VALUE,
+                    (
+                        profile_name,
+                        keys_where(facts.files[at.file], at.section),
+                    ),
+                ),
+                profile_name,
+            )
+        )
+    return typed_from(CONFIGURE, {name: value}, section).temporary
 
 
 def _hides_saved_daemon(target, decision):

@@ -2490,6 +2490,52 @@ class TestAll:
         assert fake.credential('keys.ci').tags == CLI_TAGS
         assert f'[ci]\n{PAIR}' in read(home, 'credentials')
 
+    # Fake-only: it makes the fake fail the read-back.
+    @pytest.mark.fake_only
+    def test_keys_stored_for_no_moved_profile_dont_say_nothing_moved(
+        self, fake, home, capsys
+    ):
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        fake.fail_next(
+            'credential/get', 'PROVIDER_REFUSED', 'InvalidClientTokenId'
+        )
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert f"Not moved: Profile 'ci': {NOT_USED_IN_A_RUN}" in run.err
+        assert run.out.endswith('No profile was moved.\n')
+        assert 'Nothing was moved.' not in run.out + run.err
+        assert fake.credential('keys.ci').tags == CLI_TAGS
+
+    def test_keys_stored_before_a_partly_written_config_say_so(
+        self, fake, home, capsys
+    ):
+        write(home, f'[profile ci]\n{PAIR}', '')
+
+        def fail(writer, values, filename, *args, **kwargs):
+            # As a full disk does: after the writer empties the file.
+            open(filename, 'w').close()
+            raise OSError(errno.ENOSPC, 'No space left on device', filename)
+
+        run = secure_credentials(
+            capsys, '--all', '--yes', profile=None, writer=Writer(fail)
+        )
+        assert run.rc == 253
+        assert 'may now be empty or partly written' in run.err
+        assert run.out.endswith('No profile was moved.\n')
+        assert_stored(fake, (CI_ID, CI_SECRET))
+
+    # Fake-only: it makes the fake fail the store.
+    @pytest.mark.fake_only
+    def test_a_store_that_fails_alone_says_nothing_moved(
+        self, fake, home, capsys
+    ):
+        write(home, '[profile ci]\n', f'[ci]\n{PAIR}')
+        fake.fail_next('credential/bootstrap', 'INTERNAL', 'Storage is locked')
+        run = secure_credentials(capsys, '--all', '--yes', profile=None)
+        assert run.rc == 253
+        assert run.out.endswith('Nothing was moved.\n')
+        assert fake.credential('keys.ci') is None
+
     # Fake-only: it makes the fake fail the store.
     @pytest.mark.fake_only
     def test_a_store_that_fails_doesnt_stop_the_run(self, fake, home, capsys):
@@ -2590,7 +2636,8 @@ class TestAll:
         assert lines[-1] == (
             "Not moved: Profile 'ci2': ~/.aws/config couldn't be written."
         )
-        assert run.out.endswith('Nothing was moved.\n')
+        # ci's keys stay stored, as the line above says.
+        assert run.out.endswith('No profile was moved.\n')
         assert read(home, 'credentials') == f'[ci]\n{PAIR}[ci2]\n{CI2_PAIR}'
         assert fake.credential('keys.ci').tags == CLI_TAGS
         # ci2 wasn't tried.

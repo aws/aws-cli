@@ -86,10 +86,12 @@ class MoveFailed(ConfigurationError):
     over every profile, which doesn't say nothing was moved. ``stopped``,
     when set, says why no later move can work either."""
 
-    def __init__(self, message, in_a_run, stopped=None):
+    def __init__(self, message, in_a_run, stopped=None, stored=False):
         super().__init__(message)
         self.in_a_run = in_a_run
         self.stopped = stopped
+        # Whether the profile's keys stay stored in the credential daemon.
+        self.stored = stored
 
 
 @dataclasses.dataclass
@@ -329,6 +331,7 @@ class KeysSecureCredentials(TypedKeys):
         rows = sorted(plan.moves, key=lambda row: not row.move.action.replaces)
         moves = []
         skipped = {}
+        stored = False
         for index, row in enumerate(rows):
             unwritable = self._unwritable_for(row)
             if unwritable is not None:
@@ -346,6 +349,7 @@ class KeysSecureCredentials(TypedKeys):
                 text = lines.secure_not_moved_line([row.profile], e.in_a_run)
                 uni_print(f'{text}\n', sys.stderr)
                 stopped = e.stopped
+                stored = stored or e.stored
             if stopped is None:
                 continue
             rest = [later.profile for later in rows[index + 1 :]]
@@ -366,6 +370,10 @@ class KeysSecureCredentials(TypedKeys):
         moved = sum(1 for rc in moves if rc != 253)
         if moved:
             uni_print(f'{lines.secure_summary(moved)}\n')
+        elif stored:
+            # Keys stored for a profile that doesn't use them yet are said
+            # above, so the run doesn't say nothing was moved.
+            uni_print(f'{lines.SECURE_NO_PROFILE_MOVED}\n')
         else:
             uni_print(f'{SECURE_NOTHING_MOVED}\n')
         return eligibility.exit_for(plan.done, moves)
@@ -458,7 +466,10 @@ class KeysSecureCredentials(TypedKeys):
         # when its pointer write fails; the next run replaces them.
         if applied.failed is apply.Step.CHECK:
             return _move_failed(
-                SecureErrorCode.READ_BACK_FAILED, row.profile, error
+                SecureErrorCode.READ_BACK_FAILED,
+                row.profile,
+                error,
+                stored=True,
             )
         config_file = row.facts.files[CONFIG_FILE]
         if isinstance(error, OSError) and self._partly_written(row, error):
@@ -472,6 +483,7 @@ class KeysSecureCredentials(TypedKeys):
                 name,
                 error,
                 stopped=lines.secure_unwritable(config_file),
+                stored=True,
             )
         # Every later move writes the same config file, so it would store
         # keys and fail the same way.
@@ -481,6 +493,7 @@ class KeysSecureCredentials(TypedKeys):
             config_file,
             error,
             stopped=lines.secure_unwritable(config_file),
+            stored=True,
         )
 
     def _partly_written(self, row, error):
@@ -555,11 +568,12 @@ def _read_back_error(error, profile):
     return error
 
 
-def _move_failed(code, *args, stopped=None):
+def _move_failed(code, *args, stopped=None, stored=False):
     return MoveFailed(
         secure_error(code, *args),
         secure_error(code, *args, nothing_moved=False),
         stopped,
+        stored,
     )
 
 

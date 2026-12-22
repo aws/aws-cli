@@ -792,6 +792,11 @@ def secure_shared_name_reason(profile, name, first):
     )
 
 
+# The last line of a run over every profile that moved none, when some
+# profile's keys stay stored.
+SECURE_NO_PROFILE_MOVED = 'No profile was moved.'
+
+
 def secure_summary(moved):
     """The last line of a run over every profile, ``moved`` of which
     moved."""

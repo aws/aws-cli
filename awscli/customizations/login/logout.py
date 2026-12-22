@@ -4,12 +4,17 @@ import logging
 import os
 import sys
 
+from botocore.credential_daemon.text import (
+    end_sentence,
+    strip_control_characters,
+)
 from botocore.utils import (
     generate_login_cache_key,
     get_login_token_cache_directory,
 )
 
 from awscli.customizations.commands import BasicCommand
+from awscli.customizations.credential_daemon.messages import display_path
 from awscli.customizations.login.backends import (
     ALL_SESSIONS,
     SignOutBackend,
@@ -95,7 +100,9 @@ class FilesSignOut(SignOutBackend):
     """Signs out of the login token cache: deletes the session files.
 
     The deletes are unchanged on purpose: a profile that doesn't use the
-    credential daemon sees the same output and exit codes as before.
+    credential daemon sees the same output and exit codes as before. The
+    one change is --all with a file it can't delete: it says so and goes
+    on, and the command exits 1 instead of stopping with exit 255.
     """
 
     def __init__(self, session, cache_dir, credential_daemon):
@@ -115,9 +122,7 @@ class FilesSignOut(SignOutBackend):
 
     def sign_out(self, target):
         if target is ALL_SESSIONS:
-            return SignOutResult(
-                ok=True, empty=self._delete_all_session_files()
-            )
+            return self._delete_all_session_files()
         return SignOutResult(
             ok=self._sign_out_profile(target) == 0, empty=None
         )
@@ -143,10 +148,22 @@ class FilesSignOut(SignOutBackend):
         return 0
 
     def _delete_all_session_files(self):
-        """Delete every cached login session file. Returns whether there
-        was nothing to delete."""
+        """Delete every cached login session file, as a ``SignOutResult``:
+        not ok if a file couldn't be deleted, empty if there was nothing
+        to delete."""
         sweeper = LoginTokenSweeper()
         deleted_count = sweeper.delete_credentials(self._cache_dir)
+        for path, error in sweeper.not_deleted:
+            # The file name is from the cache folder, so it's printed
+            # without control characters.
+            shown = strip_control_characters(display_path(path))
+            reason = end_sentence(error.strerror or str(error))
+            uni_print(
+                f"warning: couldn't delete the cached login session file "
+                f'{shown}: {reason} The plaintext session file is still '
+                'there. Delete it by hand.\n',
+                sys.stderr,
+            )
         if deleted_count > 0:
             plural = "s" if deleted_count != 1 else ""
             uni_print(
@@ -155,7 +172,10 @@ class FilesSignOut(SignOutBackend):
                 "access tokens may continue to use them until their "
                 "expiration. Access tokens expire in 15 minutes.\n"
             )
-        return deleted_count == 0
+        return SignOutResult(
+            ok=not sweeper.not_deleted,
+            empty=deleted_count == 0 and not sweeper.not_deleted,
+        )
 
     def _get_login_session_id(self, profile):
         loaded_config = self._session.full_config
@@ -165,6 +185,10 @@ class FilesSignOut(SignOutBackend):
 
 
 class LoginTokenSweeper(BaseCredentialSweeper):
+    def __init__(self):
+        # (path, OSError) for each session file that couldn't be deleted.
+        self.not_deleted = []
+
     def delete_credentials(self, creds_dir):
         """Override to return count of deleted credentials."""
         if not os.path.isdir(creds_dir):
@@ -175,14 +199,36 @@ class LoginTokenSweeper(BaseCredentialSweeper):
         for filename in filenames:
             filepath = os.path.join(creds_dir, filename)
             contents = self._get_json_contents(filepath)
-            if contents is None:
+            if not isinstance(contents, dict):
+                # Not a session file, as for a file that isn't JSON. For
+                # example, a file holding [] would otherwise stop the sweep
+                # before it signs out of the credential daemon.
                 continue
             if self._should_delete(contents):
                 self._before_deletion(contents)
-                os.remove(filepath)
-                deleted_count += 1
+                if self._remove(filepath):
+                    deleted_count += 1
 
         return deleted_count
+
+    def _remove(self, filepath):
+        """Delete one session file. Returns whether this call deleted it.
+
+        A file that can't be deleted is kept in ``not_deleted`` and the
+        sweep goes on, so aws logout --all still signs out of the credential
+        daemon after it. For example, with a read-only cache folder, the
+        file stays, the warning names it, and the command exits 1.
+        """
+        try:
+            os.remove(filepath)
+        except FileNotFoundError:
+            # Another aws logout --all deleted it after this one read it.
+            # It's gone, which is what this one wanted.
+            return False
+        except OSError as e:
+            self.not_deleted.append((filepath, e))
+            return False
+        return True
 
     def _should_delete(self, contents):
         access_token = contents.get('accessToken')

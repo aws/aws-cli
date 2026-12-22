@@ -440,6 +440,10 @@ if not HEADER_TO_LAST_BRACKET:
             ('sso_flow_own_write', 'bracket-in-name', 'dev]x'): (
                 _FIRST_BRACKET_NEW_NAME
             ),
+            # The files sign-in's pair write, not the refusal.
+            ('sso_files_refusal', 'bracket-in-name', 'dev]x'): (
+                _FIRST_BRACKET_NEW_NAME
+            ),
         }
     )
 if HEADER_TO_LAST_BRACKET:

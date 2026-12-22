@@ -431,6 +431,21 @@ class SSOStorageFlow:
         self, choice, profile, replaces, before_sign_in=True
     ):
         """Asks once per profile whether to remove the credential ``replaces``."""
+        if not self.asks_daemon_setting_removal(choice, profile, replaces):
+            return
+        if choice.source in lines.FILES_CHANGED_LINES:
+            note = self.storage.storage_line(
+                choice, before_sign_in=before_sign_in
+            )
+            if note is not None:
+                self.storage.print_with_question(f'{note}\n')
+                self._files_note_printed = True
+        self._daemon_setting_answers[profile] = self.storage.confirm(
+            lines.remove_daemon_setting_question(profile, replaces)
+        )
+
+    def asks_daemon_setting_removal(self, choice, profile, replaces):
+        """Whether confirm_daemon_setting_removal would ask."""
         # Asked before the browser unless files were chosen or there's no terminal.
         if (
             replaces is None
@@ -438,21 +453,10 @@ class SSOStorageFlow:
             or choice.storage is not CredentialLocation.FILE
             or not self.storage.in_a_terminal()
         ):
-            return
+            return False
         if choice.source in lines.FILES_CHANGED_LINES:
-            if lines.chose_files(choice.target):
-                return
-            note = self.storage.storage_line(
-                choice, before_sign_in=before_sign_in
-            )
-            if note is not None:
-                self.storage.print_with_question(f'{note}\n')
-                self._files_note_printed = True
-        elif choice.source is not StorageDecisionSource.DEFAULT:
-            return
-        self._daemon_setting_answers[profile] = self.storage.confirm(
-            lines.remove_daemon_setting_question(profile, replaces)
-        )
+            return not lines.chose_files(choice.target)
+        return choice.source is StorageDecisionSource.DEFAULT
 
     def keeps_daemon_setting(self, profile):
         """Whether the customer said no to removing ``profile``'s setting."""

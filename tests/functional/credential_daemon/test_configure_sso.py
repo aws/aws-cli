@@ -1104,22 +1104,36 @@ class TestNotAskedReplace:
             "(sso.other) once this sign-in's account and role are added",
         )
 
-    def test_a_no_names_the_credentials_file(self, fake, aws_dir, browser):
+    @pytest.mark.parametrize('profile', ['admin', None])
+    def test_the_credentials_file_is_refused_without_asking(
+        self, fake, aws_dir, browser, profile
+    ):
+        # A yes can't remove a setting in the credentials file, and a no
+        # stops too. None: the profile is named after the sign-in.
         write_config(aws_dir, '[profile admin]\nregion = us-east-1\n', ACME)
         (aws_dir / 'credentials').write_text(
             '[admin]\ncredential_daemon = login.admin\n'
         )
+        before = read_config(aws_dir)
+        ask = mock.Mock(return_value=True)
+        file_login = mock.Mock(return_value={'accessToken': 'token'})
         with pytest.raises(ConfigurationError) as e:
             configure_sso(
-                fake, answer=False, profile='admin', client=stopped_client()
+                fake,
+                ask=ask,
+                profile=profile,
+                client=stopped_client(),
+                sso_login=file_login,
             )
         path = os.environ['AWS_SHARED_CREDENTIALS_FILE']
-        # A yes would be refused, so the way out is to remove it by hand.
         assert str(e.value) == ADMIN_DAEMON_SETTING_REFUSAL.replace(
-            'gets its credentials from the credential daemon (login.admin)',
-            'still gets its credentials from the credential daemon '
+            '(login.admin)',
             f'(login.admin) (set by credential_daemon in {path} [admin])',
         )
+        ask.assert_not_called()
+        if profile is not None:
+            file_login.assert_not_called()
+        assert read_config(aws_dir) == before
 
     def test_a_typed_profile_is_asked_once_it_is_named(
         self, fake, aws_dir, browser, capsys

@@ -289,8 +289,7 @@ def daemon_setting_refusal(
     else:
         start = 'still gets' if asked else 'gets'
         head = f"Profile '{shown}' {start} its credentials from the {used}"
-    if asked and not origin:
-        # A yes can't remove a setting in the credentials file.
+    if asked:
         fix = (
             'run this command again and choose to remove '
             f'{CREDENTIAL_DAEMON_KEY}'

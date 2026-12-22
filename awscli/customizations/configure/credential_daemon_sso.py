@@ -111,12 +111,7 @@ class CredentialDaemonConfigureSSO:
                 profile_name,
                 _as_written(self._session, profile_name, registration_args),
             )
-            self._flow.confirm_daemon_setting_removal(
-                preview,
-                profile_name,
-                preview.target.session_profiles.signer_replaces,
-            )
-            self._refuse_kept_daemon_setting(preview, profile_name)
+            self._confirm_daemon_setting_removal(preview, profile_name)
         # A write the credentials file would override is refused now.
         self._flow.plan(choice)
         if profile_name is not None:
@@ -126,14 +121,22 @@ class CredentialDaemonConfigureSSO:
             )
         return choice
 
-    def _refuse_kept_daemon_setting(self, choice, profile):
+    def _confirm_daemon_setting_removal(
+        self, choice, profile, before_sign_in=True
+    ):
+        replaces = choice.target.session_profiles.signer_replaces
+        if self._flow.asks_daemon_setting_removal(
+            choice, profile, replaces
+        ) and credentials_file_origin(self._session, profile):
+            # A yes can't remove a setting in the credentials file, and a
+            # no stops too, so it isn't asked.
+            raise self._daemon_setting_refusal(profile, replaces, asked=False)
+        self._flow.confirm_daemon_setting_removal(
+            choice, profile, replaces, before_sign_in=before_sign_in
+        )
         # A no keeps the setting, and the SSO pair can't go next to it.
         if self._flow.keeps_daemon_setting(profile):
-            raise self._daemon_setting_refusal(
-                profile,
-                choice.target.session_profiles.signer_replaces,
-                asked=True,
-            )
+            raise self._daemon_setting_refusal(profile, replaces, asked=True)
 
     def refuse_daemon_setting(self, choice, profile_name):
         """With no ``choice`` (files, as before), refuse to write SSO to a
@@ -256,13 +259,9 @@ class CredentialDaemonConfigureSSO:
         choice = self._flow.with_profile(choice, name, profile_values)
         # A profile named only now is asked now; --profile's was asked in
         # choose.
-        self._flow.confirm_daemon_setting_removal(
-            choice,
-            name,
-            choice.target.session_profiles.signer_replaces,
-            before_sign_in=False,
+        self._confirm_daemon_setting_removal(
+            choice, name, before_sign_in=False
         )
-        self._refuse_kept_daemon_setting(choice, name)
         # Added first, in the files order, unless a planner moves one last;
         # the plan's values go over them.
         own = SSOWrites()
